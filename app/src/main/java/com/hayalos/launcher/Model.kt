@@ -82,8 +82,28 @@ class Cfg(private val p: SharedPreferences) {
     val lite = mutableStateOf(p.getBoolean("lite", false))
 
     fun saveNote(t: String) { note.value = t; p.edit().putString("note", t).apply() }
-    fun setInt(key: String, s: MutableIntState, v: Int) { s.intValue = v; p.edit().putInt(key, v).apply() }
-    fun setBool(key: String, s: MutableState<Boolean>, v: Boolean) { s.value = v; p.edit().putBoolean(key, v).apply() }
+    private fun widgetStates() = listOf(
+        "wClock" to wClock, "wWeather" to wWeather, "wPrayer" to wPrayer, "wSystem" to wSystem,
+        "wMedia" to wMedia, "wRecent" to wRecent, "wFav" to wFav, "wQuick" to wQuick,
+        "wDock" to wDock, "wAnalog" to wAnalog, "wCalendar" to wCalendar, "wWorld" to wWorld,
+        "wNote" to wNote, "wTimer" to wTimer, "wNews" to wNews, "wSports" to wSports, "wExchange" to wExchange
+    )
+    private fun themeKey(key: String) = "theme.${Themes[theme.intValue.coerceIn(0, Themes.size - 1)].id}.$key"
+    private fun restoreThemeWidgets() {
+        widgetStates().forEach { (key, state) ->
+            val scoped = themeKey(key)
+            if (p.contains(scoped)) state.value = p.getBoolean(scoped, state.value)
+        }
+    }
+    fun setInt(key: String, s: MutableIntState, v: Int) {
+        s.intValue = v
+        p.edit().putInt(key, v).apply()
+        if (key == "theme") restoreThemeWidgets()
+    }
+    fun setBool(key: String, s: MutableState<Boolean>, v: Boolean) {
+        s.value = v
+        p.edit().putBoolean(key, v).putBoolean(themeKey(key), v).apply()
+    }
 
     private fun themeIdx(id: String) = Themes.indexOfFirst { it.id == id }.coerceAtLeast(0)
 
@@ -121,8 +141,7 @@ class Cfg(private val p: SharedPreferences) {
     }
 
     fun flip(key: String, s: MutableState<Boolean>) {
-        s.value = !s.value
-        p.edit().putBoolean(key, s.value).apply()
+        setBool(key, s, !s.value)
     }
 
     fun reset() {
