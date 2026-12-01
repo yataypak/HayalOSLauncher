@@ -204,6 +204,7 @@ fun HayalApp(homeSignal: Int) {
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "permissions" -> PermissionCenterPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
+                "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
                 "advanced" -> AdvancedCenterPage(ui, apps) { page = "settings" }
                 "keytest" -> KeyTestPage { page = "settings" }
