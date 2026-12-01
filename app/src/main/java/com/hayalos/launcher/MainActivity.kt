@@ -186,7 +186,7 @@ fun HayalApp(homeSignal: Int) {
                     android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_GUIDE,
                     android.view.KeyEvent.KEYCODE_INFO
                 )) {
-                    val action = advanced.remoteAction(e.nativeKeyCode)
+                    val action = advanced.remoteAction(e.key.nativeKeyCode)
                     if (action != "none") { performRemoteAction(action, { page = it }, { tab -> appsTab = tab; page = "apps" }); true } else false
                 } else false
             }
