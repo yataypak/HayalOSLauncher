@@ -37,6 +37,7 @@ fun HomeLayout(ui: UiCtx, theme: AppTheme) {
         "ocean" -> OceanHome(ui)
         "crimson" -> CrimsonHome(ui)
         "sakura" -> SakuraHome(ui)
+        "studio" -> StudioHome(ui)
         else -> CosmicHome(ui)
     }
 }
