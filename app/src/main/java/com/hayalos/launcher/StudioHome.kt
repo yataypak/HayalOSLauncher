@@ -327,7 +327,7 @@ fun WidgetLongPressHost(
     }
     val baseHeight = if (themeId == "studio") 145f else 86f
     val resizedModifier = modifier.graphicsLayer {
-        scaleX = (WidgetLayoutState.width(key) / 218f).coerceIn(0.35f, 2.5f)
+        scaleX = (WidgetLayoutState.width(key) / 218f).coerceIn(0.35f, 4.5f)
         scaleY = (WidgetLayoutState.height(key) / baseHeight).coerceIn(0.65f, 2.5f)
     }
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
