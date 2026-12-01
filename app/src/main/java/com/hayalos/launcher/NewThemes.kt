@@ -11,6 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,7 +36,7 @@ fun HorizonHome(ui: UiCtx) {
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1.6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
                 if (c.wQuran.value) QuranWidgetPanel(ui, Modifier.weight(1f).fillMaxWidth())
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -103,7 +109,7 @@ fun CinemaHome(ui: UiCtx) {
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1.55f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
                 if (c.wRecent.value) AppRowPanel(ui, "Son açılan uygulamalar", ui.recents, noRecent, Modifier.weight(.8f).fillMaxWidth(), 38.dp)
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,5 +145,37 @@ fun VatanHome(ui: UiCtx) {
             }
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
+    }
+}
+
+@Composable
+fun ContinueWatchingPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+    val media = ui.live.media
+    Panel(modifier, "KALDIĞIN YERDEN DEVAM ET") {
+        if (media == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.History, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(9.dp))
+                Column {
+                    Text("Son izlenen içerik bekleniyor", color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Netflix, YouTube ve TV uygulaması medya oturumu paylaşırsa burada görünür.", color = Ink.muted, fontSize = 8.sp, maxLines = 2)
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Box(Modifier.size(54.dp).background(LocalTheme.current.hues.a.copy(alpha = .15f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                    if (media.art != null) androidx.compose.foundation.Image(media.art, null, Modifier.fillMaxSize())
+                    else Icon(Icons.Rounded.PlayArrow, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(28.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(media.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(listOf(media.artist, media.app).filter { it.isNotBlank() }.joinToString(" • "), color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                    Text(if (media.playing) "Şu anda oynatılıyor" else "Devam etmeye hazır", color = LocalTheme.current.hues.a, fontSize = 8.sp)
+                }
+                FocusBox(Modifier.size(38.dp), RoundedCornerShape(19.dp), onClick = { runCatching { media.controller.transportControls.play() } }) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, tint = LocalTheme.current.hues.a) }
+                }
+            }
+        }
     }
 }
