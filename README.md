@@ -50,6 +50,13 @@ Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
 - HDMI girişleri TV Input Manager ile listelenir; TV sağlayıcısı/kanal erişimi destekliyorsa uygulama içinde önizlenir.
 - Secure ADB durumu okunur; doğrudan aç/kapat yalnızca üretici veya ADB tarafından WRITE_SECURE_SETTINGS izni verilmiş cihazlarda denenir.
 
+## Ayarlar ve otomatik güncelleme (4.3.1 geliştirmesi)
+- Ayarlar ana menüsü; ana ekran/görünüm, uygulama yönetimi, sistem/güvenlik ve yardımcı araçlar olarak gruplandırıldı. Ayrıntılı seçenekler kendi mevcut alt bölümlerinde kalır.
+- Widget Studio açıklaması aktif temaya göre düzenleme akışını belirtir; mevcut widget görünürlük ayarları tema kimliğine göre saklanır.
+- Varsayılan ana ekran seçeneği Android 10+ HOME rolü isteğini açar; daha eski sürümlerde Android ana ekran ayarlarına gider.
+- Android 13+ bildirim erişimi “Kısıtlanmış ayar” uyarısı verirse İzin ve Erişim Merkezi, uygulama bilgileri ekranına ve üç nokta menüsündeki “Kısıtlanmış ayarlara izin ver” adımına rehberlik eder. Android güvenlik kısıtlaması uygulama tarafından atlatılmaz.
+- GitHub Actions başarılı APK derlemelerini isteğe bağlı prerelease olarak yayımlar. HayalOS WorkManager ile 6 saatte bir yeni sürüm kontrolü yapar; Android bildirim izni açıksa yeni sürümü bildirir. Bildirime dokununca Update Center açılır. APK kurulumu kullanıcı onayıyla yapılır.
+
 ## Platform kısıtları ve kalan işler
 - Bildirim dinleme erişimi ve bilinmeyen kaynaklardan APK yükleme, kullanıcı tarafından Android sistem ekranında ayrıca onaylanır.
 - HDMI kaynağını sistem genelinde değiştirmek herkese açık Android API'siyle garanti edilmez; HayalOS desteklenen TV Input sağlayıcılarında uygulama içi önizleme sunar, aksi halde üretici kurulum ekranına yönlendirir. ADB kontrolü WRITE_SECURE_SETTINGS iznine bağlıdır.
