@@ -109,13 +109,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
     LaunchedEffect(feedRepository) {
         while (true) {
-            val news = withContext(Dispatchers.IO) { feedRepository.news() }
-            val sports = withContext(Dispatchers.IO) { feedRepository.sports() }
-            val exchange = withContext(Dispatchers.IO) { feedRepository.exchange() }
+            val news = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
+            val sports = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
+            val exchange = withContext(Dispatchers.IO) { feedRepository.exchange(cfg.feedRefreshMinutes.intValue) }
             live.newsFeed = news
             live.sportsFeed = sports
             live.exchangeFeed = exchange
-            delay(15 * 60_000L)
+            delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
         }
     }
 
