@@ -5,6 +5,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val hayalSigningReady = listOf("HAYALOS_KEYSTORE_PATH", "HAYALOS_STORE_PASSWORD", "HAYALOS_KEY_ALIAS", "HAYALOS_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
+
 android {
     namespace = "com.hayalos.launcher"
     compileSdk = 35
@@ -13,14 +15,23 @@ android {
         applicationId = "com.hayalos.launcher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "4.3.0"
+        versionCode = 9
+        versionName = "4.4.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
+    signingConfigs {
+        if (hayalSigningReady) create("release") {
+            storeFile = file(System.getenv("HAYALOS_KEYSTORE_PATH")!!)
+            storePassword = System.getenv("HAYALOS_STORE_PASSWORD")!!
+            keyAlias = System.getenv("HAYALOS_KEY_ALIAS")!!
+            keyPassword = System.getenv("HAYALOS_KEY_PASSWORD")!!
+        }
+    }
     buildTypes {
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
         release {
+            if (hayalSigningReady) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
