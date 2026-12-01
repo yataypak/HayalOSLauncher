@@ -47,7 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
-    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
     "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange")
     "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
     "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange")
@@ -194,6 +194,7 @@ private fun widgetTitle(key: String): String = when (key) {
     "news" -> "Haberler / RSS"
     "sports" -> "Spor sonuçları"
     "exchange" -> "Döviz kurları"
+    "appcards" -> "Uygulama özellik kartları"
     else -> key
 }
 
@@ -220,6 +221,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "news" -> FeedPanel("Haberler • BBC Türkçe RSS", ui.live.newsFeed, modifier)
         "sports" -> FeedPanel("Futbol • ESPN", ui.live.sportsFeed, modifier)
         "exchange" -> FeedPanel("Döviz • EUR bazlı", ui.live.exchangeFeed, modifier)
+        "appcards" -> AppWidgetsPanel(ui, modifier)
     }
     }
 }
