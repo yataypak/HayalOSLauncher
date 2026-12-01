@@ -361,3 +361,16 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
 }
+
+@Composable
+fun PrayerSettingsPage(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Geri", Icons.Rounded.ArrowBack, onClick = onBack)
+            Spacer(Modifier.weight(1f))
+            Text("NAMAZ & EZAN", color = LocalTheme.current.hues.a, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+        }
+        Panel(Modifier.fillMaxWidth(), "Şehir ve ezan") { PrayerSettingsContent() }
+    }
+}
