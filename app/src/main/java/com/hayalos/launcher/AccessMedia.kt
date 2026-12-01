@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.content.Context
 import android.content.ComponentName
+import com.hayalos.launcher.service.HayalNotificationListener
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
