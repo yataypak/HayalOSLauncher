@@ -234,6 +234,7 @@ fun AppSheet(
     LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
     val fav = app.pkg in store.favorites
     val inDock = app.pkg in store.dock
+    val inAppWidgets = app.pkg in store.appWidgets
     val hidden = app.pkg in store.hidden
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
@@ -247,6 +248,7 @@ fun AppSheet(
             GlassButton("Aç", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth().focusRequester(fr), onClick = onOpen)
             GlassButton(if (fav) "Favorilerden çıkar" else "Favorilere ekle", if (fav) Icons.Rounded.Star else Icons.Rounded.StarBorder, Modifier.fillMaxWidth()) { store.toggleFav(app.pkg); onDismiss() }
             GlassButton(if (inDock) "Dock'tan çıkar" else "Dock'a ekle", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { store.toggleDock(app.pkg); onDismiss() }
+            GlassButton(if (inAppWidgets) "Uygulama kartını kaldır" else "Uygulama kartı oluştur", Icons.Rounded.Dashboard, Modifier.fillMaxWidth()) { store.toggleAppWidget(app.pkg); onDismiss() }
             if (inDock) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("← Sola taşı", Icons.Rounded.Apps, Modifier.weight(1f)) { store.moveDock(app.pkg, -1) }
                 GlassButton("Sağa taşı →", Icons.Rounded.Apps, Modifier.weight(1f)) { store.moveDock(app.pkg, 1) }
