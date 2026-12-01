@@ -174,6 +174,7 @@ fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     "news" -> cfg.wNews.value
     "sports" -> cfg.wSports.value
     "exchange" -> cfg.wExchange.value
+    "appcards" -> true
     else -> false
 }
 
