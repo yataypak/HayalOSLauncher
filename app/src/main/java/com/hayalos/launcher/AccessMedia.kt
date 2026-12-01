@@ -1,0 +1,186 @@
+package com.hayalos.launcher
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.OpenableColumns
+import android.provider.Settings
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.session.PlaybackState
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+
+private fun granted(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+private fun notificationListenerGranted(context: Context): Boolean {
+    val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+    return enabled.split(':').any { it.contains(context.packageName, ignoreCase = true) }
+}
+
+private fun mediaPermissions(): Array<String> = when {
+    Build.VERSION.SDK_INT >= 34 -> arrayOf(
+        Manifest.permission.READ_MEDIA_AUDIO,
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VIDEO,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+    )
+    Build.VERSION.SDK_INT >= 33 -> arrayOf(
+        Manifest.permission.READ_MEDIA_AUDIO,
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VIDEO
+    )
+    else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+}
+
+@Composable
+fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var refresh by remember { mutableStateOf(0) }
+    var selectedFile by remember { mutableStateOf("") }
+
+    val notificationsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh = !refresh }
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh = !refresh }
+    val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh = !refresh }
+    val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            selectedFile = runCatching {
+                ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else uri.lastPathSegment ?: "Seçilen dosya"
+                } ?: (uri.lastPathSegment ?: "Seçilen dosya")
+            }.getOrDefault("Seçilen dosya")
+        }
+    }
+
+    val postNotif = Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
+    val listener = notificationListenerGranted(ctx)
+    val location = granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
+    val media = mediaPermissions().any { granted(ctx, it) }
+    val allMedia = mediaPermissions().all { granted(ctx, it) }
+    val h = LocalTheme.current.hues
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("İzin ve erişim merkezi", "İzinler yalnızca ilgili özellik kullanıldığında istenir; seçimler Android tarafından yönetilir.", onBack)
+        Panel(Modifier.fillMaxWidth(), "Bildirim sistemi") {
+            Text("Android bildirim izni: " + if (postNotif) "Verildi" else "Gerekli", color = if (postNotif) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Bildirim dinleme erişimi: " + if (listener) "Açık" else "Kapalı", color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Bildirim merkezi ve medya oturumlarını okumak için ikinci izin Android özel erişim ekranından açılır.", color = Ink.muted, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (Build.VERSION.SDK_INT >= 33 && !postNotif) GlassButton("Bildirim izni", Icons.Rounded.Notifications) { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                GlassButton(if (listener) "Erişimi yönet" else "Bildirim erişimini aç", Icons.Rounded.Notifications) {
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                }
+                GlassButton("Merkezi aç", Icons.Rounded.Notifications) { ui.go("notif") }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Konum erişimi") {
+            Text(if (location) "Konum izni verildi" else "Konum izni henüz verilmedi", color = if (location) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Yalnızca hava durumu ve konuma bağlı yerel bilgiler için ön plan konumu kullanılır. Arka plan konumu istenmez.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("Konum izni iste", Icons.Rounded.LocationOn) {
+                locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Medya ve galeri erişimi") {
+            Text(if (allMedia) "Medya izinleri verildi" else if (media) "Kısmi medya erişimi var" else "Medya izni verilmedi", color = if (media) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Şu An Ne Çalıyor bilgisi bildirim erişimini kullanır. Galeri ve yerel medya dosyaları için Android sürümüne uygun fotoğraf, video ve ses izinleri ayrı istenir.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("Medya izinlerini iste", Icons.Rounded.MusicNote) { mediaLauncher.launch(mediaPermissions()) }
+            GlassButton("Medya merkezini aç", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
+        }
+        Panel(Modifier.fillMaxWidth(), "Dosya ve klasör seçimi") {
+            Text("Dosya erişimi, tüm depolamayı açan geniş bir izin yerine Android'in güvenli dosya seçicisiyle yapılır. Seçilen dosyaya kalıcı okuma izni alınır.", color = Ink.muted, fontSize = 10.sp)
+            if (selectedFile.isNotBlank()) Text("Seçildi: $selectedFile", color = h.a, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            GlassButton("Dosya seç", Icons.Rounded.FolderOpen) { fileLauncher.launch(arrayOf("*/*")) }
+        }
+        Panel(Modifier.fillMaxWidth(), "Uygulama izinleri") {
+            Text("Android izin yöneticisinden tüm izinleri ve son erişimleri görüntüleyebilirsin.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("HayalOS uygulama izinleri", Icons.Rounded.Settings) {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+            }
+        }
+    }
+}
+
+@Composable
+fun NowPlayingPage(ui: UiCtx, onBack: () -> Unit) {
+    val h = LocalTheme.current.hues
+    val media = ui.live.media
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("Şu An Ne Çalıyor?", "Aktif medya oturumu • medya uygulamasının oynatma kontrolleri", onBack)
+        if (!ui.live.mediaPermission) {
+            Panel(Modifier.fillMaxWidth(), "Medya erişimi gerekli") {
+                Text("Medya oturumlarını görmek ve kontrol etmek için HayalOS Bildirim Erişimi gerekir.", color = Ink.muted, fontSize = 12.sp)
+                GlassButton("Bildirim erişimini aç", Icons.Rounded.Notifications) { ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
+            }
+        } else if (media == null) {
+            Panel(Modifier.fillMaxWidth(), "Aktif medya yok") {
+                Text("Bir müzik veya video uygulamasında oynatmayı başlat. Desteklenen medya oturumu burada görünecek.", color = Ink.muted, fontSize = 12.sp)
+                GlassButton("Bildirim merkezine git", Icons.Rounded.Notifications) { ui.go("notif") }
+            }
+        } else {
+            Panel(Modifier.fillMaxWidth(), "Şimdi oynatılıyor") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.layout.Box(Modifier.size(112.dp)) {
+                        if (media.art != null) androidx.compose.foundation.Image(media.art, null, Modifier.fillMaxSize())
+                        else Icon(Icons.Rounded.MusicNote, null, tint = h.a, modifier = Modifier.align(Alignment.Center).size(70.dp))
+                    }
+                    Spacer(Modifier.width(18.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(media.title, color = Ink.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(media.artist.ifBlank { "Sanatçı bilgisi yok" }, color = h.a, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(media.app, color = Ink.muted, fontSize = 12.sp)
+                        Text(if (media.playing) "Oynatılıyor" else "Duraklatıldı", color = Ink.muted, fontSize = 11.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton("Önceki", Icons.Rounded.SkipPrevious) { runCatching { media.controller.transportControls.skipToPrevious() } }
+                    GlassButton(if (media.playing) "Duraklat" else "Oynat", if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
+                        runCatching { if (media.playing) media.controller.transportControls.pause() else media.controller.transportControls.play() }
+                    }
+                    GlassButton("Sonraki", Icons.Rounded.SkipNext) { runCatching { media.controller.transportControls.skipToNext() } }
+                }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Medya kontrolü hakkında") {
+            Text("Kontroller aktif medya uygulamasının MediaSession desteğine bağlıdır. Bazı TV uygulamaları sonraki/önceki parça veya duraklatma komutlarını desteklemeyebilir.", color = Ink.muted, fontSize = 10.sp)
+        }
+    }
+}
