@@ -111,10 +111,10 @@ fun CinemaHome(ui: UiCtx) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1.55f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c.wMedia.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
-                if (c.wRecent.value) AppRowPanel(ui, "Son açılan uygulamalar", ui.recents, noRecent, Modifier.weight(.8f).fillMaxWidth(), 38.dp)
+                if (c.wRecent.value) AppRowPanel(ui, "Son açılan uygulamalar", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(.8f).fillMaxWidth(), 38.dp)
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wFav.value) AppRowPanel(ui, "Yayın platformları", ui.favorites, noFav, Modifier.weight(1f).fillMaxWidth(), 40.dp)
+                if (c.wFav.value) AppRowPanel(ui, "Yayın platformları", ui.favorites, "Henüz favori yok.", Modifier.weight(1f).fillMaxWidth(), 40.dp)
                 if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.8f).fillMaxWidth())
             }
         }
@@ -142,7 +142,7 @@ fun VatanHome(ui: UiCtx) {
             Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c.wClock.value) Panel(Modifier.fillMaxWidth(), "GÜNÜN") { ClockBlock(ui, 40.sp, dateSize = 10.sp) }
                 if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.9f).fillMaxWidth())
-                if (c.wFav.value) AppRowPanel(ui, "Favori uygulamalar", ui.favorites, noFav, Modifier.weight(1f).fillMaxWidth(), 38.dp)
+                if (c.wFav.value) AppRowPanel(ui, "Favori uygulamalar", ui.favorites, "Henüz favori yok.", Modifier.weight(1f).fillMaxWidth(), 38.dp)
             }
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
