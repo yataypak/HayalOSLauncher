@@ -72,7 +72,7 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
-            connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=1").openConnection() as HttpURLConnection).apply {
+            connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=20").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 12000
                 readTimeout = 12000
                 setRequestProperty("Accept", "application/vnd.github+json")
@@ -81,7 +81,11 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
             if (connection.responseCode != 200) return@withContext Result.retry()
             val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
             if (releases.length() == 0) return@withContext Result.success()
-            val release = releases.optJSONObject(0) ?: return@withContext Result.success()
+            val release = (0 until releases.length()).mapNotNull { releases.optJSONObject(it) }
+                .firstOrNull { candidate ->
+                    candidate.optString("body").contains("HAYALOS_SIGNED_RELEASE") &&
+                        (candidate.optJSONArray("assets")?.let { assets -> (0 until assets.length()).any { assets.optJSONObject(it)?.optString("name")?.endsWith(".apk", true) == true } } == true)
+                } ?: return@withContext Result.success()
             val tag = release.optString("tag_name")
             if (tag.isBlank()) return@withContext Result.success()
             val current = BuildConfig.VERSION_NAME
