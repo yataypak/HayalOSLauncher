@@ -477,8 +477,7 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
         Triple("news", "Haberler / RSS", "BBC Türkçe akışı ve çevrimdışı önbellek"),
         Triple("sports", "Spor sonuçları", "ESPN futbol skorları ve fikstür"),
         Triple("exchange", "Döviz kurları", "EUR bazlı USD, TRY ve GBP"),
-        Triple("dock", "Uygulama dock'u", "Ana ekran uygulama çubuğu")
-    )
+     )
     fun enabled(key: String): Boolean = when (key) {
         "clock" -> c.wClock.value
         "weather" -> c.wWeather.value
@@ -549,7 +548,7 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         }
-        if (ui.cfg.wDock.value) Text("Not: Dock görünürlüğü de bu temaya özeldir.", color = Ink.muted, fontSize = 9.sp)
+        Text("Dock görünürlüğü ve yönü de aktif tema ayarlarından bağımsız yönetilir.", color = Ink.muted, fontSize = 9.sp)
     }
 }
 
