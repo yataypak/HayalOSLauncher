@@ -1,0 +1,363 @@
+package com.hayalos.launcher
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Calendar
+import java.util.Locale
+
+object PrayerPrefs {
+    private const val PREFS = "hayalos_prayer"
+    private const val CITY = "city"
+    private const val MODE = "mode"
+    private const val ENABLED = "adhan_enabled"
+    private const val AUDIO = "adhan_audio"
+    val adhanOptions = listOf(
+        "Türkiye • Geleneksel ezan" to "Adhan_Turkey_1_(أذان_تركيا).mp3",
+        "Mescid-i Aksa • Kudüs" to "Adhan_Al_Aqsa_-_Jerusalem_(أذان_المسجد_الأقصى_-_القدس).mp3",
+        "Mescid-i Nebevî • Medine" to "Adhan_Al_Haram_Al_Madani_-_Al_Madinah_1_(أذان_الحرم_المدني_-_المدينة_المنورة).mp3"
+    )
+    fun city(context: Context): Int = context.getSharedPreferences(PREFS, 0).getInt(CITY, 0).coerceIn(0, Cities.lastIndex)
+    fun setCity(context: Context, index: Int) { context.getSharedPreferences(PREFS, 0).edit().putInt(CITY, index.coerceIn(0, Cities.lastIndex)).apply(); PrayerReminderScheduler.scheduleNext(context) }
+    fun mode(context: Context): Int = context.getSharedPreferences(PREFS, 0).getInt(MODE, 0).coerceIn(0, 2)
+    fun setMode(context: Context, mode: Int) { context.getSharedPreferences(PREFS, 0).edit().putInt(MODE, mode.coerceIn(0, 2)).apply() }
+    fun enabled(context: Context): Boolean = context.getSharedPreferences(PREFS, 0).getBoolean(ENABLED, false)
+    fun setEnabled(context: Context, enabled: Boolean) { context.getSharedPreferences(PREFS, 0).edit().putBoolean(ENABLED, enabled).apply(); if (enabled) PrayerReminderScheduler.scheduleNext(context) else PrayerReminderScheduler.cancel(context) }
+    fun audio(context: Context): String = context.getSharedPreferences(PREFS, 0).getString(AUDIO, adhanOptions.first().second) ?: adhanOptions.first().second
+    fun setAudio(context: Context, file: String) { context.getSharedPreferences(PREFS, 0).edit().putString(AUDIO, file).apply() }
+    fun audioUrl(context: Context): String = "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/" + Uri.encode(audio(context), "-_.!~'()*")
+}
+
+object PrayerReminderScheduler {
+    private const val REQUEST = 74321
+    fun scheduleNext(context: Context) {
+        if (!PrayerPrefs.enabled(context)) return
+        val city = Cities[PrayerPrefs.city(context)]
+        val now = System.currentTimeMillis()
+        val cal = Calendar.getInstance().apply { timeInMillis = now }
+        val next = Prayer.next(city, now + 1000L) ?: return
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, PrayerAlarmReceiver::class.java)
+        val pending = PendingIntent.getBroadcast(context, REQUEST, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val target = if (next.millis <= now) next.millis + 60000L else next.millis
+        try {
+            if (Build.VERSION.SDK_INT >= 23) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target, pending)
+            else alarm.setExact(AlarmManager.RTC_WAKEUP, target, pending)
+        } catch (_: SecurityException) {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target, pending)
+        }
+    }
+    fun cancel(context: Context) {
+        val intent = PendingIntent.getBroadcast(context, REQUEST, Intent(context, PrayerAlarmReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(intent)
+    }
+}
+
+class PrayerAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (!PrayerPrefs.enabled(context)) return
+        val play = Intent(context, AdhanPlaybackService::class.java)
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(play) else context.startService(play)
+        PrayerReminderScheduler.scheduleNext(context)
+    }
+}
+
+class AdhanPlaybackService : Service() {
+    private var player: MediaPlayer? = null
+    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onCreate() {
+        super.onCreate()
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("hayalos_adhan", "Ezan bildirimi", NotificationManager.IMPORTANCE_LOW))
+    }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val notification: Notification = NotificationCompat.Builder(this, "hayalos_adhan")
+            .setSmallIcon(R.drawable.ic_hayalos).setContentTitle("HayalOS • Ezan vakti")
+            .setContentText("Namaz vakti geldi").setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).build()
+        startForeground(74322, notification)
+        runCatching {
+            player?.release()
+            player = MediaPlayer().apply {
+                setDataSource(PrayerPrefs.audioUrl(this@AdhanPlaybackService))
+                setOnPreparedListener { it.start() }
+                setOnCompletionListener { stopSelf() }
+                setOnErrorListener { _, _, _ -> stopSelf(); true }
+                prepareAsync()
+            }
+        }.onFailure { stopSelf() }
+        return START_NOT_STICKY
+    }
+    override fun onDestroy() { player?.release(); player = null; super.onDestroy() }
+}
+
+data class QuranSurah(val number: Int, val name: String, val english: String, val ayahCount: Int)
+data class QuranVerse(val globalNumber: Int, val numberInSurah: Int, val arabic: String, val translation: String)
+
+object QuranRepository {
+    fun surahs(): List<QuranSurah> {
+        val connection = URL("https://api.alquran.cloud/v1/surah").openConnection() as HttpURLConnection
+        connection.connectTimeout = 12000; connection.readTimeout = 12000
+        return try {
+            val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val data = root.getJSONArray("data")
+            (0 until data.length()).map { i ->
+                val item = data.getJSONObject(i)
+                QuranSurah(item.getInt("number"), item.getString("name"), item.optString("englishNameTranslation"), item.getInt("numberOfAyahs"))
+            }
+        } finally { connection.disconnect() }
+    }
+    fun verses(surah: Int): List<QuranVerse> {
+        fun request(edition: String): JSONObject {
+            val url = "https://api.alquran.cloud/v1/surah/$surah/editions/quran-uthmani,$edition"
+            val connection = URL(url).openConnection() as HttpURLConnection
+            connection.connectTimeout = 15000; connection.readTimeout = 20000
+            return try { JSONObject(connection.inputStream.bufferedReader().use { it.readText() }) } finally { connection.disconnect() }
+        }
+        var root = runCatching { request("tr.diyanet") }.getOrElse { request("tr.ates") }
+        val editions = root.getJSONArray("data")
+        val arabic = editions.getJSONObject(0).getJSONArray("ayahs")
+        val turkish = editions.getJSONObject(1).getJSONArray("ayahs")
+        return (0 until minOf(arabic.length(), turkish.length())).map { i ->
+            val a = arabic.getJSONObject(i); val t = turkish.getJSONObject(i)
+            QuranVerse(a.getInt("number"), a.getInt("numberInSurah"), a.getString("text"), t.getString("text"))
+        }
+    }
+}
+
+object QuranAudio {
+    private var player: MediaPlayer? = null
+    fun stop() { runCatching { player?.stop() }; player?.release(); player = null }
+    fun play(globalAyah: Int, completed: () -> Unit = {}) {
+        stop()
+        player = MediaPlayer().apply {
+            setDataSource("https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalAyah.mp3")
+            setOnPreparedListener { it.start() }
+            setOnCompletionListener { completed() }
+            setOnErrorListener { _, _, _ -> true }
+            prepareAsync()
+        }
+    }
+}
+
+@Composable
+fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val cityIndex = PrayerPrefs.city(context)
+    val city = Cities[cityIndex]
+    var mode by remember { mutableIntStateOf(PrayerPrefs.mode(context)) }
+    val now = rememberNow(30000L)
+    val next = Prayer.next(city, now)
+    val cal = Calendar.getInstance().apply { timeInMillis = now }
+    val dates = when (mode) {
+        1 -> (0..6).map { offset -> (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) } }
+        2 -> (1..cal.getActualMaximum(Calendar.DAY_OF_MONTH)).map { day -> (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) } }
+        else -> listOf(cal)
+    }
+    Panel(modifier, "NAMAZ VAKİTLERİ • $city") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("Günlük", "Haftalık", "Aylık").forEachIndexed { index, label ->
+                FocusBox(Modifier.weight(1f).height(27.dp), RoundedCornerShape(8.dp), onClick = { mode = index; PrayerPrefs.setMode(context, index) }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (mode == index || focused) LocalTheme.current.hues.a.copy(alpha = .2f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Text(label, color = if (mode == index || focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        if (mode == 0) {
+            Spacer(Modifier.height(4.dp))
+            next?.let { Text("Sıradaki: ${it.name} • ${Prayer.fmt(it.millis)}  |  ${Prayer.remaining(it.millis, now)}", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+        }
+        LazyColumn(Modifier.fillMaxWidth().height(if (mode == 2) 145.dp else 112.dp)) {
+            itemsIndexed(dates) { _, date ->
+                val times = Prayer.times(city, date)
+                if (mode != 0) Text(java.text.SimpleDateFormat("EEE • d MMM", Locale("tr")).format(date.time), color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    times.filter { it.name != "Güneş" }.forEach { p ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(p.name.take(2), color = Ink.muted, fontSize = 7.sp)
+                            Text(Prayer.fmt(p.millis), color = if (mode == 0 && next?.name == p.name) LocalTheme.current.hues.a else Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        Text(if (PrayerPrefs.enabled(context)) "Ezan hatırlatması açık • ${PrayerPrefs.adhanOptions.firstOrNull { it.second == PrayerPrefs.audio(context) }?.first ?: "Özel ezan"}" else "Şehri ve ezan sesini widget ayarlarından seç", color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun PrayerSettingsContent(onClose: () -> Unit = {}) {
+    val context = LocalContext.current
+    var city by remember { mutableIntStateOf(PrayerPrefs.city(context)) }
+    var audio by remember { mutableIntStateOf(PrayerPrefs.adhanOptions.indexOfFirst { it.second == PrayerPrefs.audio(context) }.coerceAtLeast(0)) }
+    var enabled by remember { mutableStateOf(PrayerPrefs.enabled(context)) }
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text("Şehir: ${Cities[city].name}", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            GlassButton("◀", Icons.Rounded.ArrowBack) { city = (city - 1).mod(Cities.size); PrayerPrefs.setCity(context, city) }
+            GlassButton("Şehir değiştir", Icons.Rounded.MenuBook) { city = (city + 1).mod(Cities.size); PrayerPrefs.setCity(context, city) }
+            GlassButton("▶", Icons.Rounded.ArrowForward) { city = (city + 1).mod(Cities.size); PrayerPrefs.setCity(context, city) }
+        }
+        Text("Ezan sesi: ${PrayerPrefs.adhanOptions[audio].first}", color = Ink.text, fontSize = 10.sp)
+        GlassButton("Müezzin sesini değiştir", Icons.Rounded.VolumeUp, Modifier.fillMaxWidth()) {
+            audio = (audio + 1) % PrayerPrefs.adhanOptions.size
+            PrayerPrefs.setAudio(context, PrayerPrefs.adhanOptions[audio].second)
+        }
+        GlassButton(if (enabled) "Ezan bildirimi: Açık" else "Ezan bildirimi: Kapalı", Icons.Rounded.VolumeUp, Modifier.fillMaxWidth()) {
+            enabled = !enabled; PrayerPrefs.setEnabled(context, enabled)
+        }
+        GlassButton("Ezan sesini dene", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth()) {
+            val i = Intent(context, AdhanPlaybackService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+        }
+        Text("Ezan sesi internetten akıtılır. Cihazın tam alarm izni kapalıysa Android daha esnek zamanlama kullanabilir.", color = Ink.muted, fontSize = 8.sp)
+    }
+}
+
+@Composable
+fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var verse by remember { mutableStateOf<QuranVerse?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        loading = true
+        verse = withContext(Dispatchers.IO) { runCatching { QuranRepository.verses(1).firstOrNull() }.getOrNull() }
+        loading = false
+    }
+    Panel(modifier, "KUR'AN-I KERİM") {
+        if (loading) Text("Ayetler yükleniyor…", color = Ink.muted, fontSize = 9.sp)
+        else if (verse == null) Text("Kur'an içeriği için internet bağlantısı gerekli.", color = Ink.muted, fontSize = 9.sp)
+        else {
+            Text(verse!!.arabic, color = LocalTheme.current.hues.a, fontSize = 18.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(verse!!.translation, color = Ink.text, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Fâtiha • Ayet ${verse!!.numberInSurah}", color = Ink.muted, fontSize = 8.sp)
+        }
+        GlassButton("Kur'an'ı aç • 114 sûre / 6236 ayet", Icons.Rounded.MenuBook, Modifier.fillMaxWidth()) { ui.go("quran") }
+    }
+}
+
+@Composable
+fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var surahs by remember { mutableStateOf<List<QuranSurah>>(emptyList()) }
+    var selected by remember { mutableIntStateOf(1) }
+    var verses by remember { mutableStateOf<List<QuranVerse>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var playing by remember { mutableStateOf(false) }
+    var autoNext by remember { mutableStateOf(false) }
+    var index by remember { mutableIntStateOf(0) }
+    var showTranslation by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { surahs = withContext(Dispatchers.IO) { runCatching { QuranRepository.surahs() }.getOrDefault(emptyList()) } }
+    LaunchedEffect(selected) {
+        loading = true; index = 0; QuranAudio.stop(); playing = false
+        verses = withContext(Dispatchers.IO) { runCatching { QuranRepository.verses(selected) }.getOrDefault(emptyList()) }
+        loading = false
+    }
+    DisposableEffect(Unit) { onDispose { QuranAudio.stop() } }
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Geri", Icons.Rounded.ArrowBack, onClick = onBack)
+            Spacer(Modifier.weight(1f))
+            Text("KUR'AN-I KERİM", color = LocalTheme.current.hues.a, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            GlassButton(if (showTranslation) "Meal açık" else "Meal kapalı", Icons.Rounded.MenuBook) { showTranslation = !showTranslation }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            GlassButton("◀ Sûre", Icons.Rounded.SkipPrevious) { selected = (selected - 1).coerceAtLeast(1) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(surahs.firstOrNull { it.number == selected }?.name ?: "Sûre $selected", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(surahs.firstOrNull { it.number == selected }?.english ?: "Yükleniyor", color = Ink.muted, fontSize = 9.sp)
+            }
+            GlassButton("Sûre ▶", Icons.Rounded.SkipNext) { selected = (selected + 1).coerceAtMost(114) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            GlassButton(if (playing) "Durdur" else "Ayet seslendir", if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, Modifier.weight(1f)) {
+                if (playing) { QuranAudio.stop(); playing = false; autoNext = false }
+                else verses.getOrNull(index)?.let { v ->
+                    playing = true
+                    QuranAudio.play(v.globalNumber) {
+                        if (autoNext && index + 1 < verses.size) index++ else playing = false
+                    }
+                }
+            }
+            GlassButton(if (autoNext) "Sırayla oku: Açık" else "Sırayla oku: Kapalı", Icons.Rounded.ArrowForward, Modifier.weight(1f)) { autoNext = !autoNext }
+        }
+        if (loading) Text("Sûre ve meal yükleniyor…", color = Ink.muted, fontSize = 11.sp)
+        else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            itemsIndexed(verses) { i, v ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (i == index) LocalTheme.current.hues.a.copy(alpha = .12f) else Color(0x221D2A3A)).clickable {
+                    index = i
+                    playing = true
+                    QuranAudio.play(v.globalNumber) { if (autoNext && i + 1 < verses.size) index = i + 1 else playing = false }
+                }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("${selected}:${v.numberInSurah}", color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(v.arabic, color = Ink.text, fontSize = 20.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                    if (showTranslation) Text(v.translation, color = Ink.muted, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
