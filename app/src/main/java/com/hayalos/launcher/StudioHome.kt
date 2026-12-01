@@ -95,6 +95,7 @@ object WidgetLayoutState {
         val next = if ((sizes[key] ?: 1) == 1) 2 else 1
         sizes[key] = next
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("size.$themeId.$key", next).apply()
+        save(context, themeId)
     }
 
     fun reset(context: Context, themeId: String) {
@@ -104,6 +105,7 @@ object WidgetLayoutState {
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).apply()
         prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1) }; e.apply() }
+        save(context, themeId)
     }
 }
 
