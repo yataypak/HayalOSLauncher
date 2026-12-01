@@ -139,6 +139,7 @@ class Cfg(private val p: SharedPreferences) {
     fun cycle(key: String, s: MutableIntState, n: Int) {
         s.intValue = (s.intValue + 1) % n
         p.edit().putInt(key, s.intValue).apply()
+        if (key == "theme") restoreThemeWidgets()
     }
 
     fun flip(key: String, s: MutableState<Boolean>) {
