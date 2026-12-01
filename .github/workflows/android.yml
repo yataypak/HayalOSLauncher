@@ -61,15 +61,48 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish build for optional in-app update
-        if: success()
+      - name: Configure persistent release signing
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.HAYALOS_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.HAYALOS_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.HAYALOS_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$GITHUB_WORKSPACE/app/hayalos-release.jks"
+            echo "HAYALOS_KEYSTORE_PATH=$GITHUB_WORKSPACE/app/hayalos-release.jks" >> "$GITHUB_ENV"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Kalıcı imza anahtarı tanımlı değil; yalnızca debug APK üretilecek, güncelleme Release'i yayımlanmayacak."
+          fi
+
+      - name: Build signed release APK
+        if: steps.signing.outputs.available == 'true'
+        env:
+          HAYALOS_STORE_PASSWORD: ${{ secrets.HAYALOS_STORE_PASSWORD }}
+          HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
+          HAYALOS_KEY_PASSWORD: ${{ secrets.HAYALOS_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.available == 'true'
+        with:
+          name: HayalOS-signed-release-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish signed build for optional in-app update
+        if: success() && steps.signing.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v4.3.0-ci.${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
+          TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" app/build/outputs/apk/release/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "HayalOS 4.3.0 CI build ${GITHUB_RUN_NUMBER}" \
-            --notes "Automatic test build from commit ${GITHUB_SHA}. Install only if you want to test this build."
+            --title "HayalOS 4.4.0 CI build ${GITHUB_RUN_NUMBER}" \
+            --notes "Signed automatic test build from commit ${GITHUB_SHA}. Update Center can install this package after user confirmation."
