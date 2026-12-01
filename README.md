@@ -50,9 +50,9 @@ Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
 - HDMI girişleri TV Input Manager ile listelenir; TV sağlayıcısı/kanal erişimi destekliyorsa uygulama içinde önizlenir.
 - Secure ADB durumu okunur; doğrudan aç/kapat yalnızca üretici veya ADB tarafından WRITE_SECURE_SETTINGS izni verilmiş cihazlarda denenir.
 
-## Ayarlar, widget düzeni ve otomatik güncelleme (4.4.0)
+## Ayarlar, marka kimliği ve otomatik güncelleme (4.4.0)
 - Ayarlar ana menüsü; ana ekran/görünüm, uygulama yönetimi, sistem/güvenlik ve yardımcı araçlar olarak gruplandırıldı. Ayrıntılı seçenekler kendi mevcut alt bölümlerinde kalır.
-- Widget Studio, aktif temaya özel widget kataloğu sunar: widget ekleme/kaldırma, sıralama, boyutlandırma ve varsayılan düzene dönme. Ek widget şeridi tüm yerleşik temalarda çalışır; her tema kendi sırasını ve boyutlarını saklar.
+- Ayarlar ekranı sol kategori menüsünde Genel, Görünüm, Ana ekran, Widget'ler, Uygulamalar, Dock, Orbit, Akıllı sahneler, Profiller/Güvenlik, Kumanda, Ses/Medya, Bildirimler, İzinler, Güncellemeler, Marka Kimliği, Yedekleme ve Sistem bölümlerine ayrılmıştır. Aynı ayar yalnızca ait olduğu ana kategoride sunulur; gelişmiş ekran da profiller, kumanda ve cihaz güvenliği alt bölümlerine ayrılmıştır.\n- Widget Studio, aktif temaya özel widget kataloğu sunar: widget ekleme/kaldırma, sıralama, boyutlandırma ve varsayılan düzene dönme. Ek widget şeridi tüm yerleşik temalarda çalışır; her tema kendi sırasını ve boyutlarını saklar.\n- Kullanıcı marka kimliği: tema başlıkları ve açılış ekranında görünen marka adı, 1–3 karakterli logo işareti ve slogan değiştirilebilir. Bu değerler kalıcı olarak saklanır ve ayar sıfırlamasına dahildir.
 - Varsayılan ana ekran seçeneği Android 10+ HOME rolü isteğini açar; daha eski sürümlerde Android ana ekran ayarlarına gider.
 - Android 13+ bildirim erişimi “Kısıtlanmış ayar” uyarısı verirse İzin ve Erişim Merkezi, uygulama bilgileri ekranına ve üç nokta menüsündeki “Kısıtlanmış ayarlara izin ver” adımına rehberlik eder. Android güvenlik kısıtlaması uygulama tarafından atlatılmaz.
 - GitHub Actions başarılı APK derlemelerini isteğe bağlı prerelease olarak yayımlar. HayalOS WorkManager ile 6 saatte bir yeni sürüm kontrolü yapar; Android bildirim izni açıksa yeni sürümü bildirir. Bildirime dokununca Update Center açılır. APK kurulumu kullanıcı onayıyla yapılır.
