@@ -67,18 +67,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
-    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
-    "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange", "appcards", "quran")
-    "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
-    "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
-    "nebula" -> setOf("calendar", "world", "notes", "timer", "analog", "news", "sports", "exchange", "appcards")
-    "aurora" -> setOf("quick", "analog", "news", "sports", "exchange", "appcards")
-    "sunset" -> setOf("system", "recent", "favorites", "quick", "world", "timer", "news", "sports", "exchange", "appcards")
-    "ocean" -> setOf("calendar", "notes", "quick", "news", "sports", "exchange", "appcards")
-    "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange", "appcards")
-    "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
-    "studio" -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
-    else -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran", "continue")
+    "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange", "appcards", "quran", "continue")
+    "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
+    "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
+    "nebula" -> setOf("calendar", "world", "notes", "timer", "analog", "news", "sports", "exchange", "appcards", "quran")
+    "aurora" -> setOf("quick", "analog", "news", "sports", "exchange", "appcards", "quran")
+    "sunset" -> setOf("system", "recent", "favorites", "quick", "world", "timer", "news", "sports", "exchange", "appcards", "quran")
+    "ocean" -> setOf("calendar", "notes", "quick", "news", "sports", "exchange", "appcards", "quran")
+    "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange", "appcards", "quran")
+    "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
+    "studio" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    "horizon" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "recent", "favorites", "news", "sports", "exchange", "appcards")
+    "atlas" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "favorites", "recent", "calendar", "news", "exchange", "appcards")
+    "zen" -> setOf("clock", "prayer", "quran", "weather", "media", "calendar", "notes")
+    "cinema" -> setOf("clock", "media", "continue", "recent", "favorites", "appcards", "news", "sports")
+    "vatan" -> setOf("clock", "prayer", "quran", "weather", "favorites", "media", "news")
+    else -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 }
 
 private fun defaultWidgetWidth(key: String): Int = if (key in setOf("news", "sports", "exchange")) 520 else 218
@@ -99,7 +104,7 @@ object WidgetLayoutState {
     val shapes = mutableStateMapOf<String, Int>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val defaults = listOf("clock", "weather", "prayer", "quran", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    private val defaults = listOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 
     fun load(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         if (loadedTheme == themeId) return
@@ -291,6 +296,7 @@ fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     "exchange" -> cfg.wExchange.value
     "appcards" -> true
     "quran" -> cfg.wQuran.value
+    "continue" -> cfg.wMedia.value
     else -> false
 }
 
@@ -313,6 +319,7 @@ private fun widgetTitle(key: String): String = when (key) {
     "exchange" -> "Döviz kurları"
     "appcards" -> "Uygulama özellik kartları"
     "quran" -> "Kur’an-ı Kerim"
+    "continue" -> "Kaldığın yerden devam et"
     else -> key
 }
 
@@ -382,6 +389,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "exchange" -> FeedPanel("Döviz • EUR bazlı", ui.live.exchangeFeed, widgetModifier)
         "appcards" -> AppWidgetsPanel(ui, widgetModifier)
         "quran" -> QuranWidgetPanel(ui, widgetModifier)
+        "continue" -> ContinueWatchingPanel(ui, widgetModifier)
     }
     }
 }
