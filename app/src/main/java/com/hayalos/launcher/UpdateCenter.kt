@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -61,14 +62,16 @@ private fun compareVersionLabels(a: String, b: String): Int {
 private fun fetchLatestHayalRelease(): HayalRelease? {
     var connection: HttpURLConnection? = null
     return try {
-        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases/latest").openConnection() as HttpURLConnection).apply {
+        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=1").openConnection() as HttpURLConnection).apply {
             connectTimeout = 9000
             readTimeout = 9000
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "HayalOS-UpdateCenter")
         }
         if (connection.responseCode != 200) return null
-        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        if (releases.length() == 0) return null
+        val json = releases.optJSONObject(0) ?: return null
         val assets = json.optJSONArray("assets")
         var apk: String? = null
         if (assets != null) for (i in 0 until assets.length()) {
