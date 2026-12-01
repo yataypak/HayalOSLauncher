@@ -1,0 +1,110 @@
+package com.hayalos.launcher
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.CoroutineWorker
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.TimeUnit
+
+object HayalUpdateNotifier {
+    private const val CHANNEL = "hayalos_updates"
+    private const val WORK = "hayalos_github_release_watch"
+
+    fun schedule(context: Context) {
+        createChannel(context)
+        val request = PeriodicWorkRequestBuilder<HayalReleaseWorker>(6, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    private fun createChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "HayalOS güncellemeleri", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "GitHub'da yeni HayalOS derlemesi yayımlandığında bildirim verir"
+            })
+        }
+    }
+
+    internal fun notifyUpdate(context: Context, tag: String, title: String) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        createChannel(context)
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+            putExtra("open_update_center", true)
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        } ?: return
+        val pending = PendingIntent.getActivity(context, 4301, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_hayalos)
+            .setContentTitle("Yeni HayalOS güncellemesi")
+            .setContentText("$title ($tag) yayımlandı. İstersen şimdi inceleyip güncelleyebilirsin.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$title ($tag) GitHub'da yayımlandı. Update Center bölümünden APK'yı indirip Android'in kurulum onayıyla güncelleyebilirsin."))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        NotificationManagerCompat.from(context).notify(4301, notification)
+    }
+}
+
+class HayalReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=1").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "HayalOS-Update-Notifier")
+            }
+            if (connection.responseCode != 200) return@withContext Result.retry()
+            val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            if (releases.length() == 0) return@withContext Result.success()
+            val release = releases.optJSONObject(0) ?: return@withContext Result.success()
+            val tag = release.optString("tag_name")
+            if (tag.isBlank()) return@withContext Result.success()
+            val current = BuildConfig.VERSION_NAME
+            val numbers = Regex("[0-9]+")
+            fun version(value: String) = numbers.findAll(value).mapNotNull { it.value.toIntOrNull() }.toList()
+            val remote = version(tag)
+            val installed = version(current)
+            var newer = false
+            for (i in 0 until maxOf(remote.size, installed.size)) {
+                val a = remote.getOrElse(i) { 0 }
+                val b = installed.getOrElse(i) { 0 }
+                if (a != b) { newer = a > b; break }
+            }
+            val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+            val notified = prefs.getString("last_notified_tag", "") ?: ""
+            if (newer && tag != notified) {
+                HayalUpdateNotifier.notifyUpdate(applicationContext, tag, release.optString("name", tag))
+                prefs.edit().putString("last_notified_tag", tag).apply()
+            }
+            Result.success()
+        } catch (_: Exception) {
+            Result.retry()
+        } finally {
+            connection?.disconnect()
+        }
+    }
+}
