@@ -46,6 +46,28 @@ class HayalSettingsRepository(private val context: Context) {
     }
 }
 
+
+@Entity(tableName = "app_usage")
+data class AppUsageEntity(
+    @PrimaryKey val packageName: String,
+    val launchCount: Int = 0,
+    val lastLaunched: Long = 0L,
+    val customName: String = "",
+    val favorite: Boolean = false,
+    val hidden: Boolean = false,
+    val dockPosition: Int = -1
+)
+
+@Dao
+interface AppUsageDao {
+    @Query("SELECT * FROM app_usage")
+    suspend fun all(): List<AppUsageEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<AppUsageEntity>)
+    @Query("DELETE FROM app_usage")
+    suspend fun clear()
+}
+
 @Entity(tableName = "feed_cache")
 data class FeedCacheEntity(
     @PrimaryKey val cacheKey: String,
@@ -65,9 +87,10 @@ interface FeedCacheDao {
     suspend fun prune(before: Long)
 }
 
-@Database(entities = [FeedCacheEntity::class], version = 1, exportSchema = false)
+@Database(entities = [FeedCacheEntity::class, AppUsageEntity::class], version = 1, exportSchema = false)
 abstract class HayalDatabase : RoomDatabase() {
     abstract fun feedCache(): FeedCacheDao
+    abstract fun appUsage(): AppUsageDao
     companion object {
         @Volatile private var instance: HayalDatabase? = null
         fun get(context: Context): HayalDatabase = instance ?: synchronized(this) {
