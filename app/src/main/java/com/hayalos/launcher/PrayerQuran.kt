@@ -259,6 +259,23 @@ object QuranAudio {
 }
 
 @Composable
+fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val city = Cities[PrayerPrefs.city(context)]
+    val now = rememberNow(30000L)
+    val today = Calendar.getInstance()
+    val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now }
+    Panel(modifier, "NAMAZ • ${city.name}") {
+        if (next != null) {
+            Text(next.name, color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text(Prayer.remaining(next.millis, now) + " kaldı", color = Ink.muted, fontSize = 9.sp)
+        } else Text("Bugünün vakitleri tamamlandı", color = Ink.muted, fontSize = 9.sp)
+        Text(if (PrayerPrefs.enabled(context)) "Ezan hatırlatması açık" else "Uzun bas: şehir ve ezan ayarları", color = Ink.muted, fontSize = 8.sp)
+    }
+}
+
+@Composable
 fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val cityIndex = PrayerPrefs.city(context)
@@ -292,7 +309,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(4.dp))
             next?.let { Text("Sıradaki: ${it.name} • ${Prayer.fmt(it.millis)}  |  ${Prayer.remaining(it.millis, now)}", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         }
-        LazyColumn(Modifier.fillMaxWidth().height(if (mode == 2) 145.dp else 112.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().height(if (mode == 2) 85.dp else if (mode == 1) 75.dp else 55.dp)) {
             itemsIndexed(dates) { _, date ->
                 val times = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == date.get(Calendar.DAY_OF_MONTH) }?.times ?: Prayer.times(city, date)
                 if (mode != 0) Text(java.text.SimpleDateFormat("EEE • d MMM", Locale("tr")).format(date.time), color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
