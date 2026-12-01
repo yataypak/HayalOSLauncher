@@ -501,6 +501,7 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
         Triple("news", "Haberler / RSS", "BBC Türkçe akışı ve çevrimdışı önbellek"),
         Triple("sports", "Spor sonuçları", "ESPN futbol skorları ve fikstür"),
         Triple("exchange", "Döviz kurları", "EUR bazlı USD, TRY ve GBP"),
+        Triple("appcards", "Uygulama özellik kartları", "Uygulamalar bölümünden kişisel uygulama kartı oluştur"),
      )
     fun enabled(key: String): Boolean = WidgetLayoutState.isVisible(key)
     fun toggle(key: String) { WidgetLayoutState.toggleVisibility(context, themeId, key) }
