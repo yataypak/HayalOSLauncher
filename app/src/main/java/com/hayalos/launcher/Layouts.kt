@@ -3,6 +3,7 @@ package com.hayalos.launcher
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -39,26 +42,34 @@ import java.util.Locale
 
 @Composable
 private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
-    if (theme.id == "studio") {
-        StudioHome(ui)
-        return
-    }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (theme.id) {
-                "obsidian" -> ObsidianHome(ui)
-                "cyber" -> CyberHome(ui)
-                "quantum" -> QuantumHome(ui)
-                "nebula" -> NebulaHome(ui)
-                "aurora" -> AuroraHome(ui)
-                "sunset" -> SunsetHome(ui)
-                "ocean" -> OceanHome(ui)
-                "crimson" -> CrimsonHome(ui)
-                "sakura" -> SakuraHome(ui)
-                else -> CosmicHome(ui)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val baseDensity = LocalDensity.current
+        val compactScale = minOf(maxWidth.value / 1280f, maxHeight.value / 650f).coerceIn(0.72f, 1f)
+        CompositionLocalProvider(
+            LocalDensity provides Density(baseDensity.density * compactScale, baseDensity.fontScale)
+        ) {
+            if (theme.id == "studio") {
+                StudioHome(ui)
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (theme.id) {
+                            "obsidian" -> ObsidianHome(ui)
+                            "cyber" -> CyberHome(ui)
+                            "quantum" -> QuantumHome(ui)
+                            "nebula" -> NebulaHome(ui)
+                            "aurora" -> AuroraHome(ui)
+                            "sunset" -> SunsetHome(ui)
+                            "ocean" -> OceanHome(ui)
+                            "crimson" -> CrimsonHome(ui)
+                            "sakura" -> SakuraHome(ui)
+                            else -> CosmicHome(ui)
+                        }
+                    }
+                    ThemeExtraWidgets(ui, theme)
+                }
             }
         }
-        ThemeExtraWidgets(ui, theme)
     }
 }
 
