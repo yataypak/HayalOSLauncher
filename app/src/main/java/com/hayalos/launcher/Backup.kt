@@ -1,0 +1,90 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Kullanıcı ayarlarının taşınabilir yedeği. PIN özeti ve tuzları bilerek dışarıda bırakılır. */
+object HayalBackup {
+    private const val FORMAT = 1
+    private val protectedKeys = setOf("pin_hash", "pin_salt")
+
+    fun create(context: Context): String {
+        val root = JSONObject()
+            .put("application", "com.hayalos.launcher")
+            .put("format", FORMAT)
+            .put("createdAt", System.currentTimeMillis())
+        val main = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
+        val advanced = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+        root.put("launcher", encode(main.all))
+        root.put("advanced", encode(advanced.all.filterKeys { it !in protectedKeys }))
+        return root.toString(2)
+    }
+
+    fun restore(context: Context, source: String): Boolean {
+        return runCatching {
+            val root = JSONObject(source)
+            require(root.optString("application") == "com.hayalos.launcher")
+            require(root.optInt("format", -1) == FORMAT)
+            val launcher = decode(root.getJSONObject("launcher"))
+            val advanced = decode(root.getJSONObject("advanced"))
+            val mainPrefs = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
+            val advancedPrefs = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+            val mainEditor = mainPrefs.edit().clear()
+            applyValues(mainEditor, launcher)
+            val advancedEditor = advancedPrefs.edit()
+            applyValues(advancedEditor, advanced.filterKeys { it !in protectedKeys })
+            require(mainEditor.commit() && advancedEditor.commit())
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun encode(values: Map<String, *>): JSONObject {
+        val out = JSONObject()
+        values.forEach { (key, value) ->
+            when (value) {
+                is String -> out.put(key, JSONObject().put("type", "string").put("value", value))
+                is Boolean -> out.put(key, JSONObject().put("type", "boolean").put("value", value))
+                is Int -> out.put(key, JSONObject().put("type", "int").put("value", value))
+                is Long -> out.put(key, JSONObject().put("type", "long").put("value", value))
+                is Float -> out.put(key, JSONObject().put("type", "float").put("value", value.toDouble()))
+                is Set<*> -> out.put(key, JSONObject().put("type", "strings").put("value", JSONArray(value.filterIsInstance<String>())))
+            }
+        }
+        return out
+    }
+
+    private fun decode(source: JSONObject): Map<String, Any> {
+        val out = mutableMapOf<String, Any>()
+        val keys = source.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val item = source.getJSONObject(key)
+            when (item.getString("type")) {
+                "string" -> out[key] = item.getString("value")
+                "boolean" -> out[key] = item.getBoolean("value")
+                "int" -> out[key] = item.getInt("value")
+                "long" -> out[key] = item.getLong("value")
+                "float" -> out[key] = item.getDouble("value").toFloat()
+                "strings" -> {
+                    val array = item.getJSONArray("value")
+                    out[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+                }
+            }
+        }
+        return out
+    }
+
+    private fun applyValues(editor: android.content.SharedPreferences.Editor, values: Map<String, Any>) {
+        values.forEach { (key, value) ->
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            }
+        }
+    }
+}
