@@ -244,13 +244,15 @@ object QuranAudio {
     fun stop() { runCatching { player?.stop() }; player?.release(); player = null }
     fun play(globalAyah: Int, completed: () -> Unit = {}) {
         stop()
-        player = MediaPlayer().apply {
-            setDataSource("https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalAyah.mp3")
-            setOnPreparedListener { it.start() }
-            setOnCompletionListener { completed() }
-            setOnErrorListener { _, _, _ -> true }
-            prepareAsync()
-        }
+        runCatching {
+            player = MediaPlayer().apply {
+                setDataSource("https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalAyah.mp3")
+                setOnPreparedListener { it.start() }
+                setOnCompletionListener { completed() }
+                setOnErrorListener { _, _, _ -> true }
+                prepareAsync()
+            }
+        }.onFailure { player?.release(); player = null }
     }
 }
 
