@@ -25,6 +25,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -45,7 +49,33 @@ enum class HayalProfile(val title: String) { MAIN("Ana kullanıcı"), CHILD("Ço
 /** HayalOS gelişmiş özellikleri. PIN hiçbir zaman açık metin olarak saklanmaz. */
 class AdvancedPrefs(context: Context) {
     private val p = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+    private val repository = HayalSettingsRepository(context)
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var dataStoreValues: Map<String, Any> = emptyMap()
     private val themeDockRows = mutableStateMapOf<String, Int>()
+
+    private fun saveValue(key: String, value: Any) {
+        when (value) {
+            is String -> p.edit().putString(key, value).apply()
+            is Boolean -> p.edit().putBoolean(key, value).apply()
+            is Int -> p.edit().putInt(key, value).apply()
+            is Set<*> -> p.edit().putStringSet(key, value.filterIsInstance<String>().toSet()).apply()
+        }
+        io.launch { repository.setConfigValue(key, value) }
+    }
+
+    init {
+        io.launch {
+            dataStoreValues = repository.configValues().first()
+            dataStoreValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
+            (dataStoreValues["boot_sound"] as? Boolean)?.let { bootSound = it }
+            (dataStoreValues["sound_profile"] as? String)?.let { soundProfile = it }
+            (dataStoreValues["dock_rows"] as? Int)?.let { dockRows = it.coerceIn(1, 2) }
+            Themes.forEach { theme ->
+                (dataStoreValues["dock_rows.${theme.id}"] as? Int)?.let { themeDockRows[theme.id] = it.coerceIn(1, 2) }
+            }
+        }
+    }
 
     var profile by mutableStateOf(
         runCatching { HayalProfile.valueOf(p.getString("profile", "MAIN") ?: "MAIN") }.getOrDefault(HayalProfile.MAIN)
@@ -62,21 +92,21 @@ class AdvancedPrefs(context: Context) {
 
     fun changeProfile(value: HayalProfile) {
         profile = value
-        p.edit().putString("profile", value.name).apply()
+        saveValue("profile", value.name)
     }
 
     fun changeBootSound(value: Boolean) {
         bootSound = value
-        p.edit().putBoolean("boot_sound", value).apply()
+        saveValue("boot_sound", value)
     }
 
     fun changeDockRows(value: Int) {
         dockRows = value.coerceIn(1, 2)
-        p.edit().putInt("dock_rows", dockRows).apply()
+        saveValue("dock_rows", dockRows)
     }
 
-    fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { p.getInt("dock_rows." + themeId, dockRows).coerceIn(1, 2) }
-    fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 2); themeDockRows[themeId] = next; p.edit().putInt("dock_rows." + themeId, next).apply() }
+    fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { (dataStoreValues["dock_rows." + themeId] as? Int ?: p.getInt("dock_rows." + themeId, dockRows)).coerceIn(1, 2) }
+    fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 2); themeDockRows[themeId] = next; saveValue("dock_rows." + themeId, next) }
 
     fun setSoundProfile(context: Context, value: String) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -90,7 +120,7 @@ class AdvancedPrefs(context: Context) {
         }
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (max * pct / 100).coerceIn(0, max), 0) }
         soundProfile = value
-        p.edit().putString("sound_profile", value).apply()
+        saveValue("sound_profile", value)
     }
 
     fun setPin(pin: String): Boolean {
@@ -119,20 +149,22 @@ class AdvancedPrefs(context: Context) {
         finally { spec.clearPassword() }
     }
 
-    fun allowedPackages(): Set<String> = p.getStringSet("child_allowed", emptySet())?.toSet() ?: emptySet()
+    fun allowedPackages(): Set<String> = (dataStoreValues["child_allowed"] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: p.getStringSet("child_allowed", emptySet())?.toSet() ?: emptySet()
 
     fun toggleAllowed(pkg: String) {
         val set = allowedPackages().toMutableSet()
         if (!set.add(pkg)) set.remove(pkg)
-        p.edit().putStringSet("child_allowed", set).apply()
+        dataStoreValues = dataStoreValues + ("child_allowed" to set.toSet())
+        saveValue("child_allowed", set)
     }
 
     fun canLaunch(pkg: String): Boolean = profile != HayalProfile.CHILD || pkg in allowedPackages()
 
-    fun remoteAction(keyCode: Int): String = p.getString("remote_$keyCode", "none") ?: "none"
+    fun remoteAction(keyCode: Int): String = dataStoreValues["remote_$keyCode"] as? String ?: p.getString("remote_$keyCode", "none") ?: "none"
 
     fun setRemoteAction(keyCode: Int, action: String) {
-        p.edit().putString("remote_$keyCode", action).apply()
+        dataStoreValues = dataStoreValues + ("remote_$keyCode" to action)
+        saveValue("remote_$keyCode", action)
     }
 
     fun adbEnabled(context: Context): Boolean = runCatching {
