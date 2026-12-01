@@ -631,7 +631,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val tabs = listOf("Genel", "Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Orbit", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Marka kimliği", "Yedekleme", "Sistem")
     var tab by remember { mutableStateOf(0) }
     var brandName by remember(c.brandName.value) { mutableStateOf(c.brandName.value) }
-    var brandMark by remember(c.brandMark.value) { mutableStateOf(c.brandMark.value) }
     var brandTagline by remember(c.brandTagline.value) { mutableStateOf(c.brandTagline.value) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
@@ -766,13 +765,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                         Text("Marka adı ve logo işareti tema başlıklarında ve açılış ekranında kullanılır.", color = Ink.muted, fontSize = 10.sp)
                         Text("Marka adı", color = Ink.text, fontSize = 11.sp)
                         OutlinedTextField(brandName, { brandName = it.take(24) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Örn. HAYALOS") })
-                        Text("Logo işareti (1–3 karakter)", color = Ink.text, fontSize = 11.sp)
-                        OutlinedTextField(brandMark, { brandMark = it.take(3) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("H / XO / OS") })
+                        Text("Logo: uygulama simgesiyle aynı, tüm temalarda sabit kullanılır.", color = Ink.muted, fontSize = 10.sp)
                         Text("Alt slogan", color = Ink.text, fontSize = 11.sp)
                         OutlinedTextField(brandTagline, { brandTagline = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("İsteğe bağlı slogan") })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassButton("Kaydet", Icons.Rounded.Check) { c.saveBrandName(brandName.trim().ifBlank { "HAYALOS" }); c.saveBrandMark(brandMark.trim().ifBlank { "H" }); c.saveBrandTagline(brandTagline.trim()) }
-                            GlassButton("Varsayılana dön", Icons.Rounded.Refresh) { brandName = "HAYALOS"; brandMark = "H"; brandTagline = "BEYOND THE SCREEN"; c.saveBrandName(brandName); c.saveBrandMark(brandMark); c.saveBrandTagline(brandTagline) }
+                            GlassButton("Kaydet", Icons.Rounded.Check) { c.saveBrandName(brandName.trim().ifBlank { "HAYALOS" }); c.saveBrandTagline(brandTagline.trim()) }
+                            GlassButton("Varsayılana dön", Icons.Rounded.Refresh) { brandName = "HAYALOS"; brandTagline = "BEYOND THE SCREEN"; c.saveBrandName(brandName); c.saveBrandTagline(brandTagline) }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             HLogo(64.dp)
