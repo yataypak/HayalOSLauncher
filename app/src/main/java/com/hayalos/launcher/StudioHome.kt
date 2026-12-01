@@ -46,20 +46,39 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
+    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+    "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange")
+    "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+    "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange")
+    "nebula" -> setOf("calendar", "world", "notes", "timer", "analog", "news", "sports", "exchange")
+    "aurora" -> setOf("quick", "analog", "news", "sports", "exchange")
+    "sunset" -> setOf("system", "recent", "favorites", "quick", "world", "timer", "news", "sports", "exchange")
+    "ocean" -> setOf("calendar", "notes", "quick", "news", "sports", "exchange")
+    "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange")
+    "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange")
+    "studio" -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+    else -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+}
+
 object WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
+    val visibility = mutableStateMapOf<String, Boolean>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val defaults = listOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
 
-    fun load(context: Context, themeId: String) {
+    fun load(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         if (loadedTheme == themeId) return
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
         defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2) }
+        val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
+        visibility.clear()
+        defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
         loadedTheme = themeId
         io.launch {
             val values = HayalSettingsRepository(context).configValues().first()
@@ -77,7 +96,9 @@ object WidgetLayoutState {
 
     private fun save(context: Context, themeId: String) {
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
-            .putString("order.$themeId", order.joinToString(",")).apply()
+            .putString("order.$themeId", order.joinToString(","))
+            .putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(","))
+            .apply()
         val snapshot = defaults.associateWith { sizes[it] ?: 1 }
         io.launch { HayalSettingsRepository(context).setWidgetLayout(themeId, order.joinToString(","), snapshot) }
     }
@@ -91,6 +112,13 @@ object WidgetLayoutState {
         save(context, themeId)
     }
 
+    fun toggleVisibility(context: Context, themeId: String, key: String) {
+        visibility[key] = !(visibility[key] ?: false)
+        save(context, themeId)
+    }
+
+    fun isVisible(key: String): Boolean = visibility[key] == true
+
     fun cycleSize(context: Context, themeId: String, key: String) {
         val next = if ((sizes[key] ?: 1) == 1) 2 else 1
         sizes[key] = next
@@ -98,12 +126,12 @@ object WidgetLayoutState {
         save(context, themeId)
     }
 
-    fun reset(context: Context, themeId: String) {
+    fun reset(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         order.clear()
         order.addAll(defaults)
-        defaults.forEach { sizes[it] = 1 }
+        defaults.forEach { sizes[it] = 1; visibility[it] = it in defaultVisible }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
-        prefs.edit().putString("order.$themeId", order.joinToString(",")).apply()
+        prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
         prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1) }; e.apply() }
         save(context, themeId)
     }
@@ -187,7 +215,7 @@ private fun StudioHomeContent(ui: UiCtx) {
     val context = LocalContext.current
     val themeId = LocalTheme.current.id
     LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
-    val visible = WidgetLayoutState.order.filter { widgetEnabled(ui.cfg, it) }
+    val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             BrandMark()
