@@ -58,21 +58,9 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
 @Composable
 private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
     val context = LocalContext.current
-    LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id) }
-    val extras = when (theme.id) {
-        "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
-        "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange")
-        "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
-        "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange")
-        "nebula" -> setOf("calendar", "world", "notes", "timer", "analog", "news", "sports", "exchange")
-        "aurora" -> setOf("quick", "analog", "news", "sports", "exchange")
-        "sunset" -> setOf("system", "recent", "favorites", "quick", "world", "timer", "news", "sports", "exchange")
-        "ocean" -> setOf("calendar", "notes", "quick", "news", "sports", "exchange")
-        "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange")
-        "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange")
-        else -> emptySet()
-    }
-    val visible = WidgetLayoutState.order.filter { it in extras && widgetEnabled(ui.cfg, it) }
+    LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id, defaultWidgetsForTheme(theme.id)) }
+    val extras = defaultWidgetsForTheme(theme.id)
+    val visible = WidgetLayoutState.order.filter { it in WidgetLayoutState.visibility.keys && WidgetLayoutState.isVisible(it) }
     if (visible.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
