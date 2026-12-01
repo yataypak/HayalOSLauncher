@@ -2,6 +2,7 @@ package com.hayalos.launcher
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +29,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +72,16 @@ object WidgetLayoutState {
         val next = if ((sizes[key] ?: 1) == 1) 2 else 1
         sizes[key] = next
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("size.$key", next).apply()
+    }
+}
+
+@Composable
+private fun StudioAction(icon: ImageVector, onClick: () -> Unit) {
+    val hues = LocalTheme.current.hues
+    FocusBox(Modifier.size(28.dp), CircleShape, onClick = onClick) { focused ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (focused) hues.a else Ink.text, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -163,11 +180,11 @@ fun StudioHome(ui: UiCtx) {
                     ) {
                         StudioWidget(key, ui, Modifier.fillMaxSize())
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp)
-                        GlassButton(if (size == 2) "Küçült" else "Büyüt", Icons.Rounded.AspectRatio) {
-                            WidgetLayoutState.cycleSize(context, key)
-                        }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.move(context, key, -1) }
+                        StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.move(context, key, 1) }
+                        StudioAction(Icons.Rounded.AspectRatio) { WidgetLayoutState.cycleSize(context, key) }
                     }
                 }
             }
