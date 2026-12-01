@@ -152,10 +152,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var noteEdit by remember { mutableStateOf(false) }
 
     LaunchedEffect(page, cfg.wMedia.value) {
+        val saved = ctx.getSharedPreferences("hayalos_continue", 0)
+        val savedTitle = saved.getString("title", "").orEmpty()
+        if (savedTitle.isNotBlank() && live.lastMedia == null) {
+            live.lastMedia = LastMediaInfo(savedTitle, saved.getString("artist", "").orEmpty(), saved.getString("app", "").orEmpty(), saved.getString("package", "").orEmpty())
+        }
         while (cfg.wMedia.value || page == "nowplaying") {
             val r = withContext(Dispatchers.Default) { readMedia(ctx) }
             live.mediaPermission = r.first
             live.media = r.second
+            r.second?.let { media ->
+                val last = LastMediaInfo(media.title, media.artist, media.app, ctx.getSharedPreferences("hayalos_continue", 0).getString("package", "").orEmpty())
+                live.lastMedia = last
+                saved.edit().putString("title", last.title).putString("artist", last.artist).putString("app", last.app).apply()
+            }
             delay(if (cfg.lite.value) 5000L else 2000L)
         }
     }
