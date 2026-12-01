@@ -567,7 +567,7 @@ fun KeyTestPage(onBack: () -> Unit) {
 fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val c = ui.cfg; val store = ui.store
-    val tabs = listOf("Menü", "Akıllı sahneler", "Genel", "Görünüm", "Ana ekran", "Uygulamalar", "Dock", "Orbit", "Yedekleme", "Kumanda", "Sistem")
+    val tabs = listOf("Menü", "Akıllı sahneler", "Genel", "Görünüm", "Ana ekran", "Widget’lar", "Uygulamalar", "Dock", "Orbit", "Yedekleme", "Kumanda", "İzinler", "Güncelleme", "Cihaz")
     var tab by remember { mutableStateOf(0) }
     val glassN = listOf("Düşük", "Orta", "Yüksek"); val growN = listOf("Düşük", "Orta", "Yüksek")
     val countN = listOf("5 uygulama", "7 uygulama", "9 uygulama"); val curveN = listOf("Düz", "Orta", "Derin"); val sizeN = listOf("Küçük", "Orta", "Büyük")
@@ -579,7 +579,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Favoriler", store.favorites.size.toString() + " favori uygulama", "Aç") { ui.goApps("Favoriler") },
             SRow("Son kullanılanlar", "HayalOS'tan açtıkların", "Aç") { ui.goApps("Son kullanılan") },
             SRow("Ara", "Uygulama ara", "Aç") { ui.go("search") },
-            SRow("Widget Studio", "Widget'ları aç/kapat", "Aç") { ui.go("widgets") },
+            SRow("Widget Studio", "Aktif temanın widget'larını ekle, kaldır ve düzenle", "Aç") { ui.go("widgets") },
             SRow("Orbit", "Dairesel uygulama gezintisi", "Aç") { ui.go("orbit") },
             SRow("Kontrol merkezi", "Sistem kısayolları ve bilgi", "Aç") { ui.go("control") },
             SRow("Hızlı ayarlar", "Wi‑Fi, Bluetooth, ses", "Aç") { ui.quick() },
@@ -651,7 +651,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Menü tuşu", "Her yerden kontrol merkezini açar; uygulamada seçenekleri açar", "Sabit") {}
         )
         else -> listOf(
-            SRow("Varsayılan ana ekran", "HayalOS'u ana ekran olarak seç", "Aç") { ui.system(Settings.ACTION_HOME_SETTINGS) },
+            SRow("Varsayılan ana ekran", "HayalOS'u cihazın HOME uygulaması olarak seç", "Seç") { if (Build.VERSION.SDK_INT >= 29) { val role = ctx.getSystemService(android.app.role.RoleManager::class.java); if (role?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) ctx.startActivity(role.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) else ui.system(Settings.ACTION_HOME_SETTINGS) } else ui.system(Settings.ACTION_HOME_SETTINGS) },
             SRow("Bildirim erişimi", "Bildirim merkezi ve medya için izin", "Aç") { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") },
             SRow("Tüm Android ayarları", "Sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
             SRow("Performance Lab", "RAM, açılış süresi, performans profili ve rapor", "Aç") { ui.go("perf") },
