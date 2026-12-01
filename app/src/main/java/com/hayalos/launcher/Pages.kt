@@ -43,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
@@ -157,8 +159,8 @@ fun BootScreen() {
         ) {
             HLogo(120.dp)
             Spacer(Modifier.height(10.dp))
-            Text("HAYALOS", color = Ink.text, fontSize = 26.sp, letterSpacing = 9.sp, fontWeight = FontWeight.Bold)
-            Text("BEYOND THE SCREEN", color = h.a, fontSize = 10.sp, letterSpacing = 5.sp)
+            Text(LocalBrandName.current, color = Ink.text, fontSize = 26.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(LocalBrandTagline.current, color = h.a, fontSize = 10.sp, letterSpacing = 3.sp, maxLines = 1)
         }
     }
 }
@@ -734,7 +736,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Update Center", "Yeni GitHub sürümlerini kontrol et ve onaylayarak kur", "Aç") { ui.go("update") },
             SRow("Icon Studio", "Uygulama simgelerini özelleştir", "Aç") { ui.go("icons") }
         )
-        14, 15 -> emptyList()
+        14, 15 -> listOf(
+            SRow("Ayarları dışa aktar", "JSON yedeği oluştur", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
+            SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
+        )
         else -> listOf(
             SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
             SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
