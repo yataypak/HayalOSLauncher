@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -80,6 +81,7 @@ object WidgetLayoutState {
     val sizes = mutableStateMapOf<String, Int>()
     val visibility = mutableStateMapOf<String, Boolean>()
     val accents = mutableStateMapOf<String, Int>()
+    val shapes = mutableStateMapOf<String, Int>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val defaults = listOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
@@ -94,7 +96,7 @@ object WidgetLayoutState {
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
-        defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1) }
+        defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1); shapes[it] = prefs.getInt("shape.$themeId.$it", 0).coerceIn(0, 3) }
         loadedTheme = themeId
         io.launch {
             val values = HayalSettingsRepository(context).configValues().first()
@@ -144,6 +146,12 @@ object WidgetLayoutState {
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("accent.$themeId.$key", next).apply()
     }
 
+    fun cycleShape(context: Context, themeId: String, key: String) {
+        val next = ((shapes[key] ?: 0) + 1) % 4
+        shapes[key] = next
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("shape.$themeId.$key", next).apply()
+    }
+
     fun cycleSize(context: Context, themeId: String, key: String) {
         val next = if ((sizes[key] ?: 1) == 1) 2 else 1
         sizes[key] = next
@@ -154,10 +162,10 @@ object WidgetLayoutState {
     fun reset(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         order.clear()
         order.addAll(defaults)
-        defaults.forEach { sizes[it] = 1; visibility[it] = it in defaultVisible; accents[it] = -1 }
+        defaults.forEach { sizes[it] = 1; visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("accent.$themeId.$it", -1) }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
         save(context, themeId)
     }
 }
@@ -182,6 +190,7 @@ fun WidgetEditDialog(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Boyut", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleSize(context, themeId, key) }
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
+                GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
@@ -271,25 +280,32 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     val baseTheme = LocalTheme.current
     val accentIndex = WidgetLayoutState.accent(key)
     val widgetTheme = if (accentIndex >= 0) baseTheme.copy(hues = Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)]) else baseTheme
+    val cardShape = when (WidgetLayoutState.shapes[key] ?: 0) {
+        1 -> CutCornerShape(16.dp)
+        2 -> RoundedCornerShape(30.dp)
+        3 -> RoundedCornerShape(6.dp)
+        else -> RoundedCornerShape(18.dp)
+    }
+    val widgetModifier = modifier.clip(cardShape)
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
     when (key) {
-        "clock" -> Panel(modifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp) }
-        "weather" -> WeatherPanel(ui, modifier)
-        "prayer" -> PrayerPanel(ui, modifier)
-        "media" -> MediaPanel(ui, modifier)
-        "system" -> SystemPanel(ui, modifier)
+        "clock" -> Panel(widgetModifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp) }
+        "weather" -> WeatherPanel(ui, widgetModifier)
+        "prayer" -> PrayerPanel(ui, widgetModifier)
+        "media" -> MediaPanel(ui, widgetModifier)
+        "system" -> SystemPanel(ui, widgetModifier)
         "favorites" -> AppRowPanel(ui, "Favoriler", ui.favorites, "Henüz favori yok.", modifier, 36.dp)
         "recent" -> AppRowPanel(ui, "Son uygulamalar", ui.recents, "Henüz uygulama açılmadı.", modifier, 36.dp)
-        "quick" -> QuickPanel(ui, modifier)
-        "analog" -> AnalogClockPanel(modifier)
-        "calendar" -> CalendarPanel(modifier)
-        "world" -> WorldClockPanel(modifier)
-        "notes" -> NotesPanel(ui, modifier)
-        "timer" -> TimerPanel(ui, modifier)
-        "news" -> FeedPanel("Haberler • BBC Türkçe RSS", ui.live.newsFeed, modifier)
-        "sports" -> FeedPanel("Futbol • ESPN", ui.live.sportsFeed, modifier)
-        "exchange" -> FeedPanel("Döviz • EUR bazlı", ui.live.exchangeFeed, modifier)
-        "appcards" -> AppWidgetsPanel(ui, modifier)
+        "quick" -> QuickPanel(ui, widgetModifier)
+        "analog" -> AnalogClockPanel(widgetModifier)
+        "calendar" -> CalendarPanel(widgetModifier)
+        "world" -> WorldClockPanel(widgetModifier)
+        "notes" -> NotesPanel(ui, widgetModifier)
+        "timer" -> TimerPanel(ui, widgetModifier)
+        "news" -> FeedPanel("Haberler • BBC Türkçe RSS", ui.live.newsFeed, widgetModifier)
+        "sports" -> FeedPanel("Futbol • ESPN", ui.live.sportsFeed, widgetModifier)
+        "exchange" -> FeedPanel("Döviz • EUR bazlı", ui.live.exchangeFeed, widgetModifier)
+        "appcards" -> AppWidgetsPanel(ui, widgetModifier)
     }
     }
 }
