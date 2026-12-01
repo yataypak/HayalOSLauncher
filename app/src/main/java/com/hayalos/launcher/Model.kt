@@ -74,6 +74,9 @@ class Cfg(private val p: SharedPreferences) {
     val wWorld = mutableStateOf(p.getBoolean("wWorld", true))
     val wNote = mutableStateOf(p.getBoolean("wNote", true))
     val wTimer = mutableStateOf(p.getBoolean("wTimer", true))
+    val wNews = mutableStateOf(p.getBoolean("wNews", true))
+    val wSports = mutableStateOf(p.getBoolean("wSports", true))
+    val wExchange = mutableStateOf(p.getBoolean("wExchange", true))
     val note = mutableStateOf(p.getString("note", "") ?: "")
     /** Performans tasarrufu: arka plan sorgularını seyreltir. */
     val lite = mutableStateOf(p.getBoolean("lite", false))
@@ -131,7 +134,7 @@ class Cfg(private val p: SharedPreferences) {
         theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; bigText.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
         wMedia.value = true; wRecent.value = true; wFav.value = true; wQuick.value = true; wDock.value = true
-        wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; note.value = ""; lite.value = false
+        wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; note.value = ""; lite.value = false
     }
 }
 
