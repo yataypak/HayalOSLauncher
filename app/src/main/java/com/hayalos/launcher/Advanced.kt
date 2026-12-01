@@ -64,6 +64,17 @@ class AdvancedPrefs(context: Context) {
         io.launch { repository.setConfigValue(key, value) }
     }
 
+    var profile by mutableStateOf(
+        runCatching { HayalProfile.valueOf(p.getString("profile", "MAIN") ?: "MAIN") }.getOrDefault(HayalProfile.MAIN)
+    )
+        private set
+    var bootSound by mutableStateOf(p.getBoolean("boot_sound", false))
+        private set
+    var soundProfile by mutableStateOf(p.getString("sound_profile", "standard") ?: "standard")
+        private set
+    var dockRows by mutableStateOf(p.getInt("dock_rows", 1).coerceIn(1, 2))
+        private set
+
     init {
         io.launch {
             dataStoreValues = repository.configValues().first()
@@ -76,17 +87,6 @@ class AdvancedPrefs(context: Context) {
             }
         }
     }
-
-    var profile by mutableStateOf(
-        runCatching { HayalProfile.valueOf(p.getString("profile", "MAIN") ?: "MAIN") }.getOrDefault(HayalProfile.MAIN)
-    )
-        private set
-    var bootSound by mutableStateOf(p.getBoolean("boot_sound", false))
-        private set
-    var soundProfile by mutableStateOf(p.getString("sound_profile", "standard") ?: "standard")
-        private set
-    var dockRows by mutableStateOf(p.getInt("dock_rows", 1).coerceIn(1, 2))
-        private set
 
     val hasPin: Boolean get() = !p.getString("pin_hash", null).isNullOrBlank()
 
