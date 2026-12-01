@@ -98,7 +98,10 @@ val Themes = listOf(
         Color(0xCC12060A), Color(0xAAFF3B4E), Color(0x55FF9A3D), 8.dp, true, FontWeight.ExtraBold, false, false, 2, 5),
     AppTheme("sakura", "SAKURA", "Pembe taç yaprakları, yuvarlak kartlar",
         Hues("Sakura", Color(0xFFFF9EC8), Color(0xFFC59BFF), Color(0xFFFFD1A6)),
-        Color(0x99281236), Color(0x88FF9EC8), Color(0x44C59BFF), 28.dp, false, FontWeight.ExtraLight, true, false, 1, 2)
+        Color(0x99281236), Color(0x88FF9EC8), Color(0x44C59BFF), 28.dp, false, FontWeight.ExtraLight, true, false, 1, 2),
+    AppTheme("studio", "HAYALOS STUDIO", "Kişiselleştirilebilir sürükle-bırak panel düzeni",
+        Hues("Studio", Color(0xFF55E6C1), Color(0xFF6B8CFF), Color(0xFFFFC46B)),
+        Color(0xCC091827), Color(0xAA55E6C1), Color(0x556B8CFF), 18.dp, false, FontWeight.SemiBold, true, false, 0, 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
