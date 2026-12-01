@@ -205,15 +205,27 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     ) {
         Box(
             Modifier.fillMaxSize().onKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") { page = "control"; true }
-                else if (e.type == KeyEventType.KeyDown && e.key.nativeKeyCode in listOf(
-                    android.view.KeyEvent.KEYCODE_F1, android.view.KeyEvent.KEYCODE_F2,
-                    android.view.KeyEvent.KEYCODE_F3, android.view.KeyEvent.KEYCODE_F4,
-                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_GUIDE,
-                    android.view.KeyEvent.KEYCODE_INFO
-                )) {
-                    val action = advanced.remoteAction(e.key.nativeKeyCode)
-                    if (action != "none") { performRemoteAction(action, { page = it }, { tab -> appsTab = tab; page = "apps" }); true } else false
+                val native = e.nativeKeyEvent
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") {
+                    page = "control"; true
+                } else if (native.keyCode in remoteKeyCodes) {
+                    val code = native.keyCode
+                    val hasMapping = advanced.remoteAction(code, false) != "none" || advanced.remoteAction(code, true) != "none"
+                    if (!hasMapping) false
+                    else if (e.type == KeyEventType.KeyDown) true
+                    else {
+                        val longPress = native.eventTime - native.downTime >= 550L
+                        val chosen = advanced.remoteAction(code, longPress).let { if (it == "none" && longPress) advanced.remoteAction(code, false) else it }
+                        if (chosen != "none") {
+                            performRemoteAction(
+                                chosen,
+                                { page = it },
+                                { tab -> appsTab = tab; page = "apps" },
+                                { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } }
+                            )
+                        }
+                        true
+                    }
                 } else false
             }
         ) {
