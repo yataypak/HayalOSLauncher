@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Apps
@@ -325,8 +326,13 @@ fun WidgetLongPressHost(
         3 -> RoundedCornerShape(6.dp)
         else -> RoundedCornerShape(18.dp)
     }
+    val baseHeight = if (themeId == "studio") 145f else 86f
+    val resizedModifier = modifier.graphicsLayer {
+        scaleX = (WidgetLayoutState.width(key) / 218f).coerceIn(0.65f, 2.5f)
+        scaleY = (WidgetLayoutState.height(key) / baseHeight).coerceIn(0.65f, 2.5f)
+    }
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
-        FocusBox(modifier, shape, onLongClick = { editing = true }, onClick = {}) {
+        FocusBox(resizedModifier, shape, onLongClick = { editing = true }, onClick = {}) {
             Box(Modifier.fillMaxSize()) { content() }
         }
     }
