@@ -60,7 +60,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
     val context = LocalContext.current
     LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id, defaultWidgetsForTheme(theme.id)) }
     val extras = defaultWidgetsForTheme(theme.id)
-    val visible = WidgetLayoutState.order.filter { it in WidgetLayoutState.visibility.keys && WidgetLayoutState.isVisible(it) }
+    val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     if (visible.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
