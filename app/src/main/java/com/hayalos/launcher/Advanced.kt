@@ -239,7 +239,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 if (advanced.hasPin && !advanced.verifyPin(currentPin)) pinError = "Mevcut PIN yanlış."
                 else if (!advanced.setPin(newPin)) pinError = "PIN 4–8 rakam olmalıdır."
                 else {
-                    pendingProfile?.let { advanced.setProfile(it) }
+                    pendingProfile?.let { advanced.changeProfile(it) }
                     pendingProfile = null
                     pinDialog = false; currentPin = ""; newPin = ""; pinError = ""
                 }
