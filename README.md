@@ -36,6 +36,7 @@ Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
 - İzin ve erişim merkezi: Android 13+ bildirim izni, bildirim dinleme özel erişimi, ön plan konumu, Android sürümüne uygun medya izinleri ve SAF dosya/klasör seçimi.
 - Konumdan şehir seçimi: izin verildiğinde cihazın son bilinen konumuna en yakın desteklenen şehir seçilir; arka plan konumu istenmez.
 - Wallpaper Center: Android güvenli görsel seçicisiyle seçilen duvar kâğıdı ana ekran arka planında kullanılır.
+- HayalOS Studio: ayrı ana ekran teması; widget kartlarını uzun basıp sürükleyerek sırala ve kartları büyüt/küçült.
 - Icon Studio: her uygulamaya ayrı özel simge görseli atanabilir; seçilen URI cihazda saklanır.
 - Update Center: GitHub Releases kontrolü, APK indirme ve Android paket yükleyicisine kullanıcı onayıyla geçiş.
 - Mevcut Android APK workflow'u korunur; 4.2.0 geliştirme dalında da çalışır.
@@ -43,7 +44,7 @@ Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
 ## Platform kısıtları ve kalan işler
 - Bildirim dinleme erişimi ve bilinmeyen kaynaklardan APK yükleme, kullanıcı tarafından Android sistem ekranında ayrıca onaylanır.
 - HDMI giriş değiştirme, ADB'yi açıp kapatma ve bazı medya komutları TV üreticisinin/Android sürümünün izin verdiği ölçüde çalışır; HayalOS bunları sessizce zorlamaz.
-- Widget Studio sürükle-bırak ve boyutlandırma, widget haber/spor/RSS/kur takımları, tam Room/DataStore geçişi ve tema bazlı bağımsız dock/widget düzenleyicisi sonraki geliştirme aşamasındadır.
+- Haber/spor/RSS/kur widget'ları, tam Room/DataStore geçişi ve tema bazlı bağımsız dock/widget editörleri sonraki geliştirme aşamasındadır.
 - Update Center yalnızca GitHub Releases içinde yayımlanmış APK varlıklarını indirebilir; henüz release yayımlanmadıysa sürüm bulunamadığını gösterir.
 
 ## Derleme
