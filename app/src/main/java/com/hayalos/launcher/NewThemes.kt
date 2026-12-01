@@ -152,28 +152,35 @@ fun VatanHome(ui: UiCtx) {
 @Composable
 fun ContinueWatchingPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val media = ui.live.media
+    val last = ui.live.lastMedia
     Panel(modifier, "KALDIĞIN YERDEN DEVAM ET") {
-        if (media == null) {
+        if (media == null && last == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(9.dp))
                 Column {
                     Text("Son izlenen içerik bekleniyor", color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Netflix, YouTube ve TV uygulaması medya oturumu paylaşırsa burada görünür.", color = Ink.muted, fontSize = 8.sp, maxLines = 2)
+                    Text("Desteklenen uygulamaların medya oturumu paylaştığı içerikler burada saklanır.", color = Ink.muted, fontSize = 8.sp, maxLines = 2)
                 }
             }
         } else {
+            val title = media?.title ?: last?.title.orEmpty()
+            val artist = media?.artist ?: last?.artist.orEmpty()
+            val app = media?.app ?: last?.app.orEmpty()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Box(Modifier.size(54.dp).background(LocalTheme.current.hues.a.copy(alpha = .15f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                    if (media.art != null) androidx.compose.foundation.Image(media.art, null, Modifier.fillMaxSize())
+                    if (media?.art != null) androidx.compose.foundation.Image(media.art, null, Modifier.fillMaxSize())
                     else Icon(Icons.Rounded.PlayArrow, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(28.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(media.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text(listOf(media.artist, media.app).filter { it.isNotBlank() }.joinToString(" • "), color = Ink.muted, fontSize = 8.sp, maxLines = 1)
-                    Text(if (media.playing) "Şu anda oynatılıyor" else "Devam etmeye hazır", color = LocalTheme.current.hues.a, fontSize = 8.sp)
+                    Text(title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(listOf(artist, app).filter { it.isNotBlank() }.joinToString(" • "), color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                    Text(if (media?.playing == true) "Şu anda oynatılıyor" else "Devam etmeye hazır", color = LocalTheme.current.hues.a, fontSize = 8.sp)
                 }
-                FocusBox(Modifier.size(38.dp), RoundedCornerShape(19.dp), onClick = { runCatching { media.controller.transportControls.play() } }) {
+                FocusBox(Modifier.size(38.dp), RoundedCornerShape(19.dp), onClick = {
+                    if (media != null) runCatching { media.controller.transportControls.play() }
+                    else last?.let { saved -> ui.apps.firstOrNull { it.pkg == saved.packageName }?.let(ui.open) }
+                }) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, tint = LocalTheme.current.hues.a) }
                 }
             }
