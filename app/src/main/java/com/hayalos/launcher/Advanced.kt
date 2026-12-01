@@ -12,6 +12,8 @@ import android.util.Base64
 import android.view.KeyEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -39,6 +41,12 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusable
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import androidx.compose.ui.unit.dp
@@ -176,6 +184,17 @@ class AdvancedPrefs(context: Context) {
         saveValue(key, action)
     }
 
+    fun customRemoteKeys(): List<Pair<Int, String>> = p.all.mapNotNull { (key, value) ->
+        if (!key.startsWith("remote_label_") || value !is String) null
+        else key.removePrefix("remote_label_").toIntOrNull()?.let { it to value }
+    }.sortedBy { it.second }
+
+    fun mappedRemoteKeyCodes(): Set<Int> = remoteKeyCodes + customRemoteKeys().map { it.first }
+
+    fun addCustomRemoteKey(keyCode: Int, label: String) {
+        if (keyCode !in remoteKeyCodes && keyCode > 0) p.edit().putString("remote_label_$keyCode", label).apply()
+    }
+
     fun remoteProfile(): String = p.getString("remote_profile", "android_tv") ?: "android_tv"
 
     fun setRemoteProfile(profile: String) {
@@ -269,7 +288,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    var pinDialog by remember { mutableStateOf(false) }
+    var pinDialog by remember { mutableStateOf(false) }\n    var captureRemoteKey by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
     var currentPin by remember { mutableStateOf("") }
@@ -296,7 +315,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     val soundNames = mapOf("standard" to "Standart", "cinema" to "Sinema", "night" to "Gece", "dialogue" to "Diyalog", "music" to "Müzik")
-    val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
+    val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }\n    val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
     val rows = buildList {
         add(SRow("Aktif profil", "Ana kullanıcı / çocuk / misafir", advanced.profile.title) {})
         HayalProfile.values().forEach { mode ->
@@ -361,7 +380,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = remoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili")
+    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         when (section) {
@@ -379,6 +398,8 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         }
         SettingsList(visibleRows, Modifier.weight(1f))
     }
+
+    if (captureRemoteKey) RemoteKeyCaptureDialog(advanced) { captureRemoteKey = false }
 
     if (pinDialog) {
         AlertDialog(
@@ -422,4 +443,40 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             dismissButton = { TextButton(onClick = { profileDialog = null; currentPin = ""; pinError = "" }) { Text("İptal") } }
         )
     }
+}
+
+
+@Composable
+private fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
+    val requester = remember { FocusRequester() }
+    var captured by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Kumanda tuşunu tanı") },
+        text = {
+            Box(
+                Modifier.fillMaxWidth().height(110.dp)
+                    .focusRequester(requester).focusable()
+                    .onPreviewKeyEvent { event ->
+                        val code = event.nativeKeyEvent.keyCode
+                        if (event.type == KeyEventType.KeyDown && code > 0 &&
+                            code != KeyEvent.KEYCODE_BACK && code != KeyEvent.KEYCODE_DPAD_CENTER &&
+                            code != KeyEvent.KEYCODE_ENTER && code != KeyEvent.KEYCODE_HOME &&
+                            code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN
+                        ) {
+                            val label = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ')
+                            advanced.addCustomRemoteKey(code, label)
+                            captured = "$label • $code"
+                            true
+                        } else false
+                    },
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                Text(if (captured.isBlank()) "Eşleştirmek istediğin özel kumanda tuşuna bas." else "Tanınan tuş: $captured", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
+    )
+    LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
 }
