@@ -119,7 +119,7 @@ private fun StudioAction(icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
-private fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
+fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     "clock" -> cfg.wClock.value
     "weather" -> cfg.wWeather.value
     "prayer" -> cfg.wPrayer.value
@@ -160,7 +160,7 @@ private fun widgetTitle(key: String): String = when (key) {
 }
 
 @Composable
-private fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
+fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     when (key) {
         "clock" -> Panel(modifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp) }
         "weather" -> WeatherPanel(ui, modifier)
