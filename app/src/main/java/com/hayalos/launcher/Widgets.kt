@@ -3,6 +3,7 @@ package com.hayalos.launcher
 import android.os.Build
 import android.graphics.BitmapFactory
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -430,6 +431,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                 AndroidView(factory = { context -> WebView(context).apply {
                     settings.javaScriptEnabled = false
                     settings.domStorageEnabled = false
+                    webViewClient = WebViewClient()
                     loadUrl(item.link)
                 } }, modifier = Modifier.fillMaxSize())
             }
