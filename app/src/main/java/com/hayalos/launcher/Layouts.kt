@@ -100,7 +100,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                             )
                         },
                     onLongClick = { editingWidget = key },
-                    onClick = { editingWidget = key }
+                    onClick = {}
                 ) {
                     StudioWidget(key, ui, Modifier.fillMaxSize())
                 }
