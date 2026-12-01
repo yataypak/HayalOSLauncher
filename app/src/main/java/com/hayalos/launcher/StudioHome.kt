@@ -294,6 +294,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
 private fun StudioHomeContent(ui: UiCtx) {
     val context = LocalContext.current
     val themeId = LocalTheme.current.id
+    var editingWidget by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,7 +313,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                 val size = WidgetLayoutState.sizes[key] ?: 1
                 var dragDistance = 0f
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Box(
+                    FocusBox(
                         Modifier.fillMaxWidth().height(if (size == 2) 230.dp else 145.dp)
                             .pointerInput(key) {
                                 detectDragGesturesAfterLongPress(
@@ -327,8 +328,10 @@ private fun StudioHomeContent(ui: UiCtx) {
                                         }
                                     }
                                 )
-                            }
-                    ) {
+                            },
+                        onLongClick = { editingWidget = key },
+                        onClick = { editingWidget = key }
+                    ) { _ ->
                         StudioWidget(key, ui, Modifier.fillMaxSize())
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -341,6 +344,9 @@ private fun StudioHomeContent(ui: UiCtx) {
             }
         }
         if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 38.dp)
+    }
+    editingWidget?.let { key ->
+        WidgetEditDialog(key, ui, context, themeId) { editingWidget = null }
     }
 }
 
