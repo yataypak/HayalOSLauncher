@@ -42,7 +42,7 @@ object WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
     private var loaded = false
-    private val defaults = listOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer")
+    private val defaults = listOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
 
     fun load(context: Context) {
         if (loaded) return
@@ -99,6 +99,9 @@ private fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     "world" -> cfg.wWorld.value
     "notes" -> cfg.wNote.value
     "timer" -> cfg.wTimer.value
+    "news" -> cfg.wNews.value
+    "sports" -> cfg.wSports.value
+    "exchange" -> cfg.wExchange.value
     else -> false
 }
 
@@ -116,6 +119,9 @@ private fun widgetTitle(key: String): String = when (key) {
     "world" -> "Dünya saati"
     "notes" -> "Kişisel not"
     "timer" -> "Zamanlayıcı"
+    "news" -> "Haberler / RSS"
+    "sports" -> "Spor sonuçları"
+    "exchange" -> "Döviz kurları"
     else -> key
 }
 
@@ -135,6 +141,9 @@ private fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "world" -> WorldClockPanel(modifier)
         "notes" -> NotesPanel(ui, modifier)
         "timer" -> TimerPanel(ui, modifier)
+        "news" -> FeedPanel("Haberler • BBC Türkçe RSS", ui.live.newsFeed, modifier)
+        "sports" -> FeedPanel("Futbol • ESPN", ui.live.sportsFeed, modifier)
+        "exchange" -> FeedPanel("Döviz • EUR bazlı", ui.live.exchangeFeed, modifier)
     }
 }
 
