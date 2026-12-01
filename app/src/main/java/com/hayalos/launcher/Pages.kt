@@ -474,6 +474,9 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
         SRow("Dünya saati", "İstanbul, Londra, New York, Tokyo, Dubai • Aurora, Ocean", onOff(c.wWorld.value)) { c.flip("wWorld", c.wWorld) },
         SRow("Kişisel not", "Düzenle ile yaz, cihazda saklanır • Aurora, Sunset, Crimson", onOff(c.wNote.value)) { c.flip("wNote", c.wNote) },
         SRow("Zamanlayıcı", "5/10/15/30 dk, bitince sesli uyarı • Aurora, Ocean, Crimson", onOff(c.wTimer.value)) { c.flip("wTimer", c.wTimer) },
+        SRow("Haberler / RSS", "BBC Türkçe RSS • internet ve çevrimdışı önbellek", onOff(c.wNews.value)) { c.flip("wNews", c.wNews) },
+        SRow("Spor sonuçları", "ESPN futbol skor ve fikstür servisi", onOff(c.wSports.value)) { c.flip("wSports", c.wSports) },
+        SRow("Döviz kurları", "Frankfurter API • EUR bazlı USD, TRY, GBP", onOff(c.wExchange.value)) { c.flip("wExchange", c.wExchange) },
         SRow("Şehir", "Hava ve namaz vakitleri için konum", ui.city.name) { c.cycle("city", c.city, Cities.size) }
     )
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
