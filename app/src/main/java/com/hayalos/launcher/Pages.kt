@@ -628,8 +628,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Genel", "Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Orbit", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Marka kimliği", "Yedekleme", "Sistem")
-    var tab by remember { mutableStateOf(0) }
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Orbit", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Marka kimliği", "Yedekleme", "Sistem")
+    var tab by remember { mutableStateOf(1) }
     var brandName by remember(c.brandName.value) { mutableStateOf(c.brandName.value) }
     var brandTagline by remember(c.brandTagline.value) { mutableStateOf(c.brandTagline.value) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
@@ -650,6 +650,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç", "Wallpaper Center") { ui.go("wallpaper") }
         )
         2 -> listOf(
+            SRow("Ana ekran düzeni", "Ana ekran widget yerleşimini, boyutlarını ve sırasını düzenle", "Düzenle") { ui.go("widgets") },
             SRow("Ana ekran önizlemesi", "Seçili tema ve widget düzenine dön", "Ana ekran") { onBack() }
         )
         3 -> listOf(
@@ -658,7 +659,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Tarihi göster", "Saat widget'ında tarih satırı", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
             SRow("Sistem bilgileri", "Ana ekranda sistem bilgi satırı", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
             SRow("Saat widget'ı", "Dijital saat ve tarih", onOff(c.wClock.value)) { c.flip("wClock", c.wClock) },
-            SRow("Hava durumu şehri", "Hava durumu ve namaz vakitleri için konum", ui.city.name) { c.cycle("city", c.city, Cities.size) },
             SRow("Hava durumu widget'ı", "Seçili şehrin hava durumu", onOff(c.wWeather.value)) { c.flip("wWeather", c.wWeather) },
             SRow("Namaz vakitleri widget'ı", "Günlük vakit bilgileri", onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
             SRow("Sistem durumu widget'ı", "RAM, depolama ve bağlantı", onOff(c.wSystem.value)) { c.flip("wSystem", c.wSystem) },
@@ -756,13 +756,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                tabs.forEachIndexed { index, title -> GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == index) { tab = index } }
+                tabs.forEachIndexed { index, title -> val targetTab = index + 1; GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == targetTab) { tab = targetTab } }
             }
             Spacer(Modifier.width(16.dp))
             if (tab == 14) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Panel(Modifier.fillMaxWidth(), "Kişisel marka kimliği") {
-                        Text("Marka adı ve logo işareti tema başlıklarında ve açılış ekranında kullanılır.", color = Ink.muted, fontSize = 10.sp)
+                        Text("Marka adı tema başlıklarında ve açılış ekranında kullanılır.", color = Ink.muted, fontSize = 10.sp)
                         Text("Marka adı", color = Ink.text, fontSize = 11.sp)
                         OutlinedTextField(brandName, { brandName = it.take(24) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Örn. HAYALOS") })
                         Text("Logo: uygulama simgesiyle aynı, tüm temalarda sabit kullanılır.", color = Ink.muted, fontSize = 10.sp)
