@@ -99,7 +99,7 @@ object WidgetLayoutState {
     val shapes = mutableStateMapOf<String, Int>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val defaults = listOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    private val defaults = listOf("clock", "weather", "prayer", "quran", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 
     fun load(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         if (loadedTheme == themeId) return
