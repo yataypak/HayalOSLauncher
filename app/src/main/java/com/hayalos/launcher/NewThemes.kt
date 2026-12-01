@@ -42,7 +42,7 @@ fun HorizonHome(ui: UiCtx) {
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth())
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.2f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.2f).fillMaxWidth(), fullDashboard = true)
             }
         }
         Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -68,7 +68,7 @@ fun AtlasHome(ui: UiCtx) {
                 if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth(), forecast = true)
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.25f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.25f).fillMaxWidth(), fullDashboard = true)
                 if (c.wQuran.value) QuranWidgetPanel(ui, Modifier.weight(1f).fillMaxWidth())
             }
         }
@@ -89,7 +89,7 @@ fun ZenHome(ui: UiCtx) {
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (c.wQuran.value) QuranWidgetPanel(ui, Modifier.weight(1.05f).fillMaxHeight())
-            if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight(), list = true)
+            if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight(), list = true, fullDashboard = true)
         }
         Row(Modifier.fillMaxWidth().height(82.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
@@ -136,7 +136,7 @@ fun VatanHome(ui: UiCtx) {
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxWidth(), fullDashboard = true)
                 if (c.wQuran.value) QuranWidgetPanel(ui, Modifier.weight(1f).fillMaxWidth())
             }
             Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
