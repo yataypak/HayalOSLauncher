@@ -61,7 +61,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -110,6 +113,7 @@ object PrayerPrefs {
     private const val AUDIO = "adhan_audio"
     val adhanOptions = listOf(
         "Türkiye • Geleneksel ezan" to "Adhan_Turkey_1_(أذان_تركيا).mp3",
+        "Mişari Raşid el-Afasi • Kuveyt" to "Mishary_Rashid_Alafasy_1_-_Kuwait_(مشاري_راشد_العفاسي_-_الكويت).mp3",
         "Mescid-i Aksa • Kudüs" to "Adhan_Al_Aqsa_-_Jerusalem_(أذان_المسجد_الأقصى_-_القدس).mp3",
         "Mescid-i Nebevî • Medine" to "Adhan_Al_Haram_Al_Madani_-_Al_Madinah_1_(أذان_الحرم_المدني_-_المدينة_المنورة).mp3"
     )
@@ -126,22 +130,35 @@ object PrayerPrefs {
 
 object PrayerReminderScheduler {
     private const val REQUEST = 74321
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     fun scheduleNext(context: Context) {
         if (!PrayerPrefs.enabled(context)) return
-        val city = Cities[PrayerPrefs.city(context)]
-        val now = System.currentTimeMillis()
-        val cal = Calendar.getInstance().apply { timeInMillis = now }
-        val today = Calendar.getInstance().apply { timeInMillis = now }
-        val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run { val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }; Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" } } ?: return
-        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, PrayerAlarmReceiver::class.java)
-        val pending = PendingIntent.getBroadcast(context, REQUEST, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val target = if (next.millis <= now) next.millis + 60000L else next.millis
-        try {
-            if (Build.VERSION.SDK_INT >= 23) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target, pending)
-            else alarm.setExact(AlarmManager.RTC_WAKEUP, target, pending)
-        } catch (_: SecurityException) {
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target, pending)
+        val app = context.applicationContext
+        scope.launch {
+            val now = System.currentTimeMillis()
+            val city = Cities[PrayerPrefs.city(app)]
+            val cal = Calendar.getInstance().apply { timeInMillis = now }
+            val remote = runCatching { fetchDiyanetPrayerMonth(city, cal.get(Calendar.MONTH) + 1, cal.get(Calendar.YEAR)) }.getOrDefault(emptyList())
+            val next = remote.flatMap { it.times }.filter { it.name != "Güneş" && it.millis > now + 1000L }.minByOrNull { it.millis }
+                ?: run {
+                    val today = Prayer.times(city, cal).filter { it.name != "Güneş" }
+                    today.firstOrNull { it.millis > now } ?: run {
+                        val tomorrow = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+                        Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" }
+                    }
+                } ?: return@launch
+            val alarm = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(app, PrayerAlarmReceiver::class.java)
+            val pending = PendingIntent.getBroadcast(app, REQUEST, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            withContext(Dispatchers.Main) {
+                if (!PrayerPrefs.enabled(app)) return@withContext
+                try {
+                    if (Build.VERSION.SDK_INT >= 23) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.millis, pending)
+                    else alarm.setExact(AlarmManager.RTC_WAKEUP, next.millis, pending)
+                } catch (_: SecurityException) {
+                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.millis, pending)
+                }
+            }
         }
     }
     fun cancel(context: Context) {
