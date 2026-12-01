@@ -249,7 +249,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         add(SRow("Dock satır sayısı", "Tek sıra veya iki sıra", if (advanced.dockRows == 1) "Tek sıra" else "İki sıra") {
             advanced.changeDockRows(if (advanced.dockRows == 1) 2 else 1)
         })
-        add(SRow("Dock yönü • tüm temalar", "Yatay dock veya sol tarafta dikey dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
+        add(SRow("Dock yönü • bu tema", "Yatay dock veya sol tarafta dikey dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
             scope.launch {
                 val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
                 settingsRepository.setDockOrientation(next)
