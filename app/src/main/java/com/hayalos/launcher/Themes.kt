@@ -107,6 +107,9 @@ val Themes = listOf(
 val LocalTheme = compositionLocalOf { Themes[0] }
 val LocalGlass = compositionLocalOf { 1f }
 val LocalFocusGrow = compositionLocalOf { 1.05f }
+val LocalBrandName = compositionLocalOf { "HAYALOS" }
+val LocalBrandMark = compositionLocalOf { "H" }
+val LocalBrandTagline = compositionLocalOf { "BEYOND THE SCREEN" }
 
 /** Temaya ait cam yüzey. */
 @Composable
@@ -147,18 +150,20 @@ fun Panel(
 @Composable
 fun HLogo(size: Dp, modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    Canvas(modifier.size(size)) {
-        val s = this.size.minDimension
-        val br = Brush.linearGradient(listOf(h.a, h.b, h.c), Offset(0f, 0f), Offset(s, s))
-        rotate(-16f, Offset(s / 2, s / 2)) {
-            drawOval(h.b.copy(alpha = 0.75f), Offset(s * 0.02f, s * 0.22f), Size(s * 0.96f, s * 0.56f), style = Stroke(s * 0.035f))
-            drawOval(h.a.copy(alpha = 0.45f), Offset(s * 0.08f, s * 0.28f), Size(s * 0.84f, s * 0.44f), style = Stroke(s * 0.018f))
+    val mark = LocalBrandMark.current.ifBlank { "H" }.take(3)
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = this.size.minDimension
+            val br = Brush.linearGradient(listOf(h.a, h.b, h.c), Offset(0f, 0f), Offset(s, s))
+            drawRoundRect(Color(0xFF080D18), Offset(s * 0.04f, s * 0.04f), Size(s * 0.92f, s * 0.92f), androidx.compose.ui.geometry.CornerRadius(s * 0.25f))
+            rotate(-16f, Offset(s / 2, s / 2)) {
+                drawOval(h.b.copy(alpha = 0.72f), Offset(s * 0.02f, s * 0.22f), Size(s * 0.96f, s * 0.56f), style = Stroke(s * 0.035f))
+                drawOval(h.a.copy(alpha = 0.42f), Offset(s * 0.08f, s * 0.28f), Size(s * 0.84f, s * 0.44f), style = Stroke(s * 0.018f))
+            }
+            drawCircle(h.b, s * 0.045f, Offset(s * 0.78f, s * 0.20f))
+            drawCircle(Color.White.copy(alpha = 0.9f), s * 0.018f, Offset(s * 0.5f, s * 0.12f))
         }
-        val bar = s * 0.15f
-        drawRoundRect(br, Offset(s * 0.24f, s * 0.17f), Size(bar, s * 0.66f), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
-        drawRoundRect(br, Offset(s * 0.61f, s * 0.17f), Size(bar, s * 0.66f), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
-        drawRoundRect(Brush.linearGradient(listOf(h.b, h.a), Offset(0f, 0f), Offset(s, 0f)), Offset(s * 0.36f, s * 0.44f), Size(s * 0.28f, s * 0.13f))
-        drawCircle(Color.White.copy(alpha = 0.9f), s * 0.02f, Offset(s * 0.5f, s * 0.12f))
+        Text(mark, color = Color.White, fontSize = (size.value * if (mark.length > 1) 0.34f else 0.52f).sp, fontWeight = FontWeight.Black, maxLines = 1)
     }
 }
 
@@ -354,7 +359,7 @@ fun HeroBanner(title: String, subtitle: String, cta: String, onCta: () -> Unit, 
         }
         Column(Modifier.align(Alignment.CenterStart).padding(start = 22.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = Ink.text.copy(alpha = 0.9f), fontSize = 12.sp)
-            Text("HAYALOS", color = Ink.text, fontSize = 30.sp, letterSpacing = 6.sp, fontWeight = FontWeight.Bold)
+            Text(LocalBrandName.current, color = Ink.text, fontSize = 30.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(subtitle, color = h.a, fontSize = 9.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(8.dp))
             GlassButton(cta, Icons.Rounded.PlayArrow, onClick = onCta)
