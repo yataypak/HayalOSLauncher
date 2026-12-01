@@ -266,7 +266,7 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val city = Cities[PrayerPrefs.city(context)]
     val now = rememberNow(30000L)
     val today = Calendar.getInstance()
-    val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now }
+    val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run { val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }; Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" } }
     Panel(modifier, "NAMAZ • ${city.name}") {
         if (next != null) {
             Text(next.name, color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -291,7 +291,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
         value = withContext(Dispatchers.IO) { runCatching { fetchDiyanetPrayerMonth(city, month, year) }.getOrDefault(emptyList()) }
     }
     val remoteToday = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == cal.get(Calendar.DAY_OF_MONTH) }
-    val next = remoteToday?.times?.firstOrNull { it.name != "Güneş" && it.millis > now } ?: Prayer.times(city, cal).firstOrNull { it.name != "Güneş" && it.millis > now }
+    val next = remoteToday?.times?.firstOrNull { it.name != "Güneş" && it.millis > now } ?: Prayer.times(city, cal).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run { val tomorrow = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }; Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" } }
     val dates = when (mode) {
         1 -> (0..6).map { offset -> (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) } }
         2 -> (1..cal.getActualMaximum(Calendar.DAY_OF_MONTH)).map { day -> (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) } }
