@@ -402,6 +402,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val g = LocalGlass.current
     val context = LocalContext.current
     val advanced = remember(context) { AdvancedPrefs(context) }
+    val dockRows = advanced.dockRowsFor(t.id)
     val shape = when (t.dockStyle) {
         0, 2 -> RoundedCornerShape(40.dp)
         3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
@@ -415,7 +416,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             .border(if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        if (advanced.dockRows == 1) {
+        if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     items(ui.dock, key = { it.pkg }) { AppTile(it, ui, size, label = false) }
