@@ -71,6 +71,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         bool("wNote", wNote); bool("wTimer", wTimer); bool("wNews", wNews); bool("wSports", wSports)
         bool("wExchange", wExchange); bool("lite", lite)
         (values["note"] as? String)?.let { note.value = it }
+        (values["brand_name"] as? String)?.let { brandName.value = it }
+        (values["brand_mark"] as? String)?.let { brandMark.value = it }
+        (values["brand_tagline"] as? String)?.let { brandTagline.value = it }
         restoreThemeWidgets()
     }
     val palette = mutableIntStateOf(p.getInt("palette", 0))
@@ -109,10 +112,16 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val wSports = mutableStateOf(p.getBoolean("wSports", true))
     val wExchange = mutableStateOf(p.getBoolean("wExchange", true))
     val note = mutableStateOf(p.getString("note", "") ?: "")
+    val brandName = mutableStateOf(p.getString("brand_name", "HAYALOS") ?: "HAYALOS")
+    val brandMark = mutableStateOf(p.getString("brand_mark", "H") ?: "H")
+    val brandTagline = mutableStateOf(p.getString("brand_tagline", "BEYOND THE SCREEN") ?: "BEYOND THE SCREEN")
     /** Performans tasarrufu: arka plan sorgularını seyreltir. */
     val lite = mutableStateOf(p.getBoolean("lite", false))
 
     fun saveNote(t: String) { note.value = t; persist("note", t) }
+    fun saveBrandName(value: String) { val v = value.take(24); brandName.value = v; persist("brand_name", v) }
+    fun saveBrandMark(value: String) { val v = value.take(3); brandMark.value = v; persist("brand_mark", v) }
+    fun saveBrandTagline(value: String) { val v = value.take(40); brandTagline.value = v; persist("brand_tagline", v) }
     private fun widgetStates() = listOf(
         "wClock" to wClock, "wWeather" to wWeather, "wPrayer" to wPrayer, "wSystem" to wSystem,
         "wMedia" to wMedia, "wRecent" to wRecent, "wFav" to wFav, "wQuick" to wQuick,
@@ -189,7 +198,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; bigText.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
         wMedia.value = true; wRecent.value = true; wFav.value = true; wQuick.value = true; wDock.value = true
-        wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; note.value = ""; lite.value = false
+        wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; note.value = ""; brandName.value = "HAYALOS"; brandMark.value = "H"; brandTagline.value = "BEYOND THE SCREEN"; lite.value = false
     }
 }
 
