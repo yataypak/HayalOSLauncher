@@ -1,4 +1,4 @@
-# HAYALOS — COSMIC INFINITY (v4.2.1)
+# HAYALOS — COSMIC INFINITY (v4.3.0)
 **BEYOND THE SCREEN** · Android TV / Google TV / TV Box ana ekran (HOME) uygulaması
 
 Kotlin + Jetpack Compose · minSdk 26 · paket: `com.hayalos.launcher`
@@ -41,10 +41,19 @@ Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
 - Update Center: GitHub Releases kontrolü, APK indirme ve Android paket yükleyicisine kullanıcı onayıyla geçiş.
 - Mevcut Android APK workflow'u korunur; 4.2.0 geliştirme dalında da çalışır.
 
+## 4.3.0 geliştirme aşaması
+- Room veritabanı: uygulama kullanım sayaçları, son açılma, özel adlar, favoriler, gizli uygulamalar ve dock sırası; haber/spor/döviz akışları için 15 dakikalık çevrimdışı önbellek.
+- Preferences DataStore: tema başına dock yönü ve eski ayar dosyalarından geçiş köprüsü.
+- Haber widget'ı: BBC Türkçe RSS; spor widget'ı: ESPN futbol skor/fikstür; döviz widget'ı: Frankfurter EUR→TRY/USD/GBP.
+- Dikey dock ana ekran yerleşiminden ortak bileşen olarak tüm temalara uygulanır; tema başına yön seçimi vardır.
+- Widget görünürlüğü tema başına ayrı saklanır; Studio kart sırası ve boyutları tema kimliğine göre kaydedilir.
+- HDMI girişleri TV Input Manager ile listelenir; TV sağlayıcısı/kanal erişimi destekliyorsa uygulama içinde önizlenir.
+- Secure ADB durumu okunur; doğrudan aç/kapat yalnızca üretici veya ADB tarafından WRITE_SECURE_SETTINGS izni verilmiş cihazlarda denenir.
+
 ## Platform kısıtları ve kalan işler
 - Bildirim dinleme erişimi ve bilinmeyen kaynaklardan APK yükleme, kullanıcı tarafından Android sistem ekranında ayrıca onaylanır.
-- HDMI giriş değiştirme, ADB'yi açıp kapatma ve bazı medya komutları TV üreticisinin/Android sürümünün izin verdiği ölçüde çalışır; HayalOS bunları sessizce zorlamaz.
-- Haber/spor/RSS/kur widget'ları, tam Room/DataStore geçişi ve tema bazlı bağımsız dock/widget editörleri sonraki geliştirme aşamasındadır.
+- HDMI kaynağını sistem genelinde değiştirmek herkese açık Android API'siyle garanti edilmez; HayalOS desteklenen TV Input sağlayıcılarında uygulama içi önizleme sunar, aksi halde üretici kurulum ekranına yönlendirir. ADB kontrolü WRITE_SECURE_SETTINGS iznine bağlıdır.
+- Room artık uygulama kullanımı ve akış önbelleği için kullanılır; DataStore dock yönü ve eski ayar geçişi için devrededir. Cfg/Store dışındaki kalan eski SharedPreferences erişimlerinin tamamen kaldırılması için ek refaktör ve migration testleri gereklidir.
 - Update Center yalnızca GitHub Releases içinde yayımlanmış APK varlıklarını indirebilir; henüz release yayımlanmadıysa sürüm bulunamadığını gösterir.
 
 ## Derleme
