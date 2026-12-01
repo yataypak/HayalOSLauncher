@@ -348,6 +348,13 @@ private fun StudioHomeContent(ui: UiCtx) {
                 }
             }
         }
+        if (visible.isEmpty()) {
+            FocusBox(Modifier.fillMaxWidth().height(64.dp), onLongClick = { ui.go("widgets") }, onClick = { ui.go("widgets") }) { focused ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("＋  Widget eklemek için dokun veya kumandada basılı tut", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 11.sp)
+                }
+            }
+        }
         if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 38.dp)
     }
     editingWidget?.let { key ->
