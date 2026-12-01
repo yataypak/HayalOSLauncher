@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,8 +24,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -145,31 +142,32 @@ fun StudioHome(ui: UiCtx) {
             items(visible, key = { it }, span = { key -> GridItemSpan(if ((WidgetLayoutState.sizes[key] ?: 1) == 2) maxLineSpan else 1) }) { key ->
                 val size = WidgetLayoutState.sizes[key] ?: 1
                 var dragDistance = 0f
-                Box(
-                    Modifier.height(if (size == 2) 230.dp else 145.dp)
-                        .pointerInput(key, visible) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { dragDistance = 0f },
-                                onDragEnd = { dragDistance = 0f },
-                                onDragCancel = { dragDistance = 0f },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    dragDistance += if (abs(amount.x) > abs(amount.y)) amount.x else amount.y
-                                    if (abs(dragDistance) > 72f) {
-                                        WidgetLayoutState.move(context, key, if (dragDistance > 0f) 1 else -1)
-                                        dragDistance = 0f
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(
+                        Modifier.fillMaxWidth().height(if (size == 2) 230.dp else 145.dp)
+                            .pointerInput(key, visible) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { dragDistance = 0f },
+                                    onDragEnd = { dragDistance = 0f },
+                                    onDragCancel = { dragDistance = 0f },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragDistance += if (abs(amount.x) > abs(amount.y)) amount.x else amount.y
+                                        if (abs(dragDistance) > 72f) {
+                                            WidgetLayoutState.move(context, key, if (dragDistance > 0f) 1 else -1)
+                                            dragDistance = 0f
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
+                    ) {
+                        StudioWidget(key, ui, Modifier.fillMaxSize())
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp)
+                        GlassButton(if (size == 2) "Küçült" else "Büyüt", Icons.Rounded.AspectRatio) {
+                            WidgetLayoutState.cycleSize(context, key)
                         }
-                ) {
-                    StudioWidget(key, ui, Modifier.fillMaxSize())
-                }
-                // Boyut kontrolü ayrı bir satırda gösterilir; kumanda odağıyla kullanılabilir.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp)
-                    GlassButton(if (size == 2) "Küçült" else "Büyüt", Icons.Rounded.AspectRatio) {
-                        WidgetLayoutState.cycleSize(context, key)
                     }
                 }
             }
