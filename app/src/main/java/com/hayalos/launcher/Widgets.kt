@@ -6,6 +6,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -390,7 +395,13 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 @Composable
 fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
+    val pulse = rememberInfiniteTransition(label = "feed-live").animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(850), repeatMode = RepeatMode.Reverse),
+        label = "feed-pulse"
+    ).value
     Panel(modifier, title, pad = 9.dp) {
+        Text("● CANLI AKIŞ", color = LocalTheme.current.hues.a.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.Bold)
         if (snapshot.items.isEmpty()) {
             Text(snapshot.error ?: "Veri yükleniyor…", color = Ink.muted, fontSize = 10.sp)
         } else {
