@@ -221,7 +221,18 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                                 chosen,
                                 { page = it },
                                 { tab -> appsTab = tab; page = "apps" },
-                                { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } }
+                                { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } },
+                                { operation ->
+                                    when (operation) {
+                                        "volume_up" -> (ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
+                                        "volume_down" -> (ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
+                                        "mute" -> (ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                                        "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
+                                        "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
+                                        "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
+                                        "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
+                                    }
+                                }
                             )
                         }
                         true
