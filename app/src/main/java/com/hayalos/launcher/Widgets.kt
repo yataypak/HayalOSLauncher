@@ -157,52 +157,56 @@ fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modi
 
 // ───────────────────────── Saat ─────────────────────────
 @Composable
-fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false) {
-    val t = LocalTheme.current
-    val now = rememberNow(10_000)
-    val d = Date(now)
-    val time = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
-    val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
-    val st = if (shadow) TextStyle(shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 8f)) else TextStyle.Default
-    Column(modifier) {
-        Text(time, color = Ink.text, fontSize = size, fontWeight = t.clockWeight, style = st, lineHeight = size)
-        if (ui.cfg.showDate.value) Text(date, color = Ink.text.copy(alpha = 0.9f), fontSize = dateSize, style = st)
+fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true) {
+    WidgetLongPressHost("clock", ui, modifier, editable) {
+        val t = LocalTheme.current
+        val now = rememberNow(10_000)
+        val d = Date(now)
+        val time = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
+        val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
+        val st = if (shadow) TextStyle(shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 8f)) else TextStyle.Default
+        Column(Modifier.fillMaxSize()) {
+            Text(time, color = Ink.text, fontSize = size, fontWeight = t.clockWeight, style = st, lineHeight = size)
+            if (ui.cfg.showDate.value) Text(date, color = Ink.text.copy(alpha = 0.9f), fontSize = dateSize, style = st)
+        }
     }
 }
 
 // ───────────────────────── Hava durumu ─────────────────────────
 @Composable
-fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false) {
-    val h = LocalTheme.current.hues
-    val w = ui.live.weather
-    Panel(modifier) {
-        if (w == null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text(ui.city.name + " • internet gerekir", color = Ink.muted, fontSize = 9.sp)
+fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, editable: Boolean = true) {
+    WidgetLongPressHost("weather", ui, modifier, editable) {
+        val h = LocalTheme.current.hues
+        val w = ui.live.weather
+        Panel(Modifier.fillMaxSize()) {
+            if (w == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(ui.city.name + " • internet gerekir", color = Ink.muted, fontSize = 9.sp)
+                    }
                 }
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(wxIcon(w.code), null, tint = h.a, modifier = Modifier.size(34.dp))
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(wxText(w.code), color = Ink.text, fontSize = 10.sp)
-                    Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind + " km/s", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(wxIcon(w.code), null, tint = h.a, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(wxText(w.code), color = Ink.text, fontSize = 10.sp)
+                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind + " km/s", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                    }
                 }
-            }
-            if (forecast && w.days.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    w.days.drop(1).take(5).forEach { d ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(d.label, color = Ink.muted, fontSize = 8.sp)
-                            Icon(wxIcon(d.code), null, tint = h.a, modifier = Modifier.size(14.dp))
-                            Text(d.max.toString() + "°", color = Ink.text, fontSize = 9.sp)
+                if (forecast && w.days.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        w.days.drop(1).take(5).forEach { d ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(d.label, color = Ink.muted, fontSize = 8.sp)
+                                Icon(wxIcon(d.code), null, tint = h.a, modifier = Modifier.size(14.dp))
+                                Text(d.max.toString() + "°", color = Ink.text, fontSize = 9.sp)
+                            }
                         }
                     }
                 }
@@ -213,27 +217,29 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
 
 // ───────────────────────── Namaz vakitleri ─────────────────────────
 @Composable
-fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false) {
-    val h = LocalTheme.current.hues
-    val now = rememberNow(1000)
-    val city = ui.city
-    val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-    val today = remember(city, day) { Prayer.times(city, Calendar.getInstance()) }
-    val next = Prayer.next(city, now)
-    Panel(modifier, "Namaz vakitleri") {
-        if (list) {
-            today.forEach { p ->
-                val isNext = next != null && p.millis == next.millis
-                Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                    Text(p.name, color = if (isNext) h.a else Ink.muted, fontSize = 10.sp, modifier = Modifier.weight(1f), fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal)
-                    Text(Prayer.fmt(p.millis), color = if (isNext) h.a else Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false, editable: Boolean = true) {
+    WidgetLongPressHost("prayer", ui, modifier, editable) {
+        val h = LocalTheme.current.hues
+        val now = rememberNow(1000)
+        val city = ui.city
+        val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        val today = remember(city, day) { Prayer.times(city, Calendar.getInstance()) }
+        val next = Prayer.next(city, now)
+        Panel(Modifier.fillMaxSize(), "Namaz vakitleri") {
+            if (list) {
+                today.forEach { p ->
+                    val isNext = next != null && p.millis == next.millis
+                    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+                        Text(p.name, color = if (isNext) h.a else Ink.muted, fontSize = 10.sp, modifier = Modifier.weight(1f), fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal)
+                        Text(Prayer.fmt(p.millis), color = if (isNext) h.a else Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
-            }
-        } else if (next != null) {
-            Text(next.name + " • " + city.name, color = Ink.muted, fontSize = 9.sp)
-            Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Kalan süre: " + Prayer.remaining(next.millis, now), color = h.a, fontSize = 10.sp)
-        } else Text("Vakit hesaplanamadı", color = Ink.muted, fontSize = 10.sp)
+            } else if (next != null) {
+                Text(next.name + " • " + city.name, color = Ink.muted, fontSize = 9.sp)
+                Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("Kalan süre: " + Prayer.remaining(next.millis, now), color = h.a, fontSize = 10.sp)
+            } else Text("Vakit hesaplanamadı", color = Ink.muted, fontSize = 10.sp)
+        }
     }
 }
 
