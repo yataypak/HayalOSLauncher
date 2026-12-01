@@ -25,7 +25,7 @@ import java.net.URL
 
 private val Context.hayalDataStore by preferencesDataStore(
     name = "hayalos_settings",
-    produceMigrations = { context -> listOf(SharedPreferencesMigration(context, "hayalos_v2")) }
+    produceMigrations = { context -> listOf(SharedPreferencesMigration(context, "hayalos_v2"), SharedPreferencesMigration(context, "hayalos_advanced"), SharedPreferencesMigration(context, "hayalos_widget_layout")) }
 )
 
 enum class DockOrientation { HORIZONTAL, VERTICAL }
