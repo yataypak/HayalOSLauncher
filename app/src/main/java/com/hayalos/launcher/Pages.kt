@@ -575,22 +575,28 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
 
     val rows: List<SRow> = when (tab) {
         0 -> listOf(
-            SRow("Uygulamalar", "Tüm uygulamalar ve kategoriler", "Aç") { ui.goApps("Tümü") },
+            SRow("ANA EKRAN VE GÖRÜNÜM", "Tema, görünüm, widget ve dock seçenekleri", "") {},
+            SRow("Genel ayarlar", "Tema, şehir, saat, tarih ve açılış animasyonu", "Aç") { tab = 2 },
+            SRow("Görünüm ayarları", "Cam şeffaflığı, odak, yazı ve animasyonlar", "Aç") { tab = 3 },
+            SRow("Ana ekran düzeni", "Ana ekran ve Orbit görünümü", "Aç") { tab = 4 },
+            SRow("Widget Studio", "Aktif temanın widget'larını ekle, kaldır ve aç/kapat", "Aç") { ui.go("widgets") },
+            SRow("Dock ayarları", "Dock uygulamaları ve yerleşim tercihleri", "Aç") { tab = 6 },
+            SRow("UYGULAMA YÖNETİMİ", "Uygulama listesi, arama ve kişisel sıralama", "") {},
+            SRow("Uygulama merkezi", "Tüm uygulamalar, kategoriler ve favoriler", "Aç") { ui.goApps("Tümü") },
             SRow("Favoriler", store.favorites.size.toString() + " favori uygulama", "Aç") { ui.goApps("Favoriler") },
             SRow("Son kullanılanlar", "HayalOS'tan açtıkların", "Aç") { ui.goApps("Son kullanılan") },
-            SRow("Ara", "Uygulama ara", "Aç") { ui.go("search") },
-            SRow("Widget Studio", "Aktif temanın widget'larını ekle, kaldır ve düzenle", "Aç") { ui.go("widgets") },
-            SRow("Orbit", "Dairesel uygulama gezintisi", "Aç") { ui.go("orbit") },
-            SRow("Kontrol merkezi", "Sistem kısayolları ve bilgi", "Aç") { ui.go("control") },
-            SRow("Hızlı ayarlar", "Wi‑Fi, Bluetooth, ses", "Aç") { ui.quick() },
-            SRow("Bildirimler", ui.live.notifCount.toString() + " bildirim", "Aç") { ui.go("notif") },
-            SRow("Performance Lab", "RAM, açılış süresi, performans profili", "Aç") { ui.go("perf") },
-            SRow("Gelişmiş özellikler", "Profiller, PIN, kumanda eşleme, ses ve cihaz güvenliği", "Aç") { ui.go("advanced") },
-            SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya seçimi", "Aç") { ui.go("permissions") },
+            SRow("Uygulama ara", "Yüklü uygulamalar içinde ara", "Aç") { ui.go("search") },
+            SRow("SİSTEM VE GÜVENLİK", "İzinler, bildirimler, profiller ve cihaz yönetimi", "") {},
+            SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimi", "Aç") { ui.go("permissions") },
+            SRow("Bildirim merkezi", ui.live.notifCount.toString() + " bildirim", "Aç") { ui.go("notif") },
+            SRow("Gelişmiş özellikler", "Profiller, PIN, kumanda eşleme, ses, Secure ADB ve HDMI", "Aç") { ui.go("advanced") },
+            SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
+            SRow("DİĞER ARAÇLAR", "Yedekleme, medya, duvar kâğıdı ve güncelleme", "") {},
             SRow("Şu An Ne Çalıyor?", "Aktif medya oturumu ve oynatma kontrolleri", "Aç") { ui.go("nowplaying") },
-            SRow("Wallpaper Center", "Kendi duvar kâğıdını seç ve ana ekranda kullan", "Aç") { ui.go("wallpaper") },
-            SRow("Update Center", "GitHub sürüm kontrolü, APK indirme ve kurulum", "Aç") { ui.go("update") },
-            SRow("Icon Studio", "Her uygulamaya özel simge görseli ata", "Aç") { ui.go("icons") }
+            SRow("Wallpaper Center", "Duvar kâğıdını seç ve ana ekranda kullan", "Aç") { ui.go("wallpaper") },
+            SRow("Update Center", "GitHub güncellemelerini kontrol et ve isteğe bağlı kur", "Aç") { ui.go("update") },
+            SRow("Icon Studio", "Her uygulamaya özel simge görseli ata", "Aç") { ui.go("icons") },
+            SRow("Ayar yedekleme", "Ayarları dışa aktar ve geri yükle", "Aç") { tab = 8 }
         )
         1 -> listOf(
             SRow("Sinema modu", "Kızıl tema, sade widget'lar", "Uygula") { c.applyPreset("cinema") },
