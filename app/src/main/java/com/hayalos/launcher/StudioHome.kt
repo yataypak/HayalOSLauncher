@@ -99,7 +99,7 @@ object WidgetLayoutState {
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", 218).coerceIn(140, 640); heights[it] = prefs.getInt("height.$themeId.$it", if (themeId == "studio") 145 else 86).coerceIn(80, 360) }
+        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", 218).coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", if (themeId == "studio") 145 else 86).coerceIn(50, 360) }
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
@@ -208,13 +208,13 @@ fun WidgetEditDialog(
             Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16) }
-                Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 140f..640f, modifier = Modifier.weight(1f))
+                Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 80f..640f, modifier = Modifier.weight(1f))
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16) }
             }
             Text("Yükseklik: ${WidgetLayoutState.height(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) - 12) }
-                Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 80f..360f, modifier = Modifier.weight(1f))
+                Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 50f..360f, modifier = Modifier.weight(1f))
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) + 12) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -327,7 +327,7 @@ fun WidgetLongPressHost(
     }
     val baseHeight = if (themeId == "studio") 145f else 86f
     val resizedModifier = modifier.graphicsLayer {
-        scaleX = (WidgetLayoutState.width(key) / 218f).coerceIn(0.65f, 2.5f)
+        scaleX = (WidgetLayoutState.width(key) / 218f).coerceIn(0.35f, 2.5f)
         scaleY = (WidgetLayoutState.height(key) / baseHeight).coerceIn(0.65f, 2.5f)
     }
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
