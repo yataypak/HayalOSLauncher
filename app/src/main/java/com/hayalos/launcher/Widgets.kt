@@ -1,10 +1,13 @@
 package com.hayalos.launcher
 
+import com.hayalos.launcher.service.HayalNotificationListener
+
 import android.os.Build
 import android.graphics.BitmapFactory
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.provider.Settings
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -401,10 +404,10 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 }
 
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
-    val tickerState = rememberLazyListState()
     val pulse = rememberInfiniteTransition(label = "feed-live").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(850), repeatMode = RepeatMode.Reverse),
@@ -416,75 +419,48 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
         title.contains("döviz", true) || title.contains("kur", true) -> "PİYASA"
         else -> "CANLI AKIŞ"
     }
-    LaunchedEffect(snapshot.items) {
-        if (snapshot.items.size > 1) {
-            while (true) {
-                for (index in 1..snapshot.items.size) {
-                    delay(2400)
-                    tickerState.animateScrollToItem(index)
-                }
-                tickerState.scrollToItem(0)
+    val tickerText = remember(snapshot.items) {
+        snapshot.items.joinToString("     •     ") { item ->
+            buildString {
+                append(item.title)
+                if (item.detail.isNotBlank()) append("  ").append(item.detail)
             }
         }
     }
-    Panel(modifier, title, pad = 9.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Panel(modifier, pad = 7.dp) {
+        Row(
+            Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(9.dp))
+                .background(Color(0x221A2638)).padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text("●", color = Color(0xFFFF465B).copy(alpha = pulse), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text(tickerLabel, color = if (tickerLabel == "SON DAKİKA") Color(0xFFFF6677) else LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.weight(1f))
-            Text(if (snapshot.error != null) "ÖNBELLEK" else "CANLI", color = Ink.muted, fontSize = 7.sp)
-        }
-        if (snapshot.items.isEmpty()) {
-            Text(snapshot.error ?: "Veri yükleniyor…", color = Ink.muted, fontSize = 10.sp)
-        } else {
-            val tickerItems = snapshot.items + snapshot.items
-            LazyRow(
-                state = tickerState,
-                modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 6.dp)
-                    .clip(RoundedCornerShape(8.dp)).background(Color(0x221A2638)).padding(vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                items(tickerItems.size, key = { index -> index }) { index ->
-                    val item = tickerItems[index]
-                    Row(
-                        Modifier.clickable(enabled = item.link.isNotBlank()) { opened = item },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("◆", color = LocalTheme.current.hues.a, fontSize = 8.sp)
-                        Spacer(Modifier.width(5.dp))
-                        Text(item.title, color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        if (item.detail.isNotBlank()) {
-                            Spacer(Modifier.width(6.dp))
-                            Text(item.detail, color = Ink.muted, fontSize = 9.sp, maxLines = 1)
-                        }
+            Text(
+                tickerLabel,
+                color = if (tickerLabel == "SON DAKİKA") Color(0xFFFF6677) else LocalTheme.current.hues.a,
+                fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
+            )
+            Box(Modifier.width(1.dp).height(15.dp).background(Ink.line))
+            if (tickerText.isBlank()) {
+                Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+            } else {
+                Text(
+                    tickerText,
+                    color = Ink.text,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f).basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        velocity = 18.dp,
+                        initialDelayMillis = 900
+                    ).clickable(enabled = snapshot.items.firstOrNull()?.link?.isNotBlank() == true) {
+                        opened = snapshot.items.firstOrNull()
                     }
-                }
+                )
             }
-            snapshot.items.take(4).forEach { item ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable(enabled = item.link.isNotBlank()) { opened = item }.padding(3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (item.imageUrl.isNotBlank()) {
-                        val bitmap = remember(item.imageUrl) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-                        LaunchedEffect(item.imageUrl) {
-                            bitmap.value = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                runCatching {
-                                    URL(item.imageUrl).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
-                                        .getInputStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-                                }.getOrNull()
-                            }
-                        }
-                        bitmap.value?.let { Image(it, null, Modifier.size(width = 68.dp, height = 48.dp).clip(RoundedCornerShape(6.dp))) }
-                    }
-                    Column(Modifier.weight(1f).padding(start = 5.dp)) {
-                        Text(item.title, color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                        if (item.detail.isNotBlank()) Text(item.detail, color = Ink.muted, fontSize = 8.sp, maxLines = 2)
-                    }
-                }
-            }
-            if (snapshot.updatedAt > 0L) Text("Son veri: " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(snapshot.updatedAt)), color = Ink.muted, fontSize = 7.sp)
+            Text(if (snapshot.error != null) "ÖNB." else "CANLI", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
         }
     }
     opened?.let { item ->
@@ -504,28 +480,52 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
         }
     }
 }
+
 @Composable
 fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
-    val selected = ui.apps.filter { it.pkg in ui.store.appWidgets }
-    Panel(modifier, "Kişisel uygulama kartlarım", pad = 9.dp) {
+    val selected = ui.apps.filter { it.pkg in ui.store.appWidgets || it.kind == Kind.VIDEO }
+        .distinctBy { it.pkg }.take(10)
+    val notices = HayalNotificationListener.items
+    Panel(modifier, "İnteraktif uygulama akışı", pad = 10.dp) {
         if (selected.isEmpty()) {
-            Text("Uygulamalar bölümünde bir uygulamaya uzun basıp “Uygulama kartı oluştur” seçeneğini kullan.", color = Ink.muted, fontSize = 9.sp)
+            Text("Film ve dizi kartları için Uygulamalar bölümünden video uygulamalarını seç.", color = Ink.muted, fontSize = 9.sp)
         } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(selected, key = { it.pkg }) { app ->
+                    val latest = notices.filter { it.packageName == app.pkg }.take(2)
                     FocusBox(
-                        Modifier.width(132.dp).height(92.dp),
+                        Modifier.width(194.dp).height(132.dp),
                         onLongClick = { ui.sheet(app) },
                         onClick = { ui.open(app) }
                     ) { focused ->
-                        Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Image(app.icon, app.label, Modifier.size(34.dp))
-                            Text(app.label, color = if (focused) LocalTheme.current.hues.a else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                when (app.kind) { Kind.VIDEO -> "Video / yayın"; Kind.MUSIC -> "Müzik / ses"; Kind.GAME -> "Oyun"; Kind.TOOLS -> "Uygulama" },
-                                color = Ink.muted, fontSize = 7.sp
-                            )
-                            Text("Açılış: ${ui.store.counts[app.pkg] ?: 0}", color = Ink.muted, fontSize = 7.sp)
+                        Column(
+                            Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                                .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else Color(0x44131D30))
+                                .border(1.dp, if (focused) LocalTheme.current.hues.a else Ink.line, RoundedCornerShape(13.dp))
+                                .padding(9.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Image(app.icon, app.label, Modifier.size(30.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.label, color = if (focused) LocalTheme.current.hues.a else Ink.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("İÇERİK KARTI", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Icon(Icons.Rounded.PlayArrow, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
+                            }
+                            if (latest.isNotEmpty()) {
+                                latest.forEach { notice ->
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Color(0x221A2638)).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                                        Text(notice.title.ifBlank { "Yeni içerik" }, color = Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (notice.body.isNotBlank()) Text(notice.body, color = Ink.muted, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            } else {
+                                Text("Uygulamada devam eden veya yeni içerik varsa burada gösterilir.", color = Ink.muted, fontSize = 8.sp, maxLines = 2)
+                                Text(if (ui.live.mediaPermission) "Son içerik bildirimi bekleniyor" else "İçerik akışı için bildirim erişimi gerekli", color = LocalTheme.current.hues.a, fontSize = 7.sp, maxLines = 1)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text("Açmak için OK • Düzenlemek için uzun bas", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
                         }
                     }
                 }
