@@ -80,10 +80,11 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             items(visible, key = { it }) { key ->
-                val large = (WidgetLayoutState.sizes[key] ?: 1) == 2
+                val customWidth = WidgetLayoutState.width(key)
+                val customHeight = WidgetLayoutState.height(key)
                 var dragDistance = 0f
                 FocusBox(
-                    Modifier.width(if (large) 300.dp else 218.dp).height(if (large) 118.dp else 86.dp)
+                    Modifier.width(customWidth.dp).height(customHeight.dp)
                         .pointerInput(key) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { dragDistance = 0f },
