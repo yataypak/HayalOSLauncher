@@ -2,6 +2,8 @@ package com.hayalos.launcher
 
 import android.content.Context
 import android.app.Activity
+import android.media.tv.TvInputInfo
+import android.media.tv.TvInputManager
 import android.widget.Toast
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -131,6 +133,14 @@ class AdvancedPrefs(context: Context) {
     fun adbEnabled(context: Context): Boolean = runCatching {
         Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
     }.getOrDefault(false)
+
+    fun canManageAdb(context: Context): Boolean =
+        context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun setAdbEnabled(context: Context, enabled: Boolean): Boolean = runCatching {
+        if (!canManageAdb(context)) return false
+        Settings.Global.putInt(context.contentResolver, Settings.Global.ADB_ENABLED, if (enabled) 1 else 0)
+    }.getOrDefault(false)
 }
 
 fun playHayalBootSound() {
@@ -246,12 +256,24 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 ui.live.dockOrientation = next
             }
         })
-        add(SRow("Secure ADB", if (advanced.adbEnabled(ctx)) "ADB açık • Android geliştirici ayarlarından kapatılabilir" else "ADB kapalı", "Ayarları aç") {
-            ui.system("android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
+        add(SRow("Secure ADB", if (advanced.adbEnabled(ctx)) "ADB açık" else "ADB kapalı", if (advanced.canManageAdb(ctx)) "Aç / Kapat" else "Yetki gerekli") {
+            if (advanced.canManageAdb(ctx)) {
+                val ok = advanced.setAdbEnabled(ctx, !advanced.adbEnabled(ctx))
+                Toast.makeText(ctx, if (ok) "ADB durumu güncellendi." else "Üretici güvenlik ilkesi değişikliği engelledi.", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(ctx, "Doğrudan yönetim için WRITE_SECURE_SETTINGS izni gerekir.", Toast.LENGTH_LONG).show()
+                ui.system("android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
+            }
         })
-        add(SRow("TV / HDMI girişleri", "Giriş değiştirme üretici ve TV Input API desteğine bağlıdır", "TV ayarları") {
-            ui.system("android.settings.TV_SETTINGS")
-        })
+        val tvManager = ctx.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
+        val hdmiInputs = runCatching { tvManager?.tvInputList.orEmpty().filter { it.type == TvInputInfo.TYPE_HDMI } }.getOrDefault(emptyList())
+        add(SRow("TV / HDMI girişleri", hdmiInputs.size.toString() + " HDMI girişi bulundu", "TV ayarları") { ui.system("android.settings.TV_SETTINGS") })
+        hdmiInputs.forEach { input ->
+            add(SRow(input.loadLabel(ctx).toString(), "TV Input: " + input.id, "Aç") {
+                runCatching { ctx.startActivity(android.content.Intent(ctx, TvInputActivity::class.java).putExtra("input_id", input.id).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { runCatching { input.createSetupIntent()?.let { setup -> ctx.startActivity(setup.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
+            })
+        }
         add(SRow("Ayarları yedekle", "Tema, widget, dock, favori ve uygulama tercihlerini JSON olarak dışa aktarır. PIN bilgisi dahil edilmez.", "Yedekle") {
             exportBackup.launch("HayalOS-ayar-yedegi.json")
         })
