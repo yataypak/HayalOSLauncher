@@ -121,6 +121,7 @@ object PrayerReminderScheduler {
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED || intent?.action == Intent.ACTION_TIME_CHANGED || intent?.action == Intent.ACTION_TIMEZONE_CHANGED) { PrayerReminderScheduler.scheduleNext(context); return }
         if (!PrayerPrefs.enabled(context)) return
         val play = Intent(context, AdhanPlaybackService::class.java)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(play) else context.startService(play)
@@ -271,6 +272,10 @@ fun PrayerSettingsContent(onClose: () -> Unit = {}) {
         }
         GlassButton(if (enabled) "Ezan bildirimi: Açık" else "Ezan bildirimi: Kapalı", Icons.Rounded.VolumeUp, Modifier.fillMaxWidth()) {
             enabled = !enabled; PrayerPrefs.setEnabled(context, enabled)
+        }
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        if (Build.VERSION.SDK_INT >= 31 && !alarmManager.canScheduleExactAlarms()) GlassButton("Tam zamanlı alarm iznini ver", Icons.Rounded.VolumeUp, Modifier.fillMaxWidth()) {
+            runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
         GlassButton("Ezan sesini dene", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth()) {
             val i = Intent(context, AdhanPlaybackService::class.java)
