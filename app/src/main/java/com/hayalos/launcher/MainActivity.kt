@@ -39,13 +39,14 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
+    private val updateSignal = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HayalUpdateNotifier.schedule(this)
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
-        setContent { HayalApp(homeSignal.intValue) }
+        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
     }
 
     @Suppress("DEPRECATION")
@@ -56,12 +57,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
+        if (intent.getBooleanExtra("open_update_center", false)) updateSignal.intValue++
+        else if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
     }
 }
 
 @Composable
-fun HayalApp(homeSignal: Int) {
+fun HayalApp(homeSignal: Int, updateSignal: Int) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
     val cfg = remember { Cfg(prefs) }
@@ -165,6 +167,7 @@ fun HayalApp(homeSignal: Int) {
         if (!booting && Perf.homeMs < 0) Perf.homeMs = Perf.since()
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
+    LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
         if (page == "keytest") page = "settings" else if (page != "home") page = "home"
     }
