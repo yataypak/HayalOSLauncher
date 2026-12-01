@@ -46,8 +46,8 @@ fun HorizonHome(ui: UiCtx) {
             }
         }
         Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (c.wRecent.value) AppRowPanel(ui, "Son kullanılanlar", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 34.dp)
-            if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 34.dp)
+            if (c.wRecent.value) AppRowPanel(ui, "Son kullanılanlar", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(1f).fillMaxHeight(), 34.dp)
+            if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, "Henüz favori yok.", Modifier.weight(1f).fillMaxHeight(), 34.dp)
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
     }
