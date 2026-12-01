@@ -582,7 +582,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Gelişmiş özellikler", "Profiller, PIN, kumanda eşleme, ses ve cihaz güvenliği", "Aç") { ui.go("advanced") },
             SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya seçimi", "Aç") { ui.go("permissions") },
             SRow("Şu An Ne Çalıyor?", "Aktif medya oturumu ve oynatma kontrolleri", "Aç") { ui.go("nowplaying") },
-            SRow("Wallpaper Center", "Kendi duvar kâğıdını seç ve ana ekranda kullan", "Aç") { ui.go("wallpaper") }
+            SRow("Wallpaper Center", "Kendi duvar kâğıdını seç ve ana ekranda kullan", "Aç") { ui.go("wallpaper") },
+            SRow("Update Center", "GitHub sürüm kontrolü, APK indirme ve kurulum", "Aç") { ui.go("update") }
         )
         1 -> listOf(
             SRow("Sinema modu", "Kızıl tema, sade widget'lar", "Uygula") { c.applyPreset("cinema") },
