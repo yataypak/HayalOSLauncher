@@ -65,6 +65,7 @@ object WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
     val visibility = mutableStateMapOf<String, Boolean>()
+    val accents = mutableStateMapOf<String, Int>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val defaults = listOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
@@ -79,6 +80,7 @@ object WidgetLayoutState {
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
+        defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1) }
         loadedTheme = themeId
         io.launch {
             val values = HayalSettingsRepository(context).configValues().first()
@@ -119,6 +121,14 @@ object WidgetLayoutState {
 
     fun isVisible(key: String): Boolean = visibility[key] == true
 
+    fun accent(key: String): Int = accents[key] ?: -1
+
+    fun cycleAccent(context: Context, themeId: String, key: String) {
+        val next = ((accents[key] ?: -1) + 1) % (Palettes.size + 1) - 1
+        accents[key] = next
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("accent.$themeId.$key", next).apply()
+    }
+
     fun cycleSize(context: Context, themeId: String, key: String) {
         val next = if ((sizes[key] ?: 1) == 1) 2 else 1
         sizes[key] = next
@@ -129,7 +139,7 @@ object WidgetLayoutState {
     fun reset(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         order.clear()
         order.addAll(defaults)
-        defaults.forEach { sizes[it] = 1; visibility[it] = it in defaultVisible }
+        defaults.forEach { sizes[it] = 1; visibility[it] = it in defaultVisible; accents[it] = -1 }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
         prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1) }; e.apply() }
@@ -189,6 +199,10 @@ private fun widgetTitle(key: String): String = when (key) {
 
 @Composable
 fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
+    val baseTheme = LocalTheme.current
+    val accentIndex = WidgetLayoutState.accent(key)
+    val widgetTheme = if (accentIndex >= 0) baseTheme.copy(hues = Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)]) else baseTheme
+    CompositionLocalProvider(LocalTheme provides widgetTheme) {
     when (key) {
         "clock" -> Panel(modifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp) }
         "weather" -> WeatherPanel(ui, modifier)
@@ -206,6 +220,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "news" -> FeedPanel("Haberler • BBC Türkçe RSS", ui.live.newsFeed, modifier)
         "sports" -> FeedPanel("Futbol • ESPN", ui.live.sportsFeed, modifier)
         "exchange" -> FeedPanel("Döviz • EUR bazlı", ui.live.exchangeFeed, modifier)
+    }
     }
 }
 
