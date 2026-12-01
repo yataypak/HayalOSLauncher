@@ -208,7 +208,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 val native = e.nativeKeyEvent
                 if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") {
                     page = "control"; true
-                } else if (native.keyCode in remoteKeyCodes) {
+                } else if (native.keyCode in advanced.mappedRemoteKeyCodes()) {
                     val code = native.keyCode
                     val hasMapping = advanced.remoteAction(code, false) != "none" || advanced.remoteAction(code, true) != "none"
                     if (!hasMapping) false
