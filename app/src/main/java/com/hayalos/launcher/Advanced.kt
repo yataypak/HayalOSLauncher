@@ -49,17 +49,17 @@ class AdvancedPrefs(context: Context) {
 
     val hasPin: Boolean get() = !p.getString("pin_hash", null).isNullOrBlank()
 
-    fun setProfile(value: HayalProfile) {
+    fun changeProfile(value: HayalProfile) {
         profile = value
         p.edit().putString("profile", value.name).apply()
     }
 
-    fun setBootSound(value: Boolean) {
+    fun changeBootSound(value: Boolean) {
         bootSound = value
         p.edit().putBoolean("boot_sound", value).apply()
     }
 
-    fun setDockRows(value: Int) {
+    fun changeDockRows(value: Int) {
         dockRows = value.coerceIn(1, 2)
         p.edit().putInt("dock_rows", dockRows).apply()
     }
@@ -182,7 +182,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     mode == advanced.profile -> Unit
                     mode == HayalProfile.CHILD && !advanced.hasPin -> { pendingProfile = mode; pinDialog = true }
                     advanced.profile != HayalProfile.MAIN && mode != HayalProfile.CHILD -> profileDialog = mode
-                    else -> advanced.setProfile(mode)
+                    else -> advanced.changeProfile(mode)
                 }
             })
         }
@@ -206,10 +206,10 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             advanced.setSoundProfile(ctx, next)
         })
         add(SRow("Açılış sesi", "Kısa sistem tonu; uygulama açılışında çalar", if (advanced.bootSound) "Açık" else "Kapalı") {
-            advanced.setBootSound(!advanced.bootSound)
+            advanced.changeBootSound(!advanced.bootSound)
         })
         add(SRow("Dock satır sayısı", "Tek sıra veya iki sıra", if (advanced.dockRows == 1) "Tek sıra" else "İki sıra") {
-            advanced.setDockRows(if (advanced.dockRows == 1) 2 else 1)
+            advanced.changeDockRows(if (advanced.dockRows == 1) 2 else 1)
         })
         add(SRow("Secure ADB", if (advanced.adbEnabled(ctx)) "ADB açık • Android geliştirici ayarlarından kapatılabilir" else "ADB kapalı", "Ayarları aç") {
             ui.system("android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
