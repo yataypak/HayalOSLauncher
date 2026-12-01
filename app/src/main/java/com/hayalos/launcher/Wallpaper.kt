@@ -132,7 +132,7 @@ fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var category by remember { mutableIntStateOf(0) }
     var selectedCredit by remember { mutableStateOf("") }
     val categories = FreeWallpaperCatalog.categories
-    val items by produceState<List<WallpaperItem>>(emptyList(), category) {
+    val wallpapers by produceState<List<WallpaperItem>>(emptyList(), category) {
         value = withContext(Dispatchers.IO) { runCatching { FreeWallpaperCatalog.fetch(categories[category].second) }.getOrDefault(emptyList()) }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked: Uri? ->
@@ -152,9 +152,9 @@ fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         Panel(Modifier.fillMaxWidth().weight(1f), "Ücretsiz arka planlar • ${categories[category].first}") {
-            if (items.isEmpty()) Text("Görseller yükleniyor veya bu kategori için bağlantı bekleniyor…", color = Ink.muted, fontSize = 10.sp)
+            if (wallpapers.isEmpty()) Text("Görseller yükleniyor veya bu kategori için bağlantı bekleniyor…", color = Ink.muted, fontSize = 10.sp)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                items(items) { item ->
+                items(wallpapers) { item ->
                     val image = rememberWallpaperBitmap(item.url)
                     FocusBox(Modifier.width(210.dp).height(126.dp), RoundedCornerShape(12.dp), onClick = {
                         WallpaperState.setRemote(ctx, item.url); uri = item.url; selectedCredit = item.title + if (item.license.isNotBlank()) " • " + item.license else ""
