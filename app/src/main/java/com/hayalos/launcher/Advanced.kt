@@ -209,6 +209,7 @@ class AdvancedPrefs(context: Context) {
             "arcelik" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
             else -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search", KeyEvent.KEYCODE_F2 to "widgets")
         }
+        remoteKeys.forEach { (key, _) -> setRemoteAction(key, "none"); setRemoteAction(key, "none", true) }
         defaults.forEach { (key, action) -> setRemoteAction(key, action) }
     }
 
