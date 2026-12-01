@@ -107,13 +107,6 @@ fun HayalApp(homeSignal: Int) {
             delay(if (cfg.lite.value) 15_000L else 5000L)
         }
     }
-    LaunchedEffect(cfg.wMedia.value) {
-        while (cfg.wMedia.value) {
-            val r = withContext(Dispatchers.Default) { readMedia(ctx) }
-            live.mediaPermission = r.first; live.media = r.second
-            delay(if (cfg.lite.value) 5000L else 2000L)
-        }
-    }
     LaunchedEffect(cfg.city.intValue, cfg.wWeather.value) {
         live.weather = null; live.weatherFailed = false
         while (cfg.wWeather.value) {
@@ -133,6 +126,15 @@ fun HayalApp(homeSignal: Int) {
     var renaming by remember { mutableStateOf<TvApp?>(null) }
     var quick by remember { mutableStateOf(false) }
     var noteEdit by remember { mutableStateOf(false) }
+
+    LaunchedEffect(page, cfg.wMedia.value) {
+        while (cfg.wMedia.value || page == "nowplaying") {
+            val r = withContext(Dispatchers.Default) { readMedia(ctx) }
+            live.mediaPermission = r.first
+            live.media = r.second
+            delay(if (cfg.lite.value) 5000L else 2000L)
+        }
+    }
 
     LaunchedEffect(booting) {
         if (booting) {
@@ -198,6 +200,8 @@ fun HayalApp(homeSignal: Int) {
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
+                "nowplaying" -> NowPlayingPage(ui) { page = "home" }
+                "permissions" -> PermissionCenterPage(ui) { page = "settings" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
                 "advanced" -> AdvancedCenterPage(ui, apps) { page = "settings" }
                 "keytest" -> KeyTestPage { page = "settings" }
