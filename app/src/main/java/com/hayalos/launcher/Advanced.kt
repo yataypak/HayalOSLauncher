@@ -164,11 +164,33 @@ class AdvancedPrefs(context: Context) {
 
     fun canLaunch(pkg: String): Boolean = profile != HayalProfile.CHILD || pkg in allowedPackages()
 
-    fun remoteAction(keyCode: Int): String = dataStoreValues["remote_$keyCode"] as? String ?: p.getString("remote_$keyCode", "none") ?: "none"
+    fun remoteAction(keyCode: Int, longPress: Boolean = false): String {
+        val key = "remote_${keyCode}_${if (longPress) "long" else "short"}"
+        val fallback = if (longPress) "none" else p.getString("remote_$keyCode", "none") ?: "none"
+        return dataStoreValues[key] as? String ?: p.getString(key, fallback) ?: fallback
+    }
 
-    fun setRemoteAction(keyCode: Int, action: String) {
-        dataStoreValues = dataStoreValues + ("remote_$keyCode" to action)
-        saveValue("remote_$keyCode", action)
+    fun setRemoteAction(keyCode: Int, action: String, longPress: Boolean = false) {
+        val key = "remote_${keyCode}_${if (longPress) "long" else "short"}"
+        dataStoreValues = dataStoreValues + (key to action)
+        saveValue(key, action)
+    }
+
+    fun remoteProfile(): String = p.getString("remote_profile", "android_tv") ?: "android_tv"
+
+    fun setRemoteProfile(profile: String) {
+        p.edit().putString("remote_profile", profile).apply()
+        saveValue("remote_profile", profile)
+        val defaults = when (profile) {
+            "mibox" -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search", KeyEvent.KEYCODE_F2 to "widgets")
+            "hiremco" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_GUIDE to "control")
+            "samsung" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_TV to "home")
+            "fire_tv" -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_MEDIA_NEXT to "apps", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "favorites", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
+            "lg" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
+            "arcelik" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
+            else -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search", KeyEvent.KEYCODE_F2 to "widgets")
+        }
+        defaults.forEach { (key, action) -> setRemoteAction(key, action) }
     }
 
     fun adbEnabled(context: Context): Boolean = runCatching {
@@ -195,24 +217,49 @@ fun playHayalBootSound() {
 private val remoteKeys = listOf(
     KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "F2",
     KeyEvent.KEYCODE_F3 to "F3", KeyEvent.KEYCODE_F4 to "F4",
-    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "Play/Pause",
-    KeyEvent.KEYCODE_GUIDE to "Guide", KeyEvent.KEYCODE_INFO to "Info"
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "Oynat / Duraklat",
+    KeyEvent.KEYCODE_MEDIA_NEXT to "Sonraki", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "Önceki",
+    KeyEvent.KEYCODE_GUIDE to "Guide", KeyEvent.KEYCODE_INFO to "Info",
+    KeyEvent.KEYCODE_PROG_RED to "Kırmızı", KeyEvent.KEYCODE_PROG_GREEN to "Yeşil",
+    KeyEvent.KEYCODE_PROG_YELLOW to "Sarı", KeyEvent.KEYCODE_PROG_BLUE to "Mavi",
+    KeyEvent.KEYCODE_TV to "TV", KeyEvent.KEYCODE_CHANNEL_UP to "Kanal +",
+    KeyEvent.KEYCODE_CHANNEL_DOWN to "Kanal −"
+)
+val remoteKeyCodes: Set<Int> = remoteKeys.map { it.first }.toSet()
+private val remoteProfiles = listOf(
+    "android_tv" to "Android TV / Google TV",
+    "mibox" to "Xiaomi Mi Box / Mi TV Stick",
+    "hiremco" to "Hiremco",
+    "samsung" to "Samsung Smart TV",
+    "fire_tv" to "Amazon Fire TV / Stick",
+    "lg" to "LG webOS",
+    "arcelik" to "Arçelik / Beko"
 )
 private val remoteActions = listOf(
-    "none" to "Kapalı", "home" to "Ana ekran", "apps" to "Uygulamalar",
+    "none" to "Atanmadı", "home" to "Ana ekran", "apps" to "Uygulamalar",
     "settings" to "Ayarlar", "search" to "Ara", "control" to "Kontrol merkezi",
-    "widgets" to "Widget Studio", "favorites" to "Favoriler"
+    "widgets" to "Widget Studio", "favorites" to "Favoriler",
+    "nowplaying" to "Medya oynatıcı", "notif" to "Bildirim merkezi"
 )
 
-fun performRemoteAction(action: String, go: (String) -> Unit, goApps: (String) -> Unit) {
-    when (action) {
-        "home" -> go("home")
-        "apps" -> goApps("Tümü")
-        "settings" -> go("settings")
-        "search" -> go("search")
-        "control" -> go("control")
-        "widgets" -> go("widgets")
-        "favorites" -> goApps("Favoriler")
+
+fun performRemoteAction(
+    action: String,
+    go: (String) -> Unit,
+    goApps: (String) -> Unit,
+    openPackage: ((String) -> Unit)? = null
+) {
+    when {
+        action.startsWith("app:") -> openPackage?.invoke(action.removePrefix("app:"))
+        action == "home" -> go("home")
+        action == "apps" -> goApps("Tümü")
+        action == "settings" -> go("settings")
+        action == "search" -> go("search")
+        action == "control" -> go("control")
+        action == "widgets" -> go("widgets")
+        action == "favorites" -> goApps("Favoriler")
+        action == "nowplaying" -> go("nowplaying")
+        action == "notif" -> go("notif")
     }
 }
 
@@ -249,6 +296,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     val soundNames = mapOf("standard" to "Standart", "cinema" to "Sinema", "night" to "Gece", "dialogue" to "Diyalog", "music" to "Müzik")
+    val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
     val rows = buildList {
         add(SRow("Aktif profil", "Ana kullanıcı / çocuk / misafir", advanced.profile.title) {})
         HayalProfile.values().forEach { mode ->
@@ -271,13 +319,24 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             val allowed = app.pkg in advanced.allowedPackages()
             add(SRow(app.label, app.pkg, if (allowed) "İzinli" else "Engelli") { advanced.toggleAllowed(app.pkg) })
         }
-        add(SRow("Kumanda tuş eşleme", "F1, F2, F3, F4, Play/Pause, Guide ve Info", "Aşağıda") {})
+        val currentProfile = advanced.remoteProfile()
+        val profileIndex = remoteProfiles.indexOfFirst { it.first == currentProfile }.coerceAtLeast(0)
+        val nextProfile = remoteProfiles[(profileIndex + 1) % remoteProfiles.size]
+        add(SRow("Kumanda profili", "Hazır tuş düzeni • Mi Box, Hiremco, Samsung, Fire TV, LG, Arçelik", remoteProfiles.firstOrNull { it.first == currentProfile }?.second ?: "Android TV") {
+            advanced.setRemoteProfile(nextProfile.first)
+        })
+        add(SRow("Tuş eşleştirme", "Her tuşa uygulama veya işlem; kısa ve uzun basma ayrı atanır", "Aşağıda") {})
         remoteKeys.forEach { (key, label) ->
-            val action = advanced.remoteAction(key)
-            val next = remoteActions[(remoteActions.indexOfFirst { it.first == action } + 1).mod(remoteActions.size)]
-            add(SRow(label, "Tuş kodu: $key", remoteActions.firstOrNull { it.first == action }?.second ?: "Kapalı") {
-                advanced.setRemoteAction(key, next.first)
-            })
+            listOf(false, true).forEach { longPress ->
+                val action = advanced.remoteAction(key, longPress)
+                val index = availableRemoteActions.indexOfFirst { it.first == action }
+                val next = availableRemoteActions[(index + 1).mod(availableRemoteActions.size)]
+                val pressLabel = if (longPress) "Uzun basma" else "Kısa basma"
+                val actionLabel = availableRemoteActions.firstOrNull { it.first == action }?.second ?: "Atanmadı"
+                add(SRow("$label • $pressLabel", "Tuş kodu: $key", actionLabel) {
+                    advanced.setRemoteAction(key, next.first, longPress)
+                })
+            }
         }
         add(SRow("Secure ADB", if (advanced.adbEnabled(ctx)) "ADB açık" else "ADB kapalı", if (advanced.canManageAdb(ctx)) "Aç / Kapat" else "Yetki gerekli") {
             if (advanced.canManageAdb(ctx)) {
@@ -302,7 +361,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = remoteKeys.map { it.second }.toSet() + "Kumanda tuş eşleme"
+    val remoteNames = remoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         when (section) {
