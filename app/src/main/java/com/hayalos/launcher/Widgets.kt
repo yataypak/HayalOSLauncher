@@ -485,7 +485,8 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
 fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val selected = ui.apps.filter { it.pkg in ui.store.appWidgets || it.kind == Kind.VIDEO }
         .distinctBy { it.pkg }.take(10)
-    val notices = HayalNotificationListener.items
+    val refreshTick = rememberNow(4000)
+    val notices = remember(refreshTick) { HayalNotificationListener.items.toList() }
     Panel(modifier, "İnteraktif uygulama akışı", pad = 10.dp) {
         if (selected.isEmpty()) {
             Text("Film ve dizi kartları için Uygulamalar bölümünden video uygulamalarını seç.", color = Ink.muted, fontSize = 9.sp)
