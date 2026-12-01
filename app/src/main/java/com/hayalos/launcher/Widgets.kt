@@ -124,7 +124,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
     val outer = if (kind == 1) RoundedCornerShape(26.dp) else tileShape(kind, 14.dp)
     FocusBox(Modifier, outer, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { f ->
         Column(Modifier.width(size + 12.dp).padding(horizontal = 4.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(app.icon, app.label, Modifier.size(size).clip(if (kind == 1) CircleShape else tileShape(kind, 10.dp)))
+            Image(rememberAppIcon(app), app.label, Modifier.size(size).clip(if (kind == 1) CircleShape else tileShape(kind, 10.dp)))
             if (label) Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
