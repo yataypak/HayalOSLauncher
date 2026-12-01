@@ -636,10 +636,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
     val rows = when (tab) {
-        0 -> listOf(
-            SRow("Widget ve hava durumu ayarları", "Şehir, hava durumu ve namaz vakitleri Widget'ler bölümünde", "Aç") { tab = 3 },
-            SRow("Ana ekran düzeni", "Tema, uygulama yerleşimi ve görünüm ayarları", "Aç") { tab = 2 }
-        )
+        0 -> emptyList()
         1 -> listOf(
             SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
