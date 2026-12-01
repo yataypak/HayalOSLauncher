@@ -266,23 +266,26 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                 GlassButton("İzin ver", Icons.Rounded.Notifications) { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") }
             }
             m == null -> Text("Çalan medya yok.", color = Ink.muted, fontSize = 10.sp)
-            else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
-                    if (m.art != null) Image(m.art, null, Modifier.fillMaxSize())
-                    else Icon(Icons.Rounded.ViewInAr, null, tint = h.a, modifier = Modifier.align(Alignment.Center).size(22.dp))
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(m.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MiniIcon(Icons.Rounded.SkipPrevious) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
-                        MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
-                            try { if (m.playing) m.controller.transportControls.pause() else m.controller.transportControls.play() } catch (_: Exception) {}
+            else -> Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
+                        if (m.art != null) Image(m.art, null, Modifier.fillMaxSize())
+                        else Icon(Icons.Rounded.ViewInAr, null, tint = h.a, modifier = Modifier.align(Alignment.Center).size(22.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(m.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MiniIcon(Icons.Rounded.SkipPrevious) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
+                            MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
+                                try { if (m.playing) m.controller.transportControls.pause() else m.controller.transportControls.play() } catch (_: Exception) {}
+                            }
+                            MiniIcon(Icons.Rounded.SkipNext) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
                         }
-                        MiniIcon(Icons.Rounded.SkipNext) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
                     }
                 }
+                GlassButton("Medya merkezini aç", Icons.Rounded.Dashboard) { ui.go("nowplaying") }
             }
         }
     }
