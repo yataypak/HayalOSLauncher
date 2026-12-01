@@ -489,9 +489,11 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
     val catalog = listOf(
         Triple("clock", "Saat ve tarih", "Cihaz saati ve tarih bilgisi"),
         Triple("weather", "Hava durumu", "Open-Meteo • şehir: ${ui.city.name}"),
-        Triple("prayer", "Namaz vakitleri", "Çevrimdışı hesap • şehir: ${ui.city.name}"),
+        Triple("prayer", "Namaz vakitleri", "Diyanet yöntemi • şehir: ${Cities[PrayerPrefs.city(context)].name} • günlük/haftalık/aylık"),
+        Triple("quran", "Kur’an-ı Kerim", "114 sûre • Arapça metin • Türkçe meal • sesli okuma"),
         Triple("system", "Sistem durumu", "RAM, depolama, pil ve ağ"),
         Triple("media", "Şu an çalıyor", "MediaSession ve bildirim erişimi"),
+        Triple("continue", "Kaldığın yerden devam et", "Son medya oturumundan devam et"),
         Triple("recent", "Son uygulamalar", "Son açılan uygulamalar"),
         Triple("favorites", "Favoriler", "Favori uygulamalar"),
         Triple("quick", "Hızlı erişim", "Wi‑Fi, Bluetooth, ekran ve ses"),
