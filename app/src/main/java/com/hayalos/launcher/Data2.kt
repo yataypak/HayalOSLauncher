@@ -1,0 +1,261 @@
+package com.hayalos.launcher
+
+import android.bluetooth.BluetoothManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.UsbManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.BatteryManager
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.Thunderstorm
+import androidx.compose.material.icons.rounded.WbCloudy
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.hayalos.launcher.service.HayalNotificationListener
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.asin
+import kotlin.math.atan
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
+import kotlin.math.tan
+
+// ───────────────────────── Şehirler ─────────────────────────
+data class City(val name: String, val lat: Double, val lon: Double)
+
+val Cities = listOf(
+    City("İstanbul", 41.01, 28.98), City("Ankara", 39.93, 32.86), City("İzmir", 38.42, 27.14),
+    City("Bursa", 40.19, 29.06), City("Antalya", 36.90, 30.69), City("Adana", 37.00, 35.32),
+    City("Konya", 37.87, 32.48), City("Gaziantep", 37.07, 37.38), City("Şanlıurfa", 37.16, 38.79),
+    City("Kayseri", 38.72, 35.49), City("Trabzon", 41.00, 39.72), City("Samsun", 41.29, 36.33),
+    City("Diyarbakır", 37.91, 40.24), City("Eskişehir", 39.78, 30.52), City("Erzurum", 39.90, 41.27),
+    City("Mersin", 36.81, 34.64), City("Van", 38.49, 43.38), City("Malatya", 38.35, 38.31),
+    City("Denizli", 37.78, 29.09), City("Kocaeli", 40.77, 29.92), City("Muğla", 37.22, 28.36),
+    City("Sakarya", 40.76, 30.40), City("Hatay", 36.40, 36.35), City("Edirne", 41.68, 26.56)
+)
+
+// ───────────────────────── Namaz vakitleri (çevrimdışı hesap) ─────────────────────────
+data class PrayerTime(val name: String, val millis: Long)
+
+object Prayer {
+    private fun rad(d: Double) = Math.toRadians(d)
+    private fun deg(r: Double) = Math.toDegrees(r)
+    private fun fix(a: Double, b: Double): Double = a - b * floor(a / b)
+
+    private fun julian(y0: Int, m0: Int, d: Int): Double {
+        var y = y0; var m = m0
+        if (m <= 2) { y -= 1; m += 12 }
+        val a = floor(y / 100.0)
+        val b = 2 - a + floor(a / 4.0)
+        return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + d + b - 1524.5
+    }
+
+    /** (eğim derece, zaman denklemi saat) */
+    private fun sun(jd: Double): Pair<Double, Double> {
+        val d = jd - 2451545.0
+        val g = fix(357.529 + 0.98560028 * d, 360.0)
+        val q = fix(280.459 + 0.98564736 * d, 360.0)
+        val l = fix(q + 1.915 * sin(rad(g)) + 0.020 * sin(rad(2 * g)), 360.0)
+        val e = 23.439 - 0.00000036 * d
+        val ra = deg(atan2(cos(rad(e)) * sin(rad(l)), cos(rad(l)))) / 15.0
+        val eq = q / 15.0 - fix(ra, 24.0)
+        val decl = deg(asin(sin(rad(e)) * sin(rad(l))))
+        return decl to eq
+    }
+
+    /** Verilen gün için 6 vakit (İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı). */
+    fun times(city: City, day: Calendar): List<PrayerTime> {
+        val tz = TimeZone.getDefault()
+        val cal = day.clone() as Calendar
+        cal.set(Calendar.HOUR_OF_DAY, 12); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+        val tzHours = tz.getOffset(cal.timeInMillis) / 3600000.0
+        val lat = city.lat; val lng = city.lon
+        val jd = julian(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH)) - lng / (15.0 * 24.0)
+
+        fun midDay(t: Double) = fix(12.0 - sun(jd + t).second, 24.0)
+        fun angleTime(angle: Double, t: Double, ccw: Boolean): Double? {
+            val decl = sun(jd + t).first
+            val x = (-sin(rad(angle)) - sin(rad(decl)) * sin(rad(lat))) / (cos(rad(decl)) * cos(rad(lat)))
+            if (x < -1.0 || x > 1.0) return null
+            val v = acos(x) / 15.0 * (180.0 / Math.PI)
+            return midDay(t) + if (ccw) -v else v
+        }
+        fun asr(t: Double): Double? {
+            val decl = sun(jd + t).first
+            val ang = -deg(atan(1.0 / (1.0 + tan(rad(abs(lat - decl))))))
+            return angleTime(ang, t, false)
+        }
+
+        val adj = tzHours - lng / 15.0
+        val raw = listOf(
+            "İmsak" to angleTime(18.0, 5.0 / 24, true)?.minus(10.0 / 60),
+            "Güneş" to angleTime(0.833, 6.0 / 24, true),
+            "Öğle" to midDay(12.0 / 24),
+            "İkindi" to asr(13.0 / 24),
+            "Akşam" to angleTime(0.833, 18.0 / 24, false),
+            "Yatsı" to angleTime(17.0, 18.0 / 24, false)
+        )
+        val midnight = cal.clone() as Calendar
+        midnight.set(Calendar.HOUR_OF_DAY, 0)
+        val base = midnight.timeInMillis
+        return raw.mapNotNull { (n, h) -> if (h == null) null else PrayerTime(n, base + ((h + adj) * 3600000.0).toLong()) }
+    }
+
+    /** Sıradaki vakit ve ondan önceki vakit listesi (gün sonu geçilmişse yarının İmsak'ı). */
+    fun next(city: City, now: Long): PrayerTime? {
+        val today = Calendar.getInstance()
+        today.timeInMillis = now
+        val list = times(city, today)
+        list.firstOrNull { it.millis > now }?.let { return it }
+        val tomorrow = today.clone() as Calendar
+        tomorrow.add(Calendar.DAY_OF_YEAR, 1)
+        return times(city, tomorrow).firstOrNull()
+    }
+
+    fun fmt(millis: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(millis))
+
+    fun remaining(millis: Long, now: Long): String {
+        val s = ((millis - now) / 1000).coerceAtLeast(0)
+        return "%02d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
+    }
+}
+
+// ───────────────────────── Hava durumu (Open-Meteo) ─────────────────────────
+data class WxDay(val label: String, val max: Int, val min: Int, val code: Int)
+data class Weather(val temp: Int, val code: Int, val humidity: Int, val wind: Int, val days: List<WxDay>, val fetchedAt: Long)
+
+fun wxText(code: Int): String = when (code) {
+    0 -> "Açık"
+    1, 2 -> "Parçalı bulutlu"
+    3 -> "Bulutlu"
+    45, 48 -> "Sisli"
+    in 51..57 -> "Çisenti"
+    in 61..67 -> "Yağmurlu"
+    in 71..77 -> "Karlı"
+    in 80..82 -> "Sağanak"
+    85, 86 -> "Kar sağanağı"
+    in 95..99 -> "Fırtına"
+    else -> "—"
+}
+
+fun wxIcon(code: Int): ImageVector = when (code) {
+    0 -> Icons.Rounded.WbSunny
+    1, 2 -> Icons.Rounded.WbCloudy
+    3, 45, 48 -> Icons.Rounded.Cloud
+    in 51..67, in 80..82 -> Icons.Rounded.Grain
+    in 71..77, 85, 86 -> Icons.Rounded.AcUnit
+    in 95..99 -> Icons.Rounded.Thunderstorm
+    else -> Icons.Rounded.Cloud
+}
+
+/** Ağ gerektirir; hata durumunda null döner (sahte veri üretilmez). */
+fun fetchWeather(city: City): Weather? {
+    var conn: HttpURLConnection? = null
+    return try {
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
+            "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6"
+        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
+        if (conn.responseCode != 200) return null
+        val j = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val cur = j.getJSONObject("current")
+        val d = j.getJSONObject("daily")
+        val dates = d.getJSONArray("time"); val mx = d.getJSONArray("temperature_2m_max")
+        val mn = d.getJSONArray("temperature_2m_min"); val cd = d.getJSONArray("weather_code")
+        val parse = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val out = SimpleDateFormat("EEE", Locale("tr"))
+        val days = (0 until dates.length()).map { i ->
+            WxDay(parse.parse(dates.getString(i))?.let { out.format(it) } ?: "", Math.round(mx.getDouble(i)).toInt(), Math.round(mn.getDouble(i)).toInt(), cd.getInt(i))
+        }
+        Weather(
+            Math.round(cur.getDouble("temperature_2m")).toInt(), cur.getInt("weather_code"),
+            cur.getInt("relative_humidity_2m"), Math.round(cur.getDouble("wind_speed_10m")).toInt(), days, System.currentTimeMillis()
+        )
+    } catch (_: Exception) { null } finally { conn?.disconnect() }
+}
+
+// ───────────────────────── Medya oturumu ─────────────────────────
+class MediaInfo(val title: String, val artist: String, val app: String, val art: ImageBitmap?, val playing: Boolean, val controller: MediaController)
+
+/** (izin var mı, aktif medya) */
+fun readMedia(ctx: Context): Pair<Boolean, MediaInfo?> {
+    return try {
+        val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+        val list = msm.getActiveSessions(ComponentName(ctx, HayalNotificationListener::class.java))
+        val c = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.firstOrNull()
+        if (c == null) true to null else {
+            val md = c.metadata
+            val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
+            val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+            val art = (md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART))?.asImageBitmap()
+            val app = try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(c.packageName, 0)).toString() } catch (_: Exception) { c.packageName }
+            true to MediaInfo(title.ifBlank { app }, artist, app, art, c.playbackState?.state == PlaybackState.STATE_PLAYING, c)
+        }
+    } catch (_: SecurityException) { false to null } catch (_: Exception) { true to null }
+}
+
+// ───────────────────────── Aygıt durumu ─────────────────────────
+class Live {
+    var weather by mutableStateOf<Weather?>(null)
+    var weatherFailed by mutableStateOf(false)
+    var media by mutableStateOf<MediaInfo?>(null)
+    var mediaPermission by mutableStateOf(true)
+    var battery by mutableStateOf<Int?>(null)
+    var charging by mutableStateOf(false)
+    var usb by mutableIntStateOf(0)
+    var bluetooth by mutableStateOf<Boolean?>(null)
+    var notifCount by mutableIntStateOf(0)
+    var stats by mutableStateOf(Stats())
+    var timerEnd by mutableLongStateOf(0L)
+    var volumePct by mutableIntStateOf(0)
+    var muted by mutableStateOf(false)
+}
+
+fun readBattery(ctx: Context): Pair<Int?, Boolean> {
+    return try {
+        val i = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (i == null || !i.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false)) null to false else {
+            val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            val st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            (if (level >= 0 && scale > 0) level * 100 / scale else null) to (st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL)
+        }
+    } catch (_: Exception) { null to false }
+}
+
+fun readUsb(ctx: Context): Int = try { (ctx.getSystemService(Context.USB_SERVICE) as UsbManager).deviceList.size } catch (_: Exception) { 0 }
+
+fun readBluetooth(ctx: Context): Boolean? = try {
+    (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter?.isEnabled
+} catch (_: Exception) { null }
+
+fun readVolume(ctx: Context): Pair<Int, Boolean> = try {
+    val a = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    val max = a.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+    (a.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max) to (a.isStreamMute(android.media.AudioManager.STREAM_MUSIC))
+} catch (_: Exception) { 0 to false }

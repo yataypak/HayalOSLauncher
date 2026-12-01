@@ -1,0 +1,206 @@
+package com.hayalos.launcher
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import android.os.SystemClock
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.hayalos.launcher.service.HayalNotificationListener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    private val homeSignal = mutableIntStateOf(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
+        window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
+        setContent { HayalApp(homeSignal.intValue) }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) AppCache.clear()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
+    }
+}
+
+@Composable
+fun HayalApp(homeSignal: Int) {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
+    val cfg = remember { Cfg(prefs) }
+    val store = remember { Store(prefs) }
+    val live = remember { Live() }
+    val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
+
+    // Uygulama listesi
+    var tick by remember { mutableIntStateOf(0) }
+    val rawApps by produceState(initialValue = emptyList<TvApp>(), tick) {
+        val t0 = SystemClock.elapsedRealtime()
+        loadAppsFlow(ctx, value.isEmpty()).collect { part ->
+            if (Perf.firstAppsMs < 0) Perf.firstAppsMs = Perf.since()
+            value = part
+        }
+        Perf.lastLoadMs = SystemClock.elapsedRealtime() - t0
+        if (Perf.allAppsMs < 0) Perf.allAppsMs = Perf.since()
+        Perf.appCount = value.size
+    }
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                i?.data?.schemeSpecificPart?.let { AppCache.remove(it) }
+                tick++
+            }
+        }
+        val f = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        ctx.registerReceiver(receiver, f)
+        onDispose { try { ctx.unregisterReceiver(receiver) } catch (_: Exception) {} }
+    }
+
+    // Canlı veriler
+    LaunchedEffect(Unit) {
+        while (true) {
+            live.stats = withContext(Dispatchers.Default) { readStats(ctx) }
+            val b = readBattery(ctx); live.battery = b.first; live.charging = b.second
+            live.usb = readUsb(ctx); live.bluetooth = readBluetooth(ctx)
+            readVolume(ctx).let { live.volumePct = it.first; live.muted = it.second }
+            live.notifCount = HayalNotificationListener.items.size
+            delay(if (cfg.lite.value) 15_000L else 5000L)
+        }
+    }
+    LaunchedEffect(cfg.wMedia.value) {
+        while (cfg.wMedia.value) {
+            val r = withContext(Dispatchers.Default) { readMedia(ctx) }
+            live.mediaPermission = r.first; live.media = r.second
+            delay(if (cfg.lite.value) 5000L else 2000L)
+        }
+    }
+    LaunchedEffect(cfg.city.intValue, cfg.wWeather.value) {
+        live.weather = null; live.weatherFailed = false
+        while (cfg.wWeather.value) {
+            val w = withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
+            if (w != null) { live.weather = w; live.weatherFailed = false } else live.weatherFailed = true
+            delay(if (w == null) 60_000L else 1_800_000L)
+        }
+    }
+
+    // Gezinme durumu
+    var page by remember { mutableStateOf("home") }
+    var appsTab by remember { mutableStateOf("Tümü") }
+    var scene by remember { mutableStateOf(Scene.values().getOrElse(prefs.getInt("scene", 0)) { Scene.ALL }) }
+    var turn by remember { mutableIntStateOf(0) }
+    var booting by remember { mutableStateOf(cfg.boot.value) }
+    var sheet by remember { mutableStateOf<TvApp?>(null) }
+    var renaming by remember { mutableStateOf<TvApp?>(null) }
+    var quick by remember { mutableStateOf(false) }
+    var noteEdit by remember { mutableStateOf(false) }
+
+    LaunchedEffect(booting) {
+        if (booting) {
+            delay(1800)
+            var waited = 0
+            while (rawApps.isEmpty() && waited < 2200) { delay(100); waited += 100 }
+            booting = false
+        }
+        if (!booting && Perf.homeMs < 0) Perf.homeMs = Perf.since()
+    }
+    LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
+    BackHandler(enabled = true) {
+        if (page == "keytest") page = "settings" else if (page != "home") page = "home"
+    }
+
+    val apps = rawApps.map { a -> store.names[a.pkg]?.let { a.copy(label = it) } ?: a }
+    val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden }, cfg, store)
+
+    val open: (TvApp) -> Unit = { a ->
+        if (launchPkg(ctx, a.pkg)) store.recordLaunch(a.pkg)
+        else Toast.makeText(ctx, "Uygulama açılamadı", Toast.LENGTH_SHORT).show()
+    }
+    val ui = UiCtx(
+        cfg, store, live, visibleApps, open, { sheet = it },
+        { p -> page = p }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
+        { quick = true }, { noteEdit = true },
+        { AppCache.clear(); tick++ }
+    )
+
+    val dens = LocalDensity.current
+    val density = if (cfg.bigText.value) Density(dens.density, dens.fontScale * 1.2f) else dens
+    val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
+    val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
+
+    CompositionLocalProvider(
+        LocalDensity provides density, LocalTheme provides theme, LocalHues provides theme.hues,
+        LocalGlass provides glass, LocalFocusGrow provides grow
+    ) {
+        Box(
+            Modifier.fillMaxSize().onKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") { page = "control"; true } else false
+            }
+        ) {
+            ThemeBackground(theme, cfg.anim.value)
+            if (booting) BootScreen() else when (page) {
+                "apps" -> AppsPage(ui, apps, appsTab) { page = "home" }
+                "widgets" -> WidgetStudioPage(ui) { page = "home" }
+                "orbit" -> OrbitPage(ui, scene, { s -> scene = s; turn = 0; prefs.edit().putInt("scene", s.ordinal).apply() }, turn, { turn = it }) { page = "home" }
+                "control" -> ControlCenterPage(ui) { page = "home" }
+                "settings" -> SettingsPage(ui, apps) { page = "home" }
+                "search" -> SearchPage(ui, visibleApps) { page = "home" }
+                "notif" -> NotifPage(ui) { page = "home" }
+                "perf" -> PerfLabPage(ui) { page = "home" }
+                "keytest" -> KeyTestPage { page = "settings" }
+                else -> HomeLayout(ui, theme)
+            }
+            sheet?.let { app ->
+                AppSheet(
+                    app, store, { sheet = null },
+                    { sheet = null; open(app) },
+                    { sheet = null; renaming = app },
+                    { appInfo(ctx, app.pkg); sheet = null },
+                    { uninstall(ctx, app.pkg); sheet = null }
+                )
+            }
+            if (quick) QuickSettingsDialog(ui) { quick = false }
+            if (noteEdit) NoteDialog(cfg.note.value, { cfg.saveNote(it) }) { noteEdit = false }
+            renaming?.let { app ->
+                RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
+            }
+        }
+    }
+}
