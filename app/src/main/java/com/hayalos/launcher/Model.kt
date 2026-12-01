@@ -29,6 +29,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 enum class Kind(val label: String) { VIDEO("Sinema"), GAME("Oyun"), MUSIC("Müzik"), TOOLS("Araç") }
 
@@ -160,7 +163,9 @@ class Cfg(private val p: SharedPreferences) {
 }
 
 /** Favoriler, gizli uygulamalar ve kullanım sayaçları. */
-class Store(private val p: SharedPreferences) {
+class Store(private val p: SharedPreferences, context: Context) {
+    private val db = HayalDatabase.get(context).appUsage()
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     var favorites by mutableStateOf(p.getStringSet("fav", emptySet())?.toSet() ?: emptySet())
         private set
     var hidden by mutableStateOf(p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet())
@@ -171,25 +176,17 @@ class Store(private val p: SharedPreferences) {
     var dock by mutableStateOf(p.getString("dock", "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList())
         private set
 
-    fun toggleDock(pkg: String) {
-        dock = if (pkg in dock) dock - pkg else dock + pkg
-        p.edit().putString("dock", dock.joinToString(",")).apply()
+    private fun snapshotRows(): List<AppUsageEntity> {
+        val packages = (counts.keys + last.keys + names.keys + favorites + hidden + dock).toSet()
+        return packages.map { pkg ->
+            AppUsageEntity(pkg, counts[pkg] ?: 0, last[pkg] ?: 0L, names[pkg] ?: "",
+                pkg in favorites, pkg in hidden, dock.indexOf(pkg))
+        }
     }
 
-    fun moveDock(pkg: String, delta: Int) {
-        val i = dock.indexOf(pkg)
-        val j = i + delta
-        if (i < 0 || j < 0 || j >= dock.size) return
-        val m = dock.toMutableList(); m[i] = m[j].also { m[j] = m[i] }
-        dock = m
-        p.edit().putString("dock", dock.joinToString(",")).apply()
-    }
-
-    fun clearDock() { dock = emptyList(); p.edit().putString("dock", "").apply() }
-
-    fun rename(pkg: String, name: String) {
-        if (name.isBlank()) { names.remove(pkg); p.edit().remove("name.$pkg").apply() }
-        else { names[pkg] = name.trim(); p.edit().putString("name.$pkg", name.trim()).apply() }
+    private fun persistRoom() {
+        val rows = snapshotRows()
+        io.launch { if (rows.isEmpty()) db.clear() else db.upsertAll(rows) }
     }
 
     init {
@@ -198,23 +195,63 @@ class Store(private val p: SharedPreferences) {
             if (k.startsWith("last.") && v is Long) last[k.removePrefix("last.")] = v
             if (k.startsWith("name.") && v is String) names[k.removePrefix("name.")] = v
         }
+        io.launch {
+            val rows = db.all()
+            if (rows.isEmpty()) {
+                val legacy = snapshotRows()
+                if (legacy.isNotEmpty()) db.upsertAll(legacy)
+            } else {
+                favorites = rows.filter { it.favorite }.map { it.packageName }.toSet()
+                hidden = rows.filter { it.hidden }.map { it.packageName }.toSet()
+                counts.clear(); rows.filter { it.launchCount > 0 }.forEach { counts[it.packageName] = it.launchCount }
+                last.clear(); rows.filter { it.lastLaunched > 0 }.forEach { last[it.packageName] = it.lastLaunched }
+                names.clear(); rows.filter { it.customName.isNotBlank() }.forEach { names[it.packageName] = it.customName }
+                dock = rows.filter { it.dockPosition >= 0 }.sortedBy { it.dockPosition }.map { it.packageName }
+            }
+        }
+    }
+
+    fun toggleDock(pkg: String) {
+        dock = if (pkg in dock) dock - pkg else dock + pkg
+        p.edit().putString("dock", dock.joinToString(",")).apply()
+        persistRoom()
+    }
+
+    fun moveDock(pkg: String, delta: Int) {
+        val i = dock.indexOf(pkg); val j = i + delta
+        if (i < 0 || j < 0 || j >= dock.size) return
+        val m = dock.toMutableList(); m[i] = m[j].also { m[j] = m[i] }
+        dock = m
+        p.edit().putString("dock", dock.joinToString(",")).apply()
+        persistRoom()
+    }
+
+    fun clearDock() { dock = emptyList(); p.edit().putString("dock", "").apply(); persistRoom() }
+
+    fun rename(pkg: String, name: String) {
+        if (name.isBlank()) { names.remove(pkg); p.edit().remove("name.$pkg").apply() }
+        else { names[pkg] = name.trim(); p.edit().putString("name.$pkg", name.trim()).apply() }
+        persistRoom()
     }
 
     fun toggleFav(pkg: String) {
         favorites = if (pkg in favorites) favorites - pkg else favorites + pkg
         p.edit().putStringSet("fav", favorites.toSet()).apply()
+        persistRoom()
     }
 
     fun toggleHidden(pkg: String) {
         hidden = if (pkg in hidden) hidden - pkg else hidden + pkg
         p.edit().putStringSet("hidden", hidden.toSet()).apply()
+        persistRoom()
     }
 
     fun recordLaunch(pkg: String) {
-        val c = (counts[pkg] ?: 0) + 1
+        val count = (counts[pkg] ?: 0) + 1
         val now = System.currentTimeMillis()
-        counts[pkg] = c; last[pkg] = now
-        p.edit().putInt("cnt.$pkg", c).putLong("last.$pkg", now).apply()
+        counts[pkg] = count; last[pkg] = now
+        p.edit().putInt("cnt.$pkg", count).putLong("last.$pkg", now).apply()
+        persistRoom()
     }
 
     fun clearUsage() {
@@ -223,17 +260,19 @@ class Store(private val p: SharedPreferences) {
         last.keys.forEach { e.remove("last.$it") }
         e.apply()
         counts.clear(); last.clear()
+        persistRoom()
     }
 
-    /** Cfg.reset() ile birlikte çağrılır: bellekteki favori, gizli, ad, dock ve sayaçları da sıfırlar. */
     fun resetAll() {
         favorites = emptySet(); hidden = emptySet(); dock = emptyList()
         counts.clear(); last.clear(); names.clear()
+        persistRoom()
     }
 
     fun clearFavorites() {
         favorites = emptySet()
         p.edit().putStringSet("fav", emptySet()).apply()
+        persistRoom()
     }
 }
 
