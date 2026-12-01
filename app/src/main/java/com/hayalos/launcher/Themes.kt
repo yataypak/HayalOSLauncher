@@ -103,7 +103,22 @@ val Themes = listOf(
         Color(0x99281236), Color(0x88FF9EC8), Color(0x44C59BFF), 28.dp, false, FontWeight.ExtraLight, true, false, 1, 2),
     AppTheme("studio", "HAYALOS STUDIO", "Kişiselleştirilebilir sürükle-bırak panel düzeni",
         Hues("Studio", Color(0xFF55E6C1), Color(0xFF6B8CFF), Color(0xFFFFC46B)),
-        Color(0xCC091827), Color(0xAA55E6C1), Color(0x556B8CFF), 18.dp, false, FontWeight.SemiBold, true, false, 0, 2)
+        Color(0xCC091827), Color(0xAA55E6C1), Color(0x556B8CFF), 18.dp, false, FontWeight.SemiBold, true, false, 0, 2),
+    AppTheme("horizon", "HORIZON ONE", "Modern yayın merkezi • geniş ekran ve akıllı kartlar",
+        Hues("Horizon", Color(0xFF59E1FF), Color(0xFF8A7CFF), Color(0xFF6FFFC2)),
+        Color(0xCC071827), Color(0x9959E1FF), Color(0x558A7CFF), 20.dp, false, FontWeight.SemiBold, true, false, 0, 2),
+    AppTheme("atlas", "ATLAS LIVING", "Dengeli yaşam paneli • bilgi ve uygulamalar",
+        Hues("Atlas", Color(0xFFFFC46B), Color(0xFF6ED6C2), Color(0xFFFF8F70)),
+        Color(0xDD1B2027), Color(0x99FFC46B), Color(0x556ED6C2), 14.dp, false, FontWeight.Medium, false, false, 3, 1),
+    AppTheme("zen", "ZEN SANCTUARY", "Sade, huzurlu ve manevi odaklı arayüz",
+        Hues("Zen", Color(0xFFB7E4C7), Color(0xFFE8D5A8), Color(0xFF9FC5D8)),
+        Color(0xDD10251F), Color(0x99B7E4C7), Color(0x55E8D5A8), 26.dp, false, FontWeight.Light, true, false, 1, 2),
+    AppTheme("cinema", "CINEMA IMMERSION", "Film ve dizi odaklı sinematik TV deneyimi",
+        Hues("Cinema", Color(0xFFFFC36A), Color(0xFFFF5F67), Color(0xFF8F9BFF)),
+        Color(0xEE090B12), Color(0x99FFC36A), Color(0x55FF5F67), 12.dp, true, FontWeight.Bold, false, false, 2, 5),
+    AppTheme("vatan", "VATAN & MİRAS", "Kırmızı beyaz • kültür, değerler ve birlik",
+        Hues("Vatan", Color(0xFFFF465B), Color(0xFFF5F5F5), Color(0xFFD9A441)),
+        Color(0xDD1A0C13), Color(0xAAFF465B), Color(0x55F5F5F5), 18.dp, false, FontWeight.Bold, true, false, 0, 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -304,6 +319,36 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean) {
                         drawOval(h.a.copy(alpha = 0.65f), Offset(x - k[2] * 3.5f, y - k[2] * 1.8f), Size(k[2] * 7f, k[2] * 3.6f))
                     }
                 }
+            }
+            "horizon" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF061626), Color(0xFF0A2C43), Color(0xFF050D1A))))
+                blob(h.a, w * (0.18f + 0.04f * sin(t)), hh * 0.22f, w * 0.42f, 0.23f)
+                blob(h.b, w * (0.78f + 0.05f * cos(t)), hh * 0.62f, w * 0.48f, 0.18f)
+                for (i in 0..5) drawLine(h.a.copy(alpha = 0.08f), Offset(0f, hh * (0.55f + i * 0.06f)), Offset(w, hh * (0.55f + i * 0.06f)), 1f)
+            }
+            "atlas" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF171D25), Color(0xFF34302A), Color(0xFF101820))))
+                blob(h.a, w * 0.18f, hh * 0.1f, w * 0.5f, 0.18f)
+                blob(h.b, w * (0.82f + 0.04f * sin(t)), hh * 0.75f, w * 0.5f, 0.15f)
+                drawLine(h.a.copy(alpha = 0.22f), Offset(w * 0.06f, hh * 0.18f), Offset(w * 0.94f, hh * 0.18f), 2f)
+            }
+            "zen" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF071C19), Color(0xFF17382E), Color(0xFF0B211E))))
+                blob(h.a, w * 0.5f, hh * 0.15f, w * 0.65f, 0.16f)
+                blob(h.b, w * (0.82f + 0.02f * sin(t)), hh * 0.9f, w * 0.4f, 0.10f)
+                for (i in 0..5) drawOval(h.a.copy(alpha = 0.06f), Offset(w * (0.1f + i * 0.12f), hh * 0.25f), Size(w * 0.16f, hh * 0.42f), style = Stroke(2f))
+            }
+            "cinema" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF030409), Color(0xFF17111A), Color(0xFF05060A))))
+                blob(h.a, w * (0.5f + 0.02f * sin(t)), hh * 0.65f, w * 0.65f, 0.12f)
+                for (i in 0..8) drawLine(Color(0x22FFFFFF), Offset(w * i / 8f, 0f), Offset(w * i / 8f, hh), 1f)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000))), Offset(0f, hh * 0.55f), Size(w, hh * 0.45f))
+            }
+            "vatan" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF17060B), Color(0xFF3A1019), Color(0xFF10070D))))
+                blob(Color(0xFFFF233F), w * 0.18f, hh * 0.32f, w * 0.52f, 0.20f)
+                blob(Color(0xFFF5F5F5), w * 0.88f, hh * 0.7f, w * 0.48f, 0.09f)
+                drawLine(Color(0x55FFFFFF), Offset(w * 0.08f, hh * 0.18f), Offset(w * 0.92f, hh * 0.18f), 1.5f)
             }
             "studio" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF04121A), Color(0xFF0A1D2A), Color(0xFF06101C))))
