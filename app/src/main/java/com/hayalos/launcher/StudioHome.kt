@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -149,7 +150,7 @@ private fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
 
 /** Dokunmatik ekranda uzun basıp sürükleyerek sırala; TV kumandasında Boyut düğmesiyle kartı büyüt/küçült. */
 @Composable
-fun StudioHome(ui: UiCtx) {
+private fun StudioHomeContent(ui: UiCtx) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { WidgetLayoutState.load(context) }
     val visible = WidgetLayoutState.order.filter { widgetEnabled(ui.cfg, it) }
@@ -199,4 +200,16 @@ fun StudioHome(ui: UiCtx) {
         }
         if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 38.dp)
     }
+}
+
+@Composable
+fun StudioHome(ui: UiCtx) {
+    if (ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
+        Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DockRail(ui, Modifier.size(width = 66.dp, height = androidx.compose.ui.unit.Dp.Infinity), 38.dp)
+            CompositionLocalProvider(LocalHideDock provides true) {
+                Box(Modifier.weight(1f).fillMaxSize()) { StudioHomeContent(ui) }
+            }
+        }
+    } else StudioHomeContent(ui)
 }
