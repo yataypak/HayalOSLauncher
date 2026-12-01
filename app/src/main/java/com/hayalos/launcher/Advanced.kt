@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ enum class HayalProfile(val title: String) { MAIN("Ana kullanıcı"), CHILD("Ço
 /** HayalOS gelişmiş özellikleri. PIN hiçbir zaman açık metin olarak saklanmaz. */
 class AdvancedPrefs(context: Context) {
     private val p = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+    private val themeDockRows = mutableStateMapOf<String, Int>()
 
     var profile by mutableStateOf(
         runCatching { HayalProfile.valueOf(p.getString("profile", "MAIN") ?: "MAIN") }.getOrDefault(HayalProfile.MAIN)
@@ -73,8 +75,8 @@ class AdvancedPrefs(context: Context) {
         p.edit().putInt("dock_rows", dockRows).apply()
     }
 
-    fun dockRowsFor(themeId: String): Int = p.getInt("dock_rows." + themeId, dockRows).coerceIn(1, 2)
-    fun changeDockRows(themeId: String, value: Int) { p.edit().putInt("dock_rows." + themeId, value.coerceIn(1, 2)).apply() }
+    fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { p.getInt("dock_rows." + themeId, dockRows).coerceIn(1, 2) }
+    fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 2); themeDockRows[themeId] = next; p.edit().putInt("dock_rows." + themeId, next).apply() }
 
     fun setSoundProfile(context: Context, value: String) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
