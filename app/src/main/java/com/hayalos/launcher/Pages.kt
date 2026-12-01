@@ -356,7 +356,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val h = LocalTheme.current.hues
     var list by remember { mutableStateOf(HayalNotificationListener.items.toList()) }
-    LaunchedEffect(Unit) { while (true) { list = HayalNotificationListener.items.toList(); delay(1500) } }
+    LaunchedEffect(Unit) { HayalNotificationListener.restore(ctx); while (true) { list = HayalNotificationListener.items.toList(); delay(1500) } }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Bildirim merkezi", list.size.toString() + " bildirim • yalnızca bu cihazda tutulur", onBack) {
@@ -377,6 +377,11 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                             Text((app?.label ?: n.packageName), color = h.a, fontSize = 9.sp)
                         }
                         Text(fmt.format(Date(n.time)), color = Ink.muted, fontSize = 10.sp)
+                        GlassButton("Aç", Icons.Rounded.PlayArrow) {
+                            runCatching {
+                                ctx.packageManager.getLaunchIntentForPackage(n.packageName)?.let { ctx.startActivity(it) }
+                            }
+                        }
                     }
                 }
             }
