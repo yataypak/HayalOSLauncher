@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PrayerReminderScheduler.scheduleNext(this)
         HayalUpdateNotifier.schedule(this)
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
@@ -253,6 +254,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "permissions" -> PermissionCenterPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
+                "quran" -> QuranPage(ui) { page = "home" }
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "icons" -> IconStudioPage(ui, apps) { page = "settings" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
