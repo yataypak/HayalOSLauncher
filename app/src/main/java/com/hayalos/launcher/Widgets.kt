@@ -437,6 +437,36 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
     }
 }
 
+@Composable
+fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+    val selected = ui.apps.filter { it.pkg in ui.store.appWidgets }
+    Panel(modifier, "Kişisel uygulama kartlarım", pad = 9.dp) {
+        if (selected.isEmpty()) {
+            Text("Uygulamalar bölümünde bir uygulamaya uzun basıp “Uygulama kartı oluştur” seçeneğini kullan.", color = Ink.muted, fontSize = 9.sp)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(selected, key = { it.pkg }) { app ->
+                    FocusBox(
+                        Modifier.width(132.dp).height(92.dp),
+                        onLongClick = { ui.sheet(app) },
+                        onClick = { ui.open(app) }
+                    ) { focused ->
+                        Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Image(app.icon, app.label, Modifier.size(34.dp))
+                            Text(app.label, color = if (focused) LocalTheme.current.hues.a else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                when (app.kind) { Kind.VIDEO -> "Video / yayın"; Kind.MUSIC -> "Müzik / ses"; Kind.GAME -> "Oyun"; Kind.TOOLS -> "Uygulama" },
+                                color = Ink.muted, fontSize = 7.sp
+                            )
+                            Text("Açılış: ${ui.store.counts[app.pkg] ?: 0}", color = Ink.muted, fontSize = 7.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ───────────────────────── Dock ─────────────────────────
 @Composable
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
