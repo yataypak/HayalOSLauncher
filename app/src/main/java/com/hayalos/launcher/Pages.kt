@@ -637,9 +637,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
     val rows = when (tab) {
-        0 -> listOf(
-            SRow("Şehir", "Hava durumu ve namaz vakitleri için konum", ui.city.name) { c.cycle("city", c.city, Cities.size) }
-        )
+        0 -> emptyList()
         1 -> listOf(
             SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
@@ -658,6 +656,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Tarihi göster", "Saat widget'ında tarih satırı", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
             SRow("Sistem bilgileri", "Ana ekranda sistem bilgi satırı", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
             SRow("Saat widget'ı", "Dijital saat ve tarih", onOff(c.wClock.value)) { c.flip("wClock", c.wClock) },
+            SRow("Hava durumu şehri", "Hava durumu ve namaz vakitleri için konum", ui.city.name) { c.cycle("city", c.city, Cities.size) },
             SRow("Hava durumu widget'ı", "Seçili şehrin hava durumu", onOff(c.wWeather.value)) { c.flip("wWeather", c.wWeather) },
             SRow("Namaz vakitleri widget'ı", "Günlük vakit bilgileri", onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
             SRow("Sistem durumu widget'ı", "RAM, depolama ve bağlantı", onOff(c.wSystem.value)) { c.flip("wSystem", c.wSystem) },
