@@ -76,6 +76,15 @@ object WidgetLayoutState {
         sizes[key] = next
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("size.$themeId.$key", next).apply()
     }
+
+    fun reset(context: Context, themeId: String) {
+        order.clear()
+        order.addAll(defaults)
+        defaults.forEach { sizes[it] = 1 }
+        val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
+        prefs.edit().putString("order.$themeId", order.joinToString(",")).apply()
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1) }; e.apply() }
+    }
 }
 
 @Composable
