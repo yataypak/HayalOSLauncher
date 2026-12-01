@@ -221,7 +221,7 @@ class HayalFeedRepository(context: Context) {
                     "description" -> description += parser.text
                 }
                 XmlPullParser.END_TAG -> if (parser.name == "item") {
-                    if (title.isNotBlank()) { val htmlImage = Regex("<img[^>]+src=[\'\"]([^\'\"]+)", RegexOption.IGNORE_CASE).find(description)?.groupValues?.getOrNull(1); out += FeedItem(title.trim(), description.replace(Regex("<[^>]*>"), "").take(180), link.trim(), image.ifBlank { htmlImage ?: "" }) }
+                    if (title.isNotBlank()) { val htmlImage = Regex("""<img[^>]+src=["']([^"']+)""", RegexOption.IGNORE_CASE).find(description)?.groupValues?.getOrNull(1); out += FeedItem(title.trim(), description.replace(Regex("<[^>]*>"), "").take(180), link.trim(), image.ifBlank { htmlImage ?: "" }) }
                     title = ""; link = ""; description = ""; image = ""
                 }
             }
