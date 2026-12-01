@@ -430,7 +430,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
             } else if (!loading) playing = false
         } else if (!playing) QuranAudio.stop()
     }
-    LaunchedEffect(index, playing, loading) { if (playing && !loading && verses.isNotEmpty()) runCatching { listState.animateScrollToItem(index.coerceIn(0, verses.lastIndex)) } }
+    LaunchedEffect(index, playing, loading) { if (playing && !loading && verses.isNotEmpty()) listState.animateScrollToItem(index.coerceIn(0, verses.lastIndex)) }
     LaunchedEffect(selected) {
         loading = true; index = 0; QuranAudio.stop()
         if (!autoNext) playing = false
