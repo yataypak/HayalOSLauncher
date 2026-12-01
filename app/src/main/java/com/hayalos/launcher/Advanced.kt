@@ -164,6 +164,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     var pinDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
+    var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
@@ -177,8 +178,12 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 HayalProfile.CHILD -> "Yalnızca izin verilen uygulamalar"
                 HayalProfile.GUEST -> "Misafir profili; kullanım geçmişi kaydedilmez"
             }, if (advanced.profile == mode) "Aktif" else "Geç") {
-                if (mode == HayalProfile.MAIN && advanced.hasPin) profileDialog = mode
-                else advanced.setProfile(mode)
+                when {
+                    mode == advanced.profile -> Unit
+                    mode == HayalProfile.CHILD && !advanced.hasPin -> { pendingProfile = mode; pinDialog = true }
+                    advanced.profile != HayalProfile.MAIN && mode != HayalProfile.CHILD -> profileDialog = mode
+                    else -> advanced.setProfile(mode)
+                }
             })
         }
         add(SRow("Ebeveyn PIN'i", "4–8 haneli PIN; PBKDF2 ile özetlenerek saklanır", if (advanced.hasPin) "Değiştir" else "Oluştur") { pinDialog = true })
@@ -233,7 +238,11 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = {
                 if (advanced.hasPin && !advanced.verifyPin(currentPin)) pinError = "Mevcut PIN yanlış."
                 else if (!advanced.setPin(newPin)) pinError = "PIN 4–8 rakam olmalıdır."
-                else { pinDialog = false; currentPin = ""; newPin = ""; pinError = "" }
+                else {
+                    pendingProfile?.let { advanced.setProfile(it) }
+                    pendingProfile = null
+                    pinDialog = false; currentPin = ""; newPin = ""; pinError = ""
+                }
             }) { Text("Kaydet") } },
             dismissButton = { TextButton(onClick = { pinDialog = false }) { Text("İptal") } }
         )
@@ -242,7 +251,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     profileDialog?.let { target ->
         AlertDialog(
             onDismissRequest = { profileDialog = null; currentPin = ""; pinError = "" },
-            title = { Text("Ana profile geçiş") },
+            title = { Text("Profil geçişi") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Ebeveyn PIN'ini girin.")
