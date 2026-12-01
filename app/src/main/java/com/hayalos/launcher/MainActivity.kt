@@ -66,12 +66,12 @@ class MainActivity : ComponentActivity() {
 fun HayalApp(homeSignal: Int, updateSignal: Int) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
-    val cfg = remember { Cfg(prefs) }
+    val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val cfg = remember { Cfg(prefs, settingsRepository) }
     val store = remember { Store(prefs, ctx) }
     val advanced = remember { AdvancedPrefs(ctx) }
     val live = remember { Live() }
     val feedRepository = remember { HayalFeedRepository(ctx) }
-    val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
 
     // Uygulama listesi
@@ -101,6 +101,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         onDispose { try { ctx.unregisterReceiver(receiver) } catch (_: Exception) {} }
     }
 
+    LaunchedEffect(settingsRepository, cfg) {
+        settingsRepository.configValues().collect { values -> cfg.restoreFromDataStore(values) }
+    }
     LaunchedEffect(settingsRepository, theme.id) {
         settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }
     }
