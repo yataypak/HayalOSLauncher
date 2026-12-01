@@ -1,0 +1,169 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import androidx.datastore.preferences.SharedPreferencesMigration
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
+import java.net.HttpURLConnection
+import java.net.URL
+
+private val Context.hayalDataStore by preferencesDataStore(
+    name = "hayalos_settings",
+    produceMigrations = { context -> listOf(SharedPreferencesMigration(context, "hayalos_v2")) }
+)
+
+enum class DockOrientation { HORIZONTAL, VERTICAL }
+
+class HayalSettingsRepository(private val context: Context) {
+    private val orientationKey = stringPreferencesKey("dock_orientation")
+    private val perThemeKey = booleanPreferencesKey("theme_independent_layouts")
+    val dockOrientation: Flow<DockOrientation> = context.hayalDataStore.data.map {
+        runCatching { DockOrientation.valueOf(it[orientationKey] ?: "HORIZONTAL") }.getOrDefault(DockOrientation.HORIZONTAL)
+    }
+    val independentLayouts: Flow<Boolean> = context.hayalDataStore.data.map { it[perThemeKey] ?: true }
+    suspend fun setDockOrientation(value: DockOrientation) {
+        context.hayalDataStore.edit { it[orientationKey] = value.name }
+    }
+    suspend fun setIndependentLayouts(value: Boolean) {
+        context.hayalDataStore.edit { it[perThemeKey] = value }
+    }
+}
+
+@Entity(tableName = "feed_cache")
+data class FeedCacheEntity(
+    @PrimaryKey val cacheKey: String,
+    val title: String,
+    val subtitle: String,
+    val payload: String,
+    val fetchedAt: Long
+)
+
+@Dao
+interface FeedCacheDao {
+    @Query("SELECT * FROM feed_cache WHERE cacheKey = :key LIMIT 1")
+    suspend fun get(key: String): FeedCacheEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(item: FeedCacheEntity)
+    @Query("DELETE FROM feed_cache WHERE fetchedAt < :before")
+    suspend fun prune(before: Long)
+}
+
+@Database(entities = [FeedCacheEntity::class], version = 1, exportSchema = false)
+abstract class HayalDatabase : RoomDatabase() {
+    abstract fun feedCache(): FeedCacheDao
+    companion object {
+        @Volatile private var instance: HayalDatabase? = null
+        fun get(context: Context): HayalDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(context.applicationContext, HayalDatabase::class.java, "hayalos.db")
+                .fallbackToDestructiveMigration()
+                .build().also { instance = it }
+        }
+    }
+}
+
+data class FeedItem(val title: String, val detail: String, val link: String = "")
+data class FeedSnapshot(val items: List<FeedItem> = emptyList(), val updatedAt: Long = 0L, val error: String? = null)
+
+class HayalFeedRepository(context: Context) {
+    private val dao = HayalDatabase.get(context).feedCache()
+
+    suspend fun news(): FeedSnapshot = cached("rss_tr") {
+        val xml = request("https://feeds.bbci.co.uk/turkce/rss.xml")
+        parseRss(xml).take(12)
+    }
+
+    suspend fun sports(): FeedSnapshot = cached("sports") {
+        val json = JSONObject(request("https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard"))
+        val events = json.optJSONArray("events") ?: return@cached emptyList()
+        (0 until events.length()).mapNotNull { i ->
+            val event = events.optJSONObject(i) ?: return@mapNotNull null
+            val comp = event.optJSONArray("competitions")?.optJSONObject(0)
+            val competitors = comp?.optJSONArray("competitors")
+            val names = if (competitors != null) (0 until competitors.length()).mapNotNull { competitors.optJSONObject(it)?.optJSONObject("team")?.optString("displayName") } else emptyList()
+            val scores = if (competitors != null) (0 until competitors.length()).mapNotNull { competitors.optJSONObject(it)?.optString("score") } else emptyList()
+            FeedItem(event.optString("name", "Maç"), if (names.isEmpty()) event.optString("status", "Fikstür") else names.zip(scores).joinToString("  •  ") { "${it.first} ${it.second}" })
+        }
+    }
+
+    suspend fun exchange(): FeedSnapshot = cached("fx_eur") {
+        val json = JSONObject(request("https://api.frankfurter.app/latest?from=EUR&to=USD,TRY,GBP"))
+        val rates = json.optJSONObject("rates") ?: JSONObject()
+        listOf("USD", "TRY", "GBP").mapNotNull { code ->
+            if (!rates.has(code)) null else FeedItem("1 EUR → $code", rates.optDouble(code).toString(), "https://www.frankfurter.app/")
+        }
+    }
+
+    private suspend fun cached(key: String, loader: suspend () -> List<FeedItem>): FeedSnapshot {
+        val now = System.currentTimeMillis()
+        return try {
+            val old = dao.get(key)
+            if (old != null && now - old.fetchedAt < 15 * 60_000L) {
+                FeedSnapshot(decode(old.payload), old.fetchedAt)
+            } else {
+                val items = loader()
+                dao.put(FeedCacheEntity(key, key, "", encode(items), now))
+                dao.prune(now - 30L * 24 * 60 * 60 * 1000)
+                FeedSnapshot(items, now)
+            }
+        } catch (e: Exception) {
+            val old = runCatching { dao.get(key) }.getOrNull()
+            if (old != null) FeedSnapshot(decode(old.payload), old.fetchedAt, "Çevrimdışı • önbellek")
+            else FeedSnapshot(error = e.message ?: "Veri alınamadı")
+        }
+    }
+
+    private fun encode(items: List<FeedItem>) = org.json.JSONArray().also { a ->
+        items.forEach { a.put(JSONObject().put("title", it.title).put("detail", it.detail).put("link", it.link)) }
+    }.toString()
+
+    private fun decode(payload: String): List<FeedItem> {
+        val a = org.json.JSONArray(payload)
+        return (0 until a.length()).map { i -> a.getJSONObject(i).let { FeedItem(it.optString("title"), it.optString("detail"), it.optString("link")) } }
+    }
+
+    private fun request(url: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 8000; c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", "HayalOS/4.3")
+        return try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
+    }
+
+    private fun parseRss(xml: String): List<FeedItem> {
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
+        parser.setInput(xml.reader())
+        val out = mutableListOf<FeedItem>()
+        var title = ""; var link = ""; var description = ""; var tag = ""
+        while (parser.eventType != XmlPullParser.END_DOCUMENT && out.size < 20) {
+            when (parser.eventType) {
+                XmlPullParser.START_TAG -> tag = parser.name
+                XmlPullParser.TEXT -> when (tag) {
+                    "title" -> title += parser.text
+                    "link" -> link += parser.text
+                    "description" -> description += parser.text
+                }
+                XmlPullParser.END_TAG -> if (parser.name == "item") {
+                    if (title.isNotBlank()) out += FeedItem(title.trim(), description.replace(Regex("<[^>]*>"), "").take(180), link.trim())
+                    title = ""; link = ""; description = ""
+                }
+            }
+            parser.next()
+        }
+        return out
+    }
+}
