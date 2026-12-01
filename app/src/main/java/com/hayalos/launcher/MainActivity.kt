@@ -178,7 +178,7 @@ fun HayalApp(homeSignal: Int) {
         Box(
             Modifier.fillMaxSize().onKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") { page = "control"; true }
-                else if (e.type == KeyEventType.KeyDown && e.nativeKeyCode in listOf(
+                else if (e.type == KeyEventType.KeyDown && e.key.nativeKeyCode in listOf(
                     android.view.KeyEvent.KEYCODE_F1, android.view.KeyEvent.KEYCODE_F2,
                     android.view.KeyEvent.KEYCODE_F3, android.view.KeyEvent.KEYCODE_F4,
                     android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_GUIDE,
