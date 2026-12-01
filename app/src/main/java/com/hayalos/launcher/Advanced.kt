@@ -1,11 +1,15 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.app.Activity
+import android.widget.Toast
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.provider.Settings
 import android.util.Base64
 import android.view.KeyEvent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.security.MessageDigest
@@ -168,6 +173,25 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val saved = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(HayalBackup.create(ctx)) } ?: error("Dosya açılamadı")
+                true
+            }.getOrDefault(false)
+            Toast.makeText(ctx, if (saved) "HayalOS yedeği kaydedildi." else "Yedek kaydedilemedi.", Toast.LENGTH_LONG).show()
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val restored = runCatching {
+                val json = ctx.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("Dosya okunamadı")
+                HayalBackup.restore(ctx, json)
+            }.getOrDefault(false)
+            Toast.makeText(ctx, if (restored) "Ayarlar geri yüklendi. Değişikliklerin tamamı için uygulamayı yeniden açın." else "Yedek geçersiz veya okunamadı.", Toast.LENGTH_LONG).show()
+            if (restored) (ctx as? Activity)?.recreate()
+        }
+    }
 
     val soundNames = mapOf("standard" to "Standart", "cinema" to "Sinema", "night" to "Gece", "dialogue" to "Diyalog", "music" to "Müzik")
     val rows = buildList {
@@ -216,6 +240,12 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         })
         add(SRow("TV / HDMI girişleri", "Giriş değiştirme üretici ve TV Input API desteğine bağlıdır", "TV ayarları") {
             ui.system("android.settings.TV_SETTINGS")
+        })
+        add(SRow("Ayarları yedekle", "Tema, widget, dock, favori ve uygulama tercihlerini JSON olarak dışa aktarır. PIN bilgisi dahil edilmez.", "Yedekle") {
+            exportBackup.launch("HayalOS-ayar-yedegi.json")
+        })
+        add(SRow("Yedekten geri yükle", "HayalOS JSON yedeğini doğrulayarak ayarları geri yükler.", "Dosya seç") {
+            importBackup.launch(arrayOf("application/json", "text/*"))
         })
     }
 
