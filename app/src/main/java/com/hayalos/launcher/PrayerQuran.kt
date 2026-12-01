@@ -131,7 +131,8 @@ object PrayerReminderScheduler {
         val city = Cities[PrayerPrefs.city(context)]
         val now = System.currentTimeMillis()
         val cal = Calendar.getInstance().apply { timeInMillis = now }
-        val today = Calendar.getInstance().apply { timeInMillis = now }\n        val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run { val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }; Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" } } ?: return
+        val today = Calendar.getInstance().apply { timeInMillis = now }
+        val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run { val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }; Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" } } ?: return
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, PrayerAlarmReceiver::class.java)
         val pending = PendingIntent.getBroadcast(context, REQUEST, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
