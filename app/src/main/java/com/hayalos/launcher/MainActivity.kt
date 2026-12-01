@@ -64,7 +64,7 @@ fun HayalApp(homeSignal: Int) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
     val cfg = remember { Cfg(prefs) }
-    val store = remember { Store(prefs) }
+    val store = remember { Store(prefs, ctx) }
     val advanced = remember { AdvancedPrefs(ctx) }
     val live = remember { Live() }
     val feedRepository = remember { HayalFeedRepository(ctx) }
