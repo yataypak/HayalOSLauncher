@@ -1,4 +1,4 @@
-# HAYALOS — COSMIC INFINITY (v4.3.0)
+# HAYALOS — COSMIC INFINITY (v4.4.0)
 **BEYOND THE SCREEN** · Android TV / Google TV / TV Box ana ekran (HOME) uygulaması
 
 Kotlin + Jetpack Compose · minSdk 26 · paket: `com.hayalos.launcher`
@@ -41,7 +41,7 @@ Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
 - Update Center: GitHub Releases kontrolü, APK indirme ve Android paket yükleyicisine kullanıcı onayıyla geçiş.
 - Mevcut Android APK workflow'u korunur; 4.2.0 geliştirme dalında da çalışır.
 
-## 4.3.0 geliştirme aşaması
+## 4.4.0 geliştirme aşaması
 - Room veritabanı: uygulama kullanım sayaçları, son açılma, özel adlar, favoriler, gizli uygulamalar ve dock sırası; haber/spor/döviz akışları için 15 dakikalık çevrimdışı önbellek.
 - Preferences DataStore: tema başına dock yönü ve eski ayar dosyalarından geçiş köprüsü.
 - Haber widget'ı: BBC Türkçe RSS; spor widget'ı: ESPN futbol skor/fikstür; döviz widget'ı: Frankfurter EUR→TRY/USD/GBP.
@@ -50,9 +50,9 @@ Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
 - HDMI girişleri TV Input Manager ile listelenir; TV sağlayıcısı/kanal erişimi destekliyorsa uygulama içinde önizlenir.
 - Secure ADB durumu okunur; doğrudan aç/kapat yalnızca üretici veya ADB tarafından WRITE_SECURE_SETTINGS izni verilmiş cihazlarda denenir.
 
-## Ayarlar ve otomatik güncelleme (4.3.1 geliştirmesi)
+## Ayarlar, widget düzeni ve otomatik güncelleme (4.4.0)
 - Ayarlar ana menüsü; ana ekran/görünüm, uygulama yönetimi, sistem/güvenlik ve yardımcı araçlar olarak gruplandırıldı. Ayrıntılı seçenekler kendi mevcut alt bölümlerinde kalır.
-- Widget Studio açıklaması aktif temaya göre düzenleme akışını belirtir; mevcut widget görünürlük ayarları tema kimliğine göre saklanır.
+- Widget Studio, aktif temaya özel widget kataloğu sunar: widget ekleme/kaldırma, sıralama, boyutlandırma ve varsayılan düzene dönme. Ek widget şeridi tüm yerleşik temalarda çalışır; her tema kendi sırasını ve boyutlarını saklar.
 - Varsayılan ana ekran seçeneği Android 10+ HOME rolü isteğini açar; daha eski sürümlerde Android ana ekran ayarlarına gider.
 - Android 13+ bildirim erişimi “Kısıtlanmış ayar” uyarısı verirse İzin ve Erişim Merkezi, uygulama bilgileri ekranına ve üç nokta menüsündeki “Kısıtlanmış ayarlara izin ver” adımına rehberlik eder. Android güvenlik kısıtlaması uygulama tarafından atlatılmaz.
 - GitHub Actions başarılı APK derlemelerini isteğe bağlı prerelease olarak yayımlar. HayalOS WorkManager ile 6 saatte bir yeni sürüm kontrolü yapar; Android bildirim izni açıksa yeni sürümü bildirir. Bildirime dokununca Update Center açılır. APK kurulumu kullanıcı onayıyla yapılır.
