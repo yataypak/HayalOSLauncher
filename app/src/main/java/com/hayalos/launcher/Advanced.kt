@@ -260,7 +260,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             },
             confirmButton = { TextButton(onClick = {
-                if (advanced.verifyPin(currentPin)) { advanced.setProfile(target); profileDialog = null; currentPin = ""; pinError = "" }
+                if (advanced.verifyPin(currentPin)) { advanced.changeProfile(target); profileDialog = null; currentPin = ""; pinError = "" }
                 else pinError = "PIN yanlış."
             }) { Text("Onayla") } },
             dismissButton = { TextButton(onClick = { profileDialog = null; currentPin = ""; pinError = "" }) { Text("İptal") } }
