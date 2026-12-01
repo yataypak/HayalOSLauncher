@@ -71,6 +71,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -380,6 +381,7 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val t = LocalTheme.current
     val g = LocalGlass.current
+    val advanced = remember { AdvancedPrefs(LocalContext.current) }
     val shape = when (t.dockStyle) {
         0, 2 -> RoundedCornerShape(40.dp)
         3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
@@ -387,17 +389,33 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     }
     val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g).coerceIn(0.05f, 0.97f))
     val borderBrush = if (t.dockStyle == 2) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c)) else Brush.horizontalGradient(listOf(t.border1, t.border2))
-    Row(
+    Box(
         modifier.clip(shape).background(fill)
             .background(Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = 0.06f), t.hues.b.copy(alpha = 0.10f))))
             .border(if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            items(ui.dock, key = { it.pkg }) { AppTile(it, ui, size, label = false) }
+        if (advanced.dockRows == 1) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    items(ui.dock, key = { it.pkg }) { AppTile(it, ui, size, label = false) }
+                }
+                GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+            }
+        } else {
+            val split = (ui.dock.size + 1) / 2
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                LazyRow(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    items(ui.dock.take(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f).coerceAtLeast(22.dp), label = false) }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        items(ui.dock.drop(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f).coerceAtLeast(22.dp), label = false) }
+                    }
+                    GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                }
+            }
         }
-        GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
     }
 }
 
