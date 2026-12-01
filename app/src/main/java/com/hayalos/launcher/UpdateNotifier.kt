@@ -46,13 +46,13 @@ object HayalUpdateNotifier {
         }
     }
 
-    internal fun notifyUpdate(context: Context, tag: String, title: String) {
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    internal fun notifyUpdate(context: Context, tag: String, title: String): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         createChannel(context)
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             putExtra("open_update_center", true)
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        } ?: return
+        } ?: return false
         val pending = PendingIntent.getActivity(context, 4301, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_hayalos)
@@ -64,6 +64,7 @@ object HayalUpdateNotifier {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         NotificationManagerCompat.from(context).notify(4301, notification)
+        return true
     }
 }
 
@@ -97,8 +98,8 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
             val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             val notified = prefs.getString("last_notified_tag", "") ?: ""
             if (newer && tag != notified) {
-                HayalUpdateNotifier.notifyUpdate(applicationContext, tag, release.optString("name", tag))
-                prefs.edit().putString("last_notified_tag", tag).apply()
+                val posted = HayalUpdateNotifier.notifyUpdate(applicationContext, tag, release.optString("name", tag))
+                if (posted) prefs.edit().putString("last_notified_tag", tag).apply()
             }
             Result.success()
         } catch (_: Exception) {
