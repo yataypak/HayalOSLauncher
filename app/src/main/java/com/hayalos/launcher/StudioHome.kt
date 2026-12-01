@@ -1,6 +1,10 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,6 +83,8 @@ fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
 object WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
+    val widths = mutableStateMapOf<String, Int>()
+    val heights = mutableStateMapOf<String, Int>()
     val visibility = mutableStateMapOf<String, Boolean>()
     val accents = mutableStateMapOf<String, Int>()
     val shapes = mutableStateMapOf<String, Int>()
@@ -92,7 +98,7 @@ object WidgetLayoutState {
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2) }
+        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", 218).coerceIn(140, 640); heights[it] = prefs.getInt("height.$themeId.$it", 145).coerceIn(80, 360) }
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
@@ -137,6 +143,17 @@ object WidgetLayoutState {
 
     fun isVisible(key: String): Boolean = visibility[key] == true
 
+    fun width(key: String): Int = widths[key] ?: 218
+    fun height(key: String): Int = heights[key] ?: 145
+
+    fun resize(context: Context, themeId: String, key: String, width: Int? = null, height: Int? = null) {
+        if (width != null) widths[key] = width.coerceIn(140, 640)
+        if (height != null) heights[key] = height.coerceIn(80, 360)
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
+            .putInt("width.$themeId.$key", widths[key] ?: 218)
+            .putInt("height.$themeId.$key", heights[key] ?: 145).apply()
+    }
+
     fun accent(key: String): Int = accents[key] ?: -1
 
     fun cycleAccent(context: Context, themeId: String, key: String) {
@@ -162,10 +179,10 @@ object WidgetLayoutState {
     fun reset(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         order.clear()
         order.addAll(defaults)
-        defaults.forEach { sizes[it] = 1; visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
+        defaults.forEach { sizes[it] = 1; widths[it] = 218; heights[it] = 145; visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("width.$themeId.$it", 218); e.putInt("height.$themeId.$it", 145); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
         save(context, themeId)
     }
 }
@@ -187,6 +204,18 @@ fun WidgetEditDialog(
         ) {
             Text(title, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Widget'i dokunmatik ekranda veya kumandayla düzenle.", color = Ink.muted, fontSize = 10.sp)
+            Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16) }
+                Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 140f..640f, modifier = Modifier.weight(1f))
+                GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16) }
+            }
+            Text("Yükseklik: ${WidgetLayoutState.height(key)} dp", color = Ink.muted, fontSize = 10.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) - 12) }
+                Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 80f..360f, modifier = Modifier.weight(1f))
+                GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) + 12) }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Boyut", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleSize(context, themeId, key) }
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
@@ -321,7 +350,7 @@ private fun StudioHomeContent(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             HLogo(34.dp)
-            Text("STUDIO • Uzun bas ve sürükle", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("STUDIO • Uzun bas: düzenle • + / −: boyut", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             StatusIcons(ui)
         }
         LazyVerticalGrid(
@@ -330,12 +359,14 @@ private fun StudioHomeContent(ui: UiCtx) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(visible, key = { it }, span = { key -> GridItemSpan(if ((WidgetLayoutState.sizes[key] ?: 1) == 2) maxLineSpan else 1) }) { key ->
+            items(visible, key = { it }, span = { key -> GridItemSpan(if (WidgetLayoutState.width(key) > 210) maxLineSpan else 1) }) { key ->
                 val size = WidgetLayoutState.sizes[key] ?: 1
+                val customWidth = WidgetLayoutState.width(key)
+                val customHeight = WidgetLayoutState.height(key)
                 var dragDistance = 0f
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     FocusBox(
-                        Modifier.fillMaxWidth().height(if (size == 2) 230.dp else 145.dp)
+                        Modifier.width(customWidth.dp).height(customHeight.dp)
                             .pointerInput(key) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { dragDistance = 0f },
