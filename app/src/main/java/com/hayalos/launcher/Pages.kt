@@ -141,6 +141,9 @@ fun BootScreen() {
             val conv = (v / 0.5f).coerceIn(0f, 1f)
             val ease = 1f - (1f - conv) * (1f - conv)
             val maxR = maxOf(w, hh) * 0.55f
+            drawCircle(Brush.radialGradient(listOf(h.a.copy(alpha = 0.22f * (1f - v * 0.35f)), Color.Transparent), Offset(cx, cy), maxR * 0.34f), maxR * 0.34f, Offset(cx, cy))
+            drawCircle(h.a.copy(alpha = 0.16f + 0.18f * ease), maxR * (0.13f + 0.06f * ease), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx()))
+            drawCircle(h.b.copy(alpha = 0.12f + 0.18f * ease), maxR * (0.19f + 0.05f * ease), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4.dp.toPx()))
             bootParticles.forEach { s ->
                 val d = s[1] * maxR * (1f - ease)
                 val col = if (s[2] > 1.6f) h.a else h.b
@@ -154,7 +157,12 @@ fun BootScreen() {
             }
         }
         Column(
-            Modifier.align(Alignment.Center).graphicsLayer { alpha = ((p.value - 0.4f) / 0.25f).coerceIn(0f, 1f) },
+            Modifier.align(Alignment.Center).graphicsLayer {
+                val reveal = ((p.value - 0.34f) / 0.34f).coerceIn(0f, 1f)
+                alpha = reveal
+                scaleX = 0.82f + 0.18f * reveal
+                scaleY = 0.82f + 0.18f * reveal
+            },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             HLogo(120.dp)
