@@ -456,32 +456,100 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
 @Composable
 fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
     val c = ui.cfg
-    val rows = listOf(
-        SRow("Özel sürükle-bırak ana ekran", "HayalOS Studio temasını uygula; kartları uzun basıp sürükleyerek sırala", "Uygula") {
-            c.setInt("theme", c.theme, Themes.indexOfFirst { it.id == "studio" }.coerceAtLeast(0))
-        },
-        SRow("Saat ve tarih", "Veri kaynağı: cihaz saati", onOff(c.wClock.value)) { c.flip("wClock", c.wClock) },
-        SRow("Hava durumu", "Open-Meteo • internet gerekir • şehir: " + ui.city.name, onOff(c.wWeather.value)) { c.flip("wWeather", c.wWeather) },
-        SRow("Namaz vakitleri", "Çevrimdışı astronomik hesap • şehir: " + ui.city.name, onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
-        SRow("Sistem durumu", "RAM, depolama, pil (varsa), ağ", onOff(c.wSystem.value)) { c.flip("wSystem", c.wSystem) },
-        SRow("Şu an çalıyor", "MediaSession • bildirim erişimi gerekir", onOff(c.wMedia.value)) { c.flip("wMedia", c.wMedia) },
-        SRow("Son uygulamalar", "HayalOS'tan açtıklarını gösterir", onOff(c.wRecent.value)) { c.flip("wRecent", c.wRecent) },
-        SRow("Favoriler", "Favori yaptığın uygulamalar", onOff(c.wFav.value)) { c.flip("wFav", c.wFav) },
-        SRow("Hızlı erişim", "Wi‑Fi, Bluetooth, ekran, ses kısayolları", onOff(c.wQuick.value)) { c.flip("wQuick", c.wQuick) },
-        SRow("Dock", "Alt uygulama çubuğu", onOff(c.wDock.value)) { c.flip("wDock", c.wDock) },
-        SRow("Analog saat", "Cihaz saati • Sunset, Ocean, Sakura temalarında", onOff(c.wAnalog.value)) { c.flip("wAnalog", c.wAnalog) },
-        SRow("Takvim", "Bu ayın takvimi • Quantum, Aurora, Sunset, Sakura", onOff(c.wCalendar.value)) { c.flip("wCalendar", c.wCalendar) },
-        SRow("Dünya saati", "İstanbul, Londra, New York, Tokyo, Dubai • Aurora, Ocean", onOff(c.wWorld.value)) { c.flip("wWorld", c.wWorld) },
-        SRow("Kişisel not", "Düzenle ile yaz, cihazda saklanır • Aurora, Sunset, Crimson", onOff(c.wNote.value)) { c.flip("wNote", c.wNote) },
-        SRow("Zamanlayıcı", "5/10/15/30 dk, bitince sesli uyarı • Aurora, Ocean, Crimson", onOff(c.wTimer.value)) { c.flip("wTimer", c.wTimer) },
-        SRow("Haberler / RSS", "BBC Türkçe RSS • internet ve çevrimdışı önbellek", onOff(c.wNews.value)) { c.flip("wNews", c.wNews) },
-        SRow("Spor sonuçları", "ESPN futbol skor ve fikstür servisi", onOff(c.wSports.value)) { c.flip("wSports", c.wSports) },
-        SRow("Döviz kurları", "Frankfurter API • EUR bazlı USD, TRY, GBP", onOff(c.wExchange.value)) { c.flip("wExchange", c.wExchange) },
-        SRow("Şehir", "Hava ve namaz vakitleri için konum", ui.city.name) { c.cycle("city", c.city, Cities.size) }
+    val context = LocalContext.current
+    val themeId = LocalTheme.current.id
+    LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
+
+    val catalog = listOf(
+        Triple("clock", "Saat ve tarih", "Cihaz saati ve tarih bilgisi"),
+        Triple("weather", "Hava durumu", "Open-Meteo • şehir: ${ui.city.name}"),
+        Triple("prayer", "Namaz vakitleri", "Çevrimdışı hesap • şehir: ${ui.city.name}"),
+        Triple("system", "Sistem durumu", "RAM, depolama, pil ve ağ"),
+        Triple("media", "Şu an çalıyor", "MediaSession ve bildirim erişimi"),
+        Triple("recent", "Son uygulamalar", "Son açılan uygulamalar"),
+        Triple("favorites", "Favoriler", "Favori uygulamalar"),
+        Triple("quick", "Hızlı erişim", "Wi‑Fi, Bluetooth, ekran ve ses"),
+        Triple("analog", "Analog saat", "Canlı analog saat"),
+        Triple("calendar", "Takvim", "Aylık takvim"),
+        Triple("world", "Dünya saati", "İstanbul, Londra, New York, Tokyo ve Dubai"),
+        Triple("notes", "Kişisel not", "Ana ekranda düzenlenebilir not"),
+        Triple("timer", "Zamanlayıcı", "5 / 10 / 15 / 30 dakika"),
+        Triple("news", "Haberler / RSS", "BBC Türkçe akışı ve çevrimdışı önbellek"),
+        Triple("sports", "Spor sonuçları", "ESPN futbol skorları ve fikstür"),
+        Triple("exchange", "Döviz kurları", "EUR bazlı USD, TRY ve GBP"),
+        Triple("dock", "Uygulama dock'u", "Ana ekran uygulama çubuğu")
     )
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Widget Studio", "Widget'ları aç/kapat • veri bulunamazsa sahte bilgi gösterilmez", onBack)
-        SettingsList(rows, Modifier.weight(1f))
+    fun enabled(key: String): Boolean = when (key) {
+        "clock" -> c.wClock.value
+        "weather" -> c.wWeather.value
+        "prayer" -> c.wPrayer.value
+        "system" -> c.wSystem.value
+        "media" -> c.wMedia.value
+        "recent" -> c.wRecent.value
+        "favorites" -> c.wFav.value
+        "quick" -> c.wQuick.value
+        "analog" -> c.wAnalog.value
+        "calendar" -> c.wCalendar.value
+        "world" -> c.wWorld.value
+        "notes" -> c.wNote.value
+        "timer" -> c.wTimer.value
+        "news" -> c.wNews.value
+        "sports" -> c.wSports.value
+        "exchange" -> c.wExchange.value
+        "dock" -> c.wDock.value
+        else -> false
+    }
+    fun toggle(key: String) {
+        when (key) {
+            "clock" -> c.flip("wClock", c.wClock)
+            "weather" -> c.flip("wWeather", c.wWeather)
+            "prayer" -> c.flip("wPrayer", c.wPrayer)
+            "system" -> c.flip("wSystem", c.wSystem)
+            "media" -> c.flip("wMedia", c.wMedia)
+            "recent" -> c.flip("wRecent", c.wRecent)
+            "favorites" -> c.flip("wFav", c.wFav)
+            "quick" -> c.flip("wQuick", c.wQuick)
+            "analog" -> c.flip("wAnalog", c.wAnalog)
+            "calendar" -> c.flip("wCalendar", c.wCalendar)
+            "world" -> c.flip("wWorld", c.wWorld)
+            "notes" -> c.flip("wNote", c.wNote)
+            "timer" -> c.flip("wTimer", c.wTimer)
+            "news" -> c.flip("wNews", c.wNews)
+            "sports" -> c.flip("wSports", c.wSports)
+            "exchange" -> c.flip("wExchange", c.wExchange)
+            "dock" -> c.flip("wDock", c.wDock)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PageHeader("Widget Studio", "${themeId.uppercase()} • Widget ekle, kaldır, sırala ve boyutlandır", onBack) {
+            GlassButton("Studio teması", Icons.Rounded.Dashboard) {
+                c.setInt("theme", c.theme, Themes.indexOfFirst { it.id == "studio" }.coerceAtLeast(0))
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Aktif tema") {
+            Text("Yaptığın değişiklikler yalnızca $themeId teması için kaydedilir. Bir widget'ı kapatmak kaldırır; yeniden açmak tekrar ekler.", color = Ink.muted, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Varsayılan düzene dön", Icons.Rounded.Tune) { WidgetLayoutState.reset(context, themeId) }
+                GlassButton("Tüm widget'ları aç", Icons.Rounded.Apps) { catalog.forEach { if (!enabled(it.first)) toggle(it.first) } }
+            }
+        }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(catalog, key = { it.first }) { item ->
+                val key = item.first
+                Panel(Modifier.fillMaxWidth(), item.second, pad = 8.dp) {
+                    Text(item.third, color = Ink.muted, fontSize = 9.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(if (enabled(key)) "Ana ekranda" else "Kitaplıkta", color = if (enabled(key)) LocalTheme.current.hues.a else Ink.muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                        GlassButton(if (enabled(key)) "Kaldır" else "Ekle", if (enabled(key)) Icons.Rounded.Delete else Icons.Rounded.Apps) { toggle(key) }
+                        GlassButton("↑", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, -1) }
+                        GlassButton("↓", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, 1) }
+                        GlassButton(if ((WidgetLayoutState.sizes[key] ?: 1) == 1) "Büyüt" else "Küçült", Icons.Rounded.Tune) { WidgetLayoutState.cycleSize(context, themeId, key) }
+                    }
+                }
+            }
+        }
+        if (ui.cfg.wDock.value) Text("Not: Dock görünürlüğü de bu temaya özeldir.", color = Ink.muted, fontSize = 9.sp)
     }
 }
 
