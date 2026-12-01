@@ -62,7 +62,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         fun bool(key: String, state: MutableState<Boolean>) { (values[key] as? Boolean)?.let { state.value = it } }
         int("palette", palette); int("bg", bg); int("orbitCount", orbitCount); int("curve", curve)
         int("iconSize", iconSize); int("sort", sort); int("theme", theme); int("city", city)
-        int("glass", glass); int("focusGrow", focusGrow)
+        int("glass", glass); int("focusGrow", focusGrow); int("feedRefreshMinutes", feedRefreshMinutes)
         bool("sceneColors", sceneColors); bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
         bool("showDate", showDate); bool("showStats", showStats); bool("favFirst", favFirst); bool("bigText", bigText)
         bool("wClock", wClock); bool("wWeather", wWeather); bool("wPrayer", wPrayer); bool("wSystem", wSystem)
@@ -93,6 +93,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val city = mutableIntStateOf(p.getInt("city", 0))
     val glass = mutableIntStateOf(p.getInt("glass", 1))
     val focusGrow = mutableIntStateOf(p.getInt("focusGrow", 1))
+    val feedRefreshMinutes = mutableIntStateOf(p.getInt("feedRefreshMinutes", 5).coerceIn(5, 60))
     val bigText = mutableStateOf(p.getBoolean("bigText", false))
     val wClock = mutableStateOf(p.getBoolean("wClock", true))
     val wWeather = mutableStateOf(p.getBoolean("wWeather", true))
@@ -195,7 +196,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         iconSize.intValue = 1; sort.intValue = 0
         sceneColors.value = true; anim.value = true; boot.value = true; clock24.value = true
         showDate.value = true; showStats.value = true; favFirst.value = true
-        theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; bigText.value = false
+        theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; feedRefreshMinutes.intValue = 5; bigText.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
         wMedia.value = true; wRecent.value = true; wFav.value = true; wQuick.value = true; wDock.value = true
         wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; note.value = ""; brandName.value = "HAYALOS"; brandMark.value = "H"; brandTagline.value = "BEYOND THE SCREEN"; lite.value = false
