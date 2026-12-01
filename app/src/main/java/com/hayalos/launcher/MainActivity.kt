@@ -192,6 +192,7 @@ fun HayalApp(homeSignal: Int) {
             }
         ) {
             ThemeBackground(theme, cfg.anim.value)
+            WallpaperLayer()
             if (booting) BootScreen() else when (page) {
                 "apps" -> AppsPage(ui, apps, appsTab) { page = "home" }
                 "widgets" -> WidgetStudioPage(ui) { page = "home" }
@@ -202,6 +203,7 @@ fun HayalApp(homeSignal: Int) {
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "permissions" -> PermissionCenterPage(ui) { page = "settings" }
+                "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
                 "advanced" -> AdvancedCenterPage(ui, apps) { page = "settings" }
                 "keytest" -> KeyTestPage { page = "settings" }
