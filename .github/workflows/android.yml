@@ -5,6 +5,10 @@ on:
     branches: [ "main", "4.2.0" ]
   workflow_dispatch:
 
+concurrency:
+  group: hayalos-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
