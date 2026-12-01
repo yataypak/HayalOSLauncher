@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -396,17 +397,63 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 @Composable
 fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
+    val tickerState = rememberLazyListState()
     val pulse = rememberInfiniteTransition(label = "feed-live").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(850), repeatMode = RepeatMode.Reverse),
         label = "feed-pulse"
     ).value
+    val tickerLabel = when {
+        title.contains("haber", true) -> "SON DAKİKA"
+        title.contains("spor", true) -> "CANLI SKOR"
+        title.contains("döviz", true) || title.contains("kur", true) -> "PİYASA"
+        else -> "CANLI AKIŞ"
+    }
+    LaunchedEffect(snapshot.items) {
+        if (snapshot.items.size > 1) {
+            while (true) {
+                for (index in 1..snapshot.items.size) {
+                    delay(2400)
+                    tickerState.animateScrollToItem(index)
+                }
+                tickerState.scrollToItem(0)
+            }
+        }
+    }
     Panel(modifier, title, pad = 9.dp) {
-        Text("● CANLI AKIŞ", color = LocalTheme.current.hues.a.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("●", color = Color(0xFFFF465B).copy(alpha = pulse), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(tickerLabel, color = if (tickerLabel == "SON DAKİKA") Color(0xFFFF6677) else LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.weight(1f))
+            Text(if (snapshot.error != null) "ÖNBELLEK" else "CANLI", color = Ink.muted, fontSize = 7.sp)
+        }
         if (snapshot.items.isEmpty()) {
             Text(snapshot.error ?: "Veri yükleniyor…", color = Ink.muted, fontSize = 10.sp)
         } else {
-            snapshot.items.take(5).forEach { item ->
+            val tickerItems = snapshot.items + snapshot.items
+            LazyRow(
+                state = tickerState,
+                modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 6.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(Color(0x221A2638)).padding(vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                items(tickerItems.size, key = { index -> index }) { index ->
+                    val item = tickerItems[index]
+                    Row(
+                        Modifier.clickable(enabled = item.link.isNotBlank()) { opened = item },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("◆", color = LocalTheme.current.hues.a, fontSize = 8.sp)
+                        Spacer(Modifier.width(5.dp))
+                        Text(item.title, color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        if (item.detail.isNotBlank()) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(item.detail, color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            snapshot.items.take(4).forEach { item ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(8.dp))
                         .clickable(enabled = item.link.isNotBlank()) { opened = item }.padding(3.dp),
@@ -430,7 +477,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                     }
                 }
             }
-            if (snapshot.updatedAt > 0L) Text("Güncelleme: " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(snapshot.updatedAt)), color = Ink.muted, fontSize = 7.sp)
+            if (snapshot.updatedAt > 0L) Text("Son veri: " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(snapshot.updatedAt)), color = Ink.muted, fontSize = 7.sp)
         }
     }
     opened?.let { item ->
@@ -450,7 +497,6 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
         }
     }
 }
-
 @Composable
 fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val selected = ui.apps.filter { it.pkg in ui.store.appWidgets }
