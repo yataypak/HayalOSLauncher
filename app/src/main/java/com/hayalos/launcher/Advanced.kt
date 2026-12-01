@@ -268,7 +268,8 @@ fun performRemoteAction(
     action: String,
     go: (String) -> Unit,
     goApps: (String) -> Unit,
-    openPackage: ((String) -> Unit)? = null
+    openPackage: ((String) -> Unit)? = null,
+    systemAction: ((String) -> Unit)? = null
 ) {
     when {
         action.startsWith("app:") -> openPackage?.invoke(action.removePrefix("app:"))
