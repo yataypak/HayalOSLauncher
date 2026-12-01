@@ -79,11 +79,11 @@ fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange", "appcards", "quran")
     "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
     "studio" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
-    "horizon" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "recent", "favorites", "news", "sports", "exchange", "appcards")
-    "atlas" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "favorites", "recent", "calendar", "news", "exchange", "appcards")
-    "zen" -> setOf("clock", "prayer", "quran", "weather", "media", "continue", "calendar", "notes", "news", "sports", "exchange")
-    "cinema" -> setOf("clock", "prayer", "quran", "media", "continue", "recent", "favorites", "appcards", "news", "sports", "exchange")
-    "vatan" -> setOf("clock", "prayer", "quran", "weather", "favorites", "media", "continue", "news", "sports", "exchange")
+    "horizon" -> setOf("news", "sports", "exchange", "appcards")
+    "atlas" -> setOf("media", "continue", "favorites", "recent", "calendar", "news", "sports", "exchange", "appcards")
+    "zen" -> setOf("continue", "calendar", "notes", "news", "sports", "exchange")
+    "cinema" -> setOf("prayer", "quran", "appcards", "news", "sports", "exchange")
+    "vatan" -> setOf("media", "continue", "news", "sports", "exchange")
     else -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 }
 
