@@ -95,6 +95,7 @@ class Cfg(private val p: SharedPreferences) {
             if (p.contains(scoped)) state.value = p.getBoolean(scoped, state.value)
         }
     }
+    init { restoreThemeWidgets() }
     fun setInt(key: String, s: MutableIntState, v: Int) {
         s.intValue = v
         p.edit().putInt(key, v).apply()
