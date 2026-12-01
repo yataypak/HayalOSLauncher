@@ -35,6 +35,8 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,6 +98,7 @@ private fun mediaPermissions(): Array<String> = when {
 fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
+    var showRestrictedHelp by remember { mutableStateOf(false) }
     var selectedFile by remember { mutableStateOf("") }
     var selectedFolder by remember { mutableStateOf("") }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -151,6 +154,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 GlassButton(if (listener) "Erişimi yönet" else "Bildirim erişimini aç", Icons.Rounded.Notifications) {
                     runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                 }
+                if (Build.VERSION.SDK_INT >=  restrictionSdk()) GlassButton("Kısıtlı ayar engelini çöz", Icons.Rounded.Settings) { showRestrictedHelp = true }
                 GlassButton("Merkezi aç", Icons.Rounded.Notifications) { ui.go("notif") }
             }
         }
@@ -190,7 +194,19 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
     }
+    if (showRestrictedHelp) AlertDialog(
+        onDismissRequest = { showRestrictedHelp = false },
+        title = { Text("Android kısıtlanmış ayarı") },
+        text = { Text("Android 13 ve üzeri, dışarıdan yüklenen bazı uygulamalarda bildirim erişimini güvenlik için engelleyebilir. HayalOS bu korumayı kendi kendine aşamaz. Uygulama bilgisi ekranını aç, sağ üstteki üç nokta menüsünden ‘Kısıtlanmış ayarlara izin ver’ seçeneğini etkinleştir. Ardından Bildirim erişimi ekranına dönüp HayalOS Bildirim Köprüsü'nü aç.") },
+        confirmButton = { TextButton(onClick = {
+            showRestrictedHelp = false
+            runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+        }) { Text("Uygulama bilgilerini aç") } },
+        dismissButton = { TextButton(onClick = { showRestrictedHelp = false }) { Text("Kapat") } }
+    )
 }
+
+private fun restrictionSdk(): Int = 33
 
 @Composable
 fun NowPlayingPage(ui: UiCtx, onBack: () -> Unit) {
