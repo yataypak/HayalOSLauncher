@@ -1,4 +1,4 @@
-# HAYALOS — COSMIC INFINITY (v4.0.0)
+# HAYALOS — COSMIC INFINITY (v4.2.1)
 **BEYOND THE SCREEN** · Android TV / Google TV / TV Box ana ekran (HOME) uygulaması
 
 Kotlin + Jetpack Compose · minSdk 26 · paket: `com.hayalos.launcher`
@@ -27,8 +27,24 @@ Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
 - Ayarları sıfırlama artık favori, gizli, dock, özel ad ve sayaçları da bellekte sıfırlar.
 - Sürüm metni BuildConfig'den okunur.
 
-## Henüz yapılmayanlar (sonraki sürümler)
-Profiller (çocuk/misafir/PIN), Remote Mapper (tuş eşleme), TV Input Manager (HDMI), Icon Studio, duvar kâğıdı seçici, Secure ADB, Update Center, açılış sesi, çok satırlı/dikey dock modları, sürükle-bırak widget düzeni, haber ve spor widget'ları, Room/DataStore mimarisi (şu an SharedPreferences).
+## 4.2.1 değişiklikleri
+- Profiller: ana kullanıcı, çocuk ve misafir profili; ebeveyn PIN'i PBKDF2 + salt ile saklanır. Çocuk profili izin listesi dışındaki uygulamaları açamaz; misafir profili launcher kullanım geçmişini kaydetmez.
+- Remote Mapper: F1–F4, Play/Pause, Guide ve Info tuşları için eylem eşleme.
+- Ses ve dock: Standart/Sinema/Gece/Diyalog/Müzik ses profilleri, açılış tonu ve tek/çift satırlı dock seçimi.
+- Bildirim merkezi: Android Notification Listener özel erişimiyle aktif bildirimler, yerel önbellek ve ilgili uygulamayı açma kısayolu.
+- Medya merkezi: “Şu An Ne Çalıyor?” tam ekranı, albüm görseli ve MediaSession oynat/duraklat/önceki/sonraki kontrolleri.
+- İzin ve erişim merkezi: Android 13+ bildirim izni, bildirim dinleme özel erişimi, ön plan konumu, Android sürümüne uygun medya izinleri ve SAF dosya/klasör seçimi.
+- Konumdan şehir seçimi: izin verildiğinde cihazın son bilinen konumuna en yakın desteklenen şehir seçilir; arka plan konumu istenmez.
+- Wallpaper Center: Android güvenli görsel seçicisiyle seçilen duvar kâğıdı ana ekran arka planında kullanılır.
+- Icon Studio: her uygulamaya ayrı özel simge görseli atanabilir; seçilen URI cihazda saklanır.
+- Update Center: GitHub Releases kontrolü, APK indirme ve Android paket yükleyicisine kullanıcı onayıyla geçiş.
+- Mevcut Android APK workflow'u korunur; 4.2.0 geliştirme dalında da çalışır.
+
+## Platform kısıtları ve kalan işler
+- Bildirim dinleme erişimi ve bilinmeyen kaynaklardan APK yükleme, kullanıcı tarafından Android sistem ekranında ayrıca onaylanır.
+- HDMI giriş değiştirme, ADB'yi açıp kapatma ve bazı medya komutları TV üreticisinin/Android sürümünün izin verdiği ölçüde çalışır; HayalOS bunları sessizce zorlamaz.
+- Widget Studio sürükle-bırak ve boyutlandırma, widget haber/spor/RSS/kur takımları, tam Room/DataStore geçişi ve tema bazlı bağımsız dock/widget düzenleyicisi sonraki geliştirme aşamasındadır.
+- Update Center yalnızca GitHub Releases içinde yayımlanmış APK varlıklarını indirebilir; henüz release yayımlanmadıysa sürüm bulunamadığını gösterir.
 
 ## Derleme
 GitHub Actions her `main` push'unda debug APK üretir: Actions → HayalOS Android APK → Artifacts.
