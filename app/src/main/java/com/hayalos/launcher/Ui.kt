@@ -95,6 +95,7 @@ object Ink {
 }
 
 val LocalHues = compositionLocalOf { Palettes[0] }
+val LocalHideDock = compositionLocalOf { false }
 
 /** D-pad odağı olan, tıklanabilir cam yüzey. */
 @OptIn(ExperimentalFoundationApi::class)
