@@ -68,20 +68,26 @@ import kotlinx.coroutines.launch
 
 fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
-    "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange")
-    "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
-    "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange")
-    "nebula" -> setOf("calendar", "world", "notes", "timer", "analog", "news", "sports", "exchange")
-    "aurora" -> setOf("quick", "analog", "news", "sports", "exchange")
-    "sunset" -> setOf("system", "recent", "favorites", "quick", "world", "timer", "news", "sports", "exchange")
-    "ocean" -> setOf("calendar", "notes", "quick", "news", "sports", "exchange")
-    "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange")
-    "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange")
-    "studio" -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
-    else -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+    "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange", "appcards")
+    "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    "nebula" -> setOf("calendar", "world", "notes", "timer", "analog", "news", "sports", "exchange", "appcards")
+    "aurora" -> setOf("quick", "analog", "news", "sports", "exchange", "appcards")
+    "sunset" -> setOf("system", "recent", "favorites", "quick", "world", "timer", "news", "sports", "exchange", "appcards")
+    "ocean" -> setOf("calendar", "notes", "quick", "news", "sports", "exchange", "appcards")
+    "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange", "appcards")
+    "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    "studio" -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    else -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 }
 
-private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) {\n    "news", "sports", "exchange" -> 54\n    "appcards" -> 132\n    else -> if (themeId == "studio") 145 else 86\n}\n\nobject WidgetLayoutState {
+private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) {
+    "news", "sports", "exchange" -> 54
+    "appcards" -> 132
+    else -> if (themeId == "studio") 145 else 86
+}
+
+object WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
     val widths = mutableStateMapOf<String, Int>()
