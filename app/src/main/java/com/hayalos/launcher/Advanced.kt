@@ -73,6 +73,9 @@ class AdvancedPrefs(context: Context) {
         p.edit().putInt("dock_rows", dockRows).apply()
     }
 
+    fun dockRowsFor(themeId: String): Int = p.getInt("dock_rows." + themeId, dockRows).coerceIn(1, 2)
+    fun changeDockRows(themeId: String, value: Int) { p.edit().putInt("dock_rows." + themeId, value.coerceIn(1, 2)).apply() }
+
     fun setSoundProfile(context: Context, value: String) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
@@ -246,8 +249,9 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         add(SRow("Açılış sesi", "Kısa sistem tonu; uygulama açılışında çalar", if (advanced.bootSound) "Açık" else "Kapalı") {
             advanced.changeBootSound(!advanced.bootSound)
         })
-        add(SRow("Dock satır sayısı", "Tek sıra veya iki sıra", if (advanced.dockRows == 1) "Tek sıra" else "İki sıra") {
-            advanced.changeDockRows(if (advanced.dockRows == 1) 2 else 1)
+        val activeThemeId = Themes[ui.cfg.theme.intValue.coerceIn(0, Themes.size - 1)].id
+        add(SRow("Dock satır sayısı • bu tema", "Tek sıra veya iki sıra", if (advanced.dockRowsFor(activeThemeId) == 1) "Tek sıra" else "İki sıra") {
+            advanced.changeDockRows(activeThemeId, if (advanced.dockRowsFor(activeThemeId) == 1) 2 else 1)
         })
         add(SRow("Dock yönü • bu tema", "Yatay dock veya sol tarafta dikey dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
             scope.launch {
