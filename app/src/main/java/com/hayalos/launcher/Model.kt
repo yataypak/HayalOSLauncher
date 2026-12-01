@@ -216,6 +216,8 @@ class Store(private val p: SharedPreferences, context: Context) {
     val names = mutableStateMapOf<String, String>()
     var dock by mutableStateOf(p.getString("dock", "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList())
         private set
+    var appWidgets by mutableStateOf(p.getStringSet("app_widgets", emptySet())?.toSet() ?: emptySet())
+        private set
 
     private fun snapshotRows(): List<AppUsageEntity> {
         val packages = (counts.keys + last.keys + names.keys + favorites + hidden + dock).toSet()
@@ -250,6 +252,11 @@ class Store(private val p: SharedPreferences, context: Context) {
                 dock = rows.filter { it.dockPosition >= 0 }.sortedBy { it.dockPosition }.map { it.packageName }
             }
         }
+    }
+
+    fun toggleAppWidget(pkg: String) {
+        appWidgets = if (pkg in appWidgets) appWidgets - pkg else appWidgets + pkg
+        p.edit().putStringSet("app_widgets", appWidgets.toSet()).apply()
     }
 
     fun toggleDock(pkg: String) {
@@ -305,7 +312,7 @@ class Store(private val p: SharedPreferences, context: Context) {
     }
 
     fun resetAll() {
-        favorites = emptySet(); hidden = emptySet(); dock = emptyList()
+        favorites = emptySet(); hidden = emptySet(); dock = emptyList(); appWidgets = emptySet()
         counts.clear(); last.clear(); names.clear()
         p.edit().clear().apply()
         persistRoom()
