@@ -162,7 +162,7 @@ fun StudioHome(ui: UiCtx) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Box(
                         Modifier.fillMaxWidth().height(if (size == 2) 230.dp else 145.dp)
-                            .pointerInput(key, visible) {
+                            .pointerInput(key) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { dragDistance = 0f },
                                     onDragEnd = { dragDistance = 0f },
