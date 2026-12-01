@@ -124,7 +124,8 @@ object WidgetLayoutState {
     fun accent(key: String): Int = accents[key] ?: -1
 
     fun cycleAccent(context: Context, themeId: String, key: String) {
-        val next = ((accents[key] ?: -1) + 1) % (Palettes.size + 1) - 1
+        val current = accents[key] ?: -1
+        val next = if (current >= Palettes.lastIndex) -1 else current + 1
         accents[key] = next
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("accent.$themeId.$key", next).apply()
     }
@@ -142,7 +143,7 @@ object WidgetLayoutState {
         defaults.forEach { sizes[it] = 1; visibility[it] = it in defaultVisible; accents[it] = -1 }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1) }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("accent.$themeId.$it", -1) }; e.apply() }
         save(context, themeId)
     }
 }
