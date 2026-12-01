@@ -57,6 +57,13 @@ class HayalSettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setWidgetLayout(themeId: String, order: String, sizes: Map<String, Int>) {
+        context.hayalDataStore.edit { prefs ->
+            prefs[stringPreferencesKey("widget_order_$themeId")] = order
+            sizes.forEach { (key, size) -> prefs[intPreferencesKey("widget_size_${themeId}_$key")] = size.coerceIn(1, 2) }
+        }
+    }
+
     private fun putConfigValue(prefs: androidx.datastore.preferences.core.MutablePreferences, key: String, value: Any) {
         when (value) {
             is Boolean -> prefs[booleanPreferencesKey(key)] = value
