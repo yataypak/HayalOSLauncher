@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Dao
@@ -43,6 +44,35 @@ class HayalSettingsRepository(private val context: Context) {
     }
     suspend fun setIndependentLayouts(value: Boolean) {
         context.hayalDataStore.edit { it[perThemeKey] = value }
+    }
+
+    fun configValues(): Flow<Map<String, Any>> = context.hayalDataStore.data.map { prefs ->
+        prefs.asMap().entries.associate { it.key.name to it.value }
+    }
+
+    suspend fun setConfigValue(key: String, value: Any, scopedKey: String? = null) {
+        context.hayalDataStore.edit { prefs ->
+            putConfigValue(prefs, key, value)
+            if (scopedKey != null) putConfigValue(prefs, scopedKey, value)
+        }
+    }
+
+    private fun putConfigValue(prefs: androidx.datastore.preferences.core.MutablePreferences, key: String, value: Any) {
+        when (value) {
+            is Boolean -> prefs[booleanPreferencesKey(key)] = value
+            is Int -> prefs[intPreferencesKey(key)] = value
+            is String -> prefs[stringPreferencesKey(key)] = value
+        }
+    }
+
+    suspend fun resetConfig() {
+        context.hayalDataStore.edit { prefs ->
+            val remove = prefs.asMap().keys.filter { key ->
+                key.name in setOf("palette", "bg", "orbitCount", "curve", "iconSize", "sort", "sceneColors", "anim", "boot", "clock24", "showDate", "showStats", "favFirst", "theme", "city", "glass", "focusGrow", "bigText", "note", "lite") ||
+                    key.name.startsWith("w") || key.name.startsWith("theme.")
+            }
+            remove.forEach { prefs.remove(it) }
+        }
     }
 }
 
