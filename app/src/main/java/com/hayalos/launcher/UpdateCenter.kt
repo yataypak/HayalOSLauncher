@@ -62,7 +62,7 @@ private fun compareVersionLabels(a: String, b: String): Int {
 private fun fetchLatestHayalRelease(): HayalRelease? {
     var connection: HttpURLConnection? = null
     return try {
-        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=1").openConnection() as HttpURLConnection).apply {
+        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=20").openConnection() as HttpURLConnection).apply {
             connectTimeout = 9000
             readTimeout = 9000
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -71,19 +71,25 @@ private fun fetchLatestHayalRelease(): HayalRelease? {
         if (connection.responseCode != 200) return null
         val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
         if (releases.length() == 0) return null
-        val json = releases.optJSONObject(0) ?: return null
-        val assets = json.optJSONArray("assets")
+        var json: JSONObject? = null
         var apk: String? = null
-        if (assets != null) for (i in 0 until assets.length()) {
-            val item = assets.optJSONObject(i) ?: continue
-            val url = item.optString("browser_download_url")
-            if (url.endsWith(".apk", true)) { apk = url; break }
+        for (releaseIndex in 0 until releases.length()) {
+            val candidate = releases.optJSONObject(releaseIndex) ?: continue
+            if (!candidate.optString("body").contains("HAYALOS_SIGNED_RELEASE")) continue
+            val assets = candidate.optJSONArray("assets") ?: continue
+            for (assetIndex in 0 until assets.length()) {
+                val item = assets.optJSONObject(assetIndex) ?: continue
+                val url = item.optString("browser_download_url")
+                if (url.endsWith(".apk", true)) { json = candidate; apk = url; break }
+            }
+            if (json != null) break
         }
+        val selected = json ?: return null
         HayalRelease(
-            json.optString("tag_name"),
-            json.optString("name").ifBlank { json.optString("tag_name") },
-            json.optString("body"),
-            json.optString("html_url"),
+            selected.optString("tag_name"),
+            selected.optString("name").ifBlank { selected.optString("tag_name") },
+            selected.optString("body"),
+            selected.optString("html_url"),
             apk
         )
     } catch (_: Exception) { null } finally { connection?.disconnect() }
