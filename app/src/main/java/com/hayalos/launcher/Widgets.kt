@@ -1,9 +1,12 @@
 package com.hayalos.launcher
 
 import android.os.Build
+import android.graphics.BitmapFactory
+import android.webkit.WebView
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -76,6 +80,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -379,17 +386,51 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 
 @Composable
 fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier) {
+    var opened by remember { mutableStateOf<FeedItem?>(null) }
     Panel(modifier, title, pad = 9.dp) {
         if (snapshot.items.isEmpty()) {
             Text(snapshot.error ?: "Veri yükleniyor…", color = Ink.muted, fontSize = 10.sp)
         } else {
             snapshot.items.take(5).forEach { item ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    Text(item.title, color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                    if (item.detail.isNotBlank()) Text(item.detail, color = Ink.muted, fontSize = 8.sp, maxLines = 2)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = item.link.isNotBlank()) { opened = item }.padding(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (item.imageUrl.isNotBlank()) {
+                        val bitmap = remember(item.imageUrl) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+                        LaunchedEffect(item.imageUrl) {
+                            bitmap.value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    URL(item.imageUrl).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
+                                        .getInputStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                                }.getOrNull()
+                            }
+                        }
+                        bitmap.value?.let { Image(it, null, Modifier.size(width = 68.dp, height = 48.dp).clip(RoundedCornerShape(6.dp))) }
+                    }
+                    Column(Modifier.weight(1f).padding(start = 5.dp)) {
+                        Text(item.title, color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        if (item.detail.isNotBlank()) Text(item.detail, color = Ink.muted, fontSize = 8.sp, maxLines = 2)
+                    }
                 }
             }
             if (snapshot.updatedAt > 0L) Text("Güncelleme: " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(snapshot.updatedAt)), color = Ink.muted, fontSize = 7.sp)
+        }
+    }
+    opened?.let { item ->
+        Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827))) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
+                    GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
+                }
+                AndroidView(factory = { context -> WebView(context).apply {
+                    settings.javaScriptEnabled = false
+                    settings.domStorageEnabled = false
+                    loadUrl(item.link)
+                } }, modifier = Modifier.fillMaxSize())
+            }
         }
     }
 }
