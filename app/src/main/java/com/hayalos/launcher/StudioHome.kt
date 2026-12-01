@@ -67,7 +67,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
-    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
     "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange", "appcards")
     "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
     "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
@@ -241,6 +241,8 @@ fun WidgetEditDialog(
                 "system" -> GlassButton("Sistem istatistikleri: ${if (ui.cfg.showStats.value) "Açık" else "Kapalı"}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.cfg.flip("showStats", ui.cfg.showStats) }
                 "notes" -> GlassButton("Not içeriğini düzenle", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { onDismiss(); ui.editNote() }
                 "appcards" -> GlassButton("Uygulama kartlarını yönet", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { onDismiss(); ui.goApps("Tümü") }
+                "prayer" -> PrayerSettingsContent()
+                "quran" -> GlassButton("Kur’an okuyucuyu aç", Icons.Rounded.MenuBook, Modifier.fillMaxWidth()) { onDismiss(); ui.go("quran") }
                 "quick" -> GlassButton("Hızlı ayarları aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { onDismiss(); ui.quick() }
                 "weather" -> GlassButton("Hava durumu şehri: ${ui.city.name}", Icons.Rounded.Public, Modifier.fillMaxWidth()) {
                     ui.cfg.cycle("city", ui.cfg.city, Cities.size)
@@ -309,6 +311,7 @@ private fun widgetTitle(key: String): String = when (key) {
     "sports" -> "Spor sonuçları"
     "exchange" -> "Döviz kurları"
     "appcards" -> "Uygulama özellik kartları"
+    "quran" -> "Kur’an-ı Kerim"
     else -> key
 }
 
@@ -377,6 +380,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "sports" -> FeedPanel("Futbol • ESPN", ui.live.sportsFeed, widgetModifier)
         "exchange" -> FeedPanel("Döviz • EUR bazlı", ui.live.exchangeFeed, widgetModifier)
         "appcards" -> AppWidgetsPanel(ui, widgetModifier)
+        "quran" -> QuranWidgetPanel(ui, widgetModifier)
     }
     }
 }
