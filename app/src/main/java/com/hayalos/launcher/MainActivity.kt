@@ -199,7 +199,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 
     CompositionLocalProvider(
         LocalDensity provides density, LocalTheme provides theme, LocalHues provides theme.hues,
-        LocalGlass provides glass, LocalFocusGrow provides grow
+        LocalGlass provides glass, LocalFocusGrow provides grow,
+        LocalBrandName provides cfg.brandName.value, LocalBrandMark provides cfg.brandMark.value,
+        LocalBrandTagline provides cfg.brandTagline.value
     ) {
         Box(
             Modifier.fillMaxSize().onKeyEvent { e ->
