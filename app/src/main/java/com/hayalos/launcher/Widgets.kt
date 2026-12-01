@@ -222,29 +222,7 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
 // ───────────────────────── Namaz vakitleri ─────────────────────────
 @Composable
 fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false, editable: Boolean = true) {
-    WidgetLongPressHost("prayer", ui, modifier, editable) {
-        val h = LocalTheme.current.hues
-        val now = rememberNow(1000)
-        val city = ui.city
-        val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-        val today = remember(city, day) { Prayer.times(city, Calendar.getInstance()) }
-        val next = Prayer.next(city, now)
-        Panel(Modifier.fillMaxSize(), "Namaz vakitleri") {
-            if (list) {
-                today.forEach { p ->
-                    val isNext = next != null && p.millis == next.millis
-                    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                        Text(p.name, color = if (isNext) h.a else Ink.muted, fontSize = 10.sp, modifier = Modifier.weight(1f), fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal)
-                        Text(Prayer.fmt(p.millis), color = if (isNext) h.a else Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            } else if (next != null) {
-                Text(next.name + " • " + city.name, color = Ink.muted, fontSize = 9.sp)
-                Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("Kalan süre: " + Prayer.remaining(next.millis, now), color = h.a, fontSize = 10.sp)
-            } else Text("Vakit hesaplanamadı", color = Ink.muted, fontSize = 10.sp)
-        }
-    }
+    WidgetLongPressHost("prayer", ui, modifier, editable) { PrayerDashboard(ui, Modifier.fillMaxSize()) }
 }
 
 // ───────────────────────── Sistem durumu ─────────────────────────
