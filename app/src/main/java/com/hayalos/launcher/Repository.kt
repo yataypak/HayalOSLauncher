@@ -140,7 +140,7 @@ abstract class HayalDatabase : RoomDatabase() {
     }
 }
 
-data class FeedItem(val title: String, val detail: String, val link: String = "")
+data class FeedItem(val title: String, val detail: String, val link: String = "", val imageUrl: String = "")
 data class FeedSnapshot(val items: List<FeedItem> = emptyList(), val updatedAt: Long = 0L, val error: String? = null)
 
 class HayalFeedRepository(context: Context) {
@@ -160,7 +160,7 @@ class HayalFeedRepository(context: Context) {
             val competitors = comp?.optJSONArray("competitors")
             val names = if (competitors != null) (0 until competitors.length()).mapNotNull { competitors.optJSONObject(it)?.optJSONObject("team")?.optString("displayName") } else emptyList()
             val scores = if (competitors != null) (0 until competitors.length()).mapNotNull { competitors.optJSONObject(it)?.optString("score") } else emptyList()
-            FeedItem(event.optString("name", "Maç"), if (names.isEmpty()) event.optString("status", "Fikstür") else names.zip(scores).joinToString("  •  ") { "${it.first} ${it.second}" })
+            FeedItem(event.optString("name", "Maç"), if (names.isEmpty()) event.optString("status", "Fikstür") else names.zip(scores).joinToString("  •  ") { "${it.first} ${it.second}" }, event.optJSONArray("links")?.optJSONObject(0)?.optString("href", "") ?: "", event.optJSONArray("competitions")?.optJSONObject(0)?.optJSONArray("competitors")?.optJSONObject(0)?.optJSONObject("team")?.optString("logo", "") ?: "")
         }
     }
 
@@ -192,12 +192,12 @@ class HayalFeedRepository(context: Context) {
     }
 
     private fun encode(items: List<FeedItem>) = org.json.JSONArray().also { a ->
-        items.forEach { a.put(JSONObject().put("title", it.title).put("detail", it.detail).put("link", it.link)) }
+        items.forEach { a.put(JSONObject().put("title", it.title).put("detail", it.detail).put("link", it.link).put("image", it.imageUrl)) }
     }.toString()
 
     private fun decode(payload: String): List<FeedItem> {
         val a = org.json.JSONArray(payload)
-        return (0 until a.length()).map { i -> a.getJSONObject(i).let { FeedItem(it.optString("title"), it.optString("detail"), it.optString("link")) } }
+        return (0 until a.length()).map { i -> a.getJSONObject(i).let { FeedItem(it.optString("title"), it.optString("detail"), it.optString("link"), it.optString("image")) } }
     }
 
     private fun request(url: String): String {
@@ -211,18 +211,18 @@ class HayalFeedRepository(context: Context) {
         val parser = XmlPullParserFactory.newInstance().newPullParser()
         parser.setInput(xml.reader())
         val out = mutableListOf<FeedItem>()
-        var title = ""; var link = ""; var description = ""; var tag = ""
+        var title = ""; var link = ""; var description = ""; var image = ""; var tag = ""
         while (parser.eventType != XmlPullParser.END_DOCUMENT && out.size < 20) {
             when (parser.eventType) {
-                XmlPullParser.START_TAG -> tag = parser.name
+                XmlPullParser.START_TAG -> { tag = parser.name; if (tag.endsWith("thumbnail") || tag == "enclosure" || tag.endsWith("content")) { val candidate = parser.getAttributeValue(null, "url") ?: parser.getAttributeValue(null, "href"); if (!candidate.isNullOrBlank()) image = candidate } }
                 XmlPullParser.TEXT -> when (tag) {
                     "title" -> title += parser.text
                     "link" -> link += parser.text
                     "description" -> description += parser.text
                 }
                 XmlPullParser.END_TAG -> if (parser.name == "item") {
-                    if (title.isNotBlank()) out += FeedItem(title.trim(), description.replace(Regex("<[^>]*>"), "").take(180), link.trim())
-                    title = ""; link = ""; description = ""
+                    if (title.isNotBlank()) { val htmlImage = Regex("<img[^>]+src=[\'\"]([^\'\"]+)", RegexOption.IGNORE_CASE).find(description)?.groupValues?.getOrNull(1); out += FeedItem(title.trim(), description.replace(Regex("<[^>]*>"), "").take(180), link.trim(), image.ifBlank { htmlImage ?: "" }) }
+                    title = ""; link = ""; description = ""; image = ""
                 }
             }
             parser.next()
