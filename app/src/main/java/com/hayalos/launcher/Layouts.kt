@@ -144,7 +144,7 @@ private const val noRecent = "Uygulama açtıkça burada görünür."
 @Composable
 private fun TopBar(ui: UiCtx, modifier: Modifier = Modifier, theme: Boolean = true) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        BrandMark()
+        HLogo(32.dp)
         Spacer(Modifier.weight(1f))
         StatusIcons(ui)
         if (theme) { Spacer(Modifier.width(8.dp)); ThemeChip(ui) }
@@ -212,14 +212,14 @@ private fun CyberHome(ui: UiCtx) {
     val h = LocalTheme.current.hues
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            BrandMark(); Spacer(Modifier.width(16.dp))
+            HLogo(32.dp); Spacer(Modifier.width(16.dp))
             if (c.wClock.value) ClockBlock(ui, 24.sp, dateSize = 8.sp)
             Spacer(Modifier.weight(1f)); StatusIcons(ui); Spacer(Modifier.width(8.dp)); ThemeChip(ui)
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(2.3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.fillMaxWidth().weight(1f).padding(start = 6.dp), verticalArrangement = Arrangement.Center) {
-                    Text("HAYALOS", color = Ink.text, fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+                    HLogo(88.dp)
                     Text("BEYOND THE SCREEN", color = h.a, fontSize = 13.sp, letterSpacing = 4.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Panel(Modifier.fillMaxWidth(), greeting() + "!", "Tümü", { ui.goApps("Tümü") }) {
@@ -258,8 +258,7 @@ private fun QuantumHome(ui: UiCtx) {
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text("HAYALOS", color = Ink.text, fontSize = 40.sp, letterSpacing = 8.sp, fontWeight = FontWeight.Bold,
-                        style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 3f), 12f)))
+                    HLogo(88.dp)
                     Text("C O S M I C   I N F I N I T Y", color = Ink.text, fontSize = 12.sp)
                     Text(greeting() + " • Beyond the screen", color = Ink.text.copy(alpha = 0.9f), fontSize = 11.sp)
                 }
@@ -288,7 +287,7 @@ private fun NebulaHome(ui: UiCtx) {
     val c = ui.cfg
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-            BrandMark(); Spacer(Modifier.width(14.dp))
+            HLogo(32.dp); Spacer(Modifier.width(14.dp))
             if (c.wClock.value) ClockBlock(ui, 24.sp, dateSize = 8.sp)
             Spacer(Modifier.weight(1f)); StatusIcons(ui); Spacer(Modifier.width(8.dp)); ThemeChip(ui)
         }
@@ -410,7 +409,7 @@ private fun CrimsonHome(ui: UiCtx) {
     val h = LocalTheme.current.hues
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BrandMark()
+            HLogo(32.dp)
             if (c.wDock.value) DockBar(ui, Modifier.weight(1f).fillMaxHeight(), 36.dp)
             StatusIcons(ui)
         }
