@@ -1,0 +1,58 @@
+name: HayalOS Android APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zip varsa kaynak kodu aç ve depoya yerleştir
+        run: |
+          Z=$(ls *.zip 2>/dev/null | head -n1 || true)
+          if [ -n "$Z" ]; then
+            mkdir -p /tmp/src
+            unzip -q "$Z" -d /tmp/src
+            D=$(find /tmp/src -maxdepth 3 -name settings.gradle.kts -printf '%h\n' | head -n1)
+            rsync -a --exclude '.github' "$D"/ ./
+            git rm -q "$Z"
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add -A
+            git commit -m "HayalOS 4.1.0 kaynak kodu zip'ten açıldı"
+            git push
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: |
+          set -o pipefail
+          gradle --no-daemon clean assembleDebug 2>&1 | tee build.log
+
+      - name: Report compiler errors
+        if: failure()
+        run: |
+          grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
