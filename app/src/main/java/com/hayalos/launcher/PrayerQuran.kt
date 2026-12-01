@@ -13,6 +13,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -390,9 +391,14 @@ fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         if (loading) Text("Ayetler yükleniyor…", color = Ink.muted, fontSize = 9.sp)
         else if (verse == null) Text("Kur'an içeriği için internet bağlantısı gerekli.", color = Ink.muted, fontSize = 9.sp)
         else {
-            Text(verse.arabic, color = LocalTheme.current.hues.a, fontSize = 18.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(verse.translation, color = Ink.text, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("Ayet ${verse.numberInSurah} / ${verses.size} • 16 sn otomatik geçiş", color = Ink.muted, fontSize = 8.sp)
+            Crossfade(targetState = verse.globalNumber, label = "quranAyahFade") { number ->
+                val current = verses.firstOrNull { it.globalNumber == number }
+                if (current != null) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(current.arabic, color = LocalTheme.current.hues.a, fontSize = 18.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(current.translation, color = Ink.text, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Ayet ${current.numberInSurah} / ${verses.size} • 16 sn otomatik geçiş", color = Ink.muted, fontSize = 8.sp)
+                }
+            }
         }
         GlassButton("Kur'an'ı aç • 114 sûre / 6236 ayet", Icons.Rounded.MenuBook, Modifier.fillMaxWidth()) { ui.go("quran") }
     }
