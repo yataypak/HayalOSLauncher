@@ -179,7 +179,7 @@ fun ContinueWatchingPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                 }
                 FocusBox(Modifier.size(38.dp), RoundedCornerShape(19.dp), onClick = {
                     if (media != null) runCatching { media.controller.transportControls.play() }
-                    else last?.let { saved -> ui.apps.firstOrNull { it.pkg == saved.packageName }?.let(ui.open) }
+                    else last?.let { saved -> ui.apps.firstOrNull { it.pkg == saved.packageName }?.let { app -> ui.open(app) } }
                 }) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, tint = LocalTheme.current.hues.a) }
                 }
