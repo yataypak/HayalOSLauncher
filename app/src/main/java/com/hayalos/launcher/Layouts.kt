@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -26,7 +27,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HomeLayout(ui: UiCtx, theme: AppTheme) {
+private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
     when (theme.id) {
         "obsidian" -> ObsidianHome(ui)
         "cyber" -> CyberHome(ui)
@@ -39,6 +40,20 @@ fun HomeLayout(ui: UiCtx, theme: AppTheme) {
         "sakura" -> SakuraHome(ui)
         "studio" -> StudioHome(ui)
         else -> CosmicHome(ui)
+    }
+}
+
+@Composable
+fun HomeLayout(ui: UiCtx, theme: AppTheme) {
+    if (ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
+        Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 38.dp)
+            CompositionLocalProvider(LocalHideDock provides true) {
+                Box(Modifier.weight(1f).fillMaxHeight()) { ThemeHomeContent(ui, theme) }
+            }
+        }
+    } else {
+        ThemeHomeContent(ui, theme)
     }
 }
 
