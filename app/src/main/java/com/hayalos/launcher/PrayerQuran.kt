@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -70,6 +72,7 @@ import java.util.Calendar
 import java.util.Locale
 
 object PrayerPrefs {
+    private var observedCity by mutableIntStateOf(-1)
     private const val PREFS = "hayalos_prayer"
     private const val CITY = "city"
     private const val MODE = "mode"
@@ -80,8 +83,8 @@ object PrayerPrefs {
         "Mescid-i Aksa • Kudüs" to "Adhan_Al_Aqsa_-_Jerusalem_(أذان_المسجد_الأقصى_-_القدس).mp3",
         "Mescid-i Nebevî • Medine" to "Adhan_Al_Haram_Al_Madani_-_Al_Madinah_1_(أذان_الحرم_المدني_-_المدينة_المنورة).mp3"
     )
-    fun city(context: Context): Int = context.getSharedPreferences(PREFS, 0).getInt(CITY, 0).coerceIn(0, Cities.lastIndex)
-    fun setCity(context: Context, index: Int) { context.getSharedPreferences(PREFS, 0).edit().putInt(CITY, index.coerceIn(0, Cities.lastIndex)).apply(); PrayerReminderScheduler.scheduleNext(context) }
+    fun city(context: Context): Int { if (observedCity < 0) observedCity = context.getSharedPreferences(PREFS, 0).getInt(CITY, 0).coerceIn(0, Cities.lastIndex); return observedCity }
+    fun setCity(context: Context, index: Int) { observedCity = index.coerceIn(0, Cities.lastIndex); context.getSharedPreferences(PREFS, 0).edit().putInt(CITY, observedCity).apply(); PrayerReminderScheduler.scheduleNext(context) }
     fun mode(context: Context): Int = context.getSharedPreferences(PREFS, 0).getInt(MODE, 0).coerceIn(0, 2)
     fun setMode(context: Context, mode: Int) { context.getSharedPreferences(PREFS, 0).edit().putInt(MODE, mode.coerceIn(0, 2)).apply() }
     fun enabled(context: Context): Boolean = context.getSharedPreferences(PREFS, 0).getBoolean(ENABLED, false)
@@ -279,21 +282,32 @@ fun PrayerSettingsContent(onClose: () -> Unit = {}) {
 
 @Composable
 fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    var verse by remember { mutableStateOf<QuranVerse?>(null) }
+    var surah by remember { mutableIntStateOf(1) }
+    var verseIndex by remember { mutableIntStateOf(0) }
+    var verses by remember { mutableStateOf<List<QuranVerse>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(surah) {
         loading = true
-        verse = withContext(Dispatchers.IO) { runCatching { QuranRepository.verses(1).firstOrNull() }.getOrNull() }
+        verses = withContext(Dispatchers.IO) { runCatching { QuranRepository.verses(surah) }.getOrDefault(emptyList()) }
+        verseIndex = 0
         loading = false
     }
-    Panel(modifier, "KUR'AN-I KERİM") {
+    LaunchedEffect(surah, verses.size) {
+        while (true) {
+            delay(16000L)
+            if (verses.isNotEmpty()) {
+                if (verseIndex + 1 < verses.size) verseIndex++ else { surah = if (surah >= 114) 1 else surah + 1; verseIndex = 0 }
+            }
+        }
+    }
+    val verse = verses.getOrNull(verseIndex)
+    Panel(modifier, "KUR'AN-I KERİM • SÛRE ${surah}/114") {
         if (loading) Text("Ayetler yükleniyor…", color = Ink.muted, fontSize = 9.sp)
         else if (verse == null) Text("Kur'an içeriği için internet bağlantısı gerekli.", color = Ink.muted, fontSize = 9.sp)
         else {
-            Text(verse!!.arabic, color = LocalTheme.current.hues.a, fontSize = 18.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(verse!!.translation, color = Ink.text, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("Fâtiha • Ayet ${verse!!.numberInSurah}", color = Ink.muted, fontSize = 8.sp)
+            Text(verse.arabic, color = LocalTheme.current.hues.a, fontSize = 18.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(verse.translation, color = Ink.text, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Ayet ${verse.numberInSurah} / ${verses.size} • 16 sn otomatik geçiş", color = Ink.muted, fontSize = 8.sp)
         }
         GlassButton("Kur'an'ı aç • 114 sûre / 6236 ayet", Icons.Rounded.MenuBook, Modifier.fillMaxWidth()) { ui.go("quran") }
     }
@@ -311,7 +325,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
     var index by remember { mutableIntStateOf(0) }
     var showTranslation by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { surahs = withContext(Dispatchers.IO) { runCatching { QuranRepository.surahs() }.getOrDefault(emptyList()) } }
-    LaunchedEffect(playing, index, selected, verses.size) {
+    LaunchedEffect(playing, index, selected, verses.size, autoNext) {
         if (playing) {
             val current = verses.getOrNull(index)
             if (current != null) {
@@ -334,6 +348,17 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
             Text("KUR'AN-I KERİM", color = LocalTheme.current.hues.a, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             GlassButton(if (showTranslation) "Meal açık" else "Meal kapalı", Icons.Rounded.MenuBook) { showTranslation = !showTranslation }
+        }
+        if (surahs.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                items(surahs) { item ->
+                    FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = { selected = item.number }) { focused ->
+                        Box(Modifier.fillMaxSize().background(if (selected == item.number || focused) LocalTheme.current.hues.a.copy(alpha = .18f) else Color.Transparent).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+                            Text(item.number.toString() + " • " + item.english, color = if (selected == item.number || focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 8.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             GlassButton("◀ Sûre", Icons.Rounded.SkipPrevious) { selected = (selected - 1).coerceAtLeast(1) }
