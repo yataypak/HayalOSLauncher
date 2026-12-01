@@ -277,7 +277,10 @@ fun readMedia(ctx: Context): Pair<Boolean, MediaInfo?> {
 }
 
 // ───────────────────────── Aygıt durumu ─────────────────────────
+data class LastMediaInfo(val title: String, val artist: String, val app: String, val packageName: String)
+
 class Live {
+    var lastMedia by mutableStateOf<LastMediaInfo?>(null)
     var weather by mutableStateOf<Weather?>(null)
     var weatherFailed by mutableStateOf(false)
     var newsFeed by mutableStateOf(FeedSnapshot())
