@@ -47,6 +47,17 @@ private data class HayalRelease(
     val apkUrl: String?
 )
 
+private fun compareVersionLabels(a: String, b: String): Int {
+    val left = Regex("[0-9]+").findAll(a).mapNotNull { it.value.toIntOrNull() }.toList()
+    val right = Regex("[0-9]+").findAll(b).mapNotNull { it.value.toIntOrNull() }.toList()
+    for (i in 0 until maxOf(left.size, right.size)) {
+        val x = left.getOrElse(i) { 0 }
+        val y = right.getOrElse(i) { 0 }
+        if (x != y) return x.compareTo(y)
+    }
+    return 0
+}
+
 private fun fetchLatestHayalRelease(): HayalRelease? {
     var connection: HttpURLConnection? = null
     return try {
@@ -130,13 +141,16 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         loading = true
         release = withContext(Dispatchers.IO) { fetchLatestHayalRelease() }
         message = if (release == null) "Henüz bir GitHub Release bulunamadı veya bağlantı kurulamadı." else "Son sürüm bilgisi alındı."
+        release?.let { prefs.edit().putString("last_checked_tag", it.tag).putLong("last_check_time", System.currentTimeMillis()).apply() }
         loading = false
     }
 
     LaunchedEffect(downloadId) {
         if (downloadId > 0L) {
             while (true) {
-                when (downloadStatus(ctx, downloadId)) {
+                val status = downloadStatus(ctx, downloadId)
+                if (status == null) { downloadState = "İndirme kaydı bulunamadı"; break }
+                when (status) {
                     DownloadManager.STATUS_SUCCESSFUL -> { downloadState = "İndirme tamamlandı"; break }
                     DownloadManager.STATUS_FAILED -> { downloadState = "İndirme başarısız"; break }
                     DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> downloadState = "İndiriliyor…"
@@ -148,7 +162,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     val current = BuildConfig.VERSION_NAME
-    val isNewer = release?.tag?.trimStart('v', 'V')?.let { it != current && it.isNotBlank() } == true
+    val isNewer = release?.tag?.let { compareVersionLabels(it, current) > 0 } == true
 
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PageHeader("Update Center", "Sürüm kontrolü • güvenli APK indirme • güncelleme geçmişi", onBack)
