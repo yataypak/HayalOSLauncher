@@ -233,7 +233,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "icons" -> IconStudioPage(ui, apps) { page = "settings" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
-                "advanced" -> AdvancedCenterPage(ui, apps) { page = "settings" }
+                "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
+                "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
+                "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
                 "keytest" -> KeyTestPage { page = "settings" }
                 else -> HomeLayout(ui, theme)
             }
