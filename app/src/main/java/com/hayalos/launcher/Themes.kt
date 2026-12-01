@@ -309,6 +309,15 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean) {
                     }
                 }
             }
+            "studio" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF04121A), Color(0xFF0A1D2A), Color(0xFF06101C))))
+                blob(h.a, w * (0.18f + 0.04f * sin(t)), hh * 0.15f, w * 0.42f, 0.16f)
+                blob(h.b, w * (0.82f + 0.04f * cos(t)), hh * 0.72f, w * 0.45f, 0.18f)
+                val grid = h.a.copy(alpha = 0.045f)
+                for (i in 0..20) drawLine(grid, Offset(w * i / 20f, 0f), Offset(w * i / 20f, hh), 1f)
+                for (i in 0..12) drawLine(grid, Offset(0f, hh * i / 12f), Offset(w, hh * i / 12f), 1f)
+                stars(t, 0.24f, h.a)
+            }
             "nebula" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF0B0720), Color(0xFF1B0F44), Color(0xFF0A0A22))))
                 blob(h.a, w * (0.18f + 0.08f * cos(t)), hh * 0.30f, w * 0.5f, 0.30f)
