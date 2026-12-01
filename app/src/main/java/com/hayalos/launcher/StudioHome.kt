@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -42,37 +44,37 @@ import kotlin.math.abs
 object WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
-    private var loaded = false
+    private var loadedTheme: String? = null
     private val defaults = listOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
 
-    fun load(context: Context) {
-        if (loaded) return
+    fun load(context: Context, themeId: String) {
+        if (loadedTheme == themeId) return
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
-        val saved = prefs.getString("order", null)?.split(",")?.filter { it in defaults }.orEmpty()
+        val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$it", 1).coerceIn(1, 2) }
-        loaded = true
+        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2) }
+        loadedTheme = themeId
     }
 
-    private fun save(context: Context) {
+    private fun save(context: Context, themeId: String) {
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
-            .putString("order", order.joinToString(",")).apply()
+            .putString("order.$themeId", order.joinToString(",")).apply()
     }
 
-    fun move(context: Context, key: String, delta: Int) {
+    fun move(context: Context, themeId: String, key: String, delta: Int) {
         val from = order.indexOf(key)
         val to = (from + delta).coerceIn(0, order.lastIndex)
         if (from < 0 || from == to) return
         val item = order.removeAt(from)
         order.add(to, item)
-        save(context)
+        save(context, themeId)
     }
 
-    fun cycleSize(context: Context, key: String) {
+    fun cycleSize(context: Context, themeId: String, key: String) {
         val next = if ((sizes[key] ?: 1) == 1) 2 else 1
         sizes[key] = next
-        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("size.$key", next).apply()
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("size.$themeId.$key", next).apply()
     }
 }
 
@@ -152,7 +154,8 @@ private fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
 @Composable
 private fun StudioHomeContent(ui: UiCtx) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { WidgetLayoutState.load(context) }
+    val themeId = LocalTheme.current.id
+    LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
     val visible = WidgetLayoutState.order.filter { widgetEnabled(ui.cfg, it) }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -180,7 +183,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                                     onDrag = { change, amount ->
                                         dragDistance += if (abs(amount.x) > abs(amount.y)) amount.x else amount.y
                                         if (abs(dragDistance) > 72f) {
-                                            WidgetLayoutState.move(context, key, if (dragDistance > 0f) 1 else -1)
+                                            WidgetLayoutState.move(context, themeId, key, if (dragDistance > 0f) 1 else -1)
                                             dragDistance = 0f
                                         }
                                     }
@@ -191,9 +194,9 @@ private fun StudioHomeContent(ui: UiCtx) {
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                        StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.move(context, key, -1) }
-                        StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.move(context, key, 1) }
-                        StudioAction(Icons.Rounded.AspectRatio) { WidgetLayoutState.cycleSize(context, key) }
+                        StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.move(context, themeId, key, -1) }
+                        StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.move(context, themeId, key, 1) }
+                        StudioAction(Icons.Rounded.AspectRatio) { WidgetLayoutState.cycleSize(context, themeId, key) }
                     }
                 }
             }
@@ -206,7 +209,7 @@ private fun StudioHomeContent(ui: UiCtx) {
 fun StudioHome(ui: UiCtx) {
     if (ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
         Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DockRail(ui, Modifier.size(width = 66.dp, height = androidx.compose.ui.unit.Dp.Infinity), 38.dp)
+            DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 38.dp)
             CompositionLocalProvider(LocalHideDock provides true) {
                 Box(Modifier.weight(1f).fillMaxSize()) { StudioHomeContent(ui) }
             }
