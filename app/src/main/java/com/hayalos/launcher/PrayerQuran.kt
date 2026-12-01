@@ -418,19 +418,22 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
     var showTranslation by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { surahs = withContext(Dispatchers.IO) { runCatching { QuranRepository.surahs() }.getOrDefault(emptyList()) } }
-    LaunchedEffect(playing, index, selected, verses.size, autoNext) {
-        if (playing) {
+    LaunchedEffect(playing, index, selected, verses.size, autoNext, loading) {
+        if (playing && !loading) {
             val current = verses.getOrNull(index)
             if (current != null) {
                 QuranAudio.play(current.globalNumber) {
-                    if (autoNext && index + 1 < verses.size) index++ else playing = false
+                    if (autoNext && index + 1 < verses.size) index++
+                    else if (autoNext && selected < 114) { loading = true; selected++ }
+                    else playing = false
                 }
-            } else playing = false
-        }
+            } else if (!loading) playing = false
+        } else if (!playing) QuranAudio.stop()
     }
-    LaunchedEffect(index, playing) { if (playing && verses.isNotEmpty()) runCatching { listState.animateScrollToItem(index.coerceIn(0, verses.lastIndex)) } }
+    LaunchedEffect(index, playing, loading) { if (playing && !loading && verses.isNotEmpty()) runCatching { listState.animateScrollToItem(index.coerceIn(0, verses.lastIndex)) } }
     LaunchedEffect(selected) {
-        loading = true; index = 0; QuranAudio.stop(); playing = false
+        loading = true; index = 0; QuranAudio.stop()
+        if (!autoNext) playing = false
         verses = withContext(Dispatchers.IO) { runCatching { QuranRepository.verses(selected) }.getOrDefault(emptyList()) }
         loading = false
     }
