@@ -131,7 +131,7 @@ object PrayerReminderScheduler {
         val city = Cities[PrayerPrefs.city(context)]
         val now = System.currentTimeMillis()
         val cal = Calendar.getInstance().apply { timeInMillis = now }
-        val next = Prayer.next(city, now + 1000L) ?: return
+        val today = Calendar.getInstance().apply { timeInMillis = now }\n        val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run { val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }; Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" } } ?: return
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, PrayerAlarmReceiver::class.java)
         val pending = PendingIntent.getBroadcast(context, REQUEST, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -250,13 +250,13 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
         value = withContext(Dispatchers.IO) { runCatching { fetchDiyanetPrayerMonth(city, month, year) }.getOrDefault(emptyList()) }
     }
     val remoteToday = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == cal.get(Calendar.DAY_OF_MONTH) }
-    val next = remoteToday?.times?.firstOrNull { it.name != "Güneş" && it.millis > now } ?: Prayer.next(city, now)
+    val next = remoteToday?.times?.firstOrNull { it.name != "Güneş" && it.millis > now } ?: Prayer.times(city, cal).firstOrNull { it.name != "Güneş" && it.millis > now }
     val dates = when (mode) {
         1 -> (0..6).map { offset -> (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) } }
         2 -> (1..cal.getActualMaximum(Calendar.DAY_OF_MONTH)).map { day -> (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) } }
         else -> listOf(cal)
     }
-    Panel(modifier, "NAMAZ VAKİTLERİ • $city") {
+    Panel(modifier, "NAMAZ VAKİTLERİ • ${city.name}") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Günlük", "Haftalık", "Aylık").forEachIndexed { index, label ->
                 FocusBox(Modifier.weight(1f).height(27.dp), RoundedCornerShape(8.dp), onClick = { mode = index; PrayerPrefs.setMode(context, index) }) { focused ->
