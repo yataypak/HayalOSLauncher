@@ -376,6 +376,24 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
     }
 }
 
+
+@Composable
+fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier) {
+    Panel(modifier, title, pad = 9.dp) {
+        if (snapshot.items.isEmpty()) {
+            Text(snapshot.error ?: "Veri yükleniyor…", color = Ink.muted, fontSize = 10.sp)
+        } else {
+            snapshot.items.take(5).forEach { item ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    Text(item.title, color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                    if (item.detail.isNotBlank()) Text(item.detail, color = Ink.muted, fontSize = 8.sp, maxLines = 2)
+                }
+            }
+            if (snapshot.updatedAt > 0L) Text("Güncelleme: " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(snapshot.updatedAt)), color = Ink.muted, fontSize = 7.sp)
+        }
+    }
+}
+
 // ───────────────────────── Dock ─────────────────────────
 @Composable
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
