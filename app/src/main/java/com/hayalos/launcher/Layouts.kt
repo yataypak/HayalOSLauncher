@@ -68,7 +68,15 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
     LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id, defaultWidgetsForTheme(theme.id)) }
     var editingWidget by remember { mutableStateOf<String?>(null) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
-    if (visible.isEmpty()) return
+    if (visible.isEmpty()) {
+        FocusBox(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).height(58.dp),
+            onLongClick = { ui.go("widgets") }, onClick = { ui.go("widgets") }) { focused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("＋  Widget eklemek için dokun veya kumandada basılı tut", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             items(visible, key = { it }) { key ->
@@ -97,7 +105,13 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                     StudioWidget(key, ui, Modifier.fillMaxSize())
                 }
             }
-            item { GlassButton("Widget ekle / düzenle", Icons.Rounded.Apps) { ui.go("widgets") } }
+            item {
+                FocusBox(Modifier.width(170.dp).height(86.dp), onLongClick = { ui.go("widgets") }, onClick = { ui.go("widgets") }) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("＋  Widget ekle", color = if (focused) LocalTheme.current.hues.a else Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
     editingWidget?.let { key ->
