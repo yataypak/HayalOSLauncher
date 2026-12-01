@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -76,8 +78,15 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             items(visible, key = { it }) { key ->
                 val large = (WidgetLayoutState.sizes[key] ?: 1) == 2
-                StudioWidget(key, ui, Modifier.width(if (large) 300.dp else 218.dp).height(if (large) 118.dp else 86.dp))
+                FocusBox(
+                    Modifier.width(if (large) 300.dp else 218.dp).height(if (large) 118.dp else 86.dp),
+                    onLongClick = { ui.go("widgets") },
+                    onClick = { ui.go("widgets") }
+                ) {
+                    StudioWidget(key, ui, Modifier.fillMaxSize())
+                }
             }
+            item { GlassButton("Widget ekle / düzenle", Icons.Rounded.Apps) { ui.go("widgets") } }
         }
     }
 }
