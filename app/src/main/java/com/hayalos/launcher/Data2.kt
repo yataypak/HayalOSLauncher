@@ -223,6 +223,10 @@ fun readMedia(ctx: Context): Pair<Boolean, MediaInfo?> {
 class Live {
     var weather by mutableStateOf<Weather?>(null)
     var weatherFailed by mutableStateOf(false)
+    var newsFeed by mutableStateOf(FeedSnapshot())
+    var sportsFeed by mutableStateOf(FeedSnapshot())
+    var exchangeFeed by mutableStateOf(FeedSnapshot())
+    var dockOrientation by mutableStateOf(DockOrientation.HORIZONTAL)
     var media by mutableStateOf<MediaInfo?>(null)
     var mediaPermission by mutableStateOf(true)
     var battery by mutableStateOf<Int?>(null)
