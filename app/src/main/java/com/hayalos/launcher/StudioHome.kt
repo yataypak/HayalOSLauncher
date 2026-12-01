@@ -87,10 +87,12 @@ fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     else -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 }
 
-private fun defaultWidgetWidth(key: String): Int = if (key in setOf("news", "sports", "exchange")) 520 else 218
+private fun defaultWidgetWidth(key: String): Int = when (key) { "news", "sports", "exchange" -> 520; "prayer", "quran" -> 360; "continue" -> 340; "appcards" -> 280; else -> 218 }
 
 private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) {
     "news", "sports", "exchange" -> 54
+    "prayer", "quran" -> 160
+    "continue" -> 116
     "appcards" -> 132
     else -> if (themeId == "studio") 145 else 86
 }
@@ -113,7 +115,7 @@ object WidgetLayoutState {
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", defaultWidgetWidth(it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 218) 520 else saved }.coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 86) 54 else if (it == "appcards" && saved == 86) 132 else saved }.coerceIn(50, 360) }
+        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", defaultWidgetWidth(it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 218) 520 else if (it in setOf("prayer", "quran") && saved == 218) 360 else if (it == "continue" && saved == 218) 340 else saved }.coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 86) 54 else if (it in setOf("prayer", "quran") && saved == 86) 160 else if (it == "continue" && saved == 86) 116 else if (it == "appcards" && saved == 86) 132 else saved }.coerceIn(50, 360) }
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
