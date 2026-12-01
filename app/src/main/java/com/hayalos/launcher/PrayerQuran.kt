@@ -39,6 +39,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -312,14 +314,19 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
 fun PrayerSettingsContent(onClose: () -> Unit = {}) {
     val context = LocalContext.current
     var city by remember { mutableIntStateOf(PrayerPrefs.city(context)) }
+    var cityMenu by remember { mutableStateOf(false) }
     var audio by remember { mutableIntStateOf(PrayerPrefs.adhanOptions.indexOfFirst { it.second == PrayerPrefs.audio(context) }.coerceAtLeast(0)) }
     var enabled by remember { mutableStateOf(PrayerPrefs.enabled(context)) }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text("Şehir: ${Cities[city].name}", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            GlassButton("◀", Icons.Rounded.ArrowBack) { city = (city - 1).mod(Cities.size); PrayerPrefs.setCity(context, city) }
-            GlassButton("Şehir değiştir", Icons.Rounded.MenuBook) { city = (city + 1).mod(Cities.size); PrayerPrefs.setCity(context, city) }
-            GlassButton("▶", Icons.Rounded.ArrowForward) { city = (city + 1).mod(Cities.size); PrayerPrefs.setCity(context, city) }
+        Box {
+            GlassButton("Namaz şehri: ${Cities[city].name}  ▾", Icons.Rounded.MenuBook, Modifier.fillMaxWidth()) { cityMenu = true }
+            DropdownMenu(expanded = cityMenu, onDismissRequest = { cityMenu = false }) {
+                Cities.forEachIndexed { index, item ->
+                    DropdownMenuItem(text = { Text(item.name) }, onClick = {
+                        city = index; PrayerPrefs.setCity(context, city); cityMenu = false
+                    })
+                }
+            }
         }
         Text("Ezan sesi: ${PrayerPrefs.adhanOptions[audio].first}", color = Ink.text, fontSize = 10.sp)
         GlassButton("Müezzin sesini değiştir", Icons.Rounded.VolumeUp, Modifier.fillMaxWidth()) {
