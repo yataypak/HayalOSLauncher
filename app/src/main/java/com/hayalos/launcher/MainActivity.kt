@@ -67,6 +67,8 @@ fun HayalApp(homeSignal: Int) {
     val store = remember { Store(prefs) }
     val advanced = remember { AdvancedPrefs(ctx) }
     val live = remember { Live() }
+    val feedRepository = remember { HayalFeedRepository(ctx) }
+    val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
 
     // Uygulama listesi
@@ -94,6 +96,21 @@ fun HayalApp(homeSignal: Int) {
         }
         ctx.registerReceiver(receiver, f)
         onDispose { try { ctx.unregisterReceiver(receiver) } catch (_: Exception) {} }
+    }
+
+    LaunchedEffect(settingsRepository) {
+        settingsRepository.dockOrientation.collect { live.dockOrientation = it }
+    }
+    LaunchedEffect(feedRepository) {
+        while (true) {
+            val news = withContext(Dispatchers.IO) { feedRepository.news() }
+            val sports = withContext(Dispatchers.IO) { feedRepository.sports() }
+            val exchange = withContext(Dispatchers.IO) { feedRepository.exchange() }
+            live.newsFeed = news
+            live.sportsFeed = sports
+            live.exchangeFeed = exchange
+            delay(15 * 60_000L)
+        }
     }
 
     // Canlı veriler
