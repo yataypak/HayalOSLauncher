@@ -21,6 +21,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -167,6 +169,8 @@ fun performRemoteAction(action: String, go: (String) -> Unit, goApps: (String) -
 fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val advanced = remember { AdvancedPrefs(ctx) }
+    val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val scope = rememberCoroutineScope()
     var pinDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
@@ -234,6 +238,13 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         })
         add(SRow("Dock satır sayısı", "Tek sıra veya iki sıra", if (advanced.dockRows == 1) "Tek sıra" else "İki sıra") {
             advanced.changeDockRows(if (advanced.dockRows == 1) 2 else 1)
+        })
+        add(SRow("Dock yönü • tüm temalar", "Yatay dock veya sol tarafta dikey dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
+            scope.launch {
+                val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
+                settingsRepository.setDockOrientation(next)
+                ui.live.dockOrientation = next
+            }
         })
         add(SRow("Secure ADB", if (advanced.adbEnabled(ctx)) "ADB açık • Android geliştirici ayarlarından kapatılabilir" else "ADB kapalı", "Ayarları aç") {
             ui.system("android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
