@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +65,7 @@ fun HayalApp(homeSignal: Int) {
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
     val cfg = remember { Cfg(prefs) }
     val store = remember { Store(prefs) }
+    val advanced = remember { AdvancedPrefs(ctx) }
     val live = remember { Live() }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
 
@@ -134,6 +136,7 @@ fun HayalApp(homeSignal: Int) {
 
     LaunchedEffect(booting) {
         if (booting) {
+            if (advanced.bootSound) playHayalBootSound()
             delay(1800)
             var waited = 0
             while (rawApps.isEmpty() && waited < 2200) { delay(100); waited += 100 }
@@ -150,8 +153,11 @@ fun HayalApp(homeSignal: Int) {
     val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden }, cfg, store)
 
     val open: (TvApp) -> Unit = { a ->
-        if (launchPkg(ctx, a.pkg)) store.recordLaunch(a.pkg)
-        else Toast.makeText(ctx, "Uygulama açılamadı", Toast.LENGTH_SHORT).show()
+        if (!advanced.canLaunch(a.pkg)) {
+            Toast.makeText(ctx, "Bu uygulama çocuk profili için izinli değil", Toast.LENGTH_SHORT).show()
+        } else if (launchPkg(ctx, a.pkg)) {
+            if (advanced.profile != HayalProfile.GUEST) store.recordLaunch(a.pkg)
+        } else Toast.makeText(ctx, "Uygulama açılamadı", Toast.LENGTH_SHORT).show()
     }
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
@@ -171,7 +177,16 @@ fun HayalApp(homeSignal: Int) {
     ) {
         Box(
             Modifier.fillMaxSize().onKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") { page = "control"; true } else false
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") { page = "control"; true }
+                else if (e.type == KeyEventType.KeyDown && e.nativeKeyCode in listOf(
+                    android.view.KeyEvent.KEYCODE_F1, android.view.KeyEvent.KEYCODE_F2,
+                    android.view.KeyEvent.KEYCODE_F3, android.view.KeyEvent.KEYCODE_F4,
+                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_GUIDE,
+                    android.view.KeyEvent.KEYCODE_INFO
+                )) {
+                    val action = advanced.remoteAction(e.nativeKeyCode)
+                    if (action != "none") { performRemoteAction(action, { page = it }, { tab -> appsTab = tab; page = "apps" }); true } else false
+                } else false
             }
         ) {
             ThemeBackground(theme, cfg.anim.value)
@@ -184,6 +199,7 @@ fun HayalApp(homeSignal: Int) {
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
+                "advanced" -> AdvancedCenterPage(ui, apps) { page = "settings" }
                 "keytest" -> KeyTestPage { page = "settings" }
                 else -> HomeLayout(ui, theme)
             }
