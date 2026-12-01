@@ -748,6 +748,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
         )
         else -> listOf(
+            SRow("Varsayılan ana ekran uygulaması", "HayalOS'u cihazın HOME uygulaması olarak seç", "Seç") { if (Build.VERSION.SDK_INT >= 29) { val role = ctx.getSystemService(android.app.role.RoleManager::class.java); if (role?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) ctx.startActivity(role.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) else ui.system(Settings.ACTION_HOME_SETTINGS) } else ui.system(Settings.ACTION_HOME_SETTINGS) },
             SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
             SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
             SRow("HayalOS ayarlarını sıfırla", "Launcher tercihlerini varsayılana döndür", "Sıfırla") { c.reset(); store.resetAll() },
