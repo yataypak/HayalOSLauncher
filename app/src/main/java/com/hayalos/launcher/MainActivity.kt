@@ -107,7 +107,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     LaunchedEffect(settingsRepository, theme.id) {
         settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }
     }
-    LaunchedEffect(feedRepository) {
+    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue) {
         while (true) {
             val news = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
             val sports = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
