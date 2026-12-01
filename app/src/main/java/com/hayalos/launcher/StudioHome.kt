@@ -320,7 +320,7 @@ private fun StudioHomeContent(ui: UiCtx) {
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            BrandMark()
+            HLogo(34.dp)
             Text("STUDIO • Uzun bas ve sürükle", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             StatusIcons(ui)
         }
