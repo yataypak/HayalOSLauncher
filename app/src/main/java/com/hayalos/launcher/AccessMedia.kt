@@ -101,6 +101,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PageHeader("İzin ve erişim merkezi", "İzinler yalnızca ilgili özellik kullanıldığında istenir; seçimler Android tarafından yönetilir.", onBack)
+        if (refresh > 0) Text("İzin durumu güncellendi", color = h.a, fontSize = 10.sp)
         Panel(Modifier.fillMaxWidth(), "Bildirim sistemi") {
             Text("Android bildirim izni: " + if (postNotif) "Verildi" else "Gerekli", color = if (postNotif) h.a else Ink.muted, fontSize = 11.sp)
             Text("Bildirim dinleme erişimi: " + if (listener) "Açık" else "Kapalı", color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
