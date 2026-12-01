@@ -457,6 +457,9 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
 fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
     val c = ui.cfg
     val rows = listOf(
+        SRow("Özel sürükle-bırak ana ekran", "HayalOS Studio temasını uygula; kartları uzun basıp sürükleyerek sırala", "Uygula") {
+            c.setInt("theme", c.theme, Themes.indexOfFirst { it.id == "studio" }.coerceAtLeast(0))
+        },
         SRow("Saat ve tarih", "Veri kaynağı: cihaz saati", onOff(c.wClock.value)) { c.flip("wClock", c.wClock) },
         SRow("Hava durumu", "Open-Meteo • internet gerekir • şehir: " + ui.city.name, onOff(c.wWeather.value)) { c.flip("wWeather", c.wWeather) },
         SRow("Namaz vakitleri", "Çevrimdışı astronomik hesap • şehir: " + ui.city.name, onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
