@@ -672,26 +672,43 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
     val rows = when (tab) {
         0 -> listOf(
-            SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
-            SRow("Şehir", "Hava durumu ve namaz vakitleri", ui.city.name) { c.cycle("city", c.city, Cities.size) },
-            SRow("Saat biçimi", "12 / 24 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
-            SRow("Tarihi göster", "Saat widget'ında tarih satırı", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
-            SRow("Sistem bilgileri", "Ana ekranda sistem bilgi satırı", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) }
+            SRow("Şehir", "Hava durumu ve namaz vakitleri için konum", ui.city.name) { c.cycle("city", c.city, Cities.size) }
         )
         1 -> listOf(
+            SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
             SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
+            SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç", "Wallpaper Center") { ui.go("wallpaper") }
         )
         2 -> listOf(
-            SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
             SRow("Ana ekran önizlemesi", "Seçili tema ve widget düzenine dön", "Ana ekran") { onBack() }
         )
         3 -> listOf(
             SRow("Widget Studio", "Bu temaya widget ekle, kaldır, sırala ve boyutlandır", "Düzenle") { ui.go("widgets") },
-            SRow("Tüm widget'ları etkinleştir", "Aktif temanın desteklediği bütün widget'lar", "Aç") {
+            SRow("Saat biçimi", "Saat widget'ında 12 / 24 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
+            SRow("Tarihi göster", "Saat widget'ında tarih satırı", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
+            SRow("Sistem bilgileri", "Ana ekranda sistem bilgi satırı", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
+            SRow("Saat widget'ı", "Dijital saat ve tarih", onOff(c.wClock.value)) { c.flip("wClock", c.wClock) },
+            SRow("Hava durumu widget'ı", "Seçili şehrin hava durumu", onOff(c.wWeather.value)) { c.flip("wWeather", c.wWeather) },
+            SRow("Namaz vakitleri widget'ı", "Günlük vakit bilgileri", onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
+            SRow("Sistem durumu widget'ı", "RAM, depolama ve bağlantı", onOff(c.wSystem.value)) { c.flip("wSystem", c.wSystem) },
+            SRow("Medya widget'ı", "Aktif oynatma bilgileri", onOff(c.wMedia.value)) { c.flip("wMedia", c.wMedia) },
+            SRow("Son kullanılanlar widget'ı", "Son açılan uygulamalar", onOff(c.wRecent.value)) { c.flip("wRecent", c.wRecent) },
+            SRow("Favoriler widget'ı", "Favori uygulama kısayolları", onOff(c.wFav.value)) { c.flip("wFav", c.wFav) },
+            SRow("Hızlı erişim widget'ı", "Hızlı ayar kısayolları", onOff(c.wQuick.value)) { c.flip("wQuick", c.wQuick) },
+            SRow("Dock widget'ı", "Ana ekran uygulama dock'u", onOff(c.wDock.value)) { c.flip("wDock", c.wDock) },
+            SRow("Analog saat widget'ı", "Analog saat görünümü", onOff(c.wAnalog.value)) { c.flip("wAnalog", c.wAnalog) },
+            SRow("Takvim widget'ı", "Tarih ve takvim görünümü", onOff(c.wCalendar.value)) { c.flip("wCalendar", c.wCalendar) },
+            SRow("Dünya saati widget'ı", "Birden fazla şehir saati", onOff(c.wWorld.value)) { c.flip("wWorld", c.wWorld) },
+            SRow("Notlar widget'ı", "Ana ekranda kişisel not", onOff(c.wNote.value)) { c.flip("wNote", c.wNote) },
+            SRow("Zamanlayıcı widget'ı", "Geri sayım ve sayaç", onOff(c.wTimer.value)) { c.flip("wTimer", c.wTimer) },
+            SRow("Haber widget'ı", "Haber akışı kartları", onOff(c.wNews.value)) { c.flip("wNews", c.wNews) },
+            SRow("Spor widget'ı", "Spor ve skor akışı", onOff(c.wSports.value)) { c.flip("wSports", c.wSports) },
+            SRow("Döviz widget'ı", "Döviz kuru kartları", onOff(c.wExchange.value)) { c.flip("wExchange", c.wExchange) },
+            SRow("Tüm widget'ları etkinleştir", "Desteklenen bütün widget'ları aç", "Aç") {
                 listOf("wClock" to c.wClock, "wWeather" to c.wWeather, "wPrayer" to c.wPrayer, "wSystem" to c.wSystem, "wMedia" to c.wMedia, "wRecent" to c.wRecent, "wFav" to c.wFav, "wQuick" to c.wQuick, "wDock" to c.wDock, "wAnalog" to c.wAnalog, "wCalendar" to c.wCalendar, "wWorld" to c.wWorld, "wNote" to c.wNote, "wTimer" to c.wTimer, "wNews" to c.wNews, "wSports" to c.wSports, "wExchange" to c.wExchange).forEach { (key, state) -> c.setBool(key, state, true) }
             }
         )
@@ -754,7 +771,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         13 -> listOf(
             SRow("Update Center", "Yeni GitHub sürümlerini kontrol et ve onaylayarak kur", "Aç") { ui.go("update") }
         )
-        14, 15 -> listOf(
+        15 -> listOf(
             SRow("Ayarları dışa aktar", "JSON yedeği oluştur", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
         )
