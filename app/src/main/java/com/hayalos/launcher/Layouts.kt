@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,18 +32,55 @@ import java.util.Locale
 
 @Composable
 private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
-    when (theme.id) {
-        "obsidian" -> ObsidianHome(ui)
-        "cyber" -> CyberHome(ui)
-        "quantum" -> QuantumHome(ui)
-        "nebula" -> NebulaHome(ui)
-        "aurora" -> AuroraHome(ui)
-        "sunset" -> SunsetHome(ui)
-        "ocean" -> OceanHome(ui)
-        "crimson" -> CrimsonHome(ui)
-        "sakura" -> SakuraHome(ui)
-        "studio" -> StudioHome(ui)
-        else -> CosmicHome(ui)
+    if (theme.id == "studio") {
+        StudioHome(ui)
+        return
+    }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (theme.id) {
+                "obsidian" -> ObsidianHome(ui)
+                "cyber" -> CyberHome(ui)
+                "quantum" -> QuantumHome(ui)
+                "nebula" -> NebulaHome(ui)
+                "aurora" -> AuroraHome(ui)
+                "sunset" -> SunsetHome(ui)
+                "ocean" -> OceanHome(ui)
+                "crimson" -> CrimsonHome(ui)
+                "sakura" -> SakuraHome(ui)
+                else -> CosmicHome(ui)
+            }
+        }
+        ThemeExtraWidgets(ui, theme)
+    }
+}
+
+@Composable
+private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
+    val context = LocalContext.current
+    LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id) }
+    val extras = when (theme.id) {
+        "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+        "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange")
+        "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+        "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange")
+        "nebula" -> setOf("calendar", "world", "notes", "timer", "analog", "news", "sports", "exchange")
+        "aurora" -> setOf("quick", "analog", "news", "sports", "exchange")
+        "sunset" -> setOf("system", "recent", "favorites", "quick", "world", "timer", "news", "sports", "exchange")
+        "ocean" -> setOf("calendar", "notes", "quick", "news", "sports", "exchange")
+        "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange")
+        "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange")
+        else -> emptySet()
+    }
+    val visible = WidgetLayoutState.order.filter { it in extras && widgetEnabled(ui.cfg, it) }
+    if (visible.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(visible, key = { it }) { key ->
+                val large = (WidgetLayoutState.sizes[key] ?: 1) == 2
+                StudioWidget(key, ui, Modifier.width(if (large) 300.dp else 218.dp).height(if (large) 118.dp else 86.dp))
+            }
+        }
     }
 }
 
