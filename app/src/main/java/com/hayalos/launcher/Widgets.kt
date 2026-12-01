@@ -397,6 +397,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
 // ───────────────────────── Dock ─────────────────────────
 @Composable
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+    if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
     val context = LocalContext.current
@@ -441,6 +442,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
 /** Dikey dock (Midnight Ocean). */
 @Composable
 fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+    if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
     val shape = RoundedCornerShape(30.dp)
