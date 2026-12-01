@@ -127,8 +127,8 @@ object FreeWallpaperCatalog {
 @Composable
 fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    LaunchedEffect(Unit) { WallpaperState.load(ctx) }
     var uri by remember { mutableStateOf(WallpaperState.uri) }
+    LaunchedEffect(Unit) { WallpaperState.load(ctx); uri = WallpaperState.uri }
     var category by remember { mutableIntStateOf(0) }
     var selectedCredit by remember { mutableStateOf("") }
     val categories = FreeWallpaperCatalog.categories
