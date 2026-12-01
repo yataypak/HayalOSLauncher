@@ -257,7 +257,7 @@ fun fetchWeather(city: City): Weather? {
 }
 
 // ───────────────────────── Medya oturumu ─────────────────────────
-class MediaInfo(val title: String, val artist: String, val app: String, val art: ImageBitmap?, val playing: Boolean, val controller: MediaController)
+class MediaInfo(val title: String, val artist: String, val app: String, val art: ImageBitmap?, val playing: Boolean, val packageName: String, val controller: MediaController)
 
 /** (izin var mı, aktif medya) */
 fun readMedia(ctx: Context): Pair<Boolean, MediaInfo?> {
@@ -271,7 +271,7 @@ fun readMedia(ctx: Context): Pair<Boolean, MediaInfo?> {
             val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
             val art = (md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART))?.asImageBitmap()
             val app = try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(c.packageName, 0)).toString() } catch (_: Exception) { c.packageName }
-            true to MediaInfo(title.ifBlank { app }, artist, app, art, c.playbackState?.state == PlaybackState.STATE_PLAYING, c)
+            true to MediaInfo(title.ifBlank { app }, artist, app, art, c.playbackState?.state == PlaybackState.STATE_PLAYING, c.packageName, c)
         }
     } catch (_: SecurityException) { false to null } catch (_: Exception) { true to null }
 }
