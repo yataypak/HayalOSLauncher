@@ -275,25 +275,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 advanced.setRemoteAction(key, next.first)
             })
         }
-        add(SRow("Ses profili", "Cihazın medya ses seviyesini profil için ayarlar", soundNames[advanced.soundProfile] ?: "Standart") {
-            val order = soundNames.keys.toList()
-            val next = order[(order.indexOf(advanced.soundProfile) + 1).mod(order.size)]
-            advanced.setSoundProfile(ctx, next)
-        })
-        add(SRow("Açılış sesi", "Kısa sistem tonu; uygulama açılışında çalar", if (advanced.bootSound) "Açık" else "Kapalı") {
-            advanced.changeBootSound(!advanced.bootSound)
-        })
-        val activeThemeId = Themes[ui.cfg.theme.intValue.coerceIn(0, Themes.size - 1)].id
-        add(SRow("Dock satır sayısı • bu tema", "Tek sıra veya iki sıra", if (advanced.dockRowsFor(activeThemeId) == 1) "Tek sıra" else "İki sıra") {
-            advanced.changeDockRows(activeThemeId, if (advanced.dockRowsFor(activeThemeId) == 1) 2 else 1)
-        })
-        add(SRow("Dock yönü • bu tema", "Yatay dock veya sol tarafta dikey dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
-            scope.launch {
-                val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
-                settingsRepository.setDockOrientation(Themes[ui.cfg.theme.intValue.coerceIn(0, Themes.size - 1)].id, next)
-                ui.live.dockOrientation = next
-            }
-        })
         add(SRow("Secure ADB", if (advanced.adbEnabled(ctx)) "ADB açık" else "ADB kapalı", if (advanced.canManageAdb(ctx)) "Aç / Kapat" else "Yetki gerekli") {
             if (advanced.canManageAdb(ctx)) {
                 val ok = advanced.setAdbEnabled(ctx, !advanced.adbEnabled(ctx))
@@ -312,17 +293,28 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     .onFailure { runCatching { input.createSetupIntent()?.let { setup -> ctx.startActivity(setup.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
             })
         }
-        add(SRow("Ayarları yedekle", "Tema, widget, dock, favori ve uygulama tercihlerini JSON olarak dışa aktarır. PIN bilgisi dahil edilmez.", "Yedekle") {
-            exportBackup.launch("HayalOS-ayar-yedegi.json")
-        })
-        add(SRow("Yedekten geri yükle", "HayalOS JSON yedeğini doğrulayarak ayarları geri yükler.", "Dosya seç") {
-            importBackup.launch(arrayOf("application/json", "text/*"))
-        })
     }
 
+    var section by remember { mutableStateOf(0) }
+    val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
+    val profileNames = HayalProfile.values().map { it.title }.toSet()
+    val remoteNames = remoteKeys.map { it.second }.toSet() + "Kumanda tuş eşleme"
+    val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
+    val visibleRows = rows.filter { row ->
+        when (section) {
+            0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "Çocuk profili izin listesi") || all.any { it.label == row.title }
+            1 -> row.title in remoteNames
+            else -> row.title in securityNames || row.title.contains("HDMI")
+        }
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Gelişmiş özellikler", "Profiller • kumanda • ses • dock • cihaz güvenliği", onBack)
-        SettingsList(rows, Modifier.weight(1f))
+        PageHeader("Gelişmiş özellikler", "Profiller • kumanda • cihaz güvenliği", onBack)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            sectionNames.forEachIndexed { index, name ->
+                GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index) { section = index }
+            }
+        }
+        SettingsList(visibleRows, Modifier.weight(1f))
     }
 
     if (pinDialog) {
