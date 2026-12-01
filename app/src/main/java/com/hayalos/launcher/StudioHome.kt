@@ -81,9 +81,9 @@ fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     "studio" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
     "horizon" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "recent", "favorites", "news", "sports", "exchange", "appcards")
     "atlas" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "favorites", "recent", "calendar", "news", "exchange", "appcards")
-    "zen" -> setOf("clock", "prayer", "quran", "weather", "media", "calendar", "notes")
-    "cinema" -> setOf("clock", "prayer", "quran", "media", "continue", "recent", "favorites", "appcards", "news", "sports")
-    "vatan" -> setOf("clock", "prayer", "quran", "weather", "favorites", "media", "news")
+    "zen" -> setOf("clock", "prayer", "quran", "weather", "media", "continue", "calendar", "notes", "news", "sports", "exchange")
+    "cinema" -> setOf("clock", "prayer", "quran", "media", "continue", "recent", "favorites", "appcards", "news", "sports", "exchange")
+    "vatan" -> setOf("clock", "prayer", "quran", "weather", "favorites", "media", "continue", "news", "sports", "exchange")
     else -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 }
 
