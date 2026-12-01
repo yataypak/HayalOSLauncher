@@ -252,7 +252,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         add(SRow("Dock yönü • bu tema", "Yatay dock veya sol tarafta dikey dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
             scope.launch {
                 val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
-                settingsRepository.setDockOrientation(next)
+                settingsRepository.setDockOrientation(Themes[ui.cfg.theme.intValue.coerceIn(0, Themes.size - 1)].id, next)
                 ui.live.dockOrientation = next
             }
         })
