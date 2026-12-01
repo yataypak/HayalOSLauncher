@@ -311,6 +311,16 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
     var index by remember { mutableIntStateOf(0) }
     var showTranslation by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { surahs = withContext(Dispatchers.IO) { runCatching { QuranRepository.surahs() }.getOrDefault(emptyList()) } }
+    LaunchedEffect(playing, index, selected, verses.size) {
+        if (playing) {
+            val current = verses.getOrNull(index)
+            if (current != null) {
+                QuranAudio.play(current.globalNumber) {
+                    if (autoNext && index + 1 < verses.size) index++ else playing = false
+                }
+            } else playing = false
+        }
+    }
     LaunchedEffect(selected) {
         loading = true; index = 0; QuranAudio.stop(); playing = false
         verses = withContext(Dispatchers.IO) { runCatching { QuranRepository.verses(selected) }.getOrDefault(emptyList()) }
@@ -338,9 +348,6 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
                 if (playing) { QuranAudio.stop(); playing = false; autoNext = false }
                 else verses.getOrNull(index)?.let { v ->
                     playing = true
-                    QuranAudio.play(v.globalNumber) {
-                        if (autoNext && index + 1 < verses.size) index++ else playing = false
-                    }
                 }
             }
             GlassButton(if (autoNext) "Sırayla oku: Açık" else "Sırayla oku: Kapalı", Icons.Rounded.ArrowForward, Modifier.weight(1f)) { autoNext = !autoNext }
@@ -351,7 +358,6 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (i == index) LocalTheme.current.hues.a.copy(alpha = .12f) else Color(0x221D2A3A)).clickable {
                     index = i
                     playing = true
-                    QuranAudio.play(v.globalNumber) { if (autoNext && i + 1 < verses.size) index = i + 1 else playing = false }
                 }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${selected}:${v.numberInSurah}", color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Text(v.arabic, color = Ink.text, fontSize = 20.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
