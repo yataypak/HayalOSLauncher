@@ -106,7 +106,7 @@ object FreeWallpaperCatalog {
         "Taraftar" to "football stadium supporters crowd"
     )
     fun fetch(query: String): List<WallpaperItem> {
-        val q = URLEncoder.encode("filetype:bitmap $query", "UTF-8")
+        val q = URLEncoder.encode(query, "UTF-8")
         val url = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$q&gsrnamespace=6&gsrlimit=14&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=1400&format=json"
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = 12000; connection.readTimeout = 15000
@@ -127,6 +127,7 @@ object FreeWallpaperCatalog {
 @Composable
 fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
+    LaunchedEffect(Unit) { WallpaperState.load(ctx) }
     var uri by remember { mutableStateOf(WallpaperState.uri) }
     var category by remember { mutableIntStateOf(0) }
     var selectedCredit by remember { mutableStateOf("") }
