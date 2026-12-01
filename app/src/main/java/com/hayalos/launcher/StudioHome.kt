@@ -215,7 +215,7 @@ private fun StudioHomeContent(ui: UiCtx) {
     val context = LocalContext.current
     val themeId = LocalTheme.current.id
     LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
-    val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) }
+    val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             BrandMark()
