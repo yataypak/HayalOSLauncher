@@ -346,8 +346,9 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         add(SRow("Kumanda profili", "Hazır tuş düzeni • Mi Box, Hiremco, Samsung, Fire TV, LG, Arçelik", remoteProfiles.firstOrNull { it.first == currentProfile }?.second ?: "Android TV") {
             advanced.setRemoteProfile(nextProfile.first)
         })
+        add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("Tuş eşleştirme", "Her tuşa uygulama veya işlem; kısa ve uzun basma ayrı atanır", "Aşağıda") {})
-        remoteKeys.forEach { (key, label) ->
+        configuredRemoteKeys.forEach { (key, label) ->
             listOf(false, true).forEach { longPress ->
                 val action = advanced.remoteAction(key, longPress)
                 val index = availableRemoteActions.indexOfFirst { it.first == action }
