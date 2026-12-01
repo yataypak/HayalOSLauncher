@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Delete
