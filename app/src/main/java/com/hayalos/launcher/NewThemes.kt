@@ -110,7 +110,7 @@ fun CinemaHome(ui: UiCtx) {
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1.55f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wMedia.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
                 if (c.wRecent.value) AppRowPanel(ui, "Son açılan uygulamalar", ui.recents, noRecent, Modifier.weight(.8f).fillMaxWidth(), 38.dp)
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
