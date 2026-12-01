@@ -56,7 +56,7 @@ City("İstanbul", 41.01, 28.98), City("Ankara", 39.93, 32.86), City("İzmir", 38
     City("Diyarbakır", 37.91, 40.24), City("Eskişehir", 39.78, 30.52), City("Erzurum", 39.90, 41.27),
     City("Mersin", 36.81, 34.64), City("Van", 38.49, 43.38), City("Malatya", 38.35, 38.31),
     City("Denizli", 37.78, 29.09), City("Kocaeli", 40.77, 29.92), City("Muğla", 37.22, 28.36),
-    City("Sakarya", 40.76, 30.40), City("Hatay", 36.40, 36.35), City("Edirne", 41.68, 26.56)
+    City("Sakarya", 40.76, 30.40), City("Hatay", 36.40, 36.35), City("Edirne", 41.68, 26.56),
     City("Adıyaman", 37.76441, 38.27629),
     City("Afyonkarahisar", 38.75778, 30.53861),
     City("Ağrı", 39.71861, 43.05083),
