@@ -44,7 +44,35 @@ data class Stats(
 )
 
 /** Kalıcı kullanıcı ayarları. Her ayar gerçekten arayüzü etkiler. */
-class Cfg(private val p: SharedPreferences) {
+class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsRepository? = null) {
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var persistedValues: Map<String, Any> = emptyMap()
+    private fun persist(key: String, value: Any, scopedKey: String? = null) {
+        when (value) {
+            is Int -> p.edit().putInt(key, value).apply()
+            is Boolean -> p.edit().putBoolean(key, value).apply()
+            is String -> p.edit().putString(key, value).apply()
+        }
+        settings?.let { repository -> io.launch { repository.setConfigValue(key, value, scopedKey) } }
+    }
+
+    fun restoreFromDataStore(values: Map<String, Any>) {
+        persistedValues = values
+        fun int(key: String, state: MutableIntState) { (values[key] as? Int)?.let { state.intValue = it } }
+        fun bool(key: String, state: MutableState<Boolean>) { (values[key] as? Boolean)?.let { state.value = it } }
+        int("palette", palette); int("bg", bg); int("orbitCount", orbitCount); int("curve", curve)
+        int("iconSize", iconSize); int("sort", sort); int("theme", theme); int("city", city)
+        int("glass", glass); int("focusGrow", focusGrow)
+        bool("sceneColors", sceneColors); bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
+        bool("showDate", showDate); bool("showStats", showStats); bool("favFirst", favFirst); bool("bigText", bigText)
+        bool("wClock", wClock); bool("wWeather", wWeather); bool("wPrayer", wPrayer); bool("wSystem", wSystem)
+        bool("wMedia", wMedia); bool("wRecent", wRecent); bool("wFav", wFav); bool("wQuick", wQuick)
+        bool("wDock", wDock); bool("wAnalog", wAnalog); bool("wCalendar", wCalendar); bool("wWorld", wWorld)
+        bool("wNote", wNote); bool("wTimer", wTimer); bool("wNews", wNews); bool("wSports", wSports)
+        bool("wExchange", wExchange); bool("lite", lite)
+        (values["note"] as? String)?.let { note.value = it }
+        restoreThemeWidgets()
+    }
     val palette = mutableIntStateOf(p.getInt("palette", 0))
     val bg = mutableIntStateOf(p.getInt("bg", 0))
     val orbitCount = mutableIntStateOf(p.getInt("orbitCount", 1))
@@ -84,7 +112,7 @@ class Cfg(private val p: SharedPreferences) {
     /** Performans tasarrufu: arka plan sorgularını seyreltir. */
     val lite = mutableStateOf(p.getBoolean("lite", false))
 
-    fun saveNote(t: String) { note.value = t; p.edit().putString("note", t).apply() }
+    fun saveNote(t: String) { note.value = t; persist("note", t) }
     private fun widgetStates() = listOf(
         "wClock" to wClock, "wWeather" to wWeather, "wPrayer" to wPrayer, "wSystem" to wSystem,
         "wMedia" to wMedia, "wRecent" to wRecent, "wFav" to wFav, "wQuick" to wQuick,
@@ -95,18 +123,19 @@ class Cfg(private val p: SharedPreferences) {
     private fun restoreThemeWidgets() {
         widgetStates().forEach { (key, state) ->
             val scoped = themeKey(key)
-            if (p.contains(scoped)) state.value = p.getBoolean(scoped, state.value)
+            val stored = persistedValues[scoped] as? Boolean
+            if (stored != null) state.value = stored else if (p.contains(scoped)) state.value = p.getBoolean(scoped, state.value)
         }
     }
     init { restoreThemeWidgets() }
     fun setInt(key: String, s: MutableIntState, v: Int) {
         s.intValue = v
-        p.edit().putInt(key, v).apply()
+        persist(key, v)
         if (key == "theme") restoreThemeWidgets()
     }
     fun setBool(key: String, s: MutableState<Boolean>, v: Boolean) {
         s.value = v
-        p.edit().putBoolean(key, v).putBoolean(themeKey(key), v).apply()
+        persist(key, v, themeKey(key))
     }
 
     private fun themeIdx(id: String) = Themes.indexOfFirst { it.id == id }.coerceAtLeast(0)
@@ -141,7 +170,7 @@ class Cfg(private val p: SharedPreferences) {
 
     fun cycle(key: String, s: MutableIntState, n: Int) {
         s.intValue = (s.intValue + 1) % n
-        p.edit().putInt(key, s.intValue).apply()
+        persist(key, s.intValue)
         if (key == "theme") restoreThemeWidgets()
     }
 
@@ -151,6 +180,8 @@ class Cfg(private val p: SharedPreferences) {
 
     fun reset() {
         p.edit().clear().apply()
+        settings?.let { repository -> io.launch { repository.resetConfig() } }
+        persistedValues = emptyMap()
         palette.intValue = 0; bg.intValue = 0; orbitCount.intValue = 1; curve.intValue = 1
         iconSize.intValue = 1; sort.intValue = 0
         sceneColors.value = true; anim.value = true; boot.value = true; clock24.value = true
