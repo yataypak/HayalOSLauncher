@@ -204,7 +204,18 @@ fun SettingsList(rows: List<SRow>, modifier: Modifier = Modifier) {
                         Text(r.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(r.desc, color = Ink.muted, fontSize = 10.sp)
                     }
-                    Text(r.value, color = if (f) h.a else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    if (r.value == "Açık" || r.value == "Kapalı") {
+                        val enabled = r.value == "Açık"
+                        Box(
+                            Modifier.width(38.dp).height(20.dp).clip(CircleShape)
+                                .background(if (enabled) h.a.copy(alpha = 0.9f) else Ink.line.copy(alpha = 0.85f)),
+                            contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
+                        ) {
+                            Box(Modifier.padding(3.dp).size(14.dp).clip(CircleShape).background(Color.White))
+                        }
+                    } else {
+                        Text(r.value, color = if (f) h.a else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
                 }
             }
         }
