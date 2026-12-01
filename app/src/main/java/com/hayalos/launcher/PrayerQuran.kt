@@ -71,6 +71,36 @@ import java.net.URL
 import java.util.Calendar
 import java.util.Locale
 
+data class PrayerDay(val day: Calendar, val times: List<PrayerTime>)
+
+fun fetchDiyanetPrayerMonth(city: City, month: Int, year: Int): List<PrayerDay> {
+    val url = "https://api.aladhan.com/v1/calendar/$year/$month?latitude=${city.lat}&longitude=${city.lon}&method=13&school=1"
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.connectTimeout = 12000; connection.readTimeout = 16000
+    return try {
+        val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        val data = root.getJSONArray("data")
+        val dateParser = java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US)
+        (0 until data.length()).mapNotNull { i ->
+            val item = data.getJSONObject(i)
+            val dateText = item.getJSONObject("date").getJSONObject("gregorian").getString("date")
+            val date = dateParser.parse(dateText) ?: return@mapNotNull null
+            val day = Calendar.getInstance().apply { time = date; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+            val timings = item.getJSONObject("timings")
+            val names = listOf("Fajr" to "İmsak", "Sunrise" to "Güneş", "Dhuhr" to "Öğle", "Asr" to "İkindi", "Maghrib" to "Akşam", "Isha" to "Yatsı")
+            val values = names.mapNotNull { (apiName, localName) ->
+                val clock = timings.optString(apiName).substringBefore(" ").trim()
+                val parts = clock.split(":")
+                if (parts.size < 2) null else {
+                    val time = (day.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, parts[0].toIntOrNull() ?: 0); set(Calendar.MINUTE, parts[1].toIntOrNull() ?: 0) }
+                    PrayerTime(localName, time.timeInMillis)
+                }
+            }
+            PrayerDay(day, values)
+        }
+    } finally { connection.disconnect() }
+}
+
 object PrayerPrefs {
     private var observedCity by mutableIntStateOf(-1)
     private const val PREFS = "hayalos_prayer"
@@ -213,8 +243,14 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
     val city = Cities[cityIndex]
     var mode by remember { mutableIntStateOf(PrayerPrefs.mode(context)) }
     val now = rememberNow(30000L)
-    val next = Prayer.next(city, now)
     val cal = Calendar.getInstance().apply { timeInMillis = now }
+    val month = cal.get(Calendar.MONTH) + 1
+    val year = cal.get(Calendar.YEAR)
+    val remoteMonth by produceState<List<PrayerDay>>(emptyList(), cityIndex, month, year) {
+        value = withContext(Dispatchers.IO) { runCatching { fetchDiyanetPrayerMonth(city, month, year) }.getOrDefault(emptyList()) }
+    }
+    val remoteToday = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == cal.get(Calendar.DAY_OF_MONTH) }
+    val next = remoteToday?.times?.firstOrNull { it.name != "Güneş" && it.millis > now } ?: Prayer.next(city, now)
     val dates = when (mode) {
         1 -> (0..6).map { offset -> (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) } }
         2 -> (1..cal.getActualMaximum(Calendar.DAY_OF_MONTH)).map { day -> (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) } }
@@ -236,7 +272,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
         }
         LazyColumn(Modifier.fillMaxWidth().height(if (mode == 2) 145.dp else 112.dp)) {
             itemsIndexed(dates) { _, date ->
-                val times = Prayer.times(city, date)
+                val times = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == date.get(Calendar.DAY_OF_MONTH) }?.times ?: Prayer.times(city, date)
                 if (mode != 0) Text(java.text.SimpleDateFormat("EEE • d MMM", Locale("tr")).format(date.time), color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     times.filter { it.name != "Güneş" }.forEach { p ->
