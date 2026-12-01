@@ -567,7 +567,7 @@ fun KeyTestPage(onBack: () -> Unit) {
 fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val c = ui.cfg; val store = ui.store
-    val tabs = listOf("Menü", "Akıllı sahneler", "Genel", "Görünüm", "Ana ekran", "Widget’lar", "Uygulamalar", "Dock", "Orbit", "Yedekleme", "Kumanda", "İzinler", "Güncelleme", "Cihaz")
+    val tabs = listOf("Menü", "Akıllı sahneler", "Genel", "Görünüm", "Ana ekran", "Uygulamalar", "Dock", "Orbit", "Yedekleme", "Kumanda", "Sistem")
     var tab by remember { mutableStateOf(0) }
     val glassN = listOf("Düşük", "Orta", "Yüksek"); val growN = listOf("Düşük", "Orta", "Yüksek")
     val countN = listOf("5 uygulama", "7 uygulama", "9 uygulama"); val curveN = listOf("Düz", "Orta", "Derin"); val sizeN = listOf("Küçük", "Orta", "Büyük")
