@@ -63,6 +63,11 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
                             "ocean" -> OceanHome(ui)
                             "crimson" -> CrimsonHome(ui)
                             "sakura" -> SakuraHome(ui)
+                            "horizon" -> HorizonHome(ui)
+                            "atlas" -> AtlasHome(ui)
+                            "zen" -> ZenHome(ui)
+                            "cinema" -> CinemaHome(ui)
+                            "vatan" -> VatanHome(ui)
                             else -> CosmicHome(ui)
                         }
                     }
