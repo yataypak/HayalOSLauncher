@@ -72,6 +72,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
@@ -98,6 +99,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hayalos.launcher.service.HayalNotificationListener
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -633,114 +635,143 @@ fun KeyTestPage(onBack: () -> Unit) {
 @Composable
 fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val c = ui.cfg; val store = ui.store
-    val tabs = listOf("Menü", "Akıllı sahneler", "Genel", "Görünüm", "Ana ekran", "Uygulamalar", "Dock", "Orbit", "Yedekleme", "Kumanda", "Sistem")
+    val c = ui.cfg
+    val store = ui.store
+    val advanced = remember { AdvancedPrefs(ctx) }
+    val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val scope = rememberCoroutineScope()
+    val tabs = listOf("Genel", "Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Orbit", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Marka kimliği", "Yedekleme", "Sistem")
     var tab by remember { mutableStateOf(0) }
-    val glassN = listOf("Düşük", "Orta", "Yüksek"); val growN = listOf("Düşük", "Orta", "Yüksek")
-    val countN = listOf("5 uygulama", "7 uygulama", "9 uygulama"); val curveN = listOf("Düz", "Orta", "Derin"); val sizeN = listOf("Küçük", "Orta", "Büyük")
-    val sortN = listOf("Alfabetik", "En çok kullanılan", "Son kullanılan")
-
-    val rows: List<SRow> = when (tab) {
+    var brandName by remember(c.brandName.value) { mutableStateOf(c.brandName.value) }
+    var brandMark by remember(c.brandMark.value) { mutableStateOf(c.brandMark.value) }
+    var brandTagline by remember(c.brandTagline.value) { mutableStateOf(c.brandTagline.value) }
+    val glassNames = listOf("Düşük", "Orta", "Yüksek")
+    val sizeNames = listOf("Küçük", "Orta", "Büyük")
+    val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
+    val rows = when (tab) {
         0 -> listOf(
-            SRow("ANA EKRAN VE GÖRÜNÜM", "Tema, görünüm, widget ve dock seçenekleri", "") {},
-            SRow("Genel ayarlar", "Tema, şehir, saat, tarih ve açılış animasyonu", "Aç") { tab = 2 },
-            SRow("Görünüm ayarları", "Cam şeffaflığı, odak, yazı ve animasyonlar", "Aç") { tab = 3 },
-            SRow("Ana ekran düzeni", "Ana ekran ve Orbit görünümü", "Aç") { tab = 4 },
-            SRow("Widget Studio", "Aktif temanın widget'larını ekle, kaldır ve aç/kapat", "Aç") { ui.go("widgets") },
-            SRow("Dock ayarları", "Dock uygulamaları ve yerleşim tercihleri", "Aç") { tab = 6 },
-            SRow("UYGULAMA YÖNETİMİ", "Uygulama listesi, arama ve kişisel sıralama", "") {},
-            SRow("Uygulama merkezi", "Tüm uygulamalar, kategoriler ve favoriler", "Aç") { ui.goApps("Tümü") },
-            SRow("Favoriler", store.favorites.size.toString() + " favori uygulama", "Aç") { ui.goApps("Favoriler") },
-            SRow("Son kullanılanlar", "HayalOS'tan açtıkların", "Aç") { ui.goApps("Son kullanılan") },
-            SRow("Uygulama ara", "Yüklü uygulamalar içinde ara", "Aç") { ui.go("search") },
-            SRow("SİSTEM VE GÜVENLİK", "İzinler, bildirimler, profiller ve cihaz yönetimi", "") {},
-            SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimi", "Aç") { ui.go("permissions") },
-            SRow("Bildirim merkezi", ui.live.notifCount.toString() + " bildirim", "Aç") { ui.go("notif") },
-            SRow("Gelişmiş özellikler", "Profiller, PIN, kumanda eşleme, ses, Secure ADB ve HDMI", "Aç") { ui.go("advanced") },
-            SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
-            SRow("DİĞER ARAÇLAR", "Yedekleme, medya, duvar kâğıdı ve güncelleme", "") {},
-            SRow("Şu An Ne Çalıyor?", "Aktif medya oturumu ve oynatma kontrolleri", "Aç") { ui.go("nowplaying") },
-            SRow("Wallpaper Center", "Duvar kâğıdını seç ve ana ekranda kullan", "Aç") { ui.go("wallpaper") },
-            SRow("Update Center", "GitHub güncellemelerini kontrol et ve isteğe bağlı kur", "Aç") { ui.go("update") },
-            SRow("Icon Studio", "Her uygulamaya özel simge görseli ata", "Aç") { ui.go("icons") },
-            SRow("Ayar yedekleme", "Ayarları dışa aktar ve geri yükle", "Aç") { tab = 8 }
+            SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
+            SRow("Şehir", "Hava durumu ve namaz vakitleri", ui.city.name) { c.cycle("city", c.city, Cities.size) },
+            SRow("Saat biçimi", "12 / 24 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
+            SRow("Tarihi göster", "Saat widget'ında tarih satırı", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
+            SRow("Sistem bilgileri", "Ana ekranda sistem bilgi satırı", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) }
         )
         1 -> listOf(
-            SRow("Sinema modu", "Kızıl tema, sade widget'lar", "Uygula") { c.applyPreset("cinema") },
-            SRow("Oyun modu", "Cyber tema, büyük odak", "Uygula") { c.applyPreset("game") },
-            SRow("Gece modu", "Obsidian, animasyonsuz", "Uygula") { c.applyPreset("night") },
-            SRow("Minimal mod", "Obsidian, yalnızca saat ve dock", "Uygula") { c.applyPreset("minimal") },
-            SRow("Tasarruf modu", "Animasyon ve cam efekti kapalı, hızlı başlatma", "Uygula") { c.applyPreset("saver") },
-            SRow("Varsayılan görünüm", "Cosmic Infinity ve tüm widget'lar açık", "Uygula") { c.applyPreset("default") }
+            SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
+            SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
+            SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
+            SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
+            SRow("Duvar kâğıdı", "Ana ekran arka planını seç", "Wallpaper Center") { ui.go("wallpaper") }
         )
         2 -> listOf(
-            SRow("Tema", Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)].tagline, Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)].title) { c.cycle("theme", c.theme, Themes.size) },
-            SRow("Şehir", "Hava durumu ve namaz vakitleri için", ui.city.name) { c.cycle("city", c.city, Cities.size) },
-            SRow("24 saat biçimi", "Kapalıyken 12 saat", onOff(c.clock24.value)) { c.flip("clock24", c.clock24) },
-            SRow("Tarihi göster", "Saatin altında gün ve tarih", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
-            SRow("Açılış animasyonu", "Parçacık, logo ve portal animasyonu", onOff(c.boot.value)) { c.flip("boot", c.boot) }
+            SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
+            SRow("Ana ekran önizlemesi", "Seçili tema ve widget düzenine dön", "Ana ekran") { onBack() }
         )
         3 -> listOf(
-            SRow("Cam şeffaflığı", "Panel yüzey yoğunluğu", glassN[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
-            SRow("Odak büyümesi", "Seçili öğenin büyüme miktarı", growN[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
-            SRow("Büyük yazı", "Tüm yazıları %20 büyütür", onOff(c.bigText.value)) { c.flip("bigText", c.bigText) },
-            SRow("Animasyonlar", "Arka plan ve geçiş hareketleri (kapatınca düşük donanımda akıcı)", onOff(c.anim.value)) { c.flip("anim", c.anim) }
-        )
-        4 -> listOf(
-            SRow("Widget Studio", "Widget'ları aç/kapat, şehir seç", "Aç") { ui.go("widgets") },
-            SRow("Orbit görünümü", "Dairesel uygulama gezintisi", "Aç") { ui.go("orbit") }
-        )
-        5 -> {
-            val hiddenApps = all.filter { it.pkg in store.hidden }
-            listOf(
-                SRow("Sıralama", "Uygulama listelerinin sırası", sortN[c.sort.intValue.coerceIn(0, 2)]) { c.cycle("sort", c.sort, 3) },
-                SRow("Favoriler önde", "Favoriler listelerin başında", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
-                SRow("Kullanım geçmişini sıfırla", "Yalnızca HayalOS'un kendi kayıtları", "Sıfırla") { store.clearUsage() },
-                SRow("Favorileri temizle", store.favorites.size.toString() + " favori", "Temizle") { store.clearFavorites() },
-                SRow("Özel adları sıfırla", store.names.size.toString() + " özel ad", "Sıfırla") { store.names.keys.toList().forEach { store.rename(it, "") } }
-            ) + hiddenApps.map { a -> SRow(a.label, "Gizli uygulama", "Göster") { store.toggleHidden(a.pkg) } }
-        }
-        6 -> listOf(
-            SRow("Dock'u otomatik düzenle", "Dock listesini temizler; favoriler ve sık kullanılanlar gösterilir", "Sıfırla") { store.clearDock() },
-            SRow("Dock'taki uygulama", store.dock.size.toString() + " uygulama • uygulamaya uzun basarak ekle/çıkar/taşı", if (store.dock.isEmpty()) "Otomatik" else "Özel") {}
-        )
-        7 -> listOf(
-            SRow("Yörüngede görünen", "Aynı anda görünen uygulama", countN[c.orbitCount.intValue.coerceIn(0, 2)]) { c.cycle("orbitCount", c.orbitCount, 3) },
-            SRow("Yay eğimi", "Yörüngenin kavis derinliği", curveN[c.curve.intValue.coerceIn(0, 2)]) { c.cycle("curve", c.curve, 3) },
-            SRow("Simge boyutu", "Yörüngedeki kart boyutu", sizeN[c.iconSize.intValue.coerceIn(0, 2)]) { c.cycle("iconSize", c.iconSize, 3) }
-        )
-        8 -> listOf(
-            SRow("Ayarları dışa aktar", "JSON dosyası olarak uygulama klasörüne yazar", "Dışa aktar") {
-                val p = exportBackup(ctx)
-                Toast.makeText(ctx, if (p != null) "Yedek yazıldı: $p" else "Yedek alınamadı", Toast.LENGTH_LONG).show()
-            },
-            SRow("Yedekten geri yükle", "Aynı klasördeki hayalos-backup.json dosyasını okur ve doğrular", "İçe aktar") {
-                if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi, yeniden başlatılıyor", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() }
-                else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk", Toast.LENGTH_LONG).show()
+            SRow("Widget Studio", "Bu temaya widget ekle, kaldır, sırala ve boyutlandır", "Düzenle") { ui.go("widgets") },
+            SRow("Tüm widget'ları etkinleştir", "Aktif temanın desteklediği bütün widget'lar", "Aç") {
+                listOf("wClock" to c.wClock, "wWeather" to c.wWeather, "wPrayer" to c.wPrayer, "wSystem" to c.wSystem, "wMedia" to c.wMedia, "wRecent" to c.wRecent, "wFav" to c.wFav, "wQuick" to c.wQuick, "wDock" to c.wDock, "wAnalog" to c.wAnalog, "wCalendar" to c.wCalendar, "wWorld" to c.wWorld, "wNote" to c.wNote, "wTimer" to c.wTimer, "wNews" to c.wNews, "wSports" to c.wSports, "wExchange" to c.wExchange).forEach { (key, state) -> c.setBool(key, state, true) }
             }
         )
-        9 -> listOf(
-            SRow("Tuş test ekranı", "Kumanda tuş kodu ve scancode değerlerini gösterir", "Aç") { ui.go("keytest") },
-            SRow("Menü tuşu", "Her yerden kontrol merkezini açar; uygulamada seçenekleri açar", "Sabit") {}
+        4 -> {
+            val hidden = all.filter { it.pkg in store.hidden }
+            listOf(
+                SRow("Uygulama merkezi", "Yüklü uygulamalar ve kategoriler", "Aç") { ui.goApps("Tümü") },
+                SRow("Uygulama sıralaması", "Alfabetik / en çok / son kullanılan", listOf("Alfabetik", "En çok kullanılan", "Son kullanılan")[c.sort.intValue.coerceIn(0, 2)]) { c.cycle("sort", c.sort, 3) },
+                SRow("Favorileri öne al", "Uygulama listelerinde favori önceliği", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
+                SRow("Favorileri yönet", "${store.favorites.size} uygulama", "Aç") { ui.goApps("Favoriler") },
+                SRow("Son kullanılanları yönet", "Uygulama kullanım geçmişi", "Aç") { ui.goApps("Son kullanılan") },
+                SRow("Kullanım geçmişini temizle", "HayalOS sayaçlarını sıfırlar", "Temizle") { store.clearUsage() },
+                SRow("Favorileri temizle", "Favori listesini sıfırlar", "Temizle") { store.clearFavorites() },
+                SRow("Özel adları sıfırla", "${store.names.size} özel ad", "Sıfırla") { store.names.keys.toList().forEach { store.rename(it, "") } }
+            ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
+        }
+        5 -> listOf(
+            SRow("Dock yönü", "Yatay alt dock / dikey sol dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
+                val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
+                scope.launch { settingsRepository.setDockOrientation(activeTheme.id, next); ui.live.dockOrientation = next }
+            },
+            SRow("Dock satır sayısı", "Yalnızca seçili tema için", if (advanced.dockRowsFor(activeTheme.id) == 1) "Tek sıra" else "İki sıra") { advanced.changeDockRows(activeTheme.id, if (advanced.dockRowsFor(activeTheme.id) == 1) 2 else 1) },
+            SRow("Dock uygulamalarını yönet", "${store.dock.size} özel uygulama • ana ekranda uzun basarak sırala", "Uygulamalar") { ui.goApps("Tümü") },
+            SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
         )
+        6 -> listOf(
+            SRow("Orbit görünümü", "Dairesel uygulama gezintisi", "Aç") { ui.go("orbit") },
+            SRow("Görünen uygulama sayısı", "Yörüngede aynı anda gösterilen", listOf("5 uygulama", "7 uygulama", "9 uygulama")[c.orbitCount.intValue.coerceIn(0, 2)]) { c.cycle("orbitCount", c.orbitCount, 3) },
+            SRow("Yay eğimi", "Yörünge kavis derinliği", listOf("Düz", "Orta", "Derin")[c.curve.intValue.coerceIn(0, 2)]) { c.cycle("curve", c.curve, 3) },
+            SRow("Simge boyutu", "Orbit kart ve simge ölçeği", sizeNames[c.iconSize.intValue.coerceIn(0, 2)]) { c.cycle("iconSize", c.iconSize, 3) }
+        )
+        7 -> listOf(
+            SRow("Sinema sahnesi", "Kızıl tema ve sade widget düzeni", "Uygula") { c.applyPreset("cinema") },
+            SRow("Oyun sahnesi", "Cyber tema ve güçlü odak", "Uygula") { c.applyPreset("game") },
+            SRow("Gece sahnesi", "Obsidian tema ve azaltılmış animasyon", "Uygula") { c.applyPreset("night") },
+            SRow("Minimal sahne", "Sade ana ekran", "Uygula") { c.applyPreset("minimal") },
+            SRow("Tasarruf sahnesi", "Animasyon ve efektleri azalt", "Uygula") { c.applyPreset("saver") },
+            SRow("Varsayılan sahne", "Standart düzene dön", "Uygula") { c.applyPreset("default") }
+        )
+        8 -> listOf(
+            SRow("Profiller ve ebeveyn PIN'i", "Ana kullanıcı, çocuk, misafir ve izinli uygulamalar", "Yönet") { ui.go("advanced") },
+            SRow("Cihaz güvenliği", "Secure ADB ve üretici izinleri", "Yönet") { ui.go("advanced") },
+            SRow("Varsayılan HOME uygulaması", "HayalOS'u Android ana ekranı olarak seç", "Seç") { if (Build.VERSION.SDK_INT >= 29) { val role = ctx.getSystemService(android.app.role.RoleManager::class.java); if (role?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) ctx.startActivity(role.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) else ui.system(Settings.ACTION_HOME_SETTINGS) } else ui.system(Settings.ACTION_HOME_SETTINGS) }
+        )
+        9 -> listOf(
+            SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara eylem ata", "Yönet") { ui.go("advanced") },
+            SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüle", "Test et") { ui.go("keytest") }
+        )
+        10 -> listOf(
+            SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
+            SRow("Açılış sesi", "Kısa açılış ses efekti", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
+            SRow("Medya merkezi", "Aktif MediaSession ve oynatma kontrolleri", "Aç") { ui.go("nowplaying") }
+        )
+        11 -> listOf(
+            SRow("Bildirim merkezi", "${ui.live.notifCount} bildirim", "Aç") { ui.go("notif") },
+            SRow("Bildirim erişimi", "Bildirimleri ve medya oturumlarını okuyabilmek için", "Android ayarları") { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") }
+        )
+        12 -> listOf(
+            SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimleri", "Yönet") { ui.go("permissions") }
+        )
+        13 -> listOf(
+            SRow("Update Center", "Yeni GitHub sürümlerini kontrol et ve onaylayarak kur", "Aç") { ui.go("update") },
+            SRow("Icon Studio", "Uygulama simgelerini özelleştir", "Aç") { ui.go("icons") }
+        )
+        14, 15 -> emptyList()
         else -> listOf(
-            SRow("Varsayılan ana ekran", "HayalOS'u cihazın HOME uygulaması olarak seç", "Seç") { if (Build.VERSION.SDK_INT >= 29) { val role = ctx.getSystemService(android.app.role.RoleManager::class.java); if (role?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) ctx.startActivity(role.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) else ui.system(Settings.ACTION_HOME_SETTINGS) } else ui.system(Settings.ACTION_HOME_SETTINGS) },
-            SRow("Bildirim erişimi", "Bildirim merkezi ve medya için izin", "Aç") { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") },
-            SRow("Tüm Android ayarları", "Sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
-            SRow("Performance Lab", "RAM, açılış süresi, performans profili ve rapor", "Aç") { ui.go("perf") },
-            SRow("HayalOS ayarlarını sıfırla", "Tüm HayalOS tercihlerini varsayılana döndürür", "Sıfırla") { c.reset(); store.resetAll() },
-            SRow("Sürüm", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
+            SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
+            SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
+            SRow("HayalOS ayarlarını sıfırla", "Launcher tercihlerini varsayılana döndür", "Sıfırla") { c.reset(); store.resetAll() },
+            SRow("Sürüm ve cihaz", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
         )
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Ayarlar", "Her ayar kalıcıdır ve arayüze gerçekten uygulanır", onBack)
+        PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
         Row(Modifier.fillMaxSize()) {
-            Column(Modifier.width(170.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                tabs.forEachIndexed { i, t -> GlassButton(t, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == i) { tab = i } }
+            Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                tabs.forEachIndexed { index, title -> GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == index) { tab = index } }
             }
             Spacer(Modifier.width(16.dp))
-            SettingsList(rows, Modifier.weight(1f))
+            if (tab == 14) {
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Panel(Modifier.fillMaxWidth(), "Kişisel marka kimliği") {
+                        Text("Marka adı ve logo işareti tema başlıklarında ve açılış ekranında kullanılır.", color = Ink.muted, fontSize = 10.sp)
+                        Text("Marka adı", color = Ink.text, fontSize = 11.sp)
+                        OutlinedTextField(brandName, { brandName = it.take(24) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Örn. HAYALOS") })
+                        Text("Logo işareti (1–3 karakter)", color = Ink.text, fontSize = 11.sp)
+                        OutlinedTextField(brandMark, { brandMark = it.take(3) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("H / XO / OS") })
+                        Text("Alt slogan", color = Ink.text, fontSize = 11.sp)
+                        OutlinedTextField(brandTagline, { brandTagline = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("İsteğe bağlı slogan") })
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlassButton("Kaydet", Icons.Rounded.Check) { c.saveBrandName(brandName.trim().ifBlank { "HAYALOS" }); c.saveBrandMark(brandMark.trim().ifBlank { "H" }); c.saveBrandTagline(brandTagline.trim()) }
+                            GlassButton("Varsayılana dön", Icons.Rounded.Refresh) { brandName = "HAYALOS"; brandMark = "H"; brandTagline = "BEYOND THE SCREEN"; c.saveBrandName(brandName); c.saveBrandMark(brandMark); c.saveBrandTagline(brandTagline) }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HLogo(64.dp)
+                            Column { Text(brandName.ifBlank { "HAYALOS" }, color = Ink.text, fontWeight = FontWeight.Bold); Text(brandTagline, color = Ink.muted, fontSize = 9.sp) }
+                        }
+                    }
+                }
+            } else SettingsList(rows, Modifier.weight(1f))
         }
     }
 }
+
