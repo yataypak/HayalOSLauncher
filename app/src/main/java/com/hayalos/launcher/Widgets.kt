@@ -381,7 +381,8 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val t = LocalTheme.current
     val g = LocalGlass.current
-    val advanced = remember { AdvancedPrefs(LocalContext.current) }
+    val context = LocalContext.current
+    val advanced = remember(context) { AdvancedPrefs(context) }
     val shape = when (t.dockStyle) {
         0, 2 -> RoundedCornerShape(40.dp)
         3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
