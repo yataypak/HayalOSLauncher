@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -22,6 +25,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
@@ -30,6 +35,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -145,6 +153,53 @@ object WidgetLayoutState {
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
         prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("accent.$themeId.$it", -1) }; e.apply() }
         save(context, themeId)
+    }
+}
+
+@Composable
+fun WidgetEditDialog(
+    key: String,
+    ui: UiCtx,
+    context: Context,
+    themeId: String,
+    onDismiss: () -> Unit
+) {
+    val title = widgetTitle(key)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.width(340.dp).clip(RoundedCornerShape(20.dp))
+                .background(Color(0xF2101828)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(title, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Widget'i dokunmatik ekranda veya kumandayla düzenle.", color = Ink.muted, fontSize = 10.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Boyut", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleSize(context, themeId, key) }
+                GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
+                GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
+            }
+            when (key) {
+                "notes" -> GlassButton("Not içeriğini düzenle", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { onDismiss(); ui.editNote() }
+                "appcards" -> GlassButton("Uygulama kartlarını yönet", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { onDismiss(); ui.goApps("Tümü") }
+                "quick" -> GlassButton("Hızlı ayarları aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { onDismiss(); ui.quick() }
+                "weather", "prayer" -> GlassButton("Şehir: ${ui.city.name}", Icons.Rounded.Public, Modifier.fillMaxWidth()) {
+                    ui.cfg.cycle("city", ui.cfg.city, Cities.size)
+                }
+                "news", "sports", "exchange" -> GlassButton("Yenileme aralığı: ${ui.cfg.feedRefreshMinutes.intValue} dk", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                    ui.cfg.setInt("feedRefreshMinutes", ui.cfg.feedRefreshMinutes, if (ui.cfg.feedRefreshMinutes.intValue >= 60) 5 else ui.cfg.feedRefreshMinutes.intValue + 5)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Kaldır", Icons.Rounded.Delete, Modifier.weight(1f)) {
+                    WidgetLayoutState.toggleVisibility(context, themeId, key)
+                    onDismiss()
+                }
+                GlassButton("Tamam", Icons.Rounded.Stop, Modifier.weight(1f), onClick = onDismiss)
+            }
+        }
     }
 }
 
