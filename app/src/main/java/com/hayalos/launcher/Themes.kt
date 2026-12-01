@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -149,22 +151,11 @@ fun Panel(
 // ───────────────────────── Logo ─────────────────────────
 @Composable
 fun HLogo(size: Dp, modifier: Modifier = Modifier) {
-    val h = LocalTheme.current.hues
-    val mark = LocalBrandMark.current.ifBlank { "H" }.take(3)
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val s = this.size.minDimension
-            val br = Brush.linearGradient(listOf(h.a, h.b, h.c), Offset(0f, 0f), Offset(s, s))
-            drawRoundRect(Color(0xFF080D18), Offset(s * 0.04f, s * 0.04f), Size(s * 0.92f, s * 0.92f), androidx.compose.ui.geometry.CornerRadius(s * 0.25f))
-            rotate(-16f, Offset(s / 2, s / 2)) {
-                drawOval(h.b.copy(alpha = 0.72f), Offset(s * 0.02f, s * 0.22f), Size(s * 0.96f, s * 0.56f), style = Stroke(s * 0.035f))
-                drawOval(h.a.copy(alpha = 0.42f), Offset(s * 0.08f, s * 0.28f), Size(s * 0.84f, s * 0.44f), style = Stroke(s * 0.018f))
-            }
-            drawCircle(h.b, s * 0.045f, Offset(s * 0.78f, s * 0.20f))
-            drawCircle(Color.White.copy(alpha = 0.9f), s * 0.018f, Offset(s * 0.5f, s * 0.12f))
-        }
-        Text(mark, color = Color.White, fontSize = (size.value * if (mark.length > 1) 0.34f else 0.52f).sp, fontWeight = FontWeight.Black, maxLines = 1)
-    }
+    Image(
+        painter = painterResource(id = R.drawable.ic_hayalos),
+        contentDescription = "HayalOS",
+        modifier = modifier.size(size)
+    )
 }
 
 // ───────────────────────── Gezegen çizimi ─────────────────────────
