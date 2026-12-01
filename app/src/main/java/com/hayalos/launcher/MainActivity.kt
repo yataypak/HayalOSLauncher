@@ -162,9 +162,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             live.mediaPermission = r.first
             live.media = r.second
             r.second?.let { media ->
-                val last = LastMediaInfo(media.title, media.artist, media.app, ctx.getSharedPreferences("hayalos_continue", 0).getString("package", "").orEmpty())
+                val last = LastMediaInfo(media.title, media.artist, media.app, media.packageName)
                 live.lastMedia = last
-                saved.edit().putString("title", last.title).putString("artist", last.artist).putString("app", last.app).apply()
+                saved.edit().putString("title", last.title).putString("artist", last.artist).putString("app", last.app).putString("package", last.packageName).apply()
             }
             delay(if (cfg.lite.value) 5000L else 2000L)
         }
