@@ -347,9 +347,9 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     val widgetModifier = modifier.clip(cardShape)
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
     when (key) {
-        "clock" -> Panel(widgetModifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp) }
-        "weather" -> WeatherPanel(ui, widgetModifier)
-        "prayer" -> PrayerPanel(ui, widgetModifier)
+        "clock" -> Panel(widgetModifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }
+        "weather" -> WeatherPanel(ui, widgetModifier, editable = false)
+        "prayer" -> PrayerPanel(ui, widgetModifier, editable = false)
         "media" -> MediaPanel(ui, widgetModifier)
         "system" -> SystemPanel(ui, widgetModifier)
         "favorites" -> AppRowPanel(ui, "Favoriler", ui.favorites, "Henüz favori yok.", widgetModifier, 36.dp)
