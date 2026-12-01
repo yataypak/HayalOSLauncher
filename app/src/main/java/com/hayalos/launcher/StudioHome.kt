@@ -183,7 +183,7 @@ object WidgetLayoutState {
         defaults.forEach { sizes[it] = 1; widths[it] = 218; heights[it] = if (themeId == "studio") 145 else 86; visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("width.$themeId.$it", 218); e.putInt("height.$themeId.$it", 145); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("width.$themeId.$it", 218); e.putInt("height.$themeId.$it", if (themeId == "studio") 145 else 86); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
         save(context, themeId)
     }
 }
@@ -218,7 +218,6 @@ fun WidgetEditDialog(
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) + 12) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassButton("Boyut", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleSize(context, themeId, key) }
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
                 GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
             }
@@ -395,7 +394,6 @@ private fun StudioHomeContent(ui: UiCtx) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(visible, key = { it }, span = { key -> GridItemSpan(if (WidgetLayoutState.width(key) > 210) maxLineSpan else 1) }) { key ->
-                val size = WidgetLayoutState.sizes[key] ?: 1
                 val customWidth = WidgetLayoutState.width(key)
                 val customHeight = WidgetLayoutState.height(key)
                 var dragDistance = 0f
@@ -425,7 +423,8 @@ private fun StudioHomeContent(ui: UiCtx) {
                         Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 1)
                         StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.move(context, themeId, key, -1) }
                         StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.move(context, themeId, key, 1) }
-                        StudioAction(Icons.Rounded.AspectRatio) { WidgetLayoutState.cycleSize(context, themeId, key) }
+                        StudioAction(Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16, height = WidgetLayoutState.height(key) - 8) }
+                        StudioAction(Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16, height = WidgetLayoutState.height(key) + 8) }
                     }
                 }
             }
