@@ -60,3 +60,16 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish build for optional in-app update
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v4.3.0-ci.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "HayalOS 4.3.0 CI build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automatic test build from commit ${GITHUB_SHA}. Install only if you want to test this build."
