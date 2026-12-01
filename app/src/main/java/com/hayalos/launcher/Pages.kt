@@ -708,6 +708,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Haber widget'ı", "Haber akışı kartları", onOff(c.wNews.value)) { c.flip("wNews", c.wNews) },
             SRow("Spor widget'ı", "Spor ve skor akışı", onOff(c.wSports.value)) { c.flip("wSports", c.wSports) },
             SRow("Döviz widget'ı", "Döviz kuru kartları", onOff(c.wExchange.value)) { c.flip("wExchange", c.wExchange) },
+            SRow("Haber / spor / döviz yenileme", "Ücretsiz veri kaynakları için kontrol aralığı", "${c.feedRefreshMinutes.intValue} dakika") { c.setInt("feedRefreshMinutes", c.feedRefreshMinutes, if (c.feedRefreshMinutes.intValue >= 60) 5 else c.feedRefreshMinutes.intValue + 5) },
             SRow("Tüm widget'ları etkinleştir", "Desteklenen bütün widget'ları aç", "Aç") {
                 listOf("wClock" to c.wClock, "wWeather" to c.wWeather, "wPrayer" to c.wPrayer, "wSystem" to c.wSystem, "wMedia" to c.wMedia, "wRecent" to c.wRecent, "wFav" to c.wFav, "wQuick" to c.wQuick, "wDock" to c.wDock, "wAnalog" to c.wAnalog, "wCalendar" to c.wCalendar, "wWorld" to c.wWorld, "wNote" to c.wNote, "wTimer" to c.wTimer, "wNews" to c.wNews, "wSports" to c.wSports, "wExchange" to c.wExchange).forEach { (key, state) -> c.setBool(key, state, true) }
             }
