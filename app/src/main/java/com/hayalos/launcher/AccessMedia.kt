@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.content.Context
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -62,8 +63,11 @@ private fun granted(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 private fun notificationListenerGranted(context: Context): Boolean {
+    val expected = ComponentName(context, HayalNotificationListener::class.java)
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
-    return enabled.split(':').any { it.contains(context.packageName, ignoreCase = true) }
+    return enabled.split(':').any { raw ->
+        ComponentName.unflattenFromString(raw)?.let { it == expected } == true
+    }
 }
 
 private fun nearestCityFromLastLocation(context: Context): Int? = runCatching {
@@ -153,8 +157,9 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 if (Build.VERSION.SDK_INT >= 33 && !postNotif) GlassButton("Bildirim izni", Icons.Rounded.Notifications) { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
                 GlassButton(if (listener) "Erişimi yönet" else "Bildirim erişimini aç", Icons.Rounded.Notifications) {
                     runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                        .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
                 }
-                if (Build.VERSION.SDK_INT >=  restrictionSdk()) GlassButton("Kısıtlı ayar engelini çöz", Icons.Rounded.Settings) { showRestrictedHelp = true }
+                if (Build.VERSION.SDK_INT >= restrictionSdk() && !listener) GlassButton("Kısıtlı ayar adımları", Icons.Rounded.Settings) { showRestrictedHelp = true }
                 GlassButton("Merkezi aç", Icons.Rounded.Notifications) { ui.go("notif") }
             }
         }
@@ -197,7 +202,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     if (showRestrictedHelp) AlertDialog(
         onDismissRequest = { showRestrictedHelp = false },
         title = { Text("Android kısıtlanmış ayarı") },
-        text = { Text("Android 13 ve üzeri, dışarıdan yüklenen bazı uygulamalarda bildirim erişimini güvenlik için engelleyebilir. HayalOS bu korumayı kendi kendine aşamaz. Uygulama bilgisi ekranını aç, sağ üstteki üç nokta menüsünden ‘Kısıtlanmış ayarlara izin ver’ seçeneğini etkinleştir. Ardından Bildirim erişimi ekranına dönüp HayalOS Bildirim Köprüsü'nü aç.") },
+        text = { Text("Bu uyarı HayalOS hatası değil, Android'in güvenlik korumasıdır. Android 13 ve üzeri sürümlerde APK dosyasından yüklenen uygulamalarda Bildirim Erişimi engellenebilir.\n\n1. Uygulama bilgilerini aç.\n2. Sağ üstteki ⋮ menüsüne dokun.\n3. ‘Kısıtlanmış ayarlara izin ver’ seçeneğini aç.\n4. Geri dön, Bildirim erişimi ekranında HayalOS Bildirim Köprüsü'nü etkinleştir.\n\nBu seçenek bazı TV üreticilerinin ayar ekranlarında farklı yerde olabilir veya hiç sunulmayabilir. Android güvenlik onayı kullanıcı tarafından verilmelidir; uygulama bunu atlayamaz.") },
         confirmButton = { TextButton(onClick = {
             showRestrictedHelp = false
             runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
