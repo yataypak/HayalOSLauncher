@@ -305,6 +305,35 @@ private fun widgetTitle(key: String): String = when (key) {
 }
 
 @Composable
+fun WidgetLongPressHost(
+    key: String,
+    ui: UiCtx,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    if (!enabled) { content(); return }
+    val context = LocalContext.current
+    val themeId = LocalTheme.current.id
+    var editing by remember(key, themeId) { mutableStateOf(false) }
+    val baseTheme = LocalTheme.current
+    val accentIndex = WidgetLayoutState.accent(key)
+    val widgetTheme = if (accentIndex >= 0) baseTheme.copy(hues = Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)]) else baseTheme
+    val shape = when (WidgetLayoutState.shapes[key] ?: 0) {
+        1 -> CutCornerShape(16.dp)
+        2 -> RoundedCornerShape(30.dp)
+        3 -> RoundedCornerShape(6.dp)
+        else -> RoundedCornerShape(18.dp)
+    }
+    CompositionLocalProvider(LocalTheme provides widgetTheme) {
+        FocusBox(modifier, shape, onLongClick = { editing = true }, onClick = {}) {
+            Box(Modifier.fillMaxSize()) { content() }
+        }
+    }
+    if (editing) WidgetEditDialog(key, ui, context, themeId) { editing = false }
+}
+
+@Composable
 fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     val baseTheme = LocalTheme.current
     val accentIndex = WidgetLayoutState.accent(key)
