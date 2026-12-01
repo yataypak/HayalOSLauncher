@@ -98,8 +98,8 @@ fun HayalApp(homeSignal: Int) {
         onDispose { try { ctx.unregisterReceiver(receiver) } catch (_: Exception) {} }
     }
 
-    LaunchedEffect(settingsRepository) {
-        settingsRepository.dockOrientation.collect { live.dockOrientation = it }
+    LaunchedEffect(settingsRepository, theme.id) {
+        settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }
     }
     LaunchedEffect(feedRepository) {
         while (true) {
