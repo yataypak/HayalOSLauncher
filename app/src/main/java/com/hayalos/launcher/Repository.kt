@@ -147,28 +147,55 @@ class HayalFeedRepository(context: Context) {
     private val dao = HayalDatabase.get(context).feedCache()
 
     suspend fun news(refreshMinutes: Int = 5): FeedSnapshot = cached("rss_tr", refreshMinutes) {
-        val xml = request("https://feeds.bbci.co.uk/turkce/rss.xml")
-        parseRss(xml).take(12)
+        val feeds = listOf(
+            "https://feeds.bbci.co.uk/turkce/rss.xml",
+            "https://news.google.com/rss/search?q=Türkiye+son+dakika&hl=tr&gl=TR&ceid=TR:tr"
+        )
+        val combined = mutableListOf<FeedItem>()
+        feeds.forEach { feedUrl ->
+            runCatching { parseRss(request(feedUrl)) }.getOrNull()?.let { combined.addAll(it) }
+        }
+        combined.distinctBy { it.title.trim().lowercase(java.util.Locale("tr")) }.take(20)
     }
 
     suspend fun sports(refreshMinutes: Int = 5): FeedSnapshot = cached("sports", refreshMinutes) {
-        val json = JSONObject(request("https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard"))
-        val events = json.optJSONArray("events") ?: return@cached emptyList()
-        (0 until events.length()).mapNotNull { i ->
-            val event = events.optJSONObject(i) ?: return@mapNotNull null
-            val comp = event.optJSONArray("competitions")?.optJSONObject(0)
-            val competitors = comp?.optJSONArray("competitors")
-            val names = if (competitors != null) (0 until competitors.length()).mapNotNull { competitors.optJSONObject(it)?.optJSONObject("team")?.optString("displayName") } else emptyList()
-            val scores = if (competitors != null) (0 until competitors.length()).mapNotNull { competitors.optJSONObject(it)?.optString("score") } else emptyList()
-            FeedItem(event.optString("name", "Maç"), if (names.isEmpty()) event.optString("status", "Fikstür") else names.zip(scores).joinToString("  •  ") { "${it.first} ${it.second}" }, event.optJSONArray("links")?.optJSONObject(0)?.optString("href", "") ?: "", event.optJSONArray("competitions")?.optJSONObject(0)?.optJSONArray("competitors")?.optJSONObject(0)?.optJSONObject("team")?.optString("logo", "") ?: "")
+        val leagues = listOf("tur.1", "eng.1", "uefa.champions")
+        val matches = mutableListOf<FeedItem>()
+        leagues.forEach { league ->
+            runCatching {
+                val json = JSONObject(request("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard"))
+                val events = json.optJSONArray("events") ?: return@runCatching
+                for (i in 0 until events.length()) {
+                    val event = events.optJSONObject(i) ?: continue
+                    val comp = event.optJSONArray("competitions")?.optJSONObject(0)
+                    val competitors = comp?.optJSONArray("competitors")
+                    val names = if (competitors != null) (0 until competitors.length()).mapNotNull { competitors.optJSONObject(it)?.optJSONObject("team")?.optString("displayName") } else emptyList()
+                    val scores = if (competitors != null) (0 until competitors.length()).mapNotNull { competitors.optJSONObject(it)?.optString("score") } else emptyList()
+                    val status = comp?.optJSONObject("status")?.optJSONObject("type")?.optString("shortDetail").orEmpty()
+                    val scoreText = names.zip(scores).joinToString("  •  ") { it.first + " " + it.second }
+                    val detail = when {
+                        scoreText.isNotBlank() -> scoreText + if (status.isNotBlank()) "  •  $status" else ""
+                        status.isNotBlank() -> status
+                        else -> event.optString("status", "Fikstür")
+                    }
+                    val logo = competitors?.optJSONObject(0)?.optJSONObject("team")?.optString("logo", "").orEmpty()
+                    val link = event.optJSONArray("links")?.optJSONObject(0)?.optString("href", "").orEmpty()
+                    matches += FeedItem(event.optString("name", "Maç"), detail, link, logo)
+                }
+            }
         }
+        matches.distinctBy { it.title }.take(24)
     }
 
-    suspend fun exchange(refreshMinutes: Int = 5): FeedSnapshot = cached("fx_eur", refreshMinutes) {
-        val json = JSONObject(request("https://api.frankfurter.app/latest?from=EUR&to=USD,TRY,GBP"))
+    suspend fun exchange(refreshMinutes: Int = 5): FeedSnapshot = cached("fx_try", refreshMinutes) {
+        val json = JSONObject(request("https://api.frankfurter.app/latest?from=TRY&to=USD,EUR,GBP"))
         val rates = json.optJSONObject("rates") ?: JSONObject()
-        listOf("USD", "TRY", "GBP").mapNotNull { code ->
-            if (!rates.has(code)) null else FeedItem("1 EUR → $code", rates.optDouble(code).toString(), "https://www.frankfurter.app/")
+        listOf("USD", "EUR", "GBP").mapNotNull { code ->
+            val foreignPerTry = rates.optDouble(code, 0.0)
+            if (foreignPerTry <= 0.0) null else {
+                val tryPerForeign = 1.0 / foreignPerTry
+                FeedItem("1 $code", String.format(java.util.Locale.US, "%.4f TRY", tryPerForeign), "https://www.frankfurter.app/")
+            }
         }
     }
 
