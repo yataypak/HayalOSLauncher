@@ -135,36 +135,46 @@ object PrayerPrefs {
 object PrayerReminderScheduler {
     private const val REQUEST = 74321
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun setAlarm(context: Context, atMillis: Long) {
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pending = PendingIntent.getBroadcast(
+            context, REQUEST, Intent(context, PrayerAlarmReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            if (Build.VERSION.SDK_INT >= 23) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+            else alarm.setExact(AlarmManager.RTC_WAKEUP, atMillis, pending)
+        } catch (_: SecurityException) {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+        }
+    }
+
     fun scheduleNext(context: Context) {
         if (!PrayerPrefs.enabled(context)) return
         val app = context.applicationContext
-        scope.launch {
-            val now = System.currentTimeMillis()
-            val city = Cities[PrayerPrefs.city(app)]
-            val cal = Calendar.getInstance().apply { timeInMillis = now }
-            val remote = runCatching { fetchDiyanetPrayerMonth(city, cal.get(Calendar.MONTH) + 1, cal.get(Calendar.YEAR)) }.getOrDefault(emptyList())
-            val next = remote.flatMap { it.times }.filter { it.name != "Güneş" && it.millis > now + 1000L }.minByOrNull { it.millis }
-                ?: run {
-                    val today = Prayer.times(city, cal).filter { it.name != "Güneş" }
-                    today.firstOrNull { it.millis > now } ?: run {
-                        val tomorrow = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
-                        Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" }
-                    }
-                } ?: return@launch
-            val alarm = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val intent = Intent(app, PrayerAlarmReceiver::class.java)
-            val pending = PendingIntent.getBroadcast(app, REQUEST, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            withContext(Dispatchers.Main) {
-                if (!PrayerPrefs.enabled(app)) return@withContext
-                try {
-                    if (Build.VERSION.SDK_INT >= 23) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.millis, pending)
-                    else alarm.setExact(AlarmManager.RTC_WAKEUP, next.millis, pending)
-                } catch (_: SecurityException) {
-                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.millis, pending)
-                }
+        val now = System.currentTimeMillis()
+        val city = Cities[PrayerPrefs.city(app)]
+        val today = Calendar.getInstance().apply { timeInMillis = now }
+        val localFallback = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now + 1000L }
+            ?: run {
+                val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+                Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" }
             }
+        // Set a local fallback immediately so boot receivers can finish safely even if the network is unavailable.
+        localFallback?.let { setAlarm(app, it.millis) }
+
+        scope.launch {
+            val month = today.get(Calendar.MONTH) + 1
+            val year = today.get(Calendar.YEAR)
+            val remote = runCatching { fetchDiyanetPrayerMonth(city, month, year) }.getOrDefault(emptyList())
+            val accurateNext = remote.flatMap { it.times }
+                .filter { it.name != "Güneş" && it.millis > System.currentTimeMillis() + 1000L }
+                .minByOrNull { it.millis }
+            if (accurateNext != null && PrayerPrefs.enabled(app)) setAlarm(app, accurateNext.millis)
         }
     }
+
     fun cancel(context: Context) {
         val intent = PendingIntent.getBroadcast(context, REQUEST, Intent(context, PrayerAlarmReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(intent)
