@@ -31,14 +31,15 @@ private val Context.hayalDataStore by preferencesDataStore(
 enum class DockOrientation { HORIZONTAL, VERTICAL }
 
 class HayalSettingsRepository(private val context: Context) {
-    private val orientationKey = stringPreferencesKey("dock_orientation")
+    private fun orientationKey(themeId: String) = stringPreferencesKey("dock_orientation_$themeId")
+    private val legacyOrientationKey = stringPreferencesKey("dock_orientation")
     private val perThemeKey = booleanPreferencesKey("theme_independent_layouts")
-    val dockOrientation: Flow<DockOrientation> = context.hayalDataStore.data.map {
-        runCatching { DockOrientation.valueOf(it[orientationKey] ?: "HORIZONTAL") }.getOrDefault(DockOrientation.HORIZONTAL)
+    fun dockOrientation(themeId: String): Flow<DockOrientation> = context.hayalDataStore.data.map {
+        runCatching { DockOrientation.valueOf(it[orientationKey(themeId)] ?: it[legacyOrientationKey] ?: "HORIZONTAL") }.getOrDefault(DockOrientation.HORIZONTAL)
     }
     val independentLayouts: Flow<Boolean> = context.hayalDataStore.data.map { it[perThemeKey] ?: true }
-    suspend fun setDockOrientation(value: DockOrientation) {
-        context.hayalDataStore.edit { it[orientationKey] = value.name }
+    suspend fun setDockOrientation(themeId: String, value: DockOrientation) {
+        context.hayalDataStore.edit { it[orientationKey(themeId)] = value.name }
     }
     suspend fun setIndependentLayouts(value: Boolean) {
         context.hayalDataStore.edit { it[perThemeKey] = value }
