@@ -234,7 +234,7 @@ fun WidgetEditDialog(
                 "notes" -> GlassButton("Not içeriğini düzenle", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { onDismiss(); ui.editNote() }
                 "appcards" -> GlassButton("Uygulama kartlarını yönet", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { onDismiss(); ui.goApps("Tümü") }
                 "quick" -> GlassButton("Hızlı ayarları aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { onDismiss(); ui.quick() }
-                "weather", "prayer" -> GlassButton("Şehir: ${ui.city.name}", Icons.Rounded.Public, Modifier.fillMaxWidth()) {
+                "weather" -> GlassButton("Hava durumu şehri: ${ui.city.name}", Icons.Rounded.Public, Modifier.fillMaxWidth()) {
                     ui.cfg.cycle("city", ui.cfg.city, Cities.size)
                 }
                 "news", "sports", "exchange" -> GlassButton("Yenileme aralığı: ${ui.cfg.feedRefreshMinutes.intValue} dk", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
