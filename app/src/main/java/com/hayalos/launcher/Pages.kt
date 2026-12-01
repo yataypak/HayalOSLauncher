@@ -530,6 +530,7 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
                         GlassButton("↑", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, -1) }
                         GlassButton("↓", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, 1) }
                         GlassButton(if ((WidgetLayoutState.sizes[key] ?: 1) == 1) "Büyüt" else "Küçült", Icons.Rounded.Tune) { WidgetLayoutState.cycleSize(context, themeId, key) }
+                        GlassButton("Renk", Icons.Rounded.Tune) { WidgetLayoutState.cycleAccent(context, themeId, key) }
                     }
                 }
             }
