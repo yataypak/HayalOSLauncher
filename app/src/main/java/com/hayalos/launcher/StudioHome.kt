@@ -168,7 +168,6 @@ fun StudioHome(ui: UiCtx) {
                                     onDragEnd = { dragDistance = 0f },
                                     onDragCancel = { dragDistance = 0f },
                                     onDrag = { change, amount ->
-                                        change.consume()
                                         dragDistance += if (abs(amount.x) > abs(amount.y)) amount.x else amount.y
                                         if (abs(dragDistance) > 72f) {
                                             WidgetLayoutState.move(context, key, if (dragDistance > 0f) 1 else -1)
