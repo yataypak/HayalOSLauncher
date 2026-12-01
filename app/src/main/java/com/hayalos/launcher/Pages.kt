@@ -482,7 +482,7 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
     val c = ui.cfg
     val context = LocalContext.current
     val themeId = LocalTheme.current.id
-    LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
+    LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId, defaultWidgetsForTheme(themeId)) }
 
     val catalog = listOf(
         Triple("clock", "Saat ve tarih", "Cihaz saati ve tarih bilgisi"),
@@ -502,47 +502,9 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
         Triple("sports", "Spor sonuçları", "ESPN futbol skorları ve fikstür"),
         Triple("exchange", "Döviz kurları", "EUR bazlı USD, TRY ve GBP"),
      )
-    fun enabled(key: String): Boolean = when (key) {
-        "clock" -> c.wClock.value
-        "weather" -> c.wWeather.value
-        "prayer" -> c.wPrayer.value
-        "system" -> c.wSystem.value
-        "media" -> c.wMedia.value
-        "recent" -> c.wRecent.value
-        "favorites" -> c.wFav.value
-        "quick" -> c.wQuick.value
-        "analog" -> c.wAnalog.value
-        "calendar" -> c.wCalendar.value
-        "world" -> c.wWorld.value
-        "notes" -> c.wNote.value
-        "timer" -> c.wTimer.value
-        "news" -> c.wNews.value
-        "sports" -> c.wSports.value
-        "exchange" -> c.wExchange.value
-        "dock" -> c.wDock.value
-        else -> false
-    }
-    fun toggle(key: String) {
-        when (key) {
-            "clock" -> c.flip("wClock", c.wClock)
-            "weather" -> c.flip("wWeather", c.wWeather)
-            "prayer" -> c.flip("wPrayer", c.wPrayer)
-            "system" -> c.flip("wSystem", c.wSystem)
-            "media" -> c.flip("wMedia", c.wMedia)
-            "recent" -> c.flip("wRecent", c.wRecent)
-            "favorites" -> c.flip("wFav", c.wFav)
-            "quick" -> c.flip("wQuick", c.wQuick)
-            "analog" -> c.flip("wAnalog", c.wAnalog)
-            "calendar" -> c.flip("wCalendar", c.wCalendar)
-            "world" -> c.flip("wWorld", c.wWorld)
-            "notes" -> c.flip("wNote", c.wNote)
-            "timer" -> c.flip("wTimer", c.wTimer)
-            "news" -> c.flip("wNews", c.wNews)
-            "sports" -> c.flip("wSports", c.wSports)
-            "exchange" -> c.flip("wExchange", c.wExchange)
-            "dock" -> c.flip("wDock", c.wDock)
-        }
-    }
+    fun enabled(key: String): Boolean = WidgetLayoutState.isVisible(key)
+    fun toggle(key: String) { WidgetLayoutState.toggleVisibility(context, themeId, key) }
+
 
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PageHeader("Widget Studio", "${themeId.uppercase()} • Widget ekle, kaldır, sırala ve boyutlandır", onBack) {
@@ -553,7 +515,7 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
         Panel(Modifier.fillMaxWidth(), "Aktif tema") {
             Text("Yaptığın değişiklikler yalnızca $themeId teması için kaydedilir. Bir widget'ı kapatmak kaldırır; yeniden açmak tekrar ekler.", color = Ink.muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassButton("Varsayılan düzene dön", Icons.Rounded.Tune) { WidgetLayoutState.reset(context, themeId) }
+                GlassButton("Varsayılan düzene dön", Icons.Rounded.Tune) { WidgetLayoutState.reset(context, themeId, defaultWidgetsForTheme(themeId)) }
                 GlassButton("Tüm widget'ları aç", Icons.Rounded.Apps) { catalog.forEach { if (!enabled(it.first)) toggle(it.first) } }
             }
         }
