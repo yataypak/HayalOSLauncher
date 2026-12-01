@@ -40,11 +40,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 object WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
     private var loadedTheme: String? = null
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val defaults = listOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
 
     fun load(context: Context, themeId: String) {
@@ -55,11 +61,25 @@ object WidgetLayoutState {
         order.addAll((saved + defaults).distinct())
         defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2) }
         loadedTheme = themeId
+        io.launch {
+            val values = HayalSettingsRepository(context).configValues().first()
+            val storedOrder = values["widget_order_$themeId"] as? String
+            if (!storedOrder.isNullOrBlank()) {
+                order.clear()
+                order.addAll((storedOrder.split(",").filter { it in defaults } + defaults).distinct())
+            }
+            defaults.forEach { key ->
+                val size = values["widget_size_${themeId}_$key"] as? Int
+                if (size != null) sizes[key] = size.coerceIn(1, 2)
+            }
+        }
     }
 
     private fun save(context: Context, themeId: String) {
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
             .putString("order.$themeId", order.joinToString(",")).apply()
+        val snapshot = defaults.associateWith { sizes[it] ?: 1 }
+        io.launch { HayalSettingsRepository(context).setWidgetLayout(themeId, order.joinToString(","), snapshot) }
     }
 
     fun move(context: Context, themeId: String, key: String, delta: Int) {
