@@ -1,5 +1,6 @@
 package com.hayalos.launcher
 
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +23,12 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -66,8 +69,24 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             items(visible, key = { it }) { key ->
                 val large = (WidgetLayoutState.sizes[key] ?: 1) == 2
+                var dragDistance = 0f
                 FocusBox(
-                    Modifier.width(if (large) 300.dp else 218.dp).height(if (large) 118.dp else 86.dp),
+                    Modifier.width(if (large) 300.dp else 218.dp).height(if (large) 118.dp else 86.dp)
+                        .pointerInput(key) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { dragDistance = 0f },
+                                onDragEnd = { dragDistance = 0f },
+                                onDragCancel = { dragDistance = 0f },
+                                onDrag = { change, amount ->
+                                    dragDistance += amount.x
+                                    if (abs(dragDistance) > 64f) {
+                                        WidgetLayoutState.move(context, theme.id, key, if (dragDistance > 0f) 1 else -1)
+                                        dragDistance = 0f
+                                    }
+                                    change.consume()
+                                }
+                            )
+                        },
                     onLongClick = { ui.go("widgets") },
                     onClick = { ui.go("widgets") }
                 ) {
