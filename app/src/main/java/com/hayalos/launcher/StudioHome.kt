@@ -188,6 +188,11 @@ fun WidgetEditDialog(
                 GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
             }
             when (key) {
+                "clock" -> {
+                    GlassButton("Saat biçimi: ${if (ui.cfg.clock24.value) "24 saat" else "12 saat"}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.cfg.flip("clock24", ui.cfg.clock24) }
+                    GlassButton("Tarih: ${if (ui.cfg.showDate.value) "Açık" else "Kapalı"}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.cfg.flip("showDate", ui.cfg.showDate) }
+                }
+                "system" -> GlassButton("Sistem istatistikleri: ${if (ui.cfg.showStats.value) "Açık" else "Kapalı"}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.cfg.flip("showStats", ui.cfg.showStats) }
                 "notes" -> GlassButton("Not içeriğini düzenle", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { onDismiss(); ui.editNote() }
                 "appcards" -> GlassButton("Uygulama kartlarını yönet", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { onDismiss(); ui.goApps("Tümü") }
                 "quick" -> GlassButton("Hızlı ayarları aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { onDismiss(); ui.quick() }
@@ -330,7 +335,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                                 )
                             },
                         onLongClick = { editingWidget = key },
-                        onClick = { editingWidget = key }
+                        onClick = {}
                     ) { _ ->
                         StudioWidget(key, ui, Modifier.fillMaxSize())
                     }
