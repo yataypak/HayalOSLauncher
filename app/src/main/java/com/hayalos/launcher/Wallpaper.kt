@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Image
@@ -34,6 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
 object WallpaperState {
     var uri by mutableStateOf<String?>(null)
@@ -42,6 +53,8 @@ object WallpaperState {
     fun load(context: Context) {
         if (uri == null) uri = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE).getString("wallpaper_uri", null)
     }
+
+    fun setRemote(context: Context, value: String) { uri = value; context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE).edit().putString("wallpaper_uri", value).apply() }
 
     fun set(context: Context, value: Uri?) {
         uri = value?.toString()
@@ -76,31 +89,86 @@ fun WallpaperLayer() {
     }
 }
 
+data class WallpaperItem(val url: String, val title: String, val license: String)
+object FreeWallpaperCatalog {
+    val categories = listOf(
+        "Doğa" to "nature landscape forest mountain",
+        "Manzara" to "beautiful landscape sea sunset",
+        "İslami" to "mosque islamic architecture",
+        "Bayrak & vatan" to "Turkey flag Turkish flag",
+        "Duygusal" to "sunset sky peaceful landscape",
+        "Taraftar" to "football stadium supporters crowd"
+    )
+    fun fetch(query: String): List<WallpaperItem> {
+        val q = URLEncoder.encode("filetype:bitmap $query", "UTF-8")
+        val url = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$q&gsrnamespace=6&gsrlimit=14&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=1400&format=json"
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 12000; connection.readTimeout = 15000
+        return try {
+            val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val pages = root.optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
+            pages.keys().asSequence().mapNotNull { key ->
+                val page = pages.optJSONObject(key) ?: return@mapNotNull null
+                val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: return@mapNotNull null
+                val meta = info.optJSONObject("extmetadata")
+                val license = meta?.optJSONObject("LicenseShortName")?.optString("value").orEmpty()
+                WallpaperItem(info.optString("thumburl", info.optString("url")), page.optString("title"), license)
+            }.filter { it.url.startsWith("https://") }.toList()
+        } finally { connection.disconnect() }
+    }
+}
+
 @Composable
 fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var uri by remember { mutableStateOf(WallpaperState.uri) }
+    var category by remember { mutableIntStateOf(0) }
+    var selectedCredit by remember { mutableStateOf("") }
+    val categories = FreeWallpaperCatalog.categories
+    val items by produceState<List<WallpaperItem>>(emptyList(), category) {
+        value = withContext(Dispatchers.IO) { runCatching { FreeWallpaperCatalog.fetch(categories[category].second) }.getOrDefault(emptyList()) }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked: Uri? ->
         if (picked != null) {
             runCatching { ctx.contentResolver.takePersistableUriPermission(picked, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            WallpaperState.set(ctx, picked)
-            uri = picked.toString()
+            WallpaperState.set(ctx, picked); uri = picked.toString(); selectedCredit = "Kişisel galeri görseli"
         }
     }
     val preview = rememberWallpaperBitmap(uri)
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("Wallpaper Center", "Kendi görselini güvenli Android dosya seçicisiyle seç; ana ekran arka planında kullan.", onBack)
-        Panel(Modifier.fillMaxWidth(), "Duvar kâğıdı önizlemesi") {
-            if (preview != null) Image(preview, contentDescription = "Duvar kâğıdı önizlemesi", modifier = Modifier.fillMaxWidth().height(230.dp), contentScale = ContentScale.Crop)
-            else Text("Henüz özel duvar kâğıdı seçilmedi. Tema arka planı kullanılmaya devam eder.", color = Ink.muted, fontSize = 11.sp)
-            GlassButton("Galeriden görsel seç", Icons.Rounded.PhotoLibrary) { picker.launch(arrayOf("image/*")) }
-            if (uri != null) GlassButton("Varsayılan temaya dön", Icons.Rounded.Delete) {
-                WallpaperState.set(ctx, null)
-                uri = null
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PageHeader("Wallpaper Center", "Ücretsiz Wikimedia Commons görsellerini kategoriye göre keşfet; otomatik indir ve tema arka planı yap.", onBack)
+        Panel(Modifier.fillMaxWidth(), "Kategoriler") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(categories) { index, item ->
+                    GlassButton(item.first, Icons.Rounded.Image) { category = index }
+                }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Gizlilik ve dosya erişimi") {
-            Text("HayalOS tüm depolamayı taramaz. Yalnızca seçtiğin görsele okuma izni alır ve görsel URI'sini cihazında saklar. İzin kaldırılırsa tema arka planına geri döner.", color = Ink.muted, fontSize = 10.sp)
+        Panel(Modifier.fillMaxWidth().weight(1f), "Ücretsiz arka planlar • ${categories[category].first}") {
+            if (items.isEmpty()) Text("Görseller yükleniyor veya bu kategori için bağlantı bekleniyor…", color = Ink.muted, fontSize = 10.sp)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(items) { item ->
+                    val image = rememberWallpaperBitmap(item.url)
+                    FocusBox(Modifier.width(210.dp).height(126.dp), RoundedCornerShape(12.dp), onClick = {
+                        WallpaperState.setRemote(ctx, item.url); uri = item.url; selectedCredit = item.title + if (item.license.isNotBlank()) " • " + item.license else ""
+                    }) {
+                        Box(Modifier.fillMaxSize()) {
+                            if (image != null) Image(image, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else Text("Görsel yükleniyor…", color = Ink.muted, modifier = Modifier.align(Alignment.Center))
+                            Text(item.title.removePrefix("File:"), color = Color.White, fontSize = 8.sp, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xAA000000)).padding(5.dp))
+                        }
+                    }
+                }
+            }
         }
+        Panel(Modifier.fillMaxWidth(), "Seçili arka plan") {
+            if (preview != null) Image(preview, contentDescription = "Duvar kâğıdı önizlemesi", modifier = Modifier.fillMaxWidth().height(115.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+            Text(selectedCredit.ifBlank { "Henüz arka plan seçilmedi" }, color = Ink.muted, fontSize = 8.sp, maxLines = 2)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("Galeriden seç", Icons.Rounded.PhotoLibrary) { picker.launch(arrayOf("image/*")) }
+                GlassButton("Temaya dön", Icons.Rounded.Delete) { WallpaperState.set(ctx, null); uri = null; selectedCredit = "" }
+            }
+        }
+        Text("Görseller Wikimedia Commons üzerinden alınır. Lisans ve kaynak bilgisi görsel kartında gösterilir; bazı görsellerin kullanım koşulları farklı olabilir.", color = Ink.muted, fontSize = 8.sp)
     }
 }
