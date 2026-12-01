@@ -67,7 +67,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
-    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
+    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
     "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange")
     "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
     "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange")
@@ -81,7 +81,7 @@ fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     else -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange")
 }
 
-object WidgetLayoutState {
+private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) {\n    "news", "sports", "exchange" -> 54\n    "appcards" -> 132\n    else -> if (themeId == "studio") 145 else 86\n}\n\nobject WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
     val widths = mutableStateMapOf<String, Int>()
@@ -99,7 +99,7 @@ object WidgetLayoutState {
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", 218).coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", if (themeId == "studio") 145 else 86).coerceIn(50, 360) }
+        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", 218).coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).coerceIn(50, 360) }
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
@@ -148,8 +148,8 @@ object WidgetLayoutState {
     fun height(key: String): Int = heights[key] ?: 145
 
     fun resize(context: Context, themeId: String, key: String, width: Int? = null, height: Int? = null) {
-        if (width != null) widths[key] = width.coerceIn(140, 640)
-        if (height != null) heights[key] = height.coerceIn(80, 360)
+        if (width != null) widths[key] = width.coerceIn(80, 640)
+        if (height != null) heights[key] = height.coerceIn(50, 360)
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
             .putInt("width.$themeId.$key", widths[key] ?: 218)
             .putInt("height.$themeId.$key", heights[key] ?: 145).apply()
@@ -180,10 +180,10 @@ object WidgetLayoutState {
     fun reset(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         order.clear()
         order.addAll(defaults)
-        defaults.forEach { sizes[it] = 1; widths[it] = 218; heights[it] = if (themeId == "studio") 145 else 86; visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
+        defaults.forEach { sizes[it] = 1; widths[it] = 218; heights[it] = defaultWidgetHeight(themeId, it); visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("width.$themeId.$it", 218); e.putInt("height.$themeId.$it", if (themeId == "studio") 145 else 86); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("width.$themeId.$it", 218); e.putInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
         save(context, themeId)
     }
 }
