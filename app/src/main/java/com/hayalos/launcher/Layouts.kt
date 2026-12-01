@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
@@ -62,7 +66,7 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
 private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
     val context = LocalContext.current
     LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id, defaultWidgetsForTheme(theme.id)) }
-    val extras = defaultWidgetsForTheme(theme.id)
+    var editingWidget by remember { mutableStateOf<String?>(null) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     if (visible.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)) {
@@ -87,14 +91,17 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                                 }
                             )
                         },
-                    onLongClick = { ui.go("widgets") },
-                    onClick = { ui.go("widgets") }
+                    onLongClick = { editingWidget = key },
+                    onClick = { editingWidget = key }
                 ) {
                     StudioWidget(key, ui, Modifier.fillMaxSize())
                 }
             }
             item { GlassButton("Widget ekle / düzenle", Icons.Rounded.Apps) { ui.go("widgets") } }
         }
+    }
+    editingWidget?.let { key ->
+        WidgetEditDialog(key, ui, context, theme.id) { editingWidget = null }
     }
 }
 
