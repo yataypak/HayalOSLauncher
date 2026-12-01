@@ -8,6 +8,8 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.media.session.PlaybackState
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,6 +60,19 @@ private fun notificationListenerGranted(context: Context): Boolean {
     return enabled.split(':').any { it.contains(context.packageName, ignoreCase = true) }
 }
 
+private fun nearestCityFromLastLocation(context: Context): Int? = runCatching {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val location = manager.getProviders(true).mapNotNull { provider ->
+        runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+    }.maxByOrNull { it.time } ?: return null
+    Cities.indices.minByOrNull { index ->
+        val city = Cities[index]
+        val distance = FloatArray(1)
+        Location.distanceBetween(location.latitude, location.longitude, city.lat, city.lon, distance)
+        distance[0]
+    }
+}.getOrNull()
+
 private fun mediaPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= 34 -> arrayOf(
         Manifest.permission.READ_MEDIA_AUDIO,
@@ -78,10 +93,24 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var selectedFile by remember { mutableStateOf("") }
+    var selectedFolder by remember { mutableStateOf("") }
 
     val notificationsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
-    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        refresh++
+        if (grants.values.any { it }) {
+            val nearest = nearestCityFromLastLocation(ctx)
+            if (nearest != null) ui.cfg.setInt("city", ui.cfg.city, nearest)
+            else Toast.makeText(ctx, "Konum izni verildi. Konum hizmetlerini açıp tekrar deneyebilirsin.", Toast.LENGTH_LONG).show()
+        }
+    }
     val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            selectedFolder = uri.toString()
+        }
+    }
     val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -118,8 +147,15 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         Panel(Modifier.fillMaxWidth(), "Konum erişimi") {
             Text(if (location) "Konum izni verildi" else "Konum izni henüz verilmedi", color = if (location) h.a else Ink.muted, fontSize = 11.sp)
             Text("Yalnızca hava durumu ve konuma bağlı yerel bilgiler için ön plan konumu kullanılır. Arka plan konumu istenmez.", color = Ink.muted, fontSize = 10.sp)
-            GlassButton("Konum izni iste", Icons.Rounded.LocationOn) {
-                locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton(if (location) "Konumdan şehir seç" else "Konum izni iste", Icons.Rounded.LocationOn) {
+                    if (!location) locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                    else {
+                        val nearest = nearestCityFromLastLocation(ctx)
+                        if (nearest != null) ui.cfg.setInt("city", ui.cfg.city, nearest)
+                        else Toast.makeText(ctx, "Son konum bulunamadı. Konum hizmetlerini açıp tekrar dene.", Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
         Panel(Modifier.fillMaxWidth(), "Medya ve galeri erişimi") {
@@ -130,8 +166,12 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
         Panel(Modifier.fillMaxWidth(), "Dosya ve klasör seçimi") {
             Text("Dosya erişimi, tüm depolamayı açan geniş bir izin yerine Android'in güvenli dosya seçicisiyle yapılır. Seçilen dosyaya kalıcı okuma izni alınır.", color = Ink.muted, fontSize = 10.sp)
-            if (selectedFile.isNotBlank()) Text("Seçildi: $selectedFile", color = h.a, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            GlassButton("Dosya seç", Icons.Rounded.FolderOpen) { fileLauncher.launch(arrayOf("*/*")) }
+            if (selectedFile.isNotBlank()) Text("Dosya: $selectedFile", color = h.a, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (selectedFolder.isNotBlank()) Text("Klasör: $selectedFolder", color = h.a, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("Dosya seç", Icons.Rounded.FolderOpen) { fileLauncher.launch(arrayOf("*/*")) }
+                GlassButton("Klasör seç", Icons.Rounded.FolderOpen) { folderLauncher.launch(null) }
+            }
         }
         Panel(Modifier.fillMaxWidth(), "Uygulama izinleri") {
             Text("Android izin yöneticisinden tüm izinleri ve son erişimleri görüntüleyebilirsin.", color = Ink.muted, fontSize = 10.sp)
