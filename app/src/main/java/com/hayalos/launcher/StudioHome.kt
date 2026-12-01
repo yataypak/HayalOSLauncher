@@ -81,6 +81,8 @@ fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     else -> setOf("clock", "weather", "prayer", "media", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 }
 
+private fun defaultWidgetWidth(key: String): Int = if (key in setOf("news", "sports", "exchange")) 520 else 218
+
 private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) {
     "news", "sports", "exchange" -> 54
     "appcards" -> 132
@@ -105,7 +107,7 @@ object WidgetLayoutState {
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", 218).coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).coerceIn(50, 360) }
+        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", defaultWidgetWidth(it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 218) 520 else saved }.coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 86) 54 else if (it == "appcards" && saved == 86) 132 else saved }.coerceIn(50, 360) }
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
@@ -186,10 +188,10 @@ object WidgetLayoutState {
     fun reset(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         order.clear()
         order.addAll(defaults)
-        defaults.forEach { sizes[it] = 1; widths[it] = 218; heights[it] = defaultWidgetHeight(themeId, it); visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
+        defaults.forEach { sizes[it] = 1; widths[it] = defaultWidgetWidth(it); heights[it] = defaultWidgetHeight(themeId, it); visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("width.$themeId.$it", 218); e.putInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("width.$themeId.$it", defaultWidgetWidth(it)); e.putInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
         save(context, themeId)
     }
 }
