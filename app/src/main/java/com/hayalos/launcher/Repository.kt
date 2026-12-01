@@ -146,12 +146,12 @@ data class FeedSnapshot(val items: List<FeedItem> = emptyList(), val updatedAt: 
 class HayalFeedRepository(context: Context) {
     private val dao = HayalDatabase.get(context).feedCache()
 
-    suspend fun news(): FeedSnapshot = cached("rss_tr") {
+    suspend fun news(refreshMinutes: Int = 5): FeedSnapshot = cached("rss_tr", refreshMinutes) {
         val xml = request("https://feeds.bbci.co.uk/turkce/rss.xml")
         parseRss(xml).take(12)
     }
 
-    suspend fun sports(): FeedSnapshot = cached("sports") {
+    suspend fun sports(refreshMinutes: Int = 5): FeedSnapshot = cached("sports", refreshMinutes) {
         val json = JSONObject(request("https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard"))
         val events = json.optJSONArray("events") ?: return@cached emptyList()
         (0 until events.length()).mapNotNull { i ->
@@ -164,7 +164,7 @@ class HayalFeedRepository(context: Context) {
         }
     }
 
-    suspend fun exchange(): FeedSnapshot = cached("fx_eur") {
+    suspend fun exchange(refreshMinutes: Int = 5): FeedSnapshot = cached("fx_eur", refreshMinutes) {
         val json = JSONObject(request("https://api.frankfurter.app/latest?from=EUR&to=USD,TRY,GBP"))
         val rates = json.optJSONObject("rates") ?: JSONObject()
         listOf("USD", "TRY", "GBP").mapNotNull { code ->
@@ -172,11 +172,11 @@ class HayalFeedRepository(context: Context) {
         }
     }
 
-    private suspend fun cached(key: String, loader: suspend () -> List<FeedItem>): FeedSnapshot {
+    private suspend fun cached(key: String, refreshMinutes: Int = 5, loader: suspend () -> List<FeedItem>): FeedSnapshot {
         val now = System.currentTimeMillis()
         return try {
             val old = dao.get(key)
-            if (old != null && now - old.fetchedAt < 15 * 60_000L) {
+            if (old != null && now - old.fetchedAt < refreshMinutes.coerceIn(5, 60) * 60_000L) {
                 FeedSnapshot(decode(old.payload), old.fetchedAt)
             } else {
                 val items = loader()
