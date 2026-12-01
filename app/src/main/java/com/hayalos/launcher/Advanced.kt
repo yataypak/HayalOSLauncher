@@ -213,7 +213,7 @@ fun performRemoteAction(action: String, go: (String) -> Unit, goApps: (String) -
 }
 
 @Composable
-fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
+fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialSection: Int = 0) {
     val ctx = LocalContext.current
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
@@ -295,7 +295,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         }
     }
 
-    var section by remember { mutableStateOf(0) }
+    var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
     val remoteNames = remoteKeys.map { it.second }.toSet() + "Kumanda tuş eşleme"
