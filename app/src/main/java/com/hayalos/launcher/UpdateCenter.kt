@@ -1,0 +1,195 @@
+package com.hayalos.launcher
+
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private data class HayalRelease(
+    val tag: String,
+    val title: String,
+    val notes: String,
+    val pageUrl: String,
+    val apkUrl: String?
+)
+
+private fun fetchLatestHayalRelease(): HayalRelease? {
+    var connection: HttpURLConnection? = null
+    return try {
+        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases/latest").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 9000
+            readTimeout = 9000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "HayalOS-UpdateCenter")
+        }
+        if (connection.responseCode != 200) return null
+        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        val assets = json.optJSONArray("assets")
+        var apk: String? = null
+        if (assets != null) for (i in 0 until assets.length()) {
+            val item = assets.optJSONObject(i) ?: continue
+            val url = item.optString("browser_download_url")
+            if (url.endsWith(".apk", true)) { apk = url; break }
+        }
+        HayalRelease(
+            json.optString("tag_name"),
+            json.optString("name").ifBlank { json.optString("tag_name") },
+            json.optString("body"),
+            json.optString("html_url"),
+            apk
+        )
+    } catch (_: Exception) { null } finally { connection?.disconnect() }
+}
+
+private fun enqueueHayalApk(context: Context, release: HayalRelease): Long? {
+    val url = release.apkUrl ?: return null
+    return runCatching {
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle("HayalOS ${release.tag}")
+            .setDescription("HayalOS güncellemesi indiriliyor")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(false)
+            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "HayalOS-${release.tag}.apk")
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        manager.enqueue(request)
+    }.getOrNull()
+}
+
+private fun downloadStatus(context: Context, id: Long): Int? = runCatching {
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+        if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
+    }
+}.getOrNull()
+
+private fun installHayalApk(context: Context, id: Long): String {
+    if (id <= 0L) return "Önce güncelleme APK'sını indir."
+    if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "APK yükleme iznini Android ayarlarından aç, ardından tekrar Kur'a bas."
+    }
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    val uri = manager.getUriForDownloadedFile(id) ?: return "İndirilen APK henüz hazır değil."
+    return try {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(intent)
+        "Android paket yükleyicisi açıldı."
+    } catch (_: Exception) { "APK yükleyicisi açılamadı." }
+}
+
+@Composable
+fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var release by remember { mutableStateOf<HayalRelease?>(null) }
+    var message by remember { mutableStateOf("Sürüm bilgisi kontrol ediliyor…") }
+    var downloadId by remember { mutableLongStateOf(prefs.getLong("download_id", 0L)) }
+    var downloadState by remember { mutableStateOf("") }
+
+    LaunchedEffect(refresh) {
+        loading = true
+        release = withContext(Dispatchers.IO) { fetchLatestHayalRelease() }
+        message = if (release == null) "Henüz bir GitHub Release bulunamadı veya bağlantı kurulamadı." else "Son sürüm bilgisi alındı."
+        loading = false
+    }
+
+    LaunchedEffect(downloadId) {
+        if (downloadId > 0L) {
+            while (true) {
+                when (downloadStatus(ctx, downloadId)) {
+                    DownloadManager.STATUS_SUCCESSFUL -> { downloadState = "İndirme tamamlandı"; break }
+                    DownloadManager.STATUS_FAILED -> { downloadState = "İndirme başarısız"; break }
+                    DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> downloadState = "İndiriliyor…"
+                    else -> downloadState = "İndirme bekleniyor…"
+                }
+                delay(1000)
+            }
+        }
+    }
+
+    val current = BuildConfig.VERSION_NAME
+    val isNewer = release?.tag?.trimStart('v', 'V')?.let { it != current && it.isNotBlank() } == true
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("Update Center", "Sürüm kontrolü • güvenli APK indirme • güncelleme geçmişi", onBack)
+        Panel(Modifier.fillMaxWidth(), "Yüklü sürüm") {
+            Text("HayalOS $current", color = LocalTheme.current.hues.a, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Cihazdaki sürüm", color = Ink.muted, fontSize = 10.sp)
+        }
+        Panel(Modifier.fillMaxWidth(), "GitHub sürüm kontrolü") {
+            Text(if (loading) "Kontrol ediliyor…" else message, color = Ink.muted, fontSize = 11.sp)
+            release?.let { r ->
+                Text(r.title, color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Sürüm etiketi: ${r.tag}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
+                if (r.notes.isNotBlank()) Text(r.notes.take(1400), color = Ink.muted, fontSize = 10.sp)
+                Text(if (isNewer) "Yeni sürüm mevcut (sürüm etiketi farklı)." else "Yüklü sürüm ile son yayın karşılaştırıldı.", color = Ink.muted, fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassButton("Tekrar kontrol et", Icons.Rounded.Refresh) { refresh++ }
+                    if (r.apkUrl != null) GlassButton("APK indir", Icons.Rounded.Download) {
+                        val id = enqueueHayalApk(ctx, r)
+                        if (id != null) {
+                            downloadId = id
+                            prefs.edit().putLong("download_id", id).putString("tag", r.tag).apply()
+                            downloadState = "İndirme başlatıldı"
+                        } else Toast.makeText(ctx, "İndirme başlatılamadı", Toast.LENGTH_LONG).show()
+                    }
+                    else GlassButton("Release sayfası", Icons.Rounded.SystemUpdate) {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.pageUrl))) }
+                    }
+                }
+            }
+        }
+        if (downloadId > 0L) Panel(Modifier.fillMaxWidth(), "İndirme ve kurulum") {
+            Text(downloadState.ifBlank { "İndirme durumu kontrol ediliyor…" }, color = LocalTheme.current.hues.a, fontSize = 12.sp)
+            Text("İndirilen sürüm: " + (prefs.getString("tag", "—") ?: "—"), color = Ink.muted, fontSize = 10.sp)
+            GlassButton("İndirilen APK'yı kur", Icons.Rounded.SystemUpdate) {
+                message = installHayalApk(ctx, downloadId)
+                Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
+            }
+            Text("Kurulum Android paket yükleyicisi üzerinden yapılır. HayalOS kendiliğinden sessiz kurulum yapmaz.", color = Ink.muted, fontSize = 10.sp)
+        }
+        Panel(Modifier.fillMaxWidth(), "Güvenlik") {
+            Text("Güncellemeler yalnızca projenin GitHub Releases alanından alınır. APK kurulumu için Android'in bilinmeyen uygulama yükleme izni kullanıcı tarafından ayrıca onaylanır.", color = Ink.muted, fontSize = 10.sp)
+        }
+    }
+}
