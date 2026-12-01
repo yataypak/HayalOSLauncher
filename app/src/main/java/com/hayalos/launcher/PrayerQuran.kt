@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -415,6 +416,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
     var autoNext by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(0) }
     var showTranslation by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
     LaunchedEffect(Unit) { surahs = withContext(Dispatchers.IO) { runCatching { QuranRepository.surahs() }.getOrDefault(emptyList()) } }
     LaunchedEffect(playing, index, selected, verses.size, autoNext) {
         if (playing) {
@@ -426,6 +428,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
             } else playing = false
         }
     }
+    LaunchedEffect(index, playing) { if (playing && verses.isNotEmpty()) runCatching { listState.animateScrollToItem(index.coerceIn(0, verses.lastIndex)) } }
     LaunchedEffect(selected) {
         loading = true; index = 0; QuranAudio.stop(); playing = false
         verses = withContext(Dispatchers.IO) { runCatching { QuranRepository.verses(selected) }.getOrDefault(emptyList()) }
@@ -469,7 +472,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
             GlassButton(if (autoNext) "Sırayla oku: Açık" else "Sırayla oku: Kapalı", Icons.Rounded.ArrowForward, Modifier.weight(1f)) { autoNext = !autoNext }
         }
         if (loading) Text("Sûre ve meal yükleniyor…", color = Ink.muted, fontSize = 11.sp)
-        else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        else LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             itemsIndexed(verses) { i, v ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (i == index) LocalTheme.current.hues.a.copy(alpha = .12f) else Color(0x221D2A3A)).clickable {
                     index = i
