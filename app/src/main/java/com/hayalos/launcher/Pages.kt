@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -783,15 +784,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
-        Row(Modifier.fillMaxSize()) {
-            Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                tabs.forEachIndexed { index, title -> val targetTab = index + 1; GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == targetTab) { tab = targetTab } }
-            }
-            Spacer(Modifier.width(16.dp))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 620.dp
+        val pageContent: @Composable () -> Unit = {
             if (tab == 13) {
-                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Panel(Modifier.fillMaxWidth(), "Kişisel marka kimliği") {
                         Text("Marka adı tema başlıklarında ve açılış ekranında kullanılır.", color = Ink.muted, fontSize = 10.sp)
                         Text("Marka adı", color = Ink.text, fontSize = 11.sp)
@@ -809,7 +806,33 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                         }
                     }
                 }
-            } else SettingsList(rows, Modifier.weight(1f))
+            } else {
+                SettingsList(rows, Modifier.fillMaxSize())
+            }
+        }
+        Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
+            PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
+            if (compact) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    items(tabs.size) { index ->
+                        val targetTab = index + 1
+                        GlassButton(tabs[index], Icons.Rounded.Tune, selected = tab == targetTab) { tab = targetTab }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.weight(1f).fillMaxWidth()) { pageContent() }
+            } else {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        tabs.forEachIndexed { index, title ->
+                            val targetTab = index + 1
+                            GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == targetTab) { tab = targetTab }
+                        }
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Box(Modifier.weight(1f).fillMaxHeight()) { pageContent() }
+                }
+            }
         }
     }
 }
