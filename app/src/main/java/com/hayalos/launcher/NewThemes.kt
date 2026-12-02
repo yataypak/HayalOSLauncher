@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -316,5 +317,133 @@ fun TizenHome(ui: UiCtx) {
         }
         if (c.wFav.value) AppRowPanel(ui, "Uygulama şeridi", (ui.favorites + ui.top + ui.apps).distinctBy { it.pkg }, "Uygulama bulunamadı.", Modifier.fillMaxWidth().height(104.dp), 42.dp)
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(54.dp), 36.dp)
+    }
+}
+
+
+/**
+ * NOVA PRIME — widescreen-first premium TV home.
+ * Large cinematic welcome surface, readable app shelf and restrained smart panels.
+ */
+@Composable
+fun NovaPrimeHome(ui: UiCtx) {
+    val c = ui.cfg
+    val h = LocalTheme.current.hues
+    val featuredApps = (ui.favorites + ui.top + ui.recents + ui.apps)
+        .distinctBy { it.pkg }
+        .take(16)
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(52.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HLogo(38.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("NOVA PRIME", color = h.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                Text("Eğlence dünyana hoş geldin", color = Ink.muted, fontSize = 9.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            if (c.wClock.value) ClockBlock(ui, 25.sp, dateSize = 9.sp)
+            Spacer(Modifier.width(18.dp))
+            StatusIcons(ui)
+        }
+
+        Row(
+            Modifier.weight(1f).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(
+                Modifier.weight(2.05f).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    Modifier.weight(1f).fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(listOf(
+                                Color(0xFF172A3C),
+                                Color(0xFF101B2A),
+                                Color(0xFF211D2A)
+                            )),
+                            RoundedCornerShape(26.dp)
+                        )
+                        .padding(24.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("HAYALOS • SMART ENTERTAINMENT", color = h.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
+                            Text(
+                                greeting() + ",",
+                                color = Color(0xFFE9EDF3),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                "Ekranının keyfini\nçıkar.",
+                                color = Color.White,
+                                fontSize = 35.sp,
+                                lineHeight = 39.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Uygulamalarına, içeriklerine ve günlük bilgilerine tek bir merkezden ulaş.",
+                                color = Color(0xFFB8C4D2),
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassButton("Uygulamaları keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
+                            Text("PREMIUM TV EXPERIENCE", color = Color(0xFFB8C4D2), fontSize = 8.sp, letterSpacing = 1.4.sp)
+                        }
+                    }
+                    Box(
+                        Modifier.align(Alignment.TopEnd).size(104.dp)
+                            .background(
+                                Brush.radialGradient(listOf(h.a.copy(alpha = 0.24f), Color.Transparent)),
+                                RoundedCornerShape(52.dp)
+                            )
+                    )
+                }
+
+                Panel(Modifier.fillMaxWidth().height(132.dp), "UYGULAMALARIN") {
+                    if (featuredApps.isEmpty()) {
+                        Text("Uygulamalar yükleniyor…", color = Ink.muted, fontSize = 11.sp)
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(featuredApps, key = { it.pkg }) { app ->
+                                AppTile(app, ui, 58.dp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column(
+                Modifier.weight(0.92f).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (c.wWeather.value) {
+                    WeatherPanel(ui, Modifier.fillMaxWidth().weight(0.9f), forecast = true)
+                }
+                if (c.wPrayer.value) {
+                    PrayerPanel(ui, Modifier.fillMaxWidth().weight(1.1f), fullDashboard = true)
+                }
+                if (c.wMedia.value) {
+                    MediaPanel(ui, Modifier.fillMaxWidth().height(82.dp))
+                }
+            }
+        }
+
+        if (c.wDock.value) {
+            DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 40.dp)
+        }
     }
 }
