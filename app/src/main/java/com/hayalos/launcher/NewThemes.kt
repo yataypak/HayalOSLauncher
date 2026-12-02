@@ -197,6 +197,7 @@ fun ContinueWatchingPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 fun TvOs26Home(ui: UiCtx) {
     val c = ui.cfg
     val h = LocalTheme.current.hues
+    val dockRows = remember { AdvancedPrefs(LocalContext.current) }.dockRowsFor("tvos26")
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
     Column(
         Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 14.dp),
@@ -237,7 +238,7 @@ fun TvOs26Home(ui: UiCtx) {
             if (c.wRecent.value) AppRowPanel(ui, "SON AÇILANLAR", ui.recents, "Son açılan uygulamalar burada görünür.", Modifier.weight(1f).fillMaxHeight(), 32.dp)
             if (c.wFav.value) AppRowPanel(ui, "HIZLI ERİŞİM", ui.favorites, "Favori uygulamalarını buraya ekleyebilirsin.", Modifier.weight(1f).fillMaxHeight(), 32.dp)
         }
-        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
+        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(when (dockRows) { 3 -> 88.dp; 2 -> 72.dp; else -> 58.dp }), 38.dp)
     }
 }
 
