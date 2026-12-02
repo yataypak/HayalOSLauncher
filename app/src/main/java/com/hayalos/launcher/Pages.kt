@@ -898,7 +898,7 @@ fun HayalAboutPage(onBack: () -> Unit) {
 @Composable
 fun HayalContactPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PageHeader("İLETİŞİM", "Öneri, hata bildirimi ve proje bağlantıları", onBack)
         Panel(Modifier.fillMaxWidth(), "Geri bildirim gönder") {
             Text("Bir hata bulduğunda cihaz modelini, Android sürümünü, hangi ekranda olduğunu ve tekrar etme adımlarını yaz. Ekran görüntüsü eklemek sorunun daha hızlı çözülmesini sağlar.", color = Ink.text, fontSize = 12.sp)
