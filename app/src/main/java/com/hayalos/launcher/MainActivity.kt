@@ -266,8 +266,18 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         Box(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") {
-                    page = "control"; true
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && native.repeatCount == 0 && page != "keytest") {
+                    when {
+                        renaming != null -> renaming = null
+                        noteEdit -> noteEdit = false
+                        quick -> quick = false
+                        sheet != null -> sheet = null
+                        page == "home" -> page = "control"
+                        page == "control" -> page = "home"
+                        // Diğer ekranlarda Menu tuşu FocusBox uzun basma davranışına ulaşabilsin.
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    true
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
                 } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
