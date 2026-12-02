@@ -299,7 +299,7 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
+fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean = false) {
     val context = LocalContext.current
     val cityIndex = PrayerPrefs.city(context)
     val city = Cities[cityIndex]
@@ -332,7 +332,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(4.dp))
             next?.let { Text("Sıradaki: ${it.name} • ${Prayer.fmt(it.millis)}  |  ${Prayer.remaining(it.millis, now)}", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         }
-        LazyColumn(Modifier.fillMaxWidth().height(if (mode == 2) 85.dp else if (mode == 1) 75.dp else 55.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().height(if (expanded) { if (mode == 2) 220.dp else if (mode == 1) 180.dp else 105.dp } else { if (mode == 2) 85.dp else if (mode == 1) 75.dp else 55.dp })) {
             itemsIndexed(dates) { _, date ->
                 val times = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == date.get(Calendar.DAY_OF_MONTH) }?.times ?: Prayer.times(city, date)
                 if (mode != 0) Text(java.text.SimpleDateFormat("EEE • d MMM", Locale("tr")).format(date.time), color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
