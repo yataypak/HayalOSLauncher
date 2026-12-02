@@ -161,6 +161,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var pendingRemoteShort by remember { mutableStateOf<Job?>(null) }
     var lastRemoteTapCode by remember { mutableIntStateOf(-1) }
     var lastRemoteTapAt by remember { mutableStateOf(0L) }
+    var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
+    var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
 
     val dispatchRemoteAction: (String) -> Unit = { chosen ->
         if (chosen != "none") performRemoteAction(
@@ -261,8 +263,24 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                     val doubleAction = advanced.remoteDoubleAction(code)
                     val hasMapping = shortAction != "none" || longAction != "none" || doubleAction != "none"
                     if (!hasMapping) false
-                    else if (e.type == KeyEventType.KeyDown) true
-                    else {
+                    else if (e.type == KeyEventType.KeyDown) {
+                        if (code !in remoteKeysDown) {
+                            remoteKeysDown = remoteKeysDown + code
+                            val partner = remoteKeysDown.firstOrNull { other ->
+                                other != code && advanced.remoteComboAction(other, code) != "none"
+                            }
+                            if (partner != null) {
+                                consumedRemoteComboKeys = consumedRemoteComboKeys + partner + code
+                                dispatchRemoteAction(advanced.remoteComboAction(partner, code))
+                            }
+                        }
+                        true
+                    } else if (code in consumedRemoteComboKeys) {
+                        consumedRemoteComboKeys = consumedRemoteComboKeys - code
+                        remoteKeysDown = remoteKeysDown - code
+                        true
+                    } else {
+                        remoteKeysDown = remoteKeysDown - code
                         val longPress = native.eventTime - native.downTime >= 550L
                         if (longPress) {
                             pendingRemoteShort?.cancel()
