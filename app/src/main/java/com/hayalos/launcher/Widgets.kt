@@ -526,18 +526,20 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
+    val macStyle = dockPrefs.getInt("visualStyle", 0) == 4
     val dockRows = advanced.dockRowsFor(t.id)
-    val shape = when (t.dockStyle) {
+    val shape = if (macStyle) RoundedCornerShape(30.dp) else when (t.dockStyle) {
         0, 2 -> RoundedCornerShape(40.dp)
         3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
         else -> RoundedCornerShape(14.dp)
     }
     val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
-    val borderBrush = if (t.dockStyle == 2) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c)) else Brush.horizontalGradient(listOf(t.border1, t.border2))
+    val borderBrush = if (macStyle) Brush.verticalGradient(listOf(Color(0xDDF7FAFF), Color(0x88AAB8CC))) else if (t.dockStyle == 2) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c)) else Brush.horizontalGradient(listOf(t.border1, t.border2))
+    val dockBackground = if (macStyle) Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha))) else Brush.verticalGradient(listOf(fill, fill))
     Box(
-        modifier.clip(shape).background(fill)
-            .then(if (backgroundAlpha > 0f) Modifier.border(if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+        modifier.clip(shape).background(dockBackground)
+            .then(if (backgroundAlpha > 0f) Modifier.border(if (macStyle) 1.4.dp else if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
+            .padding(horizontal = if (macStyle) 14.dp else 10.dp, vertical = if (macStyle) 7.dp else 4.dp)
     ) {
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
