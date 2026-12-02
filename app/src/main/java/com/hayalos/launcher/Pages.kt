@@ -909,7 +909,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Marka kimliği ayarlarında ana ekranda kullanılan marka adını ve alt sloganı düzenleyebilirsin.",
             "tvOS 26 Liquid Glass artık ayrı bir ana ekran kompozisyonu kullanır: diğer temaların ortak Panel, AppTile, AppRowPanel, WeatherPanel, MediaPanel ve DockBar kartları bu ekranda kullanılmaz. Kendine özgü buzlu cam yüzeyleri, geniş uygulama kutucukları, sinematik öneri alanı ve özel dock görünümü vardır.",
             "tvOS ana ekranındaki Ara, Tüm Uygulamalar, Kontrol Merkezi, Son Uygulamalar ve Ayarlar kısayolları aynı Liquid Glass görsel diliyle tasarlanmış hızlı erişim alanlarıdır. Dock satır sayısı 1–3 arasında ayarlanabilir; uygulama kutucukları bu düzene göre yeniden dağıtılır.",
-            "tvOS ana ekranı kendi kart ve uygulama kutucuğu bileşenlerini kullanır; diğer temaların widget kartları ve yerleşim ayarları bu ana ekranın görünümünü belirlemez. Uygulama yönetimi, profil ve kumanda gibi HayalOS işlevleri korunur. Başka uygulamaların üzerinde sistem genelinde açılan tvOS tarzı overlay ayrı bir sonraki geliştirme aşamasıdır."
+            "tvOS kendi kart yüzeylerini, odak/hover durumlarını ve uygulama kutucuklarını kullanır. Uygulama listesi, arama, hızlı ayarlar ve kontrol ekranlarında da Liquid Glass kart ve odak stilleri uygulanır; ortak widget şeridi ve dikey genel dock bu temaya eklenmez. Diğer temaların widget yerleşim tercihleri tvOS ana ekranını etkilemez. Başka uygulamaların üzerinde sistem genelinde açılan tvOS tarzı overlay ayrı bir sonraki geliştirme aşamasıdır."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
             "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",
