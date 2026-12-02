@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
@@ -238,10 +240,12 @@ private fun TvOsGlassSurface(
 
 @Composable
 private fun TvOsActionChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.clip(RoundedCornerShape(22.dp))
-            .background(Color(0x663B4B62))
-            .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(22.dp))
+        Modifier.onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (focused) Color(0xAA527BA8) else Color(0x663B4B62))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFE6F3FF) else Color(0x55FFFFFF), RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
             .focusable()
             .padding(horizontal = 13.dp, vertical = 9.dp),
@@ -255,11 +259,13 @@ private fun TvOsActionChip(label: String, icon: androidx.compose.ui.graphics.vec
 
 @Composable
 private fun TvOsAppTile(app: TvApp, ui: UiCtx, compact: Boolean = false) {
+    var focused by remember(app.pkg) { mutableStateOf(false) }
     Column(
         Modifier.width(if (compact) 76.dp else 102.dp)
+            .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(if (compact) 19.dp else 25.dp))
-            .background(Brush.linearGradient(listOf(Color(0xAA526783), Color(0x66304058))))
-            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(if (compact) 19.dp else 25.dp))
+            .background(if (focused) Color(0xAA527BA8) else Brush.linearGradient(listOf(Color(0xAA526783), Color(0x66304058))))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFE6F3FF) else Color(0x44FFFFFF), RoundedCornerShape(if (compact) 19.dp else 25.dp))
             .clickable { ui.open(app) }
             .focusable()
             .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 11.dp),
