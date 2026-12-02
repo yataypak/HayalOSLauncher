@@ -945,6 +945,40 @@ fun KeyTestPage(onBack: () -> Unit) {
     }
 }
 
+// ───────────────────────── Varsayılan ana ekran ─────────────────────────
+private fun isHayalOsDefaultHome(context: Context): Boolean {
+    val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val resolved = context.packageManager.resolveActivity(homeIntent, 0)
+    return resolved?.activityInfo?.packageName == context.packageName
+}
+
+private fun requestHayalOsHomeRole(context: Context) {
+    try {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val manager = context.getSystemService(android.app.role.RoleManager::class.java)
+            if (manager != null && manager.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) {
+                if (manager.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
+                    Toast.makeText(context, "HayalOS zaten varsayılan ana ekran.", Toast.LENGTH_SHORT).show()
+                } else {
+                    context.startActivity(manager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME))
+                }
+            } else {
+                context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            }
+        } else {
+            context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        }
+    } catch (_: Exception) {
+        Toast.makeText(context, "Varsayılan ana ekran ayarları açılamadı. Cihaz ayarlarından HayalOS'u seç.", Toast.LENGTH_LONG).show()
+    }
+}
+
+private fun isAmazonFireDevice(): Boolean {
+    return Build.MANUFACTURER.equals("Amazon", ignoreCase = true) ||
+        Build.BRAND.equals("Amazon", ignoreCase = true) ||
+        Build.DEVICE.startsWith("aft", ignoreCase = true)
+}
+
 // ───────────────────────── Ayarlar ─────────────────────────
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -1084,6 +1118,20 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
         )
         15 -> listOf(
+            SRow(
+                "Varsayılan ana ekran uygulaması",
+                if (isHayalOsDefaultHome(ctx)) "HayalOS şu anda varsayılan HOME uygulaması." else "Home tuşu ve cihaz açılışında HayalOS'u kullan.",
+                if (isHayalOsDefaultHome(ctx)) "Etkin" else "Seç"
+            ) { requestHayalOsHomeRole(ctx) },
+            SRow(
+                "Fire TV Home yönlendirme yardımcısı",
+                if (isAmazonFireDevice()) "Fire OS 7/8: Amazon ana ekranı açıldığında HayalOS'u öne getirir. Erişilebilirlik iznini elle etkinleştir." else "Fire TV Stick'te Fire OS 7/8 için isteğe bağlı erişilebilirlik yönlendirmesi.",
+                "Kurulum"
+            ) {
+                try { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                catch (_: Exception) { Toast.makeText(ctx, "Erişilebilirlik ayarları açılamadı.", Toast.LENGTH_LONG).show() }
+            },
+            SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
