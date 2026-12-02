@@ -194,7 +194,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                     QTile("Tema", LocalTheme.current.title.lowercase().replaceFirstChar { it.uppercase() }, Icons.Rounded.Palette, false, Modifier.weight(1f).fillMaxSize()) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
                     QTile("Ayarlar", "Tüm HayalOS ayarları", Icons.Rounded.Settings, false, Modifier.weight(1f).fillMaxSize()) { go { ui.go("settings") } }
                 }
-                GlassButton("Son uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { go { ui.go("recent") } }
+                GlassButton("Açık / son uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { go { ui.go("recent") } }
                 GlassButton("Tüm kontrol merkezi", Icons.Rounded.Dashboard, Modifier.fillMaxWidth()) { go { ui.go("control") } }
             }
         }
