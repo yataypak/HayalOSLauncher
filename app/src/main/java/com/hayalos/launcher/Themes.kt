@@ -142,7 +142,10 @@ val Themes = listOf(
         Color(0xEE090B0F), Color(0x88FF9900), Color(0x554FC3F7), 12.dp, true, FontWeight.Bold, false, false, 2, 5),
     AppTheme("tizen", "SAMSUNG TIZEN STYLE", "Minimal üst menü • akıllı merkez ve yatay uygulama şeridi",
         Hues("Tizen", Color(0xFF6EA8FF), Color(0xFF8DE0D2), Color(0xFFFFD166)),
-        Color(0xE60B1320), Color(0x886EA8FF), Color(0x558DE0D2), 20.dp, false, FontWeight.Medium, true, false, 0, 2)
+        Color(0xE60B1320), Color(0x886EA8FF), Color(0x558DE0D2), 20.dp, false, FontWeight.Medium, true, false, 0, 2),
+    AppTheme("prime", "NOVA PRIME", "Premium TV arayüzü • sinematik vitrin, zarif altın detaylar ve akıllı paneller",
+        Hues("Nova Prime", Color(0xFFE8C98E), Color(0xFF8CB9D8), Color(0xFFB7A4F5)),
+        Color(0xF00A111B), Color(0x99E8C98E), Color(0x448CB9D8), 24.dp, false, FontWeight.SemiBold, true, false, 0, 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
