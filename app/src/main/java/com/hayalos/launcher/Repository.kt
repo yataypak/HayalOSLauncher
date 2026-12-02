@@ -36,18 +36,16 @@ private val Context.hayalDataStore by preferencesDataStore(
                 name,
                 context.getSharedPreferences(name, Context.MODE_PRIVATE).all.keys - excluded
             )
+        val mainPrefs = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
+        val storeKeys = mainPrefs.all.keys.filter { key ->
+            key in setOf("fav", "hidden", "dock", "app_widgets") ||
+                key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
+        }.toSet()
         listOf(
-            val mainPrefs = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
-            val storeKeys = mainPrefs.all.keys.filter { key ->
-                key in setOf("fav", "hidden", "dock", "app_widgets") ||
-                    key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
-            }.toSet()
-            listOf(
-                migration("hayalos_v2", storeKeys),
-                migration("hayalos_advanced", setOf("pin_hash", "pin_salt")),
-                migration("hayalos_widget_layout", emptySet())
-            )
-        }
+            migration("hayalos_v2", storeKeys),
+            migration("hayalos_advanced", setOf("pin_hash", "pin_salt")),
+            migration("hayalos_widget_layout", emptySet())
+        )
     }
 )
 
