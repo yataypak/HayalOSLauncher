@@ -604,7 +604,7 @@ fun WidgetLongPressHost(
     ) else baseTheme.copy(corner = shapeCorner, cut = shapeIndex == 1)
     val baseHeight = if (themeId == "studio") 145f else 86f
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
-        FocusBox(if (key == "clock") modifier.wrapContentWidth() else modifier, shape, onLongClick = { editing = true }, onClick = { editing = true }) {
+        FocusBox(if (key == "clock") modifier.wrapContentWidth() else modifier, shape, onLongClick = { editing = true }, onClick = { /* Tek OK seçimi düzenleme menüsünü açmaz; widget içi kontroller kullanılabilir. */ }) {
             if (key == "clock") Box(Modifier.wrapContentWidth()) { content() }
             else ScaledWidgetContent(218f, baseHeight, key, content)
         }
