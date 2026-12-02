@@ -1125,6 +1125,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
          )
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara eylem ata", "Yönet") { ui.go("advanced_remote") },
+            SRow("Sistem açık uygulama pencereleri", "Atadığın tuşla Android TV'nin gerçek uygulama değiştiricisini açmak için erişilebilirlik izni", "İzin ver") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüle", "Test et") { ui.go("keytest") }
         )
         9 -> listOf(
