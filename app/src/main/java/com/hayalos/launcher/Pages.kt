@@ -345,6 +345,48 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
 }
 
+// ───────────────────────── Son uygulamalar değiştiricisi ─────────────────────────
+@Composable
+fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
+    val store = ui.store
+    val recent = if (store.guestMode) emptyList() else ui.apps
+        .filter { (store.last[it.pkg] ?: 0L) > 0L }
+        .sortedByDescending { store.last[it.pkg] ?: 0L }
+    val timeFormat = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
+        PageHeader("Son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama", onBack) {
+            GlassButton("Geçmişi temizle", Icons.Rounded.Delete, enabled = recent.isNotEmpty()) { store.clearUsage() }
+        }
+        if (recent.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Apps, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(42.dp))
+                    Text(if (store.guestMode) "Misafir oturumunda uygulama geçmişi gösterilmez." else "Henüz açılmış uygulama yok.", color = Ink.muted, fontSize = 13.sp)
+                }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
+                items(recent, key = { it.pkg }) { app ->
+                    FocusBox(Modifier.fillMaxWidth().height(76.dp), RoundedCornerShape(22.dp),
+                        onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+                        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Image(app.icon, null, Modifier.size(48.dp))
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(app.label, color = if (focused) Ink.text else Ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(timeFormat.format(Date(store.last[app.pkg] ?: 0L)), color = Ink.muted, fontSize = 10.sp)
+                            }
+                            Text((store.counts[app.pkg] ?: 0).toString() + " açılış", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Icon(Icons.Rounded.PlayArrow, null, tint = if (focused) LocalTheme.current.hues.a else Ink.muted)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ───────────────────────── Arama ─────────────────────────
 @Composable
 fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
