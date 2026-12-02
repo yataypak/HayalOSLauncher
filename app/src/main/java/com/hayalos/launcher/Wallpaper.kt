@@ -134,7 +134,7 @@ fun WallpaperLayer() {
     LaunchedEffect(Unit) { WallpaperState.load(ctx) }
     val image = rememberWallpaperBitmap(WallpaperState.uri)
     if (image != null) {
-        Image(image, contentDescription = "Özel duvar kâğıdı", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.32f)
+        Image(image, contentDescription = "Özel duvar kâğıdı", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f)
     }
 }
 
