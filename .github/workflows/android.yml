@@ -86,8 +86,12 @@ jobs:
       - name: Publish signed debug build for in-app debug updates
         if: success() && steps.signing.outputs.available == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN Actions Secret tanımlı değil. APK Actions artifact olarak yüklendi."
+            exit 0
+          fi
           TAG="v4.4.0-debug.${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
             --repo "$GITHUB_REPOSITORY" \
@@ -115,8 +119,12 @@ jobs:
       - name: Publish signed build for optional in-app update
         if: success() && steps.signing.outputs.available == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN Actions Secret tanımlı değil. İmzalı APK Actions artifact olarak yüklendi."
+            exit 0
+          fi
           TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" app/build/outputs/apk/release/*.apk \
             --repo "$GITHUB_REPOSITORY" \
