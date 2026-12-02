@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -200,7 +201,7 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
                 }
                 AppRowPanel(ui, "Hızlı erişim", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 90.dp else 116.dp), size = 54.dp, action = "Tümü", onAction = { ui.goApps("Tümü") })
                 ThemeExtraWidgets(ui, theme, compact)
-                if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(48.dp), 34.dp)
+                if (ui.cfg.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL) DockBar(ui, Modifier.fillMaxWidth().height(48.dp), 34.dp)
             }
         }
     }
