@@ -204,6 +204,13 @@ class HayalFeedRepository(context: Context) {
     private fun configuredSources(key: String): List<String> =
         (feedPrefs.getString(key, "") ?: "").lines().map { it.trim() }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(10)
 
+    private fun uniqueFeedItems(items: List<FeedItem>): List<FeedItem> =
+        items.distinctBy { item ->
+            item.title.trim().lowercase(java.util.Locale("tr"))
+                .replace(Regex("[^\\p{L}\\p{N}]"), "")
+                .ifBlank { item.link.substringBefore("?").trimEnd('/').lowercase(java.util.Locale.ROOT) }
+        }
+
     suspend fun news(refreshMinutes: Int = 1): FeedSnapshot = cached("rss_tr", refreshMinutes) {
         // Public publisher RSS feeds; sources with restrictive photo reuse terms are intentionally excluded.
         val defaults = listOf(
@@ -224,7 +231,7 @@ class HayalFeedRepository(context: Context) {
                 })
             }
         }
-        combined.distinctBy { it.title.trim().lowercase(java.util.Locale("tr")) }.take(20)
+        uniqueFeedItems(combined).take(20)
     }
 
     suspend fun sports(refreshMinutes: Int = 5): FeedSnapshot = cached("sports", refreshMinutes) {
@@ -232,7 +239,7 @@ class HayalFeedRepository(context: Context) {
         if (custom.isNotEmpty()) {
             val items = mutableListOf<FeedItem>()
             custom.forEach { source -> runCatching { parseRss(request(source)) }.getOrNull()?.let { items.addAll(it) } }
-            return@cached items.distinctBy { it.title.trim().lowercase(java.util.Locale("tr")) }.take(24)
+            return@cached uniqueFeedItems(items).take(24)
         }
         val leagues = listOf("tur.1", "eng.1", "uefa.champions")
         val matches = mutableListOf<FeedItem>()
@@ -259,7 +266,7 @@ class HayalFeedRepository(context: Context) {
                 }
             }
         }
-        matches.distinctBy { it.title }.take(24)
+        uniqueFeedItems(matches).take(24)
     }
 
     suspend fun exchange(refreshMinutes: Int = 5): FeedSnapshot = cached("fx_try", refreshMinutes) {
