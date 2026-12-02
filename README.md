@@ -66,7 +66,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 - WorkManager çevrimiçi olduğunda başlangıç kontrolü ve en az 15 dakikalık periyodik kontrol planlar. Android zamanlama koşulları nedeniyle bildirim tam saniyesinde garanti edilmez.
 - Yeni sürüm bildirimi için Android bildirim izni gerekir.
 - APK kurulumu Android paket yükleyicisinin kullanıcı onayıyla yapılır.
-- Mevcut sistem imzalı APK güncellemelerini destekler. Ayrı, genel amaçlı uzaktan içerik paketi/tema dosyası güncelleme sistemi henüz tamamlanmış değildir.
+- İmzalı APK güncellemelerine ek olarak sürümlü JSON içerik manifesti desteklenir. İçerik dosyaları boyut, izinli GitHub adresi ve SHA-256 ile doğrulanır; dosyalar geçici alana indirilip atomik olarak etkinleştirilir. Şu anda Wallpaper Center kategori kataloğu bu sistemden güncellenir; çalıştırılabilir kod yine APK güncellemesiyle gelir.
 
 ## Veri ve güvenlik
 
@@ -83,6 +83,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 - Sistem istatistikleri ve haber/spor/döviz yenileme aralığı Widget'ler kategorisine taşındı; Widget Studio'daki yinelenen kontroller kaldırıldı.
 - Dikey büyütülen haber, spor ve döviz kartlarına liste görünümü eklendi.
 - Genişletilmiş günlük namaz görünümünde vakitler dikey liste halinde gösterilir.
+- Remote Content Updates: uygulama açılışında 6 saatte bir kontrol, Update Center'da elle kontrol ve SHA-256 doğrulamalı JSON katalog indirme.
 
 ## Derleme
 
