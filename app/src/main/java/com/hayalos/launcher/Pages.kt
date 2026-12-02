@@ -505,6 +505,7 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Triple("Ekran koruyucu", "Sistem ayarı", Icons.Rounded.Dashboard to { ui.system("android.settings.DREAM_SETTINGS") }),
             Triple("Tema değiştir", LocalTheme.current.title, Icons.Rounded.Dashboard to { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }),
             Triple("Bildirimler", ui.live.notifCount.toString() + " bildirim", Icons.Rounded.Notifications to { ui.go("notif") }),
+            Triple("Son uygulamalar", "Uygulama değiştiricisi", Icons.Rounded.Apps to { ui.go("recent") }),
             Triple("Android ayarları", "Tüm sistem ayarları", Icons.Rounded.Settings to { ui.system(Settings.ACTION_SETTINGS) })
         )
         tiles.chunked(4).forEach { row ->
