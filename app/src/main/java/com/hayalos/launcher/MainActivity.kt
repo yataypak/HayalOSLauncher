@@ -267,6 +267,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "quran" -> QuranPage(ui) { page = "home" }
                 "prayer_settings" -> PrayerSettingsPage { page = "settings" }
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
+                "guide" -> HayalGuidePage(ui) { page = "settings" }
+                "about" -> HayalAboutPage { page = "settings" }
+                "contact" -> HayalContactPage { page = "settings" }
                 "icons" -> IconStudioPage(ui, apps) { page = "settings" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
                 "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
