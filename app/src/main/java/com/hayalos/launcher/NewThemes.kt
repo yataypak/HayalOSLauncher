@@ -8,6 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -933,6 +935,7 @@ private fun ControlRoomProfile() {
             }.getOrNull()
         }
     }
+    val loadedProfileBitmap = profileBitmap
     Column(
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -946,9 +949,9 @@ private fun ControlRoomProfile() {
                 .clickable { picker.launch(arrayOf("image/*")) },
             contentAlignment = Alignment.Center
         ) {
-            if (profileBitmap != null) {
+            if (loadedProfileBitmap != null) {
                 Image(
-                    bitmap = profileBitmap!!,
+                    bitmap = loadedProfileBitmap,
                     contentDescription = "Profil fotoğrafı",
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(25.dp)),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
