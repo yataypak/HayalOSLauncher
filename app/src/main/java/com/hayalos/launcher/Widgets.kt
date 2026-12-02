@@ -473,6 +473,7 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
             }
         }
     }
+    }
 }
 
 @Composable
@@ -503,6 +504,7 @@ fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
             GlassButton("Ekran", Icons.Rounded.Tune, Modifier.weight(1f)) { ui.system(Settings.ACTION_DISPLAY_SETTINGS) }
             GlassButton("Ses %${if (muted) 0 else ui.live.volumePct}", if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Modifier.weight(1f), selected = !muted) { ui.quick() }
         }
+    }
     }
 }
 
