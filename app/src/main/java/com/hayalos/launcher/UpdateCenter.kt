@@ -159,7 +159,7 @@ private suspend fun downloadAndInstallHayalApk(context: Context, url: String, on
     }
     var connection: HttpURLConnection? = null
     var sessionId = -1
-    try {
+    return@withContext try {
         connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true
             setRequestProperty("User-Agent", "HayalOS-UpdateCenter/5")
@@ -330,7 +330,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             if (contentLastCheck > 0L) Text("Son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck)), color = Ink.muted, fontSize = 9.sp)
             GlassButton(if (contentChecking) "Kataloglar kontrol ediliyor…" else "İçerikleri şimdi kontrol et", Icons.Rounded.Refresh) {
                 if (!contentChecking) {
-                    contentChecking = true
+                    contentChecking = true;
                     scope.launch {
                         val result = withContext(Dispatchers.IO) { runCatching { RemoteContentUpdates.checkAndInstall(ctx) } }
                         contentMessage = result.fold({ it.message }, { "İçerik güncellemesi başarısız: ${it.message ?: "bağlantı hatası"}" })
