@@ -520,36 +520,40 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val g = LocalGlass.current
     val context = LocalContext.current
     val advanced = remember(context) { AdvancedPrefs(context) }
+    val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
+    val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
+    val showLabels = dockPrefs.getBoolean("showLabels", false)
+    val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val dockRows = advanced.dockRowsFor(t.id)
     val shape = when (t.dockStyle) {
         0, 2 -> RoundedCornerShape(40.dp)
         3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
         else -> RoundedCornerShape(14.dp)
     }
-    val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g).coerceIn(0.05f, 0.97f))
+    val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
     val borderBrush = if (t.dockStyle == 2) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c)) else Brush.horizontalGradient(listOf(t.border1, t.border2))
     Box(
         modifier.clip(shape).background(fill)
-            .background(Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = 0.06f), t.hues.b.copy(alpha = 0.10f))))
-            .border(if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape)
+            .then(if (backgroundAlpha > 0f) Modifier.border(if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    items(ui.dock, key = { it.pkg }) { AppTile(it, ui, size, label = false) }
+                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
+                    items(ui.dock, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
                 }
                 GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
             }
         } else {
             val split = (ui.dock.size + 1) / 2
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                LazyRow(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    items(ui.dock.take(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f).coerceAtLeast(22.dp), label = false) }
+                LazyRow(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
+                    items(ui.dock.take(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f * iconScale).coerceIn(20.dp, 54.dp), label = showLabels) }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        items(ui.dock.drop(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f).coerceAtLeast(22.dp), label = false) }
+                    LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
+                        items(ui.dock.drop(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f * iconScale).coerceIn(20.dp, 54.dp), label = showLabels) }
                     }
                     GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
