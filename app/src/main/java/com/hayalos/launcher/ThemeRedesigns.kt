@@ -71,7 +71,7 @@ fun ThemeRedesignHome(ui: UiCtx, theme: AppTheme) {
 private fun ScreenFrame(ui: UiCtx, title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     val h = LocalTheme.current.hues
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(38.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically) {
             BrandMark(30.dp)
             Spacer(Modifier.width(12.dp))
             Column {
