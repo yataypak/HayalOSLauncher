@@ -947,6 +947,12 @@ fun KeyTestPage(onBack: () -> Unit) {
 
 // ───────────────────────── Varsayılan ana ekran ─────────────────────────
 private fun isHayalOsDefaultHome(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT >= 29) {
+        val manager = context.getSystemService(android.app.role.RoleManager::class.java)
+        if (manager?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) {
+            return manager.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
+        }
+    }
     val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     val resolved = context.packageManager.resolveActivity(homeIntent, 0)
     return resolved?.activityInfo?.packageName == context.packageName
