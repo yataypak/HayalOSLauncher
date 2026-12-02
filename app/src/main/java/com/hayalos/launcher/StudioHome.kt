@@ -139,14 +139,41 @@ object WidgetLayoutState {
         loadedTheme = themeId
         io.launch {
             val values = HayalSettingsRepository(context).configValues().first()
-            val storedOrder = values["widget_order_$themeId"] as? String
+            val storedOrder = if (prefs.contains("order.$themeId")) null else
+                (values["order.$themeId"] as? String ?: values["widget_order_$themeId"] as? String)
             if (!storedOrder.isNullOrBlank()) {
                 order.clear()
                 order.addAll((storedOrder.split(",").filter { it in defaults } + defaults).distinct())
             }
+            val visibleKey = "visible.$themeId"
+            if (!prefs.contains(visibleKey)) {
+                val storedVisible = values[visibleKey] as? String
+                if (storedVisible != null) defaults.forEach { visibility[it] = it in storedVisible.split(",").toSet() }
+            }
             defaults.forEach { key ->
-                val size = values["widget_size_${themeId}_$key"] as? Int
-                if (size != null) sizes[key] = size.coerceIn(1, 2)
+                val sizeKey = "size.$themeId.$key"
+                val storedSize = if (prefs.contains(sizeKey)) null else
+                    (values[sizeKey] as? Int ?: values["widget_size_${themeId}_$key"] as? Int)
+                if (storedSize != null) sizes[key] = storedSize.coerceIn(1, 2)
+
+                val widthKey = "width.$themeId.$key"
+                if (!prefs.contains(widthKey)) (values[widthKey] as? Int)?.let {
+                    customWidths[key] = true
+                    widths[key] = it.coerceIn(80, 640)
+                }
+                val heightKey = "height.$themeId.$key"
+                if (!prefs.contains(heightKey)) (values[heightKey] as? Int)?.let {
+                    customHeights[key] = true
+                    heights[key] = it.coerceIn(50, 360)
+                }
+                val accentKey = "accent.$themeId.$key"
+                if (!prefs.contains(accentKey)) (values[accentKey] as? Int)?.let { accents[key] = it }
+                val shapeKey = "shape.$themeId.$key"
+                if (!prefs.contains(shapeKey)) (values[shapeKey] as? Int)?.let { shapes[key] = it.coerceIn(0, 3) }
+                val alphaKey = "surfaceAlpha.$themeId.$key"
+                if (!prefs.contains(alphaKey)) (values[alphaKey] as? Float)?.let { surfaceAlpha[key] = it.coerceIn(0f, 1f) }
+                val enabledKey = "surfaceEnabled.$themeId.$key"
+                if (!prefs.contains(enabledKey)) (values[enabledKey] as? Boolean)?.let { surfaceEnabled[key] = it }
             }
         }
     }
