@@ -159,29 +159,39 @@ fun Panel(
     pad: Dp = 11.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val t = LocalTheme.current
+    val baseTheme = LocalTheme.current
     val context = LocalContext.current
     val widgetKey = widgetKeyForPanelTitle(title)
-    var editing by remember(widgetKey, t.id) { mutableStateOf(false) }
+    val accentIndex = widgetKey?.let { WidgetLayoutState.accent(it) } ?: -1
+    val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
+    val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
+    val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val panelTheme = if (palette != null) baseTheme.copy(hues = palette,
+        panelFill = palette.a.copy(alpha = .18f), border1 = palette.a.copy(alpha = .72f),
+        border2 = palette.b.copy(alpha = .48f), corner = corner, cut = shapeIndex == 1)
+        else baseTheme.copy(corner = corner, cut = shapeIndex == 1)
+    var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
     // Widget/card surfaces are intentionally clean: no card fill, frame, shadow or glass blur.
-    val longPressModifier = if (widgetKey != null) modifier.pointerInput(widgetKey, t.id) {
+    val longPressModifier = if (widgetKey != null) modifier.pointerInput(widgetKey, baseTheme.id) {
         detectTapGestures(onLongPress = { editing = true })
     } else modifier
-    Column(longPressModifier.padding(pad)) {
-        if (title != null) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-                if (actionText != null && onAction != null) {
-                    FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { f ->
-                        Text(actionText + " →", color = if (f) Ink.text else t.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
+    CompositionLocalProvider(LocalTheme provides panelTheme) {
+        Column(longPressModifier.padding(pad)) {
+            if (title != null) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (actionText != null && onAction != null) {
+                        FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { focused ->
+                            Text(actionText + " →", color = if (focused) Ink.text else panelTheme.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
+                        }
                     }
                 }
             }
+            content()
         }
-        content()
     }
     if (editing && widgetKey != null) {
-        WidgetAppearanceDialog(widgetKey, context, t.id) { editing = false }
+        WidgetAppearanceDialog(widgetKey, context, baseTheme.id) { editing = false }
     }
 }
 
