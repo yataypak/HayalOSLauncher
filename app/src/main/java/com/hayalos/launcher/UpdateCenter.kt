@@ -92,7 +92,21 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): Haya
         }
         when (connection.responseCode) {
             HttpURLConnection.HTTP_OK -> {
-                feedXml = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val declaredLength = connection.contentLengthLong
+                require(declaredLength <= 2L * 1024L * 1024L) { "GitHub yayın akışı 2 MB sınırını aşıyor." }
+                val output = java.io.ByteArrayOutputStream()
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 2 * 1024 * 1024) { "GitHub yayın akışı 2 MB sınırını aşıyor." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+                feedXml = output.toString(Charsets.UTF_8.name())
                 prefs.edit().putString("feed_xml", feedXml)
                     .putString("feed_etag", connection.getHeaderField("ETag"))
                     .putLong("feed_saved_at", System.currentTimeMillis()).apply()
@@ -137,7 +151,11 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): Haya
                     }
                 }
             }
-            val tag = Regex("/releases/tag/([^/?#]+)").find(link)?.groupValues?.getOrNull(1).orEmpty()
+            val releaseUri = runCatching { Uri.parse(link) }.getOrNull()
+            val trustedReleaseLink = releaseUri?.scheme == "https" &&
+                releaseUri.host.equals("github.com", ignoreCase = true) &&
+                releaseUri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/tag/")
+            val tag = if (trustedReleaseLink) Regex("/releases/tag/([^/?#]+)").find(link)?.groupValues?.getOrNull(1).orEmpty() else ""
             if (tagPattern.matches(tag)) {
                 val assetName = if (debugBuild) "app-debug.apk" else "app-release.apk"
                 val plainNotes = notes.replace(Regex("(?i)<br\\s*/?>"), "\n")
