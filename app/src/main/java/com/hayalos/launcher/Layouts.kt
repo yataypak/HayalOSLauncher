@@ -158,13 +158,13 @@ fun HomeLayout(ui: UiCtx, theme: AppTheme) {
     }
 }
 
-private fun greeting(): String {
+fun greeting(): String {
     val h = SimpleDateFormat("H", Locale.US).format(Date()).toInt()
     return when { h < 6 -> "İyi geceler"; h < 12 -> "Günaydın"; h < 18 -> "İyi günler"; else -> "İyi akşamlar" }
 }
 
-private const val noFav = "Henüz favori yok. Bir uygulamaya uzun bas veya Menü tuşuna bas."
-private const val noRecent = "Uygulama açtıkça burada görünür."
+const val noFav = "Henüz favori yok. Bir uygulamaya uzun bas veya Menü tuşuna bas."
+const val noRecent = "Uygulama açtıkça burada görünür."
 
 @Composable
 private fun TopBar(ui: UiCtx, modifier: Modifier = Modifier, theme: Boolean = true) {
