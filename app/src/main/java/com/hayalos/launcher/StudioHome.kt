@@ -7,6 +7,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Slider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -259,6 +262,29 @@ object WidgetLayoutState {
         val targetRow = (row + dy).coerceAtLeast(0)
         val targetColumn = (column + dx).coerceIn(0, count - 1)
         moveTo(context, themeId, key, targetRow * count + targetColumn)
+    }
+
+    fun moveVisibleDirectional(
+        context: Context, themeId: String, key: String, dx: Int, dy: Int,
+        columns: Int, visibleKeys: Set<String>
+    ) {
+        val visibleOrder = order.filter { it in visibleKeys }
+        val from = visibleOrder.indexOf(key)
+        if (from < 0) return
+        val count = columns.coerceAtLeast(1)
+        val row = from / count
+        val column = from % count
+        val targetRow = (row + dy).coerceAtLeast(0)
+        val targetColumn = (column + dx).coerceIn(0, count - 1)
+        val target = (targetRow * count + targetColumn).coerceIn(0, visibleOrder.lastIndex)
+        if (target == from) return
+        val targetKey = visibleOrder[target]
+        val sourceIndex = order.indexOf(key)
+        val targetIndex = order.indexOf(targetKey)
+        if (sourceIndex < 0 || targetIndex < 0) return
+        order[sourceIndex] = targetKey
+        order[targetIndex] = key
+        save(context, themeId)
     }
 
     private fun moveTo(context: Context, themeId: String, key: String, target: Int) {
@@ -650,31 +676,44 @@ private fun StudioHomeContent(ui: UiCtx) {
             items(visible, key = { it }, span = { key -> GridItemSpan(if (WidgetLayoutState.width(key) > 210) maxLineSpan else 1) }) { key ->
                 val customWidth = WidgetLayoutState.width(key)
                 val customHeight = WidgetLayoutState.height(key)
-                var dragDistance = 0f
+                val visibleWidgetKeys = visible.toSet()
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     FocusBox(
                         Modifier.width(customWidth.dp).height(customHeight.dp)
-                            .pointerInput(key) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { dragDistance = 0f },
-                                    onDragEnd = { dragDistance = 0f },
-                                    onDragCancel = { dragDistance = 0f },
-                                    onDrag = { change, amount ->
-                                        dragDistance += if (abs(amount.x) > abs(amount.y)) amount.x else amount.y
-                                        if (abs(dragDistance) > 72f) {
-                                            val horizontal = abs(amount.x) >= abs(amount.y)
-                                            WidgetLayoutState.moveDirectional(
-                                                context, themeId, key,
-                                                dx = if (horizontal && dragDistance > 0f) 1 else if (horizontal) -1 else 0,
-                                                dy = if (!horizontal && dragDistance > 0f) 1 else if (!horizontal) -1 else 0,
-                                                columns = columns
-                                            )
-                                            dragDistance = 0f
+                            .pointerInput(key, themeId) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val longPress = awaitLongPressOrCancellation(down.id)
+                                    if (longPress != null) {
+                                        var dragX = 0f
+                                        var dragY = 0f
+                                        var moved = false
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            dragX += change.position.x - change.previousPosition.x
+                                            dragY += change.position.y - change.previousPosition.y
+                                            if (maxOf(abs(dragX), abs(dragY)) > 48.dp.toPx()) {
+                                                val horizontal = abs(dragX) >= abs(dragY)
+                                                WidgetLayoutState.moveVisibleDirectional(
+                                                    context, themeId, key,
+                                                    dx = if (horizontal) if (dragX > 0f) 1 else -1 else 0,
+                                                    dy = if (!horizontal) if (dragY > 0f) 1 else -1 else 0,
+                                                    columns = columns,
+                                                    visibleKeys = visibleWidgetKeys
+                                                )
+                                                dragX = 0f
+                                                dragY = 0f
+                                                moved = true
+                                            }
+                                            change.consume()
                                         }
+                                        if (!moved) editingWidget = key
                                     }
-                                )
+                                }
                             },
-                        onLongClick = { editingWidget = key },
+                        onLongClick = null,
                         onClick = { editingWidget = key }
                     ) { _ ->
                         StudioWidget(key, ui, Modifier.fillMaxSize())
