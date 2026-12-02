@@ -95,6 +95,11 @@ object HayalBackup {
     }
 
     suspend fun syncLibrary(context: Context, values: Map<String, Any>) {
+        val hasLibraryData = values.keys.any { key ->
+            key in setOf("fav", "hidden", "dock", "app_widgets") ||
+                key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
+        }
+        if (!hasLibraryData) return
         val favorites = (values["fav"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
         val hidden = (values["hidden"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
         val dock = (values["dock"] as? String).orEmpty().split(",").filter { it.isNotBlank() }
