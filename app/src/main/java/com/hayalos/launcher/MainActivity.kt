@@ -262,7 +262,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                     val shortAction = advanced.remoteAction(code, false)
                     val longAction = advanced.remoteAction(code, true)
                     val doubleAction = advanced.remoteDoubleAction(code)
-                    val hasMapping = shortAction != "none" || longAction != "none" || doubleAction != "none"
+                    // Kombinasyon için tanımlanan tuşlar, tekil eylemleri olmasa da dinlenmelidir.
+                    val hasComboMapping = advanced.remoteCombos().any { it.first == code || it.second == code }
+                    val hasMapping = shortAction != "none" || longAction != "none" ||
+                        doubleAction != "none" || hasComboMapping
                     if (!hasMapping) false
                     else if (e.type == KeyEventType.KeyDown) {
                         if (code !in remoteKeysDown) {
