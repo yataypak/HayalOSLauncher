@@ -103,19 +103,28 @@ fun FocusBox(
     var longFired by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
     val h = LocalHues.current
+    val isTvOs = LocalTheme.current.id == "tvos26"
+    val surfaceShape = if (isTvOs) RoundedCornerShape(20.dp) else shape
     val grow = LocalFocusGrow.current
-    val scale by animateFloatAsState(if (focused) grow else 1f, tween(120), label = "focusScale")
+    val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 170 else 120), label = "focusScale")
     val fill = when {
+        focused && isTvOs -> Color(0xAA6685A8)
         focused -> Ink.glassHi
+        selected && isTvOs -> Color(0x664D9CE8)
         selected -> h.a.copy(alpha = 0.16f)
+        isTvOs -> Color(0x553B4B62)
         else -> Ink.glass
     }
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape)
+            .clip(surfaceShape)
             .background(fill)
-            .border(if (focused) 2.dp else 1.dp, if (focused) h.a else if (selected) h.a.copy(alpha = 0.5f) else Ink.line, shape)
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused && isTvOs) Color.White else if (focused) h.a else if (selected) h.a.copy(alpha = 0.5f) else if (isTvOs) Color(0x55FFFFFF) else Ink.line,
+                surfaceShape
+            )
             .onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val code = n.keyCode
