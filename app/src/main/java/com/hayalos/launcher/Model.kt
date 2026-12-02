@@ -415,10 +415,15 @@ fun loadAppsFlow(ctx: Context, progressive: Boolean): Flow<List<TvApp>> = flow {
             ).also { AppCache.put(it) }
         } catch (_: Exception) { null }
         if (app != null) out.add(app)
-        if (progressive && (i + 1) % 24 == 0 && i + 1 < resolved.size) emit(out.toList())
+        // İlk görünen uygulamaları erken gönder; kalan ikonları daha küçük
+        // gruplar halinde arka planda tamamla.
+        val loaded = i + 1
+        if (progressive && (loaded == 8 || (loaded > 8 && loaded % 16 == 0)) && loaded < resolved.size) {
+            emit(out.toList())
+        }
     }
     emit(out.toList())
-}.flowOn(Dispatchers.Default)
+}.flowOn(Dispatchers.IO)
 
 @Suppress("DEPRECATION")
 fun loadApps(ctx: Context): List<TvApp> {
