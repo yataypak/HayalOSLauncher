@@ -88,9 +88,39 @@ object HayalBackup {
                 HayalSettingsRepository(context).restoreConfigValues(
                     launcher + advanced.filterKeys { it !in protectedKeys } + dataStore.filterKeys { it !in protectedKeys }
                 )
+                syncLibrary(context, launcher)
             }
             true
         }.getOrDefault(false)
+    }
+
+    fun syncLibrary(context: Context, values: Map<String, Any>) {
+        val favorites = (values["fav"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+        val hidden = (values["hidden"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+        val dock = (values["dock"] as? String).orEmpty().split(",").filter { it.isNotBlank() }
+        val counts = values.filterKeys { it.startsWith("cnt.") }
+        val last = values.filterKeys { it.startsWith("last.") }
+        val names = values.filterKeys { it.startsWith("name.") }
+        val packages = (favorites + hidden + dock +
+            counts.keys.map { it.removePrefix("cnt.") } +
+            last.keys.map { it.removePrefix("last.") } +
+            names.keys.map { it.removePrefix("name.") }).toSet()
+        val rows = packages.map { pkg ->
+            AppUsageEntity(
+                packageName = pkg,
+                launchCount = counts["cnt.$pkg"] as? Int ?: 0,
+                lastLaunched = last["last.$pkg"] as? Long ?: 0L,
+                customName = names["name.$pkg"] as? String ?: "",
+                favorite = pkg in favorites,
+                hidden = pkg in hidden,
+                dockPosition = dock.indexOf(pkg)
+            )
+        }
+        val dao = HayalDatabase.get(context).appUsage()
+        runBlocking(Dispatchers.IO) {
+            dao.clear()
+            if (rows.isNotEmpty()) dao.upsertAll(rows)
+        }
     }
 
     private fun encode(values: Map<String, *>): JSONObject {
