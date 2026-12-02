@@ -555,12 +555,12 @@ private fun MarketPulsePanel() {
         }
     }
     LaunchedEffect(Unit) {
-        while (true) { delay(7_200L); groupIndex = (groupIndex + 1) % 4 }
+        while (true) { delay(7_200L); groupIndex = (groupIndex + 1) % 3 }
     }
-    val titles = listOf("ALTIN PİYASASI", "DÖVİZ KURLARI", "KRİPTO PİYASASI", "BORSA İSTANBUL")
-    val subtitles = listOf("Değerli metaller • TL bazında", "Başlıca para birimleri • TL", "Önde gelen coin'ler • TL", "BIST şirketleri • son işlem fiyatı")
+    val titles = listOf("ALTIN PİYASASI", "KRİPTO PİYASASI", "BORSA İSTANBUL")
+    val subtitles = listOf("Değerli metaller • TL bazında", "Önde gelen coinler • TL", "BIST şirketleri • son işlem fiyatı")
     val accent = when (groupIndex) {
-        0 -> Color(0xFFFFD36A); 1 -> Color(0xFF74D6C5); 2 -> Color(0xFFB99BFF); else -> Color(0xFF79B8FF)
+        0 -> Color(0xFFFFD36A); 1 -> Color(0xFFB99BFF); else -> Color(0xFF79B8FF)
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
@@ -576,11 +576,31 @@ private fun MarketPulsePanel() {
             Text(if (snapshot != null) "GÜNCEL VERİ" else if (loadFailed) "BAĞLANTI BEKLENİYOR" else "VERİ ALINIYOR",
                 color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("DÖVİZ KURLARI", color = Color(0xFF74D6C5), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Spacer(Modifier.width(7.dp))
+            Text("USD • EUR • GBP • CHF / TL", color = Color(0xFF9BAABD), fontSize = 7.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        val forexEntries = snapshot?.forex.orEmpty()
+        if (forexEntries.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x221D2A3A)),
+                contentAlignment = Alignment.Center) {
+                Text(if (loadFailed) "Döviz verisi alınamadı • bağlantı yeniden denenecek" else "Döviz kurları yükleniyor…",
+                    color = Color(0xFFB9C5D4), fontSize = 9.sp)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                forexEntries.take(4).forEach { quote -> MarketQuoteTile(quote, Color(0xFF74D6C5), Modifier.weight(1f)) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         Crossfade(targetState = groupIndex, animationSpec = tween(720), label = "market-group-fade") { active ->
             val activeEntries = when (active) {
-                0 -> snapshot?.gold.orEmpty(); 1 -> snapshot?.forex.orEmpty()
-                2 -> snapshot?.crypto.orEmpty(); else -> snapshot?.stocks.orEmpty()
+                0 -> snapshot?.gold.orEmpty()
+                1 -> snapshot?.crypto.orEmpty()
+                else -> snapshot?.stocks.orEmpty()
             }
             if (activeEntries.isEmpty()) {
                 Box(Modifier.fillMaxWidth().height(66.dp), contentAlignment = Alignment.Center) {
@@ -596,7 +616,7 @@ private fun MarketPulsePanel() {
         Spacer(Modifier.height(7.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(4) { index ->
+                repeat(3) { index ->
                     Box(Modifier.width(if (index == groupIndex) 17.dp else 5.dp).height(4.dp).clip(CircleShape)
                         .background(if (index == groupIndex) accent else Color.White.copy(alpha = 0.24f)))
                 }
