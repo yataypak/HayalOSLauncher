@@ -393,7 +393,7 @@ fun PrayerSettingsContent(onClose: () -> Unit = {}) {
 }
 
 @Composable
-fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean = false) {
     var surah by remember { mutableIntStateOf(1) }
     var verseIndex by remember { mutableIntStateOf(0) }
     var verses by remember { mutableStateOf<List<QuranVerse>>(emptyList()) }
@@ -416,7 +416,18 @@ fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     Panel(modifier, "KUR'AN-I KERİM • SÛRE ${surah}/114") {
         if (loading) Text("Ayetler yükleniyor…", color = Ink.muted, fontSize = 9.sp)
         else if (verse == null) Text("Kur'an içeriği için internet bağlantısı gerekli.", color = Ink.muted, fontSize = 9.sp)
-        else {
+        else if (expanded) {
+            val visibleVerses = verses.drop(verseIndex).take(8)
+            LazyColumn(Modifier.fillMaxWidth().height(190.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(visibleVerses) { item ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(item.arabic, color = LocalTheme.current.hues.a, fontSize = 17.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                        Text(item.translation, color = Ink.text, fontSize = 9.sp)
+                        Text("Ayet ${item.numberInSurah}", color = Ink.muted, fontSize = 8.sp)
+                    }
+                }
+            }
+        } else {
             Crossfade(targetState = verse.globalNumber, label = "quranAyahFade") { number ->
                 val current = verses.firstOrNull { it.globalNumber == number }
                 if (current != null) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
