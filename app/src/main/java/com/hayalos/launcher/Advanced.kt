@@ -166,7 +166,8 @@ class AdvancedPrefs(context: Context) {
             val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
             val hash = hashPin(pin, salt)
             p.edit().putString("pin_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-                .putString("pin_hash", Base64.encodeToString(hash, Base64.NO_WRAP)).apply()
+                .putString("pin_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
+                .remove("pin_failed_attempts").remove("pin_lock_until").apply()
             true
         } catch (_: Exception) { false }
     }
@@ -210,6 +211,7 @@ class AdvancedPrefs(context: Context) {
     fun allowedPackages(): Set<String> = (dataStoreValues["child_allowed"] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: p.getStringSet("child_allowed", emptySet())?.toSet() ?: emptySet()
 
     fun toggleAllowed(pkg: String) {
+        if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(pkg)) return
         val set = allowedPackages().toMutableSet()
         if (!set.add(pkg)) set.remove(pkg)
         dataStoreValues = dataStoreValues + ("child_allowed" to set.toSet())
@@ -301,9 +303,10 @@ class AdvancedPrefs(context: Context) {
     fun remoteProfile(): String = p.getString("remote_profile", "android_tv") ?: "android_tv"
 
     fun setRemoteProfile(profile: String) {
-        p.edit().putString("remote_profile", profile).apply()
-        saveValue("remote_profile", profile)
-        val defaults = when (profile) {
+        val safeProfile = remoteProfiles.firstOrNull { it.first == profile }?.first ?: "android_tv"
+        p.edit().putString("remote_profile", safeProfile).apply()
+        saveValue("remote_profile", safeProfile)
+        val defaults = when (safeProfile) {
             "mibox" -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search", KeyEvent.KEYCODE_F2 to "widgets")
             "hiremco" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_GUIDE to "control")
             "samsung" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_TV to "home")
