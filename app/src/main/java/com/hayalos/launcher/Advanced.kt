@@ -296,6 +296,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val scope = rememberCoroutineScope()
     var pinDialog by remember { mutableStateOf(false) }
     var captureRemoteKey by remember { mutableStateOf(false) }
+    var remoteActionTarget by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
     var currentPin by remember { mutableStateOf("") }
@@ -362,7 +363,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 val pressLabel = if (longPress) "Uzun basma" else "Kısa basma"
                 val actionLabel = availableRemoteActions.firstOrNull { it.first == action }?.second ?: "Atanmadı"
                 add(SRow("$label • $pressLabel", "Tuş kodu: $key", actionLabel) {
-                    advanced.setRemoteAction(key, next.first, longPress)
+                    remoteActionTarget = key to longPress
                 })
             }
         }
@@ -405,10 +406,29 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index) { section = index }
             }
         }
+        if (section == 1) RemoteControlPreview(advanced.remoteProfile())
         SettingsList(visibleRows, Modifier.weight(1f))
     }
 
     if (captureRemoteKey) RemoteKeyCaptureDialog(advanced) { captureRemoteKey = false }
+    remoteActionTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { remoteActionTarget = null },
+            title = { Text("Tuş komutu seç") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(availableRemoteActions) { item ->
+                        GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
+                            selected = advanced.remoteAction(target.first, target.second) == item.first) {
+                            advanced.setRemoteAction(target.first, item.first, target.second)
+                            remoteActionTarget = null
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { remoteActionTarget = null }) { Text("Kapat") } }
+        )
+    }
 
     if (pinDialog) {
         AlertDialog(
@@ -456,7 +476,44 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
 
 @Composable
-private fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
+private @Composable
+private fun RemoteControlPreview(profile: String) {
+    val brand = when (profile) {
+        "mibox" -> "Xiaomi Mi Remote"
+        "hiremco" -> "Hiremco Kumanda"
+        "samsung" -> "Samsung Smart Remote"
+        "fire_tv" -> "Amazon Fire TV Remote"
+        "lg" -> "LG Magic Remote"
+        "arcelik" -> "Arçelik / Beko Kumanda"
+        else -> "Android TV / Google TV Kumandası"
+    }
+    val keys = when (profile) {
+        "hiremco", "samsung", "lg", "arcelik" -> listOf("POWER", "SOURCE", "GUIDE", "INFO", "RED", "GREEN", "YELLOW", "BLUE", "CH+", "CH−", "VOL+", "VOL−")
+        "fire_tv" -> listOf("POWER", "HOME", "BACK", "MENU", "VOICE", "PLAY/PAUSE", "PREV", "NEXT")
+        "mibox" -> listOf("POWER", "GOOGLE", "HOME", "BACK", "MENU", "LIVE", "PLAY/PAUSE")
+        else -> listOf("POWER", "INPUT", "HOME", "BACK", "MENU", "GUIDE", "INFO", "PLAY/PAUSE", "VOL+", "VOL−", "CH+", "CH−")
+    }
+    Panel(Modifier.fillMaxWidth(), "Seçili kumanda • $brand") {
+        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                keys.take(3).forEach { key -> GlassButton(key, Icons.Rounded.Tune, Modifier.weight(1f)) {} }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                GlassButton("▲", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+                GlassButton("◀", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+                GlassButton("OK", Icons.Rounded.Check, Modifier.weight(1f)) {}
+                GlassButton("▶", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+                GlassButton("▼", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                keys.drop(3).take(5).forEach { key -> GlassButton(key, Icons.Rounded.Tune, Modifier.weight(1f)) {} }
+            }
+            Text("Tuş etiketleri seçilen kumanda profiline göre gösterilir. Üreticiye göre fiziksel tuş dizilimi değişebilir.", color = Ink.muted, fontSize = 9.sp)
+        }
+    }
+}
+
+fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
     val requester = remember { FocusRequester() }
     var captured by remember { mutableStateOf("") }
     AlertDialog(
