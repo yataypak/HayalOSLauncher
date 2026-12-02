@@ -997,55 +997,119 @@ fun AnalogClockPanel(modifier: Modifier = Modifier) {
 @Composable
 fun CalendarPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val cal = Calendar.getInstance()
-    val today = cal.get(Calendar.DAY_OF_MONTH)
-    val first = (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
-    val offset = (first.get(Calendar.DAY_OF_WEEK) + 5) % 7   // Pazartesi başlangıç
-    val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-    Panel(modifier, SimpleDateFormat("MMMM yyyy", trLocale).format(Date()).replaceFirstChar { it.uppercase() }, pad = 8.dp) {
-        Row(Modifier.fillMaxWidth()) { listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa").forEach { Text(it, color = Ink.muted, fontSize = 7.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) } }
-        var d = 1 - offset
-        while (d <= days) {
+    var monthOffset by remember { mutableStateOf(0) }
+    val today = Calendar.getInstance()
+    val month = (today.clone() as Calendar).apply {
+        add(Calendar.MONTH, monthOffset)
+        set(Calendar.DAY_OF_MONTH, 1)
+    }
+    val firstWeekday = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
+    val monthDays = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val title = SimpleDateFormat("MMMM yyyy", trLocale).format(month.time)
+        .replaceFirstChar { it.uppercase(trLocale) }
+    Panel(modifier, "Takvim", pad = 8.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", color = h.a, fontSize = 22.sp, modifier = Modifier.clickable { monthOffset-- }.padding(horizontal = 8.dp))
+            Text(title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Text("›", color = h.a, fontSize = 22.sp, modifier = Modifier.clickable { monthOffset++ }.padding(horizontal = 8.dp))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa").forEach {
+                Text(it, color = Ink.muted, fontSize = 7.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            }
+        }
+        for (week in 0 until 6) {
             Row(Modifier.fillMaxWidth()) {
-                for (i in 0 until 7) {
-                    val n = d + i
-                    val isToday = n == today
-                    Box(Modifier.weight(1f).padding(1.dp).clip(CircleShape).background(if (isToday) h.a else Color.Transparent), contentAlignment = Alignment.Center) {
-                        Text(if (n in 1..days) n.toString() else "", color = if (isToday) Color(0xFF050609) else Ink.text, fontSize = 8.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
+                for (day in 0 until 7) {
+                    val cell = week * 7 + day
+                    val number = cell - firstWeekday + 1
+                    val inMonth = number in 1..monthDays
+                    val isToday = monthOffset == 0 && inMonth && number == today.get(Calendar.DAY_OF_MONTH)
+                    val shownNumber = when {
+                        number < 1 -> {
+                            val previous = (month.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
+                            previous.getActualMaximum(Calendar.DAY_OF_MONTH) + number
+                        }
+                        number > monthDays -> number - monthDays
+                        else -> number
+                    }
+                    Box(
+                        Modifier.weight(1f).padding(1.dp).height(19.dp).clip(CircleShape)
+                            .background(if (isToday) h.a else Color.Transparent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(shownNumber.toString(),
+                            color = if (isToday) Color(0xFF050609) else if (inMonth) Ink.text else Ink.muted.copy(alpha = 0.42f),
+                            fontSize = 8.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
-            d += 7
         }
+        Text("Bugün: " + SimpleDateFormat("d MMMM", trLocale).format(today.time), color = Ink.muted, fontSize = 8.sp)
     }
 }
-
 @Composable
 fun WorldClockPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val now = rememberNow(10_000)
-    val zones = listOf("İstanbul" to "Europe/Istanbul", "Londra" to "Europe/London", "New York" to "America/New_York", "Tokyo" to "Asia/Tokyo", "Dubai" to "Asia/Dubai")
+    val now = rememberNow(15_000)
+    val zones = listOf(
+        "İstanbul" to "Europe/Istanbul",
+        "Londra" to "Europe/London",
+        "New York" to "America/New_York",
+        "Tokyo" to "Asia/Tokyo",
+        "Dubai" to "Asia/Dubai"
+    )
+    val localDay = Calendar.getInstance().apply {
+        timeInMillis = now
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }
     Panel(modifier, "Dünya saati", pad = 9.dp) {
-        zones.forEach { (n, id) ->
-            val f = SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone(id) }
-            Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                Text(n, color = Ink.muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
-                Text(f.format(Date(now)), color = if (id == "Europe/Istanbul") h.a else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        zones.forEach { (city, zoneId) ->
+            val zone = java.util.TimeZone.getTimeZone(zoneId)
+            val cityCalendar = Calendar.getInstance(zone).apply { timeInMillis = now }
+            val clock = SimpleDateFormat("HH:mm:ss", Locale.US).apply { timeZone = zone }
+            val date = SimpleDateFormat("EEE, d MMM", trLocale).apply { timeZone = zone }
+            val cityDay = (cityCalendar.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            val dayDelta = ((cityDay.timeInMillis - localDay.timeInMillis) / 86_400_000L).toInt()
+            val dayLabel = when (dayDelta) {
+                -1 -> "Dün"
+                0 -> "Bugün"
+                1 -> "Yarın"
+                else -> if (dayDelta < 0) "${-dayDelta} gün önce" else "${dayDelta} gün sonra"
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(city, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${date.format(cityCalendar.time)} · $dayLabel", color = Ink.muted, fontSize = 7.sp)
+                }
+                Text(clock.format(Date(now)), color = if (zoneId == "Europe/Istanbul") h.a else Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
-
 @Composable
 fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
-    val h = LocalTheme.current.hues
     Panel(modifier, "Kişisel not", "Düzenle", { ui.editNote() }) {
-        val n = ui.cfg.note.value
-        if (n.isBlank()) Text("Not yok. Düzenle'ye basarak yaz.", color = Ink.muted, fontSize = 10.sp)
-        else Text(n, color = Ink.text, fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        val note = ui.cfg.note.value.trim()
+        if (note.isBlank()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Henüz not eklenmedi", color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text("Kısa notlarını ve hatırlatmalarını burada sakla.", color = Ink.muted, fontSize = 9.sp)
+                Text("Not yaz", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { ui.editNote() }.padding(top = 2.dp))
+            }
+        } else {
+            Text(note, color = Ink.text, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Text("${note.length} karakter", color = Ink.muted, fontSize = 7.sp)
+            }
+        }
     }
 }
-
 @Composable
 fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
