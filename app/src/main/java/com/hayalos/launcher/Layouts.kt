@@ -212,6 +212,7 @@ private fun CosmicHome(ui: UiCtx) {
     val c = ui.cfg
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBar(ui, Modifier.fillMaxWidth().height(40.dp))
+        BreakingNewsTicker(ui, Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (c.wClock.value) ClockBlock(ui, 54.sp, Modifier.widthIn(max = 220.dp), 13.sp)
             if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(0.9f).fillMaxHeight())
