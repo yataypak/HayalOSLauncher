@@ -470,21 +470,27 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val h = LocalTheme.current.hues
     var list by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }) }
+    var listenerConnected by remember { mutableStateOf(HayalNotificationListener.connected) }
     LaunchedEffect(Unit) {
         HayalNotificationListener.restore(ctx)
         while (true) {
             list = HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }
-            delay(1500)
+            listenerConnected = HayalNotificationListener.connected
+            delay(800)
         }
     }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Bildirim merkezi", list.size.toString() + " bildirim • yalnızca bu cihazda tutulur", onBack) {
+        PageHeader("Bildirim merkezi", "${list.size} bildirim • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack) {
             GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList() }
             Spacer(Modifier.width(8.dp))
             GlassButton("Erişim izni", Icons.Rounded.Notifications) { ui.go("permissions") }
         }
-        if (list.isEmpty()) Text("Henüz bildirim yok. Bildirimleri görmek için HayalOS'a bildirim erişimi ver.", color = Ink.muted, fontSize = 12.sp)
+        if (!listenerConnected) Panel(Modifier.fillMaxWidth()) {
+            Text("Canlı bildirim bağlantısı kapalı. İzin ve Erişim Merkezi'nden 'HayalOS Bildirim Köprüsü' erişimini etkinleştir; ardından bu ekrana dönüp Yenile'ye bas.", color = Ink.muted, fontSize = 11.sp)
+            GlassButton("Bildirim erişimini ayarla", Icons.Rounded.Notifications) { ui.go("permissions") }
+        }
+        if (list.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = Ink.muted, fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(list, key = { it.key }) { n ->
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
@@ -498,7 +504,8 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                         }
                         Text(fmt.format(Date(n.time)), color = Ink.muted, fontSize = 10.sp)
                         GlassButton("Aç", Icons.Rounded.PlayArrow) {
-                            runCatching {
+                            val opened = HayalNotificationListener.openNotification(n.key)
+                            if (!opened) runCatching {
                                 ctx.packageManager.getLaunchIntentForPackage(n.packageName)?.let { ctx.startActivity(it) }
                             }
                         }
