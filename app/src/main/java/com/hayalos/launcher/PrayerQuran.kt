@@ -407,13 +407,58 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     }
 }
 
+
+@Composable
+private fun PrayerAdhanControls(context: Context, next: PrayerTime?, now: Long) {
+    val enabled = PrayerPrefs.enabled(context)
+    val remaining = (next?.millis ?: now) - now
+    val minute = if (enabled && remaining in 1..300_000L) ((remaining + 59_999L) / 60_000L).toInt().coerceIn(1, 5) else 0
+    val tone = when (minute) {
+        5 -> Color(0xFF62C9E8)
+        4 -> Color(0xFF7ED6B0)
+        3 -> Color(0xFFFFD166)
+        2 -> Color(0xFFFFA45B)
+        1 -> Color(0xFFFF6B7A)
+        else -> LocalTheme.current.hues.a
+    }
+    val pulse = rememberInfiniteTransition(label = "dashboard-adhan-pulse").animateFloat(
+        initialValue = 0.42f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
+        label = "dashboard-adhan-alpha"
+    ).value
+    Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (enabled) "SESLİ EZAN AÇIK" else "SESLİ EZAN KAPALI",
+            color = if (enabled) Color(0xFF77D9A8) else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (enabled) Color(0xFF4BCB91).copy(alpha = 0.16f) else Ink.glass)
+            .clickable { PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context)) },
+            contentAlignment = Alignment.Center) {
+            Icon(if (enabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                contentDescription = if (enabled) "Ezan sesini kapat" else "Ezan sesini aç",
+                tint = if (enabled) Color(0xFF77D9A8) else Ink.muted, modifier = Modifier.size(17.dp))
+        }
+    }
+    if (minute > 0) {
+        Row(Modifier.fillMaxWidth().height(25.dp).clip(RoundedCornerShape(7.dp))
+            .background(tone.copy(alpha = 0.13f + pulse * 0.09f))
+            .border(1.dp, tone.copy(alpha = pulse * 0.75f), RoundedCornerShape(7.dp))
+            .padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Rounded.VolumeUp, null, tint = tone.copy(alpha = pulse), modifier = Modifier.size(14.dp))
+            Text("SESLİ EZAN OKUNACAK • ${minute} DK", color = tone.copy(alpha = pulse),
+                fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
+    }
+}
+
 @Composable
 fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean = false) {
     val context = LocalContext.current
     val cityIndex = PrayerPrefs.city(context)
     val city = Cities[cityIndex]
     var mode by remember { mutableIntStateOf(PrayerPrefs.mode(context)) }
-    val now = rememberNow(30000L)
+    val now = rememberNow(1000L)
     val cal = Calendar.getInstance().apply { timeInMillis = now }
     val month = cal.get(Calendar.MONTH) + 1
     val year = cal.get(Calendar.YEAR)
@@ -441,6 +486,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
         else -> listOf(cal)
     }
     Panel(modifier, "NAMAZ VAKİTLERİ • ${city.name}") {
+        PrayerAdhanControls(context, next, now)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Günlük", "Haftalık", "Aylık").forEachIndexed { index, label ->
                 FocusBox(Modifier.weight(1f).height(27.dp), RoundedCornerShape(8.dp), onClick = { mode = index; PrayerPrefs.setMode(context, index) }) { focused ->
