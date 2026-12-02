@@ -354,8 +354,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
 fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     val store = ui.store
     val recent = if (store.guestMode) emptyList() else ui.apps
+        .distinctBy { it.pkg }
         .filter { (store.last[it.pkg] ?: 0L) > 0L }
-        .sortedByDescending { store.last[it.pkg] ?: 0L }
+        .sortedWith(compareByDescending<TvApp> { store.last[it.pkg] ?: 0L }.thenBy { it.label.lowercase(TrLocale) })
     val timeFormat = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama", onBack) {
@@ -366,6 +367,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Apps, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(42.dp))
                     Text(if (store.guestMode) "Misafir oturumunda uygulama geçmişi gösterilmez." else "Henüz açılmış uygulama yok.", color = Ink.muted, fontSize = 13.sp)
+                    if (!store.guestMode) GlassButton("Uygulamalara göz at", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
             }
         } else {
@@ -398,7 +400,13 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); try { fr.requestFocus() } catch (_: Exception) {} }
-    val results = if (q.isBlank()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
+    val normalizedQuery = q.trim()
+    val results = remember(apps, normalizedQuery) {
+        if (normalizedQuery.isBlank()) apps.distinctBy { it.pkg }
+        else apps.distinctBy { it.pkg }
+            .filter { it.label.contains(normalizedQuery, ignoreCase = true) }
+            .sortedWith(compareBy<TvApp> { if (it.label.startsWith(normalizedQuery, ignoreCase = true)) 0 else 1 }.thenBy { it.label.lowercase(TrLocale) })
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Ara", "Uygulama adını yaz", onBack)
         OutlinedTextField(
@@ -413,9 +421,18 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
                 focusedLeadingIconColor = h.a, unfocusedLeadingIconColor = Ink.muted
             )
         )
-        Spacer(Modifier.height(12.dp))
-        if (results.isEmpty()) Text("Sonuç yok.", color = Ink.muted)
-        LazyVerticalGrid(
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(0.6f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (normalizedQuery.isBlank()) "${results.size} uygulama" else "${results.size} sonuç", color = Ink.muted, fontSize = 10.sp)
+            if (q.isNotEmpty()) GlassButton("Temizle", Icons.Rounded.Delete) { q = "" }
+        }
+        Spacer(Modifier.height(6.dp))
+        if (results.isEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("“$normalizedQuery” için sonuç bulunamadı.", color = Ink.muted, fontSize = 12.sp)
+                Text("Uygulama adının bir bölümünü deneyebilirsin.", color = Ink.muted, fontSize = 10.sp)
+            }
+        } else LazyVerticalGrid(
             columns = GridCells.Adaptive(120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(5.dp)
         ) {
@@ -437,8 +454,14 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
 fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val h = LocalTheme.current.hues
-    var list by remember { mutableStateOf(HayalNotificationListener.items.toList()) }
-    LaunchedEffect(Unit) { HayalNotificationListener.restore(ctx); while (true) { list = HayalNotificationListener.items.toList(); delay(1500) } }
+    var list by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }) }
+    LaunchedEffect(Unit) {
+        HayalNotificationListener.restore(ctx)
+        while (true) {
+            list = HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }
+            delay(1500)
+        }
+    }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Bildirim merkezi", list.size.toString() + " bildirim • yalnızca bu cihazda tutulur", onBack) {
