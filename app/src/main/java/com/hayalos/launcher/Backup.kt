@@ -94,7 +94,7 @@ object HayalBackup {
         }.getOrDefault(false)
     }
 
-    fun syncLibrary(context: Context, values: Map<String, Any>) {
+    suspend fun syncLibrary(context: Context, values: Map<String, Any>) {
         val favorites = (values["fav"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
         val hidden = (values["hidden"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
         val dock = (values["dock"] as? String).orEmpty().split(",").filter { it.isNotBlank() }
@@ -117,10 +117,8 @@ object HayalBackup {
             )
         }
         val dao = HayalDatabase.get(context).appUsage()
-        runBlocking(Dispatchers.IO) {
-            dao.clear()
-            if (rows.isNotEmpty()) dao.upsertAll(rows)
-        }
+        dao.clear()
+        if (rows.isNotEmpty()) dao.upsertAll(rows)
     }
 
     private fun encode(values: Map<String, *>): JSONObject {
