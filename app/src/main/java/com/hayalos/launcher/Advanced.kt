@@ -285,6 +285,8 @@ fun playHayalBootSound() {
 }
 
 private val remoteKeys = listOf(
+    KeyEvent.KEYCODE_DPAD_CENTER to "OK / D-Pad Center",
+    KeyEvent.KEYCODE_ENTER to "Enter", KeyEvent.KEYCODE_BUTTON_A to "A",
     KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "F2",
     KeyEvent.KEYCODE_F3 to "F3", KeyEvent.KEYCODE_F4 to "F4",
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "Oynat / Duraklat",
