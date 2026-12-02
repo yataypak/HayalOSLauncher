@@ -128,6 +128,8 @@ object PrayerPrefs {
     fun setMode(context: Context, mode: Int) { context.getSharedPreferences(PREFS, 0).edit().putInt(MODE, mode.coerceIn(0, 2)).apply() }
     fun enabled(context: Context): Boolean = context.getSharedPreferences(PREFS, 0).getBoolean(ENABLED, false)
     fun setEnabled(context: Context, enabled: Boolean) { context.getSharedPreferences(PREFS, 0).edit().putBoolean(ENABLED, enabled).apply(); if (enabled) PrayerReminderScheduler.scheduleNext(context) else PrayerReminderScheduler.cancel(context) }
+    fun testPlaying(context: Context): Boolean = context.getSharedPreferences(PREFS, 0).getBoolean("adhan_test_playing", false)
+    fun setTestPlaying(context: Context, playing: Boolean) { context.getSharedPreferences(PREFS, 0).edit().putBoolean("adhan_test_playing", playing).apply() }
     fun audio(context: Context): String = context.getSharedPreferences(PREFS, 0).getString(AUDIO, adhanOptions.first().second) ?: adhanOptions.first().second
     fun setAudio(context: Context, file: String) { context.getSharedPreferences(PREFS, 0).edit().putString(AUDIO, file).apply() }
     fun audioUrl(context: Context): String = "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/" + Uri.encode(audio(context), "-_.!~'()*")
@@ -206,12 +208,14 @@ class AdhanPlaybackService : Service() {
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            PrayerPrefs.setTestPlaying(this, false)
             player?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() }
             player = null
             stopForeground(true)
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_PLAY_TEST) PrayerPrefs.setTestPlaying(this, true)
         val notification: Notification = NotificationCompat.Builder(this, "hayalos_adhan")
             .setSmallIcon(R.drawable.ic_hayalos).setContentTitle("HayalOS • Ezan vakti")
             .setContentText("Namaz vakti geldi").setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).build()
@@ -221,14 +225,14 @@ class AdhanPlaybackService : Service() {
             player = MediaPlayer().apply {
                 setDataSource(PrayerPrefs.audioUrl(this@AdhanPlaybackService))
                 setOnPreparedListener { it.start() }
-                setOnCompletionListener { stopSelf() }
-                setOnErrorListener { _, _, _ -> stopSelf(); true }
+                setOnCompletionListener { PrayerPrefs.setTestPlaying(this@AdhanPlaybackService, false); stopSelf() }
+                setOnErrorListener { _, _, _ -> PrayerPrefs.setTestPlaying(this@AdhanPlaybackService, false); stopSelf(); true }
                 prepareAsync()
             }
         }.onFailure { stopSelf() }
         return START_NOT_STICKY
     }
-    override fun onDestroy() { player?.release(); player = null; super.onDestroy() }
+    override fun onDestroy() { PrayerPrefs.setTestPlaying(this, false); player?.release(); player = null; super.onDestroy() }
 }
 
 data class QuranSurah(val number: Int, val name: String, val english: String, val ayahCount: Int)
@@ -398,13 +402,20 @@ fun PrayerSettingsContent(onClose: () -> Unit = {}) {
         if (Build.VERSION.SDK_INT >= 31 && !alarmManager.canScheduleExactAlarms()) GlassButton("Tam zamanlı alarm iznini ver", Icons.Rounded.VolumeUp, Modifier.fillMaxWidth()) {
             runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
-        var testingAdhan by remember { mutableStateOf(false) }
+        var testingAdhan by remember { mutableStateOf(PrayerPrefs.testPlaying(context)) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                testingAdhan = PrayerPrefs.testPlaying(context)
+                delay(500L)
+            }
+        }
         GlassButton(if (testingAdhan) "Ezan denemesini sustur" else "Ezan sesini dene", if (testingAdhan) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, Modifier.fillMaxWidth()) {
             val i = Intent(context, AdhanPlaybackService::class.java).apply {
                 action = if (testingAdhan) AdhanPlaybackService.ACTION_STOP else AdhanPlaybackService.ACTION_PLAY_TEST
             }
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
             testingAdhan = !testingAdhan
+            PrayerPrefs.setTestPlaying(context, testingAdhan)
         }
         Text("Ezan sesi internetten akıtılır. Cihazın tam alarm izni kapalıysa Android daha esnek zamanlama kullanabilir.", color = Ink.muted, fontSize = 8.sp)
     }
