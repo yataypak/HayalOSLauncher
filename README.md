@@ -88,7 +88,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 - Namaz alarmları uygulama güncellemesinden sonra da otomatik yeniden planlanır.
 - Dikey büyütülen hava durumu widget'ına beş günlük tahmin ve en yüksek/en düşük sıcaklıklar eklendi.
 - Haber, spor ve döviz akışlarında yenileme boş sonuç döndürürse son geçerli önbellek korunur; kompakt kartta önbellek durumu belirtilir.
-- JSON yedekleme/geri yükleme DataStore (tamsayı, uzun sayı ve ondalık değerler dahil), namaz/ezan, özel akış kaynakları, güncelleme bildirim tercihleri, dock görünüm ayarları ve Icon Studio eşleştirmelerini de kapsayacak şekilde genişletildi.
+- JSON yedekleme/geri yükleme DataStore (tamsayı, uzun sayı ve ondalık değerler dahil), namaz/ezan, özel akış kaynakları, güncelleme bildirim tercihleri, dock görünüm ayarları ve Icon Studio eşleştirmelerini kapsar; favoriler, gizli uygulamalar, özel adlar, dock sırası ve kullanım geçmişi Room'a da geri yazılır.
 - Ebeveyn PIN hash/salt verileri DataStore migration kapsamı dışında bırakıldı; daha önce taşınmış PIN kayıtları için geri kazanım eklendi ve tüm yedekleme yollarında PIN alanları filtrelendi.
 - Widget Studio tercihlerinin eksik migration nedeniyle kaybolmaması için widget düzen deposunun temizlenmesi ertelendi; daha önce taşınan tüm görünüm anahtarları için geriye dönük okuma ve sıfırlamada eski anahtarları temizleme eklendi.
 - Favori, gizli uygulama, özel ad, dock ve kullanım geçmişi verileri DataStore migration kapsamından çıkarıldı; önceki sürümlerde taşınmış verileri SharedPreferences ve Room'a geri alma eklendi.
