@@ -44,7 +44,7 @@ import java.util.Locale
 private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val baseDensity = LocalDensity.current
-        val compactScale = minOf(maxWidth.value / 1280f, maxHeight.value / 650f).coerceIn(0.72f, 1f)
+        val compactScale = minOf(maxWidth.value / 1280f, maxHeight.value / 720f).coerceIn(0.58f, 1f)
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density * compactScale, baseDensity.fontScale)
         ) {
