@@ -123,6 +123,14 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
     }
     fun go(a: () -> Unit) { onDismiss(); a() }
 
+    // Sistem ses tuşları veya fiziksel kumanda panel dışından sesi değiştirdiğinde de gösterge güncel kalsın.
+    LaunchedEffect(Unit) {
+        while (true) {
+            sync()
+            delay(500)
+        }
+    }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
             val panelMaxHeight = (maxHeight - 32.dp).coerceAtLeast(200.dp)
