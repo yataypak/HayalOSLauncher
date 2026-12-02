@@ -36,7 +36,7 @@ HayalOS; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşa
 - TV/HDMI: Android TV Input Manager tarafından sağlanan girişleri listeleme; cihaz üreticisi izin verirse uygulama içi önizleme.
 - Secure ADB: durum görüntüleme ve yalnızca gerekli sistem izni verilmiş cihazlarda açma/kapatma.
 - Performance Lab: RAM, launcher heap ve ölçülebilen açılış süreleri; tasarruf profili ve rapor.
-- JSON yedekleme/geri yükleme: SharedPreferences ve Preferences DataStore ayarları, tema başına dock yönü ve widget yerleşimleri, namaz/ezan tercihleri, özel akış kaynakları, güncelleme bildirim tercihleri dock görünüm ayarları (stil, simge boyutu/aralığı, etiketler, arka plan saydamlığı) ve Icon Studio eşleştirmeleri birlikte taşınır; ebeveyn PIN özeti ve tuzu yedeğe dahil edilmez. Özel simgelerin kaynak görsel URI izinleri farklı cihazlarda yeniden istenebilir.
+- JSON yedekleme/geri yükleme: SharedPreferences ve Preferences DataStore ayarları, tema başına dock yönü ve widget yerleşimleri, namaz/ezan tercihleri, özel akış kaynakları, güncelleme bildirim tercihleri ve dock görünüm ayarları (stil, simge boyutu/aralığı, etiketler, arka plan saydamlığı) ve Icon Studio eşleştirmeleri birlikte taşınır; ebeveyn PIN özeti ve tuzu yedeğe dahil edilmez. Özel simgelerin kaynak görsel URI izinleri farklı cihazlarda yeniden istenebilir.
 
 ## Ayarlar kategorileri
 
@@ -87,7 +87,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 - Namaz alarmları uygulama güncellemesinden sonra da otomatik yeniden planlanır.
 - Dikey büyütülen hava durumu widget'ına beş günlük tahmin ve en yüksek/en düşük sıcaklıklar eklendi.
 - Haber, spor ve döviz akışlarında yenileme boş sonuç döndürürse son geçerli önbellek korunur; kompakt kartta önbellek durumu belirtilir.
-- JSON yedekleme/geri yükleme DataStore, namaz/ezan, özel akış kaynakları, güncelleme bildirim tercihleri, dock görünüm ayarları ve Icon Studio eşleştirmelerini de kapsayacak şekilde genişletildi.
+- JSON yedekleme/geri yükleme DataStore (tamsayı, uzun sayı ve ondalık değerler dahil), namaz/ezan, özel akış kaynakları, güncelleme bildirim tercihleri, dock görünüm ayarları ve Icon Studio eşleştirmelerini de kapsayacak şekilde genişletildi.
 - Ebeveyn PIN hash/salt verileri DataStore migration kapsamı dışında bırakıldı; daha önce taşınmış PIN kayıtları için geri kazanım eklendi ve tüm yedekleme yollarında PIN alanları filtrelendi.
 - Remote Content Updates: uygulama açılışında 6 saatte bir kontrol, Update Center'da elle kontrol ve SHA-256 doğrulamalı JSON katalog indirme.
 
