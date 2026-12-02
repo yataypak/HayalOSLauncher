@@ -238,7 +238,12 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean) {
 @Composable
 private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean) {
     val inf = rememberInfiniteTransition(label = "themeBg")
-    val tAnim = inf.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(70000, easing = LinearEasing)), label = "bgT")
+    // Animasyon kapalıyken sonsuz geçiş üretme; düşük donanımlı TV'lerde yükü azalt.
+    val tAnim = if (animate) {
+        inf.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(70000, easing = LinearEasing)), label = "bgT")
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0.8f) }
+    }
     val h = theme.hues
     Canvas(Modifier.fillMaxSize()) {
         val t = if (animate) tAnim.value else 0.8f
