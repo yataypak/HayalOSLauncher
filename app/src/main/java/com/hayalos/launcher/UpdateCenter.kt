@@ -153,8 +153,10 @@ private fun releaseNoteLines(body: String): List<String> = body
     .toList()
 
 private suspend fun downloadAndInstallHayalApk(context: Context, url: String, onProgress: (Int) -> Unit): String = withContext(Dispatchers.IO) {
-    if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls())
-        return@withContext "APK yükleme izni gerekli. Android ayarlarından HayalOS için izin verip tekrar dene."
+    if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+        runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        return@withContext "APK yükleme iznini açıp Güncelleme Merkezi'ne dönerek tekrar dene."
+    }
     var connection: HttpURLConnection? = null
     var sessionId = -1
     try {
