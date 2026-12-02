@@ -143,7 +143,8 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                                 }
                             }
                         },
-                    onLongClick = null,
+                    // Android TV kumandasında uzun OK/Enter basışı da düzenleyiciyi açar.
+                    onLongClick = { editingWidget = key },
                     onClick = {}
                 ) {
                     StudioWidget(key, ui, Modifier.fillMaxSize())
