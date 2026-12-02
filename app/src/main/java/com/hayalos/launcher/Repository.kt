@@ -162,12 +162,19 @@ data class FeedSnapshot(val items: List<FeedItem> = emptyList(), val updatedAt: 
 
 class HayalFeedRepository(context: Context) {
     private val dao = HayalDatabase.get(context).feedCache()
+    private val feedPrefs = context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
+    private fun configuredSources(key: String): List<String> =
+        (feedPrefs.getString(key, "") ?: "").lines().map { it.trim() }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(10)
 
     suspend fun news(refreshMinutes: Int = 5): FeedSnapshot = cached("rss_tr", refreshMinutes) {
-        val feeds = listOf(
+        val defaults = listOf(
+            "https://news.google.com/rss/search?q=site%3Aaa.com.tr+Türkiye&hl=tr&gl=TR&ceid=TR:tr",
+            "https://news.google.com/rss/search?q=site%3Atrthaber.com+Türkiye&hl=tr&gl=TR&ceid=TR:tr",
+            "https://news.google.com/rss/search?q=site%3Antv.com.tr+Türkiye&hl=tr&gl=TR&ceid=TR:tr",
             "https://feeds.bbci.co.uk/turkce/rss.xml",
             "https://news.google.com/rss/search?q=Türkiye+son+dakika&hl=tr&gl=TR&ceid=TR:tr"
         )
+        val feeds = configuredSources("news").ifEmpty { defaults }
         val combined = mutableListOf<FeedItem>()
         feeds.forEach { feedUrl ->
             runCatching { parseRss(request(feedUrl)) }.getOrNull()?.let { combined.addAll(it) }
@@ -176,6 +183,12 @@ class HayalFeedRepository(context: Context) {
     }
 
     suspend fun sports(refreshMinutes: Int = 5): FeedSnapshot = cached("sports", refreshMinutes) {
+        val custom = configuredSources("sports")
+        if (custom.isNotEmpty()) {
+            val items = mutableListOf<FeedItem>()
+            custom.forEach { source -> runCatching { parseRss(request(source)) }.getOrNull()?.let { items.addAll(it) } }
+            return@cached items.distinctBy { it.title.trim().lowercase(java.util.Locale("tr")) }.take(24)
+        }
         val leagues = listOf("tur.1", "eng.1", "uefa.champions")
         val matches = mutableListOf<FeedItem>()
         leagues.forEach { league ->
