@@ -117,7 +117,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
             items(visible, key = { it }) { key ->
                 val customWidth = WidgetLayoutState.width(key)
                 val customHeight = WidgetLayoutState.height(key)
-                var dragDistance = 0f
+                val visibleWidgetKeys = visible.toSet()
                 FocusBox(
                     Modifier.width(customWidth.dp).height(customHeight.dp)
                         .pointerInput(key, theme.id) {
@@ -133,7 +133,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                                         if (!change.pressed) break
                                         dragDistance += change.position.x - change.previousPosition.x
                                         if (abs(dragDistance) > 48.dp.toPx()) {
-                                            WidgetLayoutState.move(context, theme.id, key, if (dragDistance > 0f) 1 else -1)
+                                            WidgetLayoutState.moveVisible(context, theme.id, key, if (dragDistance > 0f) 1 else -1, visibleWidgetKeys)
                                             dragDistance = 0f
                                             moved = true
                                         }
