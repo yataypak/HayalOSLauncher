@@ -587,20 +587,21 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
     val sizePrefs = remember { context.getSharedPreferences("hayalos_news_ticker", Context.MODE_PRIVATE) }
     var sizeScale by remember { mutableStateOf(sizePrefs.getFloat("size_scale", 0.8f).coerceIn(0.6f, 1.2f)) }
     var showSizeSettings by remember { mutableStateOf(false) }
-    var currentIndex by remember(snapshot.items) { mutableStateOf(0) }
-    var opened by remember { mutableStateOf<FeedItem?>(null) }
-    LaunchedEffect(snapshot.items) {
-        currentIndex = 0
-        while (snapshot.items.isNotEmpty()) {
-            val batchSize = minOf(10, snapshot.items.size)
-            repeat(batchSize) { index ->
-                currentIndex = index
-                delay(5_200L)
-            }
-            delay(60_000L)
+    val uniqueItems = remember(snapshot.items) {
+        snapshot.items.distinctBy { item ->
+            item.link.trim().ifBlank { item.title.trim().lowercase(Locale("tr")) }
         }
     }
-    val item = snapshot.items.getOrNull(currentIndex)
+    var currentIndex by remember(uniqueItems) { mutableStateOf(0) }
+    var opened by remember { mutableStateOf<FeedItem?>(null) }
+    LaunchedEffect(uniqueItems) {
+        currentIndex = 0
+        while (uniqueItems.isNotEmpty()) {
+            currentIndex = (currentIndex + 1) % uniqueItems.size
+            delay(5_000L)
+        }
+    }
+    val item = uniqueItems.getOrNull(currentIndex)
     val scaledHeight = 48.dp * sizeScale
     Row(
         modifier.fillMaxWidth().height(scaledHeight).clip(RoundedCornerShape(9.dp))
