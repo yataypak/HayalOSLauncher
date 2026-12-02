@@ -272,17 +272,21 @@ object QuranRepository {
 object QuranAudio {
     private var player: MediaPlayer? = null
     fun stop() { runCatching { player?.stop() }; player?.release(); player = null }
-    fun play(globalAyah: Int, completed: () -> Unit = {}) {
+    fun play(globalAyah: Int, completed: () -> Unit = {}, failed: () -> Unit = {}) {
         stop()
         runCatching {
             player = MediaPlayer().apply {
                 setDataSource("https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalAyah.mp3")
-                setOnPreparedListener { it.start() }
+                setOnPreparedListener { media -> runCatching { media.start() }.onFailure { failed() } }
                 setOnCompletionListener { completed() }
-                setOnErrorListener { _, _, _ -> true }
+                setOnErrorListener { _, _, _ -> failed(); true }
                 prepareAsync()
             }
-        }.onFailure { player?.release(); player = null }
+        }.onFailure {
+            player?.release()
+            player = null
+            failed()
+        }
     }
 }
 
@@ -499,6 +503,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
     var verses by remember { mutableStateOf<List<QuranVerse>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var playing by remember { mutableStateOf(false) }
+    var audioError by remember { mutableStateOf(false) }
     var autoNext by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(0) }
     var showTranslation by remember { mutableStateOf(true) }
@@ -508,11 +513,15 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
         if (playing && !loading) {
             val current = verses.getOrNull(index)
             if (current != null) {
-                QuranAudio.play(current.globalNumber) {
-                    if (autoNext && index + 1 < verses.size) index++
-                    else if (autoNext && selected < 114) { loading = true; selected++ }
-                    else playing = false
-                }
+                QuranAudio.play(
+                    globalAyah = current.globalNumber,
+                    completed = {
+                        if (autoNext && index + 1 < verses.size) index++
+                        else if (autoNext && selected < 114) { loading = true; selected++ }
+                        else playing = false
+                    },
+                    failed = { audioError = true; playing = false }
+                )
             } else if (!loading) playing = false
         } else if (!playing) QuranAudio.stop()
     }
@@ -554,12 +563,14 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             GlassButton(if (playing) "Durdur" else "Ayet seslendir", if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, Modifier.weight(1f)) {
                 if (playing) { QuranAudio.stop(); playing = false; autoNext = false }
-                else verses.getOrNull(index)?.let { v ->
+                else verses.getOrNull(index)?.let {
+                    audioError = false
                     playing = true
                 }
             }
             GlassButton(if (autoNext) "Sırayla oku: Açık" else "Sırayla oku: Kapalı", Icons.Rounded.ArrowForward, Modifier.weight(1f)) { autoNext = !autoNext }
         }
+        if (audioError) Text("Ayet sesi açılamadı. İnternet bağlantını kontrol edip yeniden deneyebilirsin.", color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 9.sp)
         if (loading) Text("Sûre ve meal yükleniyor…", color = Ink.muted, fontSize = 11.sp)
         else LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             itemsIndexed(verses) { i, v ->
