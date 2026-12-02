@@ -28,6 +28,7 @@ object RemoteContentUpdates {
     private val filePattern = Regex("[a-z0-9_-]{1,64}\\.json")
     private val hashPattern = Regex("[a-fA-F0-9]{64}")
 
+    @Synchronized
     fun checkAndInstall(context: Context): RemoteContentResult {
         val manifestBytes = download(MANIFEST_URL, MAX_MANIFEST_BYTES)
         val manifest = JSONObject(manifestBytes.toString(Charsets.UTF_8))
