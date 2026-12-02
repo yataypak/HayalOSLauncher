@@ -20,6 +20,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -398,7 +399,7 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
             ) {
                 Icon(Icons.Rounded.VolumeUp, null, tint = warningColor.copy(alpha = pulse), modifier = Modifier.size(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("SESİL EZAN OKUNACAK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Text("SESLİ EZAN OKUNACAK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     Text("Ezan vaktine $warningMinute dakika kaldı", color = Ink.text, fontSize = 8.sp, maxLines = 1)
                 }
                 Text("${warningMinute} DK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
