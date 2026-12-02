@@ -146,6 +146,12 @@ val Themes = listOf(
     AppTheme("prime", "NOVA PRIME", "Premium TV arayüzü • sinematik vitrin, zarif altın detaylar ve akıllı paneller",
         Hues("Nova Prime", Color(0xFFE8C98E), Color(0xFF8CB9D8), Color(0xFFB7A4F5)),
         Color(0xF00A111B), Color(0x99E8C98E), Color(0x448CB9D8), 24.dp, false, FontWeight.SemiBold, true, false, 0, 2)
+    AppTheme("aether", "AETHER GLASS", "Kozmik mavi • katmanlı cam yüzeyler ve zarif ışık",
+        Hues("Aether Glass", Color(0xFF78CFFF), Color(0xFFB7D9FF), Color(0xFF6B8DFF)),
+        Color(0xAA0B1C35), Color(0x8878CFFF), Color(0x44FFFFFF), 26.dp, false, FontWeight.SemiBold, true, false, 0, 2),
+    AppTheme("noirluxe", "NOIR LUXE", "OLED siyahı • şampanya altını ve sinematik zarafet",
+        Hues("Noir Luxe", Color(0xFFE8C47D), Color(0xFFF4E8CD), Color(0xFF9C7945)),
+        Color(0xEE090909), Color(0x88E8C47D), Color(0x33F4E8CD), 18.dp, false, FontWeight.Light, false, false, 3, 1)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -282,6 +288,24 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean) {
         val t = if (animate) tAnim.value else 0.8f
         val w = size.width; val hh = size.height
         when (theme.id) {
+            "aether" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF020916), Color(0xFF071D3B), Color(0xFF030A18))))
+                stars(t, 0.72f, Color(0xFFB9E5FF))
+                blob(Color(0xFF287BDA), w * (0.72f + 0.025f * sin(t)), hh * 0.28f, w * 0.42f, 0.26f)
+                blob(Color(0xFF65CFFF), w * 0.20f, hh * 0.78f, w * 0.48f, 0.14f)
+                drawLine(Color(0x5578CFFF), Offset(0f, hh * 0.74f), Offset(w, hh * 0.74f), 1.2f)
+            }
+            "noirluxe" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF050505), Color(0xFF11100E), Color(0xFF050505))))
+                blob(Color(0xFFE8C47D), w * (0.86f + 0.025f * sin(t)), hh * 0.16f, w * 0.48f, 0.12f)
+                blob(Color(0xFF9C7945), w * 0.12f, hh * 0.92f, w * 0.42f, 0.10f)
+                val sweep = Path().apply {
+                    moveTo(0f, hh * 0.78f); cubicTo(w * 0.25f, hh * 0.58f, w * 0.58f, hh * 0.98f, w, hh * 0.62f)
+                    lineTo(w, hh * 0.67f); cubicTo(w * 0.58f, hh * 1.02f, w * 0.25f, hh * 0.64f, 0f, hh * 0.83f); close()
+                }
+                drawPath(sweep, Brush.horizontalGradient(listOf(Color.Transparent, Color(0x66E8C47D), Color.Transparent)))
+                drawLine(Color(0x55E8C47D), Offset(w * 0.08f, hh * 0.18f), Offset(w * 0.92f, hh * 0.18f), 1f)
+            }
             "obsidian" -> {
                 drawRect(Color(0xFF030304))
                 blob(h.a, w * 0.5f, -hh * 0.1f, w * 0.7f, 0.10f)
