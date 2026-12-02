@@ -353,61 +353,56 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         else -> LocalTheme.current.hues.a
     }
     val pulse = rememberInfiniteTransition(label = "adhan-warning-pulse").animateFloat(
-        initialValue = 0.42f,
-        targetValue = 1f,
+        initialValue = 0.42f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
         label = "adhan-warning-alpha"
     ).value
 
-    Panel(modifier, "NAMAZ • ${city.name}") {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (adhanEnabled) "EZAN SESİ AÇIK" else "EZAN SESİ KAPALI",
+    Panel(modifier, "NAMAZ • ${city.name}", pad = 7.dp) {
+        Row(Modifier.fillMaxWidth().height(23.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (adhanEnabled) "SESLİ EZAN AÇIK" else "SESLİ EZAN KAPALI",
                 color = if (adhanEnabled) Color(0xFF77D9A8) else Ink.muted,
-                fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.weight(1f))
             Box(
-                Modifier.size(30.dp).clip(RoundedCornerShape(9.dp))
+                Modifier.size(25.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (adhanEnabled) Color(0xFF4BCB91).copy(alpha = 0.16f) else Ink.glass)
-                    .clickable {
-                        PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context))
-                    },
+                    .clickable { PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context)) },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                Icon(if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                     contentDescription = if (adhanEnabled) "Ezan sesini kapat" else "Ezan sesini aç",
                     tint = if (adhanEnabled) Color(0xFF77D9A8) else Ink.muted,
-                    modifier = Modifier.size(17.dp)
-                )
+                    modifier = Modifier.size(16.dp))
             }
         }
         if (next != null) {
-            Text(next.name, color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text(Prayer.remaining(next.millis, now) + " kaldı", color = Ink.muted, fontSize = 9.sp)
-        } else Text("Bugünün vakitleri tamamlandı", color = Ink.muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth().height(27.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(next.name, color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.width(7.dp))
+                Text(Prayer.remaining(next.millis, now), color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+            }
+        } else Text("Bugünün vakitleri tamamlandı", color = Ink.muted, fontSize = 8.sp)
 
         if (warningMinute > 0) {
             Row(
-                Modifier.fillMaxWidth().padding(top = 5.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(7.dp))
                     .background(warningColor.copy(alpha = 0.13f + pulse * 0.09f))
-                    .border(1.dp, warningColor.copy(alpha = pulse * 0.75f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 7.dp, vertical = 5.dp),
+                    .border(1.dp, warningColor.copy(alpha = pulse * 0.75f), RoundedCornerShape(7.dp))
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Icon(Icons.Rounded.VolumeUp, null, tint = warningColor.copy(alpha = pulse), modifier = Modifier.size(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("SESLİ EZAN OKUNACAK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    Text("Ezan vaktine $warningMinute dakika kaldı", color = Ink.text, fontSize = 8.sp, maxLines = 1)
-                }
-                Text("${warningMinute} DK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                Icon(Icons.Rounded.VolumeUp, null, tint = warningColor.copy(alpha = pulse), modifier = Modifier.size(13.dp))
+                Text("SESLİ EZAN OKUNACAK • ${warningMinute} DK", color = warningColor.copy(alpha = pulse),
+                    fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
         } else if (!adhanEnabled) {
-            Text("Ezan sesini açmak için hoparlör simgesine dokun.", color = Ink.muted, fontSize = 8.sp)
+            Text("Ezan sesi için hoparlör simgesini aç.", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
         } else {
-            Text("Sesli ezan vakit geldiğinde okunur.", color = Ink.muted, fontSize = 8.sp)
+            Text("Ezan vakit geldiğinde okunur.", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
         }
     }
 }
