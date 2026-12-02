@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.hayalos.launcher.service.HayalNotificationListener
+import com.hayalos.launcher.service.HayalRemoteAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -276,6 +277,22 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                     "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
                     "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
                     "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
+                    "open_apps" -> {
+                        if (HayalRemoteAccessibilityService.connected) {
+                            runCatching {
+                                ctx.sendBroadcast(
+                                    android.content.Intent(HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS)
+                                        .setPackage(ctx.packageName)
+                                )
+                            }.onFailure {
+                                page = "recent"
+                                Toast.makeText(ctx, "Sistem uygulama değiştiricisi açılamadı.", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            page = "recent"
+                            Toast.makeText(ctx, "Gerçek açık pencere görünümü için İzinler > Erişilebilirlik bölümünden HayalOS Sistem Uygulama Değiştirici'ni etkinleştir.", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
             }
         )
