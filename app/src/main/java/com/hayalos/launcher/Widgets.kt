@@ -467,6 +467,10 @@ private fun rememberFeedThumbnail(url: String, articleUrl: String = ""): ImageBi
 @Composable
 fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
     val snapshot = ui.live.newsFeed
+    val context = LocalContext.current
+    val sizePrefs = remember { context.getSharedPreferences("hayalos_news_ticker", Context.MODE_PRIVATE) }
+    var sizeScale by remember { mutableStateOf(sizePrefs.getFloat("size_scale", 0.8f).coerceIn(0.6f, 1.2f)) }
+    var showSizeSettings by remember { mutableStateOf(false) }
     var currentIndex by remember(snapshot.items) { mutableStateOf(0) }
     var opened by remember { mutableStateOf<FeedItem?>(null) }
     LaunchedEffect(snapshot.items) {
@@ -477,41 +481,63 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
                 currentIndex = index
                 delay(5_200L)
             }
-            // Ten haber art arda akar; sonraki parti bir dakika sonra başlar.
             delay(60_000L)
         }
     }
     val item = snapshot.items.getOrNull(currentIndex)
+    val scaledHeight = 45.dp * sizeScale
     Row(
-        modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(11.dp))
+        modifier.fillMaxWidth().height(scaledHeight).clip(RoundedCornerShape(9.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xF51A202B), Color(0xF5121A27), Color(0xF51A202B))))
-            .border(1.dp, Color(0xAAE44756), RoundedCornerShape(11.dp))
+            .border(1.dp, Color(0xAAE44756), RoundedCornerShape(9.dp))
             .clickable(enabled = item?.link?.isNotBlank() == true) { if (item != null) opened = item }
-            .padding(horizontal = 7.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 6.dp * sizeScale, vertical = 3.dp * sizeScale),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp * sizeScale)
     ) {
-        Box(Modifier.width(88.dp).fillMaxHeight().clip(RoundedCornerShape(7.dp))
+        Box(Modifier.width(70.dp * sizeScale).fillMaxHeight().clip(RoundedCornerShape(6.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFFE94757), Color(0xFFB91F35)))), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("● CANLI", color = Color.White.copy(alpha = 0.9f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                Text("SON DAKİKA", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                Text("● CANLI", color = Color.White.copy(alpha = 0.9f), fontSize = 6.sp * sizeScale, fontWeight = FontWeight.Bold)
+                Text("SON DAKİKA", color = Color.White, fontSize = 8.sp * sizeScale, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
             }
         }
         val thumbnail = rememberFeedThumbnail(item?.imageUrl.orEmpty(), item?.link.orEmpty())
-        Box(Modifier.size(width = 76.dp, height = 44.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF293648)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 61.dp * sizeScale, height = 35.dp * sizeScale).clip(RoundedCornerShape(5.dp)).background(Color(0xFF293648)), contentAlignment = Alignment.Center) {
             if (thumbnail != null) Image(thumbnail, "Haber fotoğrafı", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else Icon(Icons.Rounded.Public, null, tint = Color(0xFF8FA6C2), modifier = Modifier.size(22.dp))
+            else Icon(Icons.Rounded.Public, null, tint = Color(0xFF8FA6C2), modifier = Modifier.size(18.dp * sizeScale))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            val headline = item?.title?.let { "$it     •     $it" } ?: (snapshot.error ?: "Son dakika haberleri yükleniyor…")
-            Text(headline, color = Color.White, fontSize = 10.sp,
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(3.dp)), verticalArrangement = Arrangement.Center) {
+            val headline = item?.title ?: (snapshot.error ?: "Son dakika haberleri yükleniyor…")
+            Text(headline, color = Color.White, fontSize = 9.sp * sizeScale,
                 fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 54.dp, initialDelayMillis = 0))
-            Text(item?.detail?.takeIf { it.isNotBlank() } ?: "Türkiye • Güncel haber akışı", color = Color(0xFFFFA6AE), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, velocity = 43.dp * sizeScale, initialDelayMillis = 0))
+            Text(item?.detail?.takeIf { it.isNotBlank() } ?: "Türkiye • Güncel haber akışı", color = Color(0xFFFFA6AE), fontSize = 6.sp * sizeScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFFF475B)))
-            Text("CANLI", color = Color(0xFFFF9AA5), fontSize = 7.sp, fontWeight = FontWeight.ExtraBold)
+            Box(Modifier.size(5.dp * sizeScale).clip(CircleShape).background(Color(0xFFFF475B)))
+            Text("CANLI", color = Color(0xFFFF9AA5), fontSize = 6.sp * sizeScale, fontWeight = FontWeight.ExtraBold)
+        }
+        Icon(Icons.Rounded.Tune, "Haber bandı boyut ayarı", tint = Color(0xFF9EB6C8),
+            modifier = Modifier.size(16.dp * sizeScale).clickable { showSizeSettings = true })
+    }
+    if (showSizeSettings) {
+        Dialog(onDismissRequest = { showSizeSettings = false }) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF142131)).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Haber bandı boyutu", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Genişlik ve yükseklik ölçeği: %${(sizeScale * 100).toInt()}", color = Color(0xFFB9C5D4), fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton("−", Icons.Rounded.Tune, Modifier.weight(1f)) {
+                        sizeScale = (sizeScale - 0.1f).coerceAtLeast(0.6f)
+                        sizePrefs.edit().putFloat("size_scale", sizeScale).apply()
+                    }
+                    GlassButton("+", Icons.Rounded.Tune, Modifier.weight(1f)) {
+                        sizeScale = (sizeScale + 0.1f).coerceAtMost(1.2f)
+                        sizePrefs.edit().putFloat("size_scale", sizeScale).apply()
+                    }
+                }
+                GlassButton("Tamam", Icons.Rounded.Stop, Modifier.fillMaxWidth()) { showSizeSettings = false }
+            }
         }
     }
     opened?.let { selected ->
