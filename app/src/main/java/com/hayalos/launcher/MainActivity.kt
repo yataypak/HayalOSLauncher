@@ -202,10 +202,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
         when {
+            // Kapatma sırası, aşağıdaki çizim sırasıyla aynı olmalı:
+            // yeniden adlandırma > not düzenleme > hızlı ayarlar > uygulama menüsü.
             renaming != null -> renaming = null
-            sheet != null -> sheet = null
             noteEdit -> noteEdit = false
             quick -> quick = false
+            sheet != null -> sheet = null
             page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security") -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
