@@ -84,7 +84,8 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
                             else -> CosmicHome(ui)
                         }
                     }
-                    ThemeExtraWidgets(ui, theme)
+                    // tvOS owns its complete home composition; never append the shared widget strip.
+                    if (theme.id != "tvos26") ThemeExtraWidgets(ui, theme)
                 }
             }
         }
@@ -152,7 +153,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
 
 @Composable
 fun HomeLayout(ui: UiCtx, theme: AppTheme) {
-    if (theme.id != "ocean" && ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
+    if (theme.id != "ocean" && theme.id != "tvos26" && ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
         Row(Modifier.fillMaxSize().padding(8.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 38.dp)
             CompositionLocalProvider(LocalHideDock provides true) {
