@@ -710,3 +710,122 @@ fun NoirLuxeHome(ui: UiCtx) {
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 38.dp)
     }
 }
+
+
+/** Sinematik TV ana ekranı: tek büyük vitrin, devam et paneli ve bağımsız uygulama rafı. */
+@Composable
+fun CinematicTvHome(ui: UiCtx) {
+    val c = ui.cfg
+    val featured = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
+    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(34.dp)
+            Spacer(Modifier.width(13.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("HAYALOS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                Text("CINEMATIC HOME", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.5.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            if (c.wClock.value) ClockBlock(ui, 24.sp, dateSize = 9.sp)
+            Spacer(Modifier.width(14.dp))
+            StatusIcons(ui)
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Panel(Modifier.weight(1.65f).fillMaxHeight(), pad = 20.dp) {
+                Text("SANA ÖZEL", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                Spacer(Modifier.height(10.dp))
+                Text(greeting(), color = Ink.muted, fontSize = 13.sp)
+                Text("Eğlence\ndünyan burada.", color = Ink.text, fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
+                Text("Favori uygulamalarına tek dokunuşla ulaş, kaldığın yerden devam et.", color = Ink.muted, fontSize = 10.sp)
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    GlassButton("Uygulamaları keşfet", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                    GlassButton("Son açılanlar", Icons.Rounded.History) { ui.go("recent") }
+                }
+                Spacer(Modifier.height(8.dp))
+                if (featured.isNotEmpty()) {
+                    Text("ÖNE ÇIKANLAR", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.sp)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        items(featured.take(7), key = { it.pkg }) { app -> TvOsAppTile(app, ui) }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1.2f).fillMaxWidth())
+                else Panel(Modifier.weight(1.2f).fillMaxWidth(), "MEDYA MERKEZİ") {
+                    Text("İzlemeye hazır mısın?", color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Medya uygulamalarını açarak içeriklerini burada takip edebilirsin.", color = Ink.muted, fontSize = 10.sp)
+                    Spacer(Modifier.weight(1f))
+                    GlassButton("Uygulamalara git", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
+                }
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.72f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(62.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (c.wDock.value) DockBar(ui, Modifier.weight(1f).fillMaxHeight(), 42.dp)
+            GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
+            GlassButton("Kontrol", Icons.Rounded.Tune) { ui.go("control") }
+            GlassButton("Ayarlar", Icons.Rounded.Settings) { ui.go("settings") }
+        }
+    }
+}
+
+/** Kontrol odası: sabit sol gezinme, bilgi panelleri ve geniş uygulama rafı. */
+@Composable
+fun ControlRoomHome(ui: UiCtx) {
+    val c = ui.cfg
+    val featured = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(18)
+    Row(Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            Modifier.width(174.dp).fillMaxHeight()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xCC08151C))
+                .border(1.dp, Color(0x3358D6C8), RoundedCornerShape(22.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            HLogo(38.dp)
+            Text("CONTROL\nROOM", color = Color.White, fontSize = 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("TV LAUNCHER", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(8.dp))
+            GlassButton("Ana ekran", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.go("home") }
+            GlassButton("Ara", Icons.Rounded.Search, Modifier.fillMaxWidth()) { ui.go("search") }
+            GlassButton("Kontrol merkezi", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.go("control") }
+            Spacer(Modifier.weight(1f))
+            GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { ui.go("settings") }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("MERHABA", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.5.sp)
+                    Text(greeting(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.weight(1f))
+                if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
+                Spacer(Modifier.width(14.dp))
+                StatusIcons(ui)
+            }
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Column(Modifier.weight(1.35f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Panel(Modifier.weight(1f).fillMaxWidth(), "UYGULAMA MERKEZİ") {
+                        Text("Favoriler ve son kullandıkların", color = Ink.muted, fontSize = 9.sp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            items(featured.take(10), key = { it.pkg }) { app -> TvOsAppTile(app, ui, compact = true) }
+                        }
+                    }
+                    if (c.wRecent.value) AppRowPanel(ui, "SON AÇILANLAR", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(.8f).fillMaxWidth(), 36.dp)
+                }
+                Column(Modifier.weight(.82f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth(), forecast = true)
+                    if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxWidth(), fullDashboard = true)
+                    if (c.wSystem.value) SystemPanel(ui, Modifier.weight(.7f).fillMaxWidth())
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                if (c.wDock.value) DockBar(ui, Modifier.weight(1f).fillMaxHeight(), 38.dp)
+                GlassButton("Tüm uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+            }
+        }
+    }
+}
