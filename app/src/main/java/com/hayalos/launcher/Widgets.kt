@@ -158,7 +158,7 @@ fun tileShape(kind: Int, r: Dp): androidx.compose.ui.graphics.Shape = when (kind
 }
 
 /** Her TV temasına özel uygulama kartı geometrisi ve odak hareketi. */
-private data class TvTileMotion(val scale: Float, val lift: Float, val tilt: Float, val duration: Int)
+internal data class TvTileMotion(val scale: Float, val lift: Float, val tilt: Float, val duration: Int)
 
 private fun tvTileShape(themeId: String, r: Dp): androidx.compose.ui.graphics.Shape = when (themeId) {
     "aether" -> RoundedCornerShape(r * 1.35f)
@@ -186,7 +186,7 @@ private fun tvTileShape(themeId: String, r: Dp): androidx.compose.ui.graphics.Sh
     else -> tileShape(0, r)
 }
 
-private fun tvTileMotion(themeId: String): TvTileMotion = when (themeId) {
+internal fun tvTileMotion(themeId: String): TvTileMotion = when (themeId) {
     "aether" -> TvTileMotion(1.075f, 5f, 0f, 190)
     "tvos26" -> TvTileMotion(1.12f, 8f, 0f, 230)
     "noirluxe" -> TvTileMotion(1.055f, 3f, 0f, 170)
