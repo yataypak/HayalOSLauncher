@@ -430,34 +430,40 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun rememberFeedThumbnail(url: String): ImageBitmap? {
-    val bitmap by produceState<ImageBitmap?>(null, url) {
-        value = if (url.isBlank() || !url.startsWith("https://")) null else withContext(Dispatchers.IO) {
+private fun rememberFeedThumbnail(url: String, articleUrl: String = ""): ImageBitmap? {
+    val bitmap by produceState<ImageBitmap?>(null, url, articleUrl) {
+        value = withContext(Dispatchers.IO) {
             runCatching {
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 5000
-                    readTimeout = 7000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "HayalOS/4.4")
+                fun imageFrom(target: String): ImageBitmap? {
+                    if (!target.startsWith("https://") && !target.startsWith("http://")) return null
+                    val c = (URL(target).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 4500; readTimeout = 5500; instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                    }
+                    try {
+                        if (c.responseCode !in 200..299 || c.contentLengthLong > 4L * 1024L * 1024L) return null
+                        c.inputStream.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() }
+                    } finally { c.disconnect() }
                 }
-                try {
-                    if (connection.responseCode in 200..299 && connection.contentLengthLong <= 4L * 1024L * 1024L) {
-                        connection.inputStream.use { input ->
-                            val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-                            BitmapFactory.decodeStream(input, null, options)?.asImageBitmap()
+                imageFrom(url) ?: run {
+                    if (articleUrl.isBlank()) null else {
+                        val c = (URL(articleUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 4500; readTimeout = 5500; instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
                         }
-                    } else null
-                } finally { connection.disconnect() }
+                        val html = try { if (c.responseCode in 200..299) c.inputStream.bufferedReader().use { it.readText().take(700_000) } else "" } finally { c.disconnect() }
+                        val image = Regex("""<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.getOrNull(1)
+                            ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.getOrNull(1)
+                        imageFrom(image.orEmpty())
+                    }
+                }
             }.getOrNull()
         }
     }
     return bitmap
 }
 
-/**
- * Ana ekrandaki saat/karşılama alanı için görselli, yavaş kayan son dakika bandı.
- * Haberler mevcut RSS haber akışından gelir; her kart haberin kendi görselini kullanır.
- */
+/** TV haber kanallarındaki gibi görselli ve hızlı akan son dakika bandı. */
 @Composable
 fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
     val snapshot = ui.live.newsFeed
@@ -465,81 +471,49 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
     LaunchedEffect(snapshot.items) {
         currentIndex = 0
-        while (snapshot.items.size > 1) {
-            delay(8500)
-            currentIndex = (currentIndex + 1) % snapshot.items.size
-        }
+        while (snapshot.items.size > 1) { delay(6500); currentIndex = (currentIndex + 1) % snapshot.items.size }
     }
     val item = snapshot.items.getOrNull(currentIndex)
     Row(
-        modifier.fillMaxWidth().height(54.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(Color(0xCC111B2B))
-            .border(1.dp, Color(0x55FF596B), RoundedCornerShape(13.dp))
+        modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(11.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xF51A202B), Color(0xF5121A27), Color(0xF51A202B))))
+            .border(1.dp, Color(0xAAE44756), RoundedCornerShape(11.dp))
             .clickable(enabled = item?.link?.isNotBlank() == true) { if (item != null) opened = item }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            Modifier.width(62.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("● SON", color = Color(0xFFFF596B), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            Text("DAKİKA", color = Color(0xFFFF8995), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        }
-        val thumbnail = rememberFeedThumbnail(item?.imageUrl.orEmpty())
-        if (thumbnail != null) {
-            Image(
-                thumbnail, contentDescription = "Haber görseli",
-                modifier = Modifier.size(width = 54.dp, height = 40.dp).clip(RoundedCornerShape(7.dp)),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop
-            )
-        } else {
-            Box(
-                Modifier.size(width = 54.dp, height = 40.dp).clip(RoundedCornerShape(7.dp))
-                    .background(Color(0x332D3B50)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("HABER", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.width(88.dp).fillMaxHeight().clip(RoundedCornerShape(7.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFE94757), Color(0xFFB91F35)))), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text("● CANLI", color = Color.White.copy(alpha = 0.9f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                Text("SON DAKİKA", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                item?.title ?: snapshot.error ?: "Son dakika haberleri yükleniyor…",
-                color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(
-                    iterations = Int.MAX_VALUE,
-                    velocity = 12.dp,
-                    initialDelayMillis = 1200
-                )
-            )
-            Text(
-                item?.detail?.takeIf { it.isNotBlank() } ?: "Güncel haber akışı",
-                color = LocalTheme.current.hues.a, fontSize = 7.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+        val thumbnail = rememberFeedThumbnail(item?.imageUrl.orEmpty(), item?.link.orEmpty())
+        Box(Modifier.size(width = 76.dp, height = 44.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF293648)), contentAlignment = Alignment.Center) {
+            if (thumbnail != null) Image(thumbnail, "Haber fotoğrafı", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else Icon(Icons.Rounded.Public, null, tint = Color(0xFF8FA6C2), modifier = Modifier.size(22.dp))
         }
-        Text("CANLI", color = Color(0xFFFF8995), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(item?.title ?: snapshot.error ?: "Son dakika haberleri yükleniyor…", color = Color.White, fontSize = 10.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 28.dp, initialDelayMillis = 350))
+            Text(item?.detail?.takeIf { it.isNotBlank() } ?: "Türkiye • Güncel haber akışı", color = Color(0xFFFFA6AE), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFFF475B)))
+            Text("CANLI", color = Color(0xFFFF9AA5), fontSize = 7.sp, fontWeight = FontWeight.ExtraBold)
+        }
     }
     opened?.let { selected ->
         Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(
-                Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f)
-                    .clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827))
-            ) {
+            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827))) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(selected.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f), maxLines = 2)
+                    Text(selected.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
                     GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
                 }
                 AndroidView(factory = { context -> WebView(context).apply {
-                    settings.javaScriptEnabled = false
-                    settings.domStorageEnabled = false
-                    webViewClient = WebViewClient()
-                    loadUrl(selected.link)
+                    settings.javaScriptEnabled = false; settings.domStorageEnabled = false; webViewClient = WebViewClient(); loadUrl(selected.link)
                 } }, modifier = Modifier.fillMaxSize())
             }
         }
