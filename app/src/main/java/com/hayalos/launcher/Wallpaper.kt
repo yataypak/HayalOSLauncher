@@ -166,8 +166,11 @@ object FreeWallpaperCatalog {
         val q = URLEncoder.encode(query, "UTF-8")
         val url = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$q&gsrnamespace=6&gsrlimit=14&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=1400&format=json"
         val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 12000; connection.readTimeout = 15000
+        connection.connectTimeout = 8000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("User-Agent", "HayalOSLauncher/4.2 (wallpaper browser)")
         return try {
+            if (connection.responseCode !in 200..299) return emptyList()
             val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val pages = root.optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
             pages.keys().asSequence().mapNotNull { key ->
@@ -175,8 +178,10 @@ object FreeWallpaperCatalog {
                 val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: return@mapNotNull null
                 val meta = info.optJSONObject("extmetadata")
                 val license = meta?.optJSONObject("LicenseShortName")?.optString("value").orEmpty()
-                WallpaperItem(info.optString("thumburl", info.optString("url")), page.optString("title"), license)
-            }.filter { it.url.startsWith("https://") }.toList()
+                val imageUrl = info.optString("thumburl").ifBlank { info.optString("url") }
+                if (!imageUrl.startsWith("https://")) null
+                else WallpaperItem(imageUrl, page.optString("title"), license)
+            }.distinctBy { it.url }.toList()
         } finally { connection.disconnect() }
     }
 }
@@ -188,9 +193,19 @@ fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
     LaunchedEffect(Unit) { WallpaperState.load(ctx); uri = WallpaperState.uri }
     var category by remember { mutableIntStateOf(0) }
     var selectedCredit by remember { mutableStateOf("") }
+    var retry by remember { mutableIntStateOf(0) }
     val categories = remember { FreeWallpaperCatalog.categories(ctx) }
-    val wallpapers by produceState<List<WallpaperItem>>(emptyList(), category) {
-        value = withContext(Dispatchers.IO) { runCatching { FreeWallpaperCatalog.fetch(categories[category].second) }.getOrDefault(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadFailed by remember { mutableStateOf(false) }
+    val wallpapers by produceState<List<WallpaperItem>>(emptyList(), category, retry) {
+        loading = true
+        loadFailed = false
+        value = withContext(Dispatchers.IO) {
+            runCatching { FreeWallpaperCatalog.fetch(categories[category].second) }
+                .onFailure { loadFailed = true }
+                .getOrDefault(emptyList())
+        }
+        loading = false
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked: Uri? ->
         if (picked != null) {
@@ -204,12 +219,19 @@ fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
         Panel(Modifier.fillMaxWidth(), "Kategoriler") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(categories) { index, item ->
-                    GlassButton(item.first, Icons.Rounded.Image) { category = index }
+                    GlassButton(item.first, Icons.Rounded.Image, selected = category == index) { category = index }
                 }
             }
         }
         Panel(Modifier.fillMaxWidth().weight(1f), "Ücretsiz arka planlar • ${categories[category].first}") {
-            if (wallpapers.isEmpty()) Text("Görseller yükleniyor veya bu kategori için bağlantı bekleniyor…", color = Ink.muted, fontSize = 10.sp)
+            if (loading) {
+                Text("Wikimedia Commons görselleri yükleniyor…", color = Ink.muted, fontSize = 10.sp)
+            } else if (wallpapers.isEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (loadFailed) "Görseller alınamadı. İnternet bağlantısını kontrol edip yeniden dene." else "Bu kategoride şu anda uygun görsel bulunamadı.", color = Ink.muted, fontSize = 10.sp)
+                    GlassButton("Yeniden dene", Icons.Rounded.Refresh) { retry++ }
+                }
+            }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(wallpapers) { item ->
                     val image = rememberWallpaperBitmap(item.url)
