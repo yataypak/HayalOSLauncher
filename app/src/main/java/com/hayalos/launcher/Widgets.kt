@@ -714,7 +714,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                val thumbnail = rememberFeedThumbnail(item.imageUrl)
+                                val thumbnail = rememberFeedThumbnail(item.imageUrl, item.link)
                                 if (thumbnail != null) {
                                     Image(thumbnail, contentDescription = null, modifier = Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                 } else {
@@ -797,9 +797,9 @@ fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.focusGroup()) {
                 items(selected, key = { it.pkg }) { app ->
-                    val latest = notices.filter { it.packageName == app.pkg }
-                        .distinctBy { it.title.trim().lowercase(trLocale) }.take(2)
                     val nowPlaying = ui.live.media?.takeIf { it.packageName == app.pkg }
+                    val latest = notices.filter { it.packageName == app.pkg }
+                        .distinctBy { it.title.trim().lowercase(trLocale) }.take(if (nowPlaying != null) 1 else 2)
                     FocusBox(
                         Modifier.width(194.dp).height(132.dp),
                         onLongClick = { ui.sheet(app) },
