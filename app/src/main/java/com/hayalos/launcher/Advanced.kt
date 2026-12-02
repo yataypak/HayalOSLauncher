@@ -14,12 +14,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -490,7 +493,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
 
 @Composable
-private @Composable
 private fun RemoteControlPreview(profile: String) {
     val brand = when (profile) {
         "mibox" -> "Xiaomi Mi Remote"
@@ -515,7 +517,7 @@ private fun RemoteControlPreview(profile: String) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 GlassButton("▲", Icons.Rounded.Tune, Modifier.weight(1f)) {}
                 GlassButton("◀", Icons.Rounded.Tune, Modifier.weight(1f)) {}
-                GlassButton("OK", Icons.Rounded.Check, Modifier.weight(1f)) {}
+                GlassButton("OK", Icons.Rounded.Tune, Modifier.weight(1f)) {}
                 GlassButton("▶", Icons.Rounded.Tune, Modifier.weight(1f)) {}
                 GlassButton("▼", Icons.Rounded.Tune, Modifier.weight(1f)) {}
             }
@@ -527,6 +529,7 @@ private fun RemoteControlPreview(profile: String) {
     }
 }
 
+@Composable
 fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
     val requester = remember { FocusRequester() }
     var captured by remember { mutableStateOf("") }
