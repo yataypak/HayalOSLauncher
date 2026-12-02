@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -42,6 +43,8 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.window.Dialog
@@ -64,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
@@ -363,9 +367,12 @@ fun WidgetEditDialog(
             }
             Text("Arka plan saydamlığı: %${(WidgetLayoutState.rawAlpha(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
             Slider(value = WidgetLayoutState.rawAlpha(key), onValueChange = { WidgetLayoutState.setSurface(context, themeId, key, true, it) }, valueRange = 0f..1f)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
-                GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
+            val moveColumns = (LocalConfiguration.current.screenWidthDp / 218).coerceAtLeast(1)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                GlassButton("←", Icons.Rounded.KeyboardArrowLeft, Modifier.weight(1f)) { WidgetLayoutState.moveDirectional(context, themeId, key, -1, 0, moveColumns) }
+                GlassButton("↑", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.moveDirectional(context, themeId, key, 0, -1, moveColumns) }
+                GlassButton("↓", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.moveDirectional(context, themeId, key, 0, 1, moveColumns) }
+                GlassButton("→", Icons.Rounded.KeyboardArrowRight, Modifier.weight(1f)) { WidgetLayoutState.moveDirectional(context, themeId, key, 1, 0, moveColumns) }
             }
             if (key == "clock") {
                 ClockAppearancePrefs.load(context)
