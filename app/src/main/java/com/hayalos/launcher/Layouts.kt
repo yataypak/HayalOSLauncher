@@ -146,7 +146,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
 
 @Composable
 fun HomeLayout(ui: UiCtx, theme: AppTheme) {
-    if (ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
+    if (theme.id != "ocean" && ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
         Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 38.dp)
             CompositionLocalProvider(LocalHideDock provides true) {
@@ -205,12 +205,12 @@ private fun CosmicHome(ui: UiCtx) {
                 if (c.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
             }
         }
-        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 40.dp)
         Row(Modifier.fillMaxWidth().height(94.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (c.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
             if (c.wRecent.value) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1.2f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Son kullanılan") }
             if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1.2f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Favoriler") }
         }
+        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 40.dp)
     }
 }
 
@@ -410,7 +410,7 @@ private fun SunsetHome(ui: UiCtx) {
 private fun OceanHome(ui: UiCtx) {
     val c = ui.cfg
     Row(Modifier.fillMaxSize().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (c.wDock.value) DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 40.dp)
+        if (c.wDock.value && ui.live.dockOrientation == DockOrientation.VERTICAL) DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 40.dp)
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
@@ -431,6 +431,7 @@ private fun OceanHome(ui: UiCtx) {
                 if (c.wTimer.value) TimerPanel(ui, Modifier.weight(1f).fillMaxHeight())
                 if (c.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
             }
+            if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL) DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 38.dp)
         }
     }
 }
