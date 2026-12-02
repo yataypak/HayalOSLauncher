@@ -183,7 +183,8 @@ object WidgetLayoutState {
     }
 
     fun accent(key: String): Int = accents[key] ?: -1
-    fun alpha(key: String): Float = if (surfaceEnabled[key] == false) 0f else (surfaceAlpha[key] ?: 0.16f)
+    fun alpha(key: String): Float = if (surfaceEnabled[key] == false) 0f else rawAlpha(key)
+    fun rawAlpha(key: String): Float = surfaceAlpha[key] ?: 0.16f
     fun setSurface(context: Context, themeId: String, key: String, enabled: Boolean, alpha: Float) {
         surfaceEnabled[key] = enabled
         surfaceAlpha[key] = alpha.coerceIn(0f, 1f)
@@ -319,6 +320,11 @@ fun WidgetAppearanceDialog(key: String, context: Context, themeId: String, onDis
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
                 GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
             }
+            GlassButton(if (WidgetLayoutState.alpha(key) > 0f) "Arka planı kapat" else "Arka planı aç", Icons.Rounded.Layers, Modifier.fillMaxWidth()) {
+                WidgetLayoutState.setSurface(context, themeId, key, WidgetLayoutState.alpha(key) <= 0f, WidgetLayoutState.rawAlpha(key).takeIf { it > 0f } ?: 0.16f)
+            }
+            Text("Arka plan saydamlığı: %${(WidgetLayoutState.rawAlpha(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
+            Slider(value = WidgetLayoutState.rawAlpha(key), onValueChange = { WidgetLayoutState.setSurface(context, themeId, key, true, it) }, valueRange = 0f..1f)
             GlassButton("Kapat", Icons.Rounded.Stop, Modifier.fillMaxWidth(), onClick = onDismiss)
         }
     }
