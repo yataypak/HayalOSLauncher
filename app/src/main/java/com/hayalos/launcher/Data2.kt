@@ -265,7 +265,7 @@ fun fetchWeather(city: City): Weather? {
         val parse = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val out = SimpleDateFormat("EEE", Locale("tr"))
         val days = (0 until dates.length()).map { i ->
-            WxDay(parse.apply { isLenient = false; timeZone = TimeZone.getTimeZone("UTC") }.parse(dates.getString(i))?.let { out.format(it) } ?: "", Math.round(mx.getDouble(i)).toInt(), Math.round(mn.getDouble(i)).toInt(), cd.getInt(i))
+            WxDay(parse.apply { isLenient = false }.parse(dates.getString(i))?.let { out.format(it) } ?: "", Math.round(mx.getDouble(i)).toInt(), Math.round(mn.getDouble(i)).toInt(), cd.getInt(i))
         }
         Weather(
             Math.round(cur.getDouble("temperature_2m")).toInt(), cur.getInt("weather_code"),
