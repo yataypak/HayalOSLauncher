@@ -177,7 +177,7 @@ fun Panel(
         detectTapGestures(onLongPress = { editing = true })
     } else modifier
     CompositionLocalProvider(LocalTheme provides panelTheme) {
-        Column(longPressModifier.padding(pad)) {
+        Column(longPressModifier.clip(panelTheme.shape()).padding(pad)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
