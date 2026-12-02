@@ -514,7 +514,6 @@ private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tin
     FocusBox(Modifier.size(30.dp), CircleShape, onClick = onClick) { f ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (f) h.a else tint, modifier = Modifier.size(17.dp)) }
     }
-    }
 }
 
 @Composable
