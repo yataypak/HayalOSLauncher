@@ -512,12 +512,30 @@ fun StatusIcons(ui: UiCtx) {
         StatusBtn(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, if (s.netOn) h.a else Ink.muted) { ui.quick() }
         ui.live.bluetooth?.let { on -> StatusBtn(if (on) Icons.Rounded.Bluetooth else Icons.Rounded.BluetoothDisabled, if (on) h.a else Ink.muted) { ui.quick() } }
         StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Ink.text) { ui.quick() }
-        if (ui.live.usb > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Usb, null, tint = h.a, modifier = Modifier.size(16.dp)); Text(ui.live.usb.toString(), color = Ink.text, fontSize = 10.sp)
+        if (ui.live.usb > 0) Row(
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(h.a.copy(alpha = 0.10f)).padding(horizontal = 5.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.Usb, null, tint = h.a, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(3.dp))
+            Text(ui.live.usb.toString(), color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
         }
-        ui.live.battery?.let { b -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.BatteryStd, null, tint = if (ui.live.charging) h.c else h.a, modifier = Modifier.size(16.dp)); Text("%$b", color = Ink.text, fontSize = 10.sp)
-        } }
+        ui.live.battery?.let { b ->
+            val batteryTint = when {
+                ui.live.charging -> h.c
+                b <= 15 -> Color(0xFFFF6577)
+                b <= 30 -> Color(0xFFFFC56B)
+                else -> h.a
+            }
+            Row(
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(batteryTint.copy(alpha = 0.10f)).padding(horizontal = 5.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(if (ui.live.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = batteryTint, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(3.dp))
+                Text("%$b", color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
         FocusBox(Modifier.size(30.dp), CircleShape, onClick = { ui.go("notif") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Notifications, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(17.dp))
@@ -533,7 +551,7 @@ fun StatusIcons(ui: UiCtx) {
 @Composable
 fun ThemeChip(ui: UiCtx) {
     val t = LocalTheme.current
-    GlassButton("Tema ▾", Icons.Rounded.Dashboard) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
+    GlassButton(t.title, Icons.Rounded.Palette) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
 }
 
 @Composable
@@ -542,10 +560,21 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
     val w = ui.live.weather
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (ui.cfg.wClock.value) ClockBlock(ui, 26.sp, dateSize = 9.sp)
-        Spacer(Modifier.width(14.dp))
-        if (ui.cfg.wWeather.value && w != null) {
-            Icon(wxIcon(w.code), null, tint = h.a, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(5.dp))
-            Column { Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold); Text(ui.city.name, color = Ink.muted, fontSize = 8.sp) }
+        if (ui.cfg.wClock.value && ui.cfg.wWeather.value) Spacer(Modifier.width(14.dp))
+        if (ui.cfg.wWeather.value) {
+            if (w != null) {
+                Icon(wxIcon(w.code), null, tint = h.a, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(5.dp))
+                Column {
+                    Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(ui.city.name, color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                }
+            } else {
+                Column {
+                    Text("Hava durumu", color = Ink.muted, fontSize = 9.sp)
+                    Text(ui.city.name, color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                }
+            }
         }
         Spacer(Modifier.weight(1f))
         StatusIcons(ui)
