@@ -191,7 +191,7 @@ fun NoteDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit)
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(120); try { fr.requestFocus() } catch (_: Exception) {} }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Kişisel not", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Ana ekran widget'ında görünür. Yalnızca bu cihazda saklanır.", color = Ink.muted, fontSize = 10.sp)
             OutlinedTextField(
