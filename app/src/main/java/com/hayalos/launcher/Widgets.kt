@@ -454,6 +454,98 @@ private fun rememberFeedThumbnail(url: String): ImageBitmap? {
     return bitmap
 }
 
+/**
+ * Ana ekrandaki saat/karşılama alanı için görselli, yavaş kayan son dakika bandı.
+ * Haberler mevcut RSS haber akışından gelir; her kart haberin kendi görselini kullanır.
+ */
+@Composable
+fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
+    val snapshot = ui.live.newsFeed
+    var currentIndex by remember(snapshot.items) { mutableStateOf(0) }
+    var opened by remember { mutableStateOf<FeedItem?>(null) }
+    LaunchedEffect(snapshot.items) {
+        currentIndex = 0
+        while (snapshot.items.size > 1) {
+            delay(8500)
+            currentIndex = (currentIndex + 1) % snapshot.items.size
+        }
+    }
+    val item = snapshot.items.getOrNull(currentIndex)
+    Row(
+        modifier.fillMaxWidth().height(54.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(Color(0xCC111B2B))
+            .border(1.dp, Color(0x55FF596B), RoundedCornerShape(13.dp))
+            .clickable(enabled = item?.link?.isNotBlank() == true) { if (item != null) opened = item }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(
+            Modifier.width(62.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("● SON", color = Color(0xFFFF596B), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text("DAKİKA", color = Color(0xFFFF8995), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
+        val thumbnail = rememberFeedThumbnail(item?.imageUrl.orEmpty())
+        if (thumbnail != null) {
+            Image(
+                thumbnail, contentDescription = "Haber görseli",
+                modifier = Modifier.size(width = 54.dp, height = 40.dp).clip(RoundedCornerShape(7.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
+        } else {
+            Box(
+                Modifier.size(width = 54.dp, height = 40.dp).clip(RoundedCornerShape(7.dp))
+                    .background(Color(0x332D3B50)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("HABER", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                item?.title ?: snapshot.error ?: "Son dakika haberleri yükleniyor…",
+                color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    velocity = 12.dp,
+                    initialDelayMillis = 1200
+                )
+            )
+            Text(
+                item?.detail?.takeIf { it.isNotBlank() } ?: "Güncel haber akışı",
+                color = LocalTheme.current.hues.a, fontSize = 7.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text("CANLI", color = Color(0xFFFF8995), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+    }
+    opened?.let { selected ->
+        Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(
+                Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f)
+                    .clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827))
+            ) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(selected.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f), maxLines = 2)
+                    GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
+                }
+                AndroidView(factory = { context -> WebView(context).apply {
+                    settings.javaScriptEnabled = false
+                    settings.domStorageEnabled = false
+                    webViewClient = WebViewClient()
+                    loadUrl(selected.link)
+                } }, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
 @Composable
 fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
