@@ -89,16 +89,20 @@ jobs:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN Actions Secret tanımlı değil. APK Actions artifact olarak yüklendi."
+            echo "::warning::Debug Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. APK Actions artifact olarak korundu."
             exit 0
           fi
           TAG="v4.4.0-debug.${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
+          if gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "HayalOS 4.4.0 debug build ${GITHUB_RUN_NUMBER}" \
-            --generate-notes
+            --generate-notes; then
+            echo "Debug Release yayımlandı: $TAG"
+          else
+            echo "::warning::Debug Release yayımlanamadı. İmzalı Release APK derlemesine devam ediliyor."
+          fi
 
       - name: Build signed release APK
         if: steps.signing.outputs.available == 'true'
@@ -122,13 +126,17 @@ jobs:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN Actions Secret tanımlı değil. İmzalı APK Actions artifact olarak yüklendi."
+            echo "::warning::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. İmzalı APK Actions artifact olarak korundu."
             exit 0
           fi
           TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" app/build/outputs/apk/release/*.apk \
+          if gh release create "$TAG" app/build/outputs/apk/release/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "HayalOS 4.4.0 CI build ${GITHUB_RUN_NUMBER}" \
-            --generate-notes
+            --generate-notes; then
+            echo "İmzalı Release yayımlandı: $TAG"
+          else
+            echo "::warning::İmzalı Release yayımlanamadı. İmzalı APK Actions artifact olarak korundu."
+          fi
