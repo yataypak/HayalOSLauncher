@@ -228,7 +228,12 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             release?.let { r ->
                 Text(r.title, color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("Sürüm etiketi: ${r.tag}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
-                if (r.notes.isNotBlank()) Text(r.notes.take(1400), color = Ink.muted, fontSize = 10.sp)
+                if (r.notes.isNotBlank()) {
+                    Text("Bu güncellemede neler değişti?", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(r.notes, color = Ink.muted, fontSize = 10.sp)
+                } else {
+                    Text("Bu sürüm için henüz değişiklik notu yayımlanmamış.", color = Ink.muted, fontSize = 10.sp)
+                }
                 Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Daha yeni sürüm yok. İstersen bu kanaldaki son APK'yı yeniden indirebilirsin. Yüklü sürüm: $current", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassButton("Tekrar kontrol et", Icons.Rounded.Refresh) { refresh++ }
