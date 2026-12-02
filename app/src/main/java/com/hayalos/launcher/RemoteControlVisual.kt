@@ -108,7 +108,7 @@ fun RemoteControlVisual(
     }
 
     val title = when (profile) {
-        "mibox" -> "XIAOMI • MI BOX S / MI TV STICK"
+        "mibox" -> "XIAOMI • MI BOX S (1. NESİL)"
         "fire_tv" -> "AMAZON • ALEXA VOICE REMOTE"
         "samsung" -> "SAMSUNG • SMART REMOTE"
         "lg" -> "LG • MAGIC REMOTE"
@@ -136,7 +136,7 @@ fun RemoteControlVisual(
                     // Power, Assistant, circular D-pad, Back / Apps / Home,
                     // Netflix / Live TV, then the vertical volume rocker.
                     button("⏻", KeyEvent.KEYCODE_POWER, Modifier.width(42.dp), CircleShape.let { RoundedCornerShape(50) }, Color(0xFF393E45), 31.dp)
-                    button("🎙 GOOGLE ASSISTANT", KeyEvent.KEYCODE_F1, Modifier.width(126.dp), RoundedCornerShape(50), Color(0xFF30343A), 31.dp)
+                    button("🎙 GOOGLE ASSISTANT", KeyEvent.KEYCODE_ASSIST, Modifier.width(126.dp), RoundedCornerShape(50), Color(0xFF30343A), 31.dp)
                     Spacer(Modifier.height(1.dp))
                     dpad()
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -148,7 +148,7 @@ fun RemoteControlVisual(
                         button("NETFLIX", KeyEvent.KEYCODE_F2, Modifier.weight(1f), RoundedCornerShape(7.dp), Color(0xFF8B2027), 35.dp)
                         button("LIVE", KeyEvent.KEYCODE_TV, Modifier.weight(1f), RoundedCornerShape(7.dp), Color(0xFF30343A), 35.dp)
                     }
-                    button("VOL  +   /   −", KeyEvent.KEYCODE_VOLUME_UP, Modifier.width(104.dp), RoundedCornerShape(50), Color(0xFF343941), 35.dp)
+                    Row(Modifier.width(104.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {\n                        button("VOL +", KeyEvent.KEYCODE_VOLUME_UP, Modifier.weight(1f), RoundedCornerShape(50), Color(0xFF343941), 35.dp)\n                        button("VOL −", KeyEvent.KEYCODE_VOLUME_DOWN, Modifier.weight(1f), RoundedCornerShape(50), Color(0xFF343941), 35.dp)\n                    }
                     Text("Mi Box S 1. nesil / Mi TV Stick tipi tuş dizilimi", color = RemoteMuted, fontSize = 8.sp)
                 }
                 "fire_tv" -> {
