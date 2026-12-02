@@ -186,7 +186,7 @@ object PrayerReminderScheduler {
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED || intent?.action == Intent.ACTION_TIME_CHANGED || intent?.action == Intent.ACTION_TIMEZONE_CHANGED) { PrayerReminderScheduler.scheduleNext(context); return }
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED || intent?.action == Intent.ACTION_TIME_CHANGED || intent?.action == Intent.ACTION_TIMEZONE_CHANGED || intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED) { PrayerReminderScheduler.scheduleNext(context); return }
         if (!PrayerPrefs.enabled(context)) return
         val play = Intent(context, AdhanPlaybackService::class.java)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(play) else context.startService(play)
