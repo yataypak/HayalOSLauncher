@@ -471,7 +471,15 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
     LaunchedEffect(snapshot.items) {
         currentIndex = 0
-        while (snapshot.items.size > 1) { delay(6500); currentIndex = (currentIndex + 1) % snapshot.items.size }
+        while (snapshot.items.isNotEmpty()) {
+            val batchSize = minOf(10, snapshot.items.size)
+            repeat(batchSize) { index ->
+                currentIndex = index
+                delay(5_200L)
+            }
+            // Ten haber art arda akar; sonraki parti bir dakika sonra başlar.
+            delay(60_000L)
+        }
     }
     val item = snapshot.items.getOrNull(currentIndex)
     Row(
