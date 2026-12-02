@@ -325,7 +325,7 @@ fun WidgetAppearanceDialog(key: String, context: Context, themeId: String, onDis
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
                 GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
             }
-            GlassButton(if (WidgetLayoutState.alpha(key) > 0f) "Arka planı kapat" else "Arka planı aç", Icons.Rounded.Layers, Modifier.fillMaxWidth()) {
+            GlassButton(if (WidgetLayoutState.alpha(key) > 0f) "Arka planı kapat" else "Arka planı aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
                 WidgetLayoutState.setSurface(context, themeId, key, WidgetLayoutState.alpha(key) <= 0f, WidgetLayoutState.rawAlpha(key).takeIf { it > 0f } ?: 0.16f)
             }
             Text("Arka plan saydamlığı: %${(WidgetLayoutState.rawAlpha(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
