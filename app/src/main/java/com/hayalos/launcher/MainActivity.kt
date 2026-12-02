@@ -368,6 +368,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             if (booting) BootScreen() else pageStateHolder.SaveableStateProvider(page) {
                 when (page) {
                 "apps" -> AppsPage(ui, visibleApps, appsTab) { page = "home" }
+                "recent" -> RecentAppsPage(ui) { page = "home" }
                 "widgets" -> WidgetStudioPage(ui) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
