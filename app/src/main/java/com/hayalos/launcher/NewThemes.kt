@@ -194,6 +194,54 @@ fun ContinueWatchingPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 
 
 @Composable
+fun TvOs26Home(ui: UiCtx) {
+    val c = ui.cfg
+    val h = LocalTheme.current.hues
+    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(34.dp)
+            Spacer(Modifier.width(13.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("HAYALOS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                Text("LIQUID GLASS • TVOS 26 EDITION", color = h.a, fontSize = 8.sp, letterSpacing = 1.6.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            if (c.wClock.value) ClockBlock(ui, 25.sp, dateSize = 9.sp)
+            Spacer(Modifier.width(16.dp))
+            StatusIcons(ui)
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1.15f).fillMaxWidth())
+                Panel(Modifier.weight(.85f).fillMaxWidth(), "UYGULAMALAR • FAVORİLER") {
+                    if (apps.isEmpty()) {
+                        Text("Uygulamalar yüklendikçe burada görünecek.", color = Ink.muted, fontSize = 11.sp)
+                    } else {
+                        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(apps, key = { it.pkg }) { app -> AppTile(app, ui, 54.dp) }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.82f).fillMaxWidth(), forecast = true)
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.12f).fillMaxWidth(), fullDashboard = true)
+                if (c.wMedia.value) MediaPanel(ui, Modifier.weight(.72f).fillMaxWidth())
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (c.wRecent.value) AppRowPanel(ui, "SON AÇILANLAR", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 32.dp)
+            if (c.wFav.value) AppRowPanel(ui, "HIZLI ERİŞİM", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 32.dp)
+        }
+        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
+    }
+}
+
+@Composable
 fun AppleTvHome(ui: UiCtx) {
     val c = ui.cfg
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
