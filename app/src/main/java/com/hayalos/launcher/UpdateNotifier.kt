@@ -91,35 +91,46 @@ object HayalUpdateNotifier {
 
 class HayalReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        var connection: HttpURLConnection? = null
+        val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+        val debugBuild = BuildConfig.DEBUG || applicationContext.packageName.endsWith(".debug")
+        val baseVersion = BuildConfig.VERSION_NAME.substringBefore("-")
+        val expectedPrefix = "v$baseVersion-" + if (debugBuild) "debug." else "ci."
         try {
-            connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=20").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 12000
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "HayalOS-Update-Notifier")
-            }
-            if (connection.responseCode != 200) return@withContext Result.retry()
-            val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
-            prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
-            if (releases.length() == 0) return@withContext Result.success()
-            val debugBuild = BuildConfig.DEBUG || applicationContext.packageName.endsWith(".debug")
-            val baseVersion = BuildConfig.VERSION_NAME.substringBefore("-")
-            val expectedPrefix = "v" + baseVersion + "-" + if (debugBuild) "debug." else "ci."
-            val release = (0 until releases.length()).mapNotNull { releases.optJSONObject(it) }
-                .firstOrNull { candidate ->
-                    if (candidate.optBoolean("draft", false)) return@firstOrNull false
-                    val candidateTag = candidate.optString("tag_name")
-                    if (!candidateTag.startsWith(expectedPrefix, ignoreCase = true)) return@firstOrNull false
-                    candidate.optJSONArray("assets")?.let { assets ->
+            var matchingRelease: JSONObject? = null
+            // Çok sayıda debug yayını, imzalı CI yayınlarını ilk sayfanın dışına iter.
+            for (page in 1..10) {
+                var connection: HttpURLConnection? = null
+                val releases = try {
+                    connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page=$page").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000
+                        readTimeout = 15000
+                        instanceFollowRedirects = true
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "HayalOS-Update-Notifier/2")
+                        setRequestProperty("Cache-Control", "no-cache")
+                    }
+                    if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext Result.retry()
+                    JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+                } finally {
+                    connection?.disconnect()
+                }
+                if (releases.length() == 0) break
+                matchingRelease = (0 until releases.length()).asSequence()
+                    .mapNotNull { releases.optJSONObject(it) }
+                    .firstOrNull { candidate ->
+                        if (candidate.optBoolean("draft", false)) return@firstOrNull false
+                        if (!candidate.optString("tag_name").startsWith(expectedPrefix, ignoreCase = true)) return@firstOrNull false
+                        val assets = candidate.optJSONArray("assets") ?: return@firstOrNull false
                         (0 until assets.length()).any { index ->
                             val asset = assets.optJSONObject(index) ?: return@any false
                             val name = asset.optString("name")
                             name.endsWith(".apk", true) && name.contains("debug", true) == debugBuild
                         }
-                    } == true
-                } ?: return@withContext Result.success()
+                    }
+                if (matchingRelease != null) break
+            }
+            prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
+            val release = matchingRelease ?: return@withContext Result.success()
             val tag = release.optString("tag_name")
             val current = BuildConfig.VERSION_NAME
             val numbers = Regex("[0-9]+")
@@ -140,8 +151,6 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
             Result.success()
         } catch (_: Exception) {
             Result.retry()
-        } finally {
-            connection?.disconnect()
         }
     }
 }
