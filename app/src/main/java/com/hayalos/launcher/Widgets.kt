@@ -399,11 +399,12 @@ fun MiniRing(pct: Int, label: String, size: Dp = 52.dp) {
 }
 
 @Composable
-fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true) {
+    WidgetLongPressHost("system", ui, modifier, editable) {
     val s = ui.live.stats
     val b = ui.live.battery
     val h = LocalTheme.current.hues
-    Panel(modifier, "Sistem durumu") {
+    Panel(Modifier.fillMaxSize(), "Sistem durumu") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                 MiniRing(s.ramPct, "RAM", 46.dp)
@@ -425,14 +426,16 @@ fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier) {
             }
         }
     }
+    }
 }
 
 // ───────────────────────── Medya ─────────────────────────
 @Composable
-fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true) {
+    WidgetLongPressHost("media", ui, modifier, editable) {
     val h = LocalTheme.current.hues
     val m = ui.live.media
-    Panel(modifier, "Şu an çalıyor") {
+    Panel(Modifier.fillMaxSize(), "Şu an çalıyor") {
         when {
             !ui.live.mediaPermission -> {
                 Text("Medya bilgisi için bildirim erişimi gerekir.", color = Ink.muted, fontSize = 9.sp)
@@ -478,15 +481,17 @@ fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () 
             Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(15.dp))
         }
     }
+    }
 }
 
 // ───────────────────────── Hızlı erişim ─────────────────────────
 @Composable
-fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true) {
+    WidgetLongPressHost("quick", ui, modifier, editable) {
     val s = ui.live.stats
     val bt = ui.live.bluetooth
     val muted = ui.live.muted || ui.live.volumePct == 0
-    Panel(modifier, "Hızlı erişim") {
+    Panel(Modifier.fillMaxSize(), "Hızlı erişim") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             GlassButton(if (s.netOn) s.net else "Wi‑Fi kapalı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, Modifier.weight(1f), selected = s.netOn) { ui.system(Settings.ACTION_WIFI_SETTINGS) }
             GlassButton(when (bt) { true -> "Bluetooth açık"; false -> "Bluetooth kapalı"; null -> "Bluetooth" }, if (bt == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, Modifier.weight(1f), selected = bt == true) { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) }
@@ -505,6 +510,7 @@ private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tin
     val h = LocalTheme.current.hues
     FocusBox(Modifier.size(30.dp), CircleShape, onClick = onClick) { f ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (f) h.a else tint, modifier = Modifier.size(17.dp)) }
+    }
     }
 }
 
