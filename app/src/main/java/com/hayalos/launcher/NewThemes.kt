@@ -448,3 +448,101 @@ fun NovaPrimeHome(ui: UiCtx) {
         }
     }
 }
+
+
+/** AETHER GLASS — kozmik mavi, buzlu cam katmanları ve geniş uygulama rafı. */
+@Composable
+fun AetherGlassHome(ui: UiCtx) {
+    val c = ui.cfg
+    val h = LocalTheme.current.hues
+    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(36.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("AETHER GLASS", color = h.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.8.sp)
+                Text("HayalOS • Akıllı eğlence merkezi", color = Ink.muted, fontSize = 9.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            if (c.wClock.value) ClockBlock(ui, 25.sp, dateSize = 9.sp)
+            Spacer(Modifier.width(14.dp))
+            StatusIcons(ui)
+        }
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(2.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).fillMaxWidth().background(
+                    Brush.linearGradient(listOf(Color(0xCC12365D), Color(0xAA0B1B35), Color(0x882E4D79))),
+                    RoundedCornerShape(26.dp)
+                ).padding(24.dp)) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("HAYALOS • BEYOND THE SCREEN", color = h.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                            Text(greeting() + ",", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
+                            Text("Yeni dünyaları keşfet.\nEğlencenin merkezine geç.", color = Color(0xFFD7E8FA), fontSize = 15.sp, lineHeight = 21.sp)
+                        }
+                        Text("✦   Kişisel eğlence alanın", color = Color(0xFFB8DFFF), fontSize = 11.sp)
+                    }
+                }
+                Panel(Modifier.fillMaxWidth().height(112.dp), "Uygulamalar", "Tümünü gör", { ui.goApps("Tümü") }, pad = 10.dp) {
+                    if (apps.isEmpty()) Text("Uygulamalar burada görünecek.", color = Ink.muted, fontSize = 10.sp)
+                    else LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) { items(apps, key = { it.pkg }) { AppTile(it, ui, 54.dp) } }
+                }
+            }
+            Column(Modifier.weight(0.92f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth(), forecast = true)
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(76.dp))
+            }
+        }
+        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 38.dp)
+    }
+}
+
+/** NOIR LUXE — OLED siyahı, sıcak altın vurgular ve editoryal sinema düzeni. */
+@Composable
+fun NoirLuxeHome(ui: UiCtx) {
+    val c = ui.cfg
+    val h = LocalTheme.current.hues
+    Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(34.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("NOIR  /  LUXE", color = h.a, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 3.4.sp)
+                Text("A more refined way to watch", color = Ink.muted, fontSize = 9.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            StatusIcons(ui)
+            Spacer(Modifier.width(18.dp))
+            if (c.wClock.value) ClockBlock(ui, 26.sp, dateSize = 9.sp)
+        }
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f).fillMaxWidth().background(
+                    Brush.linearGradient(listOf(Color(0xFF292116), Color(0xFF11100E), Color(0xFF080808))),
+                    RoundedCornerShape(18.dp)
+                ).padding(26.dp)) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Text("HAYALOS  •  PRIVATE CINEMA", color = h.a, fontSize = 9.sp, letterSpacing = 2.4.sp, fontWeight = FontWeight.Bold)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Zarafetin\nyeni ekranı.", color = Color(0xFFF5F0E7), fontSize = 30.sp, fontWeight = FontWeight.Light, lineHeight = 34.sp)
+                            Text("Seçkin içerikler, tek bir kusursuz deneyimde.", color = Color(0xFFC9C0B2), fontSize = 12.sp)
+                        }
+                        Text("KEŞFET   ━━━━━━━━━   →", color = h.a, fontSize = 10.sp, letterSpacing = 1.8.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (c.wFav.value) AppRowPanel(ui, "Seçkin uygulamalar", ui.favorites, noFav, Modifier.weight(1.2f).fillMaxHeight(), 42.dp, "Tümünü gör") { ui.goApps("Favoriler") }
+                    if (c.wRecent.value) AppRowPanel(ui, "Son izlenenler", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 42.dp)
+                }
+            }
+            Column(Modifier.weight(0.95f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(76.dp))
+            }
+        }
+        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 38.dp)
+    }
+}
