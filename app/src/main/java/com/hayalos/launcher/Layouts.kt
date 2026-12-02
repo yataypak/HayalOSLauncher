@@ -1,6 +1,8 @@
 package com.hayalos.launcher
 
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.focusRestorer
@@ -118,22 +120,30 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                 var dragDistance = 0f
                 FocusBox(
                     Modifier.width(customWidth.dp).height(customHeight.dp)
-                        .pointerInput(key) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { dragDistance = 0f },
-                                onDragEnd = { dragDistance = 0f },
-                                onDragCancel = { dragDistance = 0f },
-                                onDrag = { change, amount ->
-                                    dragDistance += amount.x
-                                    if (abs(dragDistance) > 64f) {
-                                        WidgetLayoutState.move(context, theme.id, key, if (dragDistance > 0f) 1 else -1)
-                                        dragDistance = 0f
+                        .pointerInput(key, theme.id) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val longPress = awaitLongPressOrCancellation(down.id)
+                                if (longPress != null) {
+                                    var dragDistance = 0f
+                                    var moved = false
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!change.pressed) break
+                                        dragDistance += change.position.x - change.previousPosition.x
+                                        if (abs(dragDistance) > 48.dp.toPx()) {
+                                            WidgetLayoutState.move(context, theme.id, key, if (dragDistance > 0f) 1 else -1)
+                                            dragDistance = 0f
+                                            moved = true
+                                        }
+                                        change.consume()
                                     }
-                                    change.consume()
+                                    if (!moved) editingWidget = key
                                 }
-                            )
+                            }
                         },
-                    onLongClick = { editingWidget = key },
+                    onLongClick = null,
                     onClick = {}
                 ) {
                     StudioWidget(key, ui, Modifier.fillMaxSize())
