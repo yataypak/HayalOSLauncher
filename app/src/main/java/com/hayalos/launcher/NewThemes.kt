@@ -490,8 +490,8 @@ fun AetherGlassHome(ui: UiCtx) {
                 }
             }
             Column(Modifier.weight(0.92f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth(), forecast = true)
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(0.9f).fillMaxWidth(), forecast = true)
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxWidth())
                 if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(76.dp))
             }
         }
@@ -510,7 +510,7 @@ fun NoirLuxeHome(ui: UiCtx) {
             Spacer(Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("NOIR  /  LUXE", color = h.a, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 3.4.sp)
-                Text("A more refined way to watch", color = Ink.muted, fontSize = 9.sp)
+                Text("Daha rafine bir izleme deneyimi", color = Ink.muted, fontSize = 9.sp)
             }
             Spacer(Modifier.weight(1f))
             StatusIcons(ui)
@@ -538,8 +538,8 @@ fun NoirLuxeHome(ui: UiCtx) {
                 }
             }
             Column(Modifier.weight(0.95f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth())
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(0.9f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxWidth())
                 if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(76.dp))
             }
         }
