@@ -1015,7 +1015,7 @@ fun ControlRoomHome(ui: UiCtx) {
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.widthIn(min = 112.dp), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.width(112.dp), verticalArrangement = Arrangement.Center) {
                     Text("MERHABA", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.5.sp)
                     Text(greeting(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 }
