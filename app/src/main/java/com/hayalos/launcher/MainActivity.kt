@@ -257,7 +257,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 val native = e.nativeKeyEvent
                 if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") {
                     page = "control"; true
-                } else if (native.keyCode in advanced.mappedRemoteKeyCodes()) {
+                // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
+                // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
+                } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
+                    native.keyCode in advanced.mappedRemoteKeyCodes()) {
                     val code = native.keyCode
                     val shortAction = advanced.remoteAction(code, false)
                     val longAction = advanced.remoteAction(code, true)
