@@ -290,11 +290,12 @@ class AdvancedPrefs(context: Context) {
         }.sortedBy { it.second }
     }
 
-    fun mappedRemoteKeyCodes(): Set<Int> = remoteKeyCodes + customRemoteKeys().map { it.first } +
-        remoteCombos().flatMap { listOf(it.first, it.second) }
+    fun mappedRemoteKeyCodes(): Set<Int> = (remoteKeyCodes + customRemoteKeys().map { it.first } +
+        remoteCombos().flatMap { listOf(it.first, it.second) })
+        .filterNot { it in reservedRemoteNavigationKeys }.toSet()
 
     fun addCustomRemoteKey(keyCode: Int, label: String) {
-        if (keyCode !in remoteKeyCodes && keyCode > 0) {
+        if (keyCode !in remoteKeyCodes && keyCode !in reservedRemoteNavigationKeys && keyCode > 0) {
             p.edit().putString("remote_label_$keyCode", label).apply()
             customRemoteKeyRevision++
         }
@@ -359,6 +360,12 @@ private val remoteKeys = listOf(
     KeyEvent.KEYCODE_CHANNEL_DOWN to "Kanal −"
 )
 val remoteKeyCodes: Set<Int> = remoteKeys.map { it.first }.toSet()
+private val reservedRemoteNavigationKeys = setOf(
+    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER,
+    KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_MENU
+)
 private val remoteProfiles = listOf(
     "android_tv" to "Android TV / Google TV",
     "mibox" to "Xiaomi Mi Box / Mi TV Stick",
