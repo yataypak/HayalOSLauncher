@@ -847,20 +847,84 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
 @Composable
 fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
     val sections = listOf(
-        "İlk kurulum" to listOf("HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması yap.", "Kumandadaki HOME ana ekrana, OK seçime, BACK geri dönüşe gider. Menü tuşu hızlı kontrol merkezini açar.", "Ayarlar menüsünde her özellik kendi kategorisindedir; değişiklikler otomatik kaydedilir."),
-        "Temalar ve görünüm" to listOf("Ayarlar → Görünüm bölümünden tema, cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları değiştir.", "Tema değiştirici ile farklı ana ekran tasarımlarını dene.", "Wallpaper Center içinden doğa, manzara, İslami mimari, bayrak ve taraftar görselleri seç."),
-        "Uygulamalar ve kartlar" to listOf("Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem sekmelerini kullan.", "Bir uygulamada Menü/uzun basma ile favoriye ekleme, gizleme, yeniden adlandırma ve uygulama bilgisi işlemlerine ulaş.", "Uygulama özellik kartları Widget Studio üzerinden eklenir. İçerik, uygulamanın paylaştığı medya/bildirim bilgileriyle sınırlı olabilir."),
-        "Widget Studio" to listOf("Ayarlar → Widget'ler → Widget Studio yolunu aç. Saat, hava durumu, namaz, Kur'an, medya, devam, haber, spor ve döviz kartlarını etkinleştir.", "Widget'ı seçerek ekle/kaldır; kart üzerinde uzun basıp düzenle. Kartı yatay sürükleyerek sırala.", "Bazı kartlar internet bağlantısı ve ilgili Android izinleri ister."),
-        "Namaz ve Kur'an" to listOf("Namaz ayarlarından şehrini seç; günlük, haftalık veya aylık görünümü kullan.", "Müezzin sesini seçip test et. Ezan hatırlatmaları için kesin alarm ve bildirim izinlerini ver.", "Kur'an sayfasından sûre seç; Arapça metin, Türkçe meal ve ardışık sesli okuma seçeneklerini kullan."),
-        "Kumanda ve kısayollar" to listOf("Ayarlar → Kumanda bölümünde cihaz profilini seç veya özel kumanda tuşunu tanıt.", "Tuş yakalama ekranında kumandadan bir tuşa bas. Kısa ve uzun basma için ayrı eylemler ata.", "OK/Enter/D-Pad Center ile seç, BACK ile geri dön. Tuş kodları cihaz üreticisine göre değişebilir."),
-        "Profiller ve güvenlik" to listOf("Ana kullanıcı, Çocuk ve Misafir profilleri arasında geçiş yap. Çocuk profilinde izinli uygulamaları belirle.", "PIN korumasını etkinleştir. Bazı sistem izinleri Android ayarlarından ayrıca verilmelidir."),
-        "Yedekleme ve güncelleme" to listOf("Ayarlar → Yedekleme ile tercihlerini, gelişmiş ayarlarını ve widget yerleşimlerini dışa aktar veya geri yükle.", "Ayarlar → Güncellemeler bölümünden GitHub'daki imzalı APK sürümlerini kontrol et.", "Kurulum Android paket yükleyicisinde kullanıcı onayı ister. Debug APK, kurulu sürümün üzerine güncelleme olarak kullanılamaz."),
-        "İzinler ve sorun giderme" to listOf("Bildirim, konum, medya, dosya ve kesin alarm izinlerini İzin ve Erişim Merkezi'nden yönet.", "Hava durumu, haber, spor, döviz, duvar kâğıdı, Kur'an metni ve ses akışları için internet gerekir.", "Bir kart boşsa interneti, widget etkinliğini ve ilgili izinleri kontrol et; ardından kartı yeniden aç.")
+        "İlk kurulum ve gezinme" to listOf(
+            "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
+            "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Menü tuşu hızlı kontrol merkezini açar.",
+            "Ayarlar ekranında özellikler kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir."
+        ),
+        "Temalar, görünüm ve kişiselleştirme" to listOf(
+            "Ayarlar → Görünüm bölümünden tema ve ana ekran görünümünü değiştir. Temalar farklı yerleşim ve görsel stiller sunar.",
+            "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
+            "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
+            "Marka kimliği ayarlarında ana ekranda kullanılan marka adını ve alt sloganı düzenleyebilirsin."
+        ),
+        "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
+            "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",
+            "Bir uygulamanın menüsünden veya uzun basma işleminden favoriye ekleme, gizleme, yeniden adlandırma ve uygulama bilgisi seçeneklerine ulaş.",
+            "Son kullanılanlar ve kullanım sayaçları uygulama kullanımını takip etmene yardımcı olur. Ayarlardaki kullanım geçmişini temizle seçeneği HayalOS sayaçlarını sıfırlar.",
+            "Misafir oturumunda kişisel medya geçmişi ve son kullanılan medya bilgileri gösterilmez; misafir kullanımı için medya geçmişi kaydedilmez."
+        ),
+        "Widget Studio ve ana ekran kartları" to listOf(
+            "Ayarlar → Widget'ler → Widget Studio bölümünden kullanılabilir kartları etkinleştir veya kaldır.",
+            "Saat, hava durumu, namaz, Kur'an, medya, devam, haber, spor ve döviz gibi kartlar cihazda ve sürümde desteklenen içerikleri gösterir.",
+            "Kart üzerinde uzun basarak sunulan düzenleme seçeneklerini aç. Desteklenen kartlarda boyut, görünüm ve yerleşim ayarlarını kullan; sürükleme davranışı kart ve cihaz arayüzüne göre değişebilir.",
+            "Bir kartın gösterdiği içerik ilgili uygulamanın paylaştığı veriye, internet bağlantısına ve Android izinlerine bağlı olabilir."
+        ),
+        "Haber, spor ve bilgi akışları" to listOf(
+            "Haber ve spor kartlarını ana ekranda kullan; genişletilmiş akış görünümünde mevcut haber ve karşılaşma listelerini incele.",
+            "Desteklenen haber ve spor kayıtlarında kaynak tarafından sağlanan küçük resimler gösterilir. Görsel yoksa kart metin veya yer tutucu ile görüntülenebilir.",
+            "Döviz ve diğer çevrimiçi bilgi kartları güncel veriyi internet üzerinden alır. Bağlantı yoksa son veri görünmeyebilir veya yenilenmeyebilir."
+        ),
+        "Namaz vakitleri, ezan ve Kur'an" to listOf(
+            "Namaz ayarlarından şehrini seç. Widget'ın desteklediği günlük, haftalık veya aylık görünüm seçeneklerini kullan.",
+            "Ezan için müezzin sesini seçip test et. Zamanında bildirim ve ses için bildirim ve kesin alarm izinlerini Android ayarlarından da etkinleştir.",
+            "Cihaz yeniden başladığında veya saat ve saat dilimi değiştiğinde namaz bildirimleri yeniden planlanır; yine de cihazın pil ve arka plan kısıtlamaları çalışmayı etkileyebilir.",
+            "Kur'an bölümünden sûre seç; Arapça metin ve Türkçe meal görünümünü kullan. Desteklenen widget görünümünde ayetler sırayla kayabilir; sesli okuma için internet ve ses akışı gerekebilir."
+        ),
+        "Kumanda, tuş eşleme ve kısayollar" to listOf(
+            "Ayarlar → Kumanda bölümünden cihazına uygun kumanda profilini seç veya özel tuş eşlemesi oluştur.",
+            "Tuş yakalama ekranında kumandadaki tuşa bas. Desteklenen tuşlarda kısa ve uzun basma için ayrı eylemler belirle.",
+            "OK/Enter ile seç, BACK ile geri dön. Tuş kodları ve renkli tuşların davranışı TV üreticisine ve kumanda modeline göre değişebilir."
+        ),
+        "Çocuk ve misafir profilleri, PIN ve gizlilik" to listOf(
+            "Profil bölümünden ana kullanıcı, Çocuk veya Misafir kullanımına geçiş yap.",
+            "Çocuk profilinde izin verilen uygulamaları belirle; izin listesinde olmayan uygulamalar çocuk görünümünde gösterilmez.",
+            "PIN korumasını etkinleştir. Art arda hatalı PIN denemelerinde güvenlik için geçici bekleme uygulanabilir.",
+            "Misafir profilinde kişisel medya geçmişi yüklenmez ve misafir oturumu medya geçmişini kalıcı olarak kaydetmez. Profil değiştirirken kişisel içeriklerin gizliliği için oturumu kapat."
+        ),
+        "Medya merkezi ve ses profilleri" to listOf(
+            "Medya merkezi, Android'in desteklediği aktif MediaSession oturumlarından oynatma bilgisi ve kontrol seçenekleri sunar.",
+            "Ses profillerinden Standart, Sinema, Gece, Diyalog veya Müzik seçeneklerini cihazının desteklediği biçimde kullan.",
+            "Açılış sesi seçeneği kısa açılış efektini kontrol eder. Ses ve medya davranışı TV üreticisinin ses altyapısına bağlı olabilir."
+        ),
+        "Performans ve sistem araçları" to listOf(
+            "Performance Lab ekranında RAM, uygulama belleği ve açılış süresi gibi mevcut tanılama bilgilerini incele.",
+            "Normal veya Performans Tasarrufu profilini cihazının hız ve kaynak ihtiyacına göre seç. Ölçümler cihazın Android sürümüne göre değişebilir.",
+            "İzin ve Erişim Merkezi'nden bildirim, konum, medya, dosya ve kesin alarm izinlerinin durumunu kontrol et.",
+            "HDMI girişleri, güvenli ADB ve gelişmiş kumanda araçları yalnızca cihazın ve Android sürümünün desteklediği yeteneklerle çalışır."
+        ),
+        "Yedekleme ve geri yükleme" to listOf(
+            "Ayarlar → Yedekleme bölümünden desteklenen tercihlerini JSON dosyasına aktar veya doğrulanmış bir yedeği geri yükle.",
+            "Yedek; tema ve widget yerleşimleri, desteklenen kişiselleştirme ve uygulama tercihlerini içerebilir. Güvenlik nedeniyle ebeveyn PIN özeti yedeğe eklenmez.",
+            "Özel simgeler ve duvar kâğıtları gibi bazı dosya izinleri başka cihaza geçişte yeniden istenebilir. Geri yükleme sonrasında uygulamayı yeniden başlatman gerekebilir."
+        ),
+        "Güncelleme Merkezi ve sürüm notları" to listOf(
+            "Ayarlar → Güncellemeler bölümünden cihazın sürüm kanalına uygun imzalı HayalOS yayınlarını kontrol et.",
+            "Güncelleme Merkezi'nde yeni özellikler, hata düzeltmeleri, performans ve tasarım değişiklikleri Türkçe açıklamalarla listelenir.",
+            "Otomatik kontrol açıksa yeni uygun sürüm yayımlandığında bildirim alabilirsin. Bildirim izni kapalıysa Android bildirimi göstermeyebilir.",
+            "APK kurulumu Android'in güvenli paket yükleyicisine gönderilir ve kullanıcı onayı gerektirir. Debug ve normal yayın kanalları birbirinin yerine kullanılamayabilir."
+        ),
+        "Sorun giderme ve geri bildirim" to listOf(
+            "Bir widget boşsa internet bağlantısını, ilgili widget'ın etkin olduğunu ve gereken Android izinlerini kontrol et.",
+            "Namaz bildirimi gelmiyorsa şehir, bildirim izni, kesin alarm izni ve cihazın pil tasarrufu kısıtlamalarını kontrol et.",
+            "Görseller yüklenmiyorsa internet bağlantısını kontrol et; içerik kaynağında görsel bulunmayan kayıtlar metin olarak gösterilebilir.",
+            "Sorun devam ederse İletişim ve Geri Bildirim bölümünden cihaz modelini, Android sürümünü, izlediğin adımları ve hata ekranını ilet."
+        )
     )
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("HAYALOS • KULLANIM KILAVUZU", "Özelliklerin nasıl kullanılacağını adım adım öğren", onBack)
+        PageHeader("HAYALOS • KULLANIM KILAVUZU", "Özellikler, ayarlar, gizlilik ve kumanda kullanımı", onBack)
         Panel(Modifier.fillMaxWidth(), "Hoş geldin") {
-            Text("HayalOS, Android TV ve Google TV cihazları için özelleştirilebilir bir ana ekran deneyimidir. Aşağıdaki başlıklardan istediğin bölümü takip edebilirsin.", color = Ink.text, fontSize = 12.sp)
+            Text("Bu kılavuz HayalOS'un güncel özelliklerini ve kullanım adımlarını açıklar. Yeni özellikler eklendikçe ve mevcut davranışlar değiştikçe ilgili başlıkların açıklamaları da sürümle birlikte güncellenir.", color = Ink.text, fontSize = 12.sp)
             Text("İpucu: TV kumandasında OK seçer, BACK geri döner, HOME ana ekrana gider. Menü tuşu hızlı kontrol merkezini açar.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
         }
         sections.forEachIndexed { index, section ->
@@ -868,12 +932,14 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                 section.second.forEachIndexed { itemIndex, instruction ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
                         Text("${itemIndex + 1}.", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
-                        Text(instruction, color = Ink.text, fontSize = 11.sp)
+                        Text(instruction, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     }
                 }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Önemli not") { Text("HayalOS bazı işlemlerde Android sistem izinlerine ve cihaz üreticisinin sunduğu özelliklere bağlıdır. Wi‑Fi, Bluetooth, HDMI, medya devamı ve tuş eşlemesi her TV modelinde aynı şekilde çalışmayabilir.", color = Ink.muted, fontSize = 10.sp) }
+        Panel(Modifier.fillMaxWidth(), "Uyumluluk notu") {
+            Text("Bazı özellikler Android sürümüne, TV üreticisine, kumanda modeline, internet bağlantısına veya kullanıcı tarafından verilen sistem izinlerine bağlıdır. Desteklenmeyen cihazlarda ilgili seçenek görünmeyebilir ya da sınırlı çalışabilir.", color = Ink.muted, fontSize = 10.sp)
+        }
     }
 }
 
