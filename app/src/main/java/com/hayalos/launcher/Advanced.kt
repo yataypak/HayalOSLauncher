@@ -357,6 +357,10 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var remoteProfileDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
+    var pendingAllowedPackage by remember { mutableStateOf<String?>(null) }
+    var allowedPinDialog by remember { mutableStateOf(false) }
+    var allowedPin by remember { mutableStateOf("") }
+    var allowedPinError by remember { mutableStateOf("") }
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
@@ -403,7 +407,14 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         add(SRow("Çocuk profili izin listesi", "İzin verilen uygulamalar: ${advanced.allowedPackages().size}", "Aşağıda") {})
         all.forEach { app ->
             val allowed = app.pkg in advanced.allowedPackages()
-            add(SRow(app.label, app.pkg, if (allowed) "İzinli" else "Engelli") { advanced.toggleAllowed(app.pkg) })
+            add(SRow(app.label, app.pkg, if (allowed) "İzinli" else "Engelli") {
+                if (advanced.profile == HayalProfile.CHILD && advanced.hasPin) {
+                    pendingAllowedPackage = app.pkg
+                    allowedPin = ""
+                    allowedPinError = ""
+                    allowedPinDialog = true
+                } else advanced.toggleAllowed(app.pkg)
+            })
         }
         val currentProfile = advanced.remoteProfile()
         add(SRow("Kumanda profili", "Cihazının kumanda modelini seç", remoteProfiles.firstOrNull { it.first == currentProfile }?.second ?: "Android TV") {
@@ -596,6 +607,41 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 else pinError = "PIN yanlış."
             }) { Text("Onayla") } },
             dismissButton = { TextButton(onClick = { profileDialog = null; currentPin = ""; pinError = "" }) { Text("İptal") } }
+        )
+    }
+}
+
+    if (allowedPinDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                allowedPinDialog = false
+                pendingAllowedPackage = null
+                allowedPin = ""
+                allowedPinError = ""
+            },
+            title = { Text("Ebeveyn doğrulaması") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Çocuk profilinin uygulama izinlerini değiştirmek için ebeveyn PIN'ini girin.")
+                    OutlinedTextField(allowedPin, { allowedPin = it.filter(Char::isDigit).take(8) }, label = { Text("Ebeveyn PIN'i") }, singleLine = true)
+                    if (allowedPinError.isNotBlank()) Text(allowedPinError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                if (advanced.verifyPin(allowedPin)) {
+                    pendingAllowedPackage?.let { advanced.toggleAllowed(it) }
+                    allowedPinDialog = false
+                    pendingAllowedPackage = null
+                    allowedPin = ""
+                    allowedPinError = ""
+                } else allowedPinError = "PIN yanlış."
+            }) { Text("Onayla") } },
+            dismissButton = { TextButton(onClick = {
+                allowedPinDialog = false
+                pendingAllowedPackage = null
+                allowedPin = ""
+                allowedPinError = ""
+            }) { Text("İptal") } }
         )
     }
 }
