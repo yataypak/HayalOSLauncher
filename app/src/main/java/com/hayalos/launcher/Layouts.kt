@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,8 +52,8 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
             if (theme.id == "studio") {
                 StudioHome(ui)
             } else {
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize().focusGroup()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().focusGroup()) {
                         when (theme.id) {
                             "obsidian" -> ObsidianHome(ui)
                             "cyber" -> CyberHome(ui)
@@ -102,7 +103,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
         return
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             items(visible, key = { it }) { key ->
                 val customWidth = WidgetLayoutState.width(key)
                 val customHeight = WidgetLayoutState.height(key)
@@ -147,7 +148,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
 @Composable
 fun HomeLayout(ui: UiCtx, theme: AppTheme) {
     if (theme.id != "ocean" && ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
-        Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxSize().padding(8.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 38.dp)
             CompositionLocalProvider(LocalHideDock provides true) {
                 Box(Modifier.weight(1f).fillMaxHeight()) { ThemeHomeContent(ui, theme) }
