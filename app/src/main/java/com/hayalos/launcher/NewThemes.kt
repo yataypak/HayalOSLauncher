@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -227,8 +229,8 @@ fun WebOsHome(ui: UiCtx) {
         Panel(Modifier.fillMaxWidth().weight(1f), "HIZLI UYGULAMALAR") {
             val apps = (ui.favorites + ui.top + ui.apps).distinctBy { it.pkg }.take(12)
             if (apps.isEmpty()) Text("Kurulu uygulamalar bulunamadı.", color = Ink.muted, fontSize = 11.sp)
-            else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                apps.take(8).forEach { app -> AppTile(app, ui, 58.dp) }
+            else LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(apps.take(12), key = { it.pkg }) { app -> AppTile(app, ui, 58.dp) }
             }
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
