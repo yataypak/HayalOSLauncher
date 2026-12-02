@@ -202,7 +202,7 @@ private fun CosmicHome(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBar(ui, Modifier.fillMaxWidth().height(40.dp))
         Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (c.wClock.value) ClockBlock(ui, 54.sp, Modifier.weight(1.3f), 13.sp)
+            if (c.wClock.value) ClockBlock(ui, 54.sp, Modifier.widthIn(max = 220.dp), 13.sp)
             if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(0.9f).fillMaxHeight())
             if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxHeight())
         }
@@ -392,7 +392,7 @@ private fun SunsetHome(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBar(ui, Modifier.fillMaxWidth().height(40.dp))
         Row(Modifier.fillMaxWidth().height(130.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (c.wClock.value) ClockBlock(ui, 92.sp, Modifier.weight(1.6f), 15.sp, shadow = true)
+            if (c.wClock.value) ClockBlock(ui, 92.sp, Modifier.widthIn(max = 300.dp), 15.sp, shadow = true)
             if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
             if (c.wAnalog.value) AnalogClockPanel(Modifier.size(120.dp))
         }
