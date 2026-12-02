@@ -80,6 +80,7 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
                             "prime" -> NovaPrimeHome(ui)
                             "aether" -> AetherGlassHome(ui)
                             "noirluxe" -> NoirLuxeHome(ui)
+                            "tvos26" -> TvOs26Home(ui)
                             else -> CosmicHome(ui)
                         }
                     }
