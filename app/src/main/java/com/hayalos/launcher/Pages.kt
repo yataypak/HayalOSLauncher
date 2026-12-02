@@ -747,6 +747,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Ayarları dışa aktar", "JSON yedeği oluştur", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
         )
+        16 -> listOf(
+            SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
+            SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
+            SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
+            SRow("Güncelleme merkezi", "Sürüm kontrolü ve imzalı APK güncellemesi", "Kontrol et") { ui.go("update") },
+            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
+        )
         else -> listOf(
             SRow("Varsayılan ana ekran uygulaması", "HayalOS'u cihazın HOME uygulaması olarak seç", "Seç") { if (Build.VERSION.SDK_INT >= 29) { val role = ctx.getSystemService(android.app.role.RoleManager::class.java); if (role?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) ctx.startActivity(role.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) else ui.system(Settings.ACTION_HOME_SETTINGS) } else ui.system(Settings.ACTION_HOME_SETTINGS) },
             SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
@@ -787,3 +794,74 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     }
 }
 
+
+@Composable
+fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
+    val sections = listOf(
+        "İlk kurulum" to listOf("HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması yap.", "Kumandadaki HOME ana ekrana, OK seçime, BACK geri dönüşe gider. Menü tuşu hızlı kontrol merkezini açar.", "Ayarlar menüsünde her özellik kendi kategorisindedir; değişiklikler otomatik kaydedilir."),
+        "Temalar ve görünüm" to listOf("Ayarlar → Görünüm bölümünden tema, cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları değiştir.", "Tema değiştirici ile farklı ana ekran tasarımlarını dene.", "Wallpaper Center içinden doğa, manzara, İslami mimari, bayrak ve taraftar görselleri seç."),
+        "Uygulamalar ve kartlar" to listOf("Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem sekmelerini kullan.", "Bir uygulamada Menü/uzun basma ile favoriye ekleme, gizleme, yeniden adlandırma ve uygulama bilgisi işlemlerine ulaş.", "Uygulama özellik kartları Widget Studio üzerinden eklenir. İçerik, uygulamanın paylaştığı medya/bildirim bilgileriyle sınırlı olabilir."),
+        "Widget Studio" to listOf("Ayarlar → Widget'ler → Widget Studio yolunu aç. Saat, hava durumu, namaz, Kur'an, medya, devam, haber, spor ve döviz kartlarını etkinleştir.", "Widget'ı seçerek ekle/kaldır; kart üzerinde uzun basıp düzenle. Kartı yatay sürükleyerek sırala.", "Bazı kartlar internet bağlantısı ve ilgili Android izinleri ister."),
+        "Namaz ve Kur'an" to listOf("Namaz ayarlarından şehrini seç; günlük, haftalık veya aylık görünümü kullan.", "Müezzin sesini seçip test et. Ezan hatırlatmaları için kesin alarm ve bildirim izinlerini ver.", "Kur'an sayfasından sûre seç; Arapça metin, Türkçe meal ve ardışık sesli okuma seçeneklerini kullan."),
+        "Kumanda ve kısayollar" to listOf("Ayarlar → Kumanda bölümünde cihaz profilini seç veya özel kumanda tuşunu tanıt.", "Tuş yakalama ekranında kumandadan bir tuşa bas. Kısa ve uzun basma için ayrı eylemler ata.", "OK/Enter/D-Pad Center ile seç, BACK ile geri dön. Tuş kodları cihaz üreticisine göre değişebilir."),
+        "Profiller ve güvenlik" to listOf("Ana kullanıcı, Çocuk ve Misafir profilleri arasında geçiş yap. Çocuk profilinde izinli uygulamaları belirle.", "PIN korumasını etkinleştir. Bazı sistem izinleri Android ayarlarından ayrıca verilmelidir."),
+        "Yedekleme ve güncelleme" to listOf("Ayarlar → Yedekleme ile tercihlerini, gelişmiş ayarlarını ve widget yerleşimlerini dışa aktar veya geri yükle.", "Ayarlar → Güncellemeler bölümünden GitHub'daki imzalı APK sürümlerini kontrol et.", "Kurulum Android paket yükleyicisinde kullanıcı onayı ister. Debug APK, kurulu sürümün üzerine güncelleme olarak kullanılamaz."),
+        "İzinler ve sorun giderme" to listOf("Bildirim, konum, medya, dosya ve kesin alarm izinlerini İzin ve Erişim Merkezi'nden yönet.", "Hava durumu, haber, spor, döviz, duvar kâğıdı, Kur'an metni ve ses akışları için internet gerekir.", "Bir kart boşsa interneti, widget etkinliğini ve ilgili izinleri kontrol et; ardından kartı yeniden aç.")
+    )
+    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("HAYALOS • KULLANIM KILAVUZU", "Özelliklerin nasıl kullanılacağını adım adım öğren", onBack)
+        Panel(Modifier.fillMaxWidth(), "Hoş geldin") {
+            Text("HayalOS, Android TV ve Google TV cihazları için özelleştirilebilir bir ana ekran deneyimidir. Aşağıdaki başlıklardan istediğin bölümü takip edebilirsin.", color = Ink.text, fontSize = 12.sp)
+            Text("İpucu: TV kumandasında OK seçer, BACK geri döner, HOME ana ekrana gider. Menü tuşu hızlı kontrol merkezini açar.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
+        }
+        sections.forEachIndexed { index, section ->
+            Panel(Modifier.fillMaxWidth(), "${index + 1}. ${section.first}") {
+                section.second.forEachIndexed { itemIndex, instruction ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                        Text("${itemIndex + 1}.", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
+                        Text(instruction, color = Ink.text, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Önemli not") { Text("HayalOS bazı işlemlerde Android sistem izinlerine ve cihaz üreticisinin sunduğu özelliklere bağlıdır. Wi‑Fi, Bluetooth, HDMI, medya devamı ve tuş eşlemesi her TV modelinde aynı şekilde çalışmayabilir.", color = Ink.muted, fontSize = 10.sp) }
+    }
+}
+
+@Composable
+fun HayalAboutPage(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("HAKKIMIZDA", "HayalOS • Android TV ana ekran deneyimi", onBack)
+        Panel(Modifier.fillMaxWidth(), "HAYALOS") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HLogo(76.dp)
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text("HayalOS Launcher", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Sürüm ${BuildConfig.VERSION_NAME}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
+                    Text("TV deneyimini kişiselleştir.", color = Ink.muted, fontSize = 10.sp)
+                }
+            }
+            Text("HayalOS; Android TV ve Google TV cihazlarında uygulamalarını, widget'larını, medya kısayollarını ve sistem araçlarını tek bir kişiselleştirilebilir ana ekranda bir araya getirmek için geliştirilen bir launcher projesidir.", color = Ink.text, fontSize = 12.sp)
+        }
+        Panel(Modifier.fillMaxWidth(), "Öne çıkan özellikler") {
+            listOf("16+ görsel tema ve kişiselleştirilebilir ana ekran", "Widget Studio: saat, hava durumu, namaz, Kur'an, medya ve bilgi kartları", "Kumanda profilleri, kısa/uzun basma eşlemesi ve uygulama kısayolları", "Çocuk / misafir profilleri, PIN ve izin yönetimi", "Duvar kâğıdı merkezi, Icon Studio ve yedekleme", "Haber, spor ve döviz akışları ile güncelleme merkezi").forEach { item ->
+                Text("✦  $item", color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Açık kaynak proje") { Text("Kaynak kodu ve geliştirme geçmişi GitHub üzerinde yayımlanır. Geri bildirim ve hata bildirimi için İletişim bölümünü kullanabilirsin.", color = Ink.muted, fontSize = 10.sp) }
+    }
+}
+
+@Composable
+fun HayalContactPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("İLETİŞİM", "Öneri, hata bildirimi ve proje bağlantıları", onBack)
+        Panel(Modifier.fillMaxWidth(), "Geri bildirim gönder") {
+            Text("Bir hata bulduğunda cihaz modelini, Android sürümünü, hangi ekranda olduğunu ve tekrar etme adımlarını yaz. Ekran görüntüsü eklemek sorunun daha hızlı çözülmesini sağlar.", color = Ink.text, fontSize = 12.sp)
+            GlassButton("GitHub hata bildirimi / öneri", Icons.Rounded.OpenInNew) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher/issues/new"))) } }
+            GlassButton("HayalOS kaynak kodu", Icons.Rounded.Code) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher"))) } }
+        }
+        Panel(Modifier.fillMaxWidth(), "Bildirimde bulunurken") { Text("• Cihaz markası ve modeli\n• Android / Google TV sürümü\n• Sorunun görüldüğü tema veya ayar\n• Beklenen davranış ve gerçekleşen sonuç\n• Varsa hata mesajı ve ekran görüntüsü", color = Ink.muted, fontSize = 11.sp) }
+    }
+}
