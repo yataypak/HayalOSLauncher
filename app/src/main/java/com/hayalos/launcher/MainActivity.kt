@@ -204,9 +204,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     LaunchedEffect(booting) {
         if (booting) {
             if (advanced.bootSound) playHayalBootSound()
-            delay(1800)
-            var waited = 0
-            while (rawApps.isEmpty() && waited < 2200) { delay(100); waited += 100 }
+            // Ana ekranı uygulama taramasına bağlama: ikonlar arka planda yüklenirken
+            // launcher kabuğu kısa animasyondan hemen sonra kullanılabilir olsun.
+            delay(650)
             booting = false
         }
         if (!booting && Perf.homeMs < 0) Perf.homeMs = Perf.since()
