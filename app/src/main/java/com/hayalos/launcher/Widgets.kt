@@ -199,9 +199,9 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
         5 -> Color(0xFFFF8D83)
         else -> LocalTheme.current.hues.a
     }
-    val now = rememberNow(10_000)
-    val d = Date(now)
     val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
+    val now = rememberNow(if (clockStyle >= 10) 1_000L else 10_000L)
+    val d = Date(now)
     val rawTime = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
     val time = when (clockStyle) {
         1 -> rawTime.replace(":", "  :  ")
@@ -228,7 +228,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
                     18 -> Color.White
                     else -> clockColor
                 }
-                Canvas(Modifier.size((size.value * 1.55f).dp)) {
+                Canvas(Modifier.size((size.value * 1.55f).coerceIn(54f, 112f).dp)) {
                     val radius = size.minDimension * 0.46f
                     val center = Offset(this.size.width / 2f, this.size.height / 2f)
                     val sw = (this.size.minDimension * if (clockStyle == 17) 0.035f else 0.022f).coerceAtLeast(1f)
