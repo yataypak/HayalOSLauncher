@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 
 /** Kullanıcı ayarlarının taşınabilir yedeği. PIN özeti ve tuzları bilerek dışarıda bırakılır. */
 object HayalBackup {
@@ -22,6 +23,10 @@ object HayalBackup {
         root.put("launcher", encode(main.all))
         root.put("advanced", encode(advanced.all.filterKeys { it !in protectedKeys }))
         root.put("widgets", encode(widgets.all))
+        val dataStoreValues = runBlocking(Dispatchers.IO) {
+            HayalSettingsRepository(context).configValues().first()
+        }
+        root.put("dataStore", encode(dataStoreValues))
         return root.toString(2)
     }
 
@@ -33,6 +38,7 @@ object HayalBackup {
             val launcher = decode(root.getJSONObject("launcher"))
             val advanced = decode(root.getJSONObject("advanced"))
             val widgets = root.optJSONObject("widgets")?.let(::decode).orEmpty()
+            val dataStore = root.optJSONObject("dataStore")?.let(::decode).orEmpty()
             val mainPrefs = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
             val advancedPrefs = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
             val widgetPrefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
@@ -45,7 +51,9 @@ object HayalBackup {
             applyValues(widgetEditor, widgets)
             require(mainEditor.commit() && advancedEditor.commit() && widgetEditor.commit())
             runBlocking(Dispatchers.IO) {
-                HayalSettingsRepository(context).restoreConfigValues(launcher + advanced.filterKeys { it !in protectedKeys })
+                HayalSettingsRepository(context).restoreConfigValues(
+                    launcher + advanced.filterKeys { it !in protectedKeys } + dataStore
+                )
             }
             true
         }.getOrDefault(false)
