@@ -2,6 +2,8 @@ package com.hayalos.launcher
 
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +43,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -52,7 +55,7 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
             if (theme.id == "studio") {
                 StudioHome(ui)
             } else {
-                Column(Modifier.fillMaxSize().focusGroup()) {
+                Column(Modifier.fillMaxSize().focusRestorer().focusGroup()) {
                     Box(Modifier.weight(1f).fillMaxWidth().focusGroup()) {
                         when (theme.id) {
                             "obsidian" -> ObsidianHome(ui)
@@ -87,6 +90,7 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
     val context = LocalContext.current
@@ -103,7 +107,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
         return
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)) {
-        LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyRow(Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             items(visible, key = { it }) { key ->
                 val customWidth = WidgetLayoutState.width(key)
                 val customHeight = WidgetLayoutState.height(key)
