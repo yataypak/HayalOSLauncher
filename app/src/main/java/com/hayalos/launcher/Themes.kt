@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -154,8 +160,14 @@ fun Panel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val t = LocalTheme.current
+    val context = LocalContext.current
+    val widgetKey = widgetKeyForPanelTitle(title)
+    var editing by remember(widgetKey, t.id) { mutableStateOf(false) }
     // Widget/card surfaces are intentionally clean: no card fill, frame, shadow or glass blur.
-    Column(modifier.padding(pad)) {
+    val longPressModifier = if (widgetKey != null) modifier.pointerInput(widgetKey, t.id) {
+        detectTapGestures(onLongPress = { editing = true })
+    } else modifier
+    Column(longPressModifier.padding(pad)) {
         if (title != null) {
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
@@ -167,6 +179,32 @@ fun Panel(
             }
         }
         content()
+    }
+    if (editing && widgetKey != null) {
+        WidgetAppearanceDialog(widgetKey, context, t.id) { editing = false }
+    }
+}
+
+private fun widgetKeyForPanelTitle(title: String?): String? {
+    val value = title.orEmpty().lowercase()
+    return when {
+        "namaz" in value -> "prayer"
+        "kur'an" in value || "kuran" in value -> "quran"
+        "haber" in value -> "news"
+        "spor" in value || "futbol" in value -> "sports"
+        "döviz" in value || "piyasa" in value -> "exchange"
+        "takvim" in value || "calendar" in value -> "calendar"
+        "dünya saati" in value -> "world"
+        "analog" in value -> "analog"
+        "saat" in value || "clock" in value -> "clock"
+        "hava" in value -> "weather"
+        "not" in value -> "notes"
+        "zamanlayıcı" in value || "timer" in value -> "timer"
+        "favori" in value -> "favorites"
+        "son uygulama" in value -> "recent"
+        "sistem" in value -> "system"
+        "medya" in value -> "media"
+        else -> null
     }
 }
 
