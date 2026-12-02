@@ -44,7 +44,7 @@ import java.util.Locale
 private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val baseDensity = LocalDensity.current
-        val compactScale = minOf(maxWidth.value / 1280f, maxHeight.value / 720f).coerceIn(0.58f, 1f)
+        val compactScale = minOf(maxWidth.value / 1280f, maxHeight.value / 720f).coerceIn(0.32f, 1.12f)
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density * compactScale, baseDensity.fontScale)
         ) {
@@ -165,11 +165,19 @@ private const val noRecent = "Uygulama açtıkça burada görünür."
 
 @Composable
 private fun TopBar(ui: UiCtx, modifier: Modifier = Modifier, theme: Boolean = true) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        HLogo(32.dp)
-        Spacer(Modifier.weight(1f))
-        StatusIcons(ui)
-        if (theme) { Spacer(Modifier.width(8.dp)); ThemeChip(ui) }
+    BoxWithConstraints(modifier) {
+        val compact = maxWidth < 460.dp
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(if (compact) 26.dp else 32.dp)
+            Spacer(Modifier.weight(1f))
+            if (!compact) StatusIcons(ui)
+            if (theme) {
+                Spacer(Modifier.width(if (compact) 3.dp else 8.dp))
+                if (compact) {
+                    GlassButton("Tema ▾", Icons.Rounded.Dashboard) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
+                } else ThemeChip(ui)
+            }
+        }
     }
 }
 
