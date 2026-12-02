@@ -221,8 +221,8 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
 
 // ───────────────────────── Namaz vakitleri ─────────────────────────
 @Composable
-fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false, editable: Boolean = true, fullDashboard: Boolean = false) {
-    WidgetLongPressHost("prayer", ui, modifier, editable) { if (fullDashboard) PrayerDashboard(ui, Modifier.fillMaxSize()) else PrayerMiniPanel(ui, Modifier.fillMaxSize()) }
+fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false, editable: Boolean = true, fullDashboard: Boolean = false, expanded: Boolean = false) {
+    WidgetLongPressHost("prayer", ui, modifier, editable) { if (fullDashboard) PrayerDashboard(ui, Modifier.fillMaxSize(), expanded) else PrayerMiniPanel(ui, Modifier.fillMaxSize()) }
 }
 
 // ───────────────────────── Sistem durumu ─────────────────────────
