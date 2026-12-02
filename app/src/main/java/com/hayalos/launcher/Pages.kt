@@ -906,8 +906,9 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
             "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",
             "Bir uygulamanın menüsünden veya uzun basma işleminden favoriye ekleme, gizleme, yeniden adlandırma ve uygulama bilgisi seçeneklerine ulaş.",
-            "Son kullanılanlar ve kullanım sayaçları uygulama kullanımını takip etmene yardımcı olur. Ayarlardaki kullanım geçmişini temizle seçeneği HayalOS sayaçlarını sıfırlar.",
-            "Misafir oturumunda kişisel medya geçmişi ve son kullanılan medya bilgileri gösterilmez; misafir kullanımı için medya geçmişi kaydedilmez."
+            "Hızlı Ayarlar veya Kontrol Merkezi içindeki Son uygulamalar kısayolu, en son açtığın uygulamaları zaman bilgisi ve açılış sayısıyla listeler. Uygulamayı seçerek yeniden açabilir, uzun basarak seçeneklerine ulaşabilirsin.",
+            "Son uygulamalar ekranındaki Geçmişi temizle işlemi HayalOS kullanım sayaçlarını ve son açılış zamanlarını sıfırlar.",
+            "Misafir oturumunda kişisel medya geçmişi ve son kullanılan uygulama geçmişi gösterilmez; misafir kullanımı için geçmiş kaydedilmez."
         ),
         "Widget Studio ve ana ekran kartları" to listOf(
             "Ayarlar → Widget'ler → Widget Studio bölümünden kullanılabilir kartları etkinleştir veya kaldır.",
