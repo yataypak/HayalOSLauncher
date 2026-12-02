@@ -207,7 +207,7 @@ class AdhanPlaybackService : Service() {
         if (intent?.action == ACTION_STOP) {
             player?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() }
             player = null
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopForeground(true)
             stopSelf(startId)
             return START_NOT_STICKY
         }
