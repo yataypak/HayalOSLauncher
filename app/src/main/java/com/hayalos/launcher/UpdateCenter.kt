@@ -74,10 +74,12 @@ private fun compareVersionLabels(a: String, b: String): Int {
 }
 
 private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
-    // Eski kurulumlar da daha yeni ana sürüm etiketlerini keşfedebilsin.
     val channel = if (debugBuild) "debug" else "ci"
     val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-$channel\\.(\\d+)$", RegexOption.IGNORE_CASE)
     var best: HayalRelease? = null
+    var pagesRead = 0
+    // GitHub yayınları oluşturulma tarihine göre sıralanır; sürüm sırası garanti değildir.
+    // İlk eşleşmede durma: sayfaları tara ve en yüksek kanal sürümünü seç.
     for (page in 1..10) {
         var connection: HttpURLConnection? = null
         try {
@@ -86,44 +88,62 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
                 readTimeout = 20000
                 instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "HayalOS-UpdateCenter/8")
+                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                setRequestProperty("User-Agent", "HayalOS-UpdateCenter/9")
                 setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Pragma", "no-cache")
             }
             val status = connection.responseCode
             if (status != HttpURLConnection.HTTP_OK) {
+                val errorBody = runCatching {
+                    (connection.errorStream ?: connection.inputStream).bufferedReader().use { it.readText() }
+                }.getOrDefault("")
                 val remaining = connection.getHeaderField("X-RateLimit-Remaining")
-                throw IllegalStateException("GitHub Releases isteği başarısız (HTTP $status, kalan API isteği: ${remaining ?: "bilinmiyor"}).")
+                val detail = when {
+                    status == 403 && remaining == "0" -> "GitHub API istek sınırı doldu; bir süre sonra tekrar dene."
+                    status == 404 -> "GitHub yayın adresi bulunamadı."
+                    status == 502 || status == 503 || status == 504 -> "GitHub geçici olarak yanıt vermiyor."
+                    else -> "HTTP $status (kalan API isteği: " + (remaining ?: "bilinmiyor") + ")"
+                }
+                throw IllegalStateException((detail + " " + errorBody.take(180)).trim())
             }
             val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            pagesRead++
             if (releases.length() == 0) break
             for (releaseIndex in 0 until releases.length()) {
                 val candidate = releases.optJSONObject(releaseIndex) ?: continue
                 if (candidate.optBoolean("draft", false)) continue
-                val tag = candidate.optString("tag_name")
+                val tag = candidate.optString("tag_name").trim()
                 if (!tagPattern.matches(tag)) continue
                 val assets = candidate.optJSONArray("assets") ?: continue
-                var apk: String? = null
+                val expectedAsset = if (debugBuild) "app-debug.apk" else "app-release.apk"
+                var apkUrl: String? = null
                 for (assetIndex in 0 until assets.length()) {
                     val asset = assets.optJSONObject(assetIndex) ?: continue
-                    val name = asset.optString("name")
+                    if (!asset.optString("name").equals(expectedAsset, ignoreCase = true)) continue
                     val url = asset.optString("browser_download_url")
-                    if (asset.optString("state") == "uploaded" && name.endsWith(".apk", true) &&
-                        name.contains("debug", true) == debugBuild && url.startsWith("https://") &&
-                        asset.optLong("size", 0L) > 0L) { apk = url; break }
+                    if (asset.optString("state") == "uploaded" && url.startsWith("https://") &&
+                        asset.optLong("size", 0L) > 0L) {
+                        apkUrl = url
+                        break
+                    }
                 }
-                if (apk == null) continue
-                val found = HayalRelease(tag, candidate.optString("name").ifBlank { tag },
-                    candidate.optString("body"), candidate.optString("html_url"), apk,
-                    candidate.optString("published_at").ifBlank { candidate.optString("created_at") })
+                val apk = apkUrl ?: continue
+                val found = HayalRelease(
+                    tag, candidate.optString("name").ifBlank { tag }, candidate.optString("body"),
+                    candidate.optString("html_url"), apk,
+                    candidate.optString("published_at").ifBlank { candidate.optString("created_at") }
+                )
                 if (best == null || compareVersionLabels(found.tag, best!!.tag) > 0) best = found
             }
-            // GitHub Releases listesi yenilerden eskiye sıralıdır; kanalın ilk eşleşme
-            // sayfası bulunduğunda eski sayfaları taramayı bırak ve API limitini koru.
-            if (best != null) break
+            if (releases.length() < 100) break
         } catch (e: Exception) {
-            throw IllegalStateException(e.message ?: "GitHub sürümleri okunamadı.", e)
-        } finally { connection?.disconnect() }
+            throw IllegalStateException(e.message ?: ("GitHub sürümleri okunamadı (sayfa: " + page + ")."), e)
+        } finally {
+            connection?.disconnect()
+        }
     }
+    if (pagesRead == 0) throw IllegalStateException("GitHub sürüm listesi boş yanıt verdi.")
     return best
 }
 
