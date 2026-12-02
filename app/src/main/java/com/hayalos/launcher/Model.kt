@@ -157,6 +157,12 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         persist(key, v, themeKey(key))
     }
 
+    /** Modül anahtarları tema düzeninden bağımsız, tek bir global tercihtir. */
+    fun setModuleEnabled(key: String, s: MutableState<Boolean>, enabled: Boolean) {
+        s.value = enabled
+        persist("module.$key", enabled)
+    }
+
     private fun themeIdx(id: String) = Themes.indexOfFirst { it.id == id }.coerceAtLeast(0)
 
     /** Akıllı sahne: tema, animasyon ve widget görünürlüğünü birlikte ayarlar. */
