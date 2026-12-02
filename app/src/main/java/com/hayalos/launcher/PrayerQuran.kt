@@ -342,32 +342,19 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     }
     val adhanEnabled = PrayerPrefs.enabled(context)
     val millisLeft = (next?.millis ?: now) - now
-    val warningMinute = if (adhanEnabled && millisLeft in 1..300_000L) {
-        ((millisLeft + 59_999L) / 60_000L).toInt().coerceIn(1, 5)
-    } else 0
+    val warningMinute = if (adhanEnabled && millisLeft in 1..300_000L) ((millisLeft + 59_999L) / 60_000L).toInt().coerceIn(1, 5) else 0
     val warningColor = when (warningMinute) {
-        5 -> Color(0xFF62C9E8)
-        4 -> Color(0xFF7ED6B0)
-        3 -> Color(0xFFFFD166)
-        2 -> Color(0xFFFFA45B)
-        1 -> Color(0xFFFF6B7A)
-        else -> LocalTheme.current.hues.a
+        5 -> Color(0xFF62C9E8); 4 -> Color(0xFF7ED6B0); 3 -> Color(0xFFFFD166)
+        2 -> Color(0xFFFFA45B); 1 -> Color(0xFFFF6B7A); else -> Color(0xFF77D9A8)
     }
     val pulse = rememberInfiniteTransition(label = "adhan-warning-pulse").animateFloat(
         initialValue = 0.42f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
         label = "adhan-warning-alpha"
     ).value
-
     Panel(modifier, "NAMAZ • ${city.name}", titleAction = { PrayerAdhanToggle(context) }, pad = 7.dp) {
-        Row(Modifier.fillMaxWidth().height(23.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (adhanEnabled) "SESLİ EZAN AÇIK" else "SESLİ EZAN KAPALI",
-                color = if (adhanEnabled) Color(0xFF77D9A8) else Ink.muted,
-                fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Spacer(Modifier.weight(1f))
-        }
         if (next != null) {
-            Row(Modifier.fillMaxWidth().height(27.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(next.name, color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.weight(1f))
                 Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -375,28 +362,18 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                 Text(Prayer.remaining(next.millis, now), color = Ink.muted, fontSize = 8.sp, maxLines = 1)
             }
         } else Text("Bugünün vakitleri tamamlandı", color = Ink.muted, fontSize = 8.sp)
-
         if (warningMinute > 0) {
-            Row(
-                Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(7.dp))
-                    .background(warningColor.copy(alpha = 0.13f + pulse * 0.09f))
-                    .border(1.dp, warningColor.copy(alpha = pulse * 0.75f), RoundedCornerShape(7.dp))
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(Icons.Rounded.VolumeUp, null, tint = warningColor.copy(alpha = pulse), modifier = Modifier.size(13.dp))
-                Text("SESLİ EZAN OKUNACAK • ${warningMinute} DK", color = warningColor.copy(alpha = pulse),
-                    fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(7.dp))
+                .background(warningColor.copy(alpha = 0.13f + pulse * 0.09f))
+                .border(1.dp, warningColor.copy(alpha = pulse * 0.75f), RoundedCornerShape(7.dp))
+                .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(Icons.Rounded.VolumeUp, null, tint = warningColor.copy(alpha = pulse), modifier = Modifier.size(12.dp))
+                Text("EZANA ${warningMinute} DK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
-        } else if (!adhanEnabled) {
-            Text("Ezan sesi için hoparlör simgesini aç.", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
-        } else {
-            Text("Ezan vakit geldiğinde okunur.", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
         }
     }
 }
-
 
 @Composable
 private fun PrayerAdhanToggle(context: Context) {
@@ -408,7 +385,7 @@ private fun PrayerAdhanToggle(context: Context) {
         contentAlignment = Alignment.Center) {
         Icon(if (enabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
             contentDescription = if (enabled) "Ezan sesini kapat" else "Ezan sesini aç",
-            tint = if (enabled) Color(0xFF77D9A8) else Ink.muted, modifier = Modifier.size(17.dp))
+            tint = if (enabled) Color(0xFF35C982) else Color(0xFFFF5968), modifier = Modifier.size(17.dp))
     }
 }
 
@@ -418,31 +395,22 @@ private fun PrayerAdhanControls(context: Context, next: PrayerTime?, now: Long) 
     val remaining = (next?.millis ?: now) - now
     val minute = if (enabled && remaining in 1..300_000L) ((remaining + 59_999L) / 60_000L).toInt().coerceIn(1, 5) else 0
     val tone = when (minute) {
-        5 -> Color(0xFF62C9E8)
-        4 -> Color(0xFF7ED6B0)
-        3 -> Color(0xFFFFD166)
-        2 -> Color(0xFFFFA45B)
-        1 -> Color(0xFFFF6B7A)
-        else -> LocalTheme.current.hues.a
+        5 -> Color(0xFF62C9E8); 4 -> Color(0xFF7ED6B0); 3 -> Color(0xFFFFD166)
+        2 -> Color(0xFFFFA45B); 1 -> Color(0xFFFF6B7A); else -> Color(0xFF35C982)
     }
     val pulse = rememberInfiniteTransition(label = "dashboard-adhan-pulse").animateFloat(
         initialValue = 0.42f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
         label = "dashboard-adhan-alpha"
     ).value
-    Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (enabled) "SESLİ EZAN AÇIK" else "SESLİ EZAN KAPALI",
-            color = if (enabled) Color(0xFF77D9A8) else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-    }
     if (minute > 0) {
-        Row(Modifier.fillMaxWidth().height(25.dp).clip(RoundedCornerShape(7.dp))
+        Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(7.dp))
             .background(tone.copy(alpha = 0.13f + pulse * 0.09f))
             .border(1.dp, tone.copy(alpha = pulse * 0.75f), RoundedCornerShape(7.dp))
             .padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Rounded.VolumeUp, null, tint = tone.copy(alpha = pulse), modifier = Modifier.size(14.dp))
-            Text("SESLİ EZAN OKUNACAK • ${minute} DK", color = tone.copy(alpha = pulse),
-                fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Icon(Icons.Rounded.VolumeUp, null, tint = tone.copy(alpha = pulse), modifier = Modifier.size(12.dp))
+            Text("EZANA ${minute} DK", color = tone.copy(alpha = pulse), fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -484,9 +452,9 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
         PrayerAdhanControls(context, next, now)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Günlük", "Haftalık", "Aylık").forEachIndexed { index, label ->
-                FocusBox(Modifier.weight(1f).height(27.dp), RoundedCornerShape(8.dp), onClick = { mode = index; PrayerPrefs.setMode(context, index) }) { focused ->
+                FocusBox(Modifier.weight(1f).height(23.dp), RoundedCornerShape(8.dp), onClick = { mode = index; PrayerPrefs.setMode(context, index) }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (mode == index || focused) LocalTheme.current.hues.a.copy(alpha = .2f) else Color.Transparent), contentAlignment = Alignment.Center) {
-                        Text(label, color = if (mode == index || focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                        Text(label, color = if (mode == index || focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
