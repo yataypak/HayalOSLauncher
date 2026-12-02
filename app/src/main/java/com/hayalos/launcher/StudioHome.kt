@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -281,7 +282,7 @@ fun WidgetEditDialog(
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(340.dp).clip(RoundedCornerShape(20.dp))
+            Modifier.fillMaxWidth(0.92f).widthIn(max = 340.dp).clip(RoundedCornerShape(20.dp))
                 .background(Color(0xF2101828)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -348,7 +349,7 @@ fun WidgetEditDialog(
 @Composable
 fun WidgetAppearanceDialog(key: String, context: Context, themeId: String, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(330.dp).background(Color(0xF2101828), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 330.dp).background(Color(0xF2101828), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(widgetTitle(key), color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Kartı uzun basarak açtığın bu menüden görünümü ve ölçüyü değiştirebilirsin.", color = Ink.muted, fontSize = 10.sp)
             Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
