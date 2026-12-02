@@ -316,10 +316,36 @@ class HayalFeedRepository(context: Context) {
     }
 
     private fun request(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 8000; c.readTimeout = 8000
-        c.setRequestProperty("User-Agent", "HayalOS/4.3")
-        return try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
+        require(url.startsWith("https://", ignoreCase = true)) { "Yalnızca güvenli HTTPS veri kaynakları desteklenir." }
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000
+            readTimeout = 8000
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "HayalOS/4.3")
+            setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/json, application/xml, text/xml")
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+        return try {
+            val code = c.responseCode
+            require(code in 200..299) { "Veri kaynağı HTTP $code yanıtı verdi." }
+            val declared = c.contentLengthLong
+            require(declared <= 2L * 1024 * 1024) { "Veri kaynağı yanıtı 2 MB sınırını aşıyor." }
+            val output = java.io.ByteArrayOutputStream()
+            c.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 2 * 1024 * 1024) { "Veri kaynağı yanıtı 2 MB sınırını aşıyor." }
+                    output.write(buffer, 0, count)
+                }
+            }
+            output.toString(Charsets.UTF_8.name())
+        } finally {
+            c.disconnect()
+        }
     }
 
     private fun parseRss(xml: String): List<FeedItem> {
