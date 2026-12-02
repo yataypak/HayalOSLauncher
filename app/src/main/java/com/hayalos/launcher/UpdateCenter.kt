@@ -229,10 +229,10 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text(r.title, color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("Sürüm etiketi: ${r.tag}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
                 if (r.notes.isNotBlank()) Text(r.notes.take(1400), color = Ink.muted, fontSize = 10.sp)
-                Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Bu kanal için daha yeni bir sürüm bulunmuyor. Yüklü sürüm: $current", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+                Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Daha yeni sürüm yok. İstersen bu kanaldaki son APK'yı yeniden indirebilirsin. Yüklü sürüm: $current", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassButton("Tekrar kontrol et", Icons.Rounded.Refresh) { refresh++ }
-                    if (r.apkUrl != null && isNewer) GlassButton("APK indir ve güncelle", Icons.Rounded.Download) {
+                    if (r.apkUrl != null) GlassButton(if (isNewer) "APK indir ve güncelle" else "En son APK'yı yeniden indir", Icons.Rounded.Download) {
                         // A debug channel may publish a rebuild with the same semantic version.
                         // Offer the APK whenever a compatible channel asset exists, not only when tag numbers differ.
                         val id = enqueueHayalApk(ctx, r)
