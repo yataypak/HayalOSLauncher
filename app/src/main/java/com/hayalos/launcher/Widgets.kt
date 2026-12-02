@@ -201,28 +201,114 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
     }
     val now = rememberNow(10_000)
     val d = Date(now)
-    val time = SimpleDateFormat(
-        if (ui.cfg.clock24.value) "HH:mm" else "h:mm",
-        trLocale
-    ).format(d).let { value ->
-        when (ClockAppearancePrefs.style.intValue) {
-            1 -> value.replace(":", "  :  ")
-            2 -> value.replace(":", " · ")
-            else -> value
-        }
+    val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
+    val rawTime = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
+    val time = when (clockStyle) {
+        1 -> rawTime.replace(":", "  :  ")
+        2 -> rawTime.replace(":", " · ")
+        3 -> rawTime.replace(":", "  ✦  ")
+        4 -> "[ $rawTime ]"
+        5 -> rawTime.replace(":", "  |  ")
+        6 -> rawTime.replace(":", "  •  ")
+        7 -> rawTime.replace(":", "  /  ")
+        8 -> rawTime.replace(":", "  —  ")
+        9 -> rawTime.replace(":", "     ")
+        else -> rawTime
     }
     val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
     val st = if (shadow) TextStyle(shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 8f)) else TextStyle.Default
     val offsetX = when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
     WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
-        Column(Modifier.wrapContentWidth()) {
-            Text(time, color = clockColor, fontSize = size * scale, fontWeight = if (ClockAppearancePrefs.style.intValue == 2) FontWeight.Light else LocalTheme.current.clockWeight, style = st, lineHeight = size * scale, maxLines = 1, softWrap = false)
+        Column(Modifier.wrapContentWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (clockStyle >= 10) {
+                val analogColor = when (clockStyle) {
+                    11, 15 -> Color(0xFFFFD479)
+                    13, 19 -> Color(0xFF62D9FF)
+                    16 -> Color(0xFF79E0B0)
+                    18 -> Color.White
+                    else -> clockColor
+                }
+                Canvas(Modifier.size((size.value * 1.55f).dp)) {
+                    val radius = size.minDimension * 0.46f
+                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                    val sw = (this.size.minDimension * if (clockStyle == 17) 0.035f else 0.022f).coerceAtLeast(1f)
+                    drawCircle(analogColor.copy(alpha = 0.16f), radius, center)
+                    drawCircle(analogColor, radius, center, style = Stroke(sw))
+                    if (clockStyle == 17) drawCircle(analogColor.copy(alpha = 0.55f), radius * 0.82f, center, style = Stroke(sw * 0.65f))
+                    for (i in 0 until 60) {
+                        val angle = Math.toRadians(i * 6.0 - 90.0)
+                        val major = i % 5 == 0
+                        val inner = radius * if (major) 0.78f else 0.88f
+                        val outer = radius * 0.94f
+                        val p1 = Offset(center.x + inner * kotlin.math.cos(angle).toFloat(), center.y + inner * kotlin.math.sin(angle).toFloat())
+                        val p2 = Offset(center.x + outer * kotlin.math.cos(angle).toFloat(), center.y + outer * kotlin.math.sin(angle).toFloat())
+                        if (clockStyle == 11 && major) drawCircle(analogColor, sw * 1.15f, p2)
+                        else drawLine(if (major) analogColor else analogColor.copy(alpha = 0.48f), p1, p2, if (major) sw * 1.6f else sw * 0.65f, cap = StrokeCap.Round)
+                    }
+                    val cal = Calendar.getInstance().apply { timeInMillis = now }
+                    fun hand(degrees: Float, length: Float, width: Float, color: Color) {
+                        val angle = Math.toRadians(degrees.toDouble() - 90.0)
+                        drawLine(color, center, Offset(center.x + radius * length * kotlin.math.cos(angle).toFloat(), center.y + radius * length * kotlin.math.sin(angle).toFloat()), width, cap = StrokeCap.Round)
+                    }
+                    hand((cal.get(Calendar.HOUR) + cal.get(Calendar.MINUTE) / 60f) * 30f, 0.48f, sw * 2.8f, clockColor)
+                    hand(cal.get(Calendar.MINUTE) * 6f, 0.72f, sw * 1.7f, clockColor)
+                    if (clockStyle != 12 && clockStyle != 18) hand(cal.get(Calendar.SECOND) * 6f, 0.82f, sw * 0.7f, analogColor)
+                    drawCircle(analogColor, sw * 2.2f, center)
+                }
+            } else {
+                Text(time, color = clockColor, fontSize = size * scale,
+                    fontWeight = if (clockStyle == 9) FontWeight.Light else if (clockStyle == 8) FontWeight.ExtraBold else LocalTheme.current.clockWeight,
+                    style = st, lineHeight = size * scale, maxLines = 1, softWrap = false)
+            }
             if (ui.cfg.showDate.value) Text(date, color = clockColor.copy(alpha = 0.78f), fontSize = dateSize * scale, style = st, maxLines = 1, softWrap = false)
         }
     }
 }
 
 // ───────────────────────── Hava durumu ─────────────────────────
+@Composable
+private fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "weather-motion")
+    val phase by transition.animateFloat(0f, 1f, animationSpec = infiniteRepeatable(tween(1400), repeatMode = RepeatMode.Restart), label = "weather-phase")
+    val isSnow = code in setOf(71, 73, 75, 77, 85, 86)
+    val isRain = code in setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)
+    val isWind = code in setOf(45, 48) || code in setOf(2, 3)
+    val isSunny = code == 0 || code == 1
+    Canvas(modifier.size(46.dp)) {
+        val w = size.width
+        val h = size.height
+        val cloud = if (isSunny) tint.copy(alpha = 0.22f) else tint.copy(alpha = 0.88f)
+        if (isSunny) {
+            val sun = Offset(w * 0.50f, h * 0.40f)
+            drawCircle(Color(0xFFFFC857), w * 0.19f, sun)
+            for (i in 0 until 8) {
+                val a = Math.toRadians(i * 45.0)
+                drawLine(Color(0xFFFFC857), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.25f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.25f), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.34f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.34f), w * 0.035f, cap = StrokeCap.Round)
+            }
+        } else {
+            drawCircle(cloud, w * 0.19f, Offset(w * 0.38f, h * 0.45f))
+            drawCircle(cloud, w * 0.23f, Offset(w * 0.57f, h * 0.39f))
+            drawCircle(cloud, w * 0.17f, Offset(w * 0.72f, h * 0.49f))
+            drawRoundRect(cloud, Offset(w * 0.22f, h * 0.44f), Size(w * 0.58f, h * 0.25f), androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
+        }
+        if (isRain) repeat(5) { i ->
+            val x = w * (0.28f + i * 0.11f)
+            val y = h * (0.75f + ((phase + i * 0.19f) % 1f) * 0.16f)
+            drawLine(Color(0xFF65BFFF), Offset(x, y), Offset(x - w * 0.045f, y + h * 0.12f), w * 0.045f, cap = StrokeCap.Round)
+        }
+        if (isSnow) repeat(6) { i ->
+            val x = w * (0.22f + i * 0.11f)
+            val y = h * (0.72f + ((phase + i * 0.13f) % 1f) * 0.19f)
+            drawCircle(Color.White, w * 0.035f, Offset(x, y))
+        }
+        if (isWind) repeat(3) { i ->
+            val y = h * (0.70f + i * 0.10f)
+            val start = w * (0.12f + ((phase + i * 0.2f) % 1f) * 0.08f)
+            drawLine(tint, Offset(start, y), Offset(start + w * 0.70f, y), w * 0.035f, cap = StrokeCap.Round)
+        }
+    }
+}
+
 @Composable
 fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, editable: Boolean = true, title: String? = null) {
     WidgetLongPressHost("weather", ui, modifier, editable) {
@@ -240,7 +326,7 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(wxIcon(w.code), null, tint = h.a, modifier = Modifier.size(34.dp))
+                    AnimatedWeatherGlyph(w.code, h.a, Modifier.size(38.dp))
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
