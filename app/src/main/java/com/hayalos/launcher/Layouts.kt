@@ -187,23 +187,23 @@ private fun CosmicHome(ui: UiCtx) {
     val c = ui.cfg
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBar(ui, Modifier.fillMaxWidth().height(40.dp))
-        BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+        if (widgetEnabled(ui.cfg, "news")) BreakingNewsTicker(ui, Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (c.wClock.value) ClockBlock(ui, 54.sp, Modifier.widthIn(max = 220.dp), 13.sp)
-            if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(0.9f).fillMaxHeight())
-            if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 54.sp, Modifier.widthIn(max = 220.dp), 13.sp)
+            if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.weight(0.9f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxHeight())
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HeroBanner("Dünyaların ötesinde yeni bir deneyim", "BEYOND THE SCREEN", "Keşfet", { ui.goApps("Tümü") }, Modifier.weight(2.2f).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().weight(1f))
-                if (c.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+                if (widgetEnabled(ui.cfg, "media")) MediaPanel(ui, Modifier.fillMaxWidth().weight(1f))
+                if (widgetEnabled(ui.cfg, "quick")) QuickPanel(ui, Modifier.fillMaxWidth())
             }
         }
         Row(Modifier.fillMaxWidth().height(94.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
-            if (c.wRecent.value) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1.2f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Son kullanılan") }
-            if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1.2f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Favoriler") }
+            if (widgetEnabled(ui.cfg, "system")) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "recent")) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1.2f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Son kullanılan") }
+            if (widgetEnabled(ui.cfg, "favorites")) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1.2f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Favoriler") }
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 40.dp)
     }
@@ -218,17 +218,17 @@ private fun ObsidianHome(ui: UiCtx) {
         TopBar(ui, Modifier.fillMaxWidth())
         Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(greeting() + ".", color = h.a, fontSize = 13.sp, letterSpacing = 3.sp)
-            BreakingNewsTicker(ui, Modifier.fillMaxWidth())
-            if (c.wClock.value) ClockBlock(ui, 104.sp, Modifier.fillMaxWidth(), 13.sp)
+            if (widgetEnabled(ui.cfg, "news")) BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+            if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 104.sp, Modifier.fillMaxWidth(), 13.sp)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.width(210.dp))
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.width(210.dp))
+                if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.width(210.dp))
+                if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.width(210.dp))
             }
         }
         Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 46.dp)
-            if (c.wRecent.value) AppRowPanel(ui, "Son kullanılanlar", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 46.dp)
+            if (widgetEnabled(ui.cfg, "favorites")) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 46.dp)
+            if (widgetEnabled(ui.cfg, "recent")) AppRowPanel(ui, "Son kullanılanlar", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 46.dp)
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
     }
@@ -242,7 +242,7 @@ private fun CyberHome(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             HLogo(32.dp); Spacer(Modifier.width(16.dp))
-            if (c.wClock.value) ClockBlock(ui, 24.sp, dateSize = 8.sp)
+            if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 24.sp, dateSize = 8.sp)
             Spacer(Modifier.weight(1f)); StatusIcons(ui); Spacer(Modifier.width(8.dp)); ThemeChip(ui)
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -258,18 +258,18 @@ private fun CyberHome(ui: UiCtx) {
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth(), forecast = true)
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.fillMaxWidth().weight(1f))
+                if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.fillMaxWidth(), forecast = true)
+                if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.fillMaxWidth().weight(1f))
             }
         }
         Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 40.dp)
-            if (c.wRecent.value) AppRowPanel(ui, "Son kullanılanlar", ui.recents, noRecent, Modifier.weight(1.1f).fillMaxHeight(), 40.dp)
-            if (c.wSystem.value) SystemPanel(ui, Modifier.weight(0.9f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "favorites")) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 40.dp)
+            if (widgetEnabled(ui.cfg, "recent")) AppRowPanel(ui, "Son kullanılanlar", ui.recents, noRecent, Modifier.weight(1.1f).fillMaxHeight(), 40.dp)
+            if (widgetEnabled(ui.cfg, "system")) SystemPanel(ui, Modifier.weight(0.9f).fillMaxHeight())
         }
         Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (c.wDock.value) DockBar(ui, Modifier.weight(3f).fillMaxHeight(), 38.dp)
-            if (c.wQuick.value) QuickPanel(ui, Modifier.weight(1.3f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "quick")) QuickPanel(ui, Modifier.weight(1.3f).fillMaxHeight())
         }
     }
 }
@@ -282,7 +282,7 @@ private fun QuantumHome(ui: UiCtx) {
         TopBar(ui, Modifier.fillMaxWidth().height(44.dp))
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.width(190.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wClock.value) Panel(Modifier.fillMaxWidth()) { ClockBlock(ui, 40.sp, Modifier.fillMaxWidth(), 10.sp) }
+                if (widgetEnabled(ui.cfg, "clock")) Panel(Modifier.fillMaxWidth()) { ClockBlock(ui, 40.sp, Modifier.fillMaxWidth(), 10.sp) }
                 if (c.wCalendar.value) CalendarPanel(Modifier.fillMaxWidth().weight(1f))
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -292,19 +292,19 @@ private fun QuantumHome(ui: UiCtx) {
                     Text(greeting() + " • Beyond the screen", color = Ink.text.copy(alpha = 0.9f), fontSize = 11.sp)
                 }
                 Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (c.wFav.value) AppRowPanel(ui, "Favori uygulamalar", ui.favorites, noFav, Modifier.weight(2.2f).fillMaxHeight(), 40.dp, "Tümünü gör") { ui.goApps("Favoriler") }
-                    if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
+                    if (widgetEnabled(ui.cfg, "favorites")) AppRowPanel(ui, "Favori uygulamalar", ui.favorites, noFav, Modifier.weight(2.2f).fillMaxHeight(), 40.dp, "Tümünü gör") { ui.goApps("Favoriler") }
+                    if (widgetEnabled(ui.cfg, "media")) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
                 }
             }
             Column(Modifier.width(180.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth())
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.fillMaxWidth().weight(1f))
+                if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.fillMaxWidth())
+                if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.fillMaxWidth().weight(1f))
             }
         }
         Row(Modifier.fillMaxWidth().height(88.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.wRecent.value) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Son kullanılan") }
+            if (widgetEnabled(ui.cfg, "recent")) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Son kullanılan") }
             AppRowPanel(ui, "Öne çıkanlar", ui.top, "Kullandıkça öne çıkanlar burada.", Modifier.weight(1.3f).fillMaxHeight(), 34.dp)
-            if (c.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "system")) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 38.dp)
     }
@@ -317,22 +317,22 @@ private fun NebulaHome(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
             HLogo(32.dp); Spacer(Modifier.width(14.dp))
-            if (c.wClock.value) ClockBlock(ui, 24.sp, dateSize = 8.sp)
+            if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 24.sp, dateSize = 8.sp)
             Spacer(Modifier.weight(1f)); StatusIcons(ui); Spacer(Modifier.width(8.dp)); ThemeChip(ui)
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HeroBanner("Sonsuz bir deneyim, sınırsız olasılıklar", "BEYOND THE SCREEN", "Keşfet", { ui.goApps("Tümü") }, Modifier.weight(3f).fillMaxHeight())
-            if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight(), list = true)
+            if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight(), list = true)
         }
         Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.wFav.value) AppRowPanel(ui, "Favori uygulamalar", ui.favorites, noFav, Modifier.weight(3f).fillMaxHeight(), 42.dp, "Tümünü gör") { ui.goApps("Favoriler") }
-            if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1.3f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "favorites")) AppRowPanel(ui, "Favori uygulamalar", ui.favorites, noFav, Modifier.weight(3f).fillMaxHeight(), 42.dp, "Tümünü gör") { ui.goApps("Favoriler") }
+            if (widgetEnabled(ui.cfg, "media")) MediaPanel(ui, Modifier.weight(1.3f).fillMaxHeight())
         }
         Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
-            if (c.wRecent.value) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1.3f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Son kullanılan") }
-            if (c.wSystem.value) SystemPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
-            if (c.wQuick.value) QuickPanel(ui, Modifier.weight(1.1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "recent")) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1.3f).fillMaxHeight(), 34.dp, "Tümünü gör") { ui.goApps("Son kullanılan") }
+            if (widgetEnabled(ui.cfg, "system")) SystemPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "quick")) QuickPanel(ui, Modifier.weight(1.1f).fillMaxHeight())
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(54.dp), 36.dp)
     }
@@ -347,23 +347,23 @@ private fun AuroraHome(ui: UiCtx) {
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(greeting() + ", HayalOS'a hoş geldin", color = LocalTheme.current.hues.a, fontSize = 12.sp)
-                BreakingNewsTicker(ui, Modifier.fillMaxWidth())
-                if (c.wClock.value) ClockBlock(ui, 70.sp, Modifier.fillMaxWidth(), 13.sp)
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth(), forecast = true)
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.fillMaxWidth().weight(1f))
+                if (widgetEnabled(ui.cfg, "news")) BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+                if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 70.sp, Modifier.fillMaxWidth(), 13.sp)
+                if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.fillMaxWidth(), forecast = true)
+                if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.fillMaxWidth().weight(1f))
             }
             Column(Modifier.weight(1.8f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 40.dp)
-                    if (c.wRecent.value) AppRowPanel(ui, "Son kullanılan", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 40.dp)
+                    if (widgetEnabled(ui.cfg, "favorites")) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 40.dp)
+                    if (widgetEnabled(ui.cfg, "recent")) AppRowPanel(ui, "Son kullanılan", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 40.dp)
                 }
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (c.wCalendar.value) CalendarPanel(Modifier.weight(1f).fillMaxHeight())
                     if (c.wWorld.value) WorldClockPanel(Modifier.weight(0.9f).fillMaxHeight())
-                    if (c.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
+                    if (widgetEnabled(ui.cfg, "system")) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
                 }
                 Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
+                    if (widgetEnabled(ui.cfg, "media")) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
                     if (c.wNote.value) NotesPanel(ui, Modifier.weight(1f).fillMaxHeight())
                     if (c.wTimer.value) TimerPanel(ui, Modifier.weight(1f).fillMaxHeight())
                 }
@@ -381,8 +381,8 @@ private fun SunsetHome(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBar(ui, Modifier.fillMaxWidth().height(40.dp))
         Row(Modifier.fillMaxWidth().height(130.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (c.wClock.value) ClockBlock(ui, 92.sp, Modifier.widthIn(max = 300.dp), 15.sp, shadow = true)
-            if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 92.sp, Modifier.widthIn(max = 300.dp), 15.sp, shadow = true)
+            if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
             if (c.wAnalog.value) AnalogClockPanel(Modifier.size(120.dp))
         }
         Panel(Modifier.fillMaxWidth().weight(1f), "Sana özel • " + greeting(), "Tümü", { ui.goApps("Tümü") }) {
@@ -393,10 +393,10 @@ private fun SunsetHome(ui: UiCtx) {
             }
         }
         Row(Modifier.fillMaxWidth().height(98.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight())
             if (c.wCalendar.value) CalendarPanel(Modifier.weight(1f).fillMaxHeight())
             if (c.wNote.value) NotesPanel(ui, Modifier.weight(1f).fillMaxHeight())
-            if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "media")) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 40.dp)
     }
@@ -410,23 +410,23 @@ private fun OceanHome(ui: UiCtx) {
         if (c.wDock.value && ui.live.dockOrientation == DockOrientation.VERTICAL) DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 40.dp)
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
+                if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 28.sp, dateSize = 9.sp)
                 Spacer(Modifier.weight(1f)); StatusIcons(ui); Spacer(Modifier.width(8.dp)); ThemeChip(ui)
             }
             Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (c.wAnalog.value) AnalogClockPanel(Modifier.size(120.dp))
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1.3f).fillMaxHeight(), forecast = true)
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight())
+                if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.weight(1.3f).fillMaxHeight(), forecast = true)
+                if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight())
             }
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(2f).fillMaxHeight(), 52.dp, "Tümünü gör") { ui.goApps("Favoriler") }
-                if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
+                if (widgetEnabled(ui.cfg, "favorites")) AppRowPanel(ui, "Favoriler", ui.favorites, noFav, Modifier.weight(2f).fillMaxHeight(), 52.dp, "Tümünü gör") { ui.goApps("Favoriler") }
+                if (widgetEnabled(ui.cfg, "media")) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
             }
             Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (c.wRecent.value) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1.3f).fillMaxHeight(), 36.dp)
+                if (widgetEnabled(ui.cfg, "recent")) AppRowPanel(ui, "Son uygulamalar", ui.recents, noRecent, Modifier.weight(1.3f).fillMaxHeight(), 36.dp)
                 if (c.wWorld.value) WorldClockPanel(Modifier.weight(0.9f).fillMaxHeight())
                 if (c.wTimer.value) TimerPanel(ui, Modifier.weight(1f).fillMaxHeight())
-                if (c.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
+                if (widgetEnabled(ui.cfg, "system")) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
             }
             if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL) DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 38.dp)
         }
@@ -452,16 +452,16 @@ private fun CrimsonHome(ui: UiCtx) {
             }
         }
         Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (c.wClock.value) Panel(Modifier.weight(1.2f).fillMaxHeight()) { ClockBlock(ui, 44.sp, Modifier.fillMaxWidth(), 11.sp) }
-            if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
-            if (c.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
-            if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "clock")) Panel(Modifier.weight(1.2f).fillMaxHeight()) { ClockBlock(ui, 44.sp, Modifier.fillMaxWidth(), 11.sp) }
+            if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "system")) SystemPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "media")) MediaPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
         }
         Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (c.wRecent.value) AppRowPanel(ui, "Son oynanan", ui.recents, noRecent, Modifier.weight(1.4f).fillMaxHeight(), 30.dp)
+            if (widgetEnabled(ui.cfg, "recent")) AppRowPanel(ui, "Son oynanan", ui.recents, noRecent, Modifier.weight(1.4f).fillMaxHeight(), 30.dp)
             if (c.wTimer.value) TimerPanel(ui, Modifier.weight(1f).fillMaxHeight())
             if (c.wNote.value) NotesPanel(ui, Modifier.weight(1f).fillMaxHeight())
-            if (c.wQuick.value) QuickPanel(ui, Modifier.weight(1.1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "quick")) QuickPanel(ui, Modifier.weight(1.1f).fillMaxHeight())
         }
     }
 }
@@ -474,8 +474,8 @@ private fun SakuraHome(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBar(ui, Modifier.fillMaxWidth().height(40.dp))
         Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            if (c.wClock.value) ClockBlock(ui, 96.sp, Modifier.fillMaxWidth(), 14.sp)
-            BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+            if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 96.sp, Modifier.fillMaxWidth(), 14.sp)
+            if (widgetEnabled(ui.cfg, "news")) BreakingNewsTicker(ui, Modifier.fillMaxWidth())
             Text(greeting() + " ✿", color = h.a, fontSize = 14.sp, letterSpacing = 2.sp)
         }
         Panel(Modifier.fillMaxWidth(), pad = 8.dp) {
@@ -484,8 +484,8 @@ private fun SakuraHome(ui: UiCtx) {
             else LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(list, key = { it.pkg }) { AppTile(it, ui, 58.dp) } }
         }
         Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
-            if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "weather")) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (widgetEnabled(ui.cfg, "prayer")) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight())
             if (c.wCalendar.value) CalendarPanel(Modifier.weight(1f).fillMaxHeight())
             if (c.wAnalog.value) AnalogClockPanel(Modifier.size(100.dp))
         }
