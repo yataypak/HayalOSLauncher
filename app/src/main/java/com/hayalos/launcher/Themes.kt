@@ -176,14 +176,18 @@ fun Panel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val baseTheme = LocalTheme.current
+    val isTvOs = baseTheme.id == "tvos26"
     val context = LocalContext.current
-    val widgetKey = widgetKeyForPanelTitle(title)
+    val widgetKey = if (isTvOs) null else widgetKeyForPanelTitle(title)
     val accentIndex = widgetKey?.let { WidgetLayoutState.accent(it) } ?: -1
     val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
     val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
     val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
     val chosenAlpha = if (widgetKey != null) WidgetLayoutState.alpha(widgetKey) else baseTheme.panelFill.alpha.coerceIn(0f, 1f)
-    val panelTheme = if (palette != null) baseTheme.copy(hues = palette,
+    val panelTheme = if (isTvOs) baseTheme.copy(
+        panelFill = Color(0x553B4B62), border1 = Color(0x77FFFFFF),
+        border2 = Color(0x448CCBFF), corner = 24.dp, cut = false
+    ) else if (palette != null) baseTheme.copy(hues = palette,
         panelFill = palette.a.copy(alpha = chosenAlpha), border1 = palette.a.copy(alpha = 0f),
         border2 = palette.b.copy(alpha = 0f), corner = corner, cut = shapeIndex == 1)
         else baseTheme.copy(panelFill = baseTheme.panelFill.copy(alpha = chosenAlpha),
@@ -199,9 +203,15 @@ fun Panel(
         detectTapGestures(onLongPress = { editing = true })
     } else sizedModifier
     CompositionLocalProvider(LocalTheme provides panelTheme) {
-        Column(longPressModifier.clip(panelTheme.shape())
-            .background(panelTheme.panelFill.copy(alpha = chosenAlpha))
-            .padding(pad)) {
+        val cardModifier = if (isTvOs) {
+            longPressModifier.clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xAA34465F), Color(0x66304058), Color(0x553D5270))))
+                .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x228CCBFF))), RoundedCornerShape(24.dp))
+        } else {
+            longPressModifier.clip(panelTheme.shape())
+                .background(panelTheme.panelFill.copy(alpha = chosenAlpha))
+        }
+        Column(cardModifier.padding(pad)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
