@@ -84,6 +84,11 @@ fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     "zen" -> setOf("continue", "calendar", "notes", "news", "sports", "exchange")
     "cinema" -> setOf("prayer", "quran", "appcards", "news", "sports", "exchange")
     "vatan" -> setOf("media", "continue", "news", "sports", "exchange")
+    "appletv" -> setOf("quran", "news", "sports", "exchange", "appcards")
+    "webos" -> setOf("quran", "calendar", "news", "sports", "exchange", "appcards")
+    "googletv" -> setOf("quran", "system", "news", "sports", "exchange", "appcards")
+    "firetv" -> setOf("media", "quran", "news", "sports", "exchange", "appcards")
+    "tizen" -> setOf("quran", "system", "news", "sports", "exchange", "appcards")
     else -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 }
 
