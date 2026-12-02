@@ -111,6 +111,8 @@ object WidgetLayoutState {
     val sizes = mutableStateMapOf<String, Int>()
     val widths = mutableStateMapOf<String, Int>()
     val heights = mutableStateMapOf<String, Int>()
+    val customWidths = mutableStateMapOf<String, Boolean>()
+    val customHeights = mutableStateMapOf<String, Boolean>()
     val visibility = mutableStateMapOf<String, Boolean>()
     val accents = mutableStateMapOf<String, Int>()
     val shapes = mutableStateMapOf<String, Int>()
@@ -126,7 +128,7 @@ object WidgetLayoutState {
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); widths[it] = prefs.getInt("width.$themeId.$it", defaultWidgetWidth(it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 218) 520 else if (it in setOf("prayer", "quran") && saved == 218) 360 else if (it == "continue" && saved == 218) 340 else saved }.coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 86) 54 else if (it in setOf("prayer", "quran") && saved == 86) 160 else if (it == "continue" && saved == 86) 116 else if (it == "appcards" && saved == 86) 132 else saved }.coerceIn(50, 360) }
+        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); customWidths[it] = prefs.contains("width.$themeId.$it"); customHeights[it] = prefs.contains("height.$themeId.$it"); widths[it] = prefs.getInt("width.$themeId.$it", defaultWidgetWidth(it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 218) 520 else if (it in setOf("prayer", "quran") && saved == 218) 360 else if (it == "continue" && saved == 218) 340 else saved }.coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 86) 54 else if (it in setOf("prayer", "quran") && saved == 86) 160 else if (it == "continue" && saved == 86) 116 else if (it == "appcards" && saved == 86) 132 else saved }.coerceIn(50, 360) }
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
@@ -175,8 +177,8 @@ object WidgetLayoutState {
     fun height(key: String): Int = heights[key] ?: 145
 
     fun resize(context: Context, themeId: String, key: String, width: Int? = null, height: Int? = null) {
-        if (width != null) widths[key] = width.coerceIn(80, 640)
-        if (height != null) heights[key] = height.coerceIn(50, 360)
+        if (width != null) { widths[key] = width.coerceIn(80, 640); customWidths[key] = true }
+        if (height != null) { heights[key] = height.coerceIn(50, 360); customHeights[key] = true }
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
             .putInt("width.$themeId.$key", widths[key] ?: 218)
             .putInt("height.$themeId.$key", heights[key] ?: 145).apply()
