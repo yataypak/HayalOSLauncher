@@ -111,8 +111,8 @@ class HayalSettingsRepository(private val context: Context) {
                     "brand_tagline", "lite", "feedRefreshMinutes", "profile", "boot_sound",
                     "sound_profile", "dock_rows", "remote_profile", "child_allowed",
                     "dock_orientation", "theme_independent_layouts"
-                ) || key.name.startsWith("w") || key.name.startsWith("theme.") ||
-                    key.name.startsWith("remote_") || key.name.startsWith("dock_rows.") ||
+                ) || key.name.startsWith("module.") || key.name.startsWith("w") || key.name.startsWith("theme.") ||
+                    key.name.startsWith("module.") || key.name.startsWith("remote_") || key.name.startsWith("dock_rows.") ||
                     key.name.startsWith("dock_orientation_") || key.name.startsWith("order.") ||
                     key.name.startsWith("visible.") || key.name.startsWith("size.") ||
                     key.name.startsWith("width.") || key.name.startsWith("height.") ||
