@@ -925,6 +925,9 @@ fun ControlRoomHome(ui: UiCtx) {
                     Text(greeting(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                BreakingNewsTicker(ui, Modifier.weight(1.45f))
+                Spacer(Modifier.width(12.dp))
                 if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
                 Spacer(Modifier.width(14.dp))
                 StatusIcons(ui)
