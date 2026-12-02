@@ -94,6 +94,12 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
             if (apk == null) continue
             val tag = candidate.optString("tag_name")
             if (tag.isBlank()) continue
+            // Never offer an older build or a release from another app channel.
+            // The previous implementation accepted any APK with a matching filename;
+            // that could select a stale 4.3 production/debug asset for a 4.4 debug install.
+            val baseVersion = BuildConfig.VERSION_NAME.substringBefore("-")
+            val expectedPrefix = "v$baseVersion-" + if (debugBuild) "debug." else "ci."
+            if (!tag.startsWith(expectedPrefix, ignoreCase = true)) continue
             val title = candidate.optString("name").ifBlank { tag }
             return HayalRelease(
                 tag,
@@ -223,10 +229,10 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text(r.title, color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("Sürüm etiketi: ${r.tag}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
                 if (r.notes.isNotBlank()) Text(r.notes.take(1400), color = Ink.muted, fontSize = 10.sp)
-                Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Yayın APK’sı mevcut: ${r.tag} • Yüklü sürüm: $current", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+                Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Bu kanal için daha yeni bir sürüm bulunmuyor. Yüklü sürüm: $current", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassButton("Tekrar kontrol et", Icons.Rounded.Refresh) { refresh++ }
-                    if (r.apkUrl != null) GlassButton("APK indir ve güncelle", Icons.Rounded.Download) {
+                    if (r.apkUrl != null && isNewer) GlassButton("APK indir ve güncelle", Icons.Rounded.Download) {
                         // A debug channel may publish a rebuild with the same semantic version.
                         // Offer the APK whenever a compatible channel asset exists, not only when tag numbers differ.
                         val id = enqueueHayalApk(ctx, r)
