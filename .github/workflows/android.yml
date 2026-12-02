@@ -13,6 +13,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -81,7 +82,7 @@ jobs:
           name: HayalOS-debug-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       - name: Publish signed debug build for in-app debug updates
         if: success() && steps.signing.outputs.available == 'true'
@@ -172,3 +173,23 @@ jobs:
           else
             echo "::warning::İmzalı Release yayımlanamadı. İmzalı APK Actions artifact olarak korundu."
           fi
+
+      - name: Clean up old builds and releases
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Keep the five newest Actions runs on this branch.
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow android.yml --branch "$GITHUB_REF_NAME" --limit 100 --json databaseId --jq '.[5:][] | .databaseId' |
+          while read -r RUN_ID; do
+            [ -z "$RUN_ID" ] || gh run delete "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
+          done
+
+          # Keep the three newest published CI and debug releases separately.
+          for CHANNEL in ci debug; do
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt |
+              jq -r --arg prefix "v4.4.0-$CHANNEL." '[.[] | select(.tagName | startswith($prefix))] | sort_by(.publishedAt) | reverse | .[3:][] | .tagName' |
+              while read -r TAG; do
+                [ -z "$TAG" ] || gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+              done
+          done
