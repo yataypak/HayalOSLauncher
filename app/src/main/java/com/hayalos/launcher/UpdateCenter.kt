@@ -62,36 +62,44 @@ private fun compareVersionLabels(a: String, b: String): Int {
 private fun fetchLatestHayalRelease(): HayalRelease? {
     var connection: HttpURLConnection? = null
     return try {
-        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=20").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 9000
-            readTimeout = 9000
+        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=30").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000
+            readTimeout = 15000
+            instanceFollowRedirects = true
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "HayalOS-UpdateCenter")
+            setRequestProperty("User-Agent", "HayalOS-UpdateCenter/4")
         }
         if (connection.responseCode != 200) return null
         val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        if (releases.length() == 0) return null
-        var json: JSONObject? = null
-        var apk: String? = null
+        val current = BuildConfig.VERSION_NAME
         for (releaseIndex in 0 until releases.length()) {
             val candidate = releases.optJSONObject(releaseIndex) ?: continue
-            if (!candidate.optString("body").contains("HAYALOS_SIGNED_RELEASE")) continue
+            if (candidate.optBoolean("draft", false)) continue
             val assets = candidate.optJSONArray("assets") ?: continue
+            var apk: String? = null
             for (assetIndex in 0 until assets.length()) {
-                val item = assets.optJSONObject(assetIndex) ?: continue
-                val url = item.optString("browser_download_url")
-                if (url.endsWith(".apk", true)) { json = candidate; apk = url; break }
+                val asset = assets.optJSONObject(assetIndex) ?: continue
+                val name = asset.optString("name")
+                val url = asset.optString("browser_download_url")
+                // Debug APKs use a different package/signature and cannot update an installed launcher.
+                if (name.endsWith(".apk", true) && !name.contains("debug", true) && url.startsWith("https://")) {
+                    apk = url
+                    break
+                }
             }
-            if (json != null) break
+            if (apk == null) continue
+            val tag = candidate.optString("tag_name")
+            if (tag.isBlank()) continue
+            val title = candidate.optString("name").ifBlank { tag }
+            return HayalRelease(
+                tag,
+                title,
+                candidate.optString("body"),
+                candidate.optString("html_url"),
+                apk
+            )
         }
-        val selected = json ?: return null
-        HayalRelease(
-            selected.optString("tag_name"),
-            selected.optString("name").ifBlank { selected.optString("tag_name") },
-            selected.optString("body"),
-            selected.optString("html_url"),
-            apk
-        )
+        null
     } catch (_: Exception) { null } finally { connection?.disconnect() }
 }
 
@@ -149,7 +157,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     LaunchedEffect(refresh) {
         loading = true
         release = withContext(Dispatchers.IO) { fetchLatestHayalRelease() }
-        message = if (release == null) "Henüz bir GitHub Release bulunamadı veya bağlantı kurulamadı." else "Son sürüm bilgisi alındı."
+        message = if (release == null) "Uygun imzalı APK içeren bir GitHub sürümü bulunamadı. İnternet bağlantını ve yayınları kontrol et." else "GitHub sürümü başarıyla alındı."
         release?.let { prefs.edit().putString("last_checked_tag", it.tag).putLong("last_check_time", System.currentTimeMillis()).apply() }
         loading = false
     }
@@ -185,10 +193,10 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text(r.title, color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("Sürüm etiketi: ${r.tag}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
                 if (r.notes.isNotBlank()) Text(r.notes.take(1400), color = Ink.muted, fontSize = 10.sp)
-                Text(if (isNewer) "Yeni sürüm mevcut (sürüm etiketi farklı)." else "Yüklü sürüm ile son yayın karşılaştırıldı.", color = Ink.muted, fontSize = 10.sp)
+                Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Güncelsin • Yüklü sürüm: $current • Yayın: ${r.tag}", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassButton("Tekrar kontrol et", Icons.Rounded.Refresh) { refresh++ }
-                    if (r.apkUrl != null) GlassButton("APK indir", Icons.Rounded.Download) {
+                    if (isNewer && r.apkUrl != null) GlassButton("APK indir", Icons.Rounded.Download) {
                         val id = enqueueHayalApk(ctx, r)
                         if (id != null) {
                             downloadId = id
