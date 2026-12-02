@@ -456,7 +456,6 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Triple("Ekran koruyucu", "Sistem ayarı", Icons.Rounded.Dashboard to { ui.system("android.settings.DREAM_SETTINGS") }),
             Triple("Tema değiştir", LocalTheme.current.title, Icons.Rounded.Dashboard to { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }),
             Triple("Bildirimler", ui.live.notifCount.toString() + " bildirim", Icons.Rounded.Notifications to { ui.go("notif") }),
-            Triple("Orbit", "Dairesel gezinme", Icons.Rounded.Dashboard to { ui.go("orbit") }),
             Triple("Android ayarları", "Tüm sistem ayarları", Icons.Rounded.Settings to { ui.system(Settings.ACTION_SETTINGS) })
         )
         tiles.chunked(4).forEach { row ->
@@ -639,7 +638,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Orbit", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Marka kimliği", "Yedekleme", "Sistem")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Marka kimliği", "Yedekleme", "Sistem")
     var tab by remember { mutableStateOf(1) }
     var brandName by remember(c.brandName.value) { mutableStateOf(c.brandName.value) }
     var brandTagline by remember(c.brandTagline.value) { mutableStateOf(c.brandTagline.value) }
@@ -730,12 +729,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
         )
         6 -> listOf(
-            SRow("Orbit görünümü", "Dairesel uygulama gezintisi", "Aç") { ui.go("orbit") },
-            SRow("Görünen uygulama sayısı", "Yörüngede aynı anda gösterilen", listOf("5 uygulama", "7 uygulama", "9 uygulama")[c.orbitCount.intValue.coerceIn(0, 2)]) { c.cycle("orbitCount", c.orbitCount, 3) },
-            SRow("Yay eğimi", "Yörünge kavis derinliği", listOf("Düz", "Orta", "Derin")[c.curve.intValue.coerceIn(0, 2)]) { c.cycle("curve", c.curve, 3) },
-            SRow("Simge boyutu", "Orbit kart ve simge ölçeği", sizeNames[c.iconSize.intValue.coerceIn(0, 2)]) { c.cycle("iconSize", c.iconSize, 3) }
-        )
-        7 -> listOf(
             SRow("Sinema sahnesi", "Kızıl tema ve sade widget düzeni", "Uygula") { c.applyPreset("cinema") },
             SRow("Oyun sahnesi", "Cyber tema ve güçlü odak", "Uygula") { c.applyPreset("game") },
             SRow("Gece sahnesi", "Obsidian tema ve azaltılmış animasyon", "Uygula") { c.applyPreset("night") },
@@ -743,33 +736,33 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Tasarruf sahnesi", "Animasyon ve efektleri azalt", "Uygula") { c.applyPreset("saver") },
             SRow("Varsayılan sahne", "Standart düzene dön", "Uygula") { c.applyPreset("default") }
         )
-        8 -> listOf(
+        7 -> listOf(
             SRow("Profiller ve ebeveyn PIN'i", "Ana kullanıcı, çocuk, misafir ve izinli uygulamalar", "Yönet") { ui.go("advanced") },
             SRow("Cihaz güvenliği", "Secure ADB ve HDMI/TV girişleri", "Yönet") { ui.go("advanced_security") },
          )
-        9 -> listOf(
+        8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara eylem ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüle", "Test et") { ui.go("keytest") }
         )
-        10 -> listOf(
+        9 -> listOf(
             SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
             SRow("Açılış sesi", "Kısa açılış ses efekti", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
             SRow("Medya merkezi", "Aktif MediaSession ve oynatma kontrolleri", "Aç") { ui.go("nowplaying") }
         )
-        11 -> listOf(
+        10 -> listOf(
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirim", "Aç") { ui.go("notif") },
          )
-        12 -> listOf(
+        11 -> listOf(
             SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimleri", "Yönet") { ui.go("permissions") }
         )
-        13 -> listOf(
+        12 -> listOf(
             SRow("Update Center", "Yeni GitHub sürümlerini kontrol et ve onaylayarak kur", "Aç") { ui.go("update") }
         )
-        15 -> listOf(
+        14 -> listOf(
             SRow("Ayarları dışa aktar", "JSON yedeği oluştur", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
         )
-        16 -> listOf(
+        15 -> listOf(
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
@@ -791,7 +784,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 tabs.forEachIndexed { index, title -> val targetTab = index + 1; GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == targetTab) { tab = targetTab } }
             }
             Spacer(Modifier.width(16.dp))
-            if (tab == 14) {
+            if (tab == 13) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Panel(Modifier.fillMaxWidth(), "Kişisel marka kimliği") {
                         Text("Marka adı tema başlıklarında ve açılış ekranında kullanılır.", color = Ink.muted, fontSize = 10.sp)
