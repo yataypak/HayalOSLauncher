@@ -171,14 +171,33 @@ class AdvancedPrefs(context: Context) {
         } catch (_: Exception) { false }
     }
 
+    /** PIN denemelerini cihazda kalıcı olarak sınırlar; uygulama yeniden açılsa da bekleme sürer. */
+    fun pinFailureMessage(): String {
+        val remaining = ((p.getLong("pin_lock_until", 0L) - System.currentTimeMillis()).coerceAtLeast(0L) + 999L) / 1000L
+        return if (remaining > 0L) "Çok fazla hatalı deneme. $remaining saniye sonra tekrar deneyin." else "PIN yanlış."
+    }
+
     fun verifyPin(pin: String): Boolean {
+        val now = System.currentTimeMillis()
+        val lockedUntil = p.getLong("pin_lock_until", 0L)
+        if (lockedUntil > now) return false
         return try {
             val saltText = p.getString("pin_salt", null) ?: (dataStoreValues["pin_salt"] as? String).orEmpty()
             val hashText = p.getString("pin_hash", null) ?: (dataStoreValues["pin_hash"] as? String).orEmpty()
             val salt = Base64.decode(saltText, Base64.NO_WRAP)
             val expected = Base64.decode(hashText, Base64.NO_WRAP)
             val actual = hashPin(pin, salt)
-            MessageDigest.isEqual(expected, actual)
+            val valid = MessageDigest.isEqual(expected, actual)
+            if (valid) {
+                p.edit().remove("pin_failed_attempts").remove("pin_lock_until").apply()
+            } else {
+                val attempts = p.getInt("pin_failed_attempts", 0) + 1
+                if (attempts >= 5) {
+                    p.edit().putInt("pin_failed_attempts", 0)
+                        .putLong("pin_lock_until", now + 30_000L).apply()
+                } else p.edit().putInt("pin_failed_attempts", attempts).apply()
+            }
+            valid
         } catch (_: Exception) { false }
     }
 
@@ -627,7 +646,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             },
             confirmButton = { TextButton(onClick = {
                 if (advanced.verifyPin(currentPin)) { advanced.changeProfile(target); profileDialog = null; currentPin = ""; pinError = "" }
-                else pinError = "PIN yanlış."
+                else pinError = advanced.pinFailureMessage()
             }) { Text("Onayla") } },
             dismissButton = { TextButton(onClick = { profileDialog = null; currentPin = ""; pinError = "" }) { Text("İptal") } }
         )
@@ -656,7 +675,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                     pendingAllowedPackage = null
                     allowedPin = ""
                     allowedPinError = ""
-                } else allowedPinError = "PIN yanlış."
+                } else allowedPinError = advanced.pinFailureMessage()
             }) { Text("Onayla") } },
             dismissButton = { TextButton(onClick = {
                 allowedPinDialog = false
