@@ -677,7 +677,9 @@ private fun StudioHomeContent(ui: UiCtx) {
                 val customWidth = WidgetLayoutState.width(key)
                 val customHeight = WidgetLayoutState.height(key)
                 val visibleWidgetKeys = visible.toSet()
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Keep the grid cell capped to the saved width so the clock and other cards
+                // visibly respond to the width controls instead of stretching back to the row.
+                Column(Modifier.widthIn(max = customWidth.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     FocusBox(
                         Modifier.width(customWidth.dp).height(customHeight.dp)
                             .pointerInput(key, themeId) {
