@@ -400,13 +400,13 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PrayerAdhanToggle(context: Context) {
-    val enabled = PrayerPrefs.enabled(context)
+    var enabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
     val tone = if (enabled) Color(0xFF35C982) else Color(0xFFFF5968)
     Row(
         Modifier.padding(start = 6.dp).clip(RoundedCornerShape(9.dp))
             .background(tone.copy(alpha = 0.12f))
             .border(1.dp, tone.copy(alpha = 0.38f), RoundedCornerShape(9.dp))
-            .clickable { PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context)) }
+            .clickable { enabled = !enabled; PrayerPrefs.setEnabled(context, enabled) }
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
