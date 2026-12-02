@@ -629,6 +629,45 @@ private fun MarketPulsePanel() {
 }
 
 @Composable
+fun ForexRatesWidget(modifier: Modifier = Modifier) {
+    var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
+            if (latest != null) { snapshot = latest; failed = false }
+            else if (snapshot == null) failed = true
+            delay(60_000L)
+        }
+    }
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(listOf(Color(0xF0182D3B), Color(0xF0101D2B))))
+            .border(1.dp, Color(0x6674D6C5), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("DÖVİZ KURLARI", color = Color(0xFF74D6C5), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+            Spacer(Modifier.weight(1f))
+            Text(if (snapshot != null) "CANLI • 1 DK" else if (failed) "BAĞLANTI YOK" else "YÜKLENİYOR",
+                color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        }
+        val quotes = snapshot?.forex.orEmpty()
+        if (quotes.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
+                Text(if (failed) "Döviz verisi alınamadı; yeniden denenecek" else "USD • EUR • GBP • CHF verileri alınıyor…",
+                    color = Color(0xFFB9C5D4), fontSize = 8.sp)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                quotes.take(4).forEach { quote -> MarketQuoteTile(quote, Color(0xFF74D6C5), Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifier = Modifier) {
     val changeColor = when {
         quote.changePct == null -> Color(0xFFB5C0CF)
