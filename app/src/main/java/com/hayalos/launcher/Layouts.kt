@@ -499,6 +499,7 @@ private fun SakuraHome(ui: UiCtx) {
         TopBar(ui, Modifier.fillMaxWidth().height(40.dp))
         Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             if (c.wClock.value) ClockBlock(ui, 96.sp, Modifier.fillMaxWidth(), 14.sp)
+            BreakingNewsTicker(ui, Modifier.fillMaxWidth())
             Text(greeting() + " ✿", color = h.a, fontSize = 14.sp, letterSpacing = 2.sp)
         }
         Panel(Modifier.fillMaxWidth(), pad = 8.dp) {
