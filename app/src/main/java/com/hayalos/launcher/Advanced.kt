@@ -609,7 +609,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             dismissButton = { TextButton(onClick = { profileDialog = null; currentPin = ""; pinError = "" }) { Text("İptal") } }
         )
     }
-}
 
     if (allowedPinDialog) {
         AlertDialog(
