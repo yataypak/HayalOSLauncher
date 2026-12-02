@@ -26,6 +26,7 @@ object HayalBackup {
         val dockAppearance = context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE)
         val icons = context.getSharedPreferences("hayalos_icons", Context.MODE_PRIVATE)
         val continueMedia = context.getSharedPreferences("hayalos_continue", Context.MODE_PRIVATE)
+        val contentUpdates = context.getSharedPreferences("hayalos_content_updates", Context.MODE_PRIVATE)
         root.put("launcher", encode(main.all))
         root.put("advanced", encode(advanced.all.filterKeys { it !in protectedKeys }))
         root.put("widgets", encode(widgets.all))
@@ -35,6 +36,7 @@ object HayalBackup {
         root.put("dockAppearance", encode(dockAppearance.all))
         root.put("icons", encode(icons.all))
         root.put("continueMedia", encode(continueMedia.all))
+        root.put("contentUpdates", encode(contentUpdates.all))
         val dataStoreValues = runBlocking(Dispatchers.IO) {
             HayalSettingsRepository(context).configValues().first()
         }
@@ -56,6 +58,7 @@ object HayalBackup {
             val dockAppearance = root.optJSONObject("dockAppearance")?.let(::decode).orEmpty()
             val icons = root.optJSONObject("icons")?.let(::decode).orEmpty()
             val continueMedia = root.optJSONObject("continueMedia")?.let(::decode).orEmpty()
+            val contentUpdates = root.optJSONObject("contentUpdates")?.let(::decode).orEmpty()
             val dataStore = root.optJSONObject("dataStore")?.let(::decode).orEmpty()
             val mainPrefs = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
             val advancedPrefs = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
@@ -66,6 +69,7 @@ object HayalBackup {
             val dockAppearancePrefs = context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE)
             val iconPrefs = context.getSharedPreferences("hayalos_icons", Context.MODE_PRIVATE)
             val continuePrefs = context.getSharedPreferences("hayalos_continue", Context.MODE_PRIVATE)
+            val contentUpdatePrefs = context.getSharedPreferences("hayalos_content_updates", Context.MODE_PRIVATE)
             val mainEditor = mainPrefs.edit().clear()
             applyValues(mainEditor, launcher)
             val advancedEditor = advancedPrefs.edit()
@@ -85,10 +89,12 @@ object HayalBackup {
             applyValues(iconEditor, icons)
             val continueEditor = if (root.has("continueMedia")) continuePrefs.edit().clear() else continuePrefs.edit()
             applyValues(continueEditor, continueMedia)
+            val contentUpdateEditor = if (root.has("contentUpdates")) contentUpdatePrefs.edit().clear() else contentUpdatePrefs.edit()
+            applyValues(contentUpdateEditor, contentUpdates)
             require(
                 mainEditor.commit() && advancedEditor.commit() && widgetEditor.commit() &&
                     prayerEditor.commit() && feedEditor.commit() && updateEditor.commit() &&
-                    dockAppearanceEditor.commit() && iconEditor.commit() && continueEditor.commit()
+                    dockAppearanceEditor.commit() && iconEditor.commit() && continueEditor.commit() && contentUpdateEditor.commit()
             )
             runBlocking(Dispatchers.IO) {
                 HayalSettingsRepository(context).restoreConfigValues(
