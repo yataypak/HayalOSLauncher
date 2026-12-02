@@ -174,7 +174,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     LaunchedEffect(page, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
         val guestSession = advanced.profile == HayalProfile.GUEST
-        store.setGuestMode(guestSession)
+        store.updateGuestMode(guestSession)
         // Misafir oturumunda önceki kullanıcının "Devam et" geçmişini gösterme
         // ve misafir oturumunda izlenen içeriği kalıcı geçmişe yazma.
         if (guestSession) {
