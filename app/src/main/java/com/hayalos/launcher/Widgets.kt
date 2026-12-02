@@ -229,7 +229,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
                     else -> clockColor
                 }
                 Canvas(Modifier.size((size.value * 1.55f).coerceIn(54f, 112f).dp)) {
-                    val radius = size.minDimension * 0.46f
+                    val radius = this.size.minDimension * 0.46f
                     val center = Offset(this.size.width / 2f, this.size.height / 2f)
                     val sw = (this.size.minDimension * if (clockStyle == 17) 0.035f else 0.022f).coerceAtLeast(1f)
                     drawCircle(analogColor.copy(alpha = 0.16f), radius, center)
