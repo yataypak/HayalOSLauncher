@@ -175,8 +175,8 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         when (id) {
             "cinema" -> { setInt("theme", theme, themeIdx("midnight")); setInt("glass", glass, 0); setBool("anim", anim, true); hide("wSystem", "wQuick", "wPrayer", "wNote", "wTimer", "wWorld") }
             "game" -> { setInt("theme", theme, themeIdx("ember")); setInt("focusGrow", focusGrow, 2); setBool("anim", anim, true); hide("wPrayer", "wNote", "wCalendar", "wWorld") }
-            "night" -> { setInt("theme", theme, themeIdx("graphite")); setBool("anim", anim, false); setInt("glass", glass, 1) }
-            "minimal" -> { setInt("theme", theme, themeIdx("obsidian")); hide("wSystem", "wQuick", "wMedia", "wRecent", "wNote", "wTimer", "wCalendar", "wWorld", "wAnalog") }
+            "night" -> { setInt("theme", theme, themeIdx("midnight")); setBool("anim", anim, false); setInt("glass", glass, 1) }
+            "minimal" -> { setInt("theme", theme, themeIdx("aurora")); hide("wSystem", "wQuick", "wMedia", "wRecent", "wNote", "wTimer", "wCalendar", "wWorld", "wAnalog") }
             "saver" -> { setBool("anim", anim, false); setBool("boot", boot, false); setInt("glass", glass, 0); setInt("focusGrow", focusGrow, 0) }
             else -> { setInt("theme", theme, 0); setBool("anim", anim, true); setBool("boot", boot, true); setInt("glass", glass, 1); setInt("focusGrow", focusGrow, 1) }
         }
