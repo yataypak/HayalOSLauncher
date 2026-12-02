@@ -103,6 +103,7 @@ fun Panel(
     title: String? = null,
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
+    titleAction: (@Composable () -> Unit)? = null,
     pad: Dp = 11.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -151,6 +152,7 @@ fun Panel(
                             Text(actionText + " →", color = if (focused) Ink.text else panelTheme.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
                         }
                     }
+                    titleAction?.invoke()
                 }
             }
             content()
