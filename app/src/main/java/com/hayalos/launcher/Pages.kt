@@ -87,6 +87,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
@@ -294,6 +295,7 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
 // ───────────────────────── Uygulama merkezi ─────────────────────────
 val AppTabs = listOf("Tümü", "Kullanıcı", "Sistem", "Oyun", "Medya", "Favoriler", "Son kullanılan", "Son yüklenen", "Gizli")
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit) {
     val cfg = ui.cfg; val store = ui.store
@@ -636,6 +638,7 @@ fun KeyTestPage(onBack: () -> Unit) {
 }
 
 // ───────────────────────── Ayarlar ─────────────────────────
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
