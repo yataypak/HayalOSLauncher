@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -226,8 +228,23 @@ object WidgetLayoutState {
     }
 
     fun move(context: Context, themeId: String, key: String, delta: Int) {
+        moveTo(context, themeId, key, order.indexOf(key) + delta)
+    }
+
+    fun moveDirectional(context: Context, themeId: String, key: String, dx: Int, dy: Int, columns: Int) {
         val from = order.indexOf(key)
-        val to = (from + delta).coerceIn(0, order.lastIndex)
+        if (from < 0) return
+        val count = columns.coerceAtLeast(1)
+        val row = from / count
+        val column = from % count
+        val targetRow = (row + dy).coerceAtLeast(0)
+        val targetColumn = (column + dx).coerceIn(0, count - 1)
+        moveTo(context, themeId, key, targetRow * count + targetColumn)
+    }
+
+    private fun moveTo(context: Context, themeId: String, key: String, target: Int) {
+        val from = order.indexOf(key)
+        val to = target.coerceIn(0, order.lastIndex)
         if (from < 0 || from == to) return
         val item = order.removeAt(from)
         order.add(to, item)
@@ -318,12 +335,13 @@ fun WidgetEditDialog(
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxWidth(0.92f).widthIn(max = 340.dp).clip(RoundedCornerShape(20.dp))
-                .background(Color(0xF2101828)).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            Modifier.fillMaxWidth(0.88f).widthIn(max = 300.dp).heightIn(max = 560.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xF2101828)).verticalScroll(rememberScrollState()).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text(title, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("Widget'i dokunmatik ekranda veya kumandayla düzenle.", color = Ink.muted, fontSize = 10.sp)
+            Text(title, color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Uzun basıp sürükle: taşı • Oklar: konum değiştir", color = Ink.muted, fontSize = 9.sp)
             Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16) }
@@ -581,6 +599,7 @@ private fun ScaledWidgetContent(baseWidth: Float, baseHeight: Float, content: @C
 private fun StudioHomeContent(ui: UiCtx) {
     val context = LocalContext.current
     val themeId = LocalTheme.current.id
+    val columns = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 218).coerceAtLeast(1)
     var editingWidget by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
@@ -611,7 +630,13 @@ private fun StudioHomeContent(ui: UiCtx) {
                                     onDrag = { change, amount ->
                                         dragDistance += if (abs(amount.x) > abs(amount.y)) amount.x else amount.y
                                         if (abs(dragDistance) > 72f) {
-                                            WidgetLayoutState.move(context, themeId, key, if (dragDistance > 0f) 1 else -1)
+                                            val horizontal = abs(amount.x) >= abs(amount.y)
+                                            WidgetLayoutState.moveDirectional(
+                                                context, themeId, key,
+                                                dx = if (horizontal && dragDistance > 0f) 1 else if (horizontal) -1 else 0,
+                                                dy = if (!horizontal && dragDistance > 0f) 1 else if (!horizontal) -1 else 0,
+                                                columns = columns
+                                            )
                                             dragDistance = 0f
                                         }
                                     }
