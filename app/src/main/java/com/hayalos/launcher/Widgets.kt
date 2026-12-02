@@ -440,9 +440,9 @@ private fun rememberFeedThumbnail(url: String, articleUrl: String = ""): ImageBi
                         connectTimeout = 4500; readTimeout = 5500; instanceFollowRedirects = true
                         setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
                     }
-                    try {
-                        if (c.responseCode !in 200..299 || c.contentLengthLong > 4L * 1024L * 1024L) return null
-                        c.inputStream.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() }
+                    return try {
+                        if (c.responseCode !in 200..299 || c.contentLengthLong > 4L * 1024L * 1024L) null
+                        else c.inputStream.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() }
                     } finally { c.disconnect() }
                 }
                 imageFrom(url) ?: run {
