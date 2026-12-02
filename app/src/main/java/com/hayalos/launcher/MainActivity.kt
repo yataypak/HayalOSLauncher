@@ -151,13 +151,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var quick by remember { mutableStateOf(false) }
     var noteEdit by remember { mutableStateOf(false) }
 
-    LaunchedEffect(page, cfg.wMedia.value) {
+    LaunchedEffect(page, cfg.wMedia.value, cfg.wContinue.value) {
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
         val savedTitle = saved.getString("title", "").orEmpty()
         if (savedTitle.isNotBlank() && live.lastMedia == null) {
             live.lastMedia = LastMediaInfo(savedTitle, saved.getString("artist", "").orEmpty(), saved.getString("app", "").orEmpty(), saved.getString("package", "").orEmpty())
         }
-        while (cfg.wMedia.value || page == "nowplaying") {
+        while (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying") {
             val r = withContext(Dispatchers.Default) { readMedia(ctx) }
             live.mediaPermission = r.first
             live.media = r.second
@@ -187,7 +187,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
 
     val apps = rawApps.map { a -> store.names[a.pkg]?.let { a.copy(label = it) } ?: a }
-    val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden }, cfg, store)
+    val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden && (advanced.profile != HayalProfile.CHILD || it.pkg in advanced.allowedPackages()) }, cfg, store)
 
     val open: (TvApp) -> Unit = { a ->
         if (!advanced.canLaunch(a.pkg)) {
