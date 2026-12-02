@@ -217,7 +217,12 @@ class HayalFeedRepository(context: Context) {
         val feeds = configuredSources("news").ifEmpty { defaults }
         val combined = mutableListOf<FeedItem>()
         feeds.forEach { feedUrl ->
-            runCatching { parseRss(request(feedUrl)) }.getOrNull()?.let { combined.addAll(it) }
+            runCatching { parseRss(request(feedUrl)) }.getOrNull()?.let { items ->
+                val sourceName = runCatching { java.net.URL(feedUrl).host.removePrefix("www.") }.getOrDefault("Haber kaynağı")
+                combined.addAll(items.map { item ->
+                    item.copy(detail = listOf(sourceName, item.detail).filter { it.isNotBlank() }.joinToString(" • ").take(180))
+                })
+            }
         }
         combined.distinctBy { it.title.trim().lowercase(java.util.Locale("tr")) }.take(20)
     }
