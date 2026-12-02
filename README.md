@@ -36,7 +36,7 @@ HayalOS; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşa
 - TV/HDMI: Android TV Input Manager tarafından sağlanan girişleri listeleme; cihaz üreticisi izin verirse uygulama içi önizleme.
 - Secure ADB: durum görüntüleme ve yalnızca gerekli sistem izni verilmiş cihazlarda açma/kapatma.
 - Performance Lab: RAM, launcher heap ve ölçülebilen açılış süreleri; tasarruf profili ve rapor.
-- JSON yedekleme/geri yükleme: SharedPreferences ve Preferences DataStore ayarları, tema başına dock yönü ve widget yerleşimleri, namaz/ezan tercihleri, özel akış kaynakları, güncelleme bildirim tercihleri ve dock görünüm ayarları (stil, simge boyutu/aralığı, etiketler, arka plan saydamlığı) birlikte taşınır; ebeveyn PIN özeti ve tuzu yedeğe dahil edilmez.
+- JSON yedekleme/geri yükleme: SharedPreferences ve Preferences DataStore ayarları, tema başına dock yönü ve widget yerleşimleri, namaz/ezan tercihleri, özel akış kaynakları, güncelleme bildirim tercihleri dock görünüm ayarları (stil, simge boyutu/aralığı, etiketler, arka plan saydamlığı) ve Icon Studio eşleştirmeleri birlikte taşınır; ebeveyn PIN özeti ve tuzu yedeğe dahil edilmez. Özel simgelerin kaynak görsel URI izinleri farklı cihazlarda yeniden istenebilir.
 
 ## Ayarlar kategorileri
 
@@ -71,7 +71,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 ## Veri ve güvenlik
 
 - Room; uygulama kullanım verileri ve akış önbelleği için kullanılır.
-- Preferences DataStore; ayarlar, tema başına düzen ve eski SharedPreferences verilerinin geçişi için kullanılır.
+- Preferences DataStore; ayarlar, tema başına düzen ve eski SharedPreferences verilerinin geçişi için kullanılır. Ebeveyn PIN hash/salt anahtarları DataStore geçişinden hariç tutulur; önceki sürümlerde taşınmış olabilecek değerler güvenli biçimde eski güvenlik deposuna geri alınır.
 - Bazı modüllerde SharedPreferences erişimi halen bulunduğundan tam geçiş ve migration testleri devam etmektedir.
 - Bildirim dinleme, bildirim gönderme, tam zamanlı alarm, bilinmeyen kaynaklardan APK yükleme ve Secure ADB gibi özellikler Android sürümüne ve kullanıcı/üretici izinlerine bağlıdır.
 - HDMI kaynağını sistem genelinde değiştirmek tüm cihazlarda açık Android API'siyle garanti edilmez; desteklenmeyen cihazlarda üretici TV ayarlarına yönlendirilir.
@@ -87,7 +87,8 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 - Namaz alarmları uygulama güncellemesinden sonra da otomatik yeniden planlanır.
 - Dikey büyütülen hava durumu widget'ına beş günlük tahmin ve en yüksek/en düşük sıcaklıklar eklendi.
 - Haber, spor ve döviz akışlarında yenileme boş sonuç döndürürse son geçerli önbellek korunur; kompakt kartta önbellek durumu belirtilir.
-- JSON yedekleme/geri yükleme DataStore, namaz/ezan, özel akış kaynakları, güncelleme bildirim tercihleri ve dock görünüm ayarlarını da kapsayacak şekilde genişletildi.
+- JSON yedekleme/geri yükleme DataStore, namaz/ezan, özel akış kaynakları, güncelleme bildirim tercihleri, dock görünüm ayarları ve Icon Studio eşleştirmelerini de kapsayacak şekilde genişletildi.
+- Ebeveyn PIN hash/salt verileri DataStore migration kapsamı dışında bırakıldı; daha önce taşınmış PIN kayıtları için geri kazanım eklendi ve tüm yedekleme yollarında PIN alanları filtrelendi.
 - Remote Content Updates: uygulama açılışında 6 saatte bir kontrol, Update Center'da elle kontrol ve SHA-256 doğrulamalı JSON katalog indirme.
 
 ## Derleme
