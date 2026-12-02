@@ -358,11 +358,32 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
                         it.day.get(Calendar.DAY_OF_MONTH) == date.get(Calendar.DAY_OF_MONTH)
                 }?.times ?: Prayer.times(city, date)
                 if (mode != 0) Text(java.text.SimpleDateFormat("EEE • d MMM", Locale("tr")).format(date.time), color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    times.filter { it.name != "Güneş" }.forEach { p ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(p.name.take(2), color = Ink.muted, fontSize = 7.sp)
-                            Text(Prayer.fmt(p.millis), color = if (mode == 0 && next?.name == p.name) LocalTheme.current.hues.a else Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                val visibleTimes = times.filter { it.name != "Güneş" }
+                if (mode == 0 && expanded) {
+                    visibleTimes.forEach { prayer ->
+                        val isNext = next?.name == prayer.name
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(if (isNext) LocalTheme.current.hues.a.copy(alpha = .12f) else Color.Transparent)
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(prayer.name, color = if (isNext) LocalTheme.current.hues.a else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (isNext) Text("SIRADAKİ", color = LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                Text(Prayer.fmt(prayer.millis), color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        visibleTimes.forEach { prayer ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(prayer.name.take(2), color = Ink.muted, fontSize = 7.sp)
+                                Text(Prayer.fmt(prayer.millis), color = if (mode == 0 && next?.name == prayer.name) LocalTheme.current.hues.a else Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
