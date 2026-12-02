@@ -78,7 +78,7 @@ class HayalSettingsRepository(private val context: Context) {
         context.hayalDataStore.edit { prefs ->
             val existing = prefs.asMap().keys.filter { key ->
                 key.name in setOf(
-                    "palette", "bg", "orbitCount", "curve", "iconSize", "sort", "sceneColors",
+                    "palette", "bg", "sort",
                     "anim", "boot", "clock24", "showDate", "showStats", "favFirst", "theme",
                     "city", "glass", "focusGrow", "bigText", "note", "brand_name", "brand_mark",
                     "brand_tagline", "lite", "feedRefreshMinutes", "profile", "boot_sound",
@@ -94,7 +94,7 @@ class HayalSettingsRepository(private val context: Context) {
     suspend fun resetConfig() {
         context.hayalDataStore.edit { prefs ->
             val remove = prefs.asMap().keys.filter { key ->
-                key.name in setOf("palette", "bg", "orbitCount", "curve", "iconSize", "sort", "sceneColors", "anim", "boot", "clock24", "showDate", "showStats", "favFirst", "theme", "city", "glass", "focusGrow", "bigText", "note", "brand_name", "brand_mark", "brand_tagline", "lite", "feedRefreshMinutes") ||
+                key.name in setOf("palette", "bg", "sort", "anim", "boot", "clock24", "showDate", "showStats", "favFirst", "theme", "city", "glass", "focusGrow", "bigText", "note", "brand_name", "brand_mark", "brand_tagline", "lite", "feedRefreshMinutes") ||
                     key.name.startsWith("w") || key.name.startsWith("theme.")
             }
             remove.forEach { prefs.remove(it) }
