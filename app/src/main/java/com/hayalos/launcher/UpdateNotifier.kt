@@ -30,11 +30,21 @@ object HayalUpdateNotifier {
     private const val WORK = "hayalos_github_release_watch"
 
     fun schedule(context: Context) {
+        val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("auto_check", true)) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK)
+            return
+        }
         createChannel(context)
         val request = PeriodicWorkRequestBuilder<HayalReleaseWorker>(6, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    fun setAutomaticCheck(context: Context, enabled: Boolean) {
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit().putBoolean("auto_check", enabled).apply()
+        if (enabled) schedule(context) else WorkManager.getInstance(context).cancelUniqueWork(WORK)
     }
 
     private fun createChannel(context: Context) {
@@ -80,6 +90,8 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
             }
             if (connection.responseCode != 200) return@withContext Result.retry()
             val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+            prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
             if (releases.length() == 0) return@withContext Result.success()
             val release = (0 until releases.length()).mapNotNull { releases.optJSONObject(it) }
                 .firstOrNull { candidate ->
@@ -103,7 +115,6 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
                 val b = installed.getOrElse(i) { 0 }
                 if (a != b) { newer = a > b; break }
             }
-            val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             val notified = prefs.getString("last_notified_tag", "") ?: ""
             if (newer && tag != notified) {
                 val posted = HayalUpdateNotifier.notifyUpdate(applicationContext, tag, release.optString("name", tag))
