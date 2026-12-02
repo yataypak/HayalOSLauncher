@@ -128,8 +128,18 @@ private fun formatReleaseDate(raw: String): String {
 private fun releaseNoteLines(body: String): List<String> = body
     .lineSequence()
     .map { it.trim().replace(Regex("^[-*•]+\\s*"), "").replace(Regex("^\\d+[.)]\\s*"), "") }
-    .filter { it.isNotBlank() && it !in setOf("---", "___", "***") }
-    .map { it.replace(Regex("^#{1,6}\\s*"), "").replace("**", "").replace("`", "") }
+    .map { it.replace(Regex("^#{1,6}\\s*"), "").replace("**", "").replace("`", "").trim() }
+    .filter { line ->
+        line.isNotBlank() &&
+            line !in setOf("---", "___", "***") &&
+            !line.equals("Bu sürümde neler değişti?", ignoreCase = true) &&
+            !line.startsWith("Full Changelog", ignoreCase = true) &&
+            !line.startsWith("Sürüm:", ignoreCase = true) &&
+            !line.startsWith("Kaynak commit:", ignoreCase = true) &&
+            !line.startsWith("https://github.com/", ignoreCase = true)
+    }
+    .distinct()
+    .take(30)
     .toList()
 
 private fun enqueueHayalApk(context: Context, release: HayalRelease): Long? {
