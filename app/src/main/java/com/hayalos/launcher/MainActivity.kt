@@ -125,6 +125,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }
     }
     LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue) {
+        // Ana ekran ilk karelerini çizdikten sonra harici içerik servislerini başlat.
+        delay(1800)
         while (true) {
             val news = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
             val sports = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
@@ -138,6 +140,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 
     // Canlı veriler
     LaunchedEffect(Unit) {
+        // İlk açılışta sistem servislerini sorgulamak yerine önce launcher arayüzünü göster.
+        delay(1200)
         while (true) {
             live.stats = withContext(Dispatchers.Default) { readStats(ctx) }
             val b = readBattery(ctx); live.battery = b.first; live.charging = b.second
@@ -149,6 +153,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
     LaunchedEffect(cfg.city.intValue, cfg.wWeather.value) {
         live.weather = null; live.weatherFailed = false
+        // Hava durumu ağ isteği ana ekran çizildikten sonra başlasın.
+        delay(2200)
         while (cfg.wWeather.value) {
             val w = withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
             if (w != null) { live.weather = w; live.weatherFailed = false } else live.weatherFailed = true
@@ -173,6 +179,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 
 
     LaunchedEffect(page, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
+        // Medya oturumu sorgusunu ilk çizimden sonraya bırak.
+        delay(1400)
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
         val guestSession = advanced.profile == HayalProfile.GUEST
         store.updateGuestMode(guestSession)
