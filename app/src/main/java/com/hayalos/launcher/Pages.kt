@@ -391,7 +391,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
         PageHeader("Bildirim merkezi", list.size.toString() + " bildirim • yalnızca bu cihazda tutulur", onBack) {
             GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList() }
             Spacer(Modifier.width(8.dp))
-            GlassButton("Erişim izni", Icons.Rounded.Notifications) { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") }
+            GlassButton("Erişim izni", Icons.Rounded.Notifications) { ui.go("permissions") }
         }
         if (list.isEmpty()) Text("Henüz bildirim yok. Bildirimleri görmek için HayalOS'a bildirim erişimi ver.", color = Ink.muted, fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
