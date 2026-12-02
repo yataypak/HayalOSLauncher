@@ -204,13 +204,15 @@ class HayalFeedRepository(context: Context) {
     private fun configuredSources(key: String): List<String> =
         (feedPrefs.getString(key, "") ?: "").lines().map { it.trim() }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(10)
 
-    suspend fun news(refreshMinutes: Int = 5): FeedSnapshot = cached("rss_tr", refreshMinutes) {
+    suspend fun news(refreshMinutes: Int = 1): FeedSnapshot = cached("rss_tr", refreshMinutes) {
+        // Public publisher RSS feeds; sources with restrictive photo reuse terms are intentionally excluded.
         val defaults = listOf(
-            "https://news.google.com/rss/search?q=site%3Aaa.com.tr+Türkiye&hl=tr&gl=TR&ceid=TR:tr",
-            "https://news.google.com/rss/search?q=site%3Atrthaber.com+Türkiye&hl=tr&gl=TR&ceid=TR:tr",
-            "https://news.google.com/rss/search?q=site%3Antv.com.tr+Türkiye&hl=tr&gl=TR&ceid=TR:tr",
-            "https://feeds.bbci.co.uk/turkce/rss.xml",
-            "https://news.google.com/rss/search?q=Türkiye+son+dakika&hl=tr&gl=TR&ceid=TR:tr"
+            "https://www.trthaber.com/sondakika_articles.rss",
+            "https://www.trthaber.com/manset_articles.rss",
+            "https://www.trthaber.com/gundem_articles.rss",
+            "https://www.ntv.com.tr/son-dakika.rss",
+            "https://www.haberturk.com/rss/manset.xml",
+            "https://www.sozcu.com.tr/feeds-haberler"
         )
         val feeds = configuredSources("news").ifEmpty { defaults }
         val combined = mutableListOf<FeedItem>()
@@ -271,7 +273,7 @@ class HayalFeedRepository(context: Context) {
         val now = System.currentTimeMillis()
         return try {
             val old = dao.get(key)
-            if (old != null && now - old.fetchedAt < refreshMinutes.coerceIn(5, 60) * 60_000L) {
+            if (old != null && now - old.fetchedAt < refreshMinutes.coerceIn(1, 60) * 60_000L) {
                 FeedSnapshot(decode(old.payload), old.fetchedAt)
             } else {
                 val items = loader()
@@ -315,7 +317,15 @@ class HayalFeedRepository(context: Context) {
         var title = ""; var link = ""; var description = ""; var image = ""; var tag = ""
         while (parser.eventType != XmlPullParser.END_DOCUMENT && out.size < 20) {
             when (parser.eventType) {
-                XmlPullParser.START_TAG -> { tag = parser.name; if (tag.endsWith("thumbnail") || tag == "enclosure" || tag.endsWith("content")) { val candidate = parser.getAttributeValue(null, "url") ?: parser.getAttributeValue(null, "href"); if (!candidate.isNullOrBlank()) image = candidate } }
+                XmlPullParser.START_TAG -> {
+                    tag = parser.name
+                    if (tag.endsWith("thumbnail", true) || tag == "enclosure" || tag.endsWith("content", true)) {
+                        val candidate = parser.getAttributeValue(null, "url")
+                            ?: parser.getAttributeValue(null, "href")
+                            ?: parser.getAttributeValue("http://search.yahoo.com/mrss/", "url")
+                        if (!candidate.isNullOrBlank() && image.isBlank()) image = candidate
+                    }
+                }
                 XmlPullParser.TEXT -> when (tag) {
                     "title" -> title += parser.text
                     "link" -> link += parser.text
