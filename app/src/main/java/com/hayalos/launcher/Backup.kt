@@ -61,11 +61,11 @@ object HayalBackup {
             applyValues(advancedEditor, advanced.filterKeys { it !in protectedKeys })
             val widgetEditor = widgetPrefs.edit().clear()
             applyValues(widgetEditor, widgets)
-            val prayerEditor = prayerPrefs.edit().clear()
+            val prayerEditor = if (root.has("prayer")) prayerPrefs.edit().clear() else prayerPrefs.edit()
             applyValues(prayerEditor, prayer)
-            val feedEditor = feedPrefs.edit().clear()
+            val feedEditor = if (root.has("feedSources")) feedPrefs.edit().clear() else feedPrefs.edit()
             applyValues(feedEditor, feeds)
-            val updateEditor = updatePrefs.edit().clear()
+            val updateEditor = if (root.has("updates")) updatePrefs.edit().clear() else updatePrefs.edit()
             applyValues(updateEditor, updates)
             require(
                 mainEditor.commit() && advancedEditor.commit() && widgetEditor.commit() &&
