@@ -199,6 +199,32 @@ class AdvancedPrefs(context: Context) {
         saveValue(key, action)
     }
 
+    private fun remoteComboKey(first: Int, second: Int): String {
+        val low = minOf(first, second)
+        val high = maxOf(first, second)
+        return "remote_combo_${low}_${high}"
+    }
+
+    fun remoteComboAction(first: Int, second: Int): String {
+        val key = remoteComboKey(first, second)
+        return dataStoreValues[key] as? String ?: p.getString(key, "none") ?: "none"
+    }
+
+    fun setRemoteComboAction(first: Int, second: Int, action: String) {
+        val key = remoteComboKey(first, second)
+        dataStoreValues = dataStoreValues + (key to action)
+        saveValue(key, action)
+    }
+
+    fun remoteCombos(): List<Triple<Int, Int, String>> = p.all.mapNotNull { (key, value) ->
+        if (!key.startsWith("remote_combo_") || value !is String) null
+        else key.removePrefix("remote_combo_").split("_").takeIf { it.size == 2 }?.let { parts ->
+            val first = parts[0].toIntOrNull()
+            val second = parts[1].toIntOrNull()
+            if (first != null && second != null) Triple(first, second, value) else null
+        }
+    }.filter { it.third != "none" }
+
     fun customRemoteKeys(): List<Pair<Int, String>> = p.all.mapNotNull { (key, value) ->
         if (!key.startsWith("remote_label_") || value !is String) null
         else key.removePrefix("remote_label_").toIntOrNull()?.let { it to value }
@@ -311,6 +337,8 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var pinDialog by remember { mutableStateOf(false) }
     var captureRemoteKey by remember { mutableStateOf(false) }
     var remoteActionTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var remoteComboDialog by remember { mutableStateOf(false) }
+    var remoteComboActionTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var remoteProfileDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
@@ -367,7 +395,8 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             remoteProfileDialog = true
         })
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
-        add(SRow("Tuş eşleştirme", "Her tuşa uygulama veya işlem; kısa ve uzun basma ayrı atanır", "Aşağıda") {})
+        add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
+        add(SRow("Tuş eşleştirme", "Her tuşa kısa, uzun veya çift basma işlemi ata", "Aşağıda") {})
         configuredRemoteKeys.forEach { (key, label) ->
             listOf("short", "long", "double").forEach { pressType ->
                 val action = when (pressType) {
@@ -409,7 +438,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı")
+    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         when (section) {
@@ -430,6 +459,46 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     if (captureRemoteKey) RemoteKeyCaptureDialog(advanced) { captureRemoteKey = false }
+    if (remoteComboDialog) {
+        val comboPairs = configuredRemoteKeys.flatMapIndexed { index, first ->
+            configuredRemoteKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
+        }
+        AlertDialog(
+            onDismissRequest = { remoteComboDialog = false },
+            title = { Text("İki tuş kombinasyonu") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(comboPairs) { combo ->
+                        val action = advanced.remoteComboAction(combo.first, combo.second)
+                        val actionLabel = availableRemoteActions.firstOrNull { it.first == action }?.second ?: "Komut seç"
+                        GlassButton("${combo.third} • $actionLabel", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                            remoteComboActionTarget = combo.first to combo.second
+                            remoteComboDialog = false
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { remoteComboDialog = false }) { Text("Kapat") } }
+        )
+    }
+    remoteComboActionTarget?.let { pair ->
+        AlertDialog(
+            onDismissRequest = { remoteComboActionTarget = null },
+            title = { Text("Kombinasyon komutu seç") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(availableRemoteActions) { item ->
+                        GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
+                            selected = advanced.remoteComboAction(pair.first, pair.second) == item.first) {
+                            advanced.setRemoteComboAction(pair.first, pair.second, item.first)
+                            remoteComboActionTarget = null
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { remoteComboActionTarget = null }) { Text("Kapat") } }
+        )
+    }
     if (remoteProfileDialog) AlertDialog(
         onDismissRequest = { remoteProfileDialog = false },
         title = { Text("Kumanda modelini seç") },
