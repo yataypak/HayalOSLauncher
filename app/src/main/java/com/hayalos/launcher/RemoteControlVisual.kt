@@ -148,8 +148,18 @@ fun RemoteControlVisual(
                         button("NETFLIX", KeyEvent.KEYCODE_F2, Modifier.weight(1f), RoundedCornerShape(7.dp), Color(0xFF8B2027), 35.dp)
                         button("LIVE", KeyEvent.KEYCODE_TV, Modifier.weight(1f), RoundedCornerShape(7.dp), Color(0xFF30343A), 35.dp)
                     }
-                    Row(Modifier.width(104.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {\n                        button("VOL +", KeyEvent.KEYCODE_VOLUME_UP, Modifier.weight(1f), RoundedCornerShape(50), Color(0xFF343941), 35.dp)\n                        button("VOL −", KeyEvent.KEYCODE_VOLUME_DOWN, Modifier.weight(1f), RoundedCornerShape(50), Color(0xFF343941), 35.dp)\n                    }
-                    Text("Mi Box S 1. nesil / Mi TV Stick tipi tuş dizilimi", color = RemoteMuted, fontSize = 8.sp)
+                    Column(
+                        Modifier.width(54.dp).clip(RoundedCornerShape(22.dp))
+                            .background(Color(0xFF343941)).padding(3.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        button("+", KeyEvent.KEYCODE_VOLUME_UP, Modifier.fillMaxWidth(), RoundedCornerShape(50), Color(0xFF454B54), 25.dp)
+                        Box(Modifier.width(22.dp).height(1.dp).background(Color(0xFF68717D)))
+                        button("−", KeyEvent.KEYCODE_VOLUME_DOWN, Modifier.fillMaxWidth(), RoundedCornerShape(50), Color(0xFF454B54), 25.dp)
+                    }
+                    Text("mi", color = Color(0xFFE87536), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Mi Box S (1. nesil) gerçek tuş sıralaması", color = RemoteMuted, fontSize = 8.sp)
                 }
                 "fire_tv" -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
