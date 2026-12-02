@@ -88,7 +88,7 @@ class AdvancedPrefs(context: Context) {
         private set
     var soundProfile by mutableStateOf(p.getString("sound_profile", "standard") ?: "standard")
         private set
-    var dockRows by mutableStateOf(p.getInt("dock_rows", 1).coerceIn(1, 2))
+    var dockRows by mutableStateOf(p.getInt("dock_rows", 1).coerceIn(1, 3))
         private set
 
     init {
@@ -118,9 +118,9 @@ class AdvancedPrefs(context: Context) {
             dataStoreValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
             (dataStoreValues["boot_sound"] as? Boolean)?.let { bootSound = it }
             (dataStoreValues["sound_profile"] as? String)?.let { soundProfile = it }
-            (dataStoreValues["dock_rows"] as? Int)?.let { dockRows = it.coerceIn(1, 2) }
+            (dataStoreValues["dock_rows"] as? Int)?.let { dockRows = it.coerceIn(1, 3) }
             Themes.forEach { theme ->
-                (dataStoreValues["dock_rows.${theme.id}"] as? Int)?.let { themeDockRows[theme.id] = it.coerceIn(1, 2) }
+                (dataStoreValues["dock_rows.${theme.id}"] as? Int)?.let { themeDockRows[theme.id] = it.coerceIn(1, 3) }
             }
         }
     }
@@ -138,12 +138,12 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun changeDockRows(value: Int) {
-        dockRows = value.coerceIn(1, 2)
+        dockRows = value.coerceIn(1, 3)
         saveValue("dock_rows", dockRows)
     }
 
-    fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { (dataStoreValues["dock_rows." + themeId] as? Int ?: p.getInt("dock_rows." + themeId, dockRows)).coerceIn(1, 2) }
-    fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 2); themeDockRows[themeId] = next; saveValue("dock_rows." + themeId, next) }
+    fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { (dataStoreValues["dock_rows." + themeId] as? Int ?: p.getInt("dock_rows." + themeId, dockRows )).coerceIn(1, 3) }
+    fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 3); themeDockRows[themeId] = next; saveValue("dock_rows." + themeId, next) }
 
     fun setSoundProfile(context: Context, value: String) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
