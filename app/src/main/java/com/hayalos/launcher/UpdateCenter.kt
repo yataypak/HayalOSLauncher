@@ -92,7 +92,7 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
             val status = connection.responseCode
             if (status != HttpURLConnection.HTTP_OK) {
                 val remaining = connection.getHeaderField("X-RateLimit-Remaining")
-                throw IllegalStateException("GitHub Releases isteği başarısız (HTTP $status, kalan API isteği: \${remaining ?: "bilinmiyor"}).")
+                throw IllegalStateException("GitHub Releases isteği başarısız (HTTP $status, kalan API isteği: ${remaining ?: "bilinmiyor"}).")
             }
             val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
             if (releases.length() == 0) break
