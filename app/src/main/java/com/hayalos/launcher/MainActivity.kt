@@ -125,16 +125,22 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     LaunchedEffect(settingsRepository, theme.id) {
         settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }
     }
-    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue) {
-        // Ana ekran ilk karelerini çizdikten sonra harici içerik servislerini başlat.
+    LaunchedEffect(
+        feedRepository, cfg.feedRefreshMinutes.intValue,
+        cfg.moduleNews.value, cfg.moduleSports.value, cfg.moduleFinance.value
+    ) {
+        // Her içerik modülü yalnızca etkin olduğunda ağ isteği yapar.
         delay(1800)
-        while (true) {
-            val news = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
-            val sports = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
-            val exchange = withContext(Dispatchers.IO) { feedRepository.exchange(cfg.feedRefreshMinutes.intValue) }
-            live.newsFeed = news
-            live.sportsFeed = sports
-            live.exchangeFeed = exchange
+        while (cfg.moduleNews.value || cfg.moduleSports.value || cfg.moduleFinance.value) {
+            if (cfg.moduleNews.value) {
+                live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
+            }
+            if (cfg.moduleSports.value) {
+                live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
+            }
+            if (cfg.moduleFinance.value) {
+                live.exchangeFeed = withContext(Dispatchers.IO) { feedRepository.exchange(cfg.feedRefreshMinutes.intValue) }
+            }
             delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
         }
     }
@@ -152,14 +158,16 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             delay(if (cfg.lite.value) 15_000L else 5000L)
         }
     }
-    LaunchedEffect(cfg.city.intValue, cfg.wWeather.value) {
+    LaunchedEffect(cfg.city.intValue, cfg.wWeather.value, cfg.moduleLifestyle.value) {
         live.weather = null; live.weatherFailed = false
-        // Hava durumu ağ isteği ana ekran çizildikten sonra başlasın.
-        delay(2200)
-        while (cfg.wWeather.value) {
-            val w = withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
-            if (w != null) { live.weather = w; live.weatherFailed = false } else live.weatherFailed = true
-            delay(if (w == null) 60_000L else 1_800_000L)
+        // Hava durumu ağı yalnızca Yaşam modülü ve widget etkinse çalışır.
+        if (cfg.moduleLifestyle.value && cfg.wWeather.value) {
+            delay(2200)
+            while (cfg.moduleLifestyle.value && cfg.wWeather.value) {
+                val w = withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
+                if (w != null) { live.weather = w; live.weatherFailed = false } else live.weatherFailed = true
+                delay(if (w == null) 60_000L else 1_800_000L)
+            }
         }
     }
 
@@ -179,7 +187,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
 
 
-    LaunchedEffect(page, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
+    LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
         // Medya oturumu sorgusunu ilk çizimden sonraya bırak.
         delay(1400)
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
@@ -195,7 +203,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 live.lastMedia = LastMediaInfo(savedTitle, saved.getString("artist", "").orEmpty(), saved.getString("app", "").orEmpty(), saved.getString("package", "").orEmpty())
             }
         }
-        while (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying") {
+        while (cfg.moduleMedia.value && (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying")) {
             val r = withContext(Dispatchers.Default) { readMedia(ctx) }
             live.mediaPermission = r.first
             live.media = r.second
