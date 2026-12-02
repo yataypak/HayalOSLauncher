@@ -420,7 +420,7 @@ private fun MosaicGardenHome(ui: UiCtx) = ScreenFrame(ui, "MOZAİK BAHÇE", "Ke�
 
 @Composable
 private fun SparkHome(ui: UiCtx) = ScreenFrame(ui, "KIVILCIM", "Hızlı yayın • canlı TV ve uygulama kısayolları") {
-    BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+    if (widgetEnabled(ui.cfg, "news")) BreakingNewsTicker(ui, Modifier.fillMaxWidth())
     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1.4f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             HeroSurface("Canlı eğlence", "Yayın, video ve oyun uygulamalarınıza geçin.", "Başlat", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
