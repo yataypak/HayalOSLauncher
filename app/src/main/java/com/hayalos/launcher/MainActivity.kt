@@ -167,6 +167,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     val remoteScope = rememberCoroutineScope()
     var pendingRemoteShorts by remember { mutableStateOf<Map<Int, Job>>(emptyMap()) }
     var lastRemoteTapAtByKey by remember { mutableStateOf<Map<Int, Long>>(emptyMap()) }
+    var remoteTapCounts by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
 
@@ -298,14 +299,15 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                     val shortAction = advanced.remoteAction(code, false)
                     val longAction = advanced.remoteAction(code, true)
                     val doubleAction = advanced.remoteDoubleAction(code)
+                    val tripleAction = advanced.remoteTripleAction(code)
                     // Kombinasyon için tanımlanan tuşlar, tekil eylemleri olmasa da dinlenmelidir.
                     val hasComboMapping = advanced.remoteCombos().any { it.first == code || it.second == code }
                     val hasMapping = shortAction != "none" || longAction != "none" ||
-                        doubleAction != "none" || hasComboMapping
+                        doubleAction != "none" || tripleAction != "none" || hasComboMapping
                     // Yalnızca uzun basma atanmış OK/Enter gibi tuşların normal kısa basma
                     // davranışı (odaklı düğmeyi etkinleştirme) korunur.
                     val longOnlyMapping = longAction != "none" && shortAction == "none" &&
-                        doubleAction == "none" && !hasComboMapping
+                        doubleAction == "none" && tripleAction == "none" && !hasComboMapping
                     if (longOnlyMapping) {
                         if (e.type == KeyEventType.KeyDown) false
                         else if (e.type == KeyEventType.KeyUp) {
@@ -337,7 +339,31 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                             pendingRemoteShorts[code]?.cancel()
                             pendingRemoteShorts = pendingRemoteShorts - code
                             lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                            remoteTapCounts = remoteTapCounts - code
                             dispatchRemoteAction(if (longAction != "none") longAction else shortAction)
+                        } else if (tripleAction != "none") {
+                            val now = SystemClock.elapsedRealtime()
+                            val previousTap = lastRemoteTapAtByKey[code] ?: 0L
+                            val count = if (previousTap > 0L && now - previousTap <= 520L) (remoteTapCounts[code] ?: 1) + 1 else 1
+                            pendingRemoteShorts[code]?.cancel()
+                            if (count >= 3) {
+                                pendingRemoteShorts = pendingRemoteShorts - code
+                                lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                                remoteTapCounts = remoteTapCounts - code
+                                dispatchRemoteAction(tripleAction)
+                            } else {
+                                lastRemoteTapAtByKey = lastRemoteTapAtByKey + (code to now)
+                                remoteTapCounts = remoteTapCounts + (code to count)
+                                val job = remoteScope.launch {
+                                    delay(520L)
+                                    val taps = remoteTapCounts[code] ?: count
+                                    dispatchRemoteAction(if (taps >= 2 && doubleAction != "none") doubleAction else shortAction)
+                                    pendingRemoteShorts = pendingRemoteShorts - code
+                                    lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                                    remoteTapCounts = remoteTapCounts - code
+                                }
+                                pendingRemoteShorts = pendingRemoteShorts + (code to job)
+                            }
                         } else if (doubleAction != "none") {
                             val now = SystemClock.elapsedRealtime()
                             val previousTap = lastRemoteTapAtByKey[code] ?: 0L
