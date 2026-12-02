@@ -71,6 +71,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -388,6 +393,31 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
+@Composable
+private fun rememberFeedThumbnail(url: String): ImageBitmap? {
+    val bitmap by produceState<ImageBitmap?>(null, url) {
+        value = if (url.isBlank() || !url.startsWith("https://")) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 7000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "HayalOS/4.4")
+                }
+                try {
+                    if (connection.responseCode in 200..299 && connection.contentLengthLong <= 4L * 1024L * 1024L) {
+                        connection.inputStream.use { input ->
+                            val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                            BitmapFactory.decodeStream(input, null, options)?.asImageBitmap()
+                        }
+                    } else null
+                } finally { connection.disconnect() }
+            }.getOrNull()
+        }
+    }
+    return bitmap
+}
+
 fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
     val pulse = rememberInfiniteTransition(label = "feed-live").animateFloat(
@@ -424,16 +454,27 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                             RoundedCornerShape(8.dp),
                             onClick = { if (item.link.isNotBlank()) opened = item }
                         ) { focused ->
-                            Column(
+                            Row(
                                 Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else Color(0x221D2A3A))
                                     .border(1.dp, if (focused) LocalTheme.current.hues.a else Color.Transparent, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                            Text(item.title, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val thumbnail = rememberFeedThumbnail(item.imageUrl)
+                                if (thumbnail != null) {
+                                    Image(thumbnail, contentDescription = null, modifier = Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                } else {
+                                    Box(Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x332D3B50)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Info, null, tint = Ink.muted, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(item.title, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
