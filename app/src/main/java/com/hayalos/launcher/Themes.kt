@@ -81,81 +81,12 @@ data class AppTheme(
 }
 
 val Themes = listOf(
-    AppTheme("cosmic", "COSMIC INFINITY", "Derin uzay, holografik kartlar",
-        Hues("Cosmic", Color(0xFF31DDF3), Color(0xFF8654FF), Color(0xFF377BFF)),
-        Color(0xAA0B1530), Color(0x8831DDF3), Color(0x888654FF), 22.dp, false, FontWeight.Bold, true, false, 0, 0),
-    AppTheme("obsidian", "OBSIDIAN LUXURY", "OLED siyah, platin ve şampanya",
-        Hues("Obsidian", Color(0xFFE6C98F), Color(0xFFDCE5F2), Color(0xFF8C7A55)),
-        Color(0xEE0A0A0C), Color(0x66E6C98F), Color(0x22DCE5F2), 10.dp, false, FontWeight.ExtraLight, false, false, 3, 1),
-    AppTheme("cyber", "CYBER DIMENSION", "Neon, ızgara, keskin geometri",
-        Hues("Cyber", Color(0xFF2CF6FF), Color(0xFFB45CFF), Color(0xFF39FF88)),
-        Color(0xCC061226), Color(0xAA2CF6FF), Color(0x66B45CFF), 12.dp, true, FontWeight.Medium, false, false, 2, 3),
-    AppTheme("quantum", "QUANTUM GLASS", "Çok katmanlı buzlu cam",
-        Hues("Quantum", Color(0xFF8CC8FF), Color(0xFFFFB27A), Color(0xFFB8A6FF)),
-        Color(0x66101C38), Color(0x99FFFFFF), Color(0x33FFFFFF), 26.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("nebula", "NEBULA", "Mor bulutsular ve gezegenler",
-        Hues("Nebula", Color(0xFFFF6FD8), Color(0xFF8E6BFF), Color(0xFF4DA3FF)),
-        Color(0xAA1A1040), Color(0x88FF6FD8), Color(0x668E6BFF), 24.dp, false, FontWeight.Bold, true, false, 1, 0),
-    AppTheme("aurora", "AURORA", "Kuzey ışıkları, zümrüt ve turkuaz",
-        Hues("Aurora", Color(0xFF4DFFB0), Color(0xFF3AD1FF), Color(0xFFA97BFF)),
-        Color(0x99082028), Color(0x884DFFB0), Color(0x443AD1FF), 30.dp, false, FontWeight.Light, true, false, 0, 2),
-    AppTheme("sunset", "SUNSET DRIFT", "Gün batımı, sıcak turuncu ve pembe",
-        Hues("Sunset", Color(0xFFFFA24D), Color(0xFFFF5E8A), Color(0xFFB05CFF)),
-        Color(0xAA2A1030), Color(0x88FFA24D), Color(0x44FF5E8A), 16.dp, false, FontWeight.Black, false, false, 3, 1),
-    AppTheme("ocean", "MIDNIGHT OCEAN", "Derin okyanus, dalgalar ve dikey dock",
-        Hues("Ocean", Color(0xFF3DDCFF), Color(0xFF2F7BFF), Color(0xFF35F2C2)),
-        Color(0x99082246), Color(0x883DDCFF), Color(0x442F7BFF), 20.dp, false, FontWeight.Medium, true, false, 1, 4),
-    AppTheme("crimson", "CRIMSON FORGE", "Siyah ve kızıl, konsol tarzı üst dock",
-        Hues("Crimson", Color(0xFFFF3B4E), Color(0xFFFF9A3D), Color(0xFFB3122B)),
-        Color(0xCC12060A), Color(0xAAFF3B4E), Color(0x55FF9A3D), 8.dp, true, FontWeight.ExtraBold, false, false, 2, 5),
-    AppTheme("sakura", "SAKURA", "Pembe taç yaprakları, yuvarlak kartlar",
-        Hues("Sakura", Color(0xFFFF9EC8), Color(0xFFC59BFF), Color(0xFFFFD1A6)),
-        Color(0x99281236), Color(0x88FF9EC8), Color(0x44C59BFF), 28.dp, false, FontWeight.ExtraLight, true, false, 1, 2),
-    AppTheme("studio", "HAYALOS STUDIO", "Kişiselleştirilebilir sürükle-bırak panel düzeni",
-        Hues("Studio", Color(0xFF55E6C1), Color(0xFF6B8CFF), Color(0xFFFFC46B)),
-        Color(0xCC091827), Color(0xAA55E6C1), Color(0x556B8CFF), 18.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("horizon", "HORIZON ONE", "Modern yayın merkezi • geniş ekran ve akıllı kartlar",
-        Hues("Horizon", Color(0xFF59E1FF), Color(0xFF8A7CFF), Color(0xFF6FFFC2)),
-        Color(0xCC071827), Color(0x9959E1FF), Color(0x558A7CFF), 20.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("atlas", "ATLAS LIVING", "Dengeli yaşam paneli • bilgi ve uygulamalar",
-        Hues("Atlas", Color(0xFFFFC46B), Color(0xFF6ED6C2), Color(0xFFFF8F70)),
-        Color(0xDD1B2027), Color(0x99FFC46B), Color(0x556ED6C2), 14.dp, false, FontWeight.Medium, false, false, 3, 1),
-    AppTheme("zen", "ZEN SANCTUARY", "Sade, huzurlu ve manevi odaklı arayüz",
-        Hues("Zen", Color(0xFFB7E4C7), Color(0xFFE8D5A8), Color(0xFF9FC5D8)),
-        Color(0xDD10251F), Color(0x99B7E4C7), Color(0x55E8D5A8), 26.dp, false, FontWeight.Light, true, false, 1, 2),
-    AppTheme("cinema", "CINEMA IMMERSION", "Film ve dizi odaklı sinematik TV deneyimi",
-        Hues("Cinema", Color(0xFFFFC36A), Color(0xFFFF5F67), Color(0xFF8F9BFF)),
-        Color(0xEE090B12), Color(0x99FFC36A), Color(0x55FF5F67), 12.dp, true, FontWeight.Bold, false, false, 2, 5),
-    AppTheme("vatan", "VATAN & MİRAS", "Kırmızı beyaz • kültür, değerler ve birlik",
-        Hues("Vatan", Color(0xFFFF465B), Color(0xFFF5F5F5), Color(0xFFD9A441)),
-        Color(0xDD1A0C13), Color(0xAAFF465B), Color(0x55F5F5F5), 18.dp, false, FontWeight.Bold, true, false, 0, 2),
-    AppTheme("appletv", "APPLE TV EXPERIENCE", "Sade sinematik vitrin • üst raf ve devam listesi",
-        Hues("Apple TV", Color(0xFFFFFFFF), Color(0xFF66B8FF), Color(0xFFFFC36B)),
-        Color(0xE60A0D14), Color(0x66FFFFFF), Color(0x5566B8FF), 18.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("webos", "webOS CINEMA", "LG tarzı renkli uygulama şeridi • kart tabanlı gezinme",
-        Hues("webOS", Color(0xFFFF5B9A), Color(0xFF7A6BFF), Color(0xFF28D8C8)),
-        Color(0xE6101020), Color(0x88FF5B9A), Color(0x557A6BFF), 22.dp, false, FontWeight.Bold, true, false, 1, 2),
-    AppTheme("googletv", "GOOGLE TV STYLE", "Kişisel keşif • izlemeye devam et ve uygulama rafları",
-        Hues("Google TV", Color(0xFF8AB4F8), Color(0xFF81C995), Color(0xFFF28B82)),
-        Color(0xE6101725), Color(0x668AB4F8), Color(0x5581C995), 16.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("firetv", "FIRE TV STYLE", "Koyu yayın arayüzü • büyük içerik rafları ve turuncu vurgu",
-        Hues("Fire TV", Color(0xFFFF9900), Color(0xFF4FC3F7), Color(0xFFFFFFFF)),
-        Color(0xEE090B0F), Color(0x88FF9900), Color(0x554FC3F7), 12.dp, true, FontWeight.Bold, false, false, 2, 5),
-    AppTheme("tizen", "SAMSUNG TIZEN STYLE", "Minimal üst menü • akıllı merkez ve yatay uygulama şeridi",
-        Hues("Tizen", Color(0xFF6EA8FF), Color(0xFF8DE0D2), Color(0xFFFFD166)),
-        Color(0xE60B1320), Color(0x886EA8FF), Color(0x558DE0D2), 20.dp, false, FontWeight.Medium, true, false, 0, 2),
-    AppTheme("prime", "NOVA PRIME", "Premium TV arayüzü • sinematik vitrin, zarif altın detaylar ve akıllı paneller",
-        Hues("Nova Prime", Color(0xFFE8C98E), Color(0xFF8CB9D8), Color(0xFFB7A4F5)),
-        Color(0xF00A111B), Color(0x99E8C98E), Color(0x448CB9D8), 24.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("aether", "AETHER GLASS", "Kozmik mavi • katmanlı cam yüzeyler ve zarif ışık",
-        Hues("Aether Glass", Color(0xFF78CFFF), Color(0xFFB7D9FF), Color(0xFF6B8DFF)),
-        Color(0xAA0B1C35), Color(0x8878CFFF), Color(0x44FFFFFF), 26.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("noirluxe", "NOIR LUXE", "OLED siyahı • şampanya altını ve sinematik zarafet",
-        Hues("Noir Luxe", Color(0xFFE8C47D), Color(0xFFF4E8CD), Color(0xFF9C7945)),
-        Color(0xEE090909), Color(0x88E8C47D), Color(0x33F4E8CD), 18.dp, false, FontWeight.Light, false, false, 3, 1),
-    AppTheme("tvos26", "tvOS 26 LIQUID GLASS", "Apple TV esintili cam dock • sinematik üst raf ve derinlik sahneleri",
-        Hues("tvOS 26", Color(0xFFEAF5FF), Color(0xFF8CCBFF), Color(0xFFB9A8FF)),
-        Color(0x55202B3D), Color(0x77FFFFFF), Color(0x448CCBFF), 28.dp, false, FontWeight.SemiBold, true, false, 0, 2)
+    AppTheme("cinematic", "HAYALOS CINEMATIC", "Sinematik vitrin • büyük içerik alanı • premium uygulama rafı",
+        Hues("Cinematic", Color(0xFFE8C98E), Color(0xFF83B9E8), Color(0xFFB7A4F5)),
+        Color(0xE609111C), Color(0x66E8C98E), Color(0x4483B9E8), 24.dp, false, FontWeight.SemiBold, true, false, 0, 2),
+    AppTheme("controlroom", "HAYALOS CONTROL ROOM", "TV kontrol paneli • sol gezinme • uygulama ve canlı bilgi",
+        Hues("Control Room", Color(0xFF58D6C8), Color(0xFF79A9FF), Color(0xFFFFC36B)),
+        Color(0xF00A1720), Color(0x8858D6C8), Color(0x4479A9FF), 14.dp, false, FontWeight.Bold, false, false, 2, 5)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -311,6 +242,20 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean) {
         val t = if (animate) tAnim.value else 0.8f
         val w = size.width; val hh = size.height
         when (theme.id) {
+            "cinematic" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF050A12), Color(0xFF101D2D), Color(0xFF05080E))))
+                blob(Color(0xFFB88D50), w * (0.82f + 0.02f * sin(t)), hh * 0.20f, w * 0.44f, 0.13f)
+                blob(Color(0xFF3C78A8), w * 0.18f, hh * 0.82f, w * 0.48f, 0.14f)
+                drawLine(Color(0x44E8C98E), Offset(w * 0.06f, hh * 0.16f), Offset(w * 0.94f, hh * 0.16f), 1f)
+            }
+            "controlroom" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF06151B), Color(0xFF0B2028), Color(0xFF071017))))
+                blob(Color(0xFF1D8E83), w * (0.12f + 0.018f * sin(t)), hh * 0.18f, w * 0.42f, 0.13f)
+                blob(Color(0xFF315C9C), w * 0.92f, hh * 0.90f, w * 0.42f, 0.12f)
+                val grid = Color(0x1258D6C8)
+                for (i in 0..20) drawLine(grid, Offset(w * i / 20f, 0f), Offset(w * i / 20f, hh), 1f)
+                for (i in 0..12) drawLine(grid, Offset(0f, hh * i / 12f), Offset(w, hh * i / 12f), 1f)
+            }
             "aether" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF020916), Color(0xFF071D3B), Color(0xFF030A18))))
                 stars(t, 0.72f, Color(0xFFB9E5FF))
