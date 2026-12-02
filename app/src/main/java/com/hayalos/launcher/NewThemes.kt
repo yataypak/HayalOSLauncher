@@ -187,3 +187,132 @@ fun ContinueWatchingPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         }
     }
 }
+
+
+@Composable
+fun AppleTvHome(ui: UiCtx) {
+    val c = ui.cfg
+    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(34.dp); Spacer(Modifier.width(12.dp))
+            Text("APPLE TV • HAYALOS", color = LocalTheme.current.hues.a, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Spacer(Modifier.weight(1f)); if (c.wClock.value) ClockBlock(ui, 22.sp); StatusIcons(ui)
+        }
+        if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.fillMaxWidth().weight(1.05f))
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (c.wFav.value) AppRowPanel(ui, "Favori uygulamalar", ui.favorites, "Favori uygulama eklemek için uygulamaya uzun bas.", Modifier.weight(1f).fillMaxHeight(), 54.dp)
+            if (c.wRecent.value) AppRowPanel(ui, "Son açılanlar", ui.recents, "Son kullanılan uygulamalar burada görünür.", Modifier.weight(1f).fillMaxHeight(), 54.dp)
+        }
+        Row(Modifier.fillMaxWidth().height(90.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1f).fillMaxHeight())
+        }
+        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
+    }
+}
+
+@Composable
+fun WebOsHome(ui: UiCtx) {
+    val c = ui.cfg
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(32.dp)
+            Column(Modifier.padding(start = 10.dp)) {
+                Text("webOS • HAYALOS", color = LocalTheme.current.hues.a, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Akıllı uygulama rafı", color = Ink.muted, fontSize = 9.sp)
+            }
+            Spacer(Modifier.weight(1f)); StatusIcons(ui)
+        }
+        Panel(Modifier.fillMaxWidth().weight(1f), "HIZLI UYGULAMALAR") {
+            val apps = (ui.favorites + ui.top + ui.apps).distinctBy { it.pkg }.take(12)
+            if (apps.isEmpty()) Text("Kurulu uygulamalar bulunamadı.", color = Ink.muted, fontSize = 11.sp)
+            else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                apps.take(8).forEach { app -> AppTile(app, ui, 58.dp) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1.2f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (c.wRecent.value) AppRowPanel(ui, "Son kullanılan", ui.recents, "Henüz uygulama yok.", Modifier.weight(1f).fillMaxHeight(), 32.dp)
+            if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (c.wQuick.value) QuickPanel(ui, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+fun GoogleTvHome(ui: UiCtx) {
+    val c = ui.cfg
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(32.dp); Spacer(Modifier.width(12.dp))
+            Text("GOOGLE TV • HAYALOS", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f)); StatusIcons(ui)
+        }
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1.45f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wFav.value) AppRowPanel(ui, "Sana özel uygulamalar", ui.favorites + ui.top, "Uygulamalarını favoriye ekle.", Modifier.weight(1f).fillMaxWidth(), 42.dp)
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.8f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.2f).fillMaxWidth(), fullDashboard = true)
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(88.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (c.wRecent.value) AppRowPanel(ui, "Devam ettiklerin", ui.recents, "Son açtığın uygulamalar burada.", Modifier.weight(1f).fillMaxHeight(), 34.dp)
+            if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            if (c.wDock.value) DockBar(ui, Modifier.weight(1.4f).fillMaxHeight(), 34.dp)
+        }
+    }
+}
+
+@Composable
+fun FireTvHome(ui: UiCtx) {
+    val c = ui.cfg
+    Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.width(190.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            HLogo(44.dp)
+            Text("FIRE TV STYLE", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            if (c.wClock.value) ClockBlock(ui, 32.sp, dateSize = 9.sp)
+            if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth())
+            if (c.wPrayer.value) PrayerPanel(ui, Modifier.fillMaxWidth(), list = true)
+            if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().weight(1f), 34.dp)
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.fillMaxWidth().weight(1f))
+            if (c.wFav.value) AppRowPanel(ui, "Uygulamalarım", ui.favorites + ui.top, "Favori uygulamalarını ekle.", Modifier.fillMaxWidth().weight(1f), 52.dp)
+            if (c.wRecent.value) AppRowPanel(ui, "Son kullanılanlar", ui.recents, "Henüz uygulama açılmadı.", Modifier.fillMaxWidth().weight(.8f), 42.dp)
+        }
+    }
+}
+
+@Composable
+fun TizenHome(ui: UiCtx) {
+    val c = ui.cfg
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(34.dp)
+            Text("SAMSUNG TIZEN • HAYALOS", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+            Spacer(Modifier.weight(1f)); StatusIcons(ui); if (c.wClock.value) ClockBlock(ui, 20.sp)
+        }
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wMedia.value) MediaPanel(ui, Modifier.weight(.7f).fillMaxWidth())
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.8f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.2f).fillMaxWidth(), fullDashboard = true)
+            }
+        }
+        if (c.wFav.value) AppRowPanel(ui, "Uygulama şeridi", (ui.favorites + ui.top + ui.apps).distinctBy { it.pkg }, "Uygulama bulunamadı.", Modifier.fillMaxWidth().height(104.dp), 42.dp)
+        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(54.dp), 36.dp)
+    }
+}
