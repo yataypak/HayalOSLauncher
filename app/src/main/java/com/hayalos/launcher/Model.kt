@@ -71,6 +71,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         bool("wDock", wDock); bool("wAnalog", wAnalog); bool("wCalendar", wCalendar); bool("wWorld", wWorld)
         bool("wNote", wNote); bool("wTimer", wTimer); bool("wNews", wNews); bool("wSports", wSports)
         bool("wExchange", wExchange); bool("wQuran", wQuran); bool("wContinue", wContinue); bool("lite", lite)
+        bool("module.lifestyle", moduleLifestyle); bool("module.prayer", modulePrayer)
+        bool("module.news", moduleNews); bool("module.sports", moduleSports)
+        bool("module.finance", moduleFinance); bool("module.media", moduleMedia)
         (values["note"] as? String)?.let { note.value = it }
         (values["brand_name"] as? String)?.let { brandName.value = it }
         (values["brand_mark"] as? String)?.let { brandMark.value = it }
@@ -115,6 +118,13 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val brandName = mutableStateOf(p.getString("brand_name", "HAYALOS") ?: "HAYALOS")
     val brandMark = mutableStateOf(p.getString("brand_mark", "H") ?: "H")
     val brandTagline = mutableStateOf(p.getString("brand_tagline", "BEYOND THE SCREEN") ?: "BEYOND THE SCREEN")
+    /** İsteğe bağlı özellik grupları. Varsayılanlar mevcut kullanıcı deneyimini korur. */
+    val moduleLifestyle = mutableStateOf(p.getBoolean("module.lifestyle", true))
+    val modulePrayer = mutableStateOf(p.getBoolean("module.prayer", true))
+    val moduleNews = mutableStateOf(p.getBoolean("module.news", true))
+    val moduleSports = mutableStateOf(p.getBoolean("module.sports", true))
+    val moduleFinance = mutableStateOf(p.getBoolean("module.finance", true))
+    val moduleMedia = mutableStateOf(p.getBoolean("module.media", true))
     /** Performans tasarrufu: arka plan sorgularını seyreltir. */
     val lite = mutableStateOf(p.getBoolean("lite", false))
 
