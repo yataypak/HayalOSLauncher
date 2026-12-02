@@ -199,7 +199,9 @@ fun ContinueWatchingPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 fun TvOs26Home(ui: UiCtx) {
     val c = ui.cfg
     val h = LocalTheme.current.hues
-    val dockRows = remember { AdvancedPrefs(LocalContext.current) }.dockRowsFor("tvos26")
+    val context = LocalContext.current
+    val advancedPrefs = remember(context) { AdvancedPrefs(context) }
+    val dockRows = advancedPrefs.dockRowsFor("tvos26")
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
     Column(
         Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 14.dp),
