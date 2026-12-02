@@ -193,7 +193,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
         val time = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
         val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
         val st = if (shadow) TextStyle(shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 8f)) else TextStyle.Default
-        Column(Modifier.fillMaxSize()) {
+        Column {
             Text(time, color = accent, fontSize = size, fontWeight = t.clockWeight, style = st, lineHeight = size)
             if (ui.cfg.showDate.value) Text(date, color = Ink.text.copy(alpha = 0.9f), fontSize = dateSize, style = st)
         }
