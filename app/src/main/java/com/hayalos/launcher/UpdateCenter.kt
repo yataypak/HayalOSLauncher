@@ -74,58 +74,54 @@ private fun compareVersionLabels(a: String, b: String): Int {
 }
 
 private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
-    val current = BuildConfig.VERSION_NAME
-    val baseVersion = current.substringBefore("-")
-    val expectedPrefix = "v$baseVersion-" + if (debugBuild) "debug." else "ci."
-    // Debug yayınları çok sık üretildiği için normal imzalı yayınlar ilk 100 kaydın
-    // dışına düşebilir. Uygun kanal bulunana kadar sayfalama yap.
+    // Eski kurulumlar da daha yeni ana sürüm etiketlerini keşfedebilsin.
+    val channel = if (debugBuild) "debug" else "ci"
+    val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-$channel\\.(\\d+)$", RegexOption.IGNORE_CASE)
+    var best: HayalRelease? = null
     for (page in 1..10) {
         var connection: HttpURLConnection? = null
         try {
             connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page=$page").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 12000
-                readTimeout = 15000
+                readTimeout = 20000
                 instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "HayalOS-UpdateCenter/6")
+                setRequestProperty("User-Agent", "HayalOS-UpdateCenter/7")
                 setRequestProperty("Cache-Control", "no-cache")
             }
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            val status = connection.responseCode
+            if (status != HttpURLConnection.HTTP_OK) {
+                val remaining = connection.getHeaderField("X-RateLimit-Remaining")
+                throw IllegalStateException("GitHub Releases isteği başarısız (HTTP $status, kalan API isteği: \${remaining ?: "bilinmiyor"}).")
+            }
             val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            if (releases.length() == 0) return null
+            if (releases.length() == 0) break
             for (releaseIndex in 0 until releases.length()) {
                 val candidate = releases.optJSONObject(releaseIndex) ?: continue
                 if (candidate.optBoolean("draft", false)) continue
                 val tag = candidate.optString("tag_name")
-                if (tag.isBlank() || !tag.startsWith(expectedPrefix, ignoreCase = true)) continue
+                if (!tagPattern.matches(tag)) continue
                 val assets = candidate.optJSONArray("assets") ?: continue
                 var apk: String? = null
                 for (assetIndex in 0 until assets.length()) {
                     val asset = assets.optJSONObject(assetIndex) ?: continue
                     val name = asset.optString("name")
                     val url = asset.optString("browser_download_url")
-                    if (name.endsWith(".apk", true) && name.contains("debug", true) == debugBuild && url.startsWith("https://")) {
-                        apk = url
-                        break
-                    }
+                    if (asset.optString("state") == "uploaded" && name.endsWith(".apk", true) &&
+                        name.contains("debug", true) == debugBuild && url.startsWith("https://") &&
+                        asset.optLong("size", 0L) > 0L) { apk = url; break }
                 }
                 if (apk == null) continue
-                return HayalRelease(
-                    tag,
-                    candidate.optString("name").ifBlank { tag },
-                    candidate.optString("body"),
-                    candidate.optString("html_url"),
-                    apk,
-                    candidate.optString("published_at")
-                )
+                val found = HayalRelease(tag, candidate.optString("name").ifBlank { tag },
+                    candidate.optString("body"), candidate.optString("html_url"), apk,
+                    candidate.optString("published_at").ifBlank { candidate.optString("created_at") })
+                if (best == null || compareVersionLabels(found.tag, best!!.tag) > 0) best = found
             }
-        } catch (_: Exception) {
-            return null
-        } finally {
-            connection?.disconnect()
-        }
+        } catch (e: Exception) {
+            throw IllegalStateException(e.message ?: "GitHub sürümleri okunamadı.", e)
+        } finally { connection?.disconnect() }
     }
-    return null
+    return best
 }
 
 private fun formatReleaseDate(raw: String): String {
@@ -272,8 +268,13 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     LaunchedEffect(refresh) {
         loading = true
-        release = withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) }
-        message = if (release == null) "Bu cihaz için uygun imzalı yayın bulunamadı. GitHub Releases ve sürüm kanalını kontrol et." else "GitHub sürümü başarıyla alındı."
+        val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) } }
+        release = check.getOrNull()
+        message = when {
+            check.isFailure -> "Güncelleme kontrolü başarısız: ${check.exceptionOrNull()?.message ?: "bağlantı hatası"}"
+            release == null -> "Bu kanal için APK içeren uygun GitHub yayını bulunamadı."
+            else -> "GitHub sürümü başarıyla alındı."
+        }
         val now = System.currentTimeMillis()
         prefs.edit().putLong("last_check_time", now).apply()
         lastCheck = now; loading = false
