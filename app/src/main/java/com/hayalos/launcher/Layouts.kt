@@ -263,7 +263,7 @@ private fun CyberHome(ui: UiCtx) {
                 Panel(Modifier.fillMaxWidth(), greeting() + "!", "Tümü", { ui.goApps("Tümü") }) {
                     val list = (ui.favorites + ui.top + ui.apps).distinctBy { it.pkg }.take(14)
                     if (list.isEmpty()) Text("Uygulama bulunamadı.", color = Ink.muted, fontSize = 10.sp)
-                    else LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(list, key = { it.pkg }) { AppTile(it, ui, 48.dp) } }
+                    else LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(list, key = { it.pkg }) { AppTile(it, ui, 48.dp) } }
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -396,7 +396,7 @@ private fun SunsetHome(ui: UiCtx) {
         Panel(Modifier.fillMaxWidth().weight(1f), "Sana özel • " + greeting(), "Tümü", { ui.goApps("Tümü") }) {
             val list = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
             if (list.isEmpty()) Text("Uygulama bulunamadı.", color = Ink.muted, fontSize = 10.sp)
-            else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxHeight()) {
+            else LazyRow(Modifier.fillMaxHeight().focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(list, key = { it.pkg }) { AppTile(it, ui, 74.dp) }
             }
         }
@@ -455,7 +455,7 @@ private fun CrimsonHome(ui: UiCtx) {
         Panel(Modifier.fillMaxWidth().weight(1f), "OYNA  •  " + greeting().uppercase(), "Tümü", { ui.goApps("Tümü") }) {
             val list = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(16)
             if (list.isEmpty()) Text("Uygulama bulunamadı.", color = Ink.muted, fontSize = 10.sp)
-            else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxHeight()) {
+            else LazyRow(Modifier.fillMaxHeight().focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list, key = { it.pkg }) { AppTile(it, ui, 86.dp) }
             }
         }
@@ -488,7 +488,7 @@ private fun SakuraHome(ui: UiCtx) {
         Panel(Modifier.fillMaxWidth(), pad = 8.dp) {
             val list = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
             if (list.isEmpty()) Text("Uygulama bulunamadı.", color = Ink.muted, fontSize = 10.sp)
-            else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(list, key = { it.pkg }) { AppTile(it, ui, 58.dp) } }
+            else LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(list, key = { it.pkg }) { AppTile(it, ui, 58.dp) } }
         }
         Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
