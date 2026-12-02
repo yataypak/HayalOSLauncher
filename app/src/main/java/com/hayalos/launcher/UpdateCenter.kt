@@ -39,6 +39,9 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class HayalRelease(
     val tag: String,
@@ -153,12 +156,17 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var message by remember { mutableStateOf("Sürüm bilgisi kontrol ediliyor…") }
     var downloadId by remember { mutableLongStateOf(prefs.getLong("download_id", 0L)) }
     var downloadState by remember { mutableStateOf("") }
+    var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
+    var lastCheck by remember { mutableLongStateOf(prefs.getLong("last_check_time", 0L)) }
 
     LaunchedEffect(refresh) {
         loading = true
         release = withContext(Dispatchers.IO) { fetchLatestHayalRelease() }
-        message = if (release == null) "Uygun imzalı APK içeren bir GitHub sürümü bulunamadı. İnternet bağlantını ve yayınları kontrol et." else "GitHub sürümü başarıyla alındı."
-        release?.let { prefs.edit().putString("last_checked_tag", it.tag).putLong("last_check_time", System.currentTimeMillis()).apply() }
+        message = if (release == null) "Uyumlu imzalı APK içeren yayın bulunamadı. Debug APK'lar güvenli güncelleme olarak sunulmaz." else "GitHub sürümü başarıyla alındı."
+        val checkedAt = System.currentTimeMillis()
+        prefs.edit().putLong("last_check_time", checkedAt).apply()
+        lastCheck = checkedAt
+        release?.let { prefs.edit().putString("last_checked_tag", it.tag).apply() }
         loading = false
     }
 
@@ -186,6 +194,15 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         Panel(Modifier.fillMaxWidth(), "Yüklü sürüm") {
             Text("HayalOS $current", color = LocalTheme.current.hues.a, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Cihazdaki sürüm", color = Ink.muted, fontSize = 10.sp)
+        }
+        Panel(Modifier.fillMaxWidth(), "Otomatik güncelleme kontrolü") {
+            Text(if (autoCheck) "Açık • İnternet bağlantısı varken yaklaşık 6 saatte bir kontrol edilir." else "Kapalı • Otomatik sürüm kontrolü yapılmaz.", color = Ink.text, fontSize = 11.sp)
+            Text(if (lastCheck > 0L) "Son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck)) else "Henüz kontrol zamanı kaydedilmedi.", color = Ink.muted, fontSize = 9.sp)
+            GlassButton(if (autoCheck) "Otomatik kontrolü kapat" else "Otomatik kontrolü aç", Icons.Rounded.Refresh) {
+                autoCheck = !autoCheck
+                HayalUpdateNotifier.setAutomaticCheck(ctx, autoCheck)
+                Toast.makeText(ctx, if (autoCheck) "Otomatik kontrol açıldı" else "Otomatik kontrol kapatıldı", Toast.LENGTH_SHORT).show()
+            }
         }
         Panel(Modifier.fillMaxWidth(), "GitHub sürüm kontrolü") {
             Text(if (loading) "Kontrol ediliyor…" else message, color = Ink.muted, fontSize = 11.sp)
