@@ -393,8 +393,8 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             }, if (advanced.profile == mode) "Aktif" else "Geç") {
                 when {
                     mode == advanced.profile -> Unit
-                    mode == HayalProfile.CHILD && !advanced.hasPin -> { pendingProfile = mode; pinDialog = true }
-                    advanced.profile != HayalProfile.MAIN && mode != HayalProfile.CHILD -> profileDialog = mode
+                    !advanced.hasPin && mode != HayalProfile.MAIN -> { pendingProfile = mode; pinDialog = true }
+                    advanced.hasPin -> profileDialog = mode
                     else -> advanced.changeProfile(mode)
                 }
             })
