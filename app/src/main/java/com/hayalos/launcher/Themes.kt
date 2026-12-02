@@ -152,7 +152,10 @@ val Themes = listOf(
         Color(0xAA0B1C35), Color(0x8878CFFF), Color(0x44FFFFFF), 26.dp, false, FontWeight.SemiBold, true, false, 0, 2),
     AppTheme("noirluxe", "NOIR LUXE", "OLED siyahı • şampanya altını ve sinematik zarafet",
         Hues("Noir Luxe", Color(0xFFE8C47D), Color(0xFFF4E8CD), Color(0xFF9C7945)),
-        Color(0xEE090909), Color(0x88E8C47D), Color(0x33F4E8CD), 18.dp, false, FontWeight.Light, false, false, 3, 1)
+        Color(0xEE090909), Color(0x88E8C47D), Color(0x33F4E8CD), 18.dp, false, FontWeight.Light, false, false, 3, 1),
+    AppTheme("tvos26", "tvOS 26 LIQUID GLASS", "Apple TV esintili cam dock • sinematik üst raf ve derinlik sahneleri",
+        Hues("tvOS 26", Color(0xFFEAF5FF), Color(0xFF8CCBFF), Color(0xFFB9A8FF)),
+        Color(0x55202B3D), Color(0x77FFFFFF), Color(0x448CCBFF), 28.dp, false, FontWeight.SemiBold, true, false, 0, 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -304,6 +307,17 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean) {
                 blob(Color(0xFF287BDA), w * (0.72f + 0.025f * sin(t)), hh * 0.28f, w * 0.42f, 0.26f)
                 blob(Color(0xFF65CFFF), w * 0.20f, hh * 0.78f, w * 0.48f, 0.14f)
                 drawLine(Color(0x5578CFFF), Offset(0f, hh * 0.74f), Offset(w, hh * 0.74f), 1.2f)
+            }
+            "tvos26" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF07101F), Color(0xFF142B49), Color(0xFF050A14))))
+                blob(Color(0xFF4D8FD8), w * (0.78f + 0.018f * sin(t)), hh * 0.22f, w * 0.50f, 0.20f)
+                blob(Color(0xFF8A75C8), w * 0.12f, hh * 0.82f, w * 0.46f, 0.13f)
+                blob(Color(0xFF69C8D8), w * 0.52f, hh * 1.08f, w * 0.58f, 0.10f)
+                for (i in 0..18) {
+                    val x = w * i / 18f
+                    drawLine(Color(0x0FFFFFFF), Offset(x, hh * 0.12f), Offset(x, hh * 0.88f), 0.7f)
+                }
+                drawLine(Color(0x44FFFFFF), Offset(w * 0.06f, hh * 0.18f), Offset(w * 0.94f, hh * 0.18f), 1f)
             }
             "noirluxe" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF050505), Color(0xFF11100E), Color(0xFF050505))))
