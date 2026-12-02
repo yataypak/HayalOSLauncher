@@ -45,18 +45,7 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
     LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id, defaultWidgetsForTheme(theme.id)) }
     var editingWidget by remember { mutableStateOf<String?>(null) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
-    if (visible.isEmpty()) {
-        FocusBox(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).height(52.dp),
-            onLongClick = { ui.go("widgets") },
-            onClick = { ui.go("widgets") }
-        ) { focused ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("＋  Widget eklemek için seç veya kumandada basılı tut", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
-            }
-        }
-        return
-    }
+    if (visible.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
         LazyRow(
             Modifier.focusRestorer().focusGroup(),
@@ -67,7 +56,7 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                 val customHeight = WidgetLayoutState.height(key)
                 val visibleWidgetKeys = visible.toSet()
                 FocusBox(
-                    Modifier.width(customWidth.dp).height(customHeight.dp)
+                    Modifier.width(customWidth.coerceIn(380, 520).dp).height(customHeight.coerceIn(210, 280).dp)
                         .pointerInput(key, theme.id) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -95,17 +84,6 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                     onClick = {}
                 ) {
                     StudioWidget(key, ui, Modifier.fillMaxSize())
-                }
-            }
-            item {
-                FocusBox(
-                    Modifier.width(160.dp).height(82.dp),
-                    onLongClick = { ui.go("widgets") },
-                    onClick = { ui.go("widgets") }
-                ) { focused ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("＋  Widget ekle", color = if (focused) LocalTheme.current.hues.a else Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
                 }
             }
         }
