@@ -347,13 +347,18 @@ fun WidgetLongPressHost(
     var editing by remember(key, themeId) { mutableStateOf(false) }
     val baseTheme = LocalTheme.current
     val accentIndex = WidgetLayoutState.accent(key)
-    val widgetTheme = if (accentIndex >= 0) baseTheme.copy(hues = Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)]) else baseTheme
-    val shape = when (WidgetLayoutState.shapes[key] ?: 0) {
-        1 -> CutCornerShape(16.dp)
-        2 -> RoundedCornerShape(30.dp)
-        3 -> RoundedCornerShape(6.dp)
-        else -> RoundedCornerShape(18.dp)
-    }
+    val shapeIndex = WidgetLayoutState.shapes[key] ?: 0
+    val shapeCorner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
+    val shape = if (shapeIndex == 1) CutCornerShape(shapeCorner) else RoundedCornerShape(shapeCorner)
+    val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val widgetTheme = if (palette != null) baseTheme.copy(
+        hues = palette,
+        panelFill = palette.a.copy(alpha = 0.18f),
+        border1 = palette.a.copy(alpha = 0.72f),
+        border2 = palette.b.copy(alpha = 0.48f),
+        corner = shapeCorner,
+        cut = shapeIndex == 1
+    ) else baseTheme.copy(corner = shapeCorner, cut = shapeIndex == 1)
     val baseHeight = if (themeId == "studio") 145f else 86f
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
         FocusBox(modifier, shape, onLongClick = { editing = true }, onClick = {}) {
@@ -367,13 +372,18 @@ fun WidgetLongPressHost(
 fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     val baseTheme = LocalTheme.current
     val accentIndex = WidgetLayoutState.accent(key)
-    val widgetTheme = if (accentIndex >= 0) baseTheme.copy(hues = Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)]) else baseTheme
-    val cardShape = when (WidgetLayoutState.shapes[key] ?: 0) {
-        1 -> CutCornerShape(16.dp)
-        2 -> RoundedCornerShape(30.dp)
-        3 -> RoundedCornerShape(6.dp)
-        else -> RoundedCornerShape(18.dp)
-    }
+    val shapeIndex = WidgetLayoutState.shapes[key] ?: 0
+    val shapeCorner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
+    val cardShape = if (shapeIndex == 1) CutCornerShape(shapeCorner) else RoundedCornerShape(shapeCorner)
+    val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val widgetTheme = if (palette != null) baseTheme.copy(
+        hues = palette,
+        panelFill = palette.a.copy(alpha = 0.18f),
+        border1 = palette.a.copy(alpha = 0.72f),
+        border2 = palette.b.copy(alpha = 0.48f),
+        corner = shapeCorner,
+        cut = shapeIndex == 1
+    ) else baseTheme.copy(corner = shapeCorner, cut = shapeIndex == 1)
     val widgetModifier = modifier.clip(cardShape)
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
         ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat()) {
