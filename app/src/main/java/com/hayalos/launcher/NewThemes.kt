@@ -481,7 +481,10 @@ fun AetherGlassHome(ui: UiCtx) {
                             Text(greeting() + ",", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
                             Text("Yeni dünyaları keşfet.\nEğlencenin merkezine geç.", color = Color(0xFFD7E8FA), fontSize = 15.sp, lineHeight = 21.sp)
                         }
-                        Text("✦   Kişisel eğlence alanın", color = Color(0xFFB8DFFF), fontSize = 11.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassButton("Keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
+                            Text("✦   Kişisel eğlence alanın", color = Color(0xFFB8DFFF), fontSize = 11.sp)
+                        }
                     }
                 }
                 Panel(Modifier.fillMaxWidth().height(112.dp), "Uygulamalar", "Tümünü gör", { ui.goApps("Tümü") }, pad = 10.dp) {
@@ -529,7 +532,7 @@ fun NoirLuxeHome(ui: UiCtx) {
                             Text("Zarafetin\nyeni ekranı.", color = Color(0xFFF5F0E7), fontSize = 30.sp, fontWeight = FontWeight.Light, lineHeight = 34.sp)
                             Text("Seçkin içerikler, tek bir kusursuz deneyimde.", color = Color(0xFFC9C0B2), fontSize = 12.sp)
                         }
-                        Text("KEŞFET   ━━━━━━━━━   →", color = h.a, fontSize = 10.sp, letterSpacing = 1.8.sp)
+                        GlassButton("Keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
                     }
                 }
                 Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
