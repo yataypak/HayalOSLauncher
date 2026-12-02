@@ -74,6 +74,23 @@ class HayalSettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun restoreConfigValues(values: Map<String, Any>) {
+        context.hayalDataStore.edit { prefs ->
+            val existing = prefs.asMap().keys.filter { key ->
+                key.name in setOf(
+                    "palette", "bg", "orbitCount", "curve", "iconSize", "sort", "sceneColors",
+                    "anim", "boot", "clock24", "showDate", "showStats", "favFirst", "theme",
+                    "city", "glass", "focusGrow", "bigText", "note", "brand_name", "brand_mark",
+                    "brand_tagline", "lite", "feedRefreshMinutes", "profile", "boot_sound",
+                    "sound_profile", "dock_rows", "remote_profile", "child_allowed"
+                ) || key.name.startsWith("w") || key.name.startsWith("theme.") ||
+                    key.name.startsWith("remote_") || key.name.startsWith("dock_rows.")
+            }
+            existing.forEach { prefs.remove(it) }
+            values.forEach { (key, value) -> putConfigValue(prefs, key, value) }
+        }
+    }
+
     suspend fun resetConfig() {
         context.hayalDataStore.edit { prefs ->
             val remove = prefs.asMap().keys.filter { key ->
