@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="firetv_home_redirect_description">Fire TV ana ekranı açıldığında HayalOS uygulamasını öne getirir. Yalnızca kullanıcı bu erişilebilirlik hizmetini etkinleştirirse çalışır.</string>
-    <string name="remote_accessibility_description">HayalOS, kullanıcı kumanda tuşuna bastığında Android TV'nin kendi açık uygulamalar penceresini açar. Uygulamaları kapatma işlemini kullanıcı sistem ekranında yapar.</string>
+    <string name="firetv_home_redirect_description">Fire TV ana ekrani acildiginda HayalOS uygulamasini one getirir. Yalnizca kullanici bu erisilebilirlik hizmetini etkinlestirirse calisir.</string>
+    <string name="remote_accessibility_description">HayalOS, kullanici kumanda tusuna bastiginda Android TV acik uygulamalar ekranini acar. Uygulamalari kapatma islemi sistem ekraninda kullanici tarafindan yapilir.</string>
 </resources>
