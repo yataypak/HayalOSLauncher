@@ -624,16 +624,22 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                 GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
             }
         } else {
-            val split = (ui.dock.size + 1) / 2
+            val rows = dockRows.coerceIn(2, 3)
+            val perRow = (ui.dock.size + rows - 1) / rows
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                LazyRow(Modifier.weight(1f).fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
-                    items(ui.dock.take(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f * iconScale).coerceIn(20.dp, 54.dp), label = showLabels) }
-                }
-                Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
-                        items(ui.dock.drop(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f * iconScale).coerceIn(20.dp, 54.dp), label = showLabels) }
+                repeat(rows) { rowIndex ->
+                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        LazyRow(
+                            Modifier.weight(1f).fillMaxWidth().focusGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(itemGap),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items(ui.dock.drop(rowIndex * perRow).take(perRow), key = { it.pkg }) {
+                                AppTile(it, ui, (size * (if (rows == 3) 0.48f else 0.62f) * iconScale).coerceIn(18.dp, 54.dp), label = showLabels)
+                            }
+                        }
+                        if (rowIndex == rows - 1) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                     }
-                    GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
             }
         }
