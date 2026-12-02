@@ -51,6 +51,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -71,6 +72,40 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+object ClockAppearancePrefs {
+    val style = mutableIntStateOf(0) // 0 klasik, 1 aralıklı, 2 minimal
+    val color = mutableIntStateOf(-1) // -1 tema rengi
+    val size = mutableIntStateOf(1) // 0 küçük, 1 normal, 2 büyük, 3 çok büyük
+    val position = mutableIntStateOf(1) // 0 sola, 1 orta, 2 sağa
+    private var loaded = false
+
+    fun load(context: Context) {
+        if (loaded) return
+        val p = context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE)
+        style.intValue = p.getInt("style", 0).coerceIn(0, 2)
+        color.intValue = p.getInt("color", -1).coerceIn(-1, 5)
+        size.intValue = p.getInt("size", 1).coerceIn(0, 3)
+        position.intValue = p.getInt("position", 1).coerceIn(0, 2)
+        loaded = true
+    }
+    fun sizeScale(): Float = when (size.intValue) { 0 -> 0.78f; 2 -> 1.18f; 3 -> 1.38f; else -> 1f }
+    fun set(context: Context, key: String, value: Int) {
+        val v = when (key) {
+            "style" -> value.coerceIn(0, 2)
+            "color" -> value.coerceIn(-1, 5)
+            "size" -> value.coerceIn(0, 3)
+            else -> value.coerceIn(0, 2)
+        }
+        when (key) {
+            "style" -> style.intValue = v
+            "color" -> color.intValue = v
+            "size" -> size.intValue = v
+            "position" -> position.intValue = v
+        }
+        context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE).edit().putInt(key, v).apply()
+    }
+}
 
 fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran", "continue")
@@ -313,6 +348,26 @@ fun WidgetEditDialog(
                 GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
                 GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
             }
+            if (key == "clock") {
+                ClockAppearancePrefs.load(context)
+                val styles = listOf("Klasik dijital", "Aralıklı dijital", "Minimal")
+                val colors = listOf("Tema rengi", "Beyaz", "Altın", "Buz mavisi", "Zümrüt", "Mor", "Mercan")
+                val sizes = listOf("Küçük", "Normal", "Büyük", "Çok büyük")
+                val positions = listOf("Sola yakın", "Orta", "Sağa yakın")
+                GlassButton("Saat görünümü: ${styles[ClockAppearancePrefs.style.intValue]}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                    ClockAppearancePrefs.set(context, "style", (ClockAppearancePrefs.style.intValue + 1) % styles.size)
+                }
+                GlassButton("Saat rengi: ${colors[ClockAppearancePrefs.color.intValue + 1]}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                    ClockAppearancePrefs.set(context, "color", if (ClockAppearancePrefs.color.intValue >= 5) -1 else ClockAppearancePrefs.color.intValue + 1)
+                }
+                GlassButton("Saat boyutu: ${sizes[ClockAppearancePrefs.size.intValue]}", Icons.Rounded.AspectRatio, Modifier.fillMaxWidth()) {
+                    ClockAppearancePrefs.set(context, "size", (ClockAppearancePrefs.size.intValue + 1) % sizes.size)
+                }
+                GlassButton("Saat konumu: ${positions[ClockAppearancePrefs.position.intValue]}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                    ClockAppearancePrefs.set(context, "position", (ClockAppearancePrefs.position.intValue + 1) % positions.size)
+                }
+                Text("Tarih görünümü Ayarlar > Saat ve Tarih bölümünden açılıp kapatılır.", color = Ink.muted, fontSize = 9.sp)
+            }
             when (key) {
                 "notes" -> GlassButton("Not içeriğini düzenle", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { onDismiss(); ui.editNote() }
                 "appcards" -> GlassButton("Uygulama kartlarını yönet", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { onDismiss(); ui.goApps("Tümü") }
@@ -454,8 +509,9 @@ fun WidgetLongPressHost(
     ) else baseTheme.copy(corner = shapeCorner, cut = shapeIndex == 1)
     val baseHeight = if (themeId == "studio") 145f else 86f
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
-        FocusBox(modifier, shape, onLongClick = { editing = true }, onClick = { editing = true }) {
-            ScaledWidgetContent(218f, baseHeight, content)
+        FocusBox(if (key == "clock") modifier.wrapContentWidth() else modifier, shape, onLongClick = { editing = true }, onClick = { editing = true }) {
+            if (key == "clock") Box(Modifier.wrapContentWidth()) { content() }
+            else ScaledWidgetContent(218f, baseHeight, content)
         }
     }
     if (editing) WidgetEditDialog(key, ui, context, themeId) { editing = false }
