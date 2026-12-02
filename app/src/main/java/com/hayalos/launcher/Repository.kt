@@ -74,7 +74,7 @@ class HayalSettingsRepository(private val context: Context) {
 
     suspend fun removeConfigValues(keys: Set<String>) {
         context.hayalDataStore.edit { prefs ->
-            keys.forEach { prefs.remove(stringPreferencesKey(it)) }
+            prefs.asMap().keys.filter { it.name in keys }.forEach { prefs.remove(it) }
         }
     }
 
