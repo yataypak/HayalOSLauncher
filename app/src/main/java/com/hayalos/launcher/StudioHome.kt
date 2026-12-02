@@ -93,7 +93,7 @@ object ClockAppearancePrefs {
     fun load(context: Context) {
         if (loaded) return
         val p = context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE)
-        style.intValue = p.getInt("style", 0).coerceIn(0, 2)
+        style.intValue = p.getInt("style", 0).coerceIn(0, 19)
         color.intValue = p.getInt("color", -1).coerceIn(-1, 5)
         size.intValue = p.getInt("size", 1).coerceIn(0, 3)
         position.intValue = p.getInt("position", 1).coerceIn(0, 2)
@@ -102,7 +102,7 @@ object ClockAppearancePrefs {
     fun sizeScale(): Float = when (size.intValue) { 0 -> 0.78f; 2 -> 1.18f; 3 -> 1.38f; else -> 1f }
     fun set(context: Context, key: String, value: Int) {
         val v = when (key) {
-            "style" -> value.coerceIn(0, 2)
+            "style" -> value.coerceIn(0, 19)
             "color" -> value.coerceIn(-1, 5)
             "size" -> value.coerceIn(0, 3)
             else -> value.coerceIn(0, 2)
@@ -439,7 +439,7 @@ fun WidgetEditDialog(
             }
             if (key == "clock") {
                 ClockAppearancePrefs.load(context)
-                val styles = listOf("Klasik dijital", "Aralıklı dijital", "Minimal")
+                val styles = listOf("Dijital • Klasik", "Dijital • Aralıklı", "Dijital • Minimal", "Dijital • Neon", "Dijital • Çerçeveli", "Dijital • Bölmeli", "Dijital • Noktalı", "Dijital • Kompakt", "Dijital • Retro", "Dijital • İnce", "Analog • Klasik", "Analog • Roma", "Analog • Minimal", "Analog • Neon", "Analog • Modern", "Analog • Altın", "Analog • Teknik", "Analog • Çift halka", "Analog • Beyaz", "Analog • Renkli")
                 val colors = listOf("Tema rengi", "Beyaz", "Altın", "Buz mavisi", "Zümrüt", "Mor", "Mercan")
                 val sizes = listOf("Küçük", "Normal", "Büyük", "Çok büyük")
                 val positions = listOf("Sola yakın", "Orta", "Sağa yakın")
