@@ -306,6 +306,12 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean) {
                 drawPath(sweep, Brush.horizontalGradient(listOf(Color.Transparent, Color(0x66E8C47D), Color.Transparent)))
                 drawLine(Color(0x55E8C47D), Offset(w * 0.08f, hh * 0.18f), Offset(w * 0.92f, hh * 0.18f), 1f)
             }
+            "prime" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF07111D), Color(0xFF101C2B), Color(0xFF080D16))))
+                blob(Color(0xFFE8C98E), w * (0.82f + 0.018f * sin(t)), hh * 0.18f, w * 0.42f, 0.10f)
+                blob(Color(0xFF8CB9D8), w * 0.18f, hh * 0.72f, w * 0.46f, 0.10f)
+                drawLine(Color(0x448CB9D8), Offset(w * 0.06f, hh * 0.20f), Offset(w * 0.94f, hh * 0.20f), 1f)
+            }
             "obsidian" -> {
                 drawRect(Color(0xFF030304))
                 blob(h.a, w * 0.5f, -hh * 0.1f, w * 0.7f, 0.10f)
