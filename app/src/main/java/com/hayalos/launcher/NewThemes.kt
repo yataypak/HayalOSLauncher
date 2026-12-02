@@ -37,7 +37,7 @@ fun HorizonHome(ui: UiCtx) {
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1.6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wMedia.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
                 if (c.wQuran.value) QuranWidgetPanel(ui, Modifier.weight(1f).fillMaxWidth())
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -110,7 +110,7 @@ fun CinemaHome(ui: UiCtx) {
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1.55f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wMedia.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
                 if (c.wRecent.value) AppRowPanel(ui, "Son açılan uygulamalar", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(.8f).fillMaxWidth(), 38.dp)
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
