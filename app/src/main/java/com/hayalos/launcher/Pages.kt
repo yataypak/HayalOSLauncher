@@ -9,12 +9,14 @@ import android.os.Build
 import android.provider.Settings
 import android.view.KeyEvent as AndroidKeyEvent
 import android.widget.Toast
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,6 +112,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hayalos.launcher.service.HayalNotificationListener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -533,7 +537,104 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
     }
+        MarketPulsePanel()
 }
+
+
+@Composable
+private fun MarketPulsePanel() {
+    var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
+    var groupIndex by remember { mutableIntStateOf(0) }
+    var loadFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
+            if (latest != null) { snapshot = latest; loadFailed = false }
+            else if (snapshot == null) loadFailed = true
+            delay(120_000L)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) { delay(7_200L); groupIndex = (groupIndex + 1) % 4 }
+    }
+    val titles = listOf("ALTIN PİYASASI", "DÖVİZ KURLARI", "KRİPTO PİYASASI", "BORSA İSTANBUL")
+    val subtitles = listOf("Değerli metaller • TL bazında", "Başlıca para birimleri • TL", "Önde gelen coin'ler • TL", "BIST şirketleri • son işlem fiyatı")
+    val accent = when (groupIndex) {
+        0 -> Color(0xFFFFD36A); 1 -> Color(0xFF74D6C5); 2 -> Color(0xFFB99BFF); else -> Color(0xFF79B8FF)
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(Brush.linearGradient(listOf(Color(0xF014202E), Color(0xF00B1522), Color(0xF01A1B2C))))
+            .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("PİYASA RADARI", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Text(titles[groupIndex] + "  •  " + subtitles[groupIndex], color = accent, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(if (snapshot != null) "GÜNCEL VERİ" else if (loadFailed) "BAĞLANTI BEKLENİYOR" else "VERİ ALINIYOR",
+                color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(9.dp))
+        Crossfade(targetState = groupIndex, animationSpec = tween(720), label = "market-group-fade") { active ->
+            val activeEntries = when (active) {
+                0 -> snapshot?.gold.orEmpty(); 1 -> snapshot?.forex.orEmpty()
+                2 -> snapshot?.crypto.orEmpty(); else -> snapshot?.stocks.orEmpty()
+            }
+            if (activeEntries.isEmpty()) {
+                Box(Modifier.fillMaxWidth().height(66.dp), contentAlignment = Alignment.Center) {
+                    Text(if (loadFailed) "Piyasa verisine şu anda ulaşılamıyor. Yeniden denenecek." else "Güncel piyasa verileri yükleniyor…",
+                        color = Color(0xFFB9C5D4), fontSize = 10.sp, textAlign = TextAlign.Center)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    activeEntries.take(4).forEach { quote -> MarketQuoteTile(quote, accent, Modifier.weight(1f)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(4) { index ->
+                    Box(Modifier.width(if (index == groupIndex) 17.dp else 5.dp).height(4.dp).clip(CircleShape)
+                        .background(if (index == groupIndex) accent else Color.White.copy(alpha = 0.24f)))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(snapshot?.let { "Son kontrol: " + SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) } ?: "İnternet bağlantısı gerekir",
+                color = Color(0xFF8998AA), fontSize = 7.sp)
+        }
+    }
+}
+
+@Composable
+private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifier = Modifier) {
+    val changeColor = when {
+        quote.changePct == null -> Color(0xFFB5C0CF)
+        quote.changePct >= 0.0 -> Color(0xFF73D9A5)
+        else -> Color(0xFFFF8585)
+    }
+    Column(modifier.height(72.dp).clip(RoundedCornerShape(13.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF243448), Color(0xFF172334))))
+        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(13.dp))
+        .padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(23.dp).clip(CircleShape).background(accent.copy(alpha = 0.17f)), contentAlignment = Alignment.Center) {
+                Text(quote.icon, color = accent, fontSize = if (quote.icon.length > 2) 7.sp else 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
+                Text(quote.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(quote.symbol, color = Color(0xFF9BAABD), fontSize = 7.sp, maxLines = 1)
+            }
+        }
+        Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(quote.changePct?.let { String.format(Locale("tr", "TR"), "%+.2f%%", it) } ?: "Referans kur",
+            color = changeColor, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
 
 // ───────────────────────── Widget Studio ─────────────────────────
 @Composable
