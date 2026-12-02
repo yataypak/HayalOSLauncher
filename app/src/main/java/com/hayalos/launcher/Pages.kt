@@ -702,6 +702,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
         }
         5 -> listOf(
+            SRow("Dock görünüm stili", "Klasik, cam, neon, minimal veya macOS tarzı", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock")[ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getInt("visualStyle", 0).coerceIn(0, 4)]) {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                p.edit().putInt("visualStyle", (p.getInt("visualStyle", 0) + 1) % 5).apply()
+            },
             SRow("Dock yönü", "Yatay alt dock / dikey sol dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
                 val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
                 scope.launch { settingsRepository.setDockOrientation(activeTheme.id, next); ui.live.dockOrientation = next }
