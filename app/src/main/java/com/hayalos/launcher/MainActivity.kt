@@ -88,6 +88,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     val live = remember { Live() }
     val feedRepository = remember { HayalFeedRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
+    // Keep each destination composition state while navigating between launcher pages.
+    val pageStateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
     // Uygulama listesi
     var tick by remember { mutableIntStateOf(0) }
@@ -353,7 +355,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         ) {
             ThemeBackground(theme, cfg.anim.value)
             WallpaperLayer()
-            if (booting) BootScreen() else when (page) {
+            if (booting) BootScreen() else pageStateHolder.SaveableStateProvider(page) {
+                when (page) {
                 "apps" -> AppsPage(ui, apps, appsTab) { page = "home" }
                 "widgets" -> WidgetStudioPage(ui) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
@@ -375,7 +378,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
                 "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
                 "keytest" -> KeyTestPage { page = "settings" }
-                else -> HomeLayout(ui, theme)
+                    else -> HomeLayout(ui, theme)
+                }
             }
             sheet?.let { app ->
                 AppSheet(
