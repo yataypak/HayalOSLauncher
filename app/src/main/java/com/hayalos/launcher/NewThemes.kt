@@ -1,5 +1,8 @@
 package com.hayalos.launcher
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -198,56 +201,152 @@ fun ContinueWatchingPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 
 
 @Composable
+private fun TvOsGlassSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0xAA34465F), Color(0x66202B3D), Color(0x553D5270))))
+            .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x228CCBFF), Color(0x44FFFFFF))), RoundedCornerShape(24.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun TvOsActionChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(22.dp))
+            .background(Color(0x663B4B62))
+            .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .focusable()
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(15.dp))
+        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun TvOsAppTile(app: TvApp, ui: UiCtx, compact: Boolean = false) {
+    Column(
+        Modifier.width(if (compact) 76.dp else 102.dp)
+            .clip(RoundedCornerShape(if (compact) 19.dp else 25.dp))
+            .background(Brush.linearGradient(listOf(Color(0xAA526783), Color(0x66304058))))
+            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(if (compact) 19.dp else 25.dp))
+            .clickable { ui.open(app) }
+            .focusable()
+            .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 11.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        androidx.compose.foundation.Image(
+            rememberAppIcon(app), app.label,
+            Modifier.size(if (compact) 38.dp else 54.dp).clip(RoundedCornerShape(15.dp))
+        )
+        Text(app.label, color = Color.White, fontSize = if (compact) 8.sp else 9.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
 fun TvOs26Home(ui: UiCtx) {
-    val c = ui.cfg
-    val h = LocalTheme.current.hues
     val context = LocalContext.current
     val advancedPrefs = remember(context) { AdvancedPrefs(context) }
-    val dockRows = advancedPrefs.dockRowsFor("tvos26")
-    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
+    val dockRows = advancedPrefs.dockRowsFor("tvos26").coerceIn(1, 3)
+    val featured = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(18)
+    val media = ui.live.media
+    val lastMedia = ui.live.lastMedia
+
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            HLogo(34.dp)
-            Spacer(Modifier.width(13.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("HAYALOS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                Text("LIQUID GLASS • TVOS 26 EDITION", color = h.a, fontSize = 8.sp, letterSpacing = 1.6.sp)
+                Text("HAYALOS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.5.sp)
+                Text("tvOS 26  •  LIQUID GLASS", color = Color(0xFFB8D9FF), fontSize = 8.sp, letterSpacing = 2.sp)
             }
             Spacer(Modifier.weight(1f))
-            if (c.wClock.value) ClockBlock(ui, 25.sp, dateSize = 9.sp)
-            Spacer(Modifier.width(10.dp))
-            GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
-            GlassButton("Uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") }
-            Spacer(Modifier.width(10.dp))
-            StatusIcons(ui)
+            if (ui.cfg.wClock.value) ClockBlock(ui, 25.sp, dateSize = 9.sp)
+            Spacer(Modifier.width(14.dp))
+            TvOsActionChip("Ara", Icons.Rounded.Search) { ui.go("search") }
+            TvOsActionChip("Tüm Uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+            TvOsActionChip("Kontrol", Icons.Rounded.Tune) { ui.go("control") }
         }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1.15f).fillMaxWidth())
-                Panel(Modifier.weight(.85f).fillMaxWidth(), "UYGULAMALAR • FAVORİLER") {
-                    if (apps.isEmpty()) {
-                        Text("Uygulamalar yüklendikçe burada görünecek.", color = Ink.muted, fontSize = 11.sp)
+
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            TvOsGlassSurface(Modifier.weight(1.72f).fillMaxHeight()) {
+                Text("SİZİN İÇİN", color = Color(0xFFB9D8FA), fontSize = 9.sp, letterSpacing = 2.5.sp, fontWeight = FontWeight.Bold)
+                Text(greeting(), color = Color(0xFFDCEBFA), fontSize = 15.sp)
+                Text("Eğlence dünyana\nhoş geldin.", color = Color.White, fontSize = 31.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
+                Text("Uygulamalarını keşfet, kaldığın yerden devam et.", color = Color(0xFFC3D1E1), fontSize = 10.sp)
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    TvOsActionChip("Uygulamaları keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
+                    TvOsActionChip("Son açılanlar", Icons.Rounded.History) { ui.go("recent") }
+                }
+                Spacer(Modifier.height(3.dp))
+                Text("ÖNE ÇIKAN UYGULAMALAR", color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 2.sp)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    items(featured.take(9), key = { it.pkg }) { app -> TvOsAppTile(app, ui) }
+                }
+            }
+
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvOsGlassSurface(Modifier.weight(1f).fillMaxWidth()) {
+                    Text("ŞİMDİ OYNUYOR", color = Color(0xFFB9D8FA), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    if (media != null || lastMedia != null) {
+                        val title = media?.title ?: lastMedia?.title.orEmpty()
+                        val artist = media?.artist ?: lastMedia?.artist.orEmpty()
+                        val appName = media?.app ?: lastMedia?.app.orEmpty()
+                        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        Text(listOf(artist, appName).filter { it.isNotBlank() }.joinToString("  •  "), color = Color(0xFFC3D1E1), fontSize = 9.sp, maxLines = 1)
+                        Spacer(Modifier.weight(1f))
+                        TvOsActionChip(if (media?.playing == true) "Oynatılıyor" else "Devam et", Icons.Rounded.PlayArrow) {
+                            if (media != null) runCatching { media.controller.transportControls.play() }
+                            else lastMedia?.let { saved -> ui.apps.firstOrNull { it.pkg == saved.packageName }?.let(ui.open) }
+                        }
                     } else {
-                        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(apps, key = { it.pkg }) { app -> AppTile(app, ui, 54.dp) }
+                        Text("İzlemeye hazır mısın?", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Desteklenen medya uygulamalarındaki içeriklerin burada kendi tvOS kartında görünür.", color = Color(0xFFC3D1E1), fontSize = 9.sp)
+                        Spacer(Modifier.weight(1f))
+                        TvOsActionChip("Uygulamaları aç", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
+                    }
+                }
+                TvOsGlassSurface(Modifier.weight(.82f).fillMaxWidth()) {
+                    Text("HIZLI KONTROLLER", color = Color(0xFFB9D8FA), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    TvOsActionChip("Kontrol Merkezi", Icons.Rounded.Tune) { ui.go("control") }
+                    TvOsActionChip("Son Uygulamalar", Icons.Rounded.History) { ui.go("recent") }
+                    TvOsActionChip("Ayarlar", Icons.Rounded.Settings) { ui.go("settings") }
+                }
+            }
+        }
+
+        TvOsGlassSurface(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("TVOS DOCK", color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("$dockRows satır • Kişisel uygulama rafı", color = Color(0xFFCAD8E8), fontSize = 8.sp)
+            }
+            val dockApps = ui.dock.take(15)
+            val perRow = (dockApps.size + dockRows - 1) / dockRows
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0 until dockRows).forEach { row ->
+                    val rowApps = dockApps.drop(row * perRow).take(perRow)
+                    if (rowApps.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            rowApps.forEach { app -> TvOsAppTile(app, ui, compact = true) }
                         }
                     }
                 }
             }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.82f).fillMaxWidth(), forecast = true)
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.12f).fillMaxWidth(), fullDashboard = true)
-                if (c.wMedia.value) MediaPanel(ui, Modifier.weight(.72f).fillMaxWidth())
-            }
         }
-        Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            if (c.wRecent.value) AppRowPanel(ui, "SON AÇILANLAR", ui.recents, "Son açılan uygulamalar burada görünür.", Modifier.weight(1f).fillMaxHeight(), 32.dp)
-            if (c.wFav.value) AppRowPanel(ui, "HIZLI ERİŞİM", ui.favorites, "Favori uygulamalarını buraya ekleyebilirsin.", Modifier.weight(1f).fillMaxHeight(), 32.dp)
-        }
-        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(when (dockRows) { 3 -> 88.dp; 2 -> 72.dp; else -> 58.dp }), 38.dp)
     }
 }
 
