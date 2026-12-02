@@ -7,6 +7,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Apps
@@ -57,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -353,13 +355,9 @@ fun WidgetLongPressHost(
         else -> RoundedCornerShape(18.dp)
     }
     val baseHeight = if (themeId == "studio") 145f else 86f
-    val resizedModifier = modifier.graphicsLayer {
-        scaleX = (WidgetLayoutState.width(key) / 218f).coerceIn(0.35f, 4.5f)
-        scaleY = (WidgetLayoutState.height(key) / baseHeight).coerceIn(0.65f, 2.5f)
-    }
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
-        FocusBox(resizedModifier, shape, onLongClick = { editing = true }, onClick = {}) {
-            Box(Modifier.fillMaxSize()) { content() }
+        FocusBox(modifier, shape, onLongClick = { editing = true }, onClick = {}) {
+            ScaledWidgetContent(218f, baseHeight, content)
         }
     }
     if (editing) WidgetEditDialog(key, ui, context, themeId) { editing = false }
@@ -378,7 +376,8 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     }
     val widgetModifier = modifier.clip(cardShape)
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
-    when (key) {
+        ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat()) {
+            when (key) {
         "clock" -> Panel(widgetModifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }
         "weather" -> WeatherPanel(ui, widgetModifier, editable = false)
         "prayer" -> PrayerPanel(ui, widgetModifier, editable = false, fullDashboard = true)
@@ -398,7 +397,22 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "appcards" -> AppWidgetsPanel(ui, widgetModifier)
         "quran" -> QuranWidgetPanel(ui, widgetModifier)
         "continue" -> ContinueWatchingPanel(ui, widgetModifier)
+            }
+        }
     }
+}
+
+@Composable
+private fun ScaledWidgetContent(baseWidth: Float, baseHeight: Float, content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val scale = minOf(
+            maxWidth.value / baseWidth.coerceAtLeast(1f),
+            maxHeight.value / baseHeight.coerceAtLeast(1f)
+        ).coerceIn(0.58f, 1.45f)
+        CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
+            Box(Modifier.fillMaxSize()) { content() }
+        }
     }
 }
 
