@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,12 +45,16 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
 
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 16.dp).focusGroup(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    // 720p TV panellerinde alt dock ve widget satırı kesilmesin; yüksek çözünürlükte
+    // mevcut ferah yerleşim korunsun.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 760.dp
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = if (compact) 22.dp else 30.dp, vertical = if (compact) 8.dp else 16.dp).focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+        ) {
         Row(
-            Modifier.fillMaxWidth().height(42.dp),
+            Modifier.fillMaxWidth().height(if (compact) 36.dp else 42.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             HLogo(34.dp)
@@ -67,7 +72,7 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
         }
 
         Row(
-            Modifier.fillMaxWidth().height(34.dp).focusGroup(),
+            Modifier.fillMaxWidth().height(if (compact) 30.dp else 34.dp).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -79,7 +84,7 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
         }
 
         FocusBox(
-            Modifier.fillMaxWidth().height(166.dp),
+            Modifier.fillMaxWidth().height(if (compact) 132.dp else 166.dp),
             RoundedCornerShape(24.dp),
             onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }
         ) { focused ->
@@ -130,16 +135,17 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
             "Uygulamalar",
             apps,
             "Yüklü uygulama bulunamadı.",
-            Modifier.fillMaxWidth().height(126.dp),
+            Modifier.fillMaxWidth().height(if (compact) 100.dp else 126.dp),
             size = 58.dp,
             action = "Tümünü gör",
             onAction = { ui.goApps("Tümü") }
         )
 
-        ThemeExtraWidgets(ui, theme)
+        ThemeExtraWidgets(ui, theme, compact)
 
         if (c.wDock.value && !LocalHideDock.current) {
-            DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 40.dp)
+            DockBar(ui, Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp), if (compact) 34.dp else 40.dp)
+        }
         }
     }
 }
