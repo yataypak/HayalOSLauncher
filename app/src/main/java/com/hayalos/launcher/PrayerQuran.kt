@@ -192,6 +192,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 }
 
 class AdhanPlaybackService : Service() {
+    companion object {
+        const val ACTION_PLAY_TEST = "com.hayalos.launcher.action.PLAY_ADHAN_TEST"
+        const val ACTION_STOP = "com.hayalos.launcher.action.STOP_ADHAN"
+    }
     private var player: MediaPlayer? = null
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
@@ -200,6 +204,13 @@ class AdhanPlaybackService : Service() {
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("hayalos_adhan", "Ezan bildirimi", NotificationManager.IMPORTANCE_LOW))
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            player?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() }
+            player = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val notification: Notification = NotificationCompat.Builder(this, "hayalos_adhan")
             .setSmallIcon(R.drawable.ic_hayalos).setContentTitle("HayalOS • Ezan vakti")
             .setContentText("Namaz vakti geldi").setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).build()
@@ -369,9 +380,13 @@ fun PrayerSettingsContent(onClose: () -> Unit = {}) {
         if (Build.VERSION.SDK_INT >= 31 && !alarmManager.canScheduleExactAlarms()) GlassButton("Tam zamanlı alarm iznini ver", Icons.Rounded.VolumeUp, Modifier.fillMaxWidth()) {
             runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
-        GlassButton("Ezan sesini dene", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth()) {
-            val i = Intent(context, AdhanPlaybackService::class.java)
+        var testingAdhan by remember { mutableStateOf(false) }
+        GlassButton(if (testingAdhan) "Ezan denemesini sustur" else "Ezan sesini dene", if (testingAdhan) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, Modifier.fillMaxWidth()) {
+            val i = Intent(context, AdhanPlaybackService::class.java).apply {
+                action = if (testingAdhan) AdhanPlaybackService.ACTION_STOP else AdhanPlaybackService.ACTION_PLAY_TEST
+            }
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+            testingAdhan = !testingAdhan
         }
         Text("Ezan sesi internetten akıtılır. Cihazın tam alarm izni kapalıysa Android daha esnek zamanlama kullanabilir.", color = Ink.muted, fontSize = 8.sp)
     }
