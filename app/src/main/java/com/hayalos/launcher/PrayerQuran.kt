@@ -309,10 +309,23 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
     val cal = Calendar.getInstance().apply { timeInMillis = now }
     val month = cal.get(Calendar.MONTH) + 1
     val year = cal.get(Calendar.YEAR)
-    val remoteMonth by produceState<List<PrayerDay>>(emptyList(), cityIndex, month, year) {
-        value = withContext(Dispatchers.IO) { runCatching { fetchDiyanetPrayerMonth(city, month, year) }.getOrDefault(emptyList()) }
+    val remoteMonth by produceState<List<PrayerDay>>(emptyList(), cityIndex, month, year, mode) {
+        value = withContext(Dispatchers.IO) {
+            val current = runCatching { fetchDiyanetPrayerMonth(city, month, year) }.getOrDefault(emptyList())
+            if (mode == 1) {
+                val nextMonth = (cal.clone() as Calendar).apply { add(Calendar.MONTH, 1); set(Calendar.DAY_OF_MONTH, 1) }
+                val next = runCatching {
+                    fetchDiyanetPrayerMonth(city, nextMonth.get(Calendar.MONTH) + 1, nextMonth.get(Calendar.YEAR))
+                }.getOrDefault(emptyList())
+                current + next
+            } else current
+        }
     }
-    val remoteToday = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == cal.get(Calendar.DAY_OF_MONTH) }
+    val remoteToday = remoteMonth.firstOrNull {
+        it.day.get(Calendar.YEAR) == cal.get(Calendar.YEAR) &&
+            it.day.get(Calendar.MONTH) == cal.get(Calendar.MONTH) &&
+            it.day.get(Calendar.DAY_OF_MONTH) == cal.get(Calendar.DAY_OF_MONTH)
+    }
     val next = remoteToday?.times?.firstOrNull { it.name != "Güneş" && it.millis > now } ?: Prayer.times(city, cal).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run { val tomorrow = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }; Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" } }
     val dates = when (mode) {
         1 -> (0..6).map { offset -> (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) } }
@@ -335,7 +348,11 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f).heightIn(min = if (expanded) 100.dp else 48.dp)) {
             itemsIndexed(dates) { _, date ->
-                val times = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == date.get(Calendar.DAY_OF_MONTH) }?.times ?: Prayer.times(city, date)
+                val times = remoteMonth.firstOrNull {
+                    it.day.get(Calendar.YEAR) == date.get(Calendar.YEAR) &&
+                        it.day.get(Calendar.MONTH) == date.get(Calendar.MONTH) &&
+                        it.day.get(Calendar.DAY_OF_MONTH) == date.get(Calendar.DAY_OF_MONTH)
+                }?.times ?: Prayer.times(city, date)
                 if (mode != 0) Text(java.text.SimpleDateFormat("EEE • d MMM", Locale("tr")).format(date.time), color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     times.filter { it.name != "Güneş" }.forEach { p ->
