@@ -80,6 +80,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
@@ -87,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -295,7 +297,7 @@ val AppTabs = listOf("Tümü", "Kullanıcı", "Sistem", "Oyun", "Medya", "Favori
 @Composable
 fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit) {
     val cfg = ui.cfg; val store = ui.store
-    var tab by remember { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
+    var tab by rememberSaveable { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
     val sortNames = listOf("Alfabetik", "En çok kullanılan", "Son kullanılan")
     val visible = all.filter { it.pkg !in store.hidden }
     val list = when (tab) {
@@ -316,7 +318,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             Spacer(Modifier.width(8.dp))
             GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp).focusRestorer().focusGroup()) {
             items(AppTabs) { t -> GlassButton(t, Icons.Rounded.Apps, selected = tab == t) { tab = t } }
         }
         if (list.isEmpty()) Text(
@@ -345,7 +347,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
 @Composable
 fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
-    var q by remember { mutableStateOf("") }
+    var q by rememberSaveable { mutableStateOf("") }
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); try { fr.requestFocus() } catch (_: Exception) {} }
     val results = if (q.isBlank()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
@@ -643,7 +645,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
     val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Marka kimliği", "Yedekleme", "Sistem")
-    var tab by remember { mutableStateOf(1) }
+    var tab by rememberSaveable { mutableIntStateOf(1) }
     var brandName by remember(c.brandName.value) { mutableStateOf(c.brandName.value) }
     var brandTagline by remember(c.brandTagline.value) { mutableStateOf(c.brandTagline.value) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
@@ -814,7 +816,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
             PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
             if (compact) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().focusGroup()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
                     items(tabs.size) { index ->
                         val targetTab = index + 1
                         GlassButton(tabs[index], Icons.Rounded.Tune, selected = tab == targetTab) { tab = targetTab }
@@ -824,7 +826,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { pageContent() }
             } else {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()).focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         tabs.forEachIndexed { index, title ->
                             val targetTab = index + 1
                             GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == targetTab) { tab = targetTab }
