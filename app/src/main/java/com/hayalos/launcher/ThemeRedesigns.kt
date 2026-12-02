@@ -73,7 +73,7 @@ private fun ScreenFrame(ui: UiCtx, title: String, subtitle: String, content: @Co
             Spacer(Modifier.weight(1f))
             StatusIcons(ui)
         }
-        content()
+        content(this)
     }
 }
 
