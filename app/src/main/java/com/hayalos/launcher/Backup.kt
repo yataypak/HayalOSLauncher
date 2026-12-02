@@ -20,9 +20,15 @@ object HayalBackup {
         val main = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
         val advanced = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
         val widgets = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
+        val prayer = context.getSharedPreferences("hayalos_prayer", Context.MODE_PRIVATE)
+        val feeds = context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
+        val updates = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         root.put("launcher", encode(main.all))
         root.put("advanced", encode(advanced.all.filterKeys { it !in protectedKeys }))
         root.put("widgets", encode(widgets.all))
+        root.put("prayer", encode(prayer.all))
+        root.put("feedSources", encode(feeds.all))
+        root.put("updates", encode(updates.all))
         val dataStoreValues = runBlocking(Dispatchers.IO) {
             HayalSettingsRepository(context).configValues().first()
         }
@@ -38,10 +44,16 @@ object HayalBackup {
             val launcher = decode(root.getJSONObject("launcher"))
             val advanced = decode(root.getJSONObject("advanced"))
             val widgets = root.optJSONObject("widgets")?.let(::decode).orEmpty()
+            val prayer = root.optJSONObject("prayer")?.let(::decode).orEmpty()
+            val feeds = root.optJSONObject("feedSources")?.let(::decode).orEmpty()
+            val updates = root.optJSONObject("updates")?.let(::decode).orEmpty()
             val dataStore = root.optJSONObject("dataStore")?.let(::decode).orEmpty()
             val mainPrefs = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
             val advancedPrefs = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
             val widgetPrefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
+            val prayerPrefs = context.getSharedPreferences("hayalos_prayer", Context.MODE_PRIVATE)
+            val feedPrefs = context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
+            val updatePrefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             val mainEditor = mainPrefs.edit().clear()
             applyValues(mainEditor, launcher)
             val advancedEditor = advancedPrefs.edit()
@@ -49,7 +61,16 @@ object HayalBackup {
             applyValues(advancedEditor, advanced.filterKeys { it !in protectedKeys })
             val widgetEditor = widgetPrefs.edit().clear()
             applyValues(widgetEditor, widgets)
-            require(mainEditor.commit() && advancedEditor.commit() && widgetEditor.commit())
+            val prayerEditor = prayerPrefs.edit().clear()
+            applyValues(prayerEditor, prayer)
+            val feedEditor = feedPrefs.edit().clear()
+            applyValues(feedEditor, feeds)
+            val updateEditor = updatePrefs.edit().clear()
+            applyValues(updateEditor, updates)
+            require(
+                mainEditor.commit() && advancedEditor.commit() && widgetEditor.commit() &&
+                    prayerEditor.commit() && feedEditor.commit() && updateEditor.commit()
+            )
             runBlocking(Dispatchers.IO) {
                 HayalSettingsRepository(context).restoreConfigValues(
                     launcher + advanced.filterKeys { it !in protectedKeys } + dataStore
