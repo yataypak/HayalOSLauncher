@@ -264,7 +264,7 @@ private fun TvOsAppTile(app: TvApp, ui: UiCtx, compact: Boolean = false) {
         Modifier.width(if (compact) 76.dp else 102.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(if (compact) 19.dp else 25.dp))
-            .background(if (focused) Color(0xAA527BA8) else Brush.linearGradient(listOf(Color(0xAA526783), Color(0x66304058))))
+            .background(Brush.linearGradient(if (focused) listOf(Color(0xCC527BA8), Color(0xAA385C82)) else listOf(Color(0xAA526783), Color(0x66304058))))
             .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFE6F3FF) else Color(0x44FFFFFF), RoundedCornerShape(if (compact) 19.dp else 25.dp))
             .clickable { ui.open(app) }
             .focusable()
