@@ -167,6 +167,8 @@ object WidgetLayoutState {
     val shapes = mutableStateMapOf<String, Int>()
     val surfaceAlpha = mutableStateMapOf<String, Float>()
     val surfaceEnabled = mutableStateMapOf<String, Boolean>()
+    val customTitles = mutableStateMapOf<String, String>()
+    val contentScales = mutableStateMapOf<String, Float>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val defaults = listOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
@@ -181,7 +183,7 @@ object WidgetLayoutState {
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
-        defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1); shapes[it] = prefs.getInt("shape.$themeId.$it", 0).coerceIn(0, 3); surfaceAlpha[it] = prefs.getFloat("surfaceAlpha.$themeId.$it", 0.16f).coerceIn(0f, 1f); surfaceEnabled[it] = prefs.getBoolean("surfaceEnabled.$themeId.$it", true) }
+        defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1); shapes[it] = prefs.getInt("shape.$themeId.$it", 0).coerceIn(0, 3); surfaceAlpha[it] = prefs.getFloat("surfaceAlpha.$themeId.$it", 0.16f).coerceIn(0f, 1f); surfaceEnabled[it] = prefs.getBoolean("surfaceEnabled.$themeId.$it", true); customTitles[it] = prefs.getString("title.$themeId.$it", "") ?: ""; contentScales[it] = prefs.getFloat("contentScale.$themeId.$it", 1f).coerceIn(0.7f, 1.5f) }
         loadedTheme = themeId
         io.launch {
             val values = HayalSettingsRepository(context).configValues().first()
@@ -305,6 +307,18 @@ object WidgetLayoutState {
 
     fun width(key: String): Int = widths[key] ?: 218
     fun height(key: String): Int = heights[key] ?: 145
+    fun title(key: String): String = customTitles[key].orEmpty()
+    fun setTitle(context: Context, themeId: String, key: String, value: String) {
+        val clean = value.take(32)
+        customTitles[key] = clean
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putString("title.$themeId.$key", clean).apply()
+    }
+    fun contentScale(key: String): Float = contentScales[key] ?: 1f
+    fun setContentScale(context: Context, themeId: String, key: String, value: Float) {
+        val scale = value.coerceIn(0.7f, 1.5f)
+        contentScales[key] = scale
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putFloat("contentScale.$themeId.$key", scale).apply()
+    }
 
     fun resize(context: Context, themeId: String, key: String, width: Int? = null, height: Int? = null) {
         if (width != null) { widths[key] = width.coerceIn(80, 640); customWidths[key] = true }
@@ -373,7 +387,8 @@ fun WidgetEditDialog(
     themeId: String,
     onDismiss: () -> Unit
 ) {
-    val title = widgetTitle(key)
+    val defaultTitle = widgetTitle(key)
+    var customTitle by remember(key, themeId) { mutableStateOf(WidgetLayoutState.title(key)) }
     var feedSources by remember(key, themeId) {
         mutableStateOf(context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
             .getString(if (key == "sports") "sports" else "news", "") ?: "")
@@ -389,14 +404,17 @@ fun WidgetEditDialog(
                 .background(Color(0xF2101828)).verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text(title, color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text("Basılı tutup sağa/sola sürükle: taşı • Sabit basış: düzenle", color = Ink.muted, fontSize = 9.sp)
+            Text(customTitle.ifBlank { defaultTitle }, color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(value = customTitle, onValueChange = { customTitle = it.take(32); WidgetLayoutState.setTitle(context, themeId, key, customTitle) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Widget başlığı") }, placeholder = { Text(defaultTitle) })
+            Text("Basılı tutup sürükle: taşı • Kumandada OK uzun bas: düzenle", color = Ink.muted, fontSize = 9.sp)
             Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16) }
                 Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 80f..640f, modifier = Modifier.weight(1f))
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16) }
             }
+            Text("İçerik ölçeği: %${(WidgetLayoutState.contentScale(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
+            Slider(value = WidgetLayoutState.contentScale(key), onValueChange = { WidgetLayoutState.setContentScale(context, themeId, key, it) }, valueRange = 0.7f..1.5f)
             Text("Yükseklik: ${WidgetLayoutState.height(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) - 12) }
@@ -588,7 +606,7 @@ fun WidgetLongPressHost(
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
         FocusBox(if (key == "clock") modifier.wrapContentWidth() else modifier, shape, onLongClick = { editing = true }, onClick = { editing = true }) {
             if (key == "clock") Box(Modifier.wrapContentWidth()) { content() }
-            else ScaledWidgetContent(218f, baseHeight, content)
+            else ScaledWidgetContent(218f, baseHeight, key, content)
         }
     }
     if (editing) WidgetEditDialog(key, ui, context, themeId) { editing = false }
@@ -612,9 +630,9 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     ) else baseTheme.copy(corner = shapeCorner, cut = shapeIndex == 1)
     val widgetModifier = modifier.clip(cardShape)
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
-        ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat()) {
+        ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat(), key) {
             when (key) {
-        "clock" -> Panel(widgetModifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }
+        "clock" -> Panel(widgetModifier, WidgetLayoutState.title(key).ifBlank { "Saat ve tarih" }) { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }
         "weather" -> WeatherPanel(ui, widgetModifier, forecast = WidgetLayoutState.height("weather") >= 110, editable = false)
         "prayer" -> PrayerPanel(ui, widgetModifier, editable = false, fullDashboard = true, expanded = WidgetLayoutState.height("prayer") >= 210)
         "media" -> MediaPanel(ui, widgetModifier)
@@ -639,13 +657,13 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
 }
 
 @Composable
-private fun ScaledWidgetContent(baseWidth: Float, baseHeight: Float, content: @Composable () -> Unit) {
+private fun ScaledWidgetContent(baseWidth: Float, baseHeight: Float, key: String? = null, content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val scale = minOf(
             maxWidth.value / baseWidth.coerceAtLeast(1f),
             maxHeight.value / baseHeight.coerceAtLeast(1f)
-        ).coerceIn(0.30f, 1.45f)
+        ).coerceIn(0.30f, 1.45f) * (key?.let { WidgetLayoutState.contentScale(it) } ?: 1f)
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
             Box(Modifier.fillMaxSize()) { content() }
         }
