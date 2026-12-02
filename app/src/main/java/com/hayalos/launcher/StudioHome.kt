@@ -160,12 +160,12 @@ object WidgetLayoutState {
                 val widthKey = "width.$themeId.$key"
                 if (!prefs.contains(widthKey)) (values[widthKey] as? Int)?.let {
                     customWidths[key] = true
-                    widths[key] = it.coerceIn(80, 640)
+                    widths[key] = (if (key in setOf("news", "sports", "exchange") && it == 218) 520 else if (key in setOf("prayer", "quran") && it == 218) 360 else if (key == "continue" && it == 218) 340 else it).coerceIn(80, 640)
                 }
                 val heightKey = "height.$themeId.$key"
                 if (!prefs.contains(heightKey)) (values[heightKey] as? Int)?.let {
                     customHeights[key] = true
-                    heights[key] = it.coerceIn(50, 360)
+                    heights[key] = (if (key in setOf("news", "sports", "exchange") && it == 86) 54 else if (key in setOf("prayer", "quran") && it == 86) 160 else if (key == "continue" && it == 86) 116 else if (key == "appcards" && it == 86) 132 else it).coerceIn(50, 360)
                 }
                 val accentKey = "accent.$themeId.$key"
                 if (!prefs.contains(accentKey)) (values[accentKey] as? Int)?.let { accents[key] = it }
