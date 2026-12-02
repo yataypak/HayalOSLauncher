@@ -132,7 +132,7 @@ class HayalSettingsRepository(private val context: Context) {
                     "favFirst", "theme", "city", "glass", "focusGrow", "bigText", "note",
                     "brand_name", "brand_mark", "brand_tagline", "lite", "feedRefreshMinutes",
                     "dock_orientation", "theme_independent_layouts"
-                ) || key.name.startsWith("w") || key.name.startsWith("theme.") ||
+                ) || key.name.startsWith("module.") || key.name.startsWith("w") || key.name.startsWith("theme.") ||
                     key.name.startsWith("dock_orientation_")
             }
             remove.forEach { prefs.remove(it) }
