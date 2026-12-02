@@ -1,0 +1,447 @@
+package com.hayalos.launcher
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * 22 ayrı Smart TV ana ekranı. Her tasarım farklı gezinme hiyerarşisi,
+ * içerik önceliği ve ekran yerleşimi kullanır. İlk iki ana tema bu yönlendirmenin dışındadır.
+ */
+@Composable
+fun ThemeRedesignHome(ui: UiCtx, theme: AppTheme) {
+    when (theme.id) {
+        "aether" -> StarwayHome(ui)
+        "tvos26" -> GlassGardenHome(ui)
+        "noirluxe" -> NightJewelHome(ui)
+        "studio" -> LightStudioHome(ui)
+        "obsidian" -> ObsidianThroneHome(ui)
+        "cyber" -> NeonHorizonHome(ui)
+        "quantum" -> SunCrownHome(ui)
+        "aurora" -> PolarLightHome(ui)
+        "sunset" -> EmberHome(ui)
+        "ocean" -> BlueDepthHome(ui)
+        "crimson" -> RubyNightHome(ui)
+        "sakura" -> CherryBreezeHome(ui)
+        "horizon" -> CitySilhouetteHome(ui)
+        "atlas" -> TitaniumArmorHome(ui)
+        "zen" -> GreenOasisHome(ui)
+        "cinema" -> PurpleDuskHome(ui)
+        "vatan" -> RedBannerHome(ui)
+        "appletv" -> PearlPalaceHome(ui)
+        "webos" -> ColorPrismHome(ui)
+        "googletv" -> MosaicGardenHome(ui)
+        "firetv" -> SparkHome(ui)
+        "tizen" -> LightBeamHome(ui)
+        else -> StarwayHome(ui)
+    }
+}
+
+@Composable
+private fun ScreenFrame(ui: UiCtx, title: String, subtitle: String, content: @Composable () -> Unit) {
+    val h = LocalTheme.current.hues
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+            BrandMark(30.dp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(title, color = h.a, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(subtitle, color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+            }
+            Spacer(Modifier.weight(1f))
+            StatusIcons(ui)
+        }
+        content()
+    }
+}
+
+@Composable
+private fun HeroSurface(title: String, detail: String, action: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val h = LocalTheme.current.hues
+    FocusBox(modifier, RoundedCornerShape(22.dp), onClick = onClick) { focused ->
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(h.a.copy(alpha = if (focused) .34f else .19f), h.b.copy(alpha = .13f), Color(0xFF0A1020)))).padding(18.dp)) {
+            Column(Modifier.align(Alignment.CenterStart), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("HAYALOS • SMART TV", color = h.a, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(title, color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                Text(detail, color = Ink.muted, fontSize = 10.sp, maxLines = 2)
+                Text("▶  $action", color = h.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppShelf(ui: UiCtx, title: String, apps: List<TvApp>, modifier: Modifier = Modifier, iconSize: androidx.compose.ui.unit.Dp = 46.dp) {
+    AppRowPanel(ui, title, apps, "Uygulamalar burada görünecek.", modifier, iconSize, "Tümünü gör") {
+        ui.goApps(if (title.contains("Favor")) "Favoriler" else "Tümü")
+    }
+}
+
+@Composable
+private fun BottomDock(ui: UiCtx, height: androidx.compose.ui.unit.Dp = 54.dp) {
+    if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(height), 36.dp)
+}
+
+@Composable
+private fun StarwayHome(ui: UiCtx) = ScreenFrame(ui, "YILDIZ YOLU", "Uzayın derinliğinde kişisel eğlence merkezi") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1.7f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HeroSurface("Keşfetmeye hazır mısın?", "Film, dizi ve uygulamalar tek bir yıldız haritasında.", "Keşfet", Modifier.weight(1f).fillMaxWidth()) { ui.goApps("Tümü") }
+            AppShelf(ui, "Yıldızların • Favoriler", ui.favorites, Modifier.fillMaxWidth().height(104.dp))
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wClock.value) ClockBlock(ui, 42.sp, Modifier.fillMaxWidth(), 10.sp)
+            if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth())
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun GlassGardenHome(ui: UiCtx) = ScreenFrame(ui, "CAM BAHÇE", "Şeffaf katmanlar • sade ve akıcı gezinme") {
+    if (ui.cfg.wClock.value) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ClockBlock(ui, 32.sp, Modifier.weight(1f), 9.sp)
+        if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.width(220.dp).height(76.dp))
+    }
+    HeroSurface("Sizin için seçtiklerimiz", "İzlemeye kaldığınız yerden devam edin.", "Devam et", Modifier.fillMaxWidth().weight(1f)) { ui.go("continue") }
+    AppShelf(ui, "Uygulamalar", ui.top + ui.favorites, Modifier.fillMaxWidth().height(108.dp), 50.dp)
+    BottomDock(ui, 50.dp)
+}
+
+@Composable
+private fun NightJewelHome(ui: UiCtx) = ScreenFrame(ui, "GECE MÜCEVHERİ", "OLED siyahı üzerinde seçkin ve sakin TV deneyimi") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(greeting().uppercase(), color = LocalTheme.current.hues.a, fontSize = 10.sp, letterSpacing = 3.sp)
+            if (ui.cfg.wClock.value) ClockBlock(ui, 76.sp, Modifier.fillMaxWidth(), 12.sp, shadow = true)
+            Text("EĞLENCE, ZARİF BİR DOKUNUŞLA", color = Ink.muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            HeroSurface("Öne çıkan içerik", "Bu akşam ne izlemek istersiniz?", "Kütüphaneyi aç", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+            if (ui.cfg.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(84.dp))
+            if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(70.dp))
+        }
+    }
+    AppShelf(ui, "Değerli koleksiyonunuz", ui.favorites, Modifier.fillMaxWidth().height(100.dp))
+    BottomDock(ui)
+}
+
+@Composable
+private fun LightStudioHome(ui: UiCtx) = ScreenFrame(ui, "IŞIK ATÖLYESİ", "Kişisel TV çalışma alanınız • düzenlenebilir kartlar") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("Kendi alanını oluştur", "Favorilerini, araçlarını ve içeriklerini bir arada tut.", "Düzenle", Modifier.fillMaxWidth().weight(1f)) { ui.go("widgets") }
+            if (ui.cfg.wFav.value) AppShelf(ui, "Favoriler", ui.favorites, Modifier.fillMaxWidth().height(105.dp))
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wClock.value) ClockBlock(ui, 36.sp, Modifier.fillMaxWidth().height(80.dp))
+            if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth())
+            if (ui.cfg.wSystem.value) SystemPanel(ui, Modifier.fillMaxWidth().height(90.dp))
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun ObsidianThroneHome(ui: UiCtx) = ScreenFrame(ui, "OBSİDYEN TAHTI", "Güçlü kontrast • geniş odak alanları") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.width(190.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("ANA SAYFA", "Kütüphanenize geçin.", "Aç", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            AppShelf(ui, "Sık kullandıklarınız", ui.favorites, Modifier.fillMaxWidth().height(112.dp), 52.dp)
+            AppShelf(ui, "Son açılanlar", ui.recents, Modifier.fillMaxWidth().height(112.dp), 48.dp)
+            if (ui.cfg.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().weight(1f))
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun NeonHorizonHome(ui: UiCtx) = ScreenFrame(ui, "NEON UFUK", "Hızlı erişim • oyun ve uygulama odaklı arayüz") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1.4f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("OYUN MODU", "Oyunlarınıza ve performans araçlarına anında ulaşın.", "Uygulamaları aç", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+            AppShelf(ui, "Hızlı başlat", ui.top + ui.favorites, Modifier.fillMaxWidth().height(100.dp), 42.dp)
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wSystem.value) SystemPanel(ui, Modifier.fillMaxWidth().height(100.dp))
+            if (ui.cfg.wRecent.value) AppShelf(ui, "Son kullanılanlar", ui.recents, Modifier.fillMaxWidth().weight(1f))
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+        }
+    }
+    BottomDock(ui, 48.dp)
+}
+
+@Composable
+private fun SunCrownHome(ui: UiCtx) = ScreenFrame(ui, "GÜNEŞ TACI", "Öne çıkan içerikler ve kişisel öneriler") {
+    HeroSurface("Bugünün seçkisi", "En sevdiğiniz uygulamalara ve içeriklere tek noktadan ulaşın.", "Keşfet", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+    Row(Modifier.fillMaxWidth().height(116.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (ui.cfg.wClock.value) ClockBlock(ui, 38.sp, Modifier.weight(1f), 9.sp)
+        if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+        if (ui.cfg.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight())
+    }
+    AppShelf(ui, "Kişisel seçkiler", ui.favorites, Modifier.fillMaxWidth().height(100.dp))
+    BottomDock(ui)
+}
+
+@Composable
+private fun PolarLightHome(ui: UiCtx) = ScreenFrame(ui, "KUTUP IŞIĞI", "Yumuşak geçişler • ferah ve dengeli görünüm") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (ui.cfg.wClock.value) ClockBlock(ui, 58.sp, Modifier.fillMaxWidth().height(110.dp), 11.sp)
+            HeroSurface("İyi akşamlar", "Dinlenmek için bir şeyler seçin.", "İzlemeye başla", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+            AppShelf(ui, "Favoriler", ui.favorites, Modifier.fillMaxWidth().height(100.dp))
+        }
+        Column(Modifier.weight(.8f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth(), forecast = true)
+            if (ui.cfg.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun EmberHome(ui: UiCtx) = ScreenFrame(ui, "KOR ATEŞİ", "Canlı içerik akışı • güçlü yatay keşif") {
+    BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        HeroSurface("Şimdi keşfet", "Yeni içerikler, favori uygulamalar ve canlı akışlar.", "Tüm uygulamalar", Modifier.weight(1.5f).fillMaxHeight()) { ui.goApps("Tümü") }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().weight(1f))
+            if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth())
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+        }
+    }
+    AppShelf(ui, "Sıcak favoriler", ui.favorites, Modifier.fillMaxWidth().height(96.dp))
+    BottomDock(ui)
+}
+
+@Composable
+private fun BlueDepthHome(ui: UiCtx) = ScreenFrame(ui, "MAVİ DERİNLİK", "Derin mavi • içerik kütüphanesi merkezli düzen") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("İzlemeye devam et", "Kaldığınız yerden sürdürün.", "Devam et", Modifier.fillMaxWidth().weight(1f)) { ui.go("continue") }
+            if (ui.cfg.wRecent.value) AppShelf(ui, "Son uygulamalar", ui.recents, Modifier.fillMaxWidth().height(96.dp))
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().weight(1f))
+            if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(90.dp))
+        }
+    }
+    AppShelf(ui, "Uygulama iskelesi", ui.favorites + ui.top, Modifier.fillMaxWidth().height(105.dp))
+    BottomDock(ui)
+}
+
+@Composable
+private fun RubyNightHome(ui: UiCtx) = ScreenFrame(ui, "YAKUT GECE", "Kırmızı vurgu • güçlü odak ve net hiyerarşi") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("Favori dünyanız", "En sık kullandığınız uygulamalar bir adım uzakta.", "Favorileri aç", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Favoriler") }
+            AppShelf(ui, "Favoriler", ui.favorites, Modifier.fillMaxWidth().height(106.dp))
+        }
+        Column(Modifier.weight(.85f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wClock.value) ClockBlock(ui, 40.sp, Modifier.fillMaxWidth().height(100.dp))
+            if (ui.cfg.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+            if (ui.cfg.wSystem.value) SystemPanel(ui, Modifier.fillMaxWidth().height(90.dp))
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun CherryBreezeHome(ui: UiCtx) = ScreenFrame(ui, "KİRAZ ESİNTİSİ", "Hafif, sade ve büyük odak kartları") {
+    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HeroSurface("Merhaba", "Bugün ne izlemek istersiniz?", "Keşfet", Modifier.weight(1.2f).fillMaxHeight()) { ui.goApps("Tümü") }
+            Column(Modifier.weight(.8f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ui.cfg.wClock.value) ClockBlock(ui, 44.sp, Modifier.fillMaxWidth().weight(1f))
+                if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().weight(1f))
+            }
+        }
+        AppShelf(ui, "Sizin uygulamalarınız", ui.favorites + ui.top, Modifier.fillMaxWidth().height(108.dp), 50.dp)
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun CitySilhouetteHome(ui: UiCtx) = ScreenFrame(ui, "KENT SİLÜETİ", "Mimari ızgara • bilgi ve uygulamalar dengede") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ui.cfg.wClock.value) ClockBlock(ui, 34.sp, Modifier.weight(1f), 9.sp)
+                if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            }
+            HeroSurface("Şehrin ritmi, evinizin ekranında", "Günün araçlarına ve eğlenceye hızlı geçiş.", "Başla", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+            AppShelf(ui, "Uygulama sırası", ui.favorites, Modifier.fillMaxWidth().height(94.dp))
+        }
+        Column(Modifier.width(220.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+            if (ui.cfg.wSystem.value) SystemPanel(ui, Modifier.fillMaxWidth().height(100.dp))
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun TitaniumArmorHome(ui: UiCtx) = ScreenFrame(ui, "TİTANYUM ZIRH", "Keskin çizgiler • kompakt ve verimli TV paneli") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.width(170.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wClock.value) ClockBlock(ui, 34.sp, Modifier.fillMaxWidth().height(86.dp))
+            if (ui.cfg.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxWidth())
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppShelf(ui, "Hızlı erişim", ui.favorites + ui.top, Modifier.fillMaxWidth().height(110.dp), 48.dp)
+            HeroSurface("Kontrol merkezi", "Sisteminizi ve içeriklerinizi tek ekrandan yönetin.", "Aç", Modifier.fillMaxWidth().weight(1f)) { ui.go("settings") }
+            if (ui.cfg.wRecent.value) AppShelf(ui, "Son açılanlar", ui.recents, Modifier.fillMaxWidth().height(92.dp))
+        }
+    }
+    BottomDock(ui, 48.dp)
+}
+
+@Composable
+private fun GreenOasisHome(ui: UiCtx) = ScreenFrame(ui, "YEŞİL VAHA", "Dingin ana ekran • az öğe, kolay erişim") {
+    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth(.86f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (ui.cfg.wClock.value) ClockBlock(ui, 64.sp, Modifier.fillMaxWidth(), 12.sp)
+            Text(greeting(), color = LocalTheme.current.hues.a, fontSize = 12.sp, letterSpacing = 2.sp)
+            HeroSurface("Sakinliğin keyfini çıkarın", "Favori uygulamanıza geçin veya yeni bir şey keşfedin.", "Keşfet", Modifier.fillMaxWidth().height(116.dp)) { ui.goApps("Tümü") }
+            AppShelf(ui, "Seçtikleriniz", ui.favorites, Modifier.fillMaxWidth().height(100.dp))
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun PurpleDuskHome(ui: UiCtx) = ScreenFrame(ui, "MOR ALACAKARANLIK", "Sinema salonu düzeni • geniş içerik vitrini") {
+    HeroSurface("Bu akşamın filmi", "Büyük ekranda sürükleyici bir deneyime hazır olun.", "Medya merkezini aç", Modifier.fillMaxWidth().weight(1f)) { ui.go("media") }
+    Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ui.cfg.wMedia.value) MediaPanel(ui, Modifier.weight(1.1f).fillMaxHeight())
+        if (ui.cfg.wClock.value) ClockBlock(ui, 38.sp, Modifier.weight(.8f), 9.sp)
+        if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+    }
+    AppShelf(ui, "Eğlence uygulamaları", ui.favorites + ui.top, Modifier.fillMaxWidth().height(100.dp))
+    BottomDock(ui)
+}
+
+@Composable
+private fun RedBannerHome(ui: UiCtx) = ScreenFrame(ui, "KIZIL SANCAK", "Güçlü ve net • uzaktan kumanda için geniş hedefler") {
+    HeroSurface("HAYALOS'A HOŞ GELDİNİZ", "Tüm uygulamalarınız ve günlük araçlarınız burada.", "Uygulamaları aç", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+    Row(Modifier.fillMaxWidth().height(116.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ui.cfg.wFav.value) AppShelf(ui, "Favoriler", ui.favorites, Modifier.weight(1.4f).fillMaxHeight(), 48.dp)
+        if (ui.cfg.wRecent.value) AppShelf(ui, "Son kullanılanlar", ui.recents, Modifier.weight(1f).fillMaxHeight(), 42.dp)
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun PearlPalaceHome(ui: UiCtx) = ScreenFrame(ui, "İNCİ SARAYI", "Premium keşif • temiz tipografi ve ferah alan") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1.3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HeroSurface("Sizin için", "Kaldığınız yerden devam edin ve yeni içerikler keşfedin.", "Devam et", Modifier.fillMaxWidth().weight(1f)) { ui.go("continue") }
+            AppShelf(ui, "Favori uygulamalar", ui.favorites, Modifier.fillMaxWidth().height(104.dp), 50.dp)
+        }
+        Column(Modifier.weight(.7f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            if (ui.cfg.wClock.value) ClockBlock(ui, 42.sp, Modifier.fillMaxWidth().height(94.dp))
+            if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth())
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun ColorPrismHome(ui: UiCtx) = ScreenFrame(ui, "RENK PRİZMASI", "Uygulama odaklı • canlı renk blokları ve hızlı geçiş") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppShelf(ui, "Uygulamalarım", ui.apps.take(12), Modifier.fillMaxWidth().weight(1f), 52.dp)
+            AppShelf(ui, "Favoriler", ui.favorites, Modifier.fillMaxWidth().height(96.dp))
+        }
+        Column(Modifier.weight(.8f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("Keşfet", "Yeni uygulamalar ve eğlence.", "Tümünü aç", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+            if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(88.dp))
+            if (ui.cfg.wClock.value) ClockBlock(ui, 36.sp, Modifier.fillMaxWidth().height(82.dp))
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun MosaicGardenHome(ui: UiCtx) = ScreenFrame(ui, "MOZAİK BAHÇE", "Keşif panosu • farklı boyutlarda bilgi kartları") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("Keşfet", "Sizin için hazırlanan içerikler.", "Aç", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+            if (ui.cfg.wFav.value) AppShelf(ui, "Favoriler", ui.favorites, Modifier.fillMaxWidth().height(94.dp))
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ui.cfg.wClock.value) ClockBlock(ui, 30.sp, Modifier.weight(1f), 8.sp)
+                if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            }
+            if (ui.cfg.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().weight(1f))
+            if (ui.cfg.wSystem.value) SystemPanel(ui, Modifier.fillMaxWidth().height(82.dp))
+        }
+    }
+    BottomDock(ui)
+}
+
+@Composable
+private fun SparkHome(ui: UiCtx) = ScreenFrame(ui, "KIVILCIM", "Hızlı yayın • canlı TV ve uygulama kısayolları") {
+    BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1.4f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("Canlı eğlence", "Yayın, video ve oyun uygulamalarınıza geçin.", "Başlat", Modifier.fillMaxWidth().weight(1f)) { ui.goApps("Tümü") }
+            AppShelf(ui, "Hızlı başlatıcı", ui.favorites + ui.top, Modifier.fillMaxWidth().height(100.dp))
+        }
+        Column(Modifier.weight(.8f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.cfg.wClock.value) ClockBlock(ui, 38.sp, Modifier.fillMaxWidth().height(86.dp))
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+            if (ui.cfg.wSystem.value) SystemPanel(ui, Modifier.weight(1f).fillMaxWidth())
+        }
+    }
+    BottomDock(ui, 48.dp)
+}
+
+@Composable
+private fun LightBeamHome(ui: UiCtx) = ScreenFrame(ui, "IŞIK HÜZMESİ", "Dengeli akıllı TV paneli • kolay erişilebilir bölümler") {
+    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ui.cfg.wClock.value) ClockBlock(ui, 34.sp, Modifier.weight(1f), 8.sp)
+                if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
+            }
+            AppShelf(ui, "Uygulamalar", ui.favorites + ui.top, Modifier.fillMaxWidth().weight(1f), 48.dp)
+        }
+        Column(Modifier.width(220.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroSurface("Kontrol", "TV deneyiminizi yönetin.", "Ayarlar", Modifier.fillMaxWidth().weight(1f)) { ui.go("settings") }
+            if (ui.cfg.wPrayer.value) PrayerPanel(ui, Modifier.fillMaxWidth().weight(1f))
+            if (ui.cfg.wQuick.value) QuickPanel(ui, Modifier.fillMaxWidth())
+        }
+    }
+    BottomDock(ui)
+}
