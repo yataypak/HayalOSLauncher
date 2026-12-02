@@ -179,8 +179,9 @@ fun Panel(
     var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
     // Widget/card surfaces are intentionally clean: no card fill, frame, shadow or glass blur.
     val sizedModifier = if (widgetKey != null) modifier
-        .widthIn(max = WidgetLayoutState.width(widgetKey).dp)
-        .heightIn(max = WidgetLayoutState.height(widgetKey).dp) else modifier
+        .then(if (WidgetLayoutState.customWidths[widgetKey] == true) Modifier.widthIn(max = WidgetLayoutState.width(widgetKey).dp) else Modifier)
+        .then(if (WidgetLayoutState.customHeights[widgetKey] == true) Modifier.heightIn(max = WidgetLayoutState.height(widgetKey).dp) else Modifier)
+        else modifier
     val longPressModifier = if (widgetKey != null) sizedModifier.pointerInput(widgetKey, baseTheme.id) {
         detectTapGestures(onLongPress = { editing = true })
     } else sizedModifier
