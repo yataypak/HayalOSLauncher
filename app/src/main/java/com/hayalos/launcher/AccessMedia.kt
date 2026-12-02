@@ -142,6 +142,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     val postNotif = Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
     val listener = notificationListenerGranted(ctx)
+    val listenerConnected = HayalNotificationListener.connected
     val location = granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
     val media = mediaPermissions().any { granted(ctx, it) }
     val allMedia = mediaPermissions().all { granted(ctx, it) }
@@ -155,18 +156,17 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
         Panel(Modifier.fillMaxWidth(), "Bildirim sistemi") {
             Text("Android bildirim izni: " + if (postNotif) "Verildi" else "Gerekli", color = if (postNotif) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Bildirim dinleme erişimi: " + if (listener) "Açık" else "Kapalı", color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Bildirim merkezi ve medya oturumlarını okumak için ikinci izin Android özel erişim ekranından açılır.", color = Ink.muted, fontSize = 10.sp)
+            Text("Bildirim dinleme izni: " + if (listener) "Açık" else "Kapalı", color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Canlı servis bağlantısı: " + if (listenerConnected) "Bağlı" else if (listener) "Yeniden bağlanması bekleniyor" else "İzin bekleniyor", color = if (listenerConnected) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Bildirim merkezi ve medya oturumları için Android'in özel Bildirim Erişimi izni gerekir. TV üreticisine göre ayar ekranının adı değişebilir.", color = Ink.muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (Build.VERSION.SDK_INT >= 33 && !postNotif) GlassButton("Bildirim izni", Icons.Rounded.Notifications) { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
                 GlassButton(if (listener) "Erişimi yönet" else "Bildirim erişimini aç", Icons.Rounded.Notifications) {
-                    if (!listener && Build.VERSION.SDK_INT >= 33) {
-                        // Android 13+ can block special access for sideloaded/debug APKs.
-                        // Explain the required user-approved unlock before opening the listener screen.
+                    runCatching {
+                        ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }.onFailure {
+                        // Bazı TV üretici yazılımları özel erişim ekranını farklı bir ayar sayfasına taşır.
                         showRestrictedHelp = true
-                    } else {
-                        runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                            .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
                     }
                 }
                 if (Build.VERSION.SDK_INT >= restrictionSdk() && !listener) GlassButton("Kısıtlı ayar adımları", Icons.Rounded.Settings) { showRestrictedHelp = true }
