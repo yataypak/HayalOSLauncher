@@ -188,6 +188,17 @@ class AdvancedPrefs(context: Context) {
         saveValue(key, action)
     }
 
+    fun remoteDoubleAction(keyCode: Int): String {
+        val key = "remote_${keyCode}_double"
+        return dataStoreValues[key] as? String ?: p.getString(key, "none") ?: "none"
+    }
+
+    fun setRemoteDoubleAction(keyCode: Int, action: String) {
+        val key = "remote_${keyCode}_double"
+        dataStoreValues = dataStoreValues + (key to action)
+        saveValue(key, action)
+    }
+
     fun customRemoteKeys(): List<Pair<Int, String>> = p.all.mapNotNull { (key, value) ->
         if (!key.startsWith("remote_label_") || value !is String) null
         else key.removePrefix("remote_label_").toIntOrNull()?.let { it to value }
@@ -299,7 +310,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val scope = rememberCoroutineScope()
     var pinDialog by remember { mutableStateOf(false) }
     var captureRemoteKey by remember { mutableStateOf(false) }
-    var remoteActionTarget by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    var remoteActionTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var remoteProfileDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
@@ -358,14 +369,20 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("Tuş eşleştirme", "Her tuşa uygulama veya işlem; kısa ve uzun basma ayrı atanır", "Aşağıda") {})
         configuredRemoteKeys.forEach { (key, label) ->
-            listOf(false, true).forEach { longPress ->
-                val action = advanced.remoteAction(key, longPress)
-                val index = availableRemoteActions.indexOfFirst { it.first == action }
-                val next = availableRemoteActions[(index + 1).mod(availableRemoteActions.size)]
-                val pressLabel = if (longPress) "Uzun basma" else "Kısa basma"
+            listOf("short", "long", "double").forEach { pressType ->
+                val action = when (pressType) {
+                    "long" -> advanced.remoteAction(key, true)
+                    "double" -> advanced.remoteDoubleAction(key)
+                    else -> advanced.remoteAction(key, false)
+                }
+                val pressLabel = when (pressType) {
+                    "long" -> "Uzun basma"
+                    "double" -> "Çift basma"
+                    else -> "Kısa basma"
+                }
                 val actionLabel = availableRemoteActions.firstOrNull { it.first == action }?.second ?: "Atanmadı"
                 add(SRow("$label • $pressLabel", "Tuş kodu: $key", actionLabel) {
-                    remoteActionTarget = key to longPress
+                    remoteActionTarget = key to pressType
                 })
             }
         }
@@ -392,7 +409,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı")
+    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         when (section) {
@@ -436,8 +453,16 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(availableRemoteActions) { item ->
                         GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
-                            selected = advanced.remoteAction(target.first, target.second) == item.first) {
-                            advanced.setRemoteAction(target.first, item.first, target.second)
+                            selected = when (target.second) {
+                                "long" -> advanced.remoteAction(target.first, true)
+                                "double" -> advanced.remoteDoubleAction(target.first)
+                                else -> advanced.remoteAction(target.first, false)
+                            } == item.first) {
+                            when (target.second) {
+                                "long" -> advanced.setRemoteAction(target.first, item.first, true)
+                                "double" -> advanced.setRemoteDoubleAction(target.first, item.first)
+                                else -> advanced.setRemoteAction(target.first, item.first, false)
+                            }
                             remoteActionTarget = null
                         }
                     }
