@@ -76,15 +76,6 @@ val Palettes = listOf(
     Hues("Mono", Color(0xFFE8ECF4), Color(0xFF8FA0B8), Color(0xFF5B6B84))
 )
 
-enum class Scene(val title: String, val icon: ImageVector, val hues: Hues?) {
-    ALL("Tümü", Icons.Rounded.Apps, null),
-    FAV("Favoriler", Icons.Rounded.Star, Hues("Altın", Color(0xFFFFD166), Color(0xFFFF9F43), Color(0xFFEF476F))),
-    VIDEO("Sinema", Icons.Rounded.Movie, Hues("Sinema", Color(0xFFFF6B6B), Color(0xFFFFA94D), Color(0xFF9B2CFF))),
-    GAME("Oyun", Icons.Rounded.SportsEsports, Hues("Oyun", Color(0xFFB36BFF), Color(0xFF3BC9FF), Color(0xFFFF4FD8))),
-    MUSIC("Müzik", Icons.Rounded.MusicNote, Hues("Müzik", Color(0xFF5BF29A), Color(0xFF2CC7B8), Color(0xFF3B82F6))),
-    TOOLS("Araçlar", Icons.Rounded.Build, Hues("Araç", Color(0xFF8FB4FF), Color(0xFF6C7BFF), Color(0xFF38E8D0)))
-}
-
 object Ink {
     val bg = Color(0xFF060911)
     val text = Color(0xFFF2F6FF)
