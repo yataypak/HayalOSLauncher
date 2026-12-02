@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +83,8 @@ fun rememberAppIcon(app: TvApp): ImageBitmap {
 fun IconStudioPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val context = LocalContext.current
     var pendingPackage by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
+    var customOnly by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val pkg = pendingPackage
         if (uri != null && pkg != null) {
@@ -89,8 +96,23 @@ fun IconStudioPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     LaunchedEffect(Unit) { IconOverrides.load(context) }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Icon Studio", "Uygulama simgelerini kendi görsellerinle değiştir • yalnızca seçilen dosyaya erişilir", onBack)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(all, key = { it.pkg }) { app ->
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(0.65f),
+            placeholder = { Text("Uygulama ara…") },
+            leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) },
+            trailingIcon = { if (query.isNotEmpty()) androidx.compose.material3.IconButton(onClick = { query = "" }) { androidx.compose.material3.Icon(Icons.Rounded.Close, null) } },
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink.text, unfocusedTextColor = Ink.text, focusedBorderColor = LocalTheme.current.hues.a, unfocusedBorderColor = Ink.line, cursorColor = LocalTheme.current.hues.a)
+        )
+        val visibleApps = all.distinctBy { it.pkg }
+            .filter { (!customOnly || IconOverrides.uris.containsKey(it.pkg)) && (query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) || it.pkg.contains(query.trim(), ignoreCase = true)) }
+            .sortedWith(compareBy<TvApp> { if (IconOverrides.uris.containsKey(it.pkg)) 0 else 1 }.thenBy { it.label.lowercase() })
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${visibleApps.size} uygulama", color = Ink.muted, fontSize = 10.sp)
+            GlassButton(if (customOnly) "Tümünü göster" else "Özel simgeler", Icons.Rounded.Image, selected = customOnly) { customOnly = !customOnly }
+        }
+        LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(visibleApps, key = { it.pkg }) { app ->
                 Panel(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(rememberAppIcon(app), app.label, Modifier.size(42.dp))
