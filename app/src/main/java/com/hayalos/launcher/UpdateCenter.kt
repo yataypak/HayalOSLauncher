@@ -48,7 +48,8 @@ private data class HayalRelease(
     val title: String,
     val notes: String,
     val pageUrl: String,
-    val apkUrl: String?
+    val apkUrl: String?,
+    val publishedAt: String
 )
 
 private fun compareVersionLabels(a: String, b: String): Int {
@@ -106,12 +107,30 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
                 title,
                 candidate.optString("body"),
                 candidate.optString("html_url"),
-                apk
+                apk,
+                candidate.optString("published_at")
             )
         }
         null
     } catch (_: Exception) { null } finally { connection?.disconnect() }
 }
+
+private fun formatReleaseDate(raw: String): String {
+    if (raw.isBlank()) return "Yayın tarihi belirtilmemiş"
+    return runCatching {
+        val source = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        source.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        val date = source.parse(raw) ?: return@runCatching "Yayın tarihi belirtilmemiş"
+        SimpleDateFormat("dd MMMM yyyy • HH:mm", Locale("tr", "TR")).format(date)
+    }.getOrDefault("Yayın tarihi belirtilmemiş")
+}
+
+private fun releaseNoteLines(body: String): List<String> = body
+    .lineSequence()
+    .map { it.trim().replace(Regex("^[-*•]+\\s*"), "").replace(Regex("^\\d+[.)]\\s*"), "") }
+    .filter { it.isNotBlank() && it !in setOf("---", "___", "***") }
+    .map { it.replace(Regex("^#{1,6}\\s*"), "").replace("**", "").replace("`", "") }
+    .toList()
 
 private fun enqueueHayalApk(context: Context, release: HayalRelease): Long? {
     val url = release.apkUrl ?: return null
@@ -223,23 +242,40 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Toast.makeText(ctx, if (autoCheck) "Otomatik kontrol açıldı" else "Otomatik kontrol kapatıldı", Toast.LENGTH_SHORT).show()
             }
         }
-        Panel(Modifier.fillMaxWidth(), "GitHub sürüm kontrolü") {
-            Text(if (loading) "Kontrol ediliyor…" else message, color = Ink.muted, fontSize = 11.sp)
-            release?.let { r ->
-                Text(r.title, color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Sürüm etiketi: ${r.tag}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
-                if (r.notes.isNotBlank()) {
-                    Text("Bu güncellemede neler değişti?", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(r.notes, color = Ink.muted, fontSize = 10.sp)
-                } else {
-                    Text("Bu sürüm için henüz değişiklik notu yayımlanmamış.", color = Ink.muted, fontSize = 10.sp)
+        Panel(Modifier.fillMaxWidth(), "Güncelleme özeti") {
+            if (loading) {
+                Text("GitHub'daki son sürüm ve değişiklik notları kontrol ediliyor…", color = Ink.muted, fontSize = 11.sp)
+            } else if (release == null) {
+                Text(message, color = Ink.muted, fontSize = 11.sp)
+                GlassButton("Yeniden kontrol et", Icons.Rounded.Refresh) { refresh++ }
+            } else {
+                val r = release!!
+                val notes = releaseNoteLines(r.notes)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (isNewer) "YENİ SÜRÜM HAZIR" else "SON YAYINLANAN SÜRÜM", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(r.title, color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(r.tag, color = Ink.muted, fontSize = 11.sp)
+                    }
+                    Text(if (isNewer) "●" else "✓", color = LocalTheme.current.hues.a, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Daha yeni sürüm yok. İstersen bu kanaldaki son APK'yı yeniden indirebilirsin. Yüklü sürüm: $current", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+                Text("Yayın tarihi: ${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
+                Text(if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni. İndirmeden önce aşağıdaki yenilikleri inceleyebilirsin." else "Cihazındaki sürüm: $current. Bu kanaldaki son yayın aşağıda listeleniyor.", color = Ink.text, fontSize = 11.sp)
+                androidx.compose.material3.HorizontalDivider(color = Ink.muted.copy(alpha = 0.22f))
+                Text("BU GÜNCELLEMEDE NELER VAR?", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (notes.isEmpty()) {
+                    Text("Bu sürüm için henüz ayrıntılı değişiklik notu eklenmemiş. Yayın sayfasından açıklamayı kontrol edebilirsin.", color = Ink.muted, fontSize = 10.sp)
+                } else {
+                    notes.forEach { line ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("•", color = LocalTheme.current.hues.a, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(line, modifier = Modifier.weight(1f), color = Ink.text, fontSize = 11.sp)
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton("Tekrar kontrol et", Icons.Rounded.Refresh) { refresh++ }
-                    if (r.apkUrl != null) GlassButton(if (isNewer) "APK indir ve güncelle" else "En son APK'yı yeniden indir", Icons.Rounded.Download) {
-                        // A debug channel may publish a rebuild with the same semantic version.
-                        // Offer the APK whenever a compatible channel asset exists, not only when tag numbers differ.
+                    GlassButton("Yenile", Icons.Rounded.Refresh) { refresh++ }
+                    GlassButton(if (isNewer) "Güncellemeyi indir" else "APK'yı tekrar indir", Icons.Rounded.Download) {
                         val id = enqueueHayalApk(ctx, r)
                         if (id != null) {
                             downloadId = id
@@ -248,7 +284,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             downloadState = "İndirme başlatıldı"
                         } else Toast.makeText(ctx, "İndirme başlatılamadı", Toast.LENGTH_LONG).show()
                     }
-                    GlassButton("Release sayfası", Icons.Rounded.SystemUpdate) {
+                    GlassButton("Detaylar", Icons.Rounded.SystemUpdate) {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.pageUrl))) }
                     }
                 }
