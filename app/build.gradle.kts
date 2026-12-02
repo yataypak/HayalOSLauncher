@@ -5,6 +5,7 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")
 val hayalSigningReady = listOf("HAYALOS_KEYSTORE_PATH", "HAYALOS_STORE_PASSWORD", "HAYALOS_KEY_ALIAS", "HAYALOS_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
 
 android {
@@ -31,11 +32,12 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            versionNameSuffix = "-debug.${ciRunNumber ?: "local"}"
             // Keep CI debug updates installable over one another when the persistent signing key is configured.
             if (hayalSigningReady) signingConfig = signingConfigs.getByName("release")
         }
         release {
+            versionNameSuffix = ciRunNumber?.let { "-ci.$it" } ?: ""
             if (hayalSigningReady) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
