@@ -593,6 +593,7 @@ fun importBackup(ctx: Context): Boolean {
             editor.commit() && runCatching {
                 kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                     HayalSettingsRepository(ctx).restoreConfigValues(values)
+                    HayalBackup.syncLibrary(ctx, values)
                 }
             }.isSuccess
         }
