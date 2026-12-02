@@ -75,8 +75,24 @@ private fun rememberWallpaperBitmap(uri: String?): ImageBitmap? {
     val bitmap by produceState<ImageBitmap?>(null, uri) {
         value = if (uri.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             runCatching {
-                ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { input ->
-                    BitmapFactory.decodeStream(input)?.asImageBitmap()
+                val parsed = Uri.parse(uri)
+                when (parsed.scheme?.lowercase()) {
+                    "http", "https" -> {
+                        val connection = URL(uri).openConnection() as HttpURLConnection
+                        connection.connectTimeout = 12000
+                        connection.readTimeout = 15000
+                        connection.instanceFollowRedirects = true
+                        try {
+                            if (connection.responseCode in 200..299) {
+                                connection.inputStream.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                            } else null
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                    "content", "file", "android.resource" ->
+                        ctx.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                    else -> null
                 }
             }.getOrNull()
         }
