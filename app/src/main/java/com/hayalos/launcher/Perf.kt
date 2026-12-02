@@ -1,5 +1,6 @@
 package com.hayalos.launcher
 
+import androidx.compose.ui.graphics.Color
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
