@@ -149,12 +149,27 @@ fun tileShape(kind: Int, r: Dp): androidx.compose.ui.graphics.Shape = when (kind
 
 @Composable
 fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
-    val kind = LocalTheme.current.tile
-    val outer = if (kind == 1) RoundedCornerShape(26.dp) else tileShape(kind, 14.dp)
+    val theme = LocalTheme.current
+    val isTvOs = theme.id == "tvos26"
+    val kind = theme.tile
+    val iconSize = if (isTvOs) size * 1.12f else size
+    val outer = if (isTvOs) RoundedCornerShape(22.dp) else if (kind == 1) RoundedCornerShape(26.dp) else tileShape(kind, 14.dp)
     FocusBox(Modifier, outer, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { f ->
-        Column(Modifier.width(size + 12.dp).padding(horizontal = 4.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(rememberAppIcon(app), app.label, Modifier.size(size).clip(if (kind == 1) CircleShape else tileShape(kind, 10.dp)))
-            if (label) Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Column(
+            Modifier.width(iconSize + if (isTvOs) 24.dp else 12.dp)
+                .padding(horizontal = if (isTvOs) 8.dp else 4.dp, vertical = if (isTvOs) 9.dp else 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                rememberAppIcon(app), app.label,
+                Modifier.size(iconSize).clip(if (isTvOs) RoundedCornerShape(16.dp) else if (kind == 1) CircleShape else tileShape(kind, 10.dp))
+            )
+            if (label) Text(
+                app.label,
+                color = if (f) Color.White else if (isTvOs) Color(0xFFD5E3F2) else Ink.muted,
+                fontSize = if (isTvOs) 10.sp else 9.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
+            )
         }
     }
 }
