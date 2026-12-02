@@ -561,7 +561,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                                 )
                             },
                         onLongClick = { editingWidget = key },
-                        onClick = {}
+                        onClick = { editingWidget = key }
                     ) { _ ->
                         StudioWidget(key, ui, Modifier.fillMaxSize())
                     }
