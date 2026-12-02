@@ -355,7 +355,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     val timeFormat = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama", onBack) {
-            GlassButton("Geçmişi temizle", Icons.Rounded.Delete, enabled = recent.isNotEmpty()) { store.clearUsage() }
+            if (recent.isNotEmpty()) GlassButton("Geçmişi temizle", Icons.Rounded.Delete) { store.clearUsage() }
         }
         if (recent.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
