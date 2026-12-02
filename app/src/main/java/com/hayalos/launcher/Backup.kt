@@ -46,11 +46,15 @@ object HayalBackup {
 
     fun restore(context: Context, source: String): Boolean {
         return runCatching {
+            // Yedek dosyası bozuk veya beklenmedik büyüklükteyse hiçbir ayara dokunma.
+            require(source.isNotBlank() && source.length <= 5 * 1024 * 1024) { "Yedek dosyası boş veya 5 MB sınırını aşıyor." }
             val root = JSONObject(source)
-            require(root.optString("application") == "com.hayalos.launcher")
-            require(root.optInt("format", -1) == FORMAT)
+            require(root.optString("application") == "com.hayalos.launcher") { "Bu dosya HayalOS yedeği değil." }
+            require(root.optInt("format", -1) == FORMAT) { "Yedek biçimi desteklenmiyor." }
+            require(root.has("launcher") && root.has("advanced")) { "Yedek dosyasında zorunlu ayarlar eksik." }
             val launcher = decode(root.getJSONObject("launcher"))
             val advanced = decode(root.getJSONObject("advanced"))
+            require(launcher.isNotEmpty()) { "Yedek dosyasında ana launcher ayarı bulunamadı." }
             val widgets = root.optJSONObject("widgets")?.let(::decode).orEmpty()
             val prayer = root.optJSONObject("prayer")?.let(::decode).orEmpty()
             val feeds = root.optJSONObject("feedSources")?.let(::decode).orEmpty()
