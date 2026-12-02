@@ -82,9 +82,11 @@ class HayalSettingsRepository(private val context: Context) {
                     "anim", "boot", "clock24", "showDate", "showStats", "favFirst", "theme",
                     "city", "glass", "focusGrow", "bigText", "note", "brand_name", "brand_mark",
                     "brand_tagline", "lite", "feedRefreshMinutes", "profile", "boot_sound",
-                    "sound_profile", "dock_rows", "remote_profile", "child_allowed"
+                    "sound_profile", "dock_rows", "remote_profile", "child_allowed",
+                    "dock_orientation", "theme_independent_layouts"
                 ) || key.name.startsWith("w") || key.name.startsWith("theme.") ||
-                    key.name.startsWith("remote_") || key.name.startsWith("dock_rows.")
+                    key.name.startsWith("remote_") || key.name.startsWith("dock_rows.") ||
+                    key.name.startsWith("dock_orientation_")
             }
             existing.forEach { prefs.remove(it) }
             values.forEach { (key, value) -> putConfigValue(prefs, key, value) }
