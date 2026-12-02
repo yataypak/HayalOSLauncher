@@ -47,6 +47,7 @@ data class Stats(
 class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsRepository? = null) {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var persistedValues: Map<String, Any> = emptyMap()
+    init { p.edit().remove("orbitCount").remove("curve").remove("iconSize").remove("sceneColors").remove("scene").apply() }
     private fun persist(key: String, value: Any, scopedKey: String? = null) {
         when (value) {
             is Int -> p.edit().putInt(key, value).apply()
@@ -60,10 +61,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         persistedValues = values
         fun int(key: String, state: MutableIntState) { (values[key] as? Int)?.let { state.intValue = it } }
         fun bool(key: String, state: MutableState<Boolean>) { (values[key] as? Boolean)?.let { state.value = it } }
-        int("palette", palette); int("bg", bg); int("orbitCount", orbitCount); int("curve", curve)
-        int("iconSize", iconSize); int("sort", sort); int("theme", theme); int("city", city)
+        int("palette", palette); int("bg", bg); int("sort", sort); int("theme", theme); int("city", city)
         int("glass", glass); int("focusGrow", focusGrow); int("feedRefreshMinutes", feedRefreshMinutes)
-        bool("sceneColors", sceneColors); bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
+        bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
         bool("showDate", showDate); bool("showStats", showStats); bool("favFirst", favFirst); bool("bigText", bigText)
         bool("wClock", wClock); bool("wWeather", wWeather); bool("wPrayer", wPrayer); bool("wSystem", wSystem)
         bool("wMedia", wMedia); bool("wRecent", wRecent); bool("wFav", wFav); bool("wQuick", wQuick)
@@ -78,11 +78,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     }
     val palette = mutableIntStateOf(p.getInt("palette", 0))
     val bg = mutableIntStateOf(p.getInt("bg", 0))
-    val orbitCount = mutableIntStateOf(p.getInt("orbitCount", 1))
-    val curve = mutableIntStateOf(p.getInt("curve", 1))
-    val iconSize = mutableIntStateOf(p.getInt("iconSize", 1))
     val sort = mutableIntStateOf(p.getInt("sort", 0))
-    val sceneColors = mutableStateOf(p.getBoolean("sceneColors", true))
     val anim = mutableStateOf(p.getBoolean("anim", true))
     val boot = mutableStateOf(p.getBoolean("boot", true))
     val clock24 = mutableStateOf(p.getBoolean("clock24", true))
@@ -194,9 +190,8 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         p.edit().clear().apply()
         settings?.let { repository -> io.launch { repository.resetConfig() } }
         persistedValues = emptyMap()
-        palette.intValue = 0; bg.intValue = 0; orbitCount.intValue = 1; curve.intValue = 1
-        iconSize.intValue = 1; sort.intValue = 0
-        sceneColors.value = true; anim.value = true; boot.value = true; clock24.value = true
+        palette.intValue = 0; bg.intValue = 0; sort.intValue = 0
+        anim.value = true; boot.value = true; clock24.value = true
         showDate.value = true; showStats.value = true; favFirst.value = true
         theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; feedRefreshMinutes.intValue = 5; bigText.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
