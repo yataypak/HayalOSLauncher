@@ -715,50 +715,142 @@ fun NoirLuxeHome(ui: UiCtx) {
 }
 
 
-/** Yüklü uygulamalardan seçilen içeriğe göre otomatik değişen geniş vitrin afişi. */
+/**
+ * Mevcut afiş bölümünün sınırları içinde eşit iki sütunlu medya keşif alanı.
+ * Sol: değişken medya afişi ve yayın uygulamaları. Sağ: üç satır, satır başına üç içerik.
+ */
 @Composable
 private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
-    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }
-    val index = remember { mutableIntStateOf(0) }
-    LaunchedEffect(apps.map { it.pkg }) {
-        while (apps.size > 1) {
-            delay(8500L)
-            index.intValue = (index.intValue + 1) % apps.size
+    val media = ui.live.media
+    val last = ui.live.lastMedia
+    val sourceApps = (ui.favorites + ui.top + ui.recents + ui.apps)
+        .distinctBy { it.pkg }
+        .filter { app ->
+            val key = (app.label + " " + app.pkg).lowercase()
+            listOf("netflix", "disney", "prime", "amazon", "exxen", "stremio", "cloudstream",
+                "nuvi", "inat", "tv mate", "tvmate", "youtube", "tiktok", "facebook",
+                "instagram", "twitter", "x.com").any { key.contains(it) }
+        }
+
+    Row(
+        modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(
+            Modifier.weight(1f).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF263D59), Color(0xFF101923), Color(0xFF172B42))))
+                    .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(20.dp))
+                    .clickable {
+                        val packageName = media?.packageName ?: last?.packageName
+                        packageName?.let { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let(ui.open) }
+                    }
+                    .focusable()
+                    .padding(14.dp)
+            ) {
+                if (media?.art != null) {
+                    androidx.compose.foundation.Image(
+                        media.art, null,
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                    )
+                    Box(Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color(0x11000000), Color(0xDD07111D)))
+                    ))
+                }
+                Column(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("ÖNE ÇIKAN İÇERİK", color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        media?.title ?: last?.title ?: "Medya keşfet",
+                        color = Color.White, fontSize = 20.sp, lineHeight = 23.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 2
+                    )
+                    Text(
+                        media?.app ?: last?.app ?: "Bağlı uygulamalardaki içerikler burada görünecek",
+                        color = Color(0xFFD0DCE9), fontSize = 9.sp, maxLines = 1
+                    )
+                }
+                if (media == null && last == null) {
+                    Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFFB9D8FA),
+                        modifier = Modifier.align(Alignment.Center).size(48.dp))
+                }
+            }
+
+            Column(
+                Modifier.fillMaxWidth().height(88.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xCC142235))
+                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text("İÇERİK UYGULAMALARI", color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                if (sourceApps.isEmpty()) {
+                    Text("Desteklenen yayın veya video uygulaması bulunamadı.", color = Color(0xFFD0DCE9), fontSize = 9.sp, maxLines = 2)
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(sourceApps, key = { it.pkg }) { app -> TvOsAppTile(app, ui, compact = true) }
+                    }
+                }
+            }
+        }
+
+        Column(
+            Modifier.weight(1f).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            MediaDiscoveryRow("SON EKLENEN FİLMLER", emptyHint = "Film kataloğu bağlandığında içerikler burada listelenecek.")
+            MediaDiscoveryRow("SON EKLENEN DİZİLER", emptyHint = "Dizi kataloğu bağlandığında içerikler burada listelenecek.")
+            MediaDiscoveryRow(
+                "SON İZLENEN İÇERİKLER",
+                titles = listOfNotNull(media?.title, last?.title).distinct().take(3),
+                emptyHint = "Desteklenen medya oturumlarından gelen izleme geçmişi burada görünecek."
+            )
         }
     }
-    val selected = apps.getOrNull(if (apps.isEmpty()) 0 else index.intValue % apps.size)
-    Box(
-        modifier.clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF172B42), Color(0xFF263D59), Color(0xFF101923))))
-            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(24.dp))
-            .clickable { selected?.let(ui.open) }
-            .focusable()
-            .padding(horizontal = 26.dp, vertical = 22.dp)
+}
+
+@Composable
+private fun MediaDiscoveryRow(
+    heading: String,
+    titles: List<String> = emptyList(),
+    emptyHint: String
+) {
+    Column(
+        Modifier.weight(1f).fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xCC142235))
+            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
+            .padding(9.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("HAYALOS • UYGULAMA VİTRİNİ", color = Color(0xFFB9D8FA), fontSize = 9.sp, letterSpacing = 2.4.sp, fontWeight = FontWeight.Bold)
-                Text(selected?.label ?: "Uygulamalarını keşfet", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                Text(
-                    if (selected != null) "Yüklü uygulamalarından seçildi • Otomatik yenilenir" else "Uygulamalar yüklendikçe afişin burada görünür",
-                    color = Color(0xFFD0DCE9), fontSize = 10.sp, maxLines = 2
-                )
-                Spacer(Modifier.height(5.dp))
-                Text(if (selected != null) "Açmak için seç  →" else "Kişisel ana ekranın", color = Color(0xFF9DD7D0), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            }
-            if (selected != null) {
-                androidx.compose.foundation.Image(
-                    rememberAppIcon(selected), selected.label,
-                    Modifier.size(116.dp).clip(RoundedCornerShape(25.dp))
-                )
-            } else {
-                Icon(Icons.Rounded.Apps, null, tint = Color(0xFFB9D8FA), modifier = Modifier.size(92.dp))
-            }
-        }
-        Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(apps.size.coerceAtMost(7)) { dot ->
-                Box(Modifier.size(if (dot == index.intValue % apps.size.coerceAtLeast(1)) 7.dp else 5.dp)
-                    .clip(RoundedCornerShape(50)).background(if (dot == index.intValue % apps.size.coerceAtLeast(1)) Color.White else Color(0x66FFFFFF)))
+        Text(heading, color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { index ->
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFF26384D))
+                        .padding(5.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        if (titles.getOrNull(index) != null) Icons.Rounded.PlayArrow else Icons.Rounded.Apps,
+                        null, tint = Color(0xFFB9D8FA), modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        titles.getOrNull(index) ?: if (index == 0) emptyHint else "Kaynak bekleniyor",
+                        color = Color.White, fontSize = 7.sp, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
         }
     }
