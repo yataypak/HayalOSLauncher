@@ -118,7 +118,22 @@ val Themes = listOf(
         Color(0xEE090B12), Color(0x99FFC36A), Color(0x55FF5F67), 12.dp, true, FontWeight.Bold, false, false, 2, 5),
     AppTheme("vatan", "VATAN & MİRAS", "Kırmızı beyaz • kültür, değerler ve birlik",
         Hues("Vatan", Color(0xFFFF465B), Color(0xFFF5F5F5), Color(0xFFD9A441)),
-        Color(0xDD1A0C13), Color(0xAAFF465B), Color(0x55F5F5F5), 18.dp, false, FontWeight.Bold, true, false, 0, 2)
+        Color(0xDD1A0C13), Color(0xAAFF465B), Color(0x55F5F5F5), 18.dp, false, FontWeight.Bold, true, false, 0, 2),
+    AppTheme("appletv", "APPLE TV EXPERIENCE", "Sade sinematik vitrin • üst raf ve devam listesi",
+        Hues("Apple TV", Color(0xFFFFFFFF), Color(0xFF66B8FF), Color(0xFFFFC36B)),
+        Color(0xE60A0D14), Color(0x66FFFFFF), Color(0x5566B8FF), 18.dp, false, FontWeight.SemiBold, true, false, 0, 2),
+    AppTheme("webos", "webOS CINEMA", "LG tarzı renkli uygulama şeridi • kart tabanlı gezinme",
+        Hues("webOS", Color(0xFFFF5B9A), Color(0xFF7A6BFF), Color(0xFF28D8C8)),
+        Color(0xE6101020), Color(0x88FF5B9A), Color(0x557A6BFF), 22.dp, false, FontWeight.Bold, true, false, 1, 2),
+    AppTheme("googletv", "GOOGLE TV STYLE", "Kişisel keşif • izlemeye devam et ve uygulama rafları",
+        Hues("Google TV", Color(0xFF8AB4F8), Color(0xFF81C995), Color(0xFFF28B82)),
+        Color(0xE6101725), Color(0x668AB4F8), Color(0x5581C995), 16.dp, false, FontWeight.SemiBold, true, false, 0, 2),
+    AppTheme("firetv", "FIRE TV STYLE", "Koyu yayın arayüzü • büyük içerik rafları ve turuncu vurgu",
+        Hues("Fire TV", Color(0xFFFF9900), Color(0xFF4FC3F7), Color(0xFFFFFFFF)),
+        Color(0xEE090B0F), Color(0x88FF9900), Color(0x554FC3F7), 12.dp, true, FontWeight.Bold, false, false, 2, 5),
+    AppTheme("tizen", "SAMSUNG TIZEN STYLE", "Minimal üst menü • akıllı merkez ve yatay uygulama şeridi",
+        Hues("Tizen", Color(0xFF6EA8FF), Color(0xFF8DE0D2), Color(0xFFFFD166)),
+        Color(0xE60B1320), Color(0x886EA8FF), Color(0x558DE0D2), 20.dp, false, FontWeight.Medium, true, false, 0, 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -136,22 +151,7 @@ fun Panel(
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
     pad: Dp = 11.dp,
-    content: @Composable ColumnScope.() -> Unit,
-    AppTheme("appletv", "APPLE TV EXPERIENCE", "Sade sinematik vitrin • üst raf ve devam listesi",
-        Hues("Apple TV", Color(0xFFFFFFFF), Color(0xFF66B8FF), Color(0xFFFFC36B)),
-        Color(0xE60A0D14), Color(0x66FFFFFF), Color(0x5566B8FF), 18.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("webos", "webOS CINEMA", "LG tarzı renkli uygulama şeridi • kart tabanlı gezinme",
-        Hues("webOS", Color(0xFFFF5B9A), Color(0xFF7A6BFF), Color(0xFF28D8C8)),
-        Color(0xE6101020), Color(0x88FF5B9A), Color(0x557A6BFF), 22.dp, false, FontWeight.Bold, true, false, 1, 2),
-    AppTheme("googletv", "GOOGLE TV STYLE", "Kişisel keşif • izlemeye devam et ve uygulama rafları",
-        Hues("Google TV", Color(0xFF8AB4F8), Color(0xFF81C995), Color(0xFFF28B82)),
-        Color(0xE6101725), Color(0x668AB4F8), Color(0x5581C995), 16.dp, false, FontWeight.SemiBold, true, false, 0, 2),
-    AppTheme("firetv", "FIRE TV STYLE", "Koyu yayın arayüzü • büyük içerik rafları ve turuncu vurgu",
-        Hues("Fire TV", Color(0xFFFF9900), Color(0xFF4FC3F7), Color(0xFFFFFFFF)),
-        Color(0xEE090B0F), Color(0x88FF9900), Color(0x554FC3F7), 12.dp, true, FontWeight.Bold, false, false, 2, 5),
-    AppTheme("tizen", "SAMSUNG TIZEN STYLE", "Minimal üst menü • akıllı merkez ve yatay uygulama şeridi",
-        Hues("Tizen", Color(0xFF6EA8FF), Color(0xFF8DE0D2), Color(0xFFFFD166)),
-        Color(0xE60B1320), Color(0x886EA8FF), Color(0x558DE0D2), 20.dp, false, FontWeight.Medium, true, false, 0, 2)
+    content: @Composable ColumnScope.() -> Unit
 ) {
     val t = LocalTheme.current
     val g = LocalGlass.current
