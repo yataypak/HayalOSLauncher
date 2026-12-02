@@ -865,7 +865,7 @@ fun HayalAboutPage(onBack: () -> Unit) {
             Text("HayalOS; Android TV ve Google TV cihazlarında uygulamalarını, widget'larını, medya kısayollarını ve sistem araçlarını tek bir kişiselleştirilebilir ana ekranda bir araya getirmek için geliştirilen bir launcher projesidir.", color = Ink.text, fontSize = 12.sp)
         }
         Panel(Modifier.fillMaxWidth(), "Öne çıkan özellikler") {
-            listOf("21 farklı görsel tema ve kişiselleştirilebilir ana ekran", "Widget Studio: saat, hava durumu, namaz, Kur'an, medya ve bilgi kartları", "Kumanda profilleri, kısa/uzun basma eşlemesi ve uygulama kısayolları", "Çocuk / misafir profilleri, PIN ve izin yönetimi", "Duvar kâğıdı merkezi, Icon Studio ve yedekleme", "Haber, spor ve döviz akışları ile güncelleme merkezi").forEach { item ->
+            listOf("22 farklı görsel tema ve kişiselleştirilebilir ana ekran", "Widget Studio: saat, hava durumu, namaz, Kur'an, medya ve bilgi kartları", "Kumanda profilleri, kısa/uzun basma eşlemesi ve uygulama kısayolları", "Çocuk / misafir profilleri, PIN ve izin yönetimi", "Duvar kâğıdı merkezi, Icon Studio ve yedekleme", "Haber, spor ve döviz akışları ile güncelleme merkezi").forEach { item ->
                 Text("✦  $item", color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
             }
         }
