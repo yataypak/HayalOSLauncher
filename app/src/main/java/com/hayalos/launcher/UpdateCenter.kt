@@ -74,55 +74,58 @@ private fun compareVersionLabels(a: String, b: String): Int {
 }
 
 private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
-    var connection: HttpURLConnection? = null
-    return try {
-        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12000
-            readTimeout = 15000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "HayalOS-UpdateCenter/4")
-            setRequestProperty("Cache-Control", "no-cache")
-        }
-        if (connection.responseCode != 200) return null
-        val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        val current = BuildConfig.VERSION_NAME
-        for (releaseIndex in 0 until releases.length()) {
-            val candidate = releases.optJSONObject(releaseIndex) ?: continue
-            if (candidate.optBoolean("draft", false)) continue
-            val assets = candidate.optJSONArray("assets") ?: continue
-            var apk: String? = null
-            for (assetIndex in 0 until assets.length()) {
-                val asset = assets.optJSONObject(assetIndex) ?: continue
-                val name = asset.optString("name")
-                val url = asset.optString("browser_download_url")
-                // Debug and production installations use separate package channels.
-                if (name.endsWith(".apk", true) && name.contains("debug", true) == debugBuild && url.startsWith("https://")) {
-                    apk = url
-                    break
-                }
+    val current = BuildConfig.VERSION_NAME
+    val baseVersion = current.substringBefore("-")
+    val expectedPrefix = "v$baseVersion-" + if (debugBuild) "debug." else "ci."
+    // Debug yayınları çok sık üretildiği için normal imzalı yayınlar ilk 100 kaydın
+    // dışına düşebilir. Uygun kanal bulunana kadar sayfalama yap.
+    for (page in 1..10) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page=$page").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 12000
+                readTimeout = 15000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "HayalOS-UpdateCenter/6")
+                setRequestProperty("Cache-Control", "no-cache")
             }
-            if (apk == null) continue
-            val tag = candidate.optString("tag_name")
-            if (tag.isBlank()) continue
-            // Never offer an older build or a release from another app channel.
-            // The previous implementation accepted any APK with a matching filename;
-            // that could select a stale 4.3 production/debug asset for a 4.4 debug install.
-            val baseVersion = BuildConfig.VERSION_NAME.substringBefore("-")
-            val expectedPrefix = "v$baseVersion-" + if (debugBuild) "debug." else "ci."
-            if (!tag.startsWith(expectedPrefix, ignoreCase = true)) continue
-            val title = candidate.optString("name").ifBlank { tag }
-            return HayalRelease(
-                tag,
-                title,
-                candidate.optString("body"),
-                candidate.optString("html_url"),
-                apk,
-                candidate.optString("published_at")
-            )
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            if (releases.length() == 0) return null
+            for (releaseIndex in 0 until releases.length()) {
+                val candidate = releases.optJSONObject(releaseIndex) ?: continue
+                if (candidate.optBoolean("draft", false)) continue
+                val tag = candidate.optString("tag_name")
+                if (tag.isBlank() || !tag.startsWith(expectedPrefix, ignoreCase = true)) continue
+                val assets = candidate.optJSONArray("assets") ?: continue
+                var apk: String? = null
+                for (assetIndex in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(assetIndex) ?: continue
+                    val name = asset.optString("name")
+                    val url = asset.optString("browser_download_url")
+                    if (name.endsWith(".apk", true) && name.contains("debug", true) == debugBuild && url.startsWith("https://")) {
+                        apk = url
+                        break
+                    }
+                }
+                if (apk == null) continue
+                return HayalRelease(
+                    tag,
+                    candidate.optString("name").ifBlank { tag },
+                    candidate.optString("body"),
+                    candidate.optString("html_url"),
+                    apk,
+                    candidate.optString("published_at")
+                )
+            }
+        } catch (_: Exception) {
+            return null
+        } finally {
+            connection?.disconnect()
         }
-        null
-    } catch (_: Exception) { null } finally { connection?.disconnect() }
+    }
+    return null
 }
 
 private fun formatReleaseDate(raw: String): String {
