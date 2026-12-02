@@ -278,6 +278,25 @@ fun WidgetEditDialog(
 }
 
 @Composable
+fun WidgetAppearanceDialog(key: String, context: Context, themeId: String, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.width(330.dp).background(Color(0xF2101828), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(widgetTitle(key), color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Kartı uzun basarak açtığın bu menüden görünümü ve ölçüyü değiştirebilirsin.", color = Ink.muted, fontSize = 10.sp)
+            Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
+            Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 80f..640f)
+            Text("Yükseklik: ${WidgetLayoutState.height(key)} dp", color = Ink.muted, fontSize = 10.sp)
+            Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 50f..360f)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
+                GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
+            }
+            GlassButton("Kapat", Icons.Rounded.Stop, Modifier.fillMaxWidth(), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
 private fun StudioAction(icon: ImageVector, onClick: () -> Unit) {
     val hues = LocalTheme.current.hues
     FocusBox(Modifier.size(28.dp), CircleShape, onClick = onClick) { focused ->
