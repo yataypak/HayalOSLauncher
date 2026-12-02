@@ -93,12 +93,28 @@ jobs:
             exit 0
           fi
           TAG="v4.4.0-debug.${GITHUB_RUN_NUMBER}"
+          PREVIOUS_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == true and (.tagName | startswith("v4.4.0-debug.")))][0].tagName // ""')
+          NOTES_FILE="$RUNNER_TEMP/hayalos-debug-release-notes.md"
+          {
+            echo "## Bu sürümde neler değişti?"
+            echo
+            if [ -n "$PREVIOUS_TAG" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/compare/${PREVIOUS_TAG}...${GITHUB_SHA}" --jq '.commits[] | "- " + (.commit.message | split("\\n")[0])' | head -30
+            else
+              git log -20 --pretty=format:'- %s'
+              echo
+            fi
+            echo
+            echo "---"
+            echo "Sürüm: $TAG"
+            echo "Kaynak commit: $GITHUB_SHA"
+          } > "$NOTES_FILE"
           if gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "HayalOS 4.4.0 debug build ${GITHUB_RUN_NUMBER}" \
-            --generate-notes; then
+            --notes-file "$NOTES_FILE"; then
             echo "Debug Release yayımlandı: $TAG"
           else
             echo "::warning::Debug Release yayımlanamadı. İmzalı Release APK derlemesine devam ediliyor."
@@ -130,12 +146,28 @@ jobs:
             exit 0
           fi
           TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
+          PREVIOUS_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == true and (.tagName | startswith("v4.4.0-ci.")))][0].tagName // ""')
+          NOTES_FILE="$RUNNER_TEMP/hayalos-release-notes.md"
+          {
+            echo "## Bu sürümde neler değişti?"
+            echo
+            if [ -n "$PREVIOUS_TAG" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/compare/${PREVIOUS_TAG}...${GITHUB_SHA}" --jq '.commits[] | "- " + (.commit.message | split("\\n")[0])' | head -30
+            else
+              git log -20 --pretty=format:'- %s'
+              echo
+            fi
+            echo
+            echo "---"
+            echo "Sürüm: $TAG"
+            echo "Kaynak commit: $GITHUB_SHA"
+          } > "$NOTES_FILE"
           if gh release create "$TAG" app/build/outputs/apk/release/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "HayalOS 4.4.0 CI build ${GITHUB_RUN_NUMBER}" \
-            --generate-notes; then
+            --notes-file "$NOTES_FILE"; then
             echo "İmzalı Release yayımlandı: $TAG"
           else
             echo "::warning::İmzalı Release yayımlanamadı. İmzalı APK Actions artifact olarak korundu."
