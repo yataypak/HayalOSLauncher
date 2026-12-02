@@ -841,7 +841,7 @@ fun ControlRoomHome(ui: UiCtx) {
                 Column(Modifier.weight(.82f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.9f).fillMaxWidth(), forecast = true)
                     if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.25f).fillMaxWidth(), fullDashboard = true, expanded = true)
-                    if (c.wSystem.value) QuranWidgetPanel(ui, Modifier.weight(1.1f).fillMaxWidth())
+                    if (c.wQuran.value) QuranWidgetPanel(ui, Modifier.weight(1.1f).fillMaxWidth())
                 }
             }
             Row(Modifier.fillMaxWidth().height(58.dp)) {
