@@ -62,7 +62,7 @@ private fun compareVersionLabels(a: String, b: String): Int {
     return 0
 }
 
-private fun fetchLatestHayalRelease(): HayalRelease? {
+private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
     var connection: HttpURLConnection? = null
     return try {
         connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=30").openConnection() as HttpURLConnection).apply {
@@ -84,8 +84,8 @@ private fun fetchLatestHayalRelease(): HayalRelease? {
                 val asset = assets.optJSONObject(assetIndex) ?: continue
                 val name = asset.optString("name")
                 val url = asset.optString("browser_download_url")
-                // Debug APKs use a different package/signature and cannot update an installed launcher.
-                if (name.endsWith(".apk", true) && !name.contains("debug", true) && url.startsWith("https://")) {
+                // Debug and production installations use separate package channels.
+                if (name.endsWith(".apk", true) && name.contains("debug", true) == debugBuild && url.startsWith("https://")) {
                     apk = url
                     break
                 }
@@ -157,15 +157,18 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var downloadId by remember { mutableLongStateOf(prefs.getLong("download_id", 0L)) }
     var downloadState by remember { mutableStateOf("") }
     var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
-    var lastCheck by remember { mutableLongStateOf(prefs.getLong("last_check_time", 0L)) }
+    var lastCheck by remember { mutableLongStateOf(maxOf(prefs.getLong("last_check_time", 0L), prefs.getLong("last_auto_check", 0L))) }
 
     LaunchedEffect(refresh) {
         loading = true
-        release = withContext(Dispatchers.IO) { fetchLatestHayalRelease() }
-        message = if (release == null) "Uyumlu imzalı APK içeren yayın bulunamadı. Debug APK'lar güvenli güncelleme olarak sunulmaz." else "GitHub sürümü başarıyla alındı."
+        release = withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) }
+        message = if (release == null) {
+            if (BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) "Yeni imzalı debug derlemesi bulunamadı. Debug güncellemeleri aynı kalıcı imza anahtarını gerektirir."
+            else "Uyumlu imzalı üretim APK'sı içeren yayın bulunamadı."
+        } else "GitHub sürümü başarıyla alındı."
         val checkedAt = System.currentTimeMillis()
         prefs.edit().putLong("last_check_time", checkedAt).apply()
-        lastCheck = checkedAt
+        lastCheck = maxOf(checkedAt, prefs.getLong("last_auto_check", 0L))
         release?.let { prefs.edit().putString("last_checked_tag", it.tag).apply() }
         loading = false
     }
