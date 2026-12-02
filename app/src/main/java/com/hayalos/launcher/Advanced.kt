@@ -94,6 +94,7 @@ class AdvancedPrefs(context: Context) {
     init {
         io.launch {
             val initialValues = repository.configValues().first()
+            dataStoreValues = initialValues
             val migratedHash = initialValues["pin_hash"] as? String
             val migratedSalt = initialValues["pin_salt"] as? String
             if ((!p.getString("pin_hash", null).isNullOrBlank() || !migratedHash.isNullOrBlank()) &&
@@ -115,7 +116,7 @@ class AdvancedPrefs(context: Context) {
         }
     }
 
-    val hasPin: Boolean get() = !p.getString("pin_hash", null).isNullOrBlank()
+    val hasPin: Boolean get() = !p.getString("pin_hash", null).isNullOrBlank() || !((dataStoreValues["pin_hash"] as? String).isNullOrBlank())
 
     fun changeProfile(value: HayalProfile) {
         profile = value
@@ -163,8 +164,10 @@ class AdvancedPrefs(context: Context) {
 
     fun verifyPin(pin: String): Boolean {
         return try {
-            val salt = Base64.decode(p.getString("pin_salt", "") ?: "", Base64.NO_WRAP)
-            val expected = Base64.decode(p.getString("pin_hash", "") ?: "", Base64.NO_WRAP)
+            val saltText = p.getString("pin_salt", null) ?: (dataStoreValues["pin_salt"] as? String).orEmpty()
+            val hashText = p.getString("pin_hash", null) ?: (dataStoreValues["pin_hash"] as? String).orEmpty()
+            val salt = Base64.decode(saltText, Base64.NO_WRAP)
+            val expected = Base64.decode(hashText, Base64.NO_WRAP)
             val actual = hashPin(pin, salt)
             MessageDigest.isEqual(expected, actual)
         } catch (_: Exception) { false }
