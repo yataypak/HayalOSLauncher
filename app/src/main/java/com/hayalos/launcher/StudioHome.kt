@@ -114,6 +114,8 @@ object WidgetLayoutState {
     val visibility = mutableStateMapOf<String, Boolean>()
     val accents = mutableStateMapOf<String, Int>()
     val shapes = mutableStateMapOf<String, Int>()
+    val surfaceAlpha = mutableStateMapOf<String, Float>()
+    val surfaceEnabled = mutableStateMapOf<String, Boolean>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val defaults = listOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
@@ -128,7 +130,7 @@ object WidgetLayoutState {
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
-        defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1); shapes[it] = prefs.getInt("shape.$themeId.$it", 0).coerceIn(0, 3) }
+        defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1); shapes[it] = prefs.getInt("shape.$themeId.$it", 0).coerceIn(0, 3); surfaceAlpha[it] = prefs.getFloat("surfaceAlpha.$themeId.$it", 0.16f).coerceIn(0f, 1f); surfaceEnabled[it] = prefs.getBoolean("surfaceEnabled.$themeId.$it", true) }
         loadedTheme = themeId
         io.launch {
             val values = HayalSettingsRepository(context).configValues().first()
@@ -181,6 +183,14 @@ object WidgetLayoutState {
     }
 
     fun accent(key: String): Int = accents[key] ?: -1
+    fun alpha(key: String): Float = if (surfaceEnabled[key] == false) 0f else (surfaceAlpha[key] ?: 0.16f)
+    fun setSurface(context: Context, themeId: String, key: String, enabled: Boolean, alpha: Float) {
+        surfaceEnabled[key] = enabled
+        surfaceAlpha[key] = alpha.coerceIn(0f, 1f)
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
+            .putBoolean("surfaceEnabled.$themeId.$key", enabled)
+            .putFloat("surfaceAlpha.$themeId.$key", alpha.coerceIn(0f, 1f)).apply()
+    }
 
     fun cycleAccent(context: Context, themeId: String, key: String) {
         val current = accents[key] ?: -1
