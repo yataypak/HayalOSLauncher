@@ -359,23 +359,12 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         label = "adhan-warning-alpha"
     ).value
 
-    Panel(modifier, "NAMAZ • ${city.name}", pad = 7.dp) {
+    Panel(modifier, "NAMAZ • ${city.name}", titleAction = { PrayerAdhanToggle(context) }, pad = 7.dp) {
         Row(Modifier.fillMaxWidth().height(23.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (adhanEnabled) "SESLİ EZAN AÇIK" else "SESLİ EZAN KAPALI",
                 color = if (adhanEnabled) Color(0xFF77D9A8) else Ink.muted,
                 fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.size(25.dp).clip(RoundedCornerShape(8.dp))
-                    .background(if (adhanEnabled) Color(0xFF4BCB91).copy(alpha = 0.16f) else Ink.glass)
-                    .clickable { PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context)) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                    contentDescription = if (adhanEnabled) "Ezan sesini kapat" else "Ezan sesini aç",
-                    tint = if (adhanEnabled) Color(0xFF77D9A8) else Ink.muted,
-                    modifier = Modifier.size(16.dp))
-            }
         }
         if (next != null) {
             Row(Modifier.fillMaxWidth().height(27.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -410,6 +399,20 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 
 
 @Composable
+private fun PrayerAdhanToggle(context: Context) {
+    val enabled = PrayerPrefs.enabled(context)
+    Box(Modifier.padding(start = 6.dp).size(29.dp).clip(RoundedCornerShape(9.dp))
+        .background(if (enabled) Color(0xFF4BCB91).copy(alpha = 0.18f) else Ink.glass)
+        .border(1.dp, if (enabled) Color(0xFF77D9A8).copy(alpha = 0.42f) else Ink.muted.copy(alpha = 0.22f), RoundedCornerShape(9.dp))
+        .clickable { PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context)) },
+        contentAlignment = Alignment.Center) {
+        Icon(if (enabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+            contentDescription = if (enabled) "Ezan sesini kapat" else "Ezan sesini aç",
+            tint = if (enabled) Color(0xFF77D9A8) else Ink.muted, modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
 private fun PrayerAdhanControls(context: Context, next: PrayerTime?, now: Long) {
     val enabled = PrayerPrefs.enabled(context)
     val remaining = (next?.millis ?: now) - now
@@ -427,18 +430,9 @@ private fun PrayerAdhanControls(context: Context, next: PrayerTime?, now: Long) 
         animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
         label = "dashboard-adhan-alpha"
     ).value
-    Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(if (enabled) "SESLİ EZAN AÇIK" else "SESLİ EZAN KAPALI",
             color = if (enabled) Color(0xFF77D9A8) else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
-            .background(if (enabled) Color(0xFF4BCB91).copy(alpha = 0.16f) else Ink.glass)
-            .clickable { PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context)) },
-            contentAlignment = Alignment.Center) {
-            Icon(if (enabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                contentDescription = if (enabled) "Ezan sesini kapat" else "Ezan sesini aç",
-                tint = if (enabled) Color(0xFF77D9A8) else Ink.muted, modifier = Modifier.size(17.dp))
-        }
     }
     if (minute > 0) {
         Row(Modifier.fillMaxWidth().height(25.dp).clip(RoundedCornerShape(7.dp))
@@ -486,7 +480,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
         2 -> (1..cal.getActualMaximum(Calendar.DAY_OF_MONTH)).map { day -> (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) } }
         else -> listOf(cal)
     }
-    Panel(modifier, "NAMAZ VAKİTLERİ • ${city.name}") {
+    Panel(modifier, "NAMAZ VAKİTLERİ • ${city.name}", titleAction = { PrayerAdhanToggle(context) }) {
         PrayerAdhanControls(context, next, now)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Günlük", "Haftalık", "Aylık").forEachIndexed { index, label ->
