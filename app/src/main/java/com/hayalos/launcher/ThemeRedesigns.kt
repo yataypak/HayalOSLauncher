@@ -2,6 +2,8 @@ package com.hayalos.launcher
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,8 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -67,10 +71,90 @@ fun ThemeRedesignHome(ui: UiCtx, theme: AppTheme) {
     }
 }
 
+private fun themeCategories(themeId: String): List<String> = when (themeId) {
+    "aether" -> listOf("Galaksi", "Yıldızlar", "Görevler")
+    "tvos26" -> listOf("İzle", "Kanallar", "Kütüphane")
+    "noirluxe" -> listOf("Seçkinler", "Müzik", "Koleksiyon")
+    "studio" -> listOf("Çalışma", "Araçlar", "Düzen")
+    "obsidian" -> listOf("Merkez", "Sistem", "Kısayollar")
+    "cyber" -> listOf("Oyunlar", "Performans", "Yayın")
+    "quantum" -> listOf("Keşif", "Gündem", "Yaşam")
+    "aurora" -> listOf("Doğa", "Günlük", "Rotalar")
+    "sunset" -> listOf("Canlı", "Trend", "Favoriler")
+    "ocean" -> listOf("Filmler", "Diziler", "Devam et")
+    "crimson" -> listOf("Uygulamalar", "Kontrol", "Son açılan")
+    "sakura" -> listOf("Günün seçkisi", "Rahatla", "Koleksiyon")
+    "horizon" -> listOf("Şehir", "Bilgi", "Servisler")
+    "atlas" -> listOf("Sistem", "Cihazlar", "Araçlar")
+    "zen" -> listOf("Günlük", "Huzur", "Kısayollar")
+    "cinema" -> listOf("Filmler", "Diziler", "Fragmanlar")
+    "vatan" -> listOf("Canlı yayın", "Uygulamalar", "Favoriler")
+    "appletv" -> listOf("İzlemeye devam", "Orijinaller", "Kütüphane")
+    "webos" -> listOf("Uygulamalar", "Girişler", "İçerikler")
+    "googletv" -> listOf("Sizin için", "Filmler", "Diziler")
+    "firetv" -> listOf("Keşfet", "Oyunlar", "Uygulamalar")
+    "tizen" -> listOf("TV", "Kaynaklar", "Uygulamalar")
+    else -> listOf("Keşfet", "Canlı", "Favoriler")
+}
+
+private fun themeFrameMetrics(themeId: String): Triple<Dp, Dp, Dp> = when (themeId) {
+    "aether" -> Triple(24.dp, 14.dp, 10.dp)
+    "tvos26" -> Triple(30.dp, 16.dp, 12.dp)
+    "noirluxe" -> Triple(20.dp, 12.dp, 8.dp)
+    "studio" -> Triple(22.dp, 12.dp, 9.dp)
+    "obsidian" -> Triple(16.dp, 10.dp, 8.dp)
+    "cyber" -> Triple(14.dp, 10.dp, 7.dp)
+    "quantum" -> Triple(26.dp, 14.dp, 11.dp)
+    "aurora" -> Triple(28.dp, 16.dp, 11.dp)
+    "sunset" -> Triple(22.dp, 12.dp, 9.dp)
+    "ocean" -> Triple(24.dp, 14.dp, 10.dp)
+    "crimson" -> Triple(16.dp, 10.dp, 7.dp)
+    "sakura" -> Triple(30.dp, 16.dp, 12.dp)
+    "horizon" -> Triple(18.dp, 12.dp, 8.dp)
+    "atlas" -> Triple(14.dp, 10.dp, 7.dp)
+    "zen" -> Triple(32.dp, 18.dp, 14.dp)
+    "cinema" -> Triple(18.dp, 10.dp, 8.dp)
+    "vatan" -> Triple(20.dp, 12.dp, 9.dp)
+    "appletv" -> Triple(30.dp, 16.dp, 12.dp)
+    "webos" -> Triple(18.dp, 12.dp, 8.dp)
+    "googletv" -> Triple(22.dp, 12.dp, 9.dp)
+    "firetv" -> Triple(16.dp, 10.dp, 7.dp)
+    "tizen" -> Triple(24.dp, 14.dp, 10.dp)
+    else -> Triple(24.dp, 14.dp, 10.dp)
+}
+
+private fun themeHeroShape(themeId: String): androidx.compose.ui.graphics.Shape = when (themeId) {
+    "aether" -> RoundedCornerShape(28.dp)
+    "tvos26" -> RoundedCornerShape(34.dp)
+    "noirluxe" -> androidx.compose.foundation.shape.CutCornerShape(8.dp)
+    "studio" -> RoundedCornerShape(topStart = 26.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 26.dp)
+    "obsidian" -> androidx.compose.foundation.shape.CutCornerShape(4.dp)
+    "cyber" -> androidx.compose.foundation.shape.CutCornerShape(12.dp)
+    "quantum" -> RoundedCornerShape(topStart = 30.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 30.dp)
+    "aurora" -> RoundedCornerShape(32.dp)
+    "sunset" -> androidx.compose.foundation.shape.CutCornerShape(18.dp)
+    "ocean" -> RoundedCornerShape(24.dp)
+    "crimson" -> androidx.compose.foundation.shape.CutCornerShape(6.dp)
+    "sakura" -> RoundedCornerShape(36.dp)
+    "horizon" -> RoundedCornerShape(10.dp)
+    "atlas" -> androidx.compose.foundation.shape.CutCornerShape(5.dp)
+    "zen" -> RoundedCornerShape(40.dp)
+    "cinema" -> androidx.compose.foundation.shape.CutCornerShape(3.dp)
+    "vatan" -> RoundedCornerShape(14.dp)
+    "appletv" -> RoundedCornerShape(32.dp)
+    "webos" -> androidx.compose.foundation.shape.CutCornerShape(topStart = 18.dp, topEnd = 4.dp, bottomStart = 4.dp, bottomEnd = 18.dp)
+    "googletv" -> RoundedCornerShape(18.dp)
+    "firetv" -> androidx.compose.foundation.shape.CutCornerShape(9.dp)
+    "tizen" -> RoundedCornerShape(topStart = 24.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 24.dp)
+    else -> RoundedCornerShape(22.dp)
+}
+
 @Composable
 private fun ScreenFrame(ui: UiCtx, title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    val h = LocalTheme.current.hues
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val theme = LocalTheme.current
+    val h = theme.hues
+    val metrics = themeFrameMetrics(theme.id)
+    Column(Modifier.fillMaxSize().padding(horizontal = metrics.first, vertical = metrics.second), verticalArrangement = Arrangement.spacedBy(metrics.third)) {
         Row(Modifier.fillMaxWidth().height(38.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically) {
             BrandMark(30.dp)
             Spacer(Modifier.width(12.dp))
@@ -85,16 +169,39 @@ private fun ScreenFrame(ui: UiCtx, title: String, subtitle: String, content: @Co
             GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.height(32.dp)) { ui.go("settings") }
             StatusIcons(ui)
         }
+        Row(Modifier.fillMaxWidth().height(30.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("KATEGORİ", color = h.a.copy(alpha = .82f), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            themeCategories(theme.id).forEachIndexed { index, category ->
+                GlassButton(category, Icons.Rounded.Apps, Modifier.height(27.dp)) {
+                    when (index) {
+                        0 -> ui.goApps("Tümü")
+                        1 -> ui.go("nowplaying")
+                        else -> ui.goApps("Favoriler")
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+        }
         content(this)
     }
 }
 
 @Composable
 private fun HeroSurface(ui: UiCtx, title: String, detail: String, action: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val h = LocalTheme.current.hues
+    val theme = LocalTheme.current
+    val h = theme.hues
+    val shape = themeHeroShape(theme.id)
+    val motion = tvTileMotion(theme.id)
     val featuredApp = ui.top.firstOrNull() ?: ui.apps.firstOrNull()
-    FocusBox(modifier, RoundedCornerShape(22.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(h.a.copy(alpha = if (focused) .38f else .22f), h.b.copy(alpha = .16f), Color(0xFF0A1020))))) {
+    FocusBox(modifier, shape, onClick = onClick) { focused ->
+        val focusScale by animateFloatAsState(if (focused) motion.scale else 1f, animationSpec = tween(motion.duration), label = "hero-focus-scale")
+        val focusLift by animateFloatAsState(if (focused) -motion.lift else 0f, animationSpec = tween(motion.duration), label = "hero-focus-lift")
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { scaleX = focusScale; scaleY = focusScale; translationY = focusLift * density }
+                .clip(shape)
+                .border(if (focused) 2.dp else 1.dp, h.a.copy(alpha = if (focused) .95f else .22f), shape)
+                .background(Brush.linearGradient(listOf(h.a.copy(alpha = if (focused) .38f else .22f), h.b.copy(alpha = .16f), Color(0xFF0A1020))))
+        ) {
             if (featuredApp != null) {
                 Image(
                     featuredApp.icon,
