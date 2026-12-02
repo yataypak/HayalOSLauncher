@@ -472,7 +472,7 @@ private fun ScaledWidgetContent(baseWidth: Float, baseHeight: Float, content: @C
         val scale = minOf(
             maxWidth.value / baseWidth.coerceAtLeast(1f),
             maxHeight.value / baseHeight.coerceAtLeast(1f)
-        ).coerceIn(0.58f, 1.45f)
+        ).coerceIn(0.30f, 1.45f)
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
             Box(Modifier.fillMaxSize()) { content() }
         }
