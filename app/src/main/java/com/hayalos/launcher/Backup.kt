@@ -36,7 +36,7 @@ object HayalBackup {
         val dataStoreValues = runBlocking(Dispatchers.IO) {
             HayalSettingsRepository(context).configValues().first()
         }
-        root.put("dataStore", encode(dataStoreValues))
+        root.put("dataStore", encode(dataStoreValues.filterKeys { it !in protectedKeys }))
         return root.toString(2)
     }
 
@@ -86,7 +86,7 @@ object HayalBackup {
             )
             runBlocking(Dispatchers.IO) {
                 HayalSettingsRepository(context).restoreConfigValues(
-                    launcher + advanced.filterKeys { it !in protectedKeys } + dataStore
+                    launcher + advanced.filterKeys { it !in protectedKeys } + dataStore.filterKeys { it !in protectedKeys }
                 )
             }
             true
