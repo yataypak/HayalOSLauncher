@@ -424,7 +424,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "sports" -> FeedPanel("Futbol • ESPN", ui.live.sportsFeed, widgetModifier)
         "exchange" -> FeedPanel("Döviz • EUR bazlı", ui.live.exchangeFeed, widgetModifier)
         "appcards" -> AppWidgetsPanel(ui, widgetModifier)
-        "quran" -> QuranWidgetPanel(ui, widgetModifier)
+        "quran" -> QuranWidgetPanel(ui, widgetModifier, expanded = WidgetLayoutState.height("quran") >= 210)
         "continue" -> ContinueWatchingPanel(ui, widgetModifier)
             }
         }
