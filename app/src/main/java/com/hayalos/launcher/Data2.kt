@@ -323,3 +323,106 @@ fun readVolume(ctx: Context): Pair<Int, Boolean> = try {
     val max = a.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     (a.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max) to (a.isStreamMute(android.media.AudioManager.STREAM_MUSIC))
 } catch (_: Exception) { 0 to false }
+
+
+// ───────────────────────── Canlı piyasa verileri ─────────────────────────
+data class MarketQuote(
+    val name: String,
+    val symbol: String,
+    val price: Double,
+    val changePct: Double?,
+    val icon: String
+)
+data class MarketSnapshot(
+    val gold: List<MarketQuote>,
+    val forex: List<MarketQuote>,
+    val crypto: List<MarketQuote>,
+    val stocks: List<MarketQuote>,
+    val fetchedAt: Long
+)
+
+private fun marketJson(url: String): JSONObject? {
+    var conn: HttpURLConnection? = null
+    return try {
+        conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 4500
+            readTimeout = 4500
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            setRequestProperty("Accept", "application/json")
+        }
+        if (conn.responseCode !in 200..299) return null
+        JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+    } catch (_: Exception) { null } finally { conn?.disconnect() }
+}
+
+private fun marketPrice(j: JSONObject?): Double? {
+    if (j == null) return null
+    val keys = listOf("price", "regularMarketPrice", "last", "value")
+    for (key in keys) {
+        val value = j.optDouble(key, Double.NaN)
+        if (value.isFinite() && value > 0.0) return value
+    }
+    return null
+}
+
+private fun marketChange(j: JSONObject?): Double? {
+    if (j == null) return null
+    val keys = listOf("chp", "changePercent", "changePercentage", "regularMarketChangePercent", "change_percent")
+    for (key in keys) {
+        val value = j.optDouble(key, Double.NaN)
+        if (value.isFinite()) return value
+    }
+    return null
+}
+
+/** Veriler halka açık servislerden alınır; erişilemeyen semboller sahte fiyatla doldurulmaz. */
+fun fetchMarketSnapshot(): MarketSnapshot? {
+    val fx = marketJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=TRY,EUR,GBP,CHF")
+    val rates = fx?.optJSONObject("rates")
+    val usdTry = rates?.optDouble("TRY", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+    val eurUsd = rates?.optDouble("EUR", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+    val gbpUsd = rates?.optDouble("GBP", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+    val chfUsd = rates?.optDouble("CHF", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+
+    val goldRaw = marketJson("https://api.gold-api.com/price/XAU")
+    val silverRaw = marketJson("https://api.gold-api.com/price/XAG")
+    val goldUsdOz = marketPrice(goldRaw)
+    val silverUsdOz = marketPrice(silverRaw)
+    val gold = buildList {
+        if (goldUsdOz != null && usdTry != null) add(MarketQuote("Gram Altın", "24 AYAR", goldUsdOz * usdTry / 31.1034768, marketChange(goldRaw), "Au"))
+        if (goldUsdOz != null && usdTry != null) add(MarketQuote("Ons Altın", "XAU/USD", goldUsdOz * usdTry, marketChange(goldRaw), "✦"))
+        if (silverUsdOz != null && usdTry != null) add(MarketQuote("Gram Gümüş", "XAG", silverUsdOz * usdTry / 31.1034768, marketChange(silverRaw), "Ag"))
+    }
+
+    val forex = buildList {
+        if (usdTry != null) add(MarketQuote("Dolar", "USD/TRY", usdTry, null, "$"))
+        if (eurUsd != null && usdTry != null) add(MarketQuote("Euro", "EUR/TRY", usdTry / eurUsd, null, "€"))
+        if (gbpUsd != null && usdTry != null) add(MarketQuote("Sterlin", "GBP/TRY", usdTry / gbpUsd, null, "£"))
+        if (chfUsd != null && usdTry != null) add(MarketQuote("İsviçre Frangı", "CHF/TRY", usdTry / chfUsd, null, "₣"))
+    }
+
+    val cryptoSymbols = listOf("BTC" to "Bitcoin", "ETH" to "Ethereum", "SOL" to "Solana", "XRP" to "XRP")
+    val crypto = cryptoSymbols.mapNotNull { (symbol, name) ->
+        val raw = marketJson("https://api.gold-api.com/price/$symbol")
+        val usd = marketPrice(raw)
+        if (usd != null && usdTry != null) MarketQuote(name, symbol, usd * usdTry, marketChange(raw), when (symbol) { "BTC" -> "₿"; "ETH" -> "◆"; "SOL" -> "◎"; else -> "✕" }) else null
+    }
+
+    val stockSymbols = listOf(
+        Triple("THYAO.IS", "Türk Hava Yolları", "THY"),
+        Triple("ASELS.IS", "Aselsan", "ASE"),
+        Triple("BIMAS.IS", "BİM", "BİM"),
+        Triple("TUPRS.IS", "Tüpraş", "TUP")
+    )
+    val stocks = stockSymbols.mapNotNull { (ticker, name, icon) ->
+        val raw = marketJson("https://query1.finance.yahoo.com/v8/finance/chart/$ticker?range=1d&interval=5m")
+        val meta = raw?.optJSONObject("chart")?.optJSONArray("result")?.optJSONObject(0)?.optJSONObject("meta")
+        val price = meta?.optDouble("regularMarketPrice", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+        val previous = meta?.optDouble("chartPreviousClose", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+            ?: meta?.optDouble("previousClose", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+        if (price != null) MarketQuote(name, ticker.removeSuffix(".IS"), price, if (previous != null) (price - previous) / previous * 100.0 else null, icon) else null
+    }
+
+    val snapshot = MarketSnapshot(gold, forex, crypto, stocks, System.currentTimeMillis())
+    return if (gold.isNotEmpty() || forex.isNotEmpty() || crypto.isNotEmpty() || stocks.isNotEmpty()) snapshot else null
+}
