@@ -633,8 +633,8 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat(), key) {
             when (key) {
         "clock" -> Panel(widgetModifier, WidgetLayoutState.title(key).ifBlank { "Saat ve tarih" }) { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }
-        "weather" -> WeatherPanel(ui, widgetModifier, forecast = WidgetLayoutState.height("weather") >= 110, editable = false)
-        "prayer" -> PrayerPanel(ui, widgetModifier, editable = false, fullDashboard = true, expanded = WidgetLayoutState.height("prayer") >= 210)
+        "weather" -> WeatherPanel(ui, widgetModifier, forecast = WidgetLayoutState.height("weather") >= 110, editable = false, title = WidgetLayoutState.title(key).ifBlank { "Hava durumu" })
+        "prayer" -> Column(widgetModifier) { Text(WidgetLayoutState.title(key).ifBlank { "Namaz vakitleri" }, color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold); PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth(), editable = false, fullDashboard = true, expanded = WidgetLayoutState.height("prayer") >= 210) }
         "media" -> MediaPanel(ui, widgetModifier)
         "system" -> SystemPanel(ui, widgetModifier)
         "favorites" -> AppRowPanel(ui, "Favoriler", ui.favorites, "Henüz favori yok.", widgetModifier, 36.dp)
