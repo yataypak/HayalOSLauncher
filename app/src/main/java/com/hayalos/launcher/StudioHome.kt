@@ -249,7 +249,7 @@ object WidgetLayoutState {
     fun reset(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         order.clear()
         order.addAll(defaults)
-        defaults.forEach { sizes[it] = 1; widths[it] = defaultWidgetWidth(it); heights[it] = defaultWidgetHeight(themeId, it); visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
+        defaults.forEach { sizes[it] = 1; widths[it] = defaultWidgetWidth(it); heights[it] = defaultWidgetHeight(themeId, it); visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0; surfaceAlpha[it] = 0.16f; surfaceEnabled[it] = true }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
         prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.remove("width.$themeId.$it"); e.remove("height.$themeId.$it"); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0); e.putBoolean("surfaceEnabled.$themeId.$it", true); e.putFloat("surfaceAlpha.$themeId.$it", 0.16f); customWidths[it] = false; customHeights[it] = false }; e.apply() }
