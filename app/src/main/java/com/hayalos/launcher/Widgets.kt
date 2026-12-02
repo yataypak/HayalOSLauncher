@@ -267,12 +267,12 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
 
 // ───────────────────────── Hava durumu ─────────────────────────
 @Composable
-private fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier) {
+private fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, windy: Boolean = false) {
     val transition = rememberInfiniteTransition(label = "weather-motion")
     val phase by transition.animateFloat(0f, 1f, animationSpec = infiniteRepeatable(tween(1400), repeatMode = RepeatMode.Restart), label = "weather-phase")
     val isSnow = code in setOf(71, 73, 75, 77, 85, 86)
     val isRain = code in setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)
-    val isWind = code in setOf(45, 48) || code in setOf(2, 3)
+    val isWind = windy || code in setOf(45, 48)
     val isSunny = code == 0 || code == 1
     Canvas(modifier.size(46.dp)) {
         val w = size.width
@@ -326,12 +326,12 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AnimatedWeatherGlyph(w.code, h.a, Modifier.size(38.dp))
+                    AnimatedWeatherGlyph(w.code, h.a, Modifier.size(38.dp), windy = w.wind >= 25)
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Text(wxText(w.code), color = Ink.text, fontSize = 10.sp)
-                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind + " km/s", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
                     }
                 }
                 if (forecast && w.days.isNotEmpty()) {
