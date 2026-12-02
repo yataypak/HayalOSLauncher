@@ -45,6 +45,13 @@ fun RemoteControlVisual(
         else -> "ANDROID TV • GOOGLE TV"
     }
     val configured = configuredKeys.map { it.first }.toSet()
+    val topButtons = when (profile) {
+        "mibox" -> listOf("GOOGLE" to KeyEvent.KEYCODE_F1, "LIVE" to KeyEvent.KEYCODE_GUIDE, "INFO" to KeyEvent.KEYCODE_INFO)
+        "fire_tv" -> listOf("VOICE" to KeyEvent.KEYCODE_F1, "TV" to KeyEvent.KEYCODE_TV, "INFO" to KeyEvent.KEYCODE_INFO)
+        "samsung" -> listOf("GUIDE" to KeyEvent.KEYCODE_GUIDE, "INFO" to KeyEvent.KEYCODE_INFO, "TV" to KeyEvent.KEYCODE_TV)
+        "hiremco", "lg", "arcelik" -> listOf("SOURCE" to KeyEvent.KEYCODE_F2, "GUIDE" to KeyEvent.KEYCODE_GUIDE, "INFO" to KeyEvent.KEYCODE_INFO)
+        else -> listOf("INFO" to KeyEvent.KEYCODE_INFO, "GUIDE" to KeyEvent.KEYCODE_GUIDE, "TV" to KeyEvent.KEYCODE_TV)
+    }
     val pulse by rememberInfiniteTransition(label = "remotePulse").animateFloat(
         initialValue = 0.96f,
         targetValue = 1.04f,
@@ -86,9 +93,7 @@ fun RemoteControlVisual(
             Text("HAYALOS • REMOTE MAPPER", color = Color(0xFF7FE5D7), fontSize = 8.sp, fontWeight = FontWeight.Bold)
             Text(brand, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                key("INFO", KeyEvent.KEYCODE_INFO, Modifier.weight(1f))
-                key("GUIDE", KeyEvent.KEYCODE_GUIDE, Modifier.weight(1f))
-                key("TV", KeyEvent.KEYCODE_TV, Modifier.weight(1f))
+                topButtons.forEach { (label, code) -> key(label, code, Modifier.weight(1f)) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 key("PREV", KeyEvent.KEYCODE_MEDIA_PREVIOUS, Modifier.weight(1f))
