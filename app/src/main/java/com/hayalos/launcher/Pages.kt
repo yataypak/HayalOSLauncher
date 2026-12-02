@@ -1017,10 +1017,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Marka kimliği", "Yedekleme", "Sistem")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem")
     var tab by rememberSaveable { mutableIntStateOf(1) }
-    var brandName by remember(c.brandName.value) { mutableStateOf(c.brandName.value) }
-    var brandTagline by remember(c.brandTagline.value) { mutableStateOf(c.brandTagline.value) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
@@ -1142,11 +1140,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         12 -> listOf(
             SRow("Update Center", "Yeni GitHub sürümlerini kontrol et ve onaylayarak kur", "Aç") { ui.go("update") }
         )
-        14 -> listOf(
+        13 -> listOf(
             SRow("Ayarları dışa aktar", "JSON yedeği oluştur", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
         )
-        15 -> listOf(
+        14 -> listOf(
             SRow(
                 "Varsayılan ana ekran uygulaması",
                 if (isHayalOsDefaultHome(ctx)) "HayalOS şu anda varsayılan HOME uygulaması." else "Home tuşu ve cihaz açılışında HayalOS'u kullan.",
@@ -1179,28 +1177,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 620.dp
         val pageContent: @Composable () -> Unit = {
-            if (tab == 13) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Panel(Modifier.fillMaxWidth(), "Kişisel marka kimliği") {
-                        Text("Marka adı tema başlıklarında ve açılış ekranında kullanılır.", color = Ink.muted, fontSize = 10.sp)
-                        Text("Marka adı", color = Ink.text, fontSize = 11.sp)
-                        OutlinedTextField(brandName, { brandName = it.take(24) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Örn. HAYALOS") })
-                        Text("Logo: uygulama simgesiyle aynı, tüm temalarda sabit kullanılır.", color = Ink.muted, fontSize = 10.sp)
-                        Text("Alt slogan", color = Ink.text, fontSize = 11.sp)
-                        OutlinedTextField(brandTagline, { brandTagline = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("İsteğe bağlı slogan") })
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassButton("Kaydet", Icons.Rounded.Check) { c.saveBrandName(brandName.trim().ifBlank { "HAYALOS" }); c.saveBrandTagline(brandTagline.trim()) }
-                            GlassButton("Varsayılana dön", Icons.Rounded.Refresh) { brandName = "HAYALOS"; brandTagline = "BEYOND THE SCREEN"; c.saveBrandName(brandName); c.saveBrandTagline(brandTagline) }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            HLogo(64.dp)
-                            Column { Text(brandName.ifBlank { "HAYALOS" }, color = Ink.text, fontWeight = FontWeight.Bold); Text(brandTagline, color = Ink.muted, fontSize = 9.sp) }
-                        }
-                    }
-                }
-            } else {
-                SettingsList(rows, Modifier.fillMaxSize())
-            }
+            SettingsList(rows, Modifier.fillMaxSize())
         }
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
             PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
@@ -1244,7 +1221,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Marka kimliği ayarlarında ana ekranda kullanılan marka adını ve alt sloganı düzenleyebilirsin.",
             "tvOS 26 Liquid Glass artık ayrı bir ana ekran kompozisyonu kullanır: diğer temaların ortak Panel, AppTile, AppRowPanel, WeatherPanel, MediaPanel ve DockBar kartları bu ekranda kullanılmaz. Kendine özgü buzlu cam yüzeyleri, geniş uygulama kutucukları, sinematik öneri alanı ve özel dock görünümü vardır.",
             "tvOS ana ekranındaki Ara, Tüm Uygulamalar, Kontrol Merkezi, Son Uygulamalar ve Ayarlar kısayolları aynı Liquid Glass görsel diliyle tasarlanmış hızlı erişim alanlarıdır. Dock satır sayısı 1–3 arasında ayarlanabilir; uygulama kutucukları bu düzene göre yeniden dağıtılır.",
             "tvOS kendi kart yüzeylerini, odak/hover durumlarını ve uygulama kutucuklarını kullanır. Uygulama listesi, arama, hızlı ayarlar ve kontrol ekranlarında da Liquid Glass kart ve odak stilleri uygulanır; ortak widget şeridi ve dikey genel dock bu temaya eklenmez. Diğer temaların widget yerleşim tercihleri tvOS ana ekranını etkilemez. Başka uygulamaların üzerinde sistem genelinde açılan tvOS tarzı overlay ayrı bir sonraki geliştirme aşamasıdır."
