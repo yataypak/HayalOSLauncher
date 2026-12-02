@@ -241,6 +241,17 @@ class AdvancedPrefs(context: Context) {
         saveValue(key, action)
     }
 
+    fun remoteTripleAction(keyCode: Int): String {
+        val key = "remote_${keyCode}_triple"
+        return dataStoreValues[key] as? String ?: p.getString(key, "none") ?: "none"
+    }
+
+    fun setRemoteTripleAction(keyCode: Int, action: String) {
+        val key = "remote_${keyCode}_triple"
+        dataStoreValues = dataStoreValues + (key to action)
+        saveValue(key, action)
+    }
+
     private fun remoteComboKey(first: Int, second: Int): String {
         val low = minOf(first, second)
         val high = maxOf(first, second)
@@ -356,7 +367,7 @@ private val remoteProfiles = listOf(
 private val remoteActions = listOf(
     "none" to "Atanmadı", "home" to "Ana ekran", "apps" to "Uygulamalar",
     "settings" to "Ayarlar", "search" to "Ara", "control" to "Kontrol merkezi",
-    "widgets" to "Widget Studio", "favorites" to "Favoriler",
+    "widgets" to "Widget Studio", "favorites" to "Favoriler", "recent" to "Son uygulamalar",
     "nowplaying" to "Medya oynatıcı", "notif" to "Bildirim merkezi",
     "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sessize al",
     "media_play" to "Oynat", "media_pause" to "Duraklat", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
@@ -379,6 +390,7 @@ fun performRemoteAction(
         action == "control" -> go("control")
         action == "widgets" -> go("widgets")
         action == "favorites" -> goApps("Favoriler")
+        action == "recent" -> go("recent")
         action == "nowplaying" -> go("nowplaying")
         action == "notif" -> go("notif")
         action in setOf("volume_up", "volume_down", "mute", "media_play", "media_pause", "media_next", "media_previous") -> systemAction?.invoke(action)
@@ -464,17 +476,19 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         })
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
-        add(SRow("Tuş eşleştirme", "Her tuşa kısa, uzun veya çift basma işlemi ata", "Aşağıda") {})
+        add(SRow("Tuş eşleştirme", "Her tuşa kısa, uzun, çift veya üç kez basma işlemi ata", "Aşağıda") {})
         configuredRemoteKeys.forEach { (key, label) ->
-            listOf("short", "long", "double").forEach { pressType ->
+            listOf("short", "long", "double", "triple").forEach { pressType ->
                 val action = when (pressType) {
                     "long" -> advanced.remoteAction(key, true)
                     "double" -> advanced.remoteDoubleAction(key)
+                    "triple" -> advanced.remoteTripleAction(key)
                     else -> advanced.remoteAction(key, false)
                 }
                 val pressLabel = when (pressType) {
                     "long" -> "Uzun basma"
                     "double" -> "Çift basma"
+                    "triple" -> "Üç kez basma"
                     else -> "Kısa basma"
                 }
                 val actionLabel = availableRemoteActions.firstOrNull { it.first == action }?.second ?: "Atanmadı"
@@ -506,7 +520,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu")
+    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         when (section) {
@@ -593,11 +607,13 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                             selected = when (target.second) {
                                 "long" -> advanced.remoteAction(target.first, true)
                                 "double" -> advanced.remoteDoubleAction(target.first)
+                                "triple" -> advanced.remoteTripleAction(target.first)
                                 else -> advanced.remoteAction(target.first, false)
                             } == item.first) {
                             when (target.second) {
                                 "long" -> advanced.setRemoteAction(target.first, item.first, true)
                                 "double" -> advanced.setRemoteDoubleAction(target.first, item.first)
+                                "triple" -> advanced.setRemoteTripleAction(target.first, item.first)
                                 else -> advanced.setRemoteAction(target.first, item.first, false)
                             }
                             remoteActionTarget = null
