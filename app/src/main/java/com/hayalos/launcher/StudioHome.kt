@@ -276,7 +276,6 @@ fun WidgetEditDialog(
                 GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
             }
             when (key) {
-                "system" -> GlassButton("Sistem istatistikleri: ${if (ui.cfg.showStats.value) "Açık" else "Kapalı"}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.cfg.flip("showStats", ui.cfg.showStats) }
                 "notes" -> GlassButton("Not içeriğini düzenle", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { onDismiss(); ui.editNote() }
                 "appcards" -> GlassButton("Uygulama kartlarını yönet", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { onDismiss(); ui.goApps("Tümü") }
                 "prayer" -> PrayerSettingsContent()
@@ -286,9 +285,6 @@ fun WidgetEditDialog(
                     ui.cfg.cycle("city", ui.cfg.city, Cities.size)
                 }
                 "news", "sports", "exchange" -> {
-                    GlassButton("Yenileme aralığı: ${ui.cfg.feedRefreshMinutes.intValue} dk", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
-                        ui.cfg.setInt("feedRefreshMinutes", ui.cfg.feedRefreshMinutes, if (ui.cfg.feedRefreshMinutes.intValue >= 60) 5 else ui.cfg.feedRefreshMinutes.intValue + 5)
-                    }
                     if (key == "news" || key == "sports") {
                         Text(if (key == "news") "Haber RSS kaynakları (her satıra bir RSS/Atom adresi). Boş bırakırsan Türkiye haber kaynakları otomatik kullanılır." else "Spor RSS/Atom kaynakları (her satıra bir adres). Boş bırakırsan otomatik futbol skorları kullanılır.", color = Ink.muted, fontSize = 9.sp)
                         OutlinedTextField(value = feedSources, onValueChange = { feedSources = it }, modifier = Modifier.fillMaxWidth().height(100.dp), placeholder = { Text("https://…/rss.xml") }, textStyle = androidx.compose.ui.text.TextStyle(color = Ink.text, fontSize = 9.sp), maxLines = 5)
