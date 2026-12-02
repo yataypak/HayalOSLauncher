@@ -1160,6 +1160,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 try { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 catch (_: Exception) { Toast.makeText(ctx, "Erişilebilirlik ayarları açılamadı.", Toast.LENGTH_LONG).show() }
             },
+            SRow("Modüler özellik yönetimi", "Haber, spor, döviz, medya ve widget gruplarını aç veya kapat", "Yönet") { ui.go("modules") },
             SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
