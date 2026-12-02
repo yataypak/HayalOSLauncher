@@ -30,7 +30,10 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -712,11 +715,59 @@ fun NoirLuxeHome(ui: UiCtx) {
 }
 
 
-/** Sinematik TV ana ekranı: tek büyük vitrin, devam et paneli ve bağımsız uygulama rafı. */
+/** Yüklü uygulamalardan seçilen içeriğe göre otomatik değişen geniş vitrin afişi. */
+@Composable
+private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
+    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }
+    val index = remember { mutableIntStateOf(0) }
+    LaunchedEffect(apps.map { it.pkg }) {
+        while (apps.size > 1) {
+            delay(8500L)
+            index.intValue = (index.intValue + 1) % apps.size
+        }
+    }
+    val selected = apps.getOrNull(if (apps.isEmpty()) 0 else index.intValue % apps.size)
+    Box(
+        modifier.clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF172B42), Color(0xFF263D59), Color(0xFF101923))))
+            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(24.dp))
+            .clickable { selected?.let(ui.open) }
+            .focusable()
+            .padding(horizontal = 26.dp, vertical = 22.dp)
+    ) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("HAYALOS • UYGULAMA VİTRİNİ", color = Color(0xFFB9D8FA), fontSize = 9.sp, letterSpacing = 2.4.sp, fontWeight = FontWeight.Bold)
+                Text(selected?.label ?: "Uygulamalarını keşfet", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                Text(
+                    if (selected != null) "Yüklü uygulamalarından seçildi • Otomatik yenilenir" else "Uygulamalar yüklendikçe afişin burada görünür",
+                    color = Color(0xFFD0DCE9), fontSize = 10.sp, maxLines = 2
+                )
+                Spacer(Modifier.height(5.dp))
+                Text(if (selected != null) "Açmak için seç  →" else "Kişisel ana ekranın", color = Color(0xFF9DD7D0), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (selected != null) {
+                androidx.compose.foundation.Image(
+                    rememberAppIcon(selected), selected.label,
+                    Modifier.size(116.dp).clip(RoundedCornerShape(25.dp))
+                )
+            } else {
+                Icon(Icons.Rounded.Apps, null, tint = Color(0xFFB9D8FA), modifier = Modifier.size(92.dp))
+            }
+        }
+        Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(apps.size.coerceAtMost(7)) { dot ->
+                Box(Modifier.size(if (dot == index.intValue % apps.size.coerceAtLeast(1)) 7.dp else 5.dp)
+                    .clip(RoundedCornerShape(50)).background(if (dot == index.intValue % apps.size.coerceAtLeast(1)) Color.White else Color(0x66FFFFFF)))
+            }
+        }
+    }
+}
+
+/** Sinematik TV ana ekranı: geniş otomatik afiş, medya ve zengin namaz paneli. */
 @Composable
 fun CinematicTvHome(ui: UiCtx) {
     val c = ui.cfg
-    val featured = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(14)
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             HLogo(34.dp)
@@ -731,35 +782,15 @@ fun CinematicTvHome(ui: UiCtx) {
             StatusIcons(ui)
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Panel(Modifier.weight(1.65f).fillMaxHeight(), pad = 20.dp) {
-                Text("SANA ÖZEL", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                Spacer(Modifier.height(10.dp))
-                Text(greeting(), color = Ink.muted, fontSize = 13.sp)
-                Text("Eğlence\ndünyan burada.", color = Ink.text, fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
-                Text("Favori uygulamalarına tek dokunuşla ulaş, kaldığın yerden devam et.", color = Ink.muted, fontSize = 10.sp)
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    GlassButton("Uygulamaları keşfet", Icons.Rounded.Apps) { ui.goApps("Tümü") }
-                    GlassButton("Son açılanlar", Icons.Rounded.History) { ui.go("recent") }
-                }
-                Spacer(Modifier.height(8.dp))
-                if (featured.isNotEmpty()) {
-                    Text("ÖNE ÇIKANLAR", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.sp)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        items(featured.take(7), key = { it.pkg }) { app -> TvOsAppTile(app, ui) }
-                    }
-                }
-            }
+            AutoAppShowcaseBanner(ui, Modifier.weight(1.65f).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1.2f).fillMaxWidth())
-                else Panel(Modifier.weight(1.2f).fillMaxWidth(), "MEDYA MERKEZİ") {
+                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1.05f).fillMaxWidth())
+                else Panel(Modifier.weight(1.05f).fillMaxWidth(), "MEDYA MERKEZİ") {
                     Text("İzlemeye hazır mısın?", color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Medya uygulamalarını açarak içeriklerini burada takip edebilirsin.", color = Ink.muted, fontSize = 10.sp)
-                    Spacer(Modifier.weight(1f))
-                    GlassButton("Uygulamalara git", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
+                    Text("Medya uygulamalarındaki içeriklerin burada görünür.", color = Ink.muted, fontSize = 10.sp)
                 }
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.72f).fillMaxWidth())
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth())
+                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.62f).fillMaxWidth())
+                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.2f).fillMaxWidth(), fullDashboard = true, expanded = true)
             }
         }
         Row(Modifier.fillMaxWidth().height(62.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -775,7 +806,6 @@ fun CinematicTvHome(ui: UiCtx) {
 @Composable
 fun ControlRoomHome(ui: UiCtx) {
     val c = ui.cfg
-    val featured = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(18)
     Row(Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(
             Modifier.width(174.dp).fillMaxHeight()
@@ -807,24 +837,15 @@ fun ControlRoomHome(ui: UiCtx) {
                 StatusIcons(ui)
             }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                Column(Modifier.weight(1.35f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Panel(Modifier.weight(1f).fillMaxWidth(), "UYGULAMA MERKEZİ") {
-                        Text("Favoriler ve son kullandıkların", color = Ink.muted, fontSize = 9.sp)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            items(featured.take(10), key = { it.pkg }) { app -> TvOsAppTile(app, ui, compact = true) }
-                        }
-                    }
-                    if (c.wRecent.value) AppRowPanel(ui, "SON AÇILANLAR", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(.8f).fillMaxWidth(), 36.dp)
-                }
+                AutoAppShowcaseBanner(ui, Modifier.weight(1.35f).fillMaxHeight())
                 Column(Modifier.weight(.82f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth(), forecast = true)
-                    if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxWidth(), fullDashboard = true)
-                    if (c.wSystem.value) SystemPanel(ui, Modifier.weight(.7f).fillMaxWidth())
+                    if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(.9f).fillMaxWidth(), forecast = true)
+                    if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.25f).fillMaxWidth(), fullDashboard = true, expanded = true)
+                    if (c.wSystem.value) QuranWidgetPanel(ui, Modifier.weight(1.1f).fillMaxWidth())
                 }
             }
-            Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                if (c.wDock.value) DockBar(ui, Modifier.weight(1f).fillMaxHeight(), 38.dp)
-                GlassButton("Tüm uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+            Row(Modifier.fillMaxWidth().height(58.dp)) {
+                if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().fillMaxHeight(), 38.dp)
             }
         }
     }
