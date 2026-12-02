@@ -531,25 +531,26 @@ private fun StudioAction(icon: ImageVector, onClick: () -> Unit) {
 }
 
 fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
-    "clock" -> cfg.wClock.value
-    "weather" -> cfg.wWeather.value
-    "prayer" -> cfg.wPrayer.value
-    "media" -> cfg.wMedia.value
+    // Modül kapalıysa ilgili widget'lar gizlenir; kullanıcı yerleşimi korunur.
+    "clock" -> cfg.moduleLifestyle.value && cfg.wClock.value
+    "weather" -> cfg.moduleLifestyle.value && cfg.wWeather.value
+    "calendar" -> cfg.moduleLifestyle.value && cfg.wCalendar.value
+    "world" -> cfg.moduleLifestyle.value && cfg.wWorld.value
+    "notes" -> cfg.moduleLifestyle.value && cfg.wNote.value
+    "timer" -> cfg.moduleLifestyle.value && cfg.wTimer.value
+    "prayer" -> cfg.modulePrayer.value && cfg.wPrayer.value
+    "quran" -> cfg.modulePrayer.value && cfg.wQuran.value
+    "news" -> cfg.moduleNews.value && cfg.wNews.value
+    "sports" -> cfg.moduleSports.value && cfg.wSports.value
+    "exchange" -> cfg.moduleFinance.value && cfg.wExchange.value
+    "media" -> cfg.moduleMedia.value && cfg.wMedia.value
+    "continue" -> cfg.moduleMedia.value && cfg.wContinue.value
     "system" -> cfg.wSystem.value
     "favorites" -> cfg.wFav.value
     "recent" -> cfg.wRecent.value
     "quick" -> cfg.wQuick.value
     "analog" -> cfg.wAnalog.value
-    "calendar" -> cfg.wCalendar.value
-    "world" -> cfg.wWorld.value
-    "notes" -> cfg.wNote.value
-    "timer" -> cfg.wTimer.value
-    "news" -> cfg.wNews.value
-    "sports" -> cfg.wSports.value
-    "exchange" -> cfg.wExchange.value
     "appcards" -> true
-    "quran" -> cfg.wQuran.value
-    "continue" -> cfg.wContinue.value
     else -> false
 }
 
