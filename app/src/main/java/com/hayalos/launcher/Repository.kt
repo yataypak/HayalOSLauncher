@@ -108,7 +108,11 @@ class HayalSettingsRepository(private val context: Context) {
                     "dock_orientation", "theme_independent_layouts"
                 ) || key.name.startsWith("w") || key.name.startsWith("theme.") ||
                     key.name.startsWith("remote_") || key.name.startsWith("dock_rows.") ||
-                    key.name.startsWith("dock_orientation_")
+                    key.name.startsWith("dock_orientation_") || key.name.startsWith("order.") ||
+                    key.name.startsWith("visible.") || key.name.startsWith("size.") ||
+                    key.name.startsWith("width.") || key.name.startsWith("height.") ||
+                    key.name.startsWith("accent.") || key.name.startsWith("shape.") ||
+                    key.name.startsWith("surfaceAlpha.") || key.name.startsWith("surfaceEnabled.")
             }
             existing.forEach { prefs.remove(it) }
             values.forEach { (key, value) -> putConfigValue(prefs, key, value) }
