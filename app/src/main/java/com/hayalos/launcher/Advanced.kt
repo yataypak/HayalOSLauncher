@@ -63,7 +63,7 @@ class AdvancedPrefs(context: Context) {
     private val p = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
     private val repository = HayalSettingsRepository(context)
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var dataStoreValues: Map<String, Any> = emptyMap()
+    private var dataStoreValues by mutableStateOf<Map<String, Any>>(emptyMap())
     private val themeDockRows = mutableStateMapOf<String, Int>()
 
     private fun saveValue(key: String, value: Any) {
