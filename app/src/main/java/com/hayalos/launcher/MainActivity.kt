@@ -443,6 +443,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "widgets" -> WidgetStudioPage(ui) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
+                "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
