@@ -147,6 +147,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                     QTile("Wi‑Fi", if (s.netOn) s.net else "Çevrimdışı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, s.netOn, Modifier.weight(1f).fillMaxSize(), fr) { go { ui.system(Settings.ACTION_WIFI_SETTINGS) } }
                     QTile("Bluetooth", when (btOn) { true -> "Açık"; false -> "Kapalı"; null -> "Yok" }, if (btOn == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, btOn == true, Modifier.weight(1f).fillMaxSize()) { go { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) } }
                 }
+                if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(82.dp), forecast = true, editable = false)
                 // Ses kaydırıcısı: Sol/Sağ ile ayarlanır, OK ile sessize alır
                 Box(Modifier.onKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown) when (e.key) {
