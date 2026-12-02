@@ -56,7 +56,6 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
             LocalDensity provides Density(baseDensity.density * compactScale, baseDensity.fontScale)
         ) {
             when (theme.id) {
-                "studio" -> StudioHome(ui)
                 "cinematic" -> CinematicTvHome(ui)
                 "controlroom" -> ControlRoomHome(ui)
                 else -> Column(Modifier.fillMaxSize().focusRestorer().focusGroup()) {
