@@ -150,8 +150,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     // Gezinme durumu
     var page by remember { mutableStateOf("home") }
     var appsTab by remember { mutableStateOf("Tümü") }
-    var scene by remember { mutableStateOf(Scene.values().getOrElse(prefs.getInt("scene", 0)) { Scene.ALL }) }
-    var turn by remember { mutableIntStateOf(0) }
     var booting by remember { mutableStateOf(cfg.boot.value) }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
     var renaming by remember { mutableStateOf<TvApp?>(null) }
@@ -335,7 +333,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             if (booting) BootScreen() else when (page) {
                 "apps" -> AppsPage(ui, apps, appsTab) { page = "home" }
                 "widgets" -> WidgetStudioPage(ui) { page = "home" }
-                "orbit" -> OrbitPage(ui, scene, { s -> scene = s; turn = 0; prefs.edit().putInt("scene", s.ordinal).apply() }, turn, { turn = it }) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
