@@ -27,7 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -253,7 +253,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         LocalBrandTagline provides cfg.brandTagline.value
     ) {
         Box(
-            Modifier.fillMaxSize().onKeyEvent { e ->
+            Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
                 if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") {
                     page = "control"; true
@@ -266,7 +266,18 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                     val hasComboMapping = advanced.remoteCombos().any { it.first == code || it.second == code }
                     val hasMapping = shortAction != "none" || longAction != "none" ||
                         doubleAction != "none" || hasComboMapping
-                    if (!hasMapping) false
+                    // Yalnızca uzun basma atanmış OK/Enter gibi tuşların normal kısa basma
+                    // davranışı (odaklı düğmeyi etkinleştirme) korunur.
+                    val longOnlyMapping = longAction != "none" && shortAction == "none" &&
+                        doubleAction == "none" && !hasComboMapping
+                    if (longOnlyMapping) {
+                        if (e.type == KeyEventType.KeyDown) false
+                        else if (e.type == KeyEventType.KeyUp) {
+                            val isLongPress = native.eventTime - native.downTime >= 550L
+                            if (isLongPress) dispatchRemoteAction(longAction)
+                            isLongPress
+                        } else false
+                    } else if (!hasMapping) false
                     else if (e.type == KeyEventType.KeyDown) {
                         if (code !in remoteKeysDown) {
                             remoteKeysDown = remoteKeysDown + code
