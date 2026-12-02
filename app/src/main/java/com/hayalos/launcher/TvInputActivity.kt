@@ -48,6 +48,12 @@ class TvInputActivity : Activity() {
         }
     }
 
+    override fun onStop() {
+        // Release the tuner when the preview is no longer visible (including app backgrounding).
+        tvView?.reset()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         tvView?.reset()
         tvView = null
