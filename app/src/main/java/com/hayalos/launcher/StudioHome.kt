@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Slider
