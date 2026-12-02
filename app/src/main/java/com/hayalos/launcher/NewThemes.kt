@@ -1012,18 +1012,18 @@ fun ControlRoomHome(ui: UiCtx) {
             GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { ui.go("settings") }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("MERHABA", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.5.sp)
                     Text(greeting(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.width(16.dp))
-                BreakingNewsTicker(ui, Modifier.weight(1f).height(54.dp))
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.weight(1f))
                 if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
                 Spacer(Modifier.width(14.dp))
                 StatusIcons(ui)
             }
+            BreakingNewsTicker(ui, Modifier.fillMaxWidth().height(54.dp))
+            ForexRatesWidget(Modifier.fillMaxWidth())
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 AutoAppShowcaseBanner(ui, Modifier.weight(1.35f).fillMaxHeight())
                 Column(Modifier.weight(.82f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
