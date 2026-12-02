@@ -1,11 +1,11 @@
 package com.hayalos.launcher
 
-import android.app.DownloadManager
+import android.app.PendingIntent
+import android.content.pm.PackageInstaller
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -146,44 +146,72 @@ private fun releaseNoteLines(body: String): List<String> = body
     .take(30)
     .toList()
 
-private fun enqueueHayalApk(context: Context, release: HayalRelease): Long? {
-    val url = release.apkUrl ?: return null
-    return runCatching {
-        val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle("HayalOS ${release.tag}")
-            .setDescription("HayalOS güncellemesi indiriliyor")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setAllowedOverMetered(true)
-            .setAllowedOverRoaming(false)
-            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "HayalOS-${release.tag}.apk")
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        manager.enqueue(request)
-    }.getOrNull()
+private suspend fun downloadAndInstallHayalApk(context: Context, url: String, onProgress: (Int) -> Unit): String = withContext(Dispatchers.IO) {
+    if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls())
+        return@withContext "APK yükleme izni gerekli. Android ayarlarından HayalOS için izin verip tekrar dene."
+    var connection: HttpURLConnection? = null
+    var sessionId = -1
+    try {
+        connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "HayalOS-UpdateCenter/5")
+            setRequestProperty("Accept", "application/vnd.android.package-archive")
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+        require(connection.responseCode == HttpURLConnection.HTTP_OK) { "APK sunucusuna ulaşılamadı (\${connection.responseCode})." }
+        val length = connection.contentLengthLong
+        require(length in 1..(300L * 1024L * 1024L)) { "APK dosya boyutu geçersiz." }
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(context.packageName); setSize(length)
+        }
+        sessionId = installer.createSession(params)
+        installer.openSession(sessionId).use { session ->
+            session.openWrite("hayalos-update.apk", 0, length).use { output ->
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(64 * 1024); var total = 0L
+                    while (true) {
+                        val count = input.read(buffer); if (count < 0) break
+                        total += count; require(total <= length) { "APK boyutu beklenenden büyük." }
+                        output.write(buffer, 0, count); onProgress(((total * 100L) / length).toInt().coerceIn(0, 99))
+                    }
+                    require(total == length) { "APK indirmesi tamamlanamadı." }
+                }
+                session.fsync(output)
+            }
+            val callback = Intent(context, HayalInstallStatusReceiver::class.java).setAction(HayalInstallStatusReceiver.ACTION_INSTALL_STATUS)
+            val pending = PendingIntent.getBroadcast(context, sessionId, callback, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            session.commit(pending.intentSender)
+        }
+        onProgress(100)
+        "Güncelleme Android'in güvenli kurulum onayına gönderildi. Açılan ekranda onay vererek tamamla."
+    } catch (e: Exception) {
+        if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+        "Güncelleme başlatılamadı: \${e.message ?: "bilinmeyen hata"}"
+    } finally { connection?.disconnect() }
 }
 
-private fun downloadStatus(context: Context, id: Long): Int? = runCatching {
-    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-        if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
+private fun localizeReleaseLine(raw: String): Pair<String, String> {
+    val line = raw.trim().removePrefix("-").removePrefix("*").trim()
+    val lower = line.lowercase(Locale.ROOT)
+    val group = when {
+        listOf("fix", "bug", "hata", "düzelt").any { lower.contains(it) } -> "DÜZELTMELER"
+        listOf("add", "feature", "implement", "ekle", "özellik").any { lower.contains(it) } -> "YENİ ÖZELLİKLER"
+        listOf("performance", "optim", "speed", "hız").any { lower.contains(it) } -> "PERFORMANS"
+        listOf("theme", "design", "ui", "arayüz", "tema").any { lower.contains(it) } -> "TASARIM"
+        else -> "DİĞER GELİŞTİRMELER"
     }
-}.getOrNull()
-
-private fun installHayalApk(context: Context, id: Long): String {
-    if (id <= 0L) return "Önce güncelleme APK'sını indir."
-    if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return "APK yükleme iznini Android ayarlarından aç, ardından tekrar Kur'a bas."
+    val known = when {
+        lower.startsWith("remove unsupported focusgroup") -> "Widget Studio derlemesini engelleyen uyumsuz odak düzenleyicisi kaldırıldı."
+        lower.startsWith("add persistent pin cooldown") -> "PIN güvenliği güçlendirildi; art arda hatalı girişlerde geçici kilit uygulanıyor."
+        lower.startsWith("validate and stage remote content") -> "Uzaktan içerik paketleri yayımlanmadan önce doğrulanıyor."
+        lower.startsWith("cache prayer/quran") -> "Namaz ve Kur’an içeriklerinde önbellekleme ve veri doğrulaması iyileştirildi."
+        lower.startsWith("fix") -> "Düzeltildi: " + line.substringAfter(':', line.removePrefix("fix")).trim()
+        lower.startsWith("add") -> "Eklendi: " + line.substringAfter(':', line.removePrefix("add")).trim()
+        lower.startsWith("improve") -> "İyileştirildi: " + line.substringAfter(':', line.removePrefix("improve")).trim()
+        else -> line
     }
-    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    val uri = manager.getUriForDownloadedFile(id) ?: return "İndirilen APK henüz hazır değil."
-    return try {
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(intent)
-        "Android paket yükleyicisi açıldı."
-    } catch (_: Exception) { "APK yükleyicisi açılamadı." }
+    return group to known.replace(Regex("[a-f0-9]{7,40}", RegexOption.IGNORE_CASE), "").trim()
 }
 
 @Composable
@@ -193,147 +221,118 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var release by remember { mutableStateOf<HayalRelease?>(null) }
-    var message by remember { mutableStateOf("Sürüm bilgisi kontrol ediliyor…") }
-    var downloadId by remember { mutableLongStateOf(prefs.getLong("download_id", 0L)) }
-    var downloadState by remember { mutableStateOf("") }
-    var installWhenReady by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("GitHub yayınları kontrol ediliyor…") }
     var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
     var lastCheck by remember { mutableLongStateOf(maxOf(prefs.getLong("last_check_time", 0L), prefs.getLong("last_auto_check", 0L))) }
     var contentChecking by remember { mutableStateOf(false) }
-    var contentMessage by remember { mutableStateOf("Uzak içerik paketleri henüz kontrol edilmedi.") }
+    var contentMessage by remember { mutableStateOf("İçerik katalogları kontrol edilmeyi bekliyor.") }
     var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(ctx)) }
+    var installing by remember { mutableStateOf(false) }
+    var installProgress by remember { mutableIntStateOf(0) }
+    var installMessage by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(refresh) {
         loading = true
         release = withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) }
-        message = if (release == null) {
-            if (BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) "Yeni imzalı debug derlemesi bulunamadı. Debug güncellemeleri aynı kalıcı imza anahtarını gerektirir."
-            else "Uyumlu imzalı üretim APK'sı içeren yayın bulunamadı."
-        } else "GitHub sürümü başarıyla alındı."
-        val checkedAt = System.currentTimeMillis()
-        prefs.edit().putLong("last_check_time", checkedAt).apply()
-        lastCheck = maxOf(checkedAt, prefs.getLong("last_auto_check", 0L))
-        release?.let { prefs.edit().putString("last_checked_tag", it.tag).apply() }
-        loading = false
+        message = if (release == null) "Bu cihaz için uygun imzalı yayın bulunamadı. GitHub Releases ve sürüm kanalını kontrol et." else "GitHub sürümü başarıyla alındı."
+        val now = System.currentTimeMillis()
+        prefs.edit().putLong("last_check_time", now).apply()
+        lastCheck = now; loading = false
     }
-
-    LaunchedEffect(downloadId) {
-        if (downloadId > 0L) {
-            while (true) {
-                val status = downloadStatus(ctx, downloadId)
-                if (status == null) { downloadState = "İndirme kaydı bulunamadı"; break }
-                when (status) {
-                    DownloadManager.STATUS_SUCCESSFUL -> {
-                        downloadState = "İndirme tamamlandı"
-                        if (installWhenReady) {
-                            installWhenReady = false
-                            message = installHayalApk(ctx, downloadId)
-                            Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
-                        }
-                        break
-                    }
-                    DownloadManager.STATUS_FAILED -> { downloadState = "İndirme başarısız"; break }
-                    DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> downloadState = "İndiriliyor…"
-                    else -> downloadState = "İndirme bekleniyor…"
-                }
-                delay(1000)
-            }
-        }
-    }
-
     val current = BuildConfig.VERSION_NAME
     val isNewer = release?.tag?.let { compareVersionLabels(it, current) > 0 } == true
+    val notes = remember(release?.notes) { release?.notes?.let(::releaseNoteLines).orEmpty().map(::localizeReleaseLine).groupBy({ it.first }, { it.second }) }
+    val checkedText = if (lastCheck > 0L) SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("tr", "TR")).format(Date(lastCheck)) else "Henüz kontrol edilmedi"
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("Update Center", "Sürüm kontrolü • güvenli APK indirme • güncelleme geçmişi", onBack)
-        Panel(Modifier.fillMaxWidth(), "Yüklü sürüm") {
-            Text("HayalOS $current", color = LocalTheme.current.hues.a, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("Cihazdaki sürüm", color = Ink.muted, fontSize = 10.sp)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PageHeader("Güncelleme Merkezi", "Yeni sürümler • yenilikler • güvenli kurulum", onBack)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF132A46), Color(0xFF171A32), Color(0xFF102D35))))
+            .padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("HAYALOS UPDATE", color = Color(0xFF8BDFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("Her zaman güncel.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("Yüklü sürüm  $current", color = Color(0xFFCBD7E8), fontSize = 12.sp)
+                }
+                androidx.compose.material3.Icon(Icons.Rounded.SystemUpdate, null, tint = Color(0xFF8BDFFF), modifier = Modifier.size(36.dp))
+            }
+            Text(if (loading) "Sürüm aranıyor…" else if (isNewer) "● Yeni güncelleme hazır" else if (release != null) "✓ En güncel sürümdesin" else "○ Sürüm bulunamadı",
+                color = if (isNewer) Color(0xFF8FF0B5) else Color(0xFFD7E3F3), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            GlassButton(if (loading) "Kontrol ediliyor…" else "Güncellemeleri kontrol et", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { if (!loading && !installing) refresh++ }
         }
-        Panel(Modifier.fillMaxWidth(), "Otomatik güncelleme kontrolü") {
-            Text(if (autoCheck) "Açık • İnternet bağlantısı varken en az 15 dakikalık aralıklarla kontrol edilir; Android zamanlamayı geciktirebilir." else "Kapalı • Otomatik sürüm kontrolü yapılmaz.", color = Ink.text, fontSize = 11.sp)
-            Text(if (lastCheck > 0L) "Son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck)) else "Henüz kontrol zamanı kaydedilmedi.", color = Ink.muted, fontSize = 9.sp)
+
+        Panel(Modifier.fillMaxWidth(), "Sürüm bilgisi") {
+            if (loading) Text("Uyumlu sürüm ve değişiklik notları getiriliyor…", color = Ink.muted, fontSize = 11.sp)
+            else if (release == null) {
+                Text(message, color = Ink.muted, fontSize = 12.sp)
+                Text("Son kontrol: $checkedText", color = Ink.muted, fontSize = 10.sp)
+            } else {
+                val r = release!!
+                Text(if (isNewer) "YENİ SÜRÜM" else "SON YAYIN", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(r.title, color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(r.tag, color = Ink.muted, fontSize = 11.sp)
+                Text("Yayın tarihi: \${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
+                Text(if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni." else "Cihazındaki sürüm bu yayınla aynı veya daha yeni.", color = Ink.text, fontSize = 11.sp)
+                if (isNewer) {
+                    GlassButton(if (installing) "Güncelleme hazırlanıyor…" else "Şimdi güncelle", Icons.Rounded.Download, Modifier.fillMaxWidth()) {
+                        if (!installing) {
+                            installing = true; installProgress = 0; installMessage = "Güncelleme güvenli biçimde indiriliyor…"
+                            scope.launch {
+                                val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", { installProgress = it })
+                                installMessage = result; installing = false
+                                Toast.makeText(ctx, result, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                    if (installing) {
+                        androidx.compose.material3.LinearProgressIndicator(progress = { installProgress / 100f }, modifier = Modifier.fillMaxWidth(), color = LocalTheme.current.hues.a)
+                        Text("%$installProgress • Uygulamanın özel alanına aktarılıyor", color = Ink.muted, fontSize = 10.sp)
+                    }
+                    if (installMessage.isNotBlank()) Text(installMessage, color = LocalTheme.current.hues.a, fontSize = 11.sp)
+                }
+            }
+        }
+
+        if (notes.isNotEmpty()) Panel(Modifier.fillMaxWidth(), "Bu güncellemede neler değişti?") {
+            listOf("YENİ ÖZELLİKLER", "DÜZELTMELER", "PERFORMANS", "TASARIM", "DİĞER GELİŞTİRMELER").filter { notes[it]?.isNotEmpty() == true }.forEach { heading ->
+                Text(heading, color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                notes[heading].orEmpty().forEach { line ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("✦", color = LocalTheme.current.hues.a, fontSize = 13.sp)
+                        Text(line, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth(), "Otomatik güncelleme") {
+            Text(if (autoCheck) "Açık • İnternet varken arka planda düzenli kontrol yapılır." else "Kapalı • Güncellemeleri elle kontrol edebilirsin.", color = Ink.text, fontSize = 11.sp)
+            Text("Son kontrol: $checkedText", color = Ink.muted, fontSize = 10.sp)
             GlassButton(if (autoCheck) "Otomatik kontrolü kapat" else "Otomatik kontrolü aç", Icons.Rounded.Refresh) {
-                autoCheck = !autoCheck
-                HayalUpdateNotifier.setAutomaticCheck(ctx, autoCheck)
+                autoCheck = !autoCheck; HayalUpdateNotifier.setAutomaticCheck(ctx, autoCheck)
                 Toast.makeText(ctx, if (autoCheck) "Otomatik kontrol açıldı" else "Otomatik kontrol kapatıldı", Toast.LENGTH_SHORT).show()
             }
-            androidx.compose.material3.HorizontalDivider(color = Ink.muted.copy(alpha = 0.22f))
-            Text("Uzaktan içerik paketleri: tema dışı JSON katalogları ve görsel listeleri APK güncellemesinden bağımsız yenilenebilir.", color = Ink.muted, fontSize = 9.sp)
+        }
+
+        Panel(Modifier.fillMaxWidth(), "İçerik güncellemeleri") {
+            Text("Duvar kâğıdı kategorileri ve çevrim içi kataloglar, uygulamanın tamamını güncellemeden yenilenebilir.", color = Ink.muted, fontSize = 11.sp)
             Text(contentMessage, color = LocalTheme.current.hues.a, fontSize = 10.sp)
-            if (contentLastCheck > 0L) Text("İçerik son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck)), color = Ink.muted, fontSize = 9.sp)
-            GlassButton(if (contentChecking) "İçerikler kontrol ediliyor…" else "İçerik paketlerini kontrol et", Icons.Rounded.Refresh) {
+            if (contentLastCheck > 0L) Text("Son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck)), color = Ink.muted, fontSize = 9.sp)
+            GlassButton(if (contentChecking) "Kataloglar kontrol ediliyor…" else "İçerikleri şimdi kontrol et", Icons.Rounded.Refresh) {
                 if (!contentChecking) {
                     contentChecking = true
                     scope.launch {
                         val result = withContext(Dispatchers.IO) { runCatching { RemoteContentUpdates.checkAndInstall(ctx) } }
-                        contentMessage = result.fold({ it.message }, { "İçerik güncellemesi başarısız: ${it.message ?: "bağlantı hatası"}" })
-                        contentLastCheck = RemoteContentUpdates.lastCheck(ctx)
-                        contentChecking = false
+                        contentMessage = result.fold({ it.message }, { "İçerik güncellemesi başarısız: \${it.message ?: "bağlantı hatası"}" })
+                        contentLastCheck = RemoteContentUpdates.lastCheck(ctx); contentChecking = false
                     }
                 }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Güncelleme özeti") {
-            if (loading) {
-                Text("GitHub'daki son sürüm ve değişiklik notları kontrol ediliyor…", color = Ink.muted, fontSize = 11.sp)
-            } else if (release == null) {
-                Text(message, color = Ink.muted, fontSize = 11.sp)
-                GlassButton("Yeniden kontrol et", Icons.Rounded.Refresh) { refresh++ }
-            } else {
-                val r = release!!
-                val notes = releaseNoteLines(r.notes)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(if (isNewer) "YENİ SÜRÜM HAZIR" else "SON YAYINLANAN SÜRÜM", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text(r.title, color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(r.tag, color = Ink.muted, fontSize = 11.sp)
-                    }
-                    Text(if (isNewer) "●" else "✓", color = LocalTheme.current.hues.a, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                }
-                Text("Yayın tarihi: ${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
-                Text(if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni. İndirmeden önce aşağıdaki yenilikleri inceleyebilirsin." else "Cihazındaki sürüm: $current. Bu kanaldaki son yayın aşağıda listeleniyor.", color = Ink.text, fontSize = 11.sp)
-                androidx.compose.material3.HorizontalDivider(color = Ink.muted.copy(alpha = 0.22f))
-                Text("BU GÜNCELLEMEDE NELER VAR?", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                if (notes.isEmpty()) {
-                    Text("Bu sürüm için henüz ayrıntılı değişiklik notu eklenmemiş. Yayın sayfasından açıklamayı kontrol edebilirsin.", color = Ink.muted, fontSize = 10.sp)
-                } else {
-                    notes.forEach { line ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("•", color = LocalTheme.current.hues.a, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(line, modifier = Modifier.weight(1f), color = Ink.text, fontSize = 11.sp)
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton("Yenile", Icons.Rounded.Refresh) { refresh++ }
-                    GlassButton(if (isNewer) "Güncellemeyi indir" else "APK'yı tekrar indir", Icons.Rounded.Download) {
-                        val id = enqueueHayalApk(ctx, r)
-                        if (id != null) {
-                            downloadId = id
-                            installWhenReady = true
-                            prefs.edit().putLong("download_id", id).putString("tag", r.tag).apply()
-                            downloadState = "İndirme başlatıldı"
-                        } else Toast.makeText(ctx, "İndirme başlatılamadı", Toast.LENGTH_LONG).show()
-                    }
-                    GlassButton("Detaylar", Icons.Rounded.SystemUpdate) {
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.pageUrl))) }
-                    }
-                }
-            }
-        }
-        if (downloadId > 0L) Panel(Modifier.fillMaxWidth(), "İndirme ve kurulum") {
-            Text(downloadState.ifBlank { "İndirme durumu kontrol ediliyor…" }, color = LocalTheme.current.hues.a, fontSize = 12.sp)
-            Text("İndirilen sürüm: " + (prefs.getString("tag", "—") ?: "—"), color = Ink.muted, fontSize = 10.sp)
-            GlassButton("İndirilen APK'yı kur", Icons.Rounded.SystemUpdate) {
-                message = installHayalApk(ctx, downloadId)
-                Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
-            }
-            Text("Kurulum Android paket yükleyicisi üzerinden yapılır. HayalOS kendiliğinden sessiz kurulum yapmaz.", color = Ink.muted, fontSize = 10.sp)
-        }
-        Panel(Modifier.fillMaxWidth(), "Güvenlik") {
-            Text("Güncellemeler yalnızca projenin GitHub Releases alanından alınır. APK kurulumu için Android'in bilinmeyen uygulama yükleme izni kullanıcı tarafından ayrıca onaylanır.", color = Ink.muted, fontSize = 10.sp)
+        Panel(Modifier.fillMaxWidth(), "Güvenli kurulum") {
+            Text("APK, ortak İndirilenler klasörüne kaydedilmez; HayalOS'un özel kurulum oturumuna aktarılır. Son onayı Android'in güvenli paket yükleyicisi verir.", color = Ink.muted, fontSize = 10.sp)
         }
     }
 }
