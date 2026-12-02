@@ -337,7 +337,11 @@ fun WidgetEditDialog(
         mutableStateOf(context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
             .getString(if (key == "sports") "sports" else "news", "") ?: "")
     }
+    val baseDensity = LocalDensity.current
+    val compactMobile = LocalConfiguration.current.screenWidthDp < 600
+    val menuDensity = if (compactMobile) Density(baseDensity.density * 0.62f, baseDensity.fontScale / 0.62f) else baseDensity
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalDensity provides menuDensity) {
         Column(
             Modifier.fillMaxWidth(0.88f).widthIn(max = 300.dp).heightIn(max = 560.dp)
                 .clip(RoundedCornerShape(18.dp))
@@ -424,12 +428,17 @@ fun WidgetEditDialog(
                 GlassButton("Tamam", Icons.Rounded.Stop, Modifier.weight(1f), onClick = onDismiss)
             }
         }
+        }
     }
 }
 
 @Composable
 fun WidgetAppearanceDialog(key: String, context: Context, themeId: String, onDismiss: () -> Unit) {
+    val baseDensity = LocalDensity.current
+    val compactMobile = LocalConfiguration.current.screenWidthDp < 600
+    val menuDensity = if (compactMobile) Density(baseDensity.density * 0.62f, baseDensity.fontScale / 0.62f) else baseDensity
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalDensity provides menuDensity) {
         Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 330.dp).background(Color(0xF2101828), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(widgetTitle(key), color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Kartı uzun basarak açtığın bu menüden görünümü ve ölçüyü değiştirebilirsin.", color = Ink.muted, fontSize = 10.sp)
@@ -447,6 +456,7 @@ fun WidgetAppearanceDialog(key: String, context: Context, themeId: String, onDis
             Text("Arka plan saydamlığı: %${(WidgetLayoutState.rawAlpha(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
             Slider(value = WidgetLayoutState.rawAlpha(key), onValueChange = { WidgetLayoutState.setSurface(context, themeId, key, true, it) }, valueRange = 0f..1f)
             GlassButton("Kapat", Icons.Rounded.Stop, Modifier.fillMaxWidth(), onClick = onDismiss)
+        }
         }
     }
 }
