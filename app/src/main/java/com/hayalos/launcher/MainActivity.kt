@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import android.os.SystemClock
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -34,7 +35,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.hayalos.launcher.service.HayalNotificationListener
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -154,6 +157,30 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var renaming by remember { mutableStateOf<TvApp?>(null) }
     var quick by remember { mutableStateOf(false) }
     var noteEdit by remember { mutableStateOf(false) }
+    val remoteScope = rememberCoroutineScope()
+    var pendingRemoteShort by remember { mutableStateOf<Job?>(null) }
+    var lastRemoteTapCode by remember { mutableIntStateOf(-1) }
+    var lastRemoteTapAt by remember { mutableStateOf(0L) }
+
+    val dispatchRemoteAction: (String) -> Unit = { chosen ->
+        if (chosen != "none") performRemoteAction(
+            chosen,
+            { page = it },
+            { tab -> appsTab = tab; page = "apps" },
+            { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } },
+            { operation ->
+                when (operation) {
+                    "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
+                    "volume_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
+                    "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                    "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
+                    "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
+                    "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
+                    "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
+                }
+            }
+        )
+    }
 
     LaunchedEffect(page, cfg.wMedia.value, cfg.wContinue.value) {
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
@@ -229,31 +256,36 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                     page = "control"; true
                 } else if (native.keyCode in advanced.mappedRemoteKeyCodes()) {
                     val code = native.keyCode
-                    val hasMapping = advanced.remoteAction(code, false) != "none" || advanced.remoteAction(code, true) != "none"
+                    val shortAction = advanced.remoteAction(code, false)
+                    val longAction = advanced.remoteAction(code, true)
+                    val doubleAction = advanced.remoteDoubleAction(code)
+                    val hasMapping = shortAction != "none" || longAction != "none" || doubleAction != "none"
                     if (!hasMapping) false
                     else if (e.type == KeyEventType.KeyDown) true
                     else {
                         val longPress = native.eventTime - native.downTime >= 550L
-                        val chosen = advanced.remoteAction(code, longPress).let { if (it == "none" && longPress) advanced.remoteAction(code, false) else it }
-                        if (chosen != "none") {
-                            performRemoteAction(
-                                chosen,
-                                { page = it },
-                                { tab -> appsTab = tab; page = "apps" },
-                                { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } },
-                                { operation ->
-                                    when (operation) {
-                                        "volume_up" -> (ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
-                                        "volume_down" -> (ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
-                                        "mute" -> (ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
-                                        "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
-                                        "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
-                                        "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
-                                        "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
-                                    }
+                        if (longPress) {
+                            pendingRemoteShort?.cancel()
+                            if (lastRemoteTapCode == code) lastRemoteTapCode = -1
+                            dispatchRemoteAction(if (longAction != "none") longAction else shortAction)
+                        } else if (doubleAction != "none") {
+                            val now = SystemClock.elapsedRealtime()
+                            if (lastRemoteTapCode == code && now - lastRemoteTapAt <= 380L) {
+                                pendingRemoteShort?.cancel()
+                                pendingRemoteShort = null
+                                lastRemoteTapCode = -1
+                                dispatchRemoteAction(doubleAction)
+                            } else {
+                                lastRemoteTapCode = code
+                                lastRemoteTapAt = now
+                                pendingRemoteShort?.cancel()
+                                pendingRemoteShort = remoteScope.launch {
+                                    delay(380L)
+                                    dispatchRemoteAction(shortAction)
+                                    if (lastRemoteTapCode == code) lastRemoteTapCode = -1
                                 }
-                            )
-                        }
+                            }
+                        } else dispatchRemoteAction(shortAction)
                         true
                     }
                 } else false
