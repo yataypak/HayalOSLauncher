@@ -158,9 +158,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var quick by remember { mutableStateOf(false) }
     var noteEdit by remember { mutableStateOf(false) }
     val remoteScope = rememberCoroutineScope()
-    var pendingRemoteShort by remember { mutableStateOf<Job?>(null) }
-    var lastRemoteTapCode by remember { mutableIntStateOf(-1) }
-    var lastRemoteTapAt by remember { mutableStateOf(0L) }
+    var pendingRemoteShorts by remember { mutableStateOf<Map<Int, Job>>(emptyMap()) }
+    var lastRemoteTapAtByKey by remember { mutableStateOf<Map<Int, Long>>(emptyMap()) }
     var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
 
@@ -283,25 +282,28 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                         remoteKeysDown = remoteKeysDown - code
                         val longPress = native.eventTime - native.downTime >= 550L
                         if (longPress) {
-                            pendingRemoteShort?.cancel()
-                            if (lastRemoteTapCode == code) lastRemoteTapCode = -1
+                            pendingRemoteShorts[code]?.cancel()
+                            pendingRemoteShorts = pendingRemoteShorts - code
+                            lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
                             dispatchRemoteAction(if (longAction != "none") longAction else shortAction)
                         } else if (doubleAction != "none") {
                             val now = SystemClock.elapsedRealtime()
-                            if (lastRemoteTapCode == code && now - lastRemoteTapAt <= 380L) {
-                                pendingRemoteShort?.cancel()
-                                pendingRemoteShort = null
-                                lastRemoteTapCode = -1
+                            val previousTap = lastRemoteTapAtByKey[code] ?: 0L
+                            if (previousTap > 0L && now - previousTap <= 380L) {
+                                pendingRemoteShorts[code]?.cancel()
+                                pendingRemoteShorts = pendingRemoteShorts - code
+                                lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
                                 dispatchRemoteAction(doubleAction)
                             } else {
-                                lastRemoteTapCode = code
-                                lastRemoteTapAt = now
-                                pendingRemoteShort?.cancel()
-                                pendingRemoteShort = remoteScope.launch {
+                                lastRemoteTapAtByKey = lastRemoteTapAtByKey + (code to now)
+                                pendingRemoteShorts[code]?.cancel()
+                                val job = remoteScope.launch {
                                     delay(380L)
                                     dispatchRemoteAction(shortAction)
-                                    if (lastRemoteTapCode == code) lastRemoteTapCode = -1
+                                    pendingRemoteShorts = pendingRemoteShorts - code
+                                    lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
                                 }
+                                pendingRemoteShorts = pendingRemoteShorts + (code to job)
                             }
                         } else dispatchRemoteAction(shortAction)
                         true
