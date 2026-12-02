@@ -393,7 +393,6 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-@Composable
 private fun rememberFeedThumbnail(url: String): ImageBitmap? {
     val bitmap by produceState<ImageBitmap?>(null, url) {
         value = if (url.isBlank() || !url.startsWith("https://")) null else withContext(Dispatchers.IO) {
@@ -418,6 +417,7 @@ private fun rememberFeedThumbnail(url: String): ImageBitmap? {
     return bitmap
 }
 
+@Composable
 fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
     val pulse = rememberInfiniteTransition(label = "feed-live").animateFloat(
@@ -468,7 +468,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                                     Image(thumbnail, contentDescription = null, modifier = Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                 } else {
                                     Box(Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x332D3B50)), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.Info, null, tint = Ink.muted, modifier = Modifier.size(16.dp))
+                                        Text("i", color = Ink.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
