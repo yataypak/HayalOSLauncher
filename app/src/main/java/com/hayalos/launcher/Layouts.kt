@@ -52,10 +52,11 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density * compactScale, baseDensity.fontScale)
         ) {
-            if (theme.id == "studio") {
-                StudioHome(ui)
-            } else {
-                Column(Modifier.fillMaxSize().focusRestorer().focusGroup()) {
+            when (theme.id) {
+                "studio" -> StudioHome(ui)
+                "cinematic" -> CinematicTvHome(ui)
+                "controlroom" -> ControlRoomHome(ui)
+                else -> Column(Modifier.fillMaxSize().focusRestorer().focusGroup()) {
                     Box(Modifier.weight(1f).fillMaxWidth().focusGroup()) {
                         when (theme.id) {
                             "obsidian" -> ObsidianHome(ui)
@@ -85,7 +86,7 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
                         }
                     }
                     // tvOS owns its complete home composition; never append the shared widget strip.
-                    if (theme.id != "tvos26") ThemeExtraWidgets(ui, theme)
+                    if (theme.id !in setOf("tvos26", "cinematic", "controlroom")) ThemeExtraWidgets(ui, theme)
                 }
             }
         }
@@ -153,7 +154,7 @@ private fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
 
 @Composable
 fun HomeLayout(ui: UiCtx, theme: AppTheme) {
-    if (theme.id != "ocean" && theme.id != "tvos26" && ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
+    if (theme.id !in setOf("ocean", "tvos26", "cinematic", "controlroom") && ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
         Row(Modifier.fillMaxSize().padding(8.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 38.dp)
             CompositionLocalProvider(LocalHideDock provides true) {
