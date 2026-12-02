@@ -113,7 +113,7 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
                     connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page=$page").openConnection() as HttpURLConnection).apply {
                         connectTimeout = 12000; readTimeout = 20000; instanceFollowRedirects = true
                         setRequestProperty("Accept", "application/vnd.github+json")
-                        setRequestProperty("User-Agent", "HayalOS-Update-Notifier/3")
+                        setRequestProperty("User-Agent", "HayalOS-Update-Notifier/4")
                         setRequestProperty("Cache-Control", "no-cache")
                     }
                     if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext Result.retry()
@@ -137,6 +137,8 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
                     val oldTag = matchingRelease?.optString("tag_name").orEmpty()
                     if (matchingRelease == null || compareTags(tag, oldTag) > 0) matchingRelease = candidate
                 }
+                // Yayınlar yenilerden eskiye sıralanır; uygun kanal bulunduğunda taramayı bitir.
+                if (matchingRelease != null) break
             }
             prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
             val release = matchingRelease ?: return@withContext Result.success()
