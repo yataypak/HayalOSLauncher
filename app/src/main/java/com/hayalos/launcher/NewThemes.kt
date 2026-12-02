@@ -924,10 +924,9 @@ fun ControlRoomHome(ui: UiCtx) {
                     Text("MERHABA", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.5.sp)
                     Text(greeting(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.weight(1f))
-                Spacer(Modifier.width(12.dp))
-                BreakingNewsTicker(ui, Modifier.weight(1.45f))
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(16.dp))
+                BreakingNewsTicker(ui, Modifier.weight(1f).height(54.dp))
+                Spacer(Modifier.width(16.dp))
                 if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
                 Spacer(Modifier.width(14.dp))
                 StatusIcons(ui)
