@@ -374,7 +374,14 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
         label = "adhan-warning-alpha"
     ).value
+    val todayLabel = java.text.SimpleDateFormat("d MMMM", Locale("tr")).format(today.time)
+    val remainingToday = Prayer.times(city, today).count { it.name != "Güneş" && it.millis > now }
     Panel(modifier, "NAMAZ • ${city.name}", titleAction = { PrayerAdhanToggle(context) }, pad = 7.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(todayLabel, color = Ink.muted, fontSize = 8.sp)
+            Spacer(Modifier.weight(1f))
+            Text("${remainingToday} vakit kaldı", color = LocalTheme.current.hues.b, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+        }
         if (next != null) {
             Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(next.name, color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -485,12 +492,14 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
     val cityIndex = PrayerPrefs.city(context)
     val city = Cities[cityIndex]
     var mode by remember { mutableIntStateOf(PrayerPrefs.mode(context)) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var calendarLoadFailed by remember { mutableStateOf(false) }
     val now = rememberNow(1000L)
     val cal = Calendar.getInstance().apply { timeInMillis = now }
     val month = cal.get(Calendar.MONTH) + 1
     val year = cal.get(Calendar.YEAR)
-    val remoteMonth by produceState<List<PrayerDay>>(emptyList(), cityIndex, month, year, mode) {
-        value = withContext(Dispatchers.IO) {
+    val remoteMonth by produceState<List<PrayerDay>>(emptyList(), cityIndex, month, year, mode, refreshKey) {
+        val result = withContext(Dispatchers.IO) {
             val current = runCatching { fetchDiyanetPrayerMonth(city, month, year) }.getOrDefault(emptyList())
             if (mode == 1) {
                 val nextMonth = (cal.clone() as Calendar).apply { add(Calendar.MONTH, 1); set(Calendar.DAY_OF_MONTH, 1) }
@@ -500,6 +509,8 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
                 current + next
             } else current
         }
+        calendarLoadFailed = result.isEmpty()
+        value = result
     }
     val remoteToday = remoteMonth.firstOrNull {
         it.day.get(Calendar.YEAR) == cal.get(Calendar.YEAR) &&
@@ -514,6 +525,16 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
     }
     Panel(modifier, "NAMAZ VAKİTLERİ • ${city.name}", titleAction = { PrayerAdhanToggle(context) }) {
         PrayerAdhanControls(context, next, now)
+        if (calendarLoadFailed) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Diyanet takvimi alınamadı; hesaplanan vakitler gösteriliyor.", color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 2)
+                FocusBox(Modifier.height(24.dp).width(76.dp), RoundedCornerShape(7.dp), onClick = { refreshKey++ }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .2f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Text("Yenile", color = LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Günlük", "Haftalık", "Aylık").forEachIndexed { index, label ->
                 FocusBox(Modifier.weight(1f).height(23.dp), RoundedCornerShape(8.dp), onClick = { mode = index; PrayerPrefs.setMode(context, index) }) { focused ->
@@ -625,18 +646,18 @@ fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean
     var verseIndex by remember { mutableIntStateOf(0) }
     var verses by remember { mutableStateOf<List<QuranVerse>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var autoAdvance by remember { mutableStateOf(true) }
     LaunchedEffect(surah) {
         loading = true
         verses = withContext(Dispatchers.IO) { runCatching { QuranRepository.verses(surah) }.getOrDefault(emptyList()) }
         verseIndex = 0
         loading = false
     }
-    LaunchedEffect(surah, verses.size) {
-        while (true) {
-            delay(16000L)
-            if (verses.isNotEmpty()) {
-                if (verseIndex + 1 < verses.size) verseIndex++ else { surah = if (surah >= 114) 1 else surah + 1; verseIndex = 0 }
-            }
+    LaunchedEffect(surah, verses.size, verseIndex, autoAdvance) {
+        if (autoAdvance && verses.isNotEmpty()) {
+            delay(30000L)
+            if (verseIndex + 1 < verses.size) verseIndex++
+            else { surah = if (surah >= 114) 1 else surah + 1; verseIndex = 0 }
         }
     }
     val verse = verses.getOrNull(verseIndex)
@@ -660,7 +681,28 @@ fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean
                 if (current != null) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(current.arabic, color = LocalTheme.current.hues.a, fontSize = 18.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(current.translation, color = Ink.text, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("Ayet ${current.numberInSurah} / ${verses.size} • 16 sn otomatik geçiş", color = Ink.muted, fontSize = 8.sp)
+                    Text("Ayet ${current.numberInSurah} / ${verses.size} • ${if (autoAdvance) "30 sn otomatik" else "manuel"}", color = Ink.muted, fontSize = 8.sp)
+                }
+            }
+        }
+        if (!loading && verses.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                FocusBox(Modifier.weight(1f).height(25.dp), RoundedCornerShape(8.dp), onClick = { verseIndex = (verseIndex - 1).coerceAtLeast(0) }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .18f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Text("ÖNCEKİ", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                FocusBox(Modifier.weight(1.2f).height(25.dp), RoundedCornerShape(8.dp), onClick = { autoAdvance = !autoAdvance }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .18f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Text(if (autoAdvance) "OTOMATİK AÇIK" else "OTOMATİK KAPALI", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                FocusBox(Modifier.weight(1f).height(25.dp), RoundedCornerShape(8.dp), onClick = {
+                    if (verseIndex + 1 < verses.size) verseIndex++ else { surah = if (surah >= 114) 1 else surah + 1; verseIndex = 0 }
+                }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .18f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Text("SONRAKİ", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
