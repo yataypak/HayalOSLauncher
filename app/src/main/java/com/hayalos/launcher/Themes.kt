@@ -167,7 +167,7 @@ fun Panel(
     val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
     val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
     val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
-    val chosenAlpha = WidgetLayoutState.alpha(widgetKey ?: "")
+    val chosenAlpha = if (widgetKey != null) WidgetLayoutState.alpha(widgetKey) else baseTheme.panelFill.alpha.coerceIn(0f, 1f)
     val panelTheme = if (palette != null) baseTheme.copy(hues = palette,
         panelFill = palette.a.copy(alpha = chosenAlpha), border1 = palette.a.copy(alpha = 0f),
         border2 = palette.b.copy(alpha = 0f), corner = corner, cut = shapeIndex == 1)
