@@ -658,6 +658,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Hava durumu widget'ı", "Seçili şehrin hava durumu", onOff(c.wWeather.value)) { c.flip("wWeather", c.wWeather) },
             SRow("Namaz vakitleri widget'ı", "Günlük vakit bilgileri", onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
             SRow("Kur’an widget’ı", "Arapça ayetler ve Türkçe meal", onOff(c.wQuran.value)) { c.flip("wQuran", c.wQuran) },
+            SRow("Kaldığın yerden devam et", "Son medya oturumunu ve devam kartını göster", onOff(c.wContinue.value)) { c.flip("wContinue", c.wContinue) },
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimi", "Ayarla") { ui.go("prayer_settings") },
             SRow("Sistem durumu widget'ı", "RAM, depolama ve bağlantı", onOff(c.wSystem.value)) { c.flip("wSystem", c.wSystem) },
             SRow("Medya widget'ı", "Aktif oynatma bilgileri", onOff(c.wMedia.value)) { c.flip("wMedia", c.wMedia) },
@@ -674,7 +675,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Spor widget'ı", "Spor ve skor akışı", onOff(c.wSports.value)) { c.flip("wSports", c.wSports) },
             SRow("Döviz widget'ı", "Döviz kuru kartları", onOff(c.wExchange.value)) { c.flip("wExchange", c.wExchange) },
             SRow("Tüm widget'ları etkinleştir", "Desteklenen bütün widget'ları aç", "Aç") {
-                listOf("wClock" to c.wClock, "wWeather" to c.wWeather, "wPrayer" to c.wPrayer, "wQuran" to c.wQuran, "wSystem" to c.wSystem, "wMedia" to c.wMedia, "wRecent" to c.wRecent, "wFav" to c.wFav, "wQuick" to c.wQuick, "wDock" to c.wDock, "wAnalog" to c.wAnalog, "wCalendar" to c.wCalendar, "wWorld" to c.wWorld, "wNote" to c.wNote, "wTimer" to c.wTimer, "wNews" to c.wNews, "wSports" to c.wSports, "wExchange" to c.wExchange).forEach { (key, state) -> c.setBool(key, state, true) }
+                listOf("wClock" to c.wClock, "wWeather" to c.wWeather, "wPrayer" to c.wPrayer, "wQuran" to c.wQuran, "wContinue" to c.wContinue, "wSystem" to c.wSystem, "wMedia" to c.wMedia, "wRecent" to c.wRecent, "wFav" to c.wFav, "wQuick" to c.wQuick, "wDock" to c.wDock, "wAnalog" to c.wAnalog, "wCalendar" to c.wCalendar, "wWorld" to c.wWorld, "wNote" to c.wNote, "wTimer" to c.wTimer, "wNews" to c.wNews, "wSports" to c.wSports, "wExchange" to c.wExchange).forEach { (key, state) -> c.setBool(key, state, true) }
             }
         )
         4 -> {
