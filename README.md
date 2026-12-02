@@ -1,68 +1,95 @@
-# HAYALOS — COSMIC INFINITY (v4.4.0)
-**BEYOND THE SCREEN** · Android TV / Google TV / TV Box ana ekran (HOME) uygulaması
+# HAYALOS — Android TV / Google TV Launcher
 
-Kotlin + Jetpack Compose · minSdk 26 · paket: `com.hayalos.launcher`
+HayalOS, Android TV, Google TV ve TV Box cihazları için kumanda odaklı bir ana ekran uygulamasıdır.
 
-## 10 tema (her biri kendi renk, yerleşim, kart, dock ve arka planıyla)
-COSMIC INFINITY · OBSIDIAN LUXURY · CYBER DIMENSION · QUANTUM GLASS · NEBULA · AURORA · SUNSET DRIFT · MIDNIGHT OCEAN (dikey dock) · CRIMSON FORGE (üst dock, konsol) · SAKURA (yuvarlak kartlar)
-Yan menü yoktur; tüm gezinme Ayarlar → Menü bölümündedir.
-Tema: Ayarlar → Genel, kontrol merkezi veya üst çubuktaki tema düğmesi.
+- Kotlin + Jetpack Compose
+- Minimum Android sürümü: API 26
+- Paket: `com.hayalos.launcher`
+- Geliştirme dalı: `4.2.0`
 
-## Gerçek çalışan özellikler
-- Ana ekran widget'ları: saat/tarih, **hava durumu** (Open-Meteo, internet gerekir), **namaz vakitleri** (çevrimdışı astronomik hesap, 24 şehir), sistem durumu (RAM/depolama/pil/ağ), **şu an çalan medya** (MediaSession + oynat/duraklat/önceki/sonraki), son uygulamalar, favoriler, hızlı erişim, durum simgeleri (Wi‑Fi, Bluetooth, USB, pil, bildirim sayacı)
-- Wi‑Fi / Bluetooth / ses simgelerine basınca telefon tarzı Hızlı Ayarlar paneli açılır (ses kaydırıcısı ve sessize alma gerçek çalışır)
-- Yeni widget'lar: analog saat, takvim, dünya saati, kişisel not, zamanlayıcı
-- Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf, Varsayılan
-- Widget Studio: her widget'ı aç/kapat
-- Uygulama merkezi: Tümü, Kullanıcı, Sistem, Oyun, Medya, Favoriler, Son kullanılan, Son yüklenen, Gizli · arama · sıralama
-- Uygulama menüsü (uzun bas / Menü tuşu): favori, dock'a ekle/çıkar/taşı, yeniden adlandır, gizle, uygulama bilgisi, kaldır
-- Dock, Orbit (dairesel gezinme), kontrol merkezi (Menü tuşu), bildirim merkezi, açılış animasyonu
-- Ayarlar kalıcıdır; JSON yedekleme/geri yükleme (bozuk yedek kontrolü), tuş test ekranı
-- Veri bulunamazsa sahte bilgi gösterilmez. Veriler cihazda kalır.
+## Tema sistemi
 
-## 4.1.0 değişiklikleri
-- Kumanda: OK / Enter / D-Pad Center / A tuşunda gerçek uzun basma (tuş tekrarı ile) → uygulama menüsü; Menü ve Info tuşları da menüyü açar. Menü açılırken tuş bırakılınca yanlışlıkla uygulama başlamaz.
-- Açılış: uygulamalar arka planda 24'lük gruplar halinde yüklenir, ana ekran tüm ikonlar çözülmeden açılır; uygulama kartları önbelleğe alınır (paket olaylarında yalnızca değişen uygulama yeniden okunur). Açılış animasyonu 1,8 sn.
-- Performance Lab: sistem RAM, launcher heap, ölçülen açılış süreleri, Normal / Performans tasarrufu profili, önbellek temizleme, rapor dosyası.
-- Ayarları sıfırlama artık favori, gizli, dock, özel ad ve sayaçları da bellekte sıfırlar.
-- Sürüm metni BuildConfig'den okunur.
+HayalOS; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşam paneli yaklaşımlarını içeren 24 tema seçeneği (Studio dahil) sunar. Temalar yalnızca renk değiştirmez; kendi ana ekran yerleşimlerini, kart biçimlerini, saat sunumlarını ve dock düzenlerini kullanır.
 
-## 4.2.1 değişiklikleri
-- Profiller: ana kullanıcı, çocuk ve misafir profili; ebeveyn PIN'i PBKDF2 + salt ile saklanır. Çocuk profili izin listesi dışındaki uygulamaları açamaz; misafir profili launcher kullanım geçmişini kaydetmez.
-- Remote Mapper: F1–F4, Play/Pause, Guide ve Info tuşları için eylem eşleme.
-- Ses ve dock: Standart/Sinema/Gece/Diyalog/Müzik ses profilleri, açılış tonu ve tek/çift satırlı dock seçimi.
-- Bildirim merkezi: Android Notification Listener özel erişimiyle aktif bildirimler, yerel önbellek ve ilgili uygulamayı açma kısayolu.
-- Medya merkezi: “Şu An Ne Çalıyor?” tam ekranı, albüm görseli ve MediaSession oynat/duraklat/önceki/sonraki kontrolleri.
-- İzin ve erişim merkezi: Android 13+ bildirim izni, bildirim dinleme özel erişimi, ön plan konumu, Android sürümüne uygun medya izinleri ve SAF dosya/klasör seçimi.
-- Konumdan şehir seçimi: izin verildiğinde cihazın son bilinen konumuna en yakın desteklenen şehir seçilir; arka plan konumu istenmez.
-- Wallpaper Center: Android güvenli görsel seçicisiyle seçilen duvar kâğıdı ana ekran arka planında kullanılır.
-- HayalOS Studio: ayrı ana ekran teması; widget kartlarını uzun basıp sürükleyerek sırala ve kartları büyüt/küçült.
-- Icon Studio: her uygulamaya ayrı özel simge görseli atanabilir; seçilen URI cihazda saklanır.
-- Update Center: GitHub Releases kontrolü, APK indirme ve Android paket yükleyicisine kullanıcı onayıyla geçiş.
-- Mevcut Android APK workflow'u korunur; 4.2.0 geliştirme dalında da çalışır.
+Öne çıkan temalar: Cosmic Infinity, Obsidian Luxury, Cyber Dimension, Quantum Glass, Nebula, Aurora, Sunset Drift, Midnight Ocean, Crimson Forge, Sakura, Horizon One, Atlas Living, Zen Sanctuary, Cinema Immersion, Vatan & Miras, Apple TV Experience, webOS Cinema, Google TV Style, Fire TV Style, Samsung Tizen Style, Nova Prime, Aether Glass ve Noir Luxe.
 
-## 4.4.0 geliştirme aşaması
-- Room veritabanı: uygulama kullanım sayaçları, son açılma, özel adlar, favoriler, gizli uygulamalar ve dock sırası; haber/spor/döviz akışları için 15 dakikalık çevrimdışı önbellek.
-- Preferences DataStore: tema başına dock yönü ve eski ayar dosyalarından geçiş köprüsü.
-- Haber widget'ı: BBC Türkçe RSS; spor widget'ı: ESPN futbol skor/fikstür; döviz widget'ı: Frankfurter EUR→TRY/USD/GBP.
-- Dikey dock ana ekran yerleşiminden ortak bileşen olarak tüm temalara uygulanır; tema başına yön seçimi vardır.
-- Widget görünürlüğü tema başına ayrı saklanır; Studio kart sırası ve boyutları tema kimliğine göre kaydedilir.
-- HDMI girişleri TV Input Manager ile listelenir; TV sağlayıcısı/kanal erişimi destekliyorsa uygulama içinde önizlenir.
-- Secure ADB durumu okunur; doğrudan aç/kapat yalnızca üretici veya ADB tarafından WRITE_SECURE_SETTINGS izni verilmiş cihazlarda denenir.
+**Orbit/dairesel gezinme özelliği kaldırılmıştır.** Menü, ayarlar, kayıtlı tercihler ve uygulama kaynak kodundaki Orbit bileşenleri temizlenmiştir.
 
-## Ayarlar, marka kimliği ve otomatik güncelleme (4.4.0)
-- Ayarlar ana menüsü; ana ekran/görünüm, uygulama yönetimi, sistem/güvenlik ve yardımcı araçlar olarak gruplandırıldı. Ayrıntılı seçenekler kendi mevcut alt bölümlerinde kalır.
-- Ayarlar ekranı sol kategori menüsünde Genel, Görünüm, Ana ekran, Widget'ler, Uygulamalar, Dock, Orbit, Akıllı sahneler, Profiller/Güvenlik, Kumanda, Ses/Medya, Bildirimler, İzinler, Güncellemeler, Marka Kimliği, Yedekleme ve Sistem bölümlerine ayrılmıştır. Aynı ayar yalnızca ait olduğu ana kategoride sunulur; gelişmiş ekran da profiller, kumanda ve cihaz güvenliği alt bölümlerine ayrılmıştır.\n- Widget Studio, aktif temaya özel widget kataloğu sunar: widget ekleme/kaldırma, sıralama, boyutlandırma ve varsayılan düzene dönme. Ek widget şeridi tüm yerleşik temalarda çalışır; her tema kendi sırasını ve boyutlarını saklar.\n- Kullanıcı marka kimliği: tema başlıkları ve açılış ekranında görünen marka adı, 1–3 karakterli logo işareti ve slogan değiştirilebilir. Bu değerler kalıcı olarak saklanır ve ayar sıfırlamasına dahildir.
-- Varsayılan ana ekran seçeneği Android 10+ HOME rolü isteğini açar; daha eski sürümlerde Android ana ekran ayarlarına gider.
-- Android 13+ bildirim erişimi “Kısıtlanmış ayar” uyarısı verirse İzin ve Erişim Merkezi, uygulama bilgileri ekranına ve üç nokta menüsündeki “Kısıtlanmış ayarlara izin ver” adımına rehberlik eder. Android güvenlik kısıtlaması uygulama tarafından atlatılmaz.
-- GitHub Actions başarılı APK derlemelerini isteğe bağlı prerelease olarak yayımlar. HayalOS WorkManager ile 6 saatte bir yeni sürüm kontrolü yapar; Android bildirim izni açıksa yeni sürümü bildirir. Bildirime dokununca Update Center açılır. APK kurulumu kullanıcı onayıyla yapılır.
+## Ana özellikler
 
-## Platform kısıtları ve kalan işler
-- Bildirim dinleme erişimi ve bilinmeyen kaynaklardan APK yükleme, kullanıcı tarafından Android sistem ekranında ayrıca onaylanır.
-- HDMI kaynağını sistem genelinde değiştirmek herkese açık Android API'siyle garanti edilmez; HayalOS desteklenen TV Input sağlayıcılarında uygulama içi önizleme sunar, aksi halde üretici kurulum ekranına yönlendirir. ADB kontrolü WRITE_SECURE_SETTINGS iznine bağlıdır.
-- Room artık uygulama kullanımı ve akış önbelleği için kullanılır; DataStore dock yönü ve eski ayar geçişi için devrededir. Cfg/Store dışındaki kalan eski SharedPreferences erişimlerinin tamamen kaldırılması için ek refaktör ve migration testleri gereklidir.
-- Update Center yalnızca GitHub Releases içinde yayımlanmış APK varlıklarını indirebilir; henüz release yayımlanmadıysa sürüm bulunamadığını gösterir.
+- Uygulama merkezi: arama, kategoriler, favoriler, son kullanılanlar, gizleme, özel adlandırma ve uygulama menüsü.
+- Dock: yatay/dikey yön, tek/çift satır, simge ölçeği, aralık, etiket ve arka plan saydamlığı.
+- Widget Studio: widget ekleme/kaldırma, sıralama, genişlik/yükseklik, kart biçimi, renk ve yüzey ayarları.
+- Saat ve tarih: 12/24 saat biçimi ve tarih görünürlüğü.
+- Hava durumu: seçilen şehir için Open-Meteo verileri.
+- Namaz vakitleri: şehir seçimi, günlük/haftalık/aylık görünüm, ezan hatırlatması ve farklı müezzin sesleri. İnternet verisi alınamazsa yerel hesaplama yedeği kullanılır.
+- Kur'an widget'ı ve okuyucu: Arapça ayetler, Türkçe Diyanet meali, sûre seçimi ve Mishary Alafasy kıraati.
+- Namaz ve Kur'an widget'ları dikey olarak büyütüldüğünde okunabilir liste görünümüne geçer; kompakt boyutta normal kart görünümünü korur.
+- Haber, spor ve döviz widget'ları kompakt görünümde kayan akış, dikey genişletilmiş görünümde içerik listesi sunar.
+- Medya merkezi: MediaSession üzerinden oynat/duraklat, önceki/sonraki ve albüm görseli.
+- Bildirim merkezi: Android Notification Listener erişimiyle bildirimleri görüntüleme.
+- Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan.
+- Icon Studio: uygulama başına özel simge görseli.
+- Wallpaper Center: cihazdan görsel seçme veya Wikimedia Commons görsellerini kullanma.
+- Profiller: ana kullanıcı, çocuk ve misafir; ebeveyn PIN'i PBKDF2-HMAC-SHA256 ve salt ile saklanır.
+- Kumanda eşleme: cihaz profilleri, özel tuş yakalama, kısa/uzun/çift basma ve iki tuş kombinasyonları.
+- TV/HDMI: Android TV Input Manager tarafından sağlanan girişleri listeleme; cihaz üreticisi izin verirse uygulama içi önizleme.
+- Secure ADB: durum görüntüleme ve yalnızca gerekli sistem izni verilmiş cihazlarda açma/kapatma.
+- Performance Lab: RAM, launcher heap ve ölçülebilen açılış süreleri; tasarruf profili ve rapor.
+- JSON yedekleme/geri yükleme.
+
+## Ayarlar kategorileri
+
+Ayarlar menüsü şu bölümlere ayrılmıştır:
+
+1. Görünüm
+2. Ana ekran
+3. Widget'ler
+4. Uygulamalar
+5. Dock
+6. Akıllı sahneler
+7. Profiller ve güvenlik
+8. Kumanda
+9. Ses ve medya
+10. Bildirimler
+11. İzinler
+12. Güncellemeler
+13. Marka kimliği
+14. Yedekleme
+15. Sistem
+
+Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana kategoriye taşınmıştır. Yinelenen kontroller Widget Studio'dan kaldırılmıştır.
+
+## Güncelleme sistemi
+
+- Update Center, GitHub Releases üzerinden uygulamanın sürümünü ve APK varlıklarını kontrol eder.
+- WorkManager çevrimiçi olduğunda başlangıç kontrolü ve en az 15 dakikalık periyodik kontrol planlar. Android zamanlama koşulları nedeniyle bildirim tam saniyesinde garanti edilmez.
+- Yeni sürüm bildirimi için Android bildirim izni gerekir.
+- APK kurulumu Android paket yükleyicisinin kullanıcı onayıyla yapılır.
+- Mevcut sistem imzalı APK güncellemelerini destekler. Ayrı, genel amaçlı uzaktan içerik paketi/tema dosyası güncelleme sistemi henüz tamamlanmış değildir.
+
+## Veri ve güvenlik
+
+- Room; uygulama kullanım verileri ve akış önbelleği için kullanılır.
+- Preferences DataStore; ayarlar, tema başına düzen ve eski SharedPreferences verilerinin geçişi için kullanılır.
+- Bazı modüllerde SharedPreferences erişimi halen bulunduğundan tam geçiş ve migration testleri devam etmektedir.
+- Bildirim dinleme, bildirim gönderme, tam zamanlı alarm, bilinmeyen kaynaklardan APK yükleme ve Secure ADB gibi özellikler Android sürümüne ve kullanıcı/üretici izinlerine bağlıdır.
+- HDMI kaynağını sistem genelinde değiştirmek tüm cihazlarda açık Android API'siyle garanti edilmez; desteklenmeyen cihazlarda üretici TV ayarlarına yönlendirilir.
+
+## Son güncellemeler
+
+- Orbit özelliği ve artık kullanılmayan ayar/model kayıtları kaldırıldı.
+- Saat biçimi ve tarih gösterimi Ana ekran kategorisine taşındı.
+- Sistem istatistikleri ve haber/spor/döviz yenileme aralığı Widget'ler kategorisine taşındı; Widget Studio'daki yinelenen kontroller kaldırıldı.
+- Dikey büyütülen haber, spor ve döviz kartlarına liste görünümü eklendi.
+- Genişletilmiş günlük namaz görünümünde vakitler dikey liste halinde gösterilir.
 
 ## Derleme
-GitHub Actions her `main` push'unda debug APK üretir: Actions → HayalOS Android APK → Artifacts.
-Yerelde: JDK 17, Android SDK 35, Gradle 8.9 → `gradle assembleDebug`.
+
+GitHub Actions, `4.2.0` dalındaki güncellemelerde Android APK derlemesini çalıştırır. Başarılı çalışmalarda debug ve yapılandırılmışsa imzalı release APK artefaktları üretilir.
+
+Yerel derleme için JDK 17, Android SDK 35 ve Gradle 8.9 kullanılır:
+
+```bash
+gradle assembleDebug
+```
