@@ -211,7 +211,7 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(d.label, color = Ink.muted, fontSize = 8.sp)
                                 Icon(wxIcon(d.code), null, tint = h.a, modifier = Modifier.size(14.dp))
-                                Text(d.max.toString() + "°", color = Ink.text, fontSize = 9.sp)
+                                Text(d.max.toString() + "° / " + d.min.toString() + "°", color = Ink.text, fontSize = 7.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
