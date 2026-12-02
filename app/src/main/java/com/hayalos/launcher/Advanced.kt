@@ -316,6 +316,7 @@ class AdvancedPrefs(context: Context) {
             setRemoteAction(key, "none")
             setRemoteAction(key, "none", true)
             setRemoteDoubleAction(key, "none")
+            setRemoteTripleAction(key, "none")
         }
         defaults.forEach { (key, action) -> setRemoteAction(key, action) }
     }
