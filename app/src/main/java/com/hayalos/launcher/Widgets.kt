@@ -17,6 +17,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -156,7 +157,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
 fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modifier: Modifier = Modifier, size: Dp = 40.dp, action: String? = null, onAction: (() -> Unit)? = null) {
     Panel(modifier, title, action, onAction) {
         if (list.isEmpty()) Text(empty, color = Ink.muted, fontSize = 10.sp)
-        else LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { items(list, key = { it.pkg }) { AppTile(it, ui, size) } }
+        else LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.focusGroup()) { items(list, key = { it.pkg }) { AppTile(it, ui, size) } }
     }
 }
 
@@ -413,20 +414,26 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                 Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp)
             } else {
                 LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f),
+                    Modifier.fillMaxWidth().weight(1f).focusGroup(),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     items(snapshot.items.take(8)) { item ->
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0x221D2A3A))
-                                .clickable(enabled = item.link.isNotBlank()) { opened = item }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
+                        FocusBox(
+                            Modifier.fillMaxWidth(),
+                            RoundedCornerShape(8.dp),
+                            onClick = { if (item.link.isNotBlank()) opened = item }
+                        ) { focused ->
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else Color(0x221D2A3A))
+                                    .border(1.dp, if (focused) LocalTheme.current.hues.a else Color.Transparent, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                             Text(item.title, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
@@ -495,7 +502,7 @@ fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         if (selected.isEmpty()) {
             Text("Film ve dizi kartları için Uygulamalar bölümünden video uygulamalarını seç.", color = Ink.muted, fontSize = 9.sp)
         } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.focusGroup()) {
                 items(selected, key = { it.pkg }) { app ->
                     val latest = notices.filter { it.packageName == app.pkg }.take(2)
                     FocusBox(
@@ -569,7 +576,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     ) {
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
                     items(ui.dock, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
                 }
                 GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
@@ -577,7 +584,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         } else {
             val split = (ui.dock.size + 1) / 2
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                LazyRow(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(Modifier.weight(1f).fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
                     items(ui.dock.take(split), key = { it.pkg }) { AppTile(it, ui, (size * 0.62f * iconScale).coerceIn(20.dp, 54.dp), label = showLabels) }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -611,7 +618,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         HLogo(34.dp)
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
             items(ui.dock, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
         }
         FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
