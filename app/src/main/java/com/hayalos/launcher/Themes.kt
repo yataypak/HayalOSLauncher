@@ -160,8 +160,29 @@ fun Panel(
                 .background(Brush.linearGradient(listOf(Color(0xAA34465F), Color(0x66304058), Color(0x553D5270))))
                 .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x228CCBFF))), RoundedCornerShape(24.dp))
         } else {
-            longPressModifier.clip(panelTheme.shape())
-                .background(panelTheme.panelFill.copy(alpha = chosenAlpha))
+            val surfaceShape = panelTheme.shape()
+            val surfaceAlpha = chosenAlpha.coerceIn(0.25f, 1f)
+            longPressModifier.clip(surfaceShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            panelTheme.hues.a.copy(alpha = 0.13f * surfaceAlpha),
+                            Color(0xCC1D2939).copy(alpha = surfaceAlpha),
+                            Color(0xAA121B28).copy(alpha = surfaceAlpha)
+                        )
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            panelTheme.hues.a.copy(alpha = 0.38f),
+                            Color.White.copy(alpha = 0.12f),
+                            panelTheme.hues.b.copy(alpha = 0.22f)
+                        )
+                    ),
+                    surfaceShape
+                )
         }
         Column(cardModifier.padding(pad)) {
             if (title != null) {
