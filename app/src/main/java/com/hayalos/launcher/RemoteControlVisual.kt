@@ -88,7 +88,7 @@ fun RemoteControlVisual(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 key("INFO", KeyEvent.KEYCODE_INFO, Modifier.weight(1f))
                 key("GUIDE", KeyEvent.KEYCODE_GUIDE, Modifier.weight(1f))
-                key("MENU", KeyEvent.KEYCODE_MENU, Modifier.weight(1f))
+                key("TV", KeyEvent.KEYCODE_TV, Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 key("PREV", KeyEvent.KEYCODE_MEDIA_PREVIOUS, Modifier.weight(1f))
