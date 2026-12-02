@@ -3,8 +3,7 @@ package com.hayalos.launcher
 import androidx.compose.ui.graphics.Color
 
 /**
- * Eight background themes adapted from the MIT-licensed OddOmens/TVLauncher theme model.
- * Each theme is a dark base plus soft radial glows; the TV layout itself stays consistent.
+ * Three TV background treatments, aligned with the primary theme catalog.
  */
 data class TvThemeGlow(val x: Float, val y: Float, val radius: Float, val color: Color)
 data class TvThemeBackground(val id: String, val base: Color, val glows: List<TvThemeGlow>)
@@ -24,6 +23,7 @@ val TvThemeBackgrounds = listOf(
         TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF5A1530)),
         TvThemeGlow(0.95f, 0.95f, 0.40f, Color(0xFF6B3A0E))
     ))
+)
 
 fun tvThemeBackground(id: String): TvThemeBackground =
     TvThemeBackgrounds.firstOrNull { it.id == id } ?: TvThemeBackgrounds.first()
