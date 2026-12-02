@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Slider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -220,6 +221,10 @@ fun WidgetEditDialog(
     onDismiss: () -> Unit
 ) {
     val title = widgetTitle(key)
+    var feedSources by remember(key, themeId) {
+        mutableStateOf(context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
+            .getString(if (key == "sports") "sports" else "news", "") ?: "")
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.width(340.dp).clip(RoundedCornerShape(20.dp))
@@ -262,8 +267,20 @@ fun WidgetEditDialog(
                 "weather" -> GlassButton("Hava durumu şehri: ${ui.city.name}", Icons.Rounded.Public, Modifier.fillMaxWidth()) {
                     ui.cfg.cycle("city", ui.cfg.city, Cities.size)
                 }
-                "news", "sports", "exchange" -> GlassButton("Yenileme aralığı: ${ui.cfg.feedRefreshMinutes.intValue} dk", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
-                    ui.cfg.setInt("feedRefreshMinutes", ui.cfg.feedRefreshMinutes, if (ui.cfg.feedRefreshMinutes.intValue >= 60) 5 else ui.cfg.feedRefreshMinutes.intValue + 5)
+                "news", "sports", "exchange" -> {
+                    GlassButton("Yenileme aralığı: ${ui.cfg.feedRefreshMinutes.intValue} dk", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                        ui.cfg.setInt("feedRefreshMinutes", ui.cfg.feedRefreshMinutes, if (ui.cfg.feedRefreshMinutes.intValue >= 60) 5 else ui.cfg.feedRefreshMinutes.intValue + 5)
+                    }
+                    if (key == "news" || key == "sports") {
+                        Text(if (key == "news") "Haber RSS kaynakları (her satıra bir RSS/Atom adresi). Boş bırakırsan Türkiye haber kaynakları otomatik kullanılır." else "Spor RSS/Atom kaynakları (her satıra bir adres). Boş bırakırsan otomatik futbol skorları kullanılır.", color = Ink.muted, fontSize = 9.sp)
+                        OutlinedTextField(value = feedSources, onValueChange = { feedSources = it }, modifier = Modifier.fillMaxWidth().height(100.dp), placeholder = { Text("https://…/rss.xml") }, textStyle = androidx.compose.ui.text.TextStyle(color = Ink.text, fontSize = 9.sp), maxLines = 5)
+                        GlassButton("Akış adreslerini kaydet", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                            context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE).edit()
+                                .putString(if (key == "sports") "sports" else "news", feedSources.lines().map { it.trim() }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(10).joinToString("\n"))
+                                .apply()
+                            Toast.makeText(context, "Akış kaynakları kaydedildi. Yenileme aralığında uygulanacak.", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
