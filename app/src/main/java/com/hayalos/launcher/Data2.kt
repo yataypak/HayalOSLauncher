@@ -45,6 +45,24 @@ import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.math.tan
 
+/** Uzak servis yanıtlarını bellek tüketimini sınırlayarak oku. */
+private fun readBoundedResponse(connection: HttpURLConnection, maxBytes: Int): String {
+    val declared = connection.contentLengthLong
+    require(declared < 0L || declared <= maxBytes.toLong()) { "Yanıt boyutu sınırı aşıldı" }
+    val output = java.io.ByteArrayOutputStream()
+    connection.inputStream.use { input ->
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= maxBytes) { "Yanıt boyutu sınırı aşıldı" }
+            output.write(buffer, 0, count)
+        }
+    }
+    return output.toString(Charsets.UTF_8.name())
+}
 // ───────────────────────── Şehirler ─────────────────────────
 data class City(val name: String, val lat: Double, val lon: Double)
 
@@ -237,9 +255,9 @@ fun fetchWeather(city: City): Weather? {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
             "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6"
-        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
+        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 6000; instanceFollowRedirects = false; setRequestProperty("Accept", "application/json") }
         if (conn.responseCode != 200) return null
-        val j = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val j = JSONObject(readBoundedResponse(conn, 512 * 1024))
         val cur = j.getJSONObject("current")
         val d = j.getJSONObject("daily")
         val dates = d.getJSONArray("time"); val mx = d.getJSONArray("temperature_2m_max")
@@ -247,7 +265,7 @@ fun fetchWeather(city: City): Weather? {
         val parse = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val out = SimpleDateFormat("EEE", Locale("tr"))
         val days = (0 until dates.length()).map { i ->
-            WxDay(parse.parse(dates.getString(i))?.let { out.format(it) } ?: "", Math.round(mx.getDouble(i)).toInt(), Math.round(mn.getDouble(i)).toInt(), cd.getInt(i))
+            WxDay(parse.apply { isLenient = false; timeZone = TimeZone.getTimeZone("UTC") }.parse(dates.getString(i))?.let { out.format(it) } ?: "", Math.round(mx.getDouble(i)).toInt(), Math.round(mn.getDouble(i)).toInt(), cd.getInt(i))
         }
         Weather(
             Math.round(cur.getDouble("temperature_2m")).toInt(), cur.getInt("weather_code"),
@@ -345,13 +363,14 @@ private fun marketJson(url: String): JSONObject? {
     var conn: HttpURLConnection? = null
     return try {
         conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 4500
-            readTimeout = 4500
+            connectTimeout = 3000
+            readTimeout = 3000
+            instanceFollowRedirects = false
             setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
             setRequestProperty("Accept", "application/json")
         }
         if (conn.responseCode !in 200..299) return null
-        JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        JSONObject(readBoundedResponse(conn, 256 * 1024))
     } catch (_: Exception) { null } finally { conn?.disconnect() }
 }
 
