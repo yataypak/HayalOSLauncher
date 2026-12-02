@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -52,6 +53,12 @@ class MainActivity : ComponentActivity() {
         }
         PrayerReminderScheduler.scheduleNext(this)
         HayalUpdateNotifier.schedule(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val lastContentCheck = RemoteContentUpdates.lastCheck(applicationContext)
+            if (System.currentTimeMillis() - lastContentCheck >= 6L * 60L * 60L * 1000L) {
+                runCatching { RemoteContentUpdates.checkAndInstall(applicationContext) }
+            }
+        }
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
         setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
