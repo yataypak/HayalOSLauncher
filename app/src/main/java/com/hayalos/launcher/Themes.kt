@@ -80,33 +80,21 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// Eight restrained TV background presets adapted from the MIT-licensed TV Launcher project.
-// The home-screen layout stays consistent; only the background glow palette changes.
+// Üç ana TV teması: her biri ayrı kart, köşe ve dock karakteri taşır.
+// Tema kimlikleri eski kullanıcı ayarlarıyla uyumluluk için korunmuştur.
 val Themes = listOf(
-    AppTheme("midnight", "MIDNIGHT", "Gece laciverti • sakin mavi ışık",
-        Hues("Midnight", Color(0xFF9ABEFF), Color(0xFF5478C7), Color(0xFFC2D7FF)),
-        Color(0xCC151D2A), Color(0x665C83C8), Color(0x333B568A), 24.dp, false, FontWeight.SemiBold, true),
-    AppTheme("aurora", "AURORA", "Kuzey ışıkları • zümrüt ve mor",
+    AppTheme("midnight", "CINEMA", "Sinematik • derin gece, mavi vurgu ve geniş afiş yüzeyleri",
+        Hues("Cinema", Color(0xFF9ABEFF), Color(0xFF5478C7), Color(0xFFC2D7FF)),
+        Color(0xCC111925), Color(0x665C83C8), Color(0x333B568A), 26.dp, false, FontWeight.SemiBold, true,
+        light = false, tile = 0, dockStyle = 0),
+    AppTheme("aurora", "AURORA", "Modern • zümrüt ışık, yumuşak kartlar ve dengeli cam yüzeyler",
         Hues("Aurora", Color(0xFF78E2C1), Color(0xFF8D7BDF), Color(0xFF65BBD0)),
-        Color(0xCC102322), Color(0x6678E2C1), Color(0x338D7BDF), 24.dp, false, FontWeight.Medium, true),
-    AppTheme("ember", "EMBER", "Kömür siyahı • sıcak kor ışığı",
-        Hues("Ember", Color(0xFFFFAD7A), Color(0xFFC75B45), Color(0xFFFFD18A)),
-        Color(0xCC261612), Color(0x66FFAD7A), Color(0x33C75B45), 24.dp, false, FontWeight.SemiBold, true),
-    AppTheme("lagoon", "LAGOON", "Derin deniz • turkuaz ve mavi",
-        Hues("Lagoon", Color(0xFF63D5E8), Color(0xFF287DAA), Color(0xFF86C9F4)),
-        Color(0xCC102431), Color(0x6663D5E8), Color(0x33287DAA), 24.dp, false, FontWeight.Medium, true),
-    AppTheme("orchid", "ORCHID", "Gece moru • orkide ve erguvan",
-        Hues("Orchid", Color(0xFFD19BFF), Color(0xFF9256B9), Color(0xFFFFA8D5)),
-        Color(0xCC25172D), Color(0x66D19BFF), Color(0x339256B9), 24.dp, false, FontWeight.Medium, true),
-    AppTheme("forest", "FOREST", "Orman yeşili • doğal zümrüt",
-        Hues("Forest", Color(0xFF8BD99A), Color(0xFF3D8C61), Color(0xFFC5D98C)),
-        Color(0xCC14251B), Color(0x668BD99A), Color(0x333D8C61), 24.dp, false, FontWeight.Medium, true),
-    AppTheme("sunset", "SUNSET", "Alacakaranlık • kehribar ve mercan",
-        Hues("Sunset", Color(0xFFFFC080), Color(0xFFE56F79), Color(0xFFC69BFF)),
-        Color(0xCC281A28), Color(0x66FFC080), Color(0x33E56F79), 24.dp, false, FontWeight.SemiBold, true),
-    AppTheme("graphite", "GRAPHITE", "OLED grafit • nötr metalik tonlar",
-        Hues("Graphite", Color(0xFFE0E5EC), Color(0xFF8E9AA9), Color(0xFFBCC6D3)),
-        Color(0xCC1B1D21), Color(0x66E0E5EC), Color(0x338E9AA9), 24.dp, false, FontWeight.Medium, true)
+        Color(0xCC102322), Color(0x6678E2C1), Color(0x338D7BDF), 30.dp, false, FontWeight.Medium, true,
+        light = false, tile = 1, dockStyle = 1),
+    AppTheme("ember", "MOSAIC", "Canlı • sıcak kor, keskin geometriler ve belirgin odak alanları",
+        Hues("Mosaic", Color(0xFFFFAD7A), Color(0xFFC75B45), Color(0xFFFFD18A)),
+        Color(0xCC211713), Color(0x66FFAD7A), Color(0x33C75B45), 12.dp, true, FontWeight.Bold, false,
+        light = false, tile = 2, dockStyle = 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
