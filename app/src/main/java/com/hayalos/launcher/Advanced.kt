@@ -225,15 +225,24 @@ class AdvancedPrefs(context: Context) {
         }
     }.filter { it.third != "none" }
 
-    fun customRemoteKeys(): List<Pair<Int, String>> = p.all.mapNotNull { (key, value) ->
+    private var customRemoteKeyRevision by mutableStateOf(0)
+
+    fun customRemoteKeys(): List<Pair<Int, String>> {
+        customRemoteKeyRevision // Compose'u yeni yakalanan tuşta yeniden çiz.
+        return p.all.mapNotNull { (key, value) ->
         if (!key.startsWith("remote_label_") || value !is String) null
         else key.removePrefix("remote_label_").toIntOrNull()?.let { it to value }
-    }.sortedBy { it.second }
+        }.sortedBy { it.second }
+    }
 
-    fun mappedRemoteKeyCodes(): Set<Int> = remoteKeyCodes + customRemoteKeys().map { it.first }
+    fun mappedRemoteKeyCodes(): Set<Int> = remoteKeyCodes + customRemoteKeys().map { it.first } +
+        remoteCombos().flatMap { listOf(it.first, it.second) }
 
     fun addCustomRemoteKey(keyCode: Int, label: String) {
-        if (keyCode !in remoteKeyCodes && keyCode > 0) p.edit().putString("remote_label_$keyCode", label).apply()
+        if (keyCode !in remoteKeyCodes && keyCode > 0) {
+            p.edit().putString("remote_label_$keyCode", label).apply()
+            customRemoteKeyRevision++
+        }
     }
 
     fun remoteProfile(): String = p.getString("remote_profile", "android_tv") ?: "android_tv"
