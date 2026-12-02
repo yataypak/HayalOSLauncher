@@ -632,6 +632,8 @@ private fun MarketPulsePanel() {
 fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
     var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var marketIndex by remember { mutableIntStateOf(0) }
+
     LaunchedEffect(Unit) {
         while (true) {
             val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
@@ -640,46 +642,86 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
             delay(60_000L)
         }
     }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(3_000L)
+            marketIndex = (marketIndex + 1) % 4
+        }
+    }
+
+    val titles = listOf("DÖVİZ KURLARI", "ALTIN PİYASASI", "KRİPTO / BITCOIN", "BORSA İSTANBUL")
+    val subtitles = listOf("USD • EUR • GBP • CHF", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • önde gelen coinler", "BIST hisse senetleri")
+    val entries = when (marketIndex) {
+        0 -> snapshot?.forex.orEmpty()
+        1 -> snapshot?.gold.orEmpty()
+        2 -> snapshot?.crypto.orEmpty()
+        else -> snapshot?.stocks.orEmpty()
+    }
+    val accent = when (marketIndex) {
+        0 -> Color(0xFF74D6C5)
+        1 -> Color(0xFFFFD36A)
+        2 -> Color(0xFFB99BFF)
+        else -> Color(0xFF79B8FF)
+    }
+
     Column(
         modifier.fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier)
             .clip(RoundedCornerShape(if (compact) 13.dp else 16.dp))
             .background(Brush.linearGradient(listOf(Color(0xF0182D3B), Color(0xF0101D2B))))
-            .border(1.dp, Color(0x6674D6C5), RoundedCornerShape(if (compact) 13.dp else 16.dp))
+            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(if (compact) 13.dp else 16.dp))
             .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = if (compact) 9.dp else 8.dp),
         verticalArrangement = if (compact) Arrangement.SpaceEvenly else Arrangement.spacedBy(6.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("DÖVİZ", color = Color(0xFF74D6C5), fontSize = if (compact) 9.sp else 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-            Spacer(Modifier.weight(1f))
+            Text(titles[marketIndex], color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(if (snapshot != null) "● CANLI" else if (failed) "ÇEVRİMDIŞI" else "…",
                 color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 7.sp, fontWeight = FontWeight.Bold)
         }
-        val quotes = snapshot?.forex.orEmpty()
-        if (quotes.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(if (compact) 54.dp else 42.dp), contentAlignment = Alignment.Center) {
-                Text(if (failed) "Kur verisi alınamadı" else "Kurlar yükleniyor…",
-                    color = Color(0xFFB9C5D4), fontSize = 8.sp)
+        Text(subtitles[marketIndex], color = Color(0xFF8FA6B8), fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Crossfade(targetState = marketIndex, animationSpec = tween(380), label = "forex-market-rotation") { active ->
+            val activeEntries = when (active) {
+                0 -> snapshot?.forex.orEmpty()
+                1 -> snapshot?.gold.orEmpty()
+                2 -> snapshot?.crypto.orEmpty()
+                else -> snapshot?.stocks.orEmpty()
             }
-        } else if (compact) {
-            quotes.take(7).forEach { quote ->
-                Row(Modifier.fillMaxWidth().height(23.dp).clip(RoundedCornerShape(7.dp))
-                    .background(Color(0x33263849)).padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(quote.symbol.ifBlank { quote.name }, color = Color(0xFF9EB6C8), fontSize = 7.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.widthIn(min = 32.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.weight(1f))
-                    Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = Color.White, fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    Spacer(Modifier.width(3.dp))
-                    Text(quote.changePct?.let { String.format(Locale("tr", "TR"), "%+.1f%%", it) } ?: "—",
-                        color = when { quote.changePct == null -> Color(0xFFB5C0CF); quote.changePct >= 0 -> Color(0xFF73D9A5); else -> Color(0xFFFF8585) },
-                        fontSize = 6.sp, maxLines = 1)
+            if (activeEntries.isEmpty()) {
+                Box(Modifier.fillMaxWidth().height(if (compact) 60.dp else 48.dp), contentAlignment = Alignment.Center) {
+                    Text(if (failed) "Piyasa verisi alınamadı; yeniden denenecek" else "Veriler yükleniyor…",
+                        color = Color(0xFFB9C5D4), fontSize = 8.sp, textAlign = TextAlign.Center)
+                }
+            } else if (compact) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    activeEntries.take(5).forEach { quote ->
+                        Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(7.dp))
+                            .background(Color(0x33263849)).padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(quote.symbol.ifBlank { quote.name }, color = Color(0xFF9EB6C8), fontSize = 7.sp,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = Color.White, fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Spacer(Modifier.width(4.dp))
+                            Text(quote.changePct?.let { String.format(Locale("tr", "TR"), "%+.1f%%", it) } ?: "—",
+                                color = when { quote.changePct == null -> Color(0xFFB5C0CF); quote.changePct >= 0 -> Color(0xFF73D9A5); else -> Color(0xFFFF8585) },
+                                fontSize = 6.sp, maxLines = 1)
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    activeEntries.take(4).forEach { quote -> MarketQuoteTile(quote, accent, Modifier.weight(1f)) }
                 }
             }
-            Text("USD • EUR • GBP • CHF • Altın • diğer kurlar", color = Color(0xFF8FA6B8), fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                quotes.take(4).forEach { quote -> MarketQuoteTile(quote, Color(0xFF74D6C5), Modifier.weight(1f)) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            repeat(4) { index ->
+                Box(Modifier.padding(horizontal = 2.dp).width(if (index == marketIndex) 13.dp else 4.dp)
+                    .height(3.dp).clip(CircleShape).background(if (index == marketIndex) accent else Color.White.copy(alpha = 0.25f)))
+            }
+            if (!compact) {
+                Spacer(Modifier.width(6.dp))
+                Text("3 sn'de otomatik geçiş", color = Color(0xFF8FA6B8), fontSize = 6.sp)
             }
         }
     }
