@@ -140,7 +140,7 @@ fun WallpaperLayer() {
 
 data class WallpaperItem(val url: String, val title: String, val license: String)
 object FreeWallpaperCatalog {
-    val categories = listOf(
+    private val defaultCategories = listOf(
         "Doğa" to "nature landscape forest mountain",
         "Manzara" to "beautiful landscape sea sunset",
         "İslami" to "mosque islamic architecture",
@@ -148,6 +148,20 @@ object FreeWallpaperCatalog {
         "Duygusal" to "sunset sky peaceful landscape",
         "Taraftar" to "football stadium supporters crowd"
     )
+
+    fun categories(context: Context): List<Pair<String, String>> {
+        val raw = RemoteContentUpdates.readText(context, "wallpaper_categories") ?: return defaultCategories
+        return runCatching {
+            val entries = JSONObject(raw).getJSONArray("categories")
+            val remote = (0 until entries.length()).mapNotNull { index ->
+                val item = entries.optJSONObject(index) ?: return@mapNotNull null
+                val title = item.optString("title").trim()
+                val query = item.optString("query").trim()
+                if (title.isBlank() || query.isBlank()) null else title.take(32) to query.take(160)
+            }.take(12)
+            remote.ifEmpty { defaultCategories }
+        }.getOrDefault(defaultCategories)
+    }
     fun fetch(query: String): List<WallpaperItem> {
         val q = URLEncoder.encode(query, "UTF-8")
         val url = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$q&gsrnamespace=6&gsrlimit=14&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=1400&format=json"
@@ -174,7 +188,7 @@ fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
     LaunchedEffect(Unit) { WallpaperState.load(ctx); uri = WallpaperState.uri }
     var category by remember { mutableIntStateOf(0) }
     var selectedCredit by remember { mutableStateOf("") }
-    val categories = FreeWallpaperCatalog.categories
+    val categories = remember { FreeWallpaperCatalog.categories(ctx) }
     val wallpapers by produceState<List<WallpaperItem>>(emptyList(), category) {
         value = withContext(Dispatchers.IO) { runCatching { FreeWallpaperCatalog.fetch(categories[category].second) }.getOrDefault(emptyList()) }
     }
