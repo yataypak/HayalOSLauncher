@@ -664,6 +664,12 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
 
 @Composable
 fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false) {
+    val feedItems = remember(snapshot.items) {
+        snapshot.items.distinctBy { item ->
+            item.title.trim().lowercase(trLocale).replace(Regex("[^\\p{L}\\p{N}]"), "")
+                .ifBlank { item.link.substringBefore("?").trimEnd('/').lowercase(trLocale) }
+        }
+    }
     var opened by remember { mutableStateOf<FeedItem?>(null) }
     val pulse = rememberInfiniteTransition(label = "feed-live").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
@@ -677,7 +683,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
         else -> "CANLI AKIŞ"
     }
     val tickerText = remember(snapshot.items) {
-        snapshot.items.joinToString("     •     ") { item ->
+        feedItems.joinToString("     •     ") { item ->
             buildString {
                 append(item.title)
                 if (item.detail.isNotBlank()) append("  ").append(item.detail)
@@ -686,14 +692,14 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
     }
     Panel(modifier, title = title, pad = 7.dp) {
         if (expanded) {
-            if (snapshot.items.isEmpty()) {
+            if (feedItems.isEmpty()) {
                 Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp)
             } else {
                 LazyColumn(
                     Modifier.fillMaxWidth().weight(1f).focusGroup(),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    items(snapshot.items.take(8)) { item ->
+                    items(feedItems.take(8)) { item ->
                         FocusBox(
                             Modifier.fillMaxWidth(),
                             RoundedCornerShape(8.dp),
@@ -752,8 +758,8 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                             iterations = Int.MAX_VALUE,
                             velocity = 18.dp,
                             initialDelayMillis = 900
-                        ).clickable(enabled = snapshot.items.firstOrNull()?.link?.isNotBlank() == true) {
-                            opened = snapshot.items.firstOrNull()
+                        ).clickable(enabled = feedItems.firstOrNull()?.link?.isNotBlank() == true) {
+                            opened = feedItems.firstOrNull()
                         }
                     )
                 }
@@ -791,7 +797,9 @@ fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.focusGroup()) {
                 items(selected, key = { it.pkg }) { app ->
-                    val latest = notices.filter { it.packageName == app.pkg }.take(2)
+                    val latest = notices.filter { it.packageName == app.pkg }
+                        .distinctBy { it.title.trim().lowercase(trLocale) }.take(2)
+                    val nowPlaying = ui.live.media?.takeIf { it.packageName == app.pkg }
                     FocusBox(
                         Modifier.width(194.dp).height(132.dp),
                         onLongClick = { ui.sheet(app) },
@@ -811,6 +819,13 @@ fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                                     Text("İÇERİK KARTI", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Icon(Icons.Rounded.PlayArrow, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
+                            }
+                            if (nowPlaying != null) {
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(LocalTheme.current.hues.a.copy(alpha = 0.13f)).padding(horizontal = 6.dp, vertical = 5.dp)) {
+                                    Text(if (nowPlaying.playing) "ŞİMDİ OYNATILIYOR" else "SON MEDYA", color = LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(nowPlaying.title, color = Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (nowPlaying.artist.isNotBlank()) Text(nowPlaying.artist, color = Ink.muted, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                             if (latest.isNotEmpty()) {
                                 latest.forEach { notice ->
@@ -937,28 +952,43 @@ fun BrandMark(logo: Dp = 34.dp) {
 @Composable
 fun AnalogClockPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
+    val style = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
     val now = rememberNow(1000)
-    Panel(modifier) {
+    val accent = when (style) {
+        11, 15 -> Color(0xFFFFD479)
+        13, 19 -> Color(0xFF62D9FF)
+        16 -> Color(0xFF79E0B0)
+        18 -> Color.White
+        else -> h.a
+    }
+    Panel(modifier, "Analog saat") {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxHeight().aspectRatio(1f)) {
-                val r = size.minDimension / 2f
+                val r = size.minDimension * 0.46f
                 val c = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(Ink.line, r, c, style = Stroke(2.dp.toPx()))
-                for (i in 0 until 12) {
-                    val a = Math.toRadians(i * 30.0 - 90.0)
-                    val inner = if (i % 3 == 0) 0.80f else 0.88f
-                    drawLine(if (i % 3 == 0) h.a else Ink.muted, Offset(c.x + (r * inner * Math.cos(a)).toFloat(), c.y + (r * inner * Math.sin(a)).toFloat()), Offset(c.x + (r * 0.95f * Math.cos(a)).toFloat(), c.y + (r * 0.95f * Math.sin(a)).toFloat()), 2f)
+                val stroke = (size.minDimension * if (style == 17) 0.035f else 0.018f).coerceAtLeast(1.dp.toPx())
+                drawCircle(accent.copy(alpha = 0.12f), r, c)
+                drawCircle(accent, r, c, style = Stroke(stroke))
+                if (style == 14 || style == 17) drawCircle(accent.copy(alpha = 0.45f), r * 0.84f, c, style = Stroke(stroke * 0.65f))
+                for (i in 0 until 60) {
+                    val a = Math.toRadians(i * 6.0 - 90.0)
+                    val major = i % 5 == 0
+                    val inner = r * if (major) 0.78f else 0.89f
+                    val outer = r * 0.94f
+                    val p1 = Offset(c.x + inner * Math.cos(a).toFloat(), c.y + inner * Math.sin(a).toFloat())
+                    val p2 = Offset(c.x + outer * Math.cos(a).toFloat(), c.y + outer * Math.sin(a).toFloat())
+                    if (style == 11 && major) drawCircle(accent, stroke * 1.25f, p2)
+                    else drawLine(if (major) accent else accent.copy(alpha = 0.45f), p1, p2, if (major) stroke * 1.5f else stroke * 0.65f, StrokeCap.Round)
                 }
                 val cal = Calendar.getInstance().apply { timeInMillis = now }
-                val hr = (cal.get(Calendar.HOUR) + cal.get(Calendar.MINUTE) / 60f) * 30f - 90f
-                val mn = cal.get(Calendar.MINUTE) * 6f - 90f
-                val sc = cal.get(Calendar.SECOND) * 6f - 90f
-                fun hand(deg: Float, len: Float, w: Float, col: Color) {
-                    val a = Math.toRadians(deg.toDouble())
-                    drawLine(col, c, Offset(c.x + (r * len * Math.cos(a)).toFloat(), c.y + (r * len * Math.sin(a)).toFloat()), w, StrokeCap.Round)
+                fun hand(degrees: Float, length: Float, width: Float, color: Color) {
+                    val a = Math.toRadians(degrees.toDouble() - 90.0)
+                    drawLine(color, c, Offset(c.x + r * length * Math.cos(a).toFloat(), c.y + r * length * Math.sin(a).toFloat()), width, StrokeCap.Round)
                 }
-                hand(hr, 0.5f, 5.dp.toPx(), Ink.text); hand(mn, 0.75f, 3.dp.toPx(), Ink.text); hand(sc, 0.82f, 1.5.dp.toPx(), h.a)
-                drawCircle(h.a, 3.dp.toPx(), c)
+                hand((cal.get(Calendar.HOUR) + cal.get(Calendar.MINUTE) / 60f) * 30f, 0.48f, stroke * 2.7f, Ink.text)
+                hand(cal.get(Calendar.MINUTE) * 6f, 0.72f, stroke * 1.65f, Ink.text)
+                if (style != 12 && style != 18) hand(cal.get(Calendar.SECOND) * 6f, 0.82f, stroke * 0.7f, accent)
+                drawCircle(accent, stroke * 2.1f, c)
             }
         }
     }
