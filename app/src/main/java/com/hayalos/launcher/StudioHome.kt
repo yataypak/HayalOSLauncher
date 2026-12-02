@@ -139,6 +139,7 @@ object WidgetLayoutState {
         loadedTheme = themeId
         io.launch {
             val values = HayalSettingsRepository(context).configValues().first()
+            if (loadedTheme != themeId) return@launch
             val storedOrder = if (prefs.contains("order.$themeId")) null else
                 (values["order.$themeId"] as? String ?: values["widget_order_$themeId"] as? String)
             if (!storedOrder.isNullOrBlank()) {
