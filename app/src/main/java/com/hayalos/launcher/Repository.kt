@@ -239,9 +239,15 @@ class HayalFeedRepository(context: Context) {
                 FeedSnapshot(decode(old.payload), old.fetchedAt)
             } else {
                 val items = loader()
+                if (items.isEmpty() && old != null) {
+                    val previous = decode(old.payload)
+                    if (previous.isNotEmpty()) {
+                        return FeedSnapshot(previous, old.fetchedAt, "Güncelleme alınamadı • kayıtlı içerik gösteriliyor")
+                    }
+                }
                 dao.put(FeedCacheEntity(key, key, "", encode(items), now))
                 dao.prune(now - 30L * 24 * 60 * 60 * 1000)
-                FeedSnapshot(items, now)
+                FeedSnapshot(items, now, if (items.isEmpty()) "Henüz içerik alınamadı" else null)
             }
         } catch (e: Exception) {
             val old = runCatching { dao.get(key) }.getOrNull()
