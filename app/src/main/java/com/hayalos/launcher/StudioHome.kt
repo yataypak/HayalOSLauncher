@@ -299,7 +299,7 @@ fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     "exchange" -> cfg.wExchange.value
     "appcards" -> true
     "quran" -> cfg.wQuran.value
-    "continue" -> cfg.wMedia.value
+    "continue" -> cfg.wContinue.value
     else -> false
 }
 
