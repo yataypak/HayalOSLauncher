@@ -117,42 +117,13 @@ object ClockAppearancePrefs {
     }
 }
 
-fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
-    "cosmic" -> setOf("analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran", "continue")
-    "obsidian" -> setOf("media", "quick", "analog", "calendar", "world", "notes", "timer", "system", "news", "sports", "exchange", "appcards", "quran", "continue")
-    "cyber" -> setOf("media", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
-    "quantum" -> setOf("quick", "analog", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
-    "nebula" -> setOf("calendar", "world", "notes", "timer", "analog", "news", "sports", "exchange", "appcards", "quran")
-    "aurora" -> setOf("quick", "analog", "news", "sports", "exchange", "appcards", "quran")
-    "sunset" -> setOf("system", "recent", "favorites", "quick", "world", "timer", "news", "sports", "exchange", "appcards", "quran")
-    "ocean" -> setOf("calendar", "notes", "quick", "news", "sports", "exchange", "appcards", "quran")
-    "crimson" -> setOf("prayer", "favorites", "calendar", "world", "analog", "news", "sports", "exchange", "appcards", "quran")
-    "sakura" -> setOf("media", "recent", "favorites", "system", "quick", "world", "notes", "timer", "news", "sports", "exchange", "appcards", "quran")
-    "studio" -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
-    "horizon" -> setOf("news", "sports", "exchange", "appcards")
-    "atlas" -> setOf("media", "continue", "favorites", "recent", "calendar", "news", "sports", "exchange", "appcards")
-    "zen" -> setOf("continue", "calendar", "notes", "news", "sports", "exchange")
-    "cinema" -> setOf("prayer", "quran", "appcards", "news", "sports", "exchange")
-    "vatan" -> setOf("media", "continue", "news", "sports", "exchange")
-    "appletv" -> setOf("quran", "news", "sports", "exchange", "appcards")
-    "webos" -> setOf("quran", "calendar", "news", "sports", "exchange", "appcards")
-    "googletv" -> setOf("quran", "system", "news", "sports", "exchange", "appcards")
-    "firetv" -> setOf("media", "quran", "news", "sports", "exchange", "appcards")
-    "tizen" -> setOf("quran", "system", "news", "sports", "exchange", "appcards")
-    "prime" -> setOf("continue", "quran", "news", "sports", "exchange", "appcards")
-    "aether" -> setOf("continue", "quran", "news", "sports", "exchange", "appcards")
-    "noirluxe" -> setOf("continue", "quran", "news", "sports", "exchange", "appcards")
-    else -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
-}
+fun defaultWidgetsForTheme(themeId: String): Set<String> = setOf("prayer", "quran")
 
-private fun defaultWidgetWidth(key: String): Int = when (key) { "news", "sports", "exchange" -> 520; "prayer", "quran" -> 360; "continue" -> 340; "appcards" -> 280; else -> 218 }
+private fun defaultWidgetWidth(key: String): Int = when (key) { "prayer", "quran" -> 440; else -> 218 }
 
 private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) {
-    "news", "sports", "exchange" -> 54
-    "prayer", "quran" -> 160
-    "continue" -> 116
-    "appcards" -> 132
-    else -> if (themeId == "studio") 145 else 86
+    "prayer", "quran" -> 230
+    else -> 86
 }
 
 object WidgetLayoutState {
@@ -171,7 +142,7 @@ object WidgetLayoutState {
     val contentScales = mutableStateMapOf<String, Float>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val defaults = listOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
+    private val defaults = listOf("prayer", "quran")
 
     fun load(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         if (loadedTheme == themeId) return
@@ -179,7 +150,7 @@ object WidgetLayoutState {
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); customWidths[it] = prefs.contains("width.$themeId.$it"); customHeights[it] = prefs.contains("height.$themeId.$it"); widths[it] = prefs.getInt("width.$themeId.$it", defaultWidgetWidth(it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 218) 520 else if (it in setOf("prayer", "quran") && saved == 218) 360 else if (it == "continue" && saved == 218) 340 else saved }.coerceIn(80, 640); heights[it] = prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).let { saved -> if (it in setOf("news", "sports", "exchange") && saved == 86) 54 else if (it in setOf("prayer", "quran") && saved == 86) 160 else if (it == "continue" && saved == 86) 116 else if (it == "appcards" && saved == 86) 132 else saved }.coerceIn(50, 360) }
+        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); customWidths[it] = prefs.contains("width.$themeId.$it"); customHeights[it] = prefs.contains("height.$themeId.$it"); widths[it] = if (it in setOf("prayer", "quran")) prefs.getInt("width.$themeId.$it", defaultWidgetWidth(it)).coerceIn(380, 520) else defaultWidgetWidth(it); heights[it] = if (it in setOf("prayer", "quran")) prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).coerceIn(210, 280) else defaultWidgetHeight(themeId, it) }
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
