@@ -36,9 +36,16 @@ object HayalUpdateNotifier {
             return
         }
         createChannel(context)
-        val request = PeriodicWorkRequestBuilder<HayalReleaseWorker>(6, TimeUnit.HOURS)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
+        // Debug kanalında yeni CI derlemelerini daha sık yakala; WorkManager alt sınırı 15 dakikadır.
+        val request = if (BuildConfig.DEBUG) {
+            PeriodicWorkRequestBuilder<HayalReleaseWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+        } else {
+            PeriodicWorkRequestBuilder<HayalReleaseWorker>(6, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+        }
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
@@ -93,14 +100,17 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
             val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
             if (releases.length() == 0) return@withContext Result.success()
+            val debugBuild = BuildConfig.DEBUG || applicationContext.packageName.endsWith(".debug")
             val release = (0 until releases.length()).mapNotNull { releases.optJSONObject(it) }
                 .firstOrNull { candidate ->
-                    (candidate.optJSONArray("assets")?.let { assets ->
+                    if (candidate.optBoolean("draft", false)) return@firstOrNull false
+                    candidate.optJSONArray("assets")?.let { assets ->
                         (0 until assets.length()).any { index ->
-                            val name = assets.optJSONObject(index)?.optString("name").orEmpty()
-                            name.endsWith(".apk", true) && !name.contains("debug", true)
+                            val asset = assets.optJSONObject(index) ?: return@any false
+                            val name = asset.optString("name")
+                            name.endsWith(".apk", true) && name.contains("debug", true) == debugBuild
                         }
-                    } == true)
+                    } == true
                 } ?: return@withContext Result.success()
             val tag = release.optString("tag_name")
             if (tag.isBlank()) return@withContext Result.success()
