@@ -73,77 +73,88 @@ private fun compareVersionLabels(a: String, b: String): Int {
     return 0
 }
 
-private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
+private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): HayalRelease? {
     val channel = if (debugBuild) "debug" else "ci"
     val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-$channel\\.(\\d+)$", RegexOption.IGNORE_CASE)
+    val prefs = context.getSharedPreferences("hayalos_update_feed", Context.MODE_PRIVATE)
+    val cachedXml = prefs.getString("feed_xml", null)
+    val etag = prefs.getString("feed_etag", null)
+    var feedXml: String? = null
+    var connection: HttpURLConnection? = null
+    try {
+        connection = (URL("https://github.com/yataypak/HayalOSLauncher/releases.atom").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000
+            readTimeout = 20000
+            instanceFollowRedirects = true
+            setRequestProperty("Accept", "application/atom+xml, application/xml, text/xml")
+            setRequestProperty("User-Agent", "HayalOS-UpdateCenter/10")
+            setRequestProperty("If-None-Match", etag ?: "")
+        }
+        when (connection.responseCode) {
+            HttpURLConnection.HTTP_OK -> {
+                feedXml = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                prefs.edit().putString("feed_xml", feedXml)
+                    .putString("feed_etag", connection.getHeaderField("ETag"))
+                    .putLong("feed_saved_at", System.currentTimeMillis()).apply()
+            }
+            HttpURLConnection.HTTP_NOT_MODIFIED -> feedXml = cachedXml
+            else -> {
+                val status = connection.responseCode
+                if (!cachedXml.isNullOrBlank()) feedXml = cachedXml
+                else throw IllegalStateException("GitHub yayın akışı alınamadı (HTTP $status).")
+            }
+        }
+    } catch (e: Exception) {
+        if (!cachedXml.isNullOrBlank()) feedXml = cachedXml
+        else throw IllegalStateException("Güncelleme sunucusuna ulaşılamadı: \${e.message ?: "bağlantı hatası"}", e)
+    } finally {
+        connection?.disconnect()
+    }
+    val xml = feedXml ?: throw IllegalStateException("Yayın akışı boş döndü.")
+    val parser = android.util.Xml.newPullParser()
+    parser.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+    parser.setInput(xml.reader())
     var best: HayalRelease? = null
-    var pagesRead = 0
-    // GitHub yayınları oluşturulma tarihine göre sıralanır; sürüm sırası garanti değildir.
-    // İlk eşleşmede durma: sayfaları tara ve en yüksek kanal sürümünü seç.
-    for (page in 1..10) {
-        var connection: HttpURLConnection? = null
-        try {
-            connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page=$page").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 20000
-                instanceFollowRedirects = true
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                setRequestProperty("User-Agent", "HayalOS-UpdateCenter/9")
-                setRequestProperty("Cache-Control", "no-cache")
-                setRequestProperty("Pragma", "no-cache")
-            }
-            val status = connection.responseCode
-            if (status != HttpURLConnection.HTTP_OK) {
-                val errorBody = runCatching {
-                    (connection.errorStream ?: connection.inputStream).bufferedReader().use { it.readText() }
-                }.getOrDefault("")
-                val remaining = connection.getHeaderField("X-RateLimit-Remaining")
-                val detail = when {
-                    status == 403 && remaining == "0" -> "GitHub API istek sınırı doldu; bir süre sonra tekrar dene."
-                    status == 404 -> "GitHub yayın adresi bulunamadı."
-                    status == 502 || status == 503 || status == 504 -> "GitHub geçici olarak yanıt vermiyor."
-                    else -> "HTTP $status (kalan API isteği: " + (remaining ?: "bilinmiyor") + ")"
+    var event = parser.eventType
+    while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+        if (event == org.xmlpull.v1.XmlPullParser.START_TAG && parser.name == "entry") {
+            var title = ""
+            var link = ""
+            var updated = ""
+            var notes = ""
+            var depth = 1
+            while (depth > 0) {
+                event = parser.next()
+                when (event) {
+                    org.xmlpull.v1.XmlPullParser.START_TAG -> if (depth == 1) {
+                        when (parser.name) {
+                            "title" -> title = parser.nextText().trim()
+                            "updated" -> updated = parser.nextText().trim()
+                            "content", "summary" -> notes = parser.nextText()
+                            "link" -> {
+                                val href = parser.getAttributeValue(null, "href").orEmpty()
+                                if (link.isBlank() || parser.getAttributeValue(null, "rel") == "alternate") link = href
+                            }
+                            else -> depth++
+                        }
+                    } else depth++
+                    org.xmlpull.v1.XmlPullParser.END_TAG -> depth--
                 }
-                throw IllegalStateException((detail + " " + errorBody.take(180)).trim())
             }
-            val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            pagesRead++
-            if (releases.length() == 0) break
-            for (releaseIndex in 0 until releases.length()) {
-                val candidate = releases.optJSONObject(releaseIndex) ?: continue
-                if (candidate.optBoolean("draft", false)) continue
-                val tag = candidate.optString("tag_name").trim()
-                if (!tagPattern.matches(tag)) continue
-                val assets = candidate.optJSONArray("assets") ?: continue
-                val expectedAsset = if (debugBuild) "app-debug.apk" else "app-release.apk"
-                var apkUrl: String? = null
-                for (assetIndex in 0 until assets.length()) {
-                    val asset = assets.optJSONObject(assetIndex) ?: continue
-                    if (!asset.optString("name").equals(expectedAsset, ignoreCase = true)) continue
-                    val url = asset.optString("browser_download_url")
-                    if (asset.optString("state") == "uploaded" && url.startsWith("https://") &&
-                        asset.optLong("size", 0L) > 0L) {
-                        apkUrl = url
-                        break
-                    }
-                }
-                val apk = apkUrl ?: continue
-                val found = HayalRelease(
-                    tag, candidate.optString("name").ifBlank { tag }, candidate.optString("body"),
-                    candidate.optString("html_url"), apk,
-                    candidate.optString("published_at").ifBlank { candidate.optString("created_at") }
-                )
+            val tag = Regex("/releases/tag/([^/?#]+)").find(link)?.groupValues?.getOrNull(1).orEmpty()
+            if (tagPattern.matches(tag)) {
+                val assetName = if (debugBuild) "app-debug.apk" else "app-release.apk"
+                val plainNotes = notes.replace(Regex("(?i)<br\\s*/?>"), "\n")
+                    .replace(Regex("(?i)</p>"), "\n").replace(Regex("<[^>]+>"), " ")
+                    .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "”")
+                    .replace("&#39;", "'").replace("&amp;", "&").trim()
+                val found = HayalRelease(tag, title.ifBlank { tag }, plainNotes, link,
+                    "https://github.com/yataypak/HayalOSLauncher/releases/download/$tag/$assetName", updated)
                 if (best == null || compareVersionLabels(found.tag, best!!.tag) > 0) best = found
             }
-            if (releases.length() < 100) break
-        } catch (e: Exception) {
-            throw IllegalStateException(e.message ?: ("GitHub sürümleri okunamadı (sayfa: " + page + ")."), e)
-        } finally {
-            connection?.disconnect()
         }
+        event = parser.next()
     }
-    if (pagesRead == 0) throw IllegalStateException("GitHub sürüm listesi boş yanıt verdi.")
     return best
 }
 
@@ -291,7 +302,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     LaunchedEffect(refresh) {
         loading = true
-        val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) } }
+        val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug"), ctx) } }
         release = check.getOrNull()
         message = when {
             check.isFailure -> "Güncelleme kontrolü başarısız: ${check.exceptionOrNull()?.message ?: "bağlantı hatası"}"
