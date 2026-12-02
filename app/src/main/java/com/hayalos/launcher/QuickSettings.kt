@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -120,7 +121,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
             Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 28.dp).width(400.dp)
+                Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp).fillMaxWidth(0.92f).widthIn(max = 400.dp)
                     .clip(RoundedCornerShape(34.dp)).background(Color(0xF0121A2E))
                     .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = 0.7f), h.b.copy(alpha = 0.4f))), RoundedCornerShape(34.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
