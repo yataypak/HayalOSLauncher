@@ -201,10 +201,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
-        when (page) {
-            "keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security" -> page = "settings"
-            "settings" -> page = "home"
-            else -> if (page != "home") page = "home"
+        when {
+            renaming != null -> renaming = null
+            sheet != null -> sheet = null
+            noteEdit -> noteEdit = false
+            quick -> quick = false
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security") -> page = "settings"
+            page == "settings" -> page = "home"
+            page != "home" -> page = "home"
         }
     }
 
