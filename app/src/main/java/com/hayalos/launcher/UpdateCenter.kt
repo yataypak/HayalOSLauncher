@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
@@ -243,7 +245,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val current = BuildConfig.VERSION_NAME
     val isNewer = release?.tag?.let { compareVersionLabels(it, current) > 0 } == true
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PageHeader("Update Center", "Sürüm kontrolü • güvenli APK indirme • güncelleme geçmişi", onBack)
         Panel(Modifier.fillMaxWidth(), "Yüklü sürüm") {
             Text("HayalOS $current", color = LocalTheme.current.hues.a, fontSize = 22.sp, fontWeight = FontWeight.Bold)
