@@ -484,7 +484,6 @@ fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () 
             Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(15.dp))
         }
     }
-    }
 }
 
 // ───────────────────────── Hızlı erişim ─────────────────────────
