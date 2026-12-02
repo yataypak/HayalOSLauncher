@@ -145,7 +145,7 @@ val Themes = listOf(
         Color(0xE60B1320), Color(0x886EA8FF), Color(0x558DE0D2), 20.dp, false, FontWeight.Medium, true, false, 0, 2),
     AppTheme("prime", "NOVA PRIME", "Premium TV arayüzü • sinematik vitrin, zarif altın detaylar ve akıllı paneller",
         Hues("Nova Prime", Color(0xFFE8C98E), Color(0xFF8CB9D8), Color(0xFFB7A4F5)),
-        Color(0xF00A111B), Color(0x99E8C98E), Color(0x448CB9D8), 24.dp, false, FontWeight.SemiBold, true, false, 0, 2)
+        Color(0xF00A111B), Color(0x99E8C98E), Color(0x448CB9D8), 24.dp, false, FontWeight.SemiBold, true, false, 0, 2),
     AppTheme("aether", "AETHER GLASS", "Kozmik mavi • katmanlı cam yüzeyler ve zarif ışık",
         Hues("Aether Glass", Color(0xFF78CFFF), Color(0xFFB7D9FF), Color(0xFF6B8DFF)),
         Color(0xAA0B1C35), Color(0x8878CFFF), Color(0x44FFFFFF), 26.dp, false, FontWeight.SemiBold, true, false, 0, 2),
