@@ -61,32 +61,7 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
                 "controlroom" -> ControlRoomHome(ui)
                 else -> Column(Modifier.fillMaxSize().focusRestorer().focusGroup()) {
                     Box(Modifier.weight(1f).fillMaxWidth().focusGroup()) {
-                        when (theme.id) {
-                            "obsidian" -> ObsidianHome(ui)
-                            "cyber" -> CyberHome(ui)
-                            "quantum" -> QuantumHome(ui)
-                            "nebula" -> NebulaHome(ui)
-                            "aurora" -> AuroraHome(ui)
-                            "sunset" -> SunsetHome(ui)
-                            "ocean" -> OceanHome(ui)
-                            "crimson" -> CrimsonHome(ui)
-                            "sakura" -> SakuraHome(ui)
-                            "horizon" -> HorizonHome(ui)
-                            "atlas" -> AtlasHome(ui)
-                            "zen" -> ZenHome(ui)
-                            "cinema" -> CinemaHome(ui)
-                            "vatan" -> VatanHome(ui)
-                            "appletv" -> AppleTvHome(ui)
-                            "webos" -> WebOsHome(ui)
-                            "googletv" -> GoogleTvHome(ui)
-                            "firetv" -> FireTvHome(ui)
-                            "tizen" -> TizenHome(ui)
-                            "prime" -> NovaPrimeHome(ui)
-                            "aether" -> AetherGlassHome(ui)
-                            "noirluxe" -> NoirLuxeHome(ui)
-                            "tvos26" -> TvOs26Home(ui)
-                            else -> CosmicHome(ui)
-                        }
+                        ThemeRedesignHome(ui, theme)
                     }
                     // tvOS owns its complete home composition; never append the shared widget strip.
                     if (theme.id !in setOf("tvos26", "cinematic", "controlroom")) ThemeExtraWidgets(ui, theme)
