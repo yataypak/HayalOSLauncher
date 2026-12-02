@@ -485,7 +485,7 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
         }
     }
     val item = snapshot.items.getOrNull(currentIndex)
-    val scaledHeight = 45.dp * sizeScale
+    val scaledHeight = 48.dp * sizeScale
     Row(
         modifier.fillMaxWidth().height(scaledHeight).clip(RoundedCornerShape(9.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xF51A202B), Color(0xF5121A27), Color(0xF51A202B))))
