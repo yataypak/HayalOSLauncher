@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -185,17 +187,37 @@ fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modi
 // ───────────────────────── Saat ─────────────────────────
 @Composable
 fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true) {
-    WidgetLongPressHost("clock", ui, modifier, editable) {
-        val t = LocalTheme.current
-        val accent = t.hues.a
-        val now = rememberNow(10_000)
-        val d = Date(now)
-        val time = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
-        val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
-        val st = if (shadow) TextStyle(shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 8f)) else TextStyle.Default
-        Column {
-            Text(time, color = accent, fontSize = size, fontWeight = t.clockWeight, style = st, lineHeight = size)
-            if (ui.cfg.showDate.value) Text(date, color = Ink.text.copy(alpha = 0.9f), fontSize = dateSize, style = st)
+    val context = LocalContext.current
+    ClockAppearancePrefs.load(context)
+    val scale = ClockAppearancePrefs.sizeScale()
+    val clockColor = when (ClockAppearancePrefs.color.intValue) {
+        0 -> Color.White
+        1 -> Color(0xFFFFD479)
+        2 -> Color(0xFF72D8FF)
+        3 -> Color(0xFF79E0B0)
+        4 -> Color(0xFFC8A6FF)
+        5 -> Color(0xFFFF8D83)
+        else -> LocalTheme.current.hues.a
+    }
+    val now = rememberNow(10_000)
+    val d = Date(now)
+    val time = SimpleDateFormat(
+        if (ui.cfg.clock24.value) "HH:mm" else "h:mm",
+        trLocale
+    ).format(d).let { value ->
+        when (ClockAppearancePrefs.style.intValue) {
+            1 -> value.replace(":", "  :  ")
+            2 -> value.replace(":", " · ")
+            else -> value
+        }
+    }
+    val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
+    val st = if (shadow) TextStyle(shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 8f)) else TextStyle.Default
+    val offsetX = when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
+    WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
+        Column(Modifier.wrapContentWidth()) {
+            Text(time, color = clockColor, fontSize = size * scale, fontWeight = if (ClockAppearancePrefs.style.intValue == 2) FontWeight.Light else LocalTheme.current.clockWeight, style = st, lineHeight = size * scale, maxLines = 1, softWrap = false)
+            if (ui.cfg.showDate.value) Text(date, color = clockColor.copy(alpha = 0.78f), fontSize = dateSize * scale, style = st, maxLines = 1, softWrap = false)
         }
     }
 }
