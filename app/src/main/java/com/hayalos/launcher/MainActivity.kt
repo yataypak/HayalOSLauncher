@@ -219,6 +219,15 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         }
         if (!booting && Perf.homeMs < 0) Perf.homeMs = Perf.since()
     }
+    LaunchedEffect(page) {
+        // Ekran değiştiğinde yarım kalan çoklu basış zamanlayıcılarını ve tuş durumlarını sıfırla.
+        pendingRemoteShorts.values.forEach { it.cancel() }
+        pendingRemoteShorts = emptyMap()
+        lastRemoteTapAtByKey = emptyMap()
+        remoteTapCounts = emptyMap()
+        remoteKeysDown = emptySet()
+        consumedRemoteComboKeys = emptySet()
+    }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
@@ -336,6 +345,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                             }
                         }
                         true
+                    } else if (e.type == KeyEventType.KeyUp && code !in remoteKeysDown && code !in consumedRemoteComboKeys) {
+                        // Odak/ekran değişimi sonrası eşleşmeyen KEY_UP sahte komut çalıştırmasın.
+                        false
                     } else if (code in consumedRemoteComboKeys) {
                         consumedRemoteComboKeys = consumedRemoteComboKeys - code
                         remoteKeysDown = remoteKeysDown - code
