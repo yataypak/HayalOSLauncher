@@ -29,7 +29,12 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            // Keep CI debug updates installable over one another when the persistent signing key is configured.
+            if (hayalSigningReady) signingConfig = signingConfigs.getByName("release")
+        }
         release {
             if (hayalSigningReady) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
