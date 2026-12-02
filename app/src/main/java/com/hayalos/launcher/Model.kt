@@ -230,7 +230,7 @@ class Store(private val p: SharedPreferences, context: Context) {
         io.launch { if (rows.isEmpty()) db.clear() else db.upsertAll(rows) }
     }
 
-    private fun restoreLegacyPreferences(values: Map<String, Any>) {
+    private fun restoreLegacyPreferences(values: Map<String, Any>): Boolean {
         val editor = p.edit()
         values.forEach { (key, value) ->
             if (!p.contains(key)) when (value) {
@@ -242,7 +242,7 @@ class Store(private val p: SharedPreferences, context: Context) {
                 is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
             }
         }
-        if (!editor.commit()) return
+        if (!editor.commit()) return false
         favorites = p.getStringSet("fav", emptySet())?.toSet() ?: emptySet()
         hidden = p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet()
         dock = p.getString("dock", "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
@@ -253,6 +253,7 @@ class Store(private val p: SharedPreferences, context: Context) {
             if (key.startsWith("last.") && value is Long) last[key.removePrefix("last.")] = value
             if (key.startsWith("name.") && value is String) names[key.removePrefix("name.")] = value
         }
+        return true
     }
 
     init {
@@ -267,8 +268,7 @@ class Store(private val p: SharedPreferences, context: Context) {
                 key in setOf("fav", "hidden", "dock", "app_widgets") ||
                     key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
             }
-            if (legacyKeys.isNotEmpty()) {
-                restoreLegacyPreferences(legacyKeys)
+            if (legacyKeys.isNotEmpty() && restoreLegacyPreferences(legacyKeys)) {
                 repository.removeConfigValues(legacyKeys.keys)
             }
             val rows = db.all()
