@@ -1,5 +1,16 @@
 package com.hayalos.launcher
 
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -895,6 +906,87 @@ fun CinematicTvHome(ui: UiCtx) {
     }
 }
 
+
+@Composable
+private fun ControlRoomProfile() {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("hayalos_control_room_profile", android.content.Context.MODE_PRIVATE) }
+    var photoUri by remember { androidx.compose.runtime.mutableStateOf(prefs.getString("photo_uri", null)) }
+    var displayName by remember { androidx.compose.runtime.mutableStateOf(prefs.getString("display_name", "") ?: "") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            photoUri = uri.toString()
+            prefs.edit().putString("photo_uri", photoUri).apply()
+        }
+    }
+    val profileBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, photoUri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                photoUri?.let { saved ->
+                    context.contentResolver.openInputStream(Uri.parse(saved))?.use { stream ->
+                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    }
+                }
+            }.getOrNull()
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Box(
+            Modifier.size(100.dp)
+                .clip(RoundedCornerShape(27.dp))
+                .background(Color(0xFF142B35))
+                .border(2.dp, LocalTheme.current.hues.a.copy(alpha = .85f), RoundedCornerShape(27.dp))
+                .clickable { picker.launch(arrayOf("image/*")) },
+            contentAlignment = Alignment.Center
+        ) {
+            if (profileBitmap != null) {
+                Image(
+                    bitmap = profileBitmap!!,
+                    contentDescription = "Profil fotoğrafı",
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(25.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("＋", color = LocalTheme.current.hues.a, fontSize = 28.sp, fontWeight = FontWeight.Light)
+                    Text("FOTOĞRAF EKLE", color = Color.White.copy(alpha = .8f), fontSize = 7.sp, letterSpacing = 1.sp)
+                }
+            }
+        }
+        BasicTextField(
+            value = displayName,
+            onValueChange = {
+                displayName = it.take(32)
+                prefs.edit().putString("display_name", displayName).apply()
+            },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            ),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp),
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (displayName.isBlank()) {
+                        Text("İsim veya marka yaz", color = Color(0xFF91A6AE), fontSize = 10.sp)
+                    }
+                    inner()
+                }
+            }
+        )
+        Text("DÜZENLEMEK İÇİN SEÇ", color = LocalTheme.current.hues.a.copy(alpha = .72f), fontSize = 6.sp, letterSpacing = 1.1.sp)
+    }
+}
+
 /** Kontrol odası: sabit sol gezinme, bilgi panelleri ve geniş uygulama rafı. */
 @Composable
 fun ControlRoomHome(ui: UiCtx) {
@@ -908,10 +1000,8 @@ fun ControlRoomHome(ui: UiCtx) {
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            HLogo(38.dp)
-            Text("CONTROL\nROOM", color = Color.White, fontSize = 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text("TV LAUNCHER", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.sp)
-            Spacer(Modifier.height(8.dp))
+            ControlRoomProfile()
+            Spacer(Modifier.height(4.dp))
             GlassButton("Ana ekran", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.go("home") }
             GlassButton("Ara", Icons.Rounded.Search, Modifier.fillMaxWidth()) { ui.go("search") }
             GlassButton("Kontrol merkezi", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.go("control") }
