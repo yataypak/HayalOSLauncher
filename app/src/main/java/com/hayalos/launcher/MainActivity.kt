@@ -163,25 +163,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
 
-    val dispatchRemoteAction: (String) -> Unit = { chosen ->
-        if (chosen != "none") performRemoteAction(
-            chosen,
-            { page = it },
-            { tab -> appsTab = tab; page = "apps" },
-            { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } },
-            { operation ->
-                when (operation) {
-                    "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
-                    "volume_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
-                    "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
-                    "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
-                    "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
-                    "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
-                    "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
-                }
-            }
-        )
-    }
 
     LaunchedEffect(page, cfg.wMedia.value, cfg.wContinue.value) {
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
@@ -238,6 +219,27 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         { quick = true }, { noteEdit = true },
         { AppCache.clear(); tick++ }
     )
+
+    val dispatchRemoteAction: (String) -> Unit = { chosen ->
+        if (chosen != "none") performRemoteAction(
+            chosen,
+            { page = it },
+            { tab -> appsTab = tab; page = "apps" },
+            { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } },
+            { operation ->
+                when (operation) {
+                    "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
+                    "volume_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
+                    "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                    "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
+                    "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
+                    "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
+                    "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
+                }
+            }
+        )
+    }
+
 
     val dens = LocalDensity.current
     val density = if (cfg.bigText.value) Density(dens.density, dens.fontScale * 1.2f) else dens
