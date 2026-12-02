@@ -27,7 +27,19 @@ import java.net.URL
 
 private val Context.hayalDataStore by preferencesDataStore(
     name = "hayalos_settings",
-    produceMigrations = { context -> listOf(SharedPreferencesMigration(context, "hayalos_v2"), SharedPreferencesMigration(context, "hayalos_advanced"), SharedPreferencesMigration(context, "hayalos_widget_layout")) }
+    produceMigrations = { context ->
+        fun migration(name: String, excluded: Set<String> = emptySet()) =
+            SharedPreferencesMigration(
+                context,
+                name,
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).all.keys - excluded
+            )
+        listOf(
+            migration("hayalos_v2"),
+            migration("hayalos_advanced", setOf("pin_hash", "pin_salt")),
+            migration("hayalos_widget_layout")
+        )
+    }
 )
 
 enum class DockOrientation { HORIZONTAL, VERTICAL }
@@ -55,6 +67,12 @@ class HayalSettingsRepository(private val context: Context) {
         context.hayalDataStore.edit { prefs ->
             putConfigValue(prefs, key, value)
             if (scopedKey != null) putConfigValue(prefs, scopedKey, value)
+        }
+    }
+
+    suspend fun removeConfigValues(keys: Set<String>) {
+        context.hayalDataStore.edit { prefs ->
+            keys.forEach { prefs.remove(stringPreferencesKey(it)) }
         }
     }
 
