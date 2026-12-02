@@ -658,8 +658,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç", "Wallpaper Center") { ui.go("wallpaper") }
         )
         2 -> listOf(
-            SRow("Ana ekran düzeni", "Ana ekran widget yerleşimini, boyutlarını ve sırasını düzenle", "Düzenle") { ui.go("widgets") },
-            SRow("Ana ekran önizlemesi", "Seçili tema ve widget düzenine dön", "Ana ekran") { onBack() }
+            SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() }
         )
         3 -> listOf(
             SRow("Widget Studio", "Bu temaya widget ekle, kaldır, sırala ve boyutlandır", "Düzenle") { ui.go("widgets") },
