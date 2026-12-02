@@ -898,6 +898,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
         "Temalar, görünüm ve kişiselleştirme" to listOf(
             "Ayarlar → Görünüm bölümünden tema ve ana ekran görünümünü değiştir. Temalar farklı yerleşim ve görsel stiller sunar.",
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
+            "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
             "Marka kimliği ayarlarında ana ekranda kullanılan marka adını ve alt sloganı düzenleyebilirsin.",
             "tvOS 26 Liquid Glass teması; derinlikli gece arka planı, buzlu cam hissi veren paneller, geniş sinematik devam izleme alanı, favori uygulama rafı ve alt dock düzenini bir araya getirir.",
