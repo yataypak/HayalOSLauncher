@@ -568,15 +568,22 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
+    val context = LocalContext.current
+    val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
+    val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
+    val showLabels = dockPrefs.getBoolean("showLabels", false)
+    val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(30.dp)
     Column(
-        modifier.clip(shape).background(t.panelFill.copy(alpha = (t.panelFill.alpha * g).coerceIn(0.05f, 0.97f)))
-            .border(1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape).padding(vertical = 8.dp, horizontal = 6.dp),
+        modifier.clip(shape).background(t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f)))
+            .then(if (backgroundAlpha > 0f) Modifier.border(1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         HLogo(34.dp)
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            items(ui.dock, key = { it.pkg }) { AppTile(it, ui, size, label = false) }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
+            items(ui.dock, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
         }
         FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = if (f) t.hues.a else Ink.text, modifier = Modifier.size(20.dp)) }
