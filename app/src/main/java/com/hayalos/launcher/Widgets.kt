@@ -503,9 +503,10 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
             else Icon(Icons.Rounded.Public, null, tint = Color(0xFF8FA6C2), modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(item?.title ?: snapshot.error ?: "Son dakika haberleri yükleniyor…", color = Color.White, fontSize = 10.sp,
+            val headline = item?.title?.let { "$it     •     $it" } ?: (snapshot.error ?: "Son dakika haberleri yükleniyor…")
+            Text(headline, color = Color.White, fontSize = 10.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 28.dp, initialDelayMillis = 350))
+                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 54.dp, initialDelayMillis = 0))
             Text(item?.detail?.takeIf { it.isNotBlank() } ?: "Türkiye • Güncel haber akışı", color = Color(0xFFFFA6AE), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
