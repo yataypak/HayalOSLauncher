@@ -34,7 +34,7 @@ object HayalUpdateNotifier {
     fun schedule(context: Context) {
         val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("auto_check", true)) {
-            WorkManager.getInstance(context).cancelUniqueWork(WORK)
+            WorkManager.getInstance(context).apply { cancelUniqueWork(WORK); cancelUniqueWork("${WORK}_startup") }
             return
         }
         createChannel(context)
@@ -61,7 +61,7 @@ object HayalUpdateNotifier {
 
     fun setAutomaticCheck(context: Context, enabled: Boolean) {
         context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit().putBoolean("auto_check", enabled).apply()
-        if (enabled) schedule(context) else WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        if (enabled) schedule(context) else WorkManager.getInstance(context).apply { cancelUniqueWork(WORK); cancelUniqueWork("${WORK}_startup") }
     }
 
     private fun createChannel(context: Context) {
