@@ -261,6 +261,11 @@ fun WidgetEditDialog(
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
                 GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
             }
+            GlassButton(if (WidgetLayoutState.alpha(key) > 0f) "Kart arka planını kapat" else "Kart arka planını aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                WidgetLayoutState.setSurface(context, themeId, key, WidgetLayoutState.alpha(key) <= 0f, WidgetLayoutState.rawAlpha(key).takeIf { it > 0f } ?: 0.16f)
+            }
+            Text("Arka plan saydamlığı: %${(WidgetLayoutState.rawAlpha(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
+            Slider(value = WidgetLayoutState.rawAlpha(key), onValueChange = { WidgetLayoutState.setSurface(context, themeId, key, true, it) }, valueRange = 0f..1f)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
                 GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
