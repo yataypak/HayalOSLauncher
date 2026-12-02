@@ -405,10 +405,9 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
             }
         }
     }
-    Panel(modifier, pad = 7.dp) {
+    Panel(modifier, title = title, pad = 7.dp) {
         Row(
-            Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(9.dp))
-                .background(Color(0x221A2638)).padding(horizontal = 9.dp),
+            Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
