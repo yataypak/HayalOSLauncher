@@ -1,5 +1,7 @@
 package com.hayalos.launcher
 
+// Build verification: keep widget source aligned with the current Compose imports.
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
