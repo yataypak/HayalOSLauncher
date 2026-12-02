@@ -171,20 +171,29 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
 
 
-    LaunchedEffect(page, cfg.wMedia.value, cfg.wContinue.value) {
+    LaunchedEffect(page, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
-        val savedTitle = saved.getString("title", "").orEmpty()
-        if (savedTitle.isNotBlank() && live.lastMedia == null) {
-            live.lastMedia = LastMediaInfo(savedTitle, saved.getString("artist", "").orEmpty(), saved.getString("app", "").orEmpty(), saved.getString("package", "").orEmpty())
+        val guestSession = advanced.profile == HayalProfile.GUEST
+        // Misafir oturumunda önceki kullanıcının "Devam et" geçmişini gösterme
+        // ve misafir oturumunda izlenen içeriği kalıcı geçmişe yazma.
+        if (guestSession) {
+            live.lastMedia = null
+        } else {
+            val savedTitle = saved.getString("title", "").orEmpty()
+            if (savedTitle.isNotBlank() && live.lastMedia == null) {
+                live.lastMedia = LastMediaInfo(savedTitle, saved.getString("artist", "").orEmpty(), saved.getString("app", "").orEmpty(), saved.getString("package", "").orEmpty())
+            }
         }
         while (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying") {
             val r = withContext(Dispatchers.Default) { readMedia(ctx) }
             live.mediaPermission = r.first
             live.media = r.second
-            r.second?.let { media ->
-                val last = LastMediaInfo(media.title, media.artist, media.app, media.packageName)
-                live.lastMedia = last
-                saved.edit().putString("title", last.title).putString("artist", last.artist).putString("app", last.app).putString("package", last.packageName).apply()
+            if (!guestSession) {
+                r.second?.let { media ->
+                    val last = LastMediaInfo(media.title, media.artist, media.app, media.packageName)
+                    live.lastMedia = last
+                    saved.edit().putString("title", last.title).putString("artist", last.artist).putString("app", last.app).putString("package", last.packageName).apply()
+                }
             }
             delay(if (cfg.lite.value) 5000L else 2000L)
         }
