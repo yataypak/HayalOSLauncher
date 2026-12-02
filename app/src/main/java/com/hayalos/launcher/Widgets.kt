@@ -269,7 +269,7 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier) {
             !ui.live.mediaPermission -> {
                 Text("Medya bilgisi için bildirim erişimi gerekir.", color = Ink.muted, fontSize = 9.sp)
                 Spacer(Modifier.height(4.dp))
-                GlassButton("İzin ver", Icons.Rounded.Notifications) { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") }
+                GlassButton("İzin ver", Icons.Rounded.Notifications) { ui.go("permissions") }
             }
             m == null -> Text("Çalan medya yok.", color = Ink.muted, fontSize = 10.sp)
             else -> Column {
