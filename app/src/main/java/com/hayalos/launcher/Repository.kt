@@ -5,6 +5,8 @@ import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -87,6 +89,8 @@ class HayalSettingsRepository(private val context: Context) {
         when (value) {
             is Boolean -> prefs[booleanPreferencesKey(key)] = value
             is Int -> prefs[intPreferencesKey(key)] = value
+            is Long -> prefs[longPreferencesKey(key)] = value
+            is Float -> prefs[floatPreferencesKey(key)] = value
             is String -> prefs[stringPreferencesKey(key)] = value
             is Set<*> -> prefs[stringSetPreferencesKey(key)] = value.filterIsInstance<String>().toSet()
         }
