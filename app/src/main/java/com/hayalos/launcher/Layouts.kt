@@ -74,6 +74,8 @@ private fun ThemeHomeContent(ui: UiCtx, theme: AppTheme) {
                             "firetv" -> FireTvHome(ui)
                             "tizen" -> TizenHome(ui)
                             "prime" -> NovaPrimeHome(ui)
+                            "aether" -> AetherGlassHome(ui)
+                            "noirluxe" -> NoirLuxeHome(ui)
                             else -> CosmicHome(ui)
                         }
                     }
