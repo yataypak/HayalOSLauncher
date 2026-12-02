@@ -444,7 +444,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat()) {
             when (key) {
         "clock" -> Panel(widgetModifier, "Saat ve tarih") { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }
-        "weather" -> WeatherPanel(ui, widgetModifier, editable = false)
+        "weather" -> WeatherPanel(ui, widgetModifier, forecast = WidgetLayoutState.height("weather") >= 110, editable = false)
         "prayer" -> PrayerPanel(ui, widgetModifier, editable = false, fullDashboard = true, expanded = WidgetLayoutState.height("prayer") >= 210)
         "media" -> MediaPanel(ui, widgetModifier)
         "system" -> SystemPanel(ui, widgetModifier)
