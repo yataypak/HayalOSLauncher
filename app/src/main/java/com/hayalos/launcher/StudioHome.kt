@@ -549,7 +549,7 @@ fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     "favorites" -> cfg.wFav.value
     "recent" -> cfg.wRecent.value
     "quick" -> cfg.wQuick.value
-    "analog" -> cfg.wAnalog.value
+    "analog" -> cfg.moduleLifestyle.value && cfg.wAnalog.value
     "appcards" -> true
     else -> false
 }
