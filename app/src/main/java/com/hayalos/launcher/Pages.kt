@@ -764,7 +764,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
                 scope.launch { settingsRepository.setDockOrientation(activeTheme.id, next); ui.live.dockOrientation = next }
             },
-            SRow("Dock satır sayısı", "Yalnızca seçili tema için", if (advanced.dockRowsFor(activeTheme.id) == 1) "Tek sıra" else "İki sıra") { advanced.changeDockRows(activeTheme.id, if (advanced.dockRowsFor(activeTheme.id) == 1) 2 else 1) },
+            SRow("Dock satır sayısı", "Seçili tema için 1–3 satır • tvOS tarzı geniş dock", when (advanced.dockRowsFor(activeTheme.id)) { 1 -> "Tek sıra"; 2 -> "İki sıra"; else -> "Üç sıra" }) { advanced.changeDockRows(activeTheme.id, if (advanced.dockRowsFor(activeTheme.id) >= 3) 1 else advanced.dockRowsFor(activeTheme.id) + 1) },
             SRow("Dock simge boyutu", "Dock uygulama simgelerini büyüt veya küçült", "${(ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getFloat("iconScale", 1f) * 100).toInt()}%") {
                 val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
                 val v = p.getFloat("iconScale", 1f); p.edit().putFloat("iconScale", if (v >= 1.45f) .65f else v + .15f).apply()
