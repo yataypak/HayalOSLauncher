@@ -1,5 +1,6 @@
 package com.hayalos.launcher
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -278,9 +279,18 @@ private fun DrawScope.blob(c: Color, cx: Float, cy: Float, r: Float, a: Float) {
     drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy))
 }
 
-/** Temaya özel canlı arka plan. */
+/** Tema değişiminde odak ve ana ekran ağacını yeniden kurmadan arka planı yumuşakça geçir. */
 @Composable
 fun ThemeBackground(theme: AppTheme, animate: Boolean) {
+    Crossfade(targetState = theme.id, animationSpec = tween(durationMillis = 420), label = "themeBackground") { targetId ->
+        val targetTheme = remember(targetId) { Themes.firstOrNull { it.id == targetId } ?: theme }
+        ThemeBackgroundCanvas(targetTheme, animate)
+    }
+}
+
+/** Temaya özel canlı arka plan çizimi. */
+@Composable
+private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean) {
     val inf = rememberInfiniteTransition(label = "themeBg")
     val tAnim = inf.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(70000, easing = LinearEasing)), label = "bgT")
     val h = theme.hues
