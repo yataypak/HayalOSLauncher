@@ -206,23 +206,50 @@ private fun localizeReleaseLine(raw: String): Pair<String, String> {
     val line = raw.trim().removePrefix("-").removePrefix("*").trim()
     val lower = line.lowercase(Locale.ROOT)
     val group = when {
-        listOf("fix", "bug", "hata", "düzelt").any { lower.contains(it) } -> "DÜZELTMELER"
-        listOf("add", "feature", "implement", "ekle", "özellik").any { lower.contains(it) } -> "YENİ ÖZELLİKLER"
-        listOf("performance", "optim", "speed", "hız").any { lower.contains(it) } -> "PERFORMANS"
-        listOf("theme", "design", "ui", "arayüz", "tema").any { lower.contains(it) } -> "TASARIM"
+        listOf("fix", "bug", "crash", "error", "hata", "düzelt").any { lower.contains(it) } -> "DÜZELTMELER"
+        listOf("add", "feature", "implement", "introduc", "new ", "ekle", "özellik").any { lower.contains(it) } -> "YENİ ÖZELLİKLER"
+        listOf("performance", "optim", "speed", "startup", "cache", "performans", "hız").any { lower.contains(it) } -> "PERFORMANS"
+        listOf("theme", "design", "ui", "layout", "visual", "arayüz", "tema", "tasarım").any { lower.contains(it) } -> "TASARIM"
         else -> "DİĞER GELİŞTİRMELER"
     }
-    val known = when {
-        lower.startsWith("remove unsupported focusgroup") -> "Widget Studio derlemesini engelleyen uyumsuz odak düzenleyicisi kaldırıldı."
-        lower.startsWith("add persistent pin cooldown") -> "PIN güvenliği güçlendirildi; art arda hatalı girişlerde geçici kilit uygulanıyor."
-        lower.startsWith("validate and stage remote content") -> "Uzaktan içerik paketleri yayımlanmadan önce doğrulanıyor."
-        lower.startsWith("cache prayer/quran") -> "Namaz ve Kur’an içeriklerinde önbellekleme ve veri doğrulaması iyileştirildi."
-        lower.startsWith("fix") -> "Düzeltildi: " + line.substringAfter(':', line.removePrefix("fix")).trim()
-        lower.startsWith("add") -> "Eklendi: " + line.substringAfter(':', line.removePrefix("add")).trim()
-        lower.startsWith("improve") -> "İyileştirildi: " + line.substringAfter(':', line.removePrefix("improve")).trim()
-        else -> line
+    val description = when {
+        lower.contains("focusgroup") || lower.contains("focus group") || lower.contains("focus navigation") ->
+            "TV kumandasıyla odaklanma ve gezinme davranışı iyileştirildi."
+        lower.contains("guest") || lower.contains("child profile") || lower.contains("parental") ->
+            "Misafir ve çocuk profillerinde gizlilik ve erişim kontrolleri güçlendirildi."
+        lower.contains("media history") || lower.contains("recent") || lower.contains("most used") ->
+            "Son kullanılan uygulamalar ve medya geçmişinin gösterimi düzenlendi."
+        lower.contains("thumbnail") || lower.contains("image") || lower.contains("rss") || lower.contains("espn") ->
+            "Haber ve spor akışlarına görseller ve küçük resimler eklendi."
+        lower.contains("prayer") || lower.contains("quran") || lower.contains("adhan") ->
+            "Namaz vakitleri, ezan bildirimleri ve Kur’an bileşenleri geliştirildi."
+        lower.contains("widget") ->
+            "Widget bileşenlerinin görünümü, kullanımı ve kararlılığı iyileştirildi."
+        lower.contains("theme") || lower.contains("design") || lower.contains("interface") || lower.contains("ui ") ->
+            "Tema ve arayüz deneyiminde görsel düzenlemeler yapıldı."
+        lower.contains("pin") || lower.contains("security") || lower.contains("secure") ->
+            "Güvenlik ve PIN koruması güçlendirildi."
+        lower.contains("update") || lower.contains("release") || lower.contains("download") || lower.contains("install") ->
+            "Güncelleme kontrolü, indirme ve kurulum süreçleri iyileştirildi."
+        lower.contains("cache") || lower.contains("startup") || lower.contains("performance") || lower.contains("optim") ->
+            "Önbellek kullanımı ve performans iyileştirildi."
+        lower.startsWith("fix") || lower.startsWith("bug") || lower.startsWith("resolve") ->
+            "Tespit edilen hata giderildi ve ilgili bölümün kararlılığı artırıldı."
+        lower.startsWith("add") || lower.startsWith("implement") || lower.startsWith("introduce") ->
+            "Yeni işlev eklendi ve uygulamaya entegre edildi."
+        lower.startsWith("remove") || lower.startsWith("delete") ->
+            "Soruna neden olan veya artık gerekmeyen bileşen kaldırıldı."
+        lower.startsWith("improve") || lower.startsWith("update") || lower.startsWith("refactor") ->
+            "İlgili bölümün işleyişi ve kararlılığı iyileştirildi."
+        else -> when (group) {
+            "DÜZELTMELER" -> "Bu sürümde ilgili hata giderildi ve uygulamanın kararlılığı artırıldı."
+            "YENİ ÖZELLİKLER" -> "Uygulamaya yeni bir işlev ve kullanım iyileştirmesi eklendi."
+            "PERFORMANS" -> "Uygulamanın performansı ve kaynak kullanımı iyileştirildi."
+            "TASARIM" -> "Arayüz ve görsel deneyim üzerinde iyileştirmeler yapıldı."
+            else -> "Uygulamanın ilgili bölümünde geliştirme ve kararlılık iyileştirmeleri yapıldı."
+        }
     }
-    return group to known.replace(Regex("[a-f0-9]{7,40}", RegexOption.IGNORE_CASE), "").trim()
+    return group to description
 }
 
 @Composable
@@ -282,7 +309,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             } else {
                 val r = release!!
                 Text(if (isNewer) "YENİ SÜRÜM" else "SON YAYIN", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text(r.title, color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("HayalOS güncellemesi", color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(r.tag, color = Ink.muted, fontSize = 11.sp)
                 Text("Yayın tarihi: ${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
                 Text(if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni." else "Cihazındaki sürüm bu yayınla aynı veya daha yeni.", color = Ink.text, fontSize = 11.sp)
