@@ -45,9 +45,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -60,7 +64,30 @@ object WallpaperState {
         if (uri == null) uri = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE).getString("wallpaper_uri", null)
     }
 
-    fun setRemote(context: Context, value: String) { uri = value; context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE).edit().putString("wallpaper_uri", value).apply() }
+    fun setRemote(context: Context, value: String) {
+        // Remote wallpaper is cached inside app storage so it survives process restarts,
+        // temporary network loss and Wikimedia thumbnail URL changes.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val cached = File(context.filesDir, "wallpaper_${value.hashCode().toUInt().toString(16)}.img")
+            val localUri = runCatching {
+                if (!cached.exists() || cached.length() == 0L) {
+                    val connection = (URL(value).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000; readTimeout = 20000; instanceFollowRedirects = true
+                    }
+                    try {
+                        if (connection.responseCode !in 200..299) throw IllegalStateException("Wallpaper download failed")
+                        connection.inputStream.use { input -> cached.outputStream().use { output -> input.copyTo(output) } }
+                    } finally { connection.disconnect() }
+                }
+                if (cached.length() > 0L) Uri.fromFile(cached).toString() else value
+            }.getOrDefault(value)
+            withContext(Dispatchers.Main) {
+                uri = localUri
+                context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE).edit()
+                    .putString("wallpaper_uri", localUri).apply()
+            }
+        }
+    }
 
     fun set(context: Context, value: Uri?) {
         uri = value?.toString()
