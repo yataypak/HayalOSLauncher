@@ -2,6 +2,7 @@ package com.hayalos.launcher
 
 import com.hayalos.launcher.service.HayalNotificationListener
 
+import android.content.Context
 import android.os.Build
 import android.graphics.BitmapFactory
 import android.webkit.WebView
