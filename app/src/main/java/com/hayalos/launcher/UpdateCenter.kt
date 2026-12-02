@@ -164,7 +164,7 @@ private suspend fun downloadAndInstallHayalApk(context: Context, url: String, on
             setRequestProperty("Accept", "application/vnd.android.package-archive")
             setRequestProperty("Cache-Control", "no-cache")
         }
-        require(connection.responseCode == HttpURLConnection.HTTP_OK) { "APK sunucusuna ulaşılamadı (\${connection.responseCode})." }
+        require(connection.responseCode == HttpURLConnection.HTTP_OK) { "APK sunucusuna ulaşılamadı (${connection.responseCode})." }
         val length = connection.contentLengthLong
         require(length in 1..(300L * 1024L * 1024L)) { "APK dosya boyutu geçersiz." }
         val installer = context.packageManager.packageInstaller
@@ -193,7 +193,7 @@ private suspend fun downloadAndInstallHayalApk(context: Context, url: String, on
         "Güncelleme Android'in güvenli kurulum onayına gönderildi. Açılan ekranda onay vererek tamamla."
     } catch (e: Exception) {
         if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
-        "Güncelleme başlatılamadı: \${e.message ?: "bilinmeyen hata"}"
+        "Güncelleme başlatılamadı: ${e.message ?: "bilinmeyen hata"}"
     } finally { connection?.disconnect() }
 }
 
@@ -279,7 +279,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text(if (isNewer) "YENİ SÜRÜM" else "SON YAYIN", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Text(r.title, color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(r.tag, color = Ink.muted, fontSize = 11.sp)
-                Text("Yayın tarihi: \${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
+                Text("Yayın tarihi: ${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
                 Text(if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni." else "Cihazındaki sürüm bu yayınla aynı veya daha yeni.", color = Ink.text, fontSize = 11.sp)
                 if (isNewer) {
                     GlassButton(if (installing) "Güncelleme hazırlanıyor…" else "Şimdi güncelle", Icons.Rounded.Download, Modifier.fillMaxWidth()) {
@@ -331,7 +331,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     contentChecking = true
                     scope.launch {
                         val result = withContext(Dispatchers.IO) { runCatching { RemoteContentUpdates.checkAndInstall(ctx) } }
-                        contentMessage = result.fold({ it.message }, { "İçerik güncellemesi başarısız: \${it.message ?: "bağlantı hatası"}" })
+                        contentMessage = result.fold({ it.message }, { "İçerik güncellemesi başarısız: ${it.message ?: "bağlantı hatası"}" })
                         contentLastCheck = RemoteContentUpdates.lastCheck(ctx); contentChecking = false
                     }
                 }
