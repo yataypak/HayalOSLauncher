@@ -93,41 +93,50 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         val debugBuild = BuildConfig.DEBUG || applicationContext.packageName.endsWith(".debug")
-        val baseVersion = BuildConfig.VERSION_NAME.substringBefore("-")
-        val expectedPrefix = "v$baseVersion-" + if (debugBuild) "debug." else "ci."
+        val channel = if (debugBuild) "debug" else "ci"
+        val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-$channel\\.(\\d+)$", RegexOption.IGNORE_CASE)
         try {
             var matchingRelease: JSONObject? = null
-            // Çok sayıda debug yayını, imzalı CI yayınlarını ilk sayfanın dışına iter.
+            fun compareTags(left: String, right: String): Int {
+                val a = Regex("[0-9]+").findAll(left).mapNotNull { it.value.toIntOrNull() }.toList()
+                val b = Regex("[0-9]+").findAll(right).mapNotNull { it.value.toIntOrNull() }.toList()
+                for (index in 0 until maxOf(a.size, b.size)) {
+                    val x = a.getOrElse(index) { 0 }; val y = b.getOrElse(index) { 0 }
+                    if (x != y) return x.compareTo(y)
+                }
+                return 0
+            }
+            // Sabit baseVersion filtresi kaldırıldı; 4.4.x kurulumları 4.5.x yayınlarını da bulur.
             for (page in 1..10) {
                 var connection: HttpURLConnection? = null
                 val releases = try {
                     connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page=$page").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 12000
-                        readTimeout = 15000
-                        instanceFollowRedirects = true
+                        connectTimeout = 12000; readTimeout = 20000; instanceFollowRedirects = true
                         setRequestProperty("Accept", "application/vnd.github+json")
-                        setRequestProperty("User-Agent", "HayalOS-Update-Notifier/2")
+                        setRequestProperty("User-Agent", "HayalOS-Update-Notifier/3")
                         setRequestProperty("Cache-Control", "no-cache")
                     }
                     if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext Result.retry()
                     JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-                } finally {
-                    connection?.disconnect()
-                }
+                } finally { connection?.disconnect() }
                 if (releases.length() == 0) break
-                matchingRelease = (0 until releases.length()).asSequence()
-                    .mapNotNull { releases.optJSONObject(it) }
-                    .firstOrNull { candidate ->
-                        if (candidate.optBoolean("draft", false)) return@firstOrNull false
-                        if (!candidate.optString("tag_name").startsWith(expectedPrefix, ignoreCase = true)) return@firstOrNull false
-                        val assets = candidate.optJSONArray("assets") ?: return@firstOrNull false
-                        (0 until assets.length()).any { index ->
-                            val asset = assets.optJSONObject(index) ?: return@any false
-                            val name = asset.optString("name")
-                            name.endsWith(".apk", true) && name.contains("debug", true) == debugBuild
-                        }
+                for (index in 0 until releases.length()) {
+                    val candidate = releases.optJSONObject(index) ?: continue
+                    if (candidate.optBoolean("draft", false)) continue
+                    val tag = candidate.optString("tag_name")
+                    if (!tagPattern.matches(tag)) continue
+                    val assets = candidate.optJSONArray("assets") ?: continue
+                    val hasApk = (0 until assets.length()).any { assetIndex ->
+                        val asset = assets.optJSONObject(assetIndex) ?: return@any false
+                        asset.optString("state") == "uploaded" &&
+                            asset.optString("name").endsWith(".apk", true) &&
+                            asset.optString("name").contains("debug", true) == debugBuild &&
+                            asset.optLong("size", 0L) > 0L
                     }
-                if (matchingRelease != null) break
+                    if (!hasApk) continue
+                    val oldTag = matchingRelease?.optString("tag_name").orEmpty()
+                    if (matchingRelease == null || compareTags(tag, oldTag) > 0) matchingRelease = candidate
+                }
             }
             prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
             val release = matchingRelease ?: return@withContext Result.success()
@@ -135,12 +144,10 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
             val current = BuildConfig.VERSION_NAME
             val numbers = Regex("[0-9]+")
             fun version(value: String) = numbers.findAll(value).mapNotNull { it.value.toIntOrNull() }.toList()
-            val remote = version(tag)
-            val installed = version(current)
+            val remote = version(tag); val installed = version(current)
             var newer = false
             for (i in 0 until maxOf(remote.size, installed.size)) {
-                val a = remote.getOrElse(i) { 0 }
-                val b = installed.getOrElse(i) { 0 }
+                val a = remote.getOrElse(i) { 0 }; val b = installed.getOrElse(i) { 0 }
                 if (a != b) { newer = a > b; break }
             }
             val notified = prefs.getString("last_notified_tag", "") ?: ""
