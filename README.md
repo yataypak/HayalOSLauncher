@@ -21,7 +21,7 @@ HayalOS; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşa
 - Dock: yatay/dikey yön, tek/çift satır, simge ölçeği, aralık, etiket ve arka plan saydamlığı.
 - Widget Studio: widget ekleme/kaldırma, sıralama, genişlik/yükseklik, kart biçimi, renk ve yüzey ayarları.
 - Saat ve tarih: 12/24 saat biçimi ve tarih görünürlüğü.
-- Hava durumu: seçilen şehir için Open-Meteo verileri.
+- Hava durumu: seçilen şehir için Open-Meteo verileri; widget dikey büyütüldüğünde beş günlük tahmin ve günlük en yüksek/en düşük sıcaklıklar.
 - Namaz vakitleri: şehir seçimi, günlük/haftalık/aylık görünüm, ezan hatırlatması ve farklı müezzin sesleri. İnternet verisi alınamazsa yerel hesaplama yedeği kullanılır; alarmlar yeniden başlatma, saat dilimi/saat değişikliği ve uygulama güncellemesi sonrasında yeniden kurulur.
 - Kur'an widget'ı ve okuyucu: Arapça ayetler, Türkçe Diyanet meali, sûre seçimi ve Mishary Alafasy kıraati.
 - Namaz ve Kur'an widget'ları dikey olarak büyütüldüğünde okunabilir liste görünümüne geçer; kompakt boyutta normal kart görünümünü korur.
@@ -85,6 +85,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 - Genişletilmiş günlük namaz görünümünde vakitler dikey liste halinde gösterilir.
 - Kur'an okuyucusunda ses akışı hataları yakalanır; oynatma durumu sıfırlanır ve yeniden deneme için hata bilgisi gösterilir.
 - Namaz alarmları uygulama güncellemesinden sonra da otomatik yeniden planlanır.
+- Dikey büyütülen hava durumu widget'ına beş günlük tahmin ve en yüksek/en düşük sıcaklıklar eklendi.
 - Haber, spor ve döviz akışlarında yenileme boş sonuç döndürürse son geçerli önbellek korunur; kompakt kartta önbellek durumu belirtilir.
 - JSON yedekleme/geri yükleme DataStore kayıtlarını da kapsayacak şekilde genişletildi.
 - Remote Content Updates: uygulama açılışında 6 saatte bir kontrol, Update Center'da elle kontrol ve SHA-256 doğrulamalı JSON katalog indirme.
