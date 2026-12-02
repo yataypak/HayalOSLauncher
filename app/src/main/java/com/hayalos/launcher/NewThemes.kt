@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Icon
@@ -212,7 +214,10 @@ fun TvOs26Home(ui: UiCtx) {
             }
             Spacer(Modifier.weight(1f))
             if (c.wClock.value) ClockBlock(ui, 25.sp, dateSize = 9.sp)
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(10.dp))
+            GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
+            GlassButton("Uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+            Spacer(Modifier.width(10.dp))
             StatusIcons(ui)
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
