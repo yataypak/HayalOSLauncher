@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -385,7 +386,7 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier) {
+fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false) {
     var opened by remember { mutableStateOf<FeedItem?>(null) }
     val pulse = rememberInfiniteTransition(label = "feed-live").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
@@ -407,38 +408,63 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
         }
     }
     Panel(modifier, title = title, pad = 7.dp) {
-        Row(
-            Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("●", color = Color(0xFFFF465B).copy(alpha = pulse), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text(
-                tickerLabel,
-                color = if (tickerLabel == "SON DAKİKA") Color(0xFFFF6677) else LocalTheme.current.hues.a,
-                fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
-            )
-            Box(Modifier.width(1.dp).height(15.dp).background(Ink.line))
-            if (tickerText.isBlank()) {
-                Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+        if (expanded) {
+            if (snapshot.items.isEmpty()) {
+                Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp)
             } else {
-                Text(
-                    tickerText,
-                    color = Ink.text,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.weight(1f).basicMarquee(
-                        iterations = Int.MAX_VALUE,
-                        velocity = 18.dp,
-                        initialDelayMillis = 900
-                    ).clickable(enabled = snapshot.items.firstOrNull()?.link?.isNotBlank() == true) {
-                        opened = snapshot.items.firstOrNull()
+                LazyColumn(
+                    Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    items(snapshot.items.take(8)) { item ->
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x221D2A3A))
+                                .clickable(enabled = item.link.isNotBlank()) { opened = item }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(item.title, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                )
+                }
             }
-            Text(if (snapshot.error != null) "ÖNB." else "CANLI", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+        } else {
+            Row(
+                Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("●", color = Color(0xFFFF465B).copy(alpha = pulse), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    tickerLabel,
+                    color = if (tickerLabel == "SON DAKİKA") Color(0xFFFF6677) else LocalTheme.current.hues.a,
+                    fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
+                )
+                Box(Modifier.width(1.dp).height(15.dp).background(Ink.line))
+                if (tickerText.isBlank()) {
+                    Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+                } else {
+                    Text(
+                        tickerText,
+                        color = Ink.text,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.weight(1f).basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            velocity = 18.dp,
+                            initialDelayMillis = 900
+                        ).clickable(enabled = snapshot.items.firstOrNull()?.link?.isNotBlank() == true) {
+                            opened = snapshot.items.firstOrNull()
+                        }
+                    )
+                }
+                Text(if (snapshot.error != null) "ÖNB." else "CANLI", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+            }
         }
     }
     opened?.let { item ->
