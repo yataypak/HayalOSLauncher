@@ -546,7 +546,8 @@ private fun MarketPulsePanel() {
     var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
     var groupIndex by remember { mutableIntStateOf(0) }
     var loadFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    var refreshKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refreshKey) {
         while (true) {
             val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
             if (latest != null) { snapshot = latest; loadFailed = false }
@@ -573,8 +574,17 @@ private fun MarketPulsePanel() {
                 Text("PİYASA RADARI", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 Text(titles[groupIndex] + "  •  " + subtitles[groupIndex], color = accent, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(if (snapshot != null) "GÜNCEL VERİ" else if (loadFailed) "BAĞLANTI BEKLENİYOR" else "VERİ ALINIYOR",
-                color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (snapshot != null) "GÜNCEL VERİ" else if (loadFailed) "BAĞLANTI BEKLENİYOR" else "VERİ ALINIYOR",
+                    color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                FocusBox(Modifier.height(22.dp).width(66.dp), RoundedCornerShape(7.dp), onClick = { refreshKey++ }) { focused ->
+                    Row(Modifier.fillMaxSize().background(if (focused) Color.White.copy(alpha = .12f) else Color.Transparent),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Refresh, null, tint = accent, modifier = Modifier.size(11.dp))
+                        Text("YENİLE", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -633,8 +643,9 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
     var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
     var failed by remember { mutableStateOf(false) }
     var marketIndex by remember { mutableIntStateOf(0) }
+    var refreshKey by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(refreshKey) {
         while (true) {
             val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
             if (latest != null) { snapshot = latest; failed = false }
@@ -644,7 +655,7 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
     }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(3_000L)
+            delay(6_000L)
             marketIndex = (marketIndex + 1) % 4
         }
     }
@@ -675,8 +686,15 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(titles[marketIndex], color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(if (snapshot != null) "● CANLI" else if (failed) "ÇEVRİMDIŞI" else "…",
-                color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (snapshot != null) "● CANLI" else if (failed) "ÇEVRİMDIŞI" else "…",
+                    color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                FocusBox(Modifier.size(22.dp), CircleShape, onClick = { refreshKey++ }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) Color.White.copy(alpha = .16f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Refresh, "Piyasayı yenile", tint = accent, modifier = Modifier.size(13.dp))
+                    }
+                }
+            }
         }
         Text(subtitles[marketIndex], color = Color(0xFF8FA6B8), fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Crossfade(targetState = marketIndex, animationSpec = tween(380), label = "forex-market-rotation") { active ->
@@ -693,7 +711,7 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
                 }
             } else if (compact) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    activeEntries.take(5).forEach { quote ->
+                    activeEntries.take(4).forEach { quote ->
                         Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(7.dp))
                             .background(Color(0x33263849)).padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -719,10 +737,9 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
                 Box(Modifier.padding(horizontal = 2.dp).width(if (index == marketIndex) 13.dp else 4.dp)
                     .height(3.dp).clip(CircleShape).background(if (index == marketIndex) accent else Color.White.copy(alpha = 0.25f)))
             }
-            if (!compact) {
-                Spacer(Modifier.width(6.dp))
-                Text("3 sn'de otomatik geçiş", color = Color(0xFF8FA6B8), fontSize = 6.sp)
-            }
+            Spacer(Modifier.width(6.dp))
+            Text(snapshot?.let { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) + " • 6 sn" } ?: "Veri bekleniyor",
+                color = Color(0xFF8FA6B8), fontSize = 6.sp, maxLines = 1)
         }
     }
 }
