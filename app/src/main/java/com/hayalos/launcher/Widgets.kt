@@ -162,23 +162,34 @@ fun tileShape(kind: Int, r: Dp): androidx.compose.ui.graphics.Shape = when (kind
 fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
     FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
-            targetValue = if (focused) 1.08f else 1f,
+            targetValue = if (focused) 1.10f else 1f,
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-focus"
         )
         val focusLift by animateFloatAsState(
-            targetValue = if (focused) -5f else 0f,
+            targetValue = if (focused) -7f else 0f,
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-lift"
         )
+        val tileShape = RoundedCornerShape(20.dp)
+        val tileFill = if (focused) {
+            Brush.linearGradient(listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232)))
+        } else {
+            Brush.linearGradient(listOf(Color(0x66405269), Color(0x44303D52), Color(0x33202B3B)))
+        }
+        val tileBorder = if (focused) LocalTheme.current.hues.a.copy(alpha = 0.92f)
+            else Color.White.copy(alpha = 0.14f)
         Column(
-            Modifier.width(size + 24.dp)
+            Modifier.width(size + 26.dp)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
                     translationY = focusLift * density
                 }
-                .padding(horizontal = 7.dp, vertical = 8.dp),
+                .clip(tileShape)
+                .background(tileFill)
+                .border(1.dp, tileBorder, tileShape)
+                .padding(horizontal = 7.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(
@@ -189,7 +200,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
             if (label) Text(
                 app.label,
                 color = if (focused) Color.White else Ink.muted,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
