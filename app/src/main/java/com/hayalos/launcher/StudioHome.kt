@@ -7,7 +7,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Slider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -536,7 +535,7 @@ private fun StudioHomeContent(ui: UiCtx) {
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(210.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth().focusGroup(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
