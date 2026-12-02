@@ -71,7 +71,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 ## Veri ve güvenlik
 
 - Room; uygulama kullanım verileri ve akış önbelleği için kullanılır.
-- Preferences DataStore; ayarlar, tema başına düzen ve eski SharedPreferences verilerinin geçişi için kullanılır. Ebeveyn PIN hash/salt anahtarları DataStore geçişinden hariç tutulur; önceki sürümlerde taşınmış olabilecek değerler güvenli biçimde eski güvenlik deposuna geri alınır.
+- Preferences DataStore; ayarlar, tema başına düzen ve eski SharedPreferences verilerinin geçişi için kullanılır. Favoriler, gizli uygulamalar, özel uygulama adları, dock sırası ve kullanım sayaçları bu geçişten korunur; eski sürümde taşınmış kayıtlar SharedPreferences/Room'a geri alınır. Ebeveyn PIN hash/salt anahtarları DataStore geçişinden hariç tutulur; önceki sürümlerde taşınmış olabilecek değerler güvenli biçimde eski güvenlik deposuna geri alınır.
 - Widget Studio'nun tüm özel görünüm anahtarları DataStore'a taşınana kadar eski widget tercih deposu korunur; önceki sürümde DataStore'a taşınmış boyut, görünürlük, renk, şekil ve yüzey değerleri de geri okunur.
 - Bazı modüllerde SharedPreferences erişimi halen bulunduğundan tam geçiş ve migration testleri devam etmektedir.
 - Bildirim dinleme, bildirim gönderme, tam zamanlı alarm, bilinmeyen kaynaklardan APK yükleme ve Secure ADB gibi özellikler Android sürümüne ve kullanıcı/üretici izinlerine bağlıdır.
@@ -90,7 +90,8 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 - Haber, spor ve döviz akışlarında yenileme boş sonuç döndürürse son geçerli önbellek korunur; kompakt kartta önbellek durumu belirtilir.
 - JSON yedekleme/geri yükleme DataStore (tamsayı, uzun sayı ve ondalık değerler dahil), namaz/ezan, özel akış kaynakları, güncelleme bildirim tercihleri, dock görünüm ayarları ve Icon Studio eşleştirmelerini de kapsayacak şekilde genişletildi.
 - Ebeveyn PIN hash/salt verileri DataStore migration kapsamı dışında bırakıldı; daha önce taşınmış PIN kayıtları için geri kazanım eklendi ve tüm yedekleme yollarında PIN alanları filtrelendi.
-- Widget Studio tercihlerinin eksik migration nedeniyle kaybolmaması için widget düzen deposunun temizlenmesi ertelendi; daha önce taşınan tüm görünüm anahtarları için geriye dönük okuma eklendi.
+- Widget Studio tercihlerinin eksik migration nedeniyle kaybolmaması için widget düzen deposunun temizlenmesi ertelendi; daha önce taşınan tüm görünüm anahtarları için geriye dönük okuma ve sıfırlamada eski anahtarları temizleme eklendi.
+- Favori, gizli uygulama, özel ad, dock ve kullanım geçmişi verileri DataStore migration kapsamından çıkarıldı; önceki sürümlerde taşınmış verileri SharedPreferences ve Room'a geri alma eklendi.
 - Remote Content Updates: uygulama açılışında 6 saatte bir kontrol, Update Center'da elle kontrol ve SHA-256 doğrulamalı JSON katalog indirme.
 
 ## Derleme
