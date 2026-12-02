@@ -929,7 +929,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
         ),
         "Kumanda, tuş eşleme ve kısayollar" to listOf(
             "Ayarlar → Kumanda bölümünden cihazına uygun kumanda profilini seç veya özel tuş eşlemesi oluştur.",
-            "Tuş yakalama ekranında kumandadaki tuşa bas. Desteklenen tuşlarda kısa ve uzun basma için ayrı eylemler belirle.",
+            "Tuş yakalama ekranında kumandadaki tuşa bas. Desteklenen tuşlarda kısa, uzun, çift ve üç kez basma için ayrı eylemler belirle. Üçlü basış, tek ve çift basışla çakışmaması için kısa bir algılama aralığı kullanır.",
             "OK/Enter ile seç, BACK ile geri dön. Tuş kodları ve renkli tuşların davranışı TV üreticisine ve kumanda modeline göre değişebilir."
         ),
         "Çocuk ve misafir profilleri, PIN ve gizlilik" to listOf(
