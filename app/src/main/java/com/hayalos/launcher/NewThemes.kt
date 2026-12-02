@@ -1008,22 +1008,21 @@ fun ControlRoomHome(ui: UiCtx) {
             GlassButton("Ana ekran", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.go("home") }
             GlassButton("Ara", Icons.Rounded.Search, Modifier.fillMaxWidth()) { ui.go("search") }
             GlassButton("Kontrol merkezi", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.go("control") }
+            // Döviz kartı, sol kontrol menüsünün altındaki ayrılmış boşluğa sığacak kompakt ölçüde yerleşir.
+            ForexRatesWidget(Modifier.fillMaxWidth(), compact = true)
             Spacer(Modifier.weight(1f))
             GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { ui.go("settings") }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column {
+            Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.widthIn(min = 112.dp), verticalArrangement = Arrangement.Center) {
                     Text("MERHABA", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.5.sp)
                     Text(greeting(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.weight(1f))
+                BreakingNewsTicker(ui, Modifier.weight(1f).height(48.dp))
                 if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
-                Spacer(Modifier.width(14.dp))
                 StatusIcons(ui)
             }
-            BreakingNewsTicker(ui, Modifier.fillMaxWidth().height(54.dp))
-            ForexRatesWidget(Modifier.fillMaxWidth())
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 AutoAppShowcaseBanner(ui, Modifier.weight(1.35f).fillMaxHeight())
                 Column(Modifier.weight(.82f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
