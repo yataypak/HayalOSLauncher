@@ -379,13 +379,26 @@ fun MiniRing(pct: Int, label: String, size: Dp = 52.dp) {
 fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val s = ui.live.stats
     val b = ui.live.battery
+    val h = LocalTheme.current.hues
     Panel(modifier, "Sistem durumu") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            MiniRing(s.ramPct, "RAM")
-            MiniRing(s.storagePct, "Depolama")
-            if (b != null) MiniRing(b, "Pil") else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(24.dp))
-                Text(s.net, color = Ink.muted, fontSize = 8.sp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                MiniRing(s.ramPct, "RAM", 46.dp)
+                Text(s.ramText, color = Ink.muted, fontSize = 7.sp, maxLines = 1, softWrap = false)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                MiniRing(s.storagePct, "Depolama", 46.dp)
+                Text(s.storageText, color = Ink.muted, fontSize = 7.sp, maxLines = 1, softWrap = false)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                if (b != null) {
+                    MiniRing(b, "Pil", 46.dp)
+                    Text(if (ui.live.charging) "Şarj oluyor" else "Pil seviyesi", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                } else {
+                    Icon(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, tint = h.a, modifier = Modifier.size(24.dp))
+                    Text(s.net, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(if (ui.live.bluetooth == true) "Bluetooth açık" else "Ağ durumu", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                }
             }
         }
     }
@@ -423,7 +436,12 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                GlassButton("Medya merkezini aç", Icons.Rounded.Dashboard) { ui.go("nowplaying") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ui.apps.firstOrNull { it.pkg == m.packageName }?.let { app ->
+                        GlassButton("Uygulamayı aç", Icons.Rounded.PlayArrow, Modifier.weight(1f)) { ui.open(app) }
+                    }
+                    GlassButton("Medya merkezi", Icons.Rounded.Dashboard, Modifier.weight(1f)) { ui.go("nowplaying") }
+                }
             }
         }
     }
@@ -442,15 +460,18 @@ fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () 
 // ───────────────────────── Hızlı erişim ─────────────────────────
 @Composable
 fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+    val s = ui.live.stats
+    val bt = ui.live.bluetooth
+    val muted = ui.live.muted || ui.live.volumePct == 0
     Panel(modifier, "Hızlı erişim") {
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            GlassButton("Wi‑Fi", Icons.Rounded.Wifi, Modifier.weight(1f)) { ui.system(Settings.ACTION_WIFI_SETTINGS) }
-            GlassButton("Bluetooth", Icons.Rounded.Bluetooth, Modifier.weight(1f)) { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            GlassButton(if (s.netOn) s.net else "Wi‑Fi kapalı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, Modifier.weight(1f), selected = s.netOn) { ui.system(Settings.ACTION_WIFI_SETTINGS) }
+            GlassButton(when (bt) { true -> "Bluetooth açık"; false -> "Bluetooth kapalı"; null -> "Bluetooth" }, if (bt == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, Modifier.weight(1f), selected = bt == true) { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) }
         }
         Spacer(Modifier.height(5.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             GlassButton("Ekran", Icons.Rounded.Tune, Modifier.weight(1f)) { ui.system(Settings.ACTION_DISPLAY_SETTINGS) }
-            GlassButton("Ses", Icons.Rounded.VolumeUp, Modifier.weight(1f)) { ui.system(Settings.ACTION_SOUND_SETTINGS) }
+            GlassButton("Ses %${if (muted) 0 else ui.live.volumePct}", if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Modifier.weight(1f), selected = !muted) { ui.quick() }
         }
     }
 }
