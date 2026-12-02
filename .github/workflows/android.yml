@@ -94,7 +94,7 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "HayalOS 4.4.0 debug build ${GITHUB_RUN_NUMBER}" \
-            --notes "HAYALOS_DEBUG_SIGNED_RELEASE\nPersistent-key signed debug build from commit ${GITHUB_SHA}. Update Center can install this package after user confirmation."
+            --generate-notes
 
       - name: Build signed release APK
         if: steps.signing.outputs.available == 'true'
@@ -123,4 +123,4 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "HayalOS 4.4.0 CI build ${GITHUB_RUN_NUMBER}" \
-            --notes "HAYALOS_SIGNED_RELEASE\nSigned automatic test build from commit ${GITHUB_SHA}. Update Center can install this package after user confirmation."
+            --generate-notes
