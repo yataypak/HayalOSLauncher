@@ -36,7 +36,7 @@ object HayalBackup {
         root.put("dockAppearance", encode(dockAppearance.all))
         root.put("icons", encode(icons.all))
         root.put("continueMedia", encode(continueMedia.all))
-        root.put("contentUpdates", encode(contentUpdates.all))
+        root.put("contentUpdates", encode(contentUpdates.all.filterKeys { it != "last_check" }))
         val dataStoreValues = runBlocking(Dispatchers.IO) {
             HayalSettingsRepository(context).configValues().first()
         }
@@ -90,7 +90,9 @@ object HayalBackup {
             val continueEditor = if (root.has("continueMedia")) continuePrefs.edit().clear() else continuePrefs.edit()
             applyValues(continueEditor, continueMedia)
             val contentUpdateEditor = if (root.has("contentUpdates")) contentUpdatePrefs.edit().clear() else contentUpdatePrefs.edit()
-            applyValues(contentUpdateEditor, contentUpdates)
+            applyValues(contentUpdateEditor, contentUpdates.filterKeys { it != "last_check" })
+            // Local downloaded catalog files are not part of this JSON; force a fresh check on the restored device.
+            contentUpdateEditor.remove("last_check")
             require(
                 mainEditor.commit() && advancedEditor.commit() && widgetEditor.commit() &&
                     prayerEditor.commit() && feedEditor.commit() && updateEditor.commit() &&
