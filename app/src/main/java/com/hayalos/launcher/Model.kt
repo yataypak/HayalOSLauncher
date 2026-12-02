@@ -205,6 +205,10 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
 class Store(private val p: SharedPreferences, context: Context) {
     private val db = HayalDatabase.get(context).appUsage()
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    var guestMode by mutableStateOf(false)
+        private set
+    fun setGuestMode(enabled: Boolean) { guestMode = enabled }
+
     var favorites by mutableStateOf(p.getStringSet("fav", emptySet())?.toSet() ?: emptySet())
         private set
     var hidden by mutableStateOf(p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet())
