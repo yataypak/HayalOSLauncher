@@ -38,16 +38,10 @@ object HayalUpdateNotifier {
             return
         }
         createChannel(context)
-        // Debug kanalında yeni CI derlemelerini daha sık yakala; WorkManager alt sınırı 15 dakikadır.
-        val request = if (BuildConfig.DEBUG) {
-            PeriodicWorkRequestBuilder<HayalReleaseWorker>(15, TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .build()
-        } else {
-            PeriodicWorkRequestBuilder<HayalReleaseWorker>(6, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .build()
-        }
+        // WorkManager periyodik işlerde en az 15 dakika aralığına izin verir.
+        val request = PeriodicWorkRequestBuilder<HayalReleaseWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
         val manager = WorkManager.getInstance(context)
         manager.enqueueUniqueWork(
             "${WORK}_startup",
@@ -111,9 +105,13 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
             prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
             if (releases.length() == 0) return@withContext Result.success()
             val debugBuild = BuildConfig.DEBUG || applicationContext.packageName.endsWith(".debug")
+            val baseVersion = BuildConfig.VERSION_NAME.substringBefore("-")
+            val expectedPrefix = "v" + baseVersion + "-" + if (debugBuild) "debug." else "ci."
             val release = (0 until releases.length()).mapNotNull { releases.optJSONObject(it) }
                 .firstOrNull { candidate ->
                     if (candidate.optBoolean("draft", false)) return@firstOrNull false
+                    val candidateTag = candidate.optString("tag_name")
+                    if (!candidateTag.startsWith(expectedPrefix, ignoreCase = true)) return@firstOrNull false
                     candidate.optJSONArray("assets")?.let { assets ->
                         (0 until assets.length()).any { index ->
                             val asset = assets.optJSONObject(index) ?: return@any false
@@ -123,7 +121,6 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
                     } == true
                 } ?: return@withContext Result.success()
             val tag = release.optString("tag_name")
-            if (tag.isBlank()) return@withContext Result.success()
             val current = BuildConfig.VERSION_NAME
             val numbers = Regex("[0-9]+")
             fun version(value: String) = numbers.findAll(value).mapNotNull { it.value.toIntOrNull() }.toList()
