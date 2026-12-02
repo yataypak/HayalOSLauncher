@@ -334,14 +334,23 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                         Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
                     }
                 }
+                val updatedMinutes = ((System.currentTimeMillis() - w.fetchedAt).coerceAtLeast(0L) / 60_000L).toInt()
+                Text(
+                    when {
+                        updatedMinutes < 1 -> "Şimdi güncellendi"
+                        updatedMinutes == 1 -> "1 dakika önce güncellendi"
+                        else -> updatedMinutes.toString() + " dakika önce güncellendi"
+                    },
+                    color = Ink.muted, fontSize = 7.sp, maxLines = 1
+                )
                 if (forecast && w.days.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        w.days.drop(1).take(5).forEach { d ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        w.days.take(5).forEach { d ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                                 Text(d.label, color = Ink.muted, fontSize = 8.sp)
-                                Icon(wxIcon(d.code), null, tint = h.a, modifier = Modifier.size(14.dp))
-                                Text(d.max.toString() + "° / " + d.min.toString() + "°", color = Ink.text, fontSize = 7.sp, fontWeight = FontWeight.SemiBold)
+                                AnimatedWeatherGlyph(d.code, h.a, Modifier.size(23.dp), windy = w.wind >= 25)
+                                Text(d.max.toString() + "° / " + d.min.toString() + "°", color = Ink.text, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                         }
                     }
@@ -1113,27 +1122,45 @@ fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 @Composable
 fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val now = rememberNow(500)
+    val ctx = LocalContext.current
+    val now = rememberNow(1_000L)
     val end = ui.live.timerEnd
     LaunchedEffect(end) {
         if (end > 0L) {
-            while (System.currentTimeMillis() < end) delay(300)
+            val remaining = end - System.currentTimeMillis()
+            if (remaining > 0L) delay(remaining)
             if (ui.live.timerEnd == end) {
                 ui.live.timerEnd = 0L
-                try { android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100).startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500) } catch (_: Exception) {}
+                runCatching {
+                    android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100).use { tone ->
+                        tone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1_500)
+                    }
+                }
                 android.widget.Toast.makeText(ctx, "Zamanlayıcı doldu", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
     Panel(modifier, "Zamanlayıcı") {
         if (end > 0L) {
-            val s = ((end - now) / 1000).coerceAtLeast(0)
-            Text("%02d:%02d".format(s / 60, s % 60), color = h.a, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            GlassButton("Durdur", Icons.Rounded.Stop) { ui.live.timerEnd = 0L }
+            val seconds = ((end - now + 999L) / 1_000L).coerceAtLeast(0L)
+            val display = if (seconds >= 3_600L) {
+                "%02d:%02d:%02d".format(seconds / 3_600L, (seconds % 3_600L) / 60L, seconds % 60L)
+            } else "%02d:%02d".format(seconds / 60L, seconds % 60L)
+            Text(display, color = h.a, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Kalan süre", color = Ink.muted, fontSize = 8.sp)
+            GlassButton("Zamanlayıcıyı durdur", Icons.Rounded.Stop) { ui.live.timerEnd = 0L }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(5, 10, 15, 30).forEach { m -> GlassButton("$m dk", Icons.Rounded.Timer, Modifier.weight(1f)) { ui.live.timerEnd = System.currentTimeMillis() + m * 60_000L } }
+            Text("Hızlı zamanlayıcı başlat", color = Ink.muted, fontSize = 8.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(listOf(1, 3, 5, 10), listOf(15, 30, 45, 60)).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        row.forEach { minutes ->
+                            GlassButton(if (minutes == 60) "1 saat" else minutes.toString() + " dk", Icons.Rounded.Timer, Modifier.weight(1f)) {
+                                ui.live.timerEnd = System.currentTimeMillis() + minutes * 60_000L
+                            }
+                        }
+                    }
+                }
             }
         }
     }
