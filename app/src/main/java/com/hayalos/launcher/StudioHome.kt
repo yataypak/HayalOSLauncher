@@ -221,7 +221,7 @@ object WidgetLayoutState {
         defaults.forEach { sizes[it] = 1; widths[it] = defaultWidgetWidth(it); heights[it] = defaultWidgetHeight(themeId, it); visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0 }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("width.$themeId.$it", defaultWidgetWidth(it)); e.putInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0) }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.remove("width.$themeId.$it"); e.remove("height.$themeId.$it"); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0); customWidths[it] = false; customHeights[it] = false }; e.apply() }
         save(context, themeId)
     }
 }
