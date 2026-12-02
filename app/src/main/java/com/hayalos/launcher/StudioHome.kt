@@ -454,7 +454,7 @@ fun WidgetLongPressHost(
     ) else baseTheme.copy(corner = shapeCorner, cut = shapeIndex == 1)
     val baseHeight = if (themeId == "studio") 145f else 86f
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
-        FocusBox(modifier, shape, onLongClick = { editing = true }, onClick = {}) {
+        FocusBox(modifier, shape, onLongClick = { editing = true }, onClick = { editing = true }) {
             ScaledWidgetContent(218f, baseHeight, content)
         }
     }
@@ -535,7 +535,7 @@ private fun StudioHomeContent(ui: UiCtx) {
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(210.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
