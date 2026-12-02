@@ -536,8 +536,8 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         }
-    }
         MarketPulsePanel()
+    }
 }
 
 
