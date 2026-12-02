@@ -179,8 +179,18 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
 @Composable
 fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modifier: Modifier = Modifier, size: Dp = 40.dp, action: String? = null, onAction: (() -> Unit)? = null) {
     Panel(modifier, title, action, onAction) {
-        if (list.isEmpty()) Text(empty, color = Ink.muted, fontSize = 10.sp)
-        else LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.focusGroup()) { items(list, key = { it.pkg }) { AppTile(it, ui, size) } }
+        if (list.isEmpty()) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(empty, color = Ink.muted, fontSize = 10.sp)
+                GlassButton("Uygulamalara göz at", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.goApps("Tümü") }
+            }
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.focusRestorer().focusGroup(),
+                contentPadding = PaddingValues(horizontal = 2.dp)
+            ) { items(list.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, size) } }
+        }
     }
 }
 
@@ -888,10 +898,14 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     ) {
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
-                    items(ui.dock, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
+                if (ui.dock.isEmpty()) {
+                    GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
+                } else {
+                    LazyRow(Modifier.weight(1f).focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
+                        items(ui.dock.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
+                    }
+                    GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
-                GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
             }
         } else {
             val rows = dockRows.coerceIn(2, 3)
@@ -936,8 +950,16 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         HLogo(34.dp)
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-            items(ui.dock, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
+        if (ui.dock.isEmpty()) {
+            FocusBox(Modifier.size(42.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { focused ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Add, null, tint = if (focused) t.hues.a else Ink.text, modifier = Modifier.size(21.dp))
+                }
+            }
+        } else {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
+                items(ui.dock.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
+            }
         }
         FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = if (f) t.hues.a else Ink.text, modifier = Modifier.size(20.dp)) }
