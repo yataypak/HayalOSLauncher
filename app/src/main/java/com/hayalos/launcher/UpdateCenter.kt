@@ -215,7 +215,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Text("Cihazdaki sürüm", color = Ink.muted, fontSize = 10.sp)
         }
         Panel(Modifier.fillMaxWidth(), "Otomatik güncelleme kontrolü") {
-            Text(if (autoCheck) "Açık • İnternet bağlantısı varken yaklaşık 6 saatte bir kontrol edilir." else "Kapalı • Otomatik sürüm kontrolü yapılmaz.", color = Ink.text, fontSize = 11.sp)
+            Text(if (autoCheck) "Açık • İnternet bağlantısı varken en az 15 dakikalık aralıklarla kontrol edilir; Android zamanlamayı geciktirebilir." else "Kapalı • Otomatik sürüm kontrolü yapılmaz.", color = Ink.text, fontSize = 11.sp)
             Text(if (lastCheck > 0L) "Son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck)) else "Henüz kontrol zamanı kaydedilmedi.", color = Ink.muted, fontSize = 9.sp)
             GlassButton(if (autoCheck) "Otomatik kontrolü kapat" else "Otomatik kontrolü aç", Icons.Rounded.Refresh) {
                 autoCheck = !autoCheck
