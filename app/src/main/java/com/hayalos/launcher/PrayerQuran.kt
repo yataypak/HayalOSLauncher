@@ -151,6 +151,10 @@ object PrayerPrefs {
     fun setEnabled(context: Context, enabled: Boolean) { context.getSharedPreferences(PREFS, 0).edit().putBoolean(ENABLED, enabled).apply(); if (enabled) PrayerReminderScheduler.scheduleNext(context) else PrayerReminderScheduler.cancel(context) }
     fun testPlaying(context: Context): Boolean = context.getSharedPreferences(PREFS, 0).getBoolean("adhan_test_playing", false)
     fun setTestPlaying(context: Context, playing: Boolean) { context.getSharedPreferences(PREFS, 0).edit().putBoolean("adhan_test_playing", playing).apply() }
+    fun adhanPlaying(context: Context): Boolean = context.getSharedPreferences(PREFS, 0).getBoolean("adhan_playing", false)
+    fun setAdhanPlaying(context: Context, playing: Boolean) {
+        context.getSharedPreferences(PREFS, 0).edit().putBoolean("adhan_playing", playing).apply()
+    }
     fun audio(context: Context): String = context.getSharedPreferences(PREFS, 0).getString(AUDIO, adhanOptions.first().second) ?: adhanOptions.first().second
     fun setAudio(context: Context, file: String) { context.getSharedPreferences(PREFS, 0).edit().putString(AUDIO, file).apply() }
     fun audioUrl(context: Context): String = "https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/" + Uri.encode(audio(context), "-_.!~'()*")
@@ -230,13 +234,15 @@ class AdhanPlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             PrayerPrefs.setTestPlaying(this, false)
-            player?.let { runCatching { if (it.isPlaying) it.stop() }; it.release() }
+            PrayerPrefs.setAdhanPlaying(this, false)
+            player?.let { runCatching { if (it.isPlaying) it.stop() }; runCatching { it.release() } }
             player = null
             stopForeground(true)
             stopSelf(startId)
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_PLAY_TEST) PrayerPrefs.setTestPlaying(this, true)
+        PrayerPrefs.setAdhanPlaying(this, true)
         val notification: Notification = NotificationCompat.Builder(this, "hayalos_adhan")
             .setSmallIcon(R.drawable.ic_hayalos).setContentTitle("HayalOS • Ezan vakti")
             .setContentText("Namaz vakti geldi").setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).build()
@@ -246,14 +252,30 @@ class AdhanPlaybackService : Service() {
             player = MediaPlayer().apply {
                 setDataSource(PrayerPrefs.audioUrl(this@AdhanPlaybackService))
                 setOnPreparedListener { it.start() }
-                setOnCompletionListener { PrayerPrefs.setTestPlaying(this@AdhanPlaybackService, false); stopSelf() }
-                setOnErrorListener { _, _, _ -> PrayerPrefs.setTestPlaying(this@AdhanPlaybackService, false); stopSelf(); true }
+                setOnCompletionListener {
+                    PrayerPrefs.setTestPlaying(this@AdhanPlaybackService, false)
+                    PrayerPrefs.setAdhanPlaying(this@AdhanPlaybackService, false)
+                    stopSelf()
+                }
+                setOnErrorListener { _, _, _ ->
+                    PrayerPrefs.setTestPlaying(this@AdhanPlaybackService, false)
+                    PrayerPrefs.setAdhanPlaying(this@AdhanPlaybackService, false)
+                    stopSelf(); true
+                }
                 prepareAsync()
             }
-        }.onFailure { stopSelf() }
+        }.onFailure {
+            PrayerPrefs.setTestPlaying(this, false)
+            PrayerPrefs.setAdhanPlaying(this, false)
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
-    override fun onDestroy() { PrayerPrefs.setTestPlaying(this, false); player?.release(); player = null; super.onDestroy() }
+    override fun onDestroy() {
+        PrayerPrefs.setTestPlaying(this, false)
+        PrayerPrefs.setAdhanPlaying(this, false)
+        player?.release(); player = null; super.onDestroy()
+    }
 }
 
 data class QuranSurah(val number: Int, val name: String, val english: String, val ayahCount: Int)
@@ -372,6 +394,7 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                 Text("EZANA ${warningMinute} DK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
+        AdhanStopButton(context)
     }
 }
 
@@ -393,6 +416,28 @@ private fun PrayerAdhanToggle(context: Context) {
             tint = tone, modifier = Modifier.size(16.dp))
         Text(if (enabled) "EZAN AÇIK" else "EZAN KAPALI",
             color = tone, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun AdhanStopButton(context: Context) {
+    var playing by remember(context) { mutableStateOf(PrayerPrefs.adhanPlaying(context)) }
+    LaunchedEffect(context) {
+        while (true) {
+            playing = PrayerPrefs.adhanPlaying(context)
+            delay(400L)
+        }
+    }
+    if (playing) {
+        GlassButton("Ezanı sustur", Icons.Rounded.VolumeOff, Modifier.fillMaxWidth()) {
+            // The service is already running in the foreground; send its stop action directly.
+            runCatching {
+                context.startService(Intent(context, AdhanPlaybackService::class.java).apply {
+                    action = AdhanPlaybackService.ACTION_STOP
+                })
+            }
+            playing = false
+        }
     }
 }
 
@@ -420,6 +465,7 @@ private fun PrayerAdhanControls(context: Context, next: PrayerTime?, now: Long) 
             Text("EZANA ${minute} DK", color = tone.copy(alpha = pulse), fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
+    AdhanStopButton(context)
 }
 
 @Composable
