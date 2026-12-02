@@ -79,7 +79,7 @@ object HayalUpdateNotifier {
             .setSmallIcon(R.drawable.ic_hayalos)
             .setContentTitle("Yeni HayalOS güncellemesi")
             .setContentText("$title ($tag) yayımlandı. İstersen şimdi inceleyip güncelleyebilirsin.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$title ($tag) GitHub'da yayımlandı. Update Center bölümünden APK'yı indirip Android'in kurulum onayıyla güncelleyebilirsin."))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$title ($tag) GitHub'da yayımlandı. Güncelleme Merkezi'nden yenilikleri inceleyip uygulama içinden güvenli güncellemeyi başlatabilirsin."))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
