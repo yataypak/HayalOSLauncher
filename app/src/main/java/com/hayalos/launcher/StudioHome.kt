@@ -94,6 +94,8 @@ fun defaultWidgetsForTheme(themeId: String): Set<String> = when (themeId) {
     "firetv" -> setOf("media", "quran", "news", "sports", "exchange", "appcards")
     "tizen" -> setOf("quran", "system", "news", "sports", "exchange", "appcards")
     "prime" -> setOf("continue", "quran", "news", "sports", "exchange", "appcards")
+    "aether" -> setOf("continue", "quran", "media", "news", "sports", "exchange", "appcards")
+    "noirluxe" -> setOf("continue", "media", "prayer", "quran", "news", "sports", "exchange", "appcards")
     else -> setOf("clock", "weather", "prayer", "quran", "media", "continue", "system", "favorites", "recent", "quick", "analog", "calendar", "world", "notes", "timer", "news", "sports", "exchange", "appcards")
 }
 
