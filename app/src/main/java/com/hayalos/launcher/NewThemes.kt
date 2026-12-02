@@ -234,8 +234,8 @@ fun TvOs26Home(ui: UiCtx) {
             }
         }
         Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            if (c.wRecent.value) AppRowPanel(ui, "SON AÇILANLAR", ui.recents, noRecent, Modifier.weight(1f).fillMaxHeight(), 32.dp)
-            if (c.wFav.value) AppRowPanel(ui, "HIZLI ERİŞİM", ui.favorites, noFav, Modifier.weight(1f).fillMaxHeight(), 32.dp)
+            if (c.wRecent.value) AppRowPanel(ui, "SON AÇILANLAR", ui.recents, "Son açılan uygulamalar burada görünür.", Modifier.weight(1f).fillMaxHeight(), 32.dp)
+            if (c.wFav.value) AppRowPanel(ui, "HIZLI ERİŞİM", ui.favorites, "Favori uygulamalarını buraya ekleyebilirsin.", Modifier.weight(1f).fillMaxHeight(), 32.dp)
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
     }
