@@ -670,6 +670,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Kaldığın yerden devam et", "Son medya oturumunu ve devam kartını göster", onOff(c.wContinue.value)) { c.flip("wContinue", c.wContinue) },
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimi", "Ayarla") { ui.go("prayer_settings") },
             SRow("Sistem durumu widget'ı", "RAM, depolama ve bağlantı", onOff(c.wSystem.value)) { c.flip("wSystem", c.wSystem) },
+            SRow("Sistem istatistikleri", "Sistem widget'ında RAM ve depolama ayrıntılarını göster", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
+            SRow("Akış yenileme aralığı", "Haber, spor ve döviz içeriklerinin yenilenme sıklığı", "${c.feedRefreshMinutes.intValue} dakika") { c.setInt("feedRefreshMinutes", c.feedRefreshMinutes, if (c.feedRefreshMinutes.intValue >= 60) 5 else c.feedRefreshMinutes.intValue + 5) },
             SRow("Medya widget'ı", "Aktif oynatma bilgileri", onOff(c.wMedia.value)) { c.flip("wMedia", c.wMedia) },
             SRow("Son kullanılanlar widget'ı", "Son açılan uygulamalar", onOff(c.wRecent.value)) { c.flip("wRecent", c.wRecent) },
             SRow("Favoriler widget'ı", "Favori uygulama kısayolları", onOff(c.wFav.value)) { c.flip("wFav", c.wFav) },
