@@ -174,7 +174,7 @@ private fun TopBar(ui: UiCtx, modifier: Modifier = Modifier, theme: Boolean = tr
             if (theme) {
                 Spacer(Modifier.width(if (compact) 3.dp else 8.dp))
                 if (compact) {
-                    GlassButton("Tema ▾", Icons.Rounded.Dashboard) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
+                    GlassButton("Tema ▾", Icons.Rounded.Apps) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
                 } else ThemeChip(ui)
             }
         }
