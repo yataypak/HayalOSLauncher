@@ -856,7 +856,9 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Ayarlar → Görünüm bölümünden tema ve ana ekran görünümünü değiştir. Temalar farklı yerleşim ve görsel stiller sunar.",
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Marka kimliği ayarlarında ana ekranda kullanılan marka adını ve alt sloganı düzenleyebilirsin."
+            "Marka kimliği ayarlarında ana ekranda kullanılan marka adını ve alt sloganı düzenleyebilirsin.",
+            "tvOS 26 Liquid Glass teması; derinlikli gece arka planı, buzlu cam hissi veren paneller, geniş sinematik devam izleme alanı, favori uygulama rafı ve alt dock düzenini bir araya getirir.",
+            "Bu tema HayalOS'un kendi widget, uygulama, profil ve kumanda altyapısını kullanır. Sistem genelinde açılan tvOS tarzı kontrol paneli, çoklu basış kumanda eşleme, HDMI giriş yöneticisi ve otomatik ADB gibi ek modüller ayrı geliştirme aşamalarında ele alınır."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
             "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",
