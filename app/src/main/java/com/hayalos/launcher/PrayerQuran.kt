@@ -378,14 +378,21 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 @Composable
 private fun PrayerAdhanToggle(context: Context) {
     val enabled = PrayerPrefs.enabled(context)
-    Box(Modifier.padding(start = 6.dp).size(29.dp).clip(RoundedCornerShape(9.dp))
-        .background(if (enabled) Color(0xFF4BCB91).copy(alpha = 0.18f) else Ink.glass)
-        .border(1.dp, if (enabled) Color(0xFF77D9A8).copy(alpha = 0.42f) else Ink.muted.copy(alpha = 0.22f), RoundedCornerShape(9.dp))
-        .clickable { PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context)) },
-        contentAlignment = Alignment.Center) {
+    val tone = if (enabled) Color(0xFF35C982) else Color(0xFFFF5968)
+    Row(
+        Modifier.padding(start = 6.dp).clip(RoundedCornerShape(9.dp))
+            .background(tone.copy(alpha = 0.12f))
+            .border(1.dp, tone.copy(alpha = 0.38f), RoundedCornerShape(9.dp))
+            .clickable { PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context)) }
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
         Icon(if (enabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-            contentDescription = if (enabled) "Ezan sesini kapat" else "Ezan sesini aç",
-            tint = if (enabled) Color(0xFF35C982) else Color(0xFFFF5968), modifier = Modifier.size(17.dp))
+            contentDescription = if (enabled) "Ezan açık" else "Ezan kapalı",
+            tint = tone, modifier = Modifier.size(16.dp))
+        Text(if (enabled) "EZAN AÇIK" else "EZAN KAPALI",
+            color = tone, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
 }
 
