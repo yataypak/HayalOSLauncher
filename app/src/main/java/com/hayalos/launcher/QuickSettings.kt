@@ -10,7 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -119,9 +123,11 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
     fun go(a: () -> Unit) { onDismiss(); a() }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
+            val panelMaxHeight = (maxHeight - 32.dp).coerceAtLeast(200.dp)
             Column(
                 Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp).fillMaxWidth(0.92f).widthIn(max = 400.dp)
+                    .heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState())
                     .clip(RoundedCornerShape(34.dp)).background(Color(0xF0121A2E))
                     .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = 0.7f), h.b.copy(alpha = 0.4f))), RoundedCornerShape(34.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
