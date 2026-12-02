@@ -3,6 +3,8 @@ package com.hayalos.launcher
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 /** Kullanıcı ayarlarının taşınabilir yedeği. PIN özeti ve tuzları bilerek dışarıda bırakılır. */
 object HayalBackup {
@@ -16,8 +18,10 @@ object HayalBackup {
             .put("createdAt", System.currentTimeMillis())
         val main = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
         val advanced = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+        val widgets = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         root.put("launcher", encode(main.all))
         root.put("advanced", encode(advanced.all.filterKeys { it !in protectedKeys }))
+        root.put("widgets", encode(widgets.all))
         return root.toString(2)
     }
 
@@ -28,13 +32,21 @@ object HayalBackup {
             require(root.optInt("format", -1) == FORMAT)
             val launcher = decode(root.getJSONObject("launcher"))
             val advanced = decode(root.getJSONObject("advanced"))
+            val widgets = root.optJSONObject("widgets")?.let(::decode).orEmpty()
             val mainPrefs = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
             val advancedPrefs = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+            val widgetPrefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
             val mainEditor = mainPrefs.edit().clear()
             applyValues(mainEditor, launcher)
             val advancedEditor = advancedPrefs.edit()
+            advancedPrefs.all.keys.filterNot { it in protectedKeys }.forEach { advancedEditor.remove(it) }
             applyValues(advancedEditor, advanced.filterKeys { it !in protectedKeys })
-            require(mainEditor.commit() && advancedEditor.commit())
+            val widgetEditor = widgetPrefs.edit().clear()
+            applyValues(widgetEditor, widgets)
+            require(mainEditor.commit() && advancedEditor.commit() && widgetEditor.commit())
+            runBlocking(Dispatchers.IO) {
+                HayalSettingsRepository(context).restoreConfigValues(launcher + advanced.filterKeys { it !in protectedKeys })
+            }
             true
         }.getOrDefault(false)
     }
