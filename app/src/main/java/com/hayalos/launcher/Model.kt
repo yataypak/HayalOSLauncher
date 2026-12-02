@@ -26,6 +26,7 @@ import androidx.core.graphics.drawable.toBitmap
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
@@ -229,6 +230,31 @@ class Store(private val p: SharedPreferences, context: Context) {
         io.launch { if (rows.isEmpty()) db.clear() else db.upsertAll(rows) }
     }
 
+    private fun restoreLegacyPreferences(values: Map<String, Any>) {
+        val editor = p.edit()
+        values.forEach { (key, value) ->
+            if (!p.contains(key)) when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            }
+        }
+        if (!editor.commit()) return
+        favorites = p.getStringSet("fav", emptySet())?.toSet() ?: emptySet()
+        hidden = p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet()
+        dock = p.getString("dock", "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+        appWidgets = p.getStringSet("app_widgets", emptySet())?.toSet() ?: emptySet()
+        counts.clear(); last.clear(); names.clear()
+        p.all.forEach { (key, value) ->
+            if (key.startsWith("cnt.") && value is Int) counts[key.removePrefix("cnt.")] = value
+            if (key.startsWith("last.") && value is Long) last[key.removePrefix("last.")] = value
+            if (key.startsWith("name.") && value is String) names[key.removePrefix("name.")] = value
+        }
+    }
+
     init {
         p.all.forEach { (k, v) ->
             if (k.startsWith("cnt.") && v is Int) counts[k.removePrefix("cnt.")] = v
@@ -236,6 +262,15 @@ class Store(private val p: SharedPreferences, context: Context) {
             if (k.startsWith("name.") && v is String) names[k.removePrefix("name.")] = v
         }
         io.launch {
+            val repository = HayalSettingsRepository(context)
+            val legacyKeys = repository.configValues().first().filterKeys { key ->
+                key in setOf("fav", "hidden", "dock", "app_widgets") ||
+                    key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
+            }
+            if (legacyKeys.isNotEmpty()) {
+                restoreLegacyPreferences(legacyKeys)
+                repository.removeConfigValues(legacyKeys.keys)
+            }
             val rows = db.all()
             if (rows.isEmpty()) {
                 val legacy = snapshotRows()
