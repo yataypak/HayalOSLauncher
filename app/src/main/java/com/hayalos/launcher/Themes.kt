@@ -154,16 +154,8 @@ fun Panel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val t = LocalTheme.current
-    val g = LocalGlass.current
-    val shape = t.shape()
-    val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g).coerceIn(0.05f, 0.97f))
-    Column(
-        modifier
-            .clip(shape)
-            .background(fill)
-            .border(1.dp, Brush.linearGradient(listOf(t.border1, t.border2)), shape)
-            .padding(pad)
-    ) {
+    // Widget/card surfaces are intentionally clean: no card fill, frame, shadow or glass blur.
+    Column(modifier.padding(pad)) {
         if (title != null) {
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
