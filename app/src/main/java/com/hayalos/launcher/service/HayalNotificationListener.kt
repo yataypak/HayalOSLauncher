@@ -148,7 +148,8 @@ class HayalNotificationListener : NotificationListenerService() {
             val service = instance ?: return false
             return runCatching {
                 val active = service.activeNotifications?.firstOrNull { it.key == key } ?: return false
-                active.notification.contentIntent?.send() ?: return false
+                val pendingIntent = active.notification.contentIntent ?: return false
+                pendingIntent.send()
                 true
             }.getOrDefault(false)
         }
