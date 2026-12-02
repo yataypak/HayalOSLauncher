@@ -120,8 +120,9 @@ class UiCtx(
 ) {
     val city: City get() = Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]
     val favorites = apps.filter { it.pkg in store.favorites }
-    val recents = apps.filter { (store.last[it.pkg] ?: 0L) > 0L }.sortedByDescending { store.last[it.pkg] ?: 0L }.take(10)
-    val top = apps.filter { (store.counts[it.pkg] ?: 0) > 0 }.sortedByDescending { store.counts[it.pkg] ?: 0 }.take(10)
+    // Misafir oturumu, önceki kullanıcının kullanım geçmişini ve sıralamasını göstermez.
+    val recents = if (store.guestMode) emptyList() else apps.filter { (store.last[it.pkg] ?: 0L) > 0L }.sortedByDescending { store.last[it.pkg] ?: 0L }.take(10)
+    val top = if (store.guestMode) emptyList() else apps.filter { (store.counts[it.pkg] ?: 0) > 0 }.sortedByDescending { store.counts[it.pkg] ?: 0 }.take(10)
     val dock: List<TvApp> = if (store.dock.isNotEmpty()) store.dock.mapNotNull { p -> apps.firstOrNull { it.pkg == p } }
     else (favorites + top + apps).distinctBy { it.pkg }.take(9)
 }
