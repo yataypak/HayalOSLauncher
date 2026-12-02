@@ -1039,32 +1039,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() }
         )
         3 -> listOf(
-            SRow("Widget Studio", "Bu temaya widget ekle, kaldır, sırala ve boyutlandır", "Düzenle") { ui.go("widgets") },
-            SRow("Saat widget'ı", "Dijital saat ve tarih", onOff(c.wClock.value)) { c.flip("wClock", c.wClock) },
-            SRow("Hava durumu widget'ı", "Seçili şehrin hava durumu", onOff(c.wWeather.value)) { c.flip("wWeather", c.wWeather) },
-            SRow("Namaz vakitleri widget'ı", "Günlük vakit bilgileri", onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
-            SRow("Kur’an widget’ı", "Arapça ayetler ve Türkçe meal", onOff(c.wQuran.value)) { c.flip("wQuran", c.wQuran) },
-            SRow("Kaldığın yerden devam et", "Son medya oturumunu ve devam kartını göster", onOff(c.wContinue.value)) { c.flip("wContinue", c.wContinue) },
-            SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimi", "Ayarla") { ui.go("prayer_settings") },
-            SRow("Sistem durumu widget'ı", "RAM, depolama ve bağlantı", onOff(c.wSystem.value)) { c.flip("wSystem", c.wSystem) },
-            SRow("Sistem istatistikleri", "Sistem widget'ında RAM ve depolama ayrıntılarını göster", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
-            SRow("Akış yenileme aralığı", "Haber, spor ve döviz içeriklerinin yenilenme sıklığı", "${c.feedRefreshMinutes.intValue} dakika") { c.setInt("feedRefreshMinutes", c.feedRefreshMinutes, if (c.feedRefreshMinutes.intValue >= 60) 5 else c.feedRefreshMinutes.intValue + 5) },
-            SRow("Medya widget'ı", "Aktif oynatma bilgileri", onOff(c.wMedia.value)) { c.flip("wMedia", c.wMedia) },
-            SRow("Son kullanılanlar widget'ı", "Son açılan uygulamalar", onOff(c.wRecent.value)) { c.flip("wRecent", c.wRecent) },
-            SRow("Favoriler widget'ı", "Favori uygulama kısayolları", onOff(c.wFav.value)) { c.flip("wFav", c.wFav) },
-            SRow("Hızlı erişim widget'ı", "Hızlı ayar kısayolları", onOff(c.wQuick.value)) { c.flip("wQuick", c.wQuick) },
-            SRow("Dock widget'ı", "Ana ekran uygulama dock'u", onOff(c.wDock.value)) { c.flip("wDock", c.wDock) },
-            SRow("Analog saat widget'ı", "Analog saat görünümü", onOff(c.wAnalog.value)) { c.flip("wAnalog", c.wAnalog) },
-            SRow("Takvim widget'ı", "Tarih ve takvim görünümü", onOff(c.wCalendar.value)) { c.flip("wCalendar", c.wCalendar) },
-            SRow("Dünya saati widget'ı", "Birden fazla şehir saati", onOff(c.wWorld.value)) { c.flip("wWorld", c.wWorld) },
-            SRow("Notlar widget'ı", "Ana ekranda kişisel not", onOff(c.wNote.value)) { c.flip("wNote", c.wNote) },
-            SRow("Zamanlayıcı widget'ı", "Geri sayım ve sayaç", onOff(c.wTimer.value)) { c.flip("wTimer", c.wTimer) },
-            SRow("Haber widget'ı", "Haber akışı kartları", onOff(c.wNews.value)) { c.flip("wNews", c.wNews) },
-            SRow("Spor widget'ı", "Spor ve skor akışı", onOff(c.wSports.value)) { c.flip("wSports", c.wSports) },
-            SRow("Döviz widget'ı", "Döviz kuru kartları", onOff(c.wExchange.value)) { c.flip("wExchange", c.wExchange) },
-            SRow("Tüm widget'ları etkinleştir", "Desteklenen bütün widget'ları aç", "Aç") {
-                listOf("wClock" to c.wClock, "wWeather" to c.wWeather, "wPrayer" to c.wPrayer, "wQuran" to c.wQuran, "wContinue" to c.wContinue, "wSystem" to c.wSystem, "wMedia" to c.wMedia, "wRecent" to c.wRecent, "wFav" to c.wFav, "wQuick" to c.wQuick, "wDock" to c.wDock, "wAnalog" to c.wAnalog, "wCalendar" to c.wCalendar, "wWorld" to c.wWorld, "wNote" to c.wNote, "wTimer" to c.wTimer, "wNews" to c.wNews, "wSports" to c.wSports, "wExchange" to c.wExchange).forEach { (key, state) -> c.setBool(key, state, true) }
-            }
+            SRow("Widget Studio", "Yalnızca Namaz Vakitleri ve Kur’an kartlarını düzenle", "Düzenle") { ui.go("widgets") },
+            SRow("Namaz vakitleri widget'ı", "Günlük vakitler, sonraki vakit ve ezan durumu", onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
+            SRow("Kur’an widget’ı", "Ayet, sure ve Türkçe meal kartı", onOff(c.wQuran.value)) { c.flip("wQuran", c.wQuran) },
+            SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimi", "Ayarla") { ui.go("prayer_settings") }
         )
         4 -> {
             val hidden = all.filter { it.pkg in store.hidden }
