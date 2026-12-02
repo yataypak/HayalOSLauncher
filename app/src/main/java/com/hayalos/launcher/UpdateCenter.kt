@@ -86,7 +86,7 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
                 readTimeout = 20000
                 instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "HayalOS-UpdateCenter/7")
+                setRequestProperty("User-Agent", "HayalOS-UpdateCenter/8")
                 setRequestProperty("Cache-Control", "no-cache")
             }
             val status = connection.responseCode
@@ -117,6 +117,9 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
                     candidate.optString("published_at").ifBlank { candidate.optString("created_at") })
                 if (best == null || compareVersionLabels(found.tag, best!!.tag) > 0) best = found
             }
+            // GitHub Releases listesi yenilerden eskiye sıralıdır; kanalın ilk eşleşme
+            // sayfası bulunduğunda eski sayfaları taramayı bırak ve API limitini koru.
+            if (best != null) break
         } catch (e: Exception) {
             throw IllegalStateException(e.message ?: "GitHub sürümleri okunamadı.", e)
         } finally { connection?.disconnect() }
