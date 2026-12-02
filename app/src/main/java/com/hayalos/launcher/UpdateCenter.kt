@@ -65,12 +65,13 @@ private fun compareVersionLabels(a: String, b: String): Int {
 private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
     var connection: HttpURLConnection? = null
     return try {
-        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=30").openConnection() as HttpURLConnection).apply {
+        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100").openConnection() as HttpURLConnection).apply {
             connectTimeout = 12000
             readTimeout = 15000
             instanceFollowRedirects = true
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "HayalOS-UpdateCenter/4")
+            setRequestProperty("Cache-Control", "no-cache")
         }
         if (connection.responseCode != 200) return null
         val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
@@ -156,6 +157,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var message by remember { mutableStateOf("Sürüm bilgisi kontrol ediliyor…") }
     var downloadId by remember { mutableLongStateOf(prefs.getLong("download_id", 0L)) }
     var downloadState by remember { mutableStateOf("") }
+    var installWhenReady by remember { mutableStateOf(false) }
     var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
     var lastCheck by remember { mutableLongStateOf(maxOf(prefs.getLong("last_check_time", 0L), prefs.getLong("last_auto_check", 0L))) }
 
@@ -179,7 +181,15 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 val status = downloadStatus(ctx, downloadId)
                 if (status == null) { downloadState = "İndirme kaydı bulunamadı"; break }
                 when (status) {
-                    DownloadManager.STATUS_SUCCESSFUL -> { downloadState = "İndirme tamamlandı"; break }
+                    DownloadManager.STATUS_SUCCESSFUL -> {
+                        downloadState = "İndirme tamamlandı"
+                        if (installWhenReady) {
+                            installWhenReady = false
+                            message = installHayalApk(ctx, downloadId)
+                            Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
+                        }
+                        break
+                    }
                     DownloadManager.STATUS_FAILED -> { downloadState = "İndirme başarısız"; break }
                     DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> downloadState = "İndiriliyor…"
                     else -> downloadState = "İndirme bekleniyor…"
@@ -213,18 +223,21 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text(r.title, color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("Sürüm etiketi: ${r.tag}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
                 if (r.notes.isNotBlank()) Text(r.notes.take(1400), color = Ink.muted, fontSize = 10.sp)
-                Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Güncelsin • Yüklü sürüm: $current • Yayın: ${r.tag}", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+                Text(if (isNewer) "Yeni sürüm mevcut: ${r.tag}" else "Yayın APK’sı mevcut: ${r.tag} • Yüklü sürüm: $current", color = if (isNewer) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassButton("Tekrar kontrol et", Icons.Rounded.Refresh) { refresh++ }
-                    if (isNewer && r.apkUrl != null) GlassButton("APK indir", Icons.Rounded.Download) {
+                    if (r.apkUrl != null) GlassButton("APK indir ve güncelle", Icons.Rounded.Download) {
+                        // A debug channel may publish a rebuild with the same semantic version.
+                        // Offer the APK whenever a compatible channel asset exists, not only when tag numbers differ.
                         val id = enqueueHayalApk(ctx, r)
                         if (id != null) {
                             downloadId = id
+                            installWhenReady = true
                             prefs.edit().putLong("download_id", id).putString("tag", r.tag).apply()
                             downloadState = "İndirme başlatıldı"
                         } else Toast.makeText(ctx, "İndirme başlatılamadı", Toast.LENGTH_LONG).show()
                     }
-                    else GlassButton("Release sayfası", Icons.Rounded.SystemUpdate) {
+                    GlassButton("Release sayfası", Icons.Rounded.SystemUpdate) {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.pageUrl))) }
                     }
                 }
