@@ -82,7 +82,7 @@ val Themes = listOf(
         Color(0xCC061226), Color(0xAA2CF6FF), Color(0x66B45CFF), 12.dp, true, FontWeight.Medium, false, false, 2, 3),
     AppTheme("quantum", "QUANTUM GLASS", "Çok katmanlı buzlu cam",
         Hues("Quantum", Color(0xFF8CC8FF), Color(0xFFFFB27A), Color(0xFFB8A6FF)),
-        Color(0x66101C38), Color(0x99FFFFFF), Color(0x33FFFFFF), 26.dp, false, FontWeight.SemiBold, true, true, 0, 2),
+        Color(0x66101C38), Color(0x99FFFFFF), Color(0x33FFFFFF), 26.dp, false, FontWeight.SemiBold, true, false, 0, 2),
     AppTheme("nebula", "NEBULA", "Mor bulutsular ve gezegenler",
         Hues("Nebula", Color(0xFFFF6FD8), Color(0xFF8E6BFF), Color(0xFF4DA3FF)),
         Color(0xAA1A1040), Color(0x88FF6FD8), Color(0x668E6BFF), 24.dp, false, FontWeight.Bold, true, false, 1, 0),
