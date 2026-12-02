@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,7 +41,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
+fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme, compact: Boolean = false) {
     val context = LocalContext.current
     LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id, defaultWidgetsForTheme(theme.id)) }
     var editingWidget by remember { mutableStateOf<String?>(null) }
@@ -56,7 +57,7 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme) {
                 val customHeight = WidgetLayoutState.height(key)
                 val visibleWidgetKeys = visible.toSet()
                 FocusBox(
-                    Modifier.width(customWidth.coerceIn(380, 520).dp).height(customHeight.coerceIn(210, 280).dp)
+                    Modifier.width(customWidth.coerceIn(380, 520).dp).height(if (compact) customHeight.coerceIn(150, 180).dp else customHeight.coerceIn(210, 280).dp)
                         .pointerInput(key, theme.id) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
