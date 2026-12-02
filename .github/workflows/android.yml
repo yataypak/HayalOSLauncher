@@ -70,7 +70,18 @@ jobs:
       - name: Build debug APK
         run: |
           set -o pipefail
-          gradle --no-daemon clean assembleDebug 2>&1 | tee build.log
+          : > build.log
+          for attempt in 1 2 3; do
+            echo "Debug derleme denemesi: $attempt/3"
+            if gradle --no-daemon clean assembleDebug 2>&1 | tee -a build.log; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle/dependency erişimi başarısız; 20 saniye sonra yeniden denenecek."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Report compiler errors
         if: failure()
@@ -127,7 +138,18 @@ jobs:
           HAYALOS_STORE_PASSWORD: ${{ secrets.HAYALOS_STORE_PASSWORD }}
           HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
           HAYALOS_KEY_PASSWORD: ${{ secrets.HAYALOS_KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease
+        run: |
+          for attempt in 1 2 3; do
+            echo "Release derleme denemesi: $attempt/3"
+            if gradle --no-daemon assembleRelease; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle/dependency erişimi başarısız; 20 saniye sonra yeniden denenecek."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.available == 'true'
