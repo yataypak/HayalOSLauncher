@@ -110,13 +110,15 @@ object RemoteContentUpdates {
     private fun download(url: String, maxBytes: Int): ByteArray {
         var connection: HttpURLConnection? = null
         return try {
+            require(url.startsWith("https://", ignoreCase = true)) { "İçerik kaynağı güvenli HTTPS olmalı." }
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 20000
+                connectTimeout = 8000
+                readTimeout = 12000
                 instanceFollowRedirects = false
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "HayalOS-ContentUpdater/1")
                 setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Accept-Encoding", "identity")
             }
             require(connection.responseCode == HttpURLConnection.HTTP_OK) { "İçerik sunucusuna ulaşılamadı (${connection.responseCode})." }
             val declared = connection.contentLengthLong
