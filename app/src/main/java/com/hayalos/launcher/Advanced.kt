@@ -93,6 +93,17 @@ class AdvancedPrefs(context: Context) {
 
     init {
         io.launch {
+            val initialValues = repository.configValues().first()
+            val migratedHash = initialValues["pin_hash"] as? String
+            val migratedSalt = initialValues["pin_salt"] as? String
+            if ((!p.getString("pin_hash", null).isNullOrBlank() || !migratedHash.isNullOrBlank()) &&
+                (!p.getString("pin_salt", null).isNullOrBlank() || !migratedSalt.isNullOrBlank())
+            ) {
+                val securityEditor = p.edit()
+                if (p.getString("pin_hash", null).isNullOrBlank()) securityEditor.putString("pin_hash", migratedHash)
+                if (p.getString("pin_salt", null).isNullOrBlank()) securityEditor.putString("pin_salt", migratedSalt)
+                if (securityEditor.commit()) repository.removeConfigValues(setOf("pin_hash", "pin_salt"))
+            }
             dataStoreValues = repository.configValues().first()
             dataStoreValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
             (dataStoreValues["boot_sound"] as? Boolean)?.let { bootSound = it }
