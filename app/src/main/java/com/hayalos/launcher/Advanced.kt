@@ -297,6 +297,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var pinDialog by remember { mutableStateOf(false) }
     var captureRemoteKey by remember { mutableStateOf(false) }
     var remoteActionTarget by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    var remoteProfileDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
     var currentPin by remember { mutableStateOf("") }
@@ -348,10 +349,8 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             add(SRow(app.label, app.pkg, if (allowed) "İzinli" else "Engelli") { advanced.toggleAllowed(app.pkg) })
         }
         val currentProfile = advanced.remoteProfile()
-        val profileIndex = remoteProfiles.indexOfFirst { it.first == currentProfile }.coerceAtLeast(0)
-        val nextProfile = remoteProfiles[(profileIndex + 1) % remoteProfiles.size]
-        add(SRow("Kumanda profili", "Hazır tuş düzeni • Mi Box, Hiremco, Samsung, Fire TV, LG, Arçelik", remoteProfiles.firstOrNull { it.first == currentProfile }?.second ?: "Android TV") {
-            advanced.setRemoteProfile(nextProfile.first)
+        add(SRow("Kumanda profili", "Cihazının kumanda modelini seç", remoteProfiles.firstOrNull { it.first == currentProfile }?.second ?: "Android TV") {
+            remoteProfileDialog = true
         })
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("Tuş eşleştirme", "Her tuşa uygulama veya işlem; kısa ve uzun basma ayrı atanır", "Aşağıda") {})
@@ -411,6 +410,21 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     if (captureRemoteKey) RemoteKeyCaptureDialog(advanced) { captureRemoteKey = false }
+    if (remoteProfileDialog) AlertDialog(
+        onDismissRequest = { remoteProfileDialog = false },
+        title = { Text("Kumanda modelini seç") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(remoteProfiles) { profile ->
+                    GlassButton(profile.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = advanced.remoteProfile() == profile.first) {
+                        advanced.setRemoteProfile(profile.first)
+                        remoteProfileDialog = false
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { remoteProfileDialog = false }) { Text("Kapat") } }
+    )
     remoteActionTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { remoteActionTarget = null },
