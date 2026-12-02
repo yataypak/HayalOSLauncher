@@ -707,6 +707,22 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 scope.launch { settingsRepository.setDockOrientation(activeTheme.id, next); ui.live.dockOrientation = next }
             },
             SRow("Dock satır sayısı", "Yalnızca seçili tema için", if (advanced.dockRowsFor(activeTheme.id) == 1) "Tek sıra" else "İki sıra") { advanced.changeDockRows(activeTheme.id, if (advanced.dockRowsFor(activeTheme.id) == 1) 2 else 1) },
+            SRow("Dock simge boyutu", "Dock uygulama simgelerini büyüt veya küçült", "${(ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getFloat("iconScale", 1f) * 100).toInt()}%") {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                val v = p.getFloat("iconScale", 1f); p.edit().putFloat("iconScale", if (v >= 1.45f) .65f else v + .15f).apply()
+            },
+            SRow("Dock simge aralığı", "Uygulama simgeleri arasındaki boşluk", "${ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getInt("itemGap", 4)} dp") {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                val v = p.getInt("itemGap", 4); p.edit().putInt("itemGap", if (v >= 16) 0 else v + 4).apply()
+            },
+            SRow("Dock uygulama adları", "Simge altında uygulama adlarını göster", if (ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getBoolean("showLabels", false)) "Açık" else "Kapalı") {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                p.edit().putBoolean("showLabels", !p.getBoolean("showLabels", false)).apply()
+            },
+            SRow("Dock arka plan saydamlığı", "Dock zeminini tamamen kaldırabilir veya saydamlaştırabilirsin", "${(ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getFloat("backgroundAlpha", .72f) * 100).toInt()}%") {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                val v = p.getFloat("backgroundAlpha", .72f); p.edit().putFloat("backgroundAlpha", if (v >= .95f) 0f else (v + .2f).coerceAtMost(1f)).apply()
+            },
             SRow("Dock uygulamalarını yönet", "${store.dock.size} özel uygulama • ana ekranda uzun basarak sırala", "Uygulamalar") { ui.goApps("Tümü") },
             SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
         )
