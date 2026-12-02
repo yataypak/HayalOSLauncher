@@ -380,7 +380,7 @@ private val remoteActions = listOf(
     "settings" to "Ayarlar", "search" to "Ara", "control" to "Kontrol merkezi",
     "widgets" to "Widget Studio", "favorites" to "Favoriler", "recent" to "Son uygulamalar",
     "nowplaying" to "Medya oynatıcı", "notif" to "Bildirim merkezi",
-    "open_apps" to "Açık uygulamalar / uygulama değiştirici",
+    "open_apps" to "Sistem açık uygulamalar",
     "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sessize al",
     "media_play" to "Oynat", "media_pause" to "Duraklat", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
 )
@@ -402,7 +402,8 @@ fun performRemoteAction(
         action == "control" -> go("control")
         action == "widgets" -> go("widgets")
         action == "favorites" -> goApps("Favoriler")
-        action == "recent" || action == "open_apps" -> go("recent")
+        action == "recent" -> go("recent")
+        action == "open_apps" -> if (systemAction != null) systemAction.invoke("open_apps") else go("recent")
         action == "nowplaying" -> go("nowplaying")
         action == "notif" -> go("notif")
         action in setOf("volume_up", "volume_down", "mute", "media_play", "media_pause", "media_next", "media_previous") -> systemAction?.invoke(action)
