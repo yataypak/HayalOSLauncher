@@ -224,11 +224,11 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
 
 // ───────────────────────── Hava durumu ─────────────────────────
 @Composable
-fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, editable: Boolean = true) {
+fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, editable: Boolean = true, title: String? = null) {
     WidgetLongPressHost("weather", ui, modifier, editable) {
         val h = LocalTheme.current.hues
         val w = ui.live.weather
-        Panel(Modifier.fillMaxSize()) {
+        Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
             if (w == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
