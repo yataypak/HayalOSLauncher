@@ -83,8 +83,12 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
             if (releases.length() == 0) return@withContext Result.success()
             val release = (0 until releases.length()).mapNotNull { releases.optJSONObject(it) }
                 .firstOrNull { candidate ->
-                    candidate.optString("body").contains("HAYALOS_SIGNED_RELEASE") &&
-                        (candidate.optJSONArray("assets")?.let { assets -> (0 until assets.length()).any { assets.optJSONObject(it)?.optString("name")?.endsWith(".apk", true) == true } } == true)
+                    (candidate.optJSONArray("assets")?.let { assets ->
+                        (0 until assets.length()).any { index ->
+                            val name = assets.optJSONObject(index)?.optString("name").orEmpty()
+                            name.endsWith(".apk", true) && !name.contains("debug", true)
+                        }
+                    } == true)
                 } ?: return@withContext Result.success()
             val tag = release.optString("tag_name")
             if (tag.isBlank()) return@withContext Result.success()
