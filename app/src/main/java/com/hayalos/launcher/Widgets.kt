@@ -157,104 +157,42 @@ fun tileShape(kind: Int, r: Dp): androidx.compose.ui.graphics.Shape = when (kind
     else -> RoundedCornerShape(r)
 }
 
-/** Her TV temasına özel uygulama kartı geometrisi ve odak hareketi. */
-internal data class TvTileMotion(val scale: Float, val lift: Float, val tilt: Float, val duration: Int)
-
-private fun tvTileShape(themeId: String, r: Dp): androidx.compose.ui.graphics.Shape = when (themeId) {
-    "aether" -> RoundedCornerShape(r * 1.35f)
-    "tvos26" -> RoundedCornerShape(r * 1.7f)
-    "noirluxe" -> androidx.compose.foundation.shape.CutCornerShape(r * .55f)
-    "studio" -> RoundedCornerShape(topStart = r * 1.2f, topEnd = r * .35f, bottomStart = r * .35f, bottomEnd = r * 1.2f)
-    "obsidian" -> androidx.compose.foundation.shape.CutCornerShape(r * .22f)
-    "cyber" -> androidx.compose.foundation.shape.CutCornerShape(r * .8f)
-    "quantum" -> RoundedCornerShape(topStart = r * 1.5f, topEnd = r * .25f, bottomStart = r * .25f, bottomEnd = r * 1.5f)
-    "aurora" -> RoundedCornerShape(50)
-    "sunset" -> androidx.compose.foundation.shape.CutCornerShape(topStart = r * 1.4f, topEnd = r * .3f, bottomStart = r * .3f, bottomEnd = r * 1.4f)
-    "ocean" -> RoundedCornerShape(r * 1.15f)
-    "crimson" -> androidx.compose.foundation.shape.CutCornerShape(r * .35f)
-    "sakura" -> RoundedCornerShape(50)
-    "horizon" -> RoundedCornerShape(r * .42f)
-    "atlas" -> androidx.compose.foundation.shape.CutCornerShape(r * .7f)
-    "zen" -> RoundedCornerShape(r * 1.8f)
-    "cinema" -> androidx.compose.foundation.shape.CutCornerShape(r * .18f)
-    "vatan" -> RoundedCornerShape(r * .7f)
-    "appletv" -> RoundedCornerShape(r * 1.6f)
-    "webos" -> androidx.compose.foundation.shape.CutCornerShape(topStart = r, topEnd = r * .25f, bottomStart = r * .25f, bottomEnd = r)
-    "googletv" -> RoundedCornerShape(r * .85f)
-    "firetv" -> androidx.compose.foundation.shape.CutCornerShape(r * .5f)
-    "tizen" -> RoundedCornerShape(topStart = r * 1.25f, topEnd = r * .55f, bottomStart = r * .55f, bottomEnd = r * 1.25f)
-    else -> tileShape(0, r)
-}
-
-internal fun tvTileMotion(themeId: String): TvTileMotion = when (themeId) {
-    "aether" -> TvTileMotion(1.075f, 5f, 0f, 190)
-    "tvos26" -> TvTileMotion(1.12f, 8f, 0f, 230)
-    "noirluxe" -> TvTileMotion(1.055f, 3f, 0f, 170)
-    "studio" -> TvTileMotion(1.08f, 6f, -.25f, 200)
-    "obsidian" -> TvTileMotion(1.06f, 4f, 0f, 150)
-    "cyber" -> TvTileMotion(1.09f, 7f, .35f, 145)
-    "quantum" -> TvTileMotion(1.07f, 5f, 0f, 210)
-    "aurora" -> TvTileMotion(1.085f, 6f, 0f, 240)
-    "sunset" -> TvTileMotion(1.08f, 6f, -.2f, 220)
-    "ocean" -> TvTileMotion(1.075f, 5f, 0f, 250)
-    "crimson" -> TvTileMotion(1.06f, 4f, .15f, 155)
-    "sakura" -> TvTileMotion(1.09f, 7f, -.3f, 260)
-    "horizon" -> TvTileMotion(1.05f, 3f, 0f, 180)
-    "atlas" -> TvTileMotion(1.055f, 3f, 0f, 140)
-    "zen" -> TvTileMotion(1.07f, 4f, 0f, 280)
-    "cinema" -> TvTileMotion(1.065f, 4f, 0f, 210)
-    "vatan" -> TvTileMotion(1.075f, 5f, 0f, 160)
-    "appletv" -> TvTileMotion(1.115f, 8f, 0f, 235)
-    "webos" -> TvTileMotion(1.085f, 6f, .25f, 190)
-    "googletv" -> TvTileMotion(1.08f, 6f, 0f, 205)
-    "firetv" -> TvTileMotion(1.07f, 5f, .2f, 150)
-    "tizen" -> TvTileMotion(1.075f, 5f, 0f, 185)
-    else -> TvTileMotion(1.06f, 4f, 0f, 180)
-}
-
+/** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
 fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
-    val theme = LocalTheme.current
-    val isTvOs = theme.id == "tvos26"
-    val motion = tvTileMotion(theme.id)
-    val iconSize = if (isTvOs) size * 1.12f else size
-    val outer = tvTileShape(theme.id, 14.dp)
-    FocusBox(Modifier, outer, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+    FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
-            targetValue = if (focused) motion.scale else 1f,
-            animationSpec = tween(durationMillis = motion.duration),
+            targetValue = if (focused) 1.08f else 1f,
+            animationSpec = tween(durationMillis = 190),
             label = "tv-app-focus"
         )
         val focusLift by animateFloatAsState(
-            targetValue = if (focused) -motion.lift else 0f,
-            animationSpec = tween(durationMillis = motion.duration),
+            targetValue = if (focused) -5f else 0f,
+            animationSpec = tween(durationMillis = 190),
             label = "tv-app-lift"
         )
-        val focusTilt by animateFloatAsState(
-            targetValue = if (focused) motion.tilt else 0f,
-            animationSpec = tween(durationMillis = motion.duration),
-            label = "tv-app-tilt"
-        )
         Column(
-            Modifier.width(iconSize + if (isTvOs) 24.dp else 12.dp)
+            Modifier.width(size + 24.dp)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
                     translationY = focusLift * density
-                    rotationZ = focusTilt
                 }
-                .padding(horizontal = if (isTvOs) 8.dp else 4.dp, vertical = if (isTvOs) 9.dp else 5.dp),
+                .padding(horizontal = 7.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(
-                rememberAppIcon(app), app.label,
-                Modifier.size(iconSize).clip(tvTileShape(theme.id, 10.dp))
+                rememberAppIcon(app),
+                app.label,
+                Modifier.size(size).clip(RoundedCornerShape(14.dp))
             )
             if (label) Text(
                 app.label,
-                color = if (focused) Color.White else if (isTvOs) Color(0xFFD5E3F2) else Ink.muted,
-                fontSize = if (isTvOs) 10.sp else 9.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
+                color = if (focused) Color.White else Ink.muted,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
             )
         }
     }
