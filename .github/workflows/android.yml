@@ -217,3 +217,5 @@ jobs:
                 [ -z "$TAG" ] || gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
               done
           done
+
+# CI verification: validate the complete current 4.2.0 source snapshot.
