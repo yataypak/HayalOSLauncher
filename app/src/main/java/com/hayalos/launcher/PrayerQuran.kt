@@ -332,7 +332,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
             Spacer(Modifier.height(4.dp))
             next?.let { Text("Sıradaki: ${it.name} • ${Prayer.fmt(it.millis)}  |  ${Prayer.remaining(it.millis, now)}", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         }
-        LazyColumn(Modifier.fillMaxWidth().height(if (expanded) { if (mode == 2) 220.dp else if (mode == 1) 180.dp else 105.dp } else { if (mode == 2) 85.dp else if (mode == 1) 75.dp else 55.dp })) {
+        LazyColumn(Modifier.fillMaxWidth().height(if (expanded) { if (mode == 2) 320.dp else if (mode == 1) 280.dp else 150.dp } else { if (mode == 2) 85.dp else if (mode == 1) 75.dp else 55.dp })) {
             itemsIndexed(dates) { _, date ->
                 val times = remoteMonth.firstOrNull { it.day.get(Calendar.DAY_OF_MONTH) == date.get(Calendar.DAY_OF_MONTH) }?.times ?: Prayer.times(city, date)
                 if (mode != 0) Text(java.text.SimpleDateFormat("EEE • d MMM", Locale("tr")).format(date.time), color = LocalTheme.current.hues.b, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -418,7 +418,7 @@ fun QuranWidgetPanel(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean
         else if (verse == null) Text("Kur'an içeriği için internet bağlantısı gerekli.", color = Ink.muted, fontSize = 9.sp)
         else if (expanded) {
             val visibleVerses = verses.drop(verseIndex).take(8)
-            LazyColumn(Modifier.fillMaxWidth().height(190.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().height(if (expanded) 320.dp else 190.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(visibleVerses) { item ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(item.arabic, color = LocalTheme.current.hues.a, fontSize = 17.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
