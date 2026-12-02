@@ -1019,9 +1019,17 @@ fun CalendarPanel(modifier: Modifier = Modifier) {
         .replaceFirstChar { it.uppercase(trLocale) }
     Panel(modifier, "Takvim", pad = 8.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", color = h.a, fontSize = 22.sp, modifier = Modifier.clickable { monthOffset-- }.padding(horizontal = 8.dp))
+            FocusBox(Modifier.size(width = 34.dp, height = 30.dp), CircleShape, onClick = { monthOffset-- }) { focused ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("‹", color = if (focused) h.a else Ink.text, fontSize = 22.sp)
+                }
+            }
             Text(title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-            Text("›", color = h.a, fontSize = 22.sp, modifier = Modifier.clickable { monthOffset++ }.padding(horizontal = 8.dp))
+            FocusBox(Modifier.size(width = 34.dp, height = 30.dp), CircleShape, onClick = { monthOffset++ }) { focused ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("›", color = if (focused) h.a else Ink.text, fontSize = 22.sp)
+                }
+            }
         }
         Row(Modifier.fillMaxWidth()) {
             listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa").forEach {
@@ -1061,7 +1069,7 @@ fun CalendarPanel(modifier: Modifier = Modifier) {
 @Composable
 fun WorldClockPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val now = rememberNow(15_000)
+    val now = rememberNow(1_000)
     val zones = listOf(
         "İstanbul" to "Europe/Istanbul",
         "Londra" to "Europe/London",
@@ -1109,13 +1117,13 @@ fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Henüz not eklenmedi", color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 Text("Kısa notlarını ve hatırlatmalarını burada sakla.", color = Ink.muted, fontSize = 9.sp)
-                Text("Not yaz", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { ui.editNote() }.padding(top = 2.dp))
+                GlassButton("Not yaz", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { ui.editNote() }
             }
         } else {
             Text(note, color = Ink.text, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text("${note.length} karakter", color = Ink.muted, fontSize = 7.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("${note.length} karakter", color = Ink.muted, fontSize = 7.sp, modifier = Modifier.weight(1f))
+                GlassButton("Düzenle", Icons.Rounded.Edit) { ui.editNote() }
             }
         }
     }
