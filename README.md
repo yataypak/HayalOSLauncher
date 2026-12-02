@@ -36,7 +36,7 @@ HayalOS; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşa
 - TV/HDMI: Android TV Input Manager tarafından sağlanan girişleri listeleme; cihaz üreticisi izin verirse uygulama içi önizleme.
 - Secure ADB: durum görüntüleme ve yalnızca gerekli sistem izni verilmiş cihazlarda açma/kapatma.
 - Performance Lab: RAM, launcher heap ve ölçülebilen açılış süreleri; tasarruf profili ve rapor.
-- JSON yedekleme/geri yükleme: SharedPreferences ve Preferences DataStore ayarları, tema başına dock yönü ve widget yerleşimleri, namaz/ezan tercihleri, özel akış kaynakları, güncelleme bildirim tercihleri ve dock görünüm ayarları (stil, simge boyutu/aralığı, etiketler, arka plan saydamlığı) ve Icon Studio eşleştirmeleri birlikte taşınır; ebeveyn PIN özeti ve tuzu yedeğe dahil edilmez. Özel simgelerin kaynak görsel URI izinleri farklı cihazlarda yeniden istenebilir.
+- JSON yedekleme/geri yükleme: SharedPreferences ve Preferences DataStore ayarları, tema başına dock yönü ve widget yerleşimleri, namaz/ezan tercihleri, özel akış kaynakları, güncelleme bildirim tercihleri ve dock görünüm ayarları (stil, simge boyutu/aralığı, etiketler, arka plan saydamlığı) ve Icon Studio eşleştirmeleri ve son medya/devam bilgisi birlikte taşınır; ebeveyn PIN özeti ve tuzu yedeğe dahil edilmez. Özel simgelerin kaynak görsel URI izinleri farklı cihazlarda yeniden istenebilir.
 
 ## Ayarlar kategorileri
 
@@ -71,7 +71,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 ## Veri ve güvenlik
 
 - Room; uygulama kullanım verileri ve akış önbelleği için kullanılır.
-- Preferences DataStore; ayarlar, tema başına düzen ve eski SharedPreferences verilerinin geçişi için kullanılır. Favoriler, gizli uygulamalar, özel uygulama adları, dock sırası ve kullanım sayaçları bu geçişten korunur; eski sürümde taşınmış kayıtlar SharedPreferences/Room'a geri alınır. Ebeveyn PIN hash/salt anahtarları DataStore geçişinden hariç tutulur; önceki sürümlerde taşınmış olabilecek değerler güvenli biçimde eski güvenlik deposuna geri alınır.
+- Preferences DataStore; ayarlar, tema başına düzen ve eski SharedPreferences verilerinin geçişi için kullanılır. Favoriler, gizli uygulamalar, özel uygulama adları, dock sırası ve kullanım sayaçları bu geçişten korunur; eski sürümde taşınmış kayıtlar SharedPreferences/Room'a geri alınır. Ebeveyn PIN hash/salt ve Wallpaper Center URI anahtarları DataStore geçişinden hariç tutulur; önceki sürümlerde taşınmış olabilecek değerler güvenli biçimde eski depolarına geri alınır.
 - Widget Studio'nun tüm özel görünüm anahtarları DataStore'a taşınana kadar eski widget tercih deposu korunur; önceki sürümde DataStore'a taşınmış boyut, görünürlük, renk, şekil ve yüzey değerleri de geri okunur.
 - Bazı modüllerde SharedPreferences erişimi halen bulunduğundan tam geçiş ve migration testleri devam etmektedir.
 - Bildirim dinleme, bildirim gönderme, tam zamanlı alarm, bilinmeyen kaynaklardan APK yükleme ve Secure ADB gibi özellikler Android sürümüne ve kullanıcı/üretici izinlerine bağlıdır.
