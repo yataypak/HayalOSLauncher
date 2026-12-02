@@ -78,18 +78,26 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 data class PrayerDay(val day: Calendar, val times: List<PrayerTime>)
 
+private val prayerMonthCache = ConcurrentHashMap<String, List<PrayerDay>>()
+
 fun fetchDiyanetPrayerMonth(city: City, month: Int, year: Int): List<PrayerDay> {
+    val cacheKey = "${city.lat},${city.lon}:$year-$month"
+    prayerMonthCache[cacheKey]?.let { return it }
     val url = "https://api.aladhan.com/v1/calendar/$year/$month?latitude=${city.lat}&longitude=${city.lon}&method=13&school=1"
     val connection = URL(url).openConnection() as HttpURLConnection
     connection.connectTimeout = 12000; connection.readTimeout = 16000
     return try {
+        val status = connection.responseCode
+        if (status !in 200..299) throw java.io.IOException("Namaz vakitleri sunucusu HTTP $status")
         val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        if (root.optString("code") != "200") throw java.io.IOException(root.optString("status", "Namaz vakitleri alınamadı"))
         val data = root.getJSONArray("data")
-        val dateParser = java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US)
-        (0 until data.length()).mapNotNull { i ->
+        val dateParser = java.text.SimpleDateFormat("dd-MM-yyyy", Locale.US).apply { isLenient = false }
+        val result = (0 until data.length()).mapNotNull { i ->
             val item = data.getJSONObject(i)
             val dateText = item.getJSONObject("date").getJSONObject("gregorian").getString("date")
             val date = dateParser.parse(dateText) ?: return@mapNotNull null
@@ -100,12 +108,17 @@ fun fetchDiyanetPrayerMonth(city: City, month: Int, year: Int): List<PrayerDay> 
                 val clock = timings.optString(apiName).substringBefore(" ").trim()
                 val parts = clock.split(":")
                 if (parts.size < 2) null else {
-                    val time = (day.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, parts[0].toIntOrNull() ?: 0); set(Calendar.MINUTE, parts[1].toIntOrNull() ?: 0) }
+                    val hour = parts[0].toIntOrNull() ?: return@mapNotNull null
+                    val minute = parts[1].toIntOrNull() ?: return@mapNotNull null
+                    if (hour !in 0..23 || minute !in 0..59) return@mapNotNull null
+                    val time = (day.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute) }
                     PrayerTime(localName, time.timeInMillis)
                 }
             }
-            PrayerDay(day, values)
+            if (values.size == 6) PrayerDay(day, values) else null
         }
+        if (result.isNotEmpty()) prayerMonthCache[cacheKey] = result
+        result
     } finally { connection.disconnect() }
 }
 
@@ -239,33 +252,52 @@ data class QuranSurah(val number: Int, val name: String, val english: String, va
 data class QuranVerse(val globalNumber: Int, val numberInSurah: Int, val arabic: String, val translation: String)
 
 object QuranRepository {
+    @Volatile private var surahCache: List<QuranSurah>? = null
+    private val verseCache = ConcurrentHashMap<Int, List<QuranVerse>>()
+
     fun surahs(): List<QuranSurah> {
+        surahCache?.let { return it }
         val connection = URL("https://api.alquran.cloud/v1/surah").openConnection() as HttpURLConnection
         connection.connectTimeout = 12000; connection.readTimeout = 12000
         return try {
+            val status = connection.responseCode
+            if (status !in 200..299) throw java.io.IOException("Kur'an sunucusu HTTP $status")
             val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            if (root.optString("code") != "200") throw java.io.IOException("Sûre listesi alınamadı")
             val data = root.getJSONArray("data")
-            (0 until data.length()).map { i ->
+            val result = (0 until data.length()).map { i ->
                 val item = data.getJSONObject(i)
                 QuranSurah(item.getInt("number"), item.getString("name"), item.optString("englishNameTranslation"), item.getInt("numberOfAyahs"))
             }
+            if (result.size == 114) surahCache = result
+            result
         } finally { connection.disconnect() }
     }
     fun verses(surah: Int): List<QuranVerse> {
+        require(surah in 1..114) { "Sûre numarası 1-114 arasında olmalı" }
+        verseCache[surah]?.let { return it }
         fun request(edition: String): JSONObject {
             val url = "https://api.alquran.cloud/v1/surah/$surah/editions/quran-uthmani,$edition"
             val connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = 15000; connection.readTimeout = 20000
-            return try { JSONObject(connection.inputStream.bufferedReader().use { it.readText() }) } finally { connection.disconnect() }
+            return try {
+                val status = connection.responseCode
+                if (status !in 200..299) throw java.io.IOException("Kur'an içeriği HTTP $status")
+                JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).also {
+                    if (it.optString("code") != "200") throw java.io.IOException("Kur'an içeriği alınamadı")
+                }
+            } finally { connection.disconnect() }
         }
-        var root = runCatching { request("tr.diyanet") }.getOrElse { request("tr.ates") }
+        val root = runCatching { request("tr.diyanet") }.getOrElse { request("tr.ates") }
         val editions = root.getJSONArray("data")
         val arabic = editions.getJSONObject(0).getJSONArray("ayahs")
         val turkish = editions.getJSONObject(1).getJSONArray("ayahs")
-        return (0 until minOf(arabic.length(), turkish.length())).map { i ->
+        val result = (0 until minOf(arabic.length(), turkish.length())).map { i ->
             val a = arabic.getJSONObject(i); val t = turkish.getJSONObject(i)
             QuranVerse(a.getInt("number"), a.getInt("numberInSurah"), a.getString("text"), t.getString("text"))
         }
+        if (result.isNotEmpty()) verseCache[surah] = result
+        return result
     }
 }
 
