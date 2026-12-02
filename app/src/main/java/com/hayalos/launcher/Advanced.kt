@@ -769,9 +769,8 @@ fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
                     .onPreviewKeyEvent { event ->
                         val code = event.nativeKeyEvent.keyCode
                         if (event.type == KeyEventType.KeyDown && code > 0 &&
-                            code != KeyEvent.KEYCODE_BACK && code != KeyEvent.KEYCODE_DPAD_CENTER &&
-                            code != KeyEvent.KEYCODE_ENTER && code != KeyEvent.KEYCODE_HOME &&
-                            code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN
+                            code !in reservedRemoteNavigationKeys && code != KeyEvent.KEYCODE_DPAD_CENTER &&
+                            code != KeyEvent.KEYCODE_ENTER
                         ) {
                             val label = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ')
                             advanced.addCustomRemoteKey(code, label)
