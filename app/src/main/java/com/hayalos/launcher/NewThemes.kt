@@ -1008,9 +1008,8 @@ fun ControlRoomHome(ui: UiCtx) {
             GlassButton("Ana ekran", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.go("home") }
             GlassButton("Ara", Icons.Rounded.Search, Modifier.fillMaxWidth()) { ui.go("search") }
             GlassButton("Kontrol merkezi", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.go("control") }
-            // Döviz kartı, sol kontrol menüsünün altındaki ayrılmış boşluğa sığacak kompakt ölçüde yerleşir.
-            ForexRatesWidget(Modifier.fillMaxWidth(), compact = true)
-            Spacer(Modifier.weight(1f))
+            // Döviz kartı, menü ile ayarlar arasındaki tüm boşluğu kullanır.
+            ForexRatesWidget(Modifier.fillMaxWidth().weight(1f), compact = true)
             GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { ui.go("settings") }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -1019,7 +1018,8 @@ fun ControlRoomHome(ui: UiCtx) {
                     Text("MERHABA", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.5.sp)
                     Text(greeting(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 }
-                BreakingNewsTicker(ui, Modifier.weight(1f).height(48.dp))
+                BreakingNewsTicker(ui, Modifier.weight(1f))
+                Spacer(Modifier.weight(0.2f))
                 if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
                 StatusIcons(ui)
             }
