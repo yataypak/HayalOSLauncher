@@ -635,11 +635,11 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "clock" -> Panel(widgetModifier, WidgetLayoutState.title(key).ifBlank { "Saat ve tarih" }) { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }
         "weather" -> WeatherPanel(ui, widgetModifier, forecast = WidgetLayoutState.height("weather") >= 110, editable = false, title = WidgetLayoutState.title(key).ifBlank { "Hava durumu" })
         "prayer" -> Column(widgetModifier) { Text(WidgetLayoutState.title(key).ifBlank { "Namaz vakitleri" }, color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold); PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth(), editable = false, fullDashboard = true, expanded = WidgetLayoutState.height("prayer") >= 210) }
-        "media" -> MediaPanel(ui, widgetModifier)
-        "system" -> SystemPanel(ui, widgetModifier)
+        "media" -> MediaPanel(ui, widgetModifier, editable = false)
+        "system" -> SystemPanel(ui, widgetModifier, editable = false)
         "favorites" -> AppRowPanel(ui, "Favoriler", ui.favorites, "Henüz favori yok.", widgetModifier, 36.dp)
         "recent" -> AppRowPanel(ui, "Son uygulamalar", ui.recents, "Henüz uygulama açılmadı.", widgetModifier, 36.dp)
-        "quick" -> QuickPanel(ui, widgetModifier)
+        "quick" -> QuickPanel(ui, widgetModifier, editable = false)
         "analog" -> AnalogClockPanel(widgetModifier)
         "calendar" -> CalendarPanel(widgetModifier)
         "world" -> WorldClockPanel(widgetModifier)
