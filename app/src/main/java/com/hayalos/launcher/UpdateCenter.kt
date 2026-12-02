@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -195,6 +197,10 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var installWhenReady by remember { mutableStateOf(false) }
     var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
     var lastCheck by remember { mutableLongStateOf(maxOf(prefs.getLong("last_check_time", 0L), prefs.getLong("last_auto_check", 0L))) }
+    var contentChecking by remember { mutableStateOf(false) }
+    var contentMessage by remember { mutableStateOf("Uzak içerik paketleri henüz kontrol edilmedi.") }
+    var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(ctx)) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(refresh) {
         loading = true
@@ -250,6 +256,21 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 autoCheck = !autoCheck
                 HayalUpdateNotifier.setAutomaticCheck(ctx, autoCheck)
                 Toast.makeText(ctx, if (autoCheck) "Otomatik kontrol açıldı" else "Otomatik kontrol kapatıldı", Toast.LENGTH_SHORT).show()
+            }
+            androidx.compose.material3.HorizontalDivider(color = Ink.muted.copy(alpha = 0.22f))
+            Text("Uzaktan içerik paketleri: tema dışı JSON katalogları ve görsel listeleri APK güncellemesinden bağımsız yenilenebilir.", color = Ink.muted, fontSize = 9.sp)
+            Text(contentMessage, color = LocalTheme.current.hues.a, fontSize = 10.sp)
+            if (contentLastCheck > 0L) Text("İçerik son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck)), color = Ink.muted, fontSize = 9.sp)
+            GlassButton(if (contentChecking) "İçerikler kontrol ediliyor…" else "İçerik paketlerini kontrol et", Icons.Rounded.Refresh) {
+                if (!contentChecking) {
+                    contentChecking = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { RemoteContentUpdates.checkAndInstall(ctx) } }
+                        contentMessage = result.fold({ it.message }, { "İçerik güncellemesi başarısız: ${it.message ?: "bağlantı hatası"}" })
+                        contentLastCheck = RemoteContentUpdates.lastCheck(ctx)
+                        contentChecking = false
+                    }
+                }
             }
         }
         Panel(Modifier.fillMaxWidth(), "Güncelleme özeti") {
