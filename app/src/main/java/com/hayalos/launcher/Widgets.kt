@@ -1193,8 +1193,12 @@ fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                 ui.live.timerEnd = 0L
                 runCatching {
                     val alarmTone = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
-                    alarmTone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1_500)
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ alarmTone.release() }, 1_600L)
+                    val toneStarted = alarmTone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1_500)
+                    if (toneStarted) {
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ alarmTone.release() }, 1_600L)
+                    } else {
+                        alarmTone.release()
+                    }
                 }
                 android.widget.Toast.makeText(ctx, "Zamanlayıcı doldu", android.widget.Toast.LENGTH_LONG).show()
             }
