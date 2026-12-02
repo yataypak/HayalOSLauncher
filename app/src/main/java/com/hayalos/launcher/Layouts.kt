@@ -242,9 +242,9 @@ private fun ObsidianHome(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(horizontal = 34.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBar(ui, Modifier.fillMaxWidth())
         Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            if (c.wClock.value) ClockBlock(ui, 104.sp, Modifier.fillMaxWidth(), 13.sp)
-            BreakingNewsTicker(ui, Modifier.fillMaxWidth())
             Text(greeting() + ".", color = h.a, fontSize = 13.sp, letterSpacing = 3.sp)
+            BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+            if (c.wClock.value) ClockBlock(ui, 104.sp, Modifier.fillMaxWidth(), 13.sp)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (c.wWeather.value) WeatherPanel(ui, Modifier.width(210.dp))
@@ -371,9 +371,9 @@ private fun AuroraHome(ui: UiCtx) {
         TopBar(ui, Modifier.fillMaxWidth().height(40.dp))
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wClock.value) ClockBlock(ui, 70.sp, Modifier.fillMaxWidth(), 13.sp)
-                BreakingNewsTicker(ui, Modifier.fillMaxWidth())
                 Text(greeting() + ", HayalOS'a hoş geldin", color = LocalTheme.current.hues.a, fontSize = 12.sp)
+                BreakingNewsTicker(ui, Modifier.fillMaxWidth())
+                if (c.wClock.value) ClockBlock(ui, 70.sp, Modifier.fillMaxWidth(), 13.sp)
                 if (c.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth(), forecast = true)
                 if (c.wPrayer.value) PrayerPanel(ui, Modifier.fillMaxWidth().weight(1f))
             }
