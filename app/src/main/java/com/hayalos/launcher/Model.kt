@@ -207,7 +207,10 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; feedRefreshMinutes.intValue = 5; bigText.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
         wMedia.value = true; wRecent.value = true; wFav.value = true; wQuick.value = true; wDock.value = true
-        wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; wQuran.value = true; wContinue.value = true; note.value = ""; brandName.value = "HAYALOS"; brandMark.value = "H"; brandTagline.value = "BEYOND THE SCREEN"; lite.value = false
+        wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; wQuran.value = true; wContinue.value = true
+        moduleLifestyle.value = true; modulePrayer.value = true; moduleNews.value = true
+        moduleSports.value = true; moduleFinance.value = true; moduleMedia.value = true
+        note.value = ""; brandName.value = "HAYALOS"; brandMark.value = "H"; brandTagline.value = "BEYOND THE SCREEN"; lite.value = false
     }
 }
 
