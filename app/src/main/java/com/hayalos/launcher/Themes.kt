@@ -167,17 +167,22 @@ fun Panel(
     val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
     val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
     val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val chosenAlpha = WidgetLayoutState.alpha(widgetKey ?: "")
     val panelTheme = if (palette != null) baseTheme.copy(hues = palette,
-        panelFill = palette.a.copy(alpha = .18f), border1 = palette.a.copy(alpha = .72f),
-        border2 = palette.b.copy(alpha = .48f), corner = corner, cut = shapeIndex == 1)
-        else baseTheme.copy(corner = corner, cut = shapeIndex == 1)
+        panelFill = palette.a.copy(alpha = chosenAlpha), border1 = palette.a.copy(alpha = 0f),
+        border2 = palette.b.copy(alpha = 0f), corner = corner, cut = shapeIndex == 1)
+        else baseTheme.copy(panelFill = baseTheme.panelFill.copy(alpha = chosenAlpha),
+            border1 = baseTheme.border1.copy(alpha = 0f), border2 = baseTheme.border2.copy(alpha = 0f),
+            corner = corner, cut = shapeIndex == 1)
     var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
     // Widget/card surfaces are intentionally clean: no card fill, frame, shadow or glass blur.
     val longPressModifier = if (widgetKey != null) modifier.pointerInput(widgetKey, baseTheme.id) {
         detectTapGestures(onLongPress = { editing = true })
     } else modifier
     CompositionLocalProvider(LocalTheme provides panelTheme) {
-        Column(longPressModifier.clip(panelTheme.shape()).padding(pad)) {
+        Column(longPressModifier.clip(panelTheme.shape())
+            .background(panelTheme.panelFill.copy(alpha = chosenAlpha))
+            .padding(pad)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
