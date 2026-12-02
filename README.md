@@ -36,7 +36,7 @@ HayalOS; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşa
 - TV/HDMI: Android TV Input Manager tarafından sağlanan girişleri listeleme; cihaz üreticisi izin verirse uygulama içi önizleme.
 - Secure ADB: durum görüntüleme ve yalnızca gerekli sistem izni verilmiş cihazlarda açma/kapatma.
 - Performance Lab: RAM, launcher heap ve ölçülebilen açılış süreleri; tasarruf profili ve rapor.
-- JSON yedekleme/geri yükleme: SharedPreferences ve Preferences DataStore ayarları, tema başına dock yönü ve widget yerleşimleri birlikte taşınır; ebeveyn PIN özeti ve tuzu yedeğe dahil edilmez.
+- JSON yedekleme/geri yükleme: SharedPreferences ve Preferences DataStore ayarları, tema başına dock yönü ve widget yerleşimleri, namaz/ezan tercihleri, özel akış kaynakları ve güncelleme bildirim tercihleri birlikte taşınır; ebeveyn PIN özeti ve tuzu yedeğe dahil edilmez.
 
 ## Ayarlar kategorileri
 
@@ -87,7 +87,7 @@ Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana 
 - Namaz alarmları uygulama güncellemesinden sonra da otomatik yeniden planlanır.
 - Dikey büyütülen hava durumu widget'ına beş günlük tahmin ve en yüksek/en düşük sıcaklıklar eklendi.
 - Haber, spor ve döviz akışlarında yenileme boş sonuç döndürürse son geçerli önbellek korunur; kompakt kartta önbellek durumu belirtilir.
-- JSON yedekleme/geri yükleme DataStore kayıtlarını da kapsayacak şekilde genişletildi.
+- JSON yedekleme/geri yükleme DataStore, namaz/ezan, özel akış kaynakları ve güncelleme bildirim tercihlerini de kapsayacak şekilde genişletildi.
 - Remote Content Updates: uygulama açılışında 6 saatte bir kontrol, Update Center'da elle kontrol ve SHA-256 doğrulamalı JSON katalog indirme.
 
 ## Derleme
