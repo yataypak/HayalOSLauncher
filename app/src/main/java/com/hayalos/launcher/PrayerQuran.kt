@@ -14,6 +14,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +47,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -326,16 +332,82 @@ object QuranAudio {
 fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val city = Cities[PrayerPrefs.city(context)]
-    val now = rememberNow(30000L)
-    val today = Calendar.getInstance()
-    val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run { val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }; Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" } }
+    val now = rememberNow(1000L)
+    val today = Calendar.getInstance().apply { timeInMillis = now }
+    val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run {
+        val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+        Prayer.times(city, tomorrow).firstOrNull { it.name == "İmsak" }
+    }
+    val adhanEnabled = PrayerPrefs.enabled(context)
+    val millisLeft = (next?.millis ?: now) - now
+    val warningMinute = if (adhanEnabled && millisLeft in 1..300_000L) {
+        ((millisLeft + 59_999L) / 60_000L).toInt().coerceIn(1, 5)
+    } else 0
+    val warningColor = when (warningMinute) {
+        5 -> Color(0xFF62C9E8)
+        4 -> Color(0xFF7ED6B0)
+        3 -> Color(0xFFFFD166)
+        2 -> Color(0xFFFFA45B)
+        1 -> Color(0xFFFF6B7A)
+        else -> LocalTheme.current.hues.a
+    }
+    val pulse = rememberInfiniteTransition(label = "adhan-warning-pulse").animateFloat(
+        initialValue = 0.42f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
+        label = "adhan-warning-alpha"
+    ).value
+
     Panel(modifier, "NAMAZ • ${city.name}") {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (adhanEnabled) "EZAN SESİ AÇIK" else "EZAN SESİ KAPALI",
+                color = if (adhanEnabled) Color(0xFF77D9A8) else Ink.muted,
+                fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(30.dp).clip(RoundedCornerShape(9.dp))
+                    .background(if (adhanEnabled) Color(0xFF4BCB91).copy(alpha = 0.16f) else Ink.glass)
+                    .clickable {
+                        PrayerPrefs.setEnabled(context, !PrayerPrefs.enabled(context))
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                    contentDescription = if (adhanEnabled) "Ezan sesini kapat" else "Ezan sesini aç",
+                    tint = if (adhanEnabled) Color(0xFF77D9A8) else Ink.muted,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
         if (next != null) {
             Text(next.name, color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text(Prayer.remaining(next.millis, now) + " kaldı", color = Ink.muted, fontSize = 9.sp)
         } else Text("Bugünün vakitleri tamamlandı", color = Ink.muted, fontSize = 9.sp)
-        Text(if (PrayerPrefs.enabled(context)) "Ezan hatırlatması açık" else "Uzun bas: şehir ve ezan ayarları", color = Ink.muted, fontSize = 8.sp)
+
+        if (warningMinute > 0) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 5.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(warningColor.copy(alpha = 0.13f + pulse * 0.09f))
+                    .border(1.dp, warningColor.copy(alpha = pulse * 0.75f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Rounded.VolumeUp, null, tint = warningColor.copy(alpha = pulse), modifier = Modifier.size(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("SESİL EZAN OKUNACAK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Text("Ezan vaktine $warningMinute dakika kaldı", color = Ink.text, fontSize = 8.sp, maxLines = 1)
+                }
+                Text("${warningMinute} DK", color = warningColor.copy(alpha = pulse), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        } else if (!adhanEnabled) {
+            Text("Ezan sesini açmak için hoparlör simgesine dokun.", color = Ink.muted, fontSize = 8.sp)
+        } else {
+            Text("Sesli ezan vakit geldiğinde okunur.", color = Ink.muted, fontSize = 8.sp)
+        }
     }
 }
 
