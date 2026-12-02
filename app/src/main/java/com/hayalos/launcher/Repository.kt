@@ -39,7 +39,7 @@ private val Context.hayalDataStore by preferencesDataStore(
         listOf(
             migration("hayalos_v2"),
             migration("hayalos_advanced", setOf("pin_hash", "pin_salt")),
-            migration("hayalos_widget_layout")
+            migration("hayalos_widget_layout", emptySet())
         )
     }
 )
