@@ -548,46 +548,52 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
 private fun backupFile(ctx: Context): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
 
 fun exportBackup(ctx: Context): String? = try {
-    val p = ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
-    val out = JSONObject()
-    p.all.forEach { (k, v) ->
-        val o = JSONObject()
-        when (v) {
-            is Int -> { o.put("t", "i"); o.put("v", v) }
-            is Long -> { o.put("t", "l"); o.put("v", v) }
-            is Boolean -> { o.put("t", "b"); o.put("v", v) }
-            is String -> { o.put("t", "s"); o.put("v", v) }
-            is Set<*> -> { o.put("t", "set"); o.put("v", JSONArray(v.map { it.toString() })) }
-            else -> return@forEach
-        }
-        out.put(k, o)
-    }
-    val root = JSONObject().put("app", "HayalOS").put("version", 3).put("prefs", out)
-    val f = backupFile(ctx)
-    f.writeText(root.toString(2))
-    f.absolutePath
+    val file = backupFile(ctx)
+    file.writeText(HayalBackup.create(ctx))
+    file.absolutePath
 } catch (_: Exception) { null }
 
-/** Bozuk yedekleri kontrol eder; başarılıysa true. */
+/** Yeni tam yedek biçimini kullanır; eski v3 yedeklerini de içe aktarabilir. */
 fun importBackup(ctx: Context): Boolean {
     return try {
-        val f = backupFile(ctx)
-        if (!f.exists()) return false
-        val root = JSONObject(f.readText())
-        if (root.optString("app") != "HayalOS") return false
-        val prefs = root.getJSONObject("prefs")
-        val e = ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE).edit().clear()
-        prefs.keys().forEach { k ->
-            val o = prefs.getJSONObject(k)
-            when (o.getString("t")) {
-                "i" -> e.putInt(k, o.getInt("v"))
-                "l" -> e.putLong(k, o.getLong("v"))
-                "b" -> e.putBoolean(k, o.getBoolean("v"))
-                "s" -> e.putString(k, o.getString("v"))
-                "set" -> { val a = o.getJSONArray("v"); e.putStringSet(k, (0 until a.length()).map { a.getString(it) }.toSet()) }
+        val file = backupFile(ctx)
+        if (!file.exists()) return false
+        val root = JSONObject(file.readText())
+        if (root.optString("application") == "com.hayalos.launcher") {
+            HayalBackup.restore(ctx, root.toString())
+        } else {
+            if (root.optString("app") != "HayalOS") return false
+            val prefs = root.getJSONObject("prefs")
+            val values = mutableMapOf<String, Any>()
+            prefs.keys().forEach { key ->
+                val item = prefs.getJSONObject(key)
+                when (item.getString("t")) {
+                    "i" -> values[key] = item.getInt("v")
+                    "l" -> values[key] = item.getLong("v")
+                    "b" -> values[key] = item.getBoolean("v")
+                    "s" -> values[key] = item.getString("v")
+                    "set" -> {
+                        val array = item.getJSONArray("v")
+                        values[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+                    }
+                }
             }
+            val editor = ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE).edit().clear()
+            values.forEach { (key, value) ->
+                when (value) {
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is String -> editor.putString(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            editor.commit() && runCatching {
+                kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                    HayalSettingsRepository(ctx).restoreConfigValues(values)
+                }
+            }.isSuccess
         }
-        e.commit()
     } catch (_: Exception) { false }
 }
 
