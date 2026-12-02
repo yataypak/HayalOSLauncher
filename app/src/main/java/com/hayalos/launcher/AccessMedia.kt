@@ -161,12 +161,19 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Text("Bildirim merkezi ve medya oturumları için Android'in özel Bildirim Erişimi izni gerekir. TV üreticisine göre ayar ekranının adı değişebilir.", color = Ink.muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (Build.VERSION.SDK_INT >= 33 && !postNotif) GlassButton("Bildirim izni", Icons.Rounded.Notifications) { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-                GlassButton(if (listener) "Erişimi yönet" else "Bildirim erişimini aç", Icons.Rounded.Notifications) {
-                    runCatching {
-                        ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }.onFailure {
-                        // Bazı TV üretici yazılımları özel erişim ekranını farklı bir ayar sayfasına taşır.
+                GlassButton(if (listener) "Erişimi yönet" else if (Build.VERSION.SDK_INT >= restrictionSdk()) "Önce kısıtlamayı kaldır" else "Bildirim erişimini aç", Icons.Rounded.Notifications) {
+                    if (!listener && Build.VERSION.SDK_INT >= restrictionSdk()) {
+                        // Android 13+ sideload edilen APK'larda listener ekranı erişimi
+                        // "restricted settings" ile bloke edebilir. Önce kullanıcıyı uygulama
+                        // bilgilerine yönlendir; güvenlik onayını uygulama kendisi veremez.
                         showRestrictedHelp = true
+                    } else {
+                        runCatching {
+                            ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }.onFailure {
+                            // Bazı TV üretici yazılımları özel erişim ekranını farklı bir ayar sayfasına taşır.
+                            showRestrictedHelp = true
+                        }
                     }
                 }
                 if (Build.VERSION.SDK_INT >= restrictionSdk() && !listener) GlassButton("Kısıtlı ayar adımları", Icons.Rounded.Settings) { showRestrictedHelp = true }
@@ -212,7 +219,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     if (showRestrictedHelp) AlertDialog(
         onDismissRequest = { showRestrictedHelp = false },
         title = { Text("Android kısıtlanmış ayarı") },
-        text = { Text("Bu uyarı HayalOS hatası değil, Android'in güvenlik korumasıdır. Android 13 ve üzeri sürümlerde APK dosyasından yüklenen uygulamalarda Bildirim Erişimi engellenebilir.\n\n1. Uygulama bilgilerini aç.\n2. Sağ üstteki ⋮ menüsüne dokun.\n3. ‘Kısıtlanmış ayarlara izin ver’ seçeneğini aç.\n4. Geri dön, Bildirim erişimi ekranında HayalOS Bildirim Köprüsü'nü etkinleştir.\n\nBu seçenek bazı TV üreticilerinin ayar ekranlarında farklı yerde olabilir veya hiç sunulmayabilir. Android güvenlik onayı kullanıcı tarafından verilmelidir; uygulama bunu atlayamaz.") },
+        text = { Text("Android 13 ve üzeri sürümlerde APK dosyasından (tarayıcı, dosya yöneticisi veya USB ile) yüklenen uygulamalarda Android, Bildirim Erişimi gibi hassas izinleri kısıtlayabilir. Bu nedenle doğrudan Bildirim Erişimi ekranına gitmek tek başına yeterli olmaz.\n\n1. ‘Uygulama bilgilerini aç’ düğmesine bas.\n2. Uygulama bilgileri ekranında sağ üstteki ⋮ menüsünü aç.\n3. ‘Kısıtlanmış ayarlara izin ver’ seçeneğini etkinleştir.\n4. HayalOS'a geri dönüp ‘Bildirim erişimini aç’ düğmesine yeniden bas.\n5. Listede ‘HayalOS Bildirim Köprüsü’ seçeneğini etkinleştir ve onayla.\n\nBazı Android TV / Google TV üreticileri bu menüyü gizleyebilir veya farklı adlandırabilir. Güvenlik nedeniyle bu onayı uygulama otomatik veremez; Android ayarlarında kullanıcı tarafından verilmesi gerekir.") }},
         confirmButton = { TextButton(onClick = {
             showRestrictedHelp = false
             runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
