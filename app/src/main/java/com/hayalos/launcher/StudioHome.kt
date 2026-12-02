@@ -235,6 +235,21 @@ object WidgetLayoutState {
         moveTo(context, themeId, key, order.indexOf(key) + delta)
     }
 
+    /** Sürükleme sırasında yalnızca ekranda görünen widget'lar arasında yer değiştirir. */
+    fun moveVisible(context: Context, themeId: String, key: String, delta: Int, visibleKeys: Set<String>) {
+        val visibleOrder = order.filter { it in visibleKeys }
+        val fromVisible = visibleOrder.indexOf(key)
+        val toVisible = (fromVisible + delta).coerceIn(0, visibleOrder.lastIndex)
+        if (fromVisible < 0 || fromVisible == toVisible) return
+        val targetKey = visibleOrder[toVisible]
+        val from = order.indexOf(key)
+        val target = order.indexOf(targetKey)
+        if (from < 0 || target < 0) return
+        order[from] = targetKey
+        order[target] = key
+        save(context, themeId)
+    }
+
     fun moveDirectional(context: Context, themeId: String, key: String, dx: Int, dy: Int, columns: Int) {
         val from = order.indexOf(key)
         if (from < 0) return
@@ -349,7 +364,7 @@ fun WidgetEditDialog(
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text(title, color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text("Uzun basıp sürükle: taşı • Oklar: konum değiştir", color = Ink.muted, fontSize = 9.sp)
+            Text("Basılı tutup sağa/sola sürükle: taşı • Sabit basış: düzenle", color = Ink.muted, fontSize = 9.sp)
             Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16) }
