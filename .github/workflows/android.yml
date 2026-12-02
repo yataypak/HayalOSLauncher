@@ -46,22 +46,18 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Publish signed debug build for in-app debug updates
+        if: success() && steps.signing.outputs.available == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -o pipefail
-          gradle --no-daemon clean assembleDebug 2>&1 | tee build.log
-
-      - name: Report compiler errors
-        if: failure()
-        run: |
-          grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: HayalOS-debug-APK
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 30
+          TAG="v4.4.0-debug.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "HayalOS 4.4.0 debug build ${GITHUB_RUN_NUMBER}" \
+            --notes "HAYALOS_DEBUG_SIGNED_RELEASE\nPersistent-key signed debug build from commit ${GITHUB_SHA}. Update Center can install this package after user confirmation."
 
       - name: Configure persistent release signing
         id: signing
@@ -79,6 +75,23 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Kalıcı imza anahtarı tanımlı değil; yalnızca debug APK üretilecek, güncelleme Release'i yayımlanmayacak."
           fi
+
+      - name: Build debug APK
+        run: |
+          set -o pipefail
+          gradle --no-daemon clean assembleDebug 2>&1 | tee build.log
+
+      - name: Report compiler errors
+        if: failure()
+        run: |
+          grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Build signed release APK
         if: steps.signing.outputs.available == 'true'
