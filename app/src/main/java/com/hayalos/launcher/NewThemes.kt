@@ -746,7 +746,7 @@ private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
                     .background(Brush.linearGradient(listOf(Color(0xFF263D59), Color(0xFF101923), Color(0xFF172B42))))
                     .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(20.dp))
                     .clickable {
-                        val packageName = media?.packageName ?: last?.packageName
+                        val packageName = last?.packageName
                         packageName?.let { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let(ui.open) }
                     }
                     .focusable()
@@ -805,10 +805,10 @@ private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
             Modifier.weight(1f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            MediaDiscoveryRow("SON EKLENEN FİLMLER", emptyHint = "Film kataloğu bağlandığında içerikler burada listelenecek.")
-            MediaDiscoveryRow("SON EKLENEN DİZİLER", emptyHint = "Dizi kataloğu bağlandığında içerikler burada listelenecek.")
+            MediaDiscoveryRow(Modifier.weight(1f), "SON EKLENEN FİLMLER", emptyHint = "Film kataloğu bağlandığında içerikler burada listelenecek.")
+            MediaDiscoveryRow(Modifier.weight(1f), "SON EKLENEN DİZİLER", emptyHint = "Dizi kataloğu bağlandığında içerikler burada listelenecek.")
             MediaDiscoveryRow(
-                "SON İZLENEN İÇERİKLER",
+                Modifier.weight(1f), "SON İZLENEN İÇERİKLER",
                 titles = listOfNotNull(media?.title, last?.title).distinct().take(3),
                 emptyHint = "Desteklenen medya oturumlarından gelen izleme geçmişi burada görünecek."
             )
@@ -818,12 +818,13 @@ private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
 
 @Composable
 private fun MediaDiscoveryRow(
+    modifier: Modifier = Modifier,
     heading: String,
     titles: List<String> = emptyList(),
     emptyHint: String
 ) {
     Column(
-        Modifier.weight(1f).fillMaxWidth()
+        modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xCC142235))
             .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
