@@ -361,7 +361,7 @@ fun StatusIcons(ui: UiCtx) {
 @Composable
 fun ThemeChip(ui: UiCtx) {
     val t = LocalTheme.current
-    GlassButton(t.title.lowercase().replaceFirstChar { it.uppercase() } + " ▾", Icons.Rounded.Dashboard) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
+    GlassButton("Tema ▾", Icons.Rounded.Dashboard) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
 }
 
 @Composable
