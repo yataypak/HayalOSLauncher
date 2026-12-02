@@ -207,7 +207,7 @@ class Store(private val p: SharedPreferences, context: Context) {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     var guestMode by mutableStateOf(false)
         private set
-    fun setGuestMode(enabled: Boolean) { guestMode = enabled }
+    fun updateGuestMode(enabled: Boolean) { guestMode = enabled }
 
     var favorites by mutableStateOf(p.getStringSet("fav", emptySet())?.toSet() ?: emptySet())
         private set
