@@ -87,8 +87,8 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): Haya
             readTimeout = 20000
             instanceFollowRedirects = true
             setRequestProperty("Accept", "application/atom+xml, application/xml, text/xml")
-            setRequestProperty("User-Agent", "HayalOS-UpdateCenter/10")
-            setRequestProperty("If-None-Match", etag ?: "")
+            setRequestProperty("User-Agent", "HayalOS-UpdateCenter/11")
+            if (!etag.isNullOrBlank()) setRequestProperty("If-None-Match", etag)
         }
         when (connection.responseCode) {
             HttpURLConnection.HTTP_OK -> {
@@ -106,7 +106,7 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): Haya
         }
     } catch (e: Exception) {
         if (!cachedXml.isNullOrBlank()) feedXml = cachedXml
-        else throw IllegalStateException("Güncelleme sunucusuna ulaşılamadı: \${e.message ?: "bağlantı hatası"}", e)
+        else throw IllegalStateException("Güncelleme sunucusuna ulaşılamadı: " + (e.message ?: "bağlantı hatası"), e)
     } finally {
         connection?.disconnect()
     }
@@ -122,23 +122,19 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): Haya
             var link = ""
             var updated = ""
             var notes = ""
-            var depth = 1
-            while (depth > 0) {
+            while (true) {
                 event = parser.next()
-                when (event) {
-                    org.xmlpull.v1.XmlPullParser.START_TAG -> if (depth == 1) {
-                        when (parser.name) {
-                            "title" -> title = parser.nextText().trim()
-                            "updated" -> updated = parser.nextText().trim()
-                            "content", "summary" -> notes = parser.nextText()
-                            "link" -> {
-                                val href = parser.getAttributeValue(null, "href").orEmpty()
-                                if (link.isBlank() || parser.getAttributeValue(null, "rel") == "alternate") link = href
-                            }
-                            else -> depth++
-                        }
-                    } else depth++
-                    org.xmlpull.v1.XmlPullParser.END_TAG -> depth--
+                if (event == org.xmlpull.v1.XmlPullParser.END_TAG && parser.name == "entry") break
+                if (event != org.xmlpull.v1.XmlPullParser.START_TAG) continue
+                when (parser.name) {
+                    "title" -> title = parser.nextText().trim()
+                    "updated" -> updated = parser.nextText().trim()
+                    "content", "summary" -> notes = parser.nextText()
+                    "link" -> {
+                        val href = parser.getAttributeValue(null, "href").orEmpty()
+                        val rel = parser.getAttributeValue(null, "rel")
+                        if (link.isBlank() || rel == "alternate") link = href
+                    }
                 }
             }
             val tag = Regex("/releases/tag/([^/?#]+)").find(link)?.groupValues?.getOrNull(1).orEmpty()
