@@ -401,12 +401,23 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
 @Composable
 private fun PrayerAdhanToggle(context: Context) {
     var enabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
+    LaunchedEffect(context) {
+        while (true) {
+            val latest = PrayerPrefs.enabled(context)
+            if (enabled != latest) enabled = latest
+            delay(500L)
+        }
+    }
     val tone = if (enabled) Color(0xFF35C982) else Color(0xFFFF5968)
     Row(
         Modifier.padding(start = 6.dp).clip(RoundedCornerShape(9.dp))
             .background(tone.copy(alpha = 0.12f))
             .border(1.dp, tone.copy(alpha = 0.38f), RoundedCornerShape(9.dp))
-            .clickable { enabled = !enabled; PrayerPrefs.setEnabled(context, enabled) }
+            .clickable {
+                val next = !PrayerPrefs.enabled(context)
+                PrayerPrefs.setEnabled(context, next)
+                enabled = next
+            }
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
