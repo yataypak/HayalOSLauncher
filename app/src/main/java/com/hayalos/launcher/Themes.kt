@@ -136,7 +136,22 @@ fun Panel(
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
     pad: Dp = 11.dp,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
+    AppTheme("appletv", "APPLE TV EXPERIENCE", "Sade sinematik vitrin • üst raf ve devam listesi",
+        Hues("Apple TV", Color(0xFFFFFFFF), Color(0xFF66B8FF), Color(0xFFFFC36B)),
+        Color(0xE60A0D14), Color(0x66FFFFFF), Color(0x5566B8FF), 18.dp, false, FontWeight.SemiBold, true, false, 0, 2),
+    AppTheme("webos", "webOS CINEMA", "LG tarzı renkli uygulama şeridi • kart tabanlı gezinme",
+        Hues("webOS", Color(0xFFFF5B9A), Color(0xFF7A6BFF), Color(0xFF28D8C8)),
+        Color(0xE6101020), Color(0x88FF5B9A), Color(0x557A6BFF), 22.dp, false, FontWeight.Bold, true, false, 1, 2),
+    AppTheme("googletv", "GOOGLE TV STYLE", "Kişisel keşif • izlemeye devam et ve uygulama rafları",
+        Hues("Google TV", Color(0xFF8AB4F8), Color(0xFF81C995), Color(0xFFF28B82)),
+        Color(0xE6101725), Color(0x668AB4F8), Color(0x5581C995), 16.dp, false, FontWeight.SemiBold, true, false, 0, 2),
+    AppTheme("firetv", "FIRE TV STYLE", "Koyu yayın arayüzü • büyük içerik rafları ve turuncu vurgu",
+        Hues("Fire TV", Color(0xFFFF9900), Color(0xFF4FC3F7), Color(0xFFFFFFFF)),
+        Color(0xEE090B0F), Color(0x88FF9900), Color(0x554FC3F7), 12.dp, true, FontWeight.Bold, false, false, 2, 5),
+    AppTheme("tizen", "SAMSUNG TIZEN STYLE", "Minimal üst menü • akıllı merkez ve yatay uygulama şeridi",
+        Hues("Tizen", Color(0xFF6EA8FF), Color(0xFF8DE0D2), Color(0xFFFFD166)),
+        Color(0xE60B1320), Color(0x886EA8FF), Color(0x558DE0D2), 20.dp, false, FontWeight.Medium, true, false, 0, 2)
 ) {
     val t = LocalTheme.current
     val g = LocalGlass.current
@@ -241,8 +256,8 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean) {
                     lineTo(w, hh * 0.60f); lineTo(w, hh * 0.72f); lineTo(0f, hh * 0.72f); close()
                 }
                 drawPath(back, Brush.verticalGradient(listOf(Color(0xFF8C9CC8), Color(0xFF3D4A7A)), hh * 0.34f, hh * 0.72f))
-                drawRect(Brush.verticalGradient(listOf(Color(0xFFE8A27A), Color(0xFF3A4A7C)), hh * 0.72f, hh), Offset(0f, hh * 0.72f), Size(w, hh * 0.28f))
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA050A1A)), hh * 0.4f, hh), Offset(0f, hh * 0.4f), Size(w, hh * 0.6f))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF26395F), Color(0xFF101B35)), hh * 0.72f, hh), Offset(0f, hh * 0.72f), Size(w, hh * 0.28f))
+                drawRect(Brush.verticalGradient(listOf(Color(0x33050A1A), Color(0xEE050A1A)), hh * 0.28f, hh), Offset(0f, hh * 0.28f), Size(w, hh * 0.72f))
             }
             "aurora" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF020A10), Color(0xFF06222A), Color(0xFF04141C))))
@@ -349,6 +364,37 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean) {
                 blob(Color(0xFFFF233F), w * 0.18f, hh * 0.32f, w * 0.52f, 0.20f)
                 blob(Color(0xFFF5F5F5), w * 0.88f, hh * 0.7f, w * 0.48f, 0.09f)
                 drawLine(Color(0x55FFFFFF), Offset(w * 0.08f, hh * 0.18f), Offset(w * 0.92f, hh * 0.18f), 1.5f)
+            }
+            "appletv" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF060A13), Color(0xFF101A2A), Color(0xFF05070D))))
+                blob(h.b, w * 0.78f, hh * 0.28f, w * 0.55f, 0.20f)
+                blob(h.a, w * 0.18f, hh * 0.62f, w * 0.42f, 0.10f)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD05070D)), hh * 0.38f, hh), Offset(0f, hh * 0.38f), Size(w, hh * 0.62f))
+            }
+            "webos" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF160D28), Color(0xFF24133B), Color(0xFF080C18))))
+                blob(h.a, w * (0.18f + 0.04f * sin(t)), hh * 0.25f, w * 0.48f, 0.22f)
+                blob(h.b, w * (0.84f + 0.04f * cos(t)), hh * 0.62f, w * 0.48f, 0.18f)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC070A14)), hh * 0.52f, hh), Offset(0f, hh * 0.52f), Size(w, hh * 0.48f))
+            }
+            "googletv" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF101A2A), Color(0xFF15263B), Color(0xFF080F1A))))
+                blob(h.a, w * 0.24f, hh * 0.24f, w * 0.46f, 0.18f)
+                blob(h.b, w * 0.78f, hh * 0.48f, w * 0.46f, 0.16f)
+                stars(t, 0.18f)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6080F1A)), hh * 0.48f, hh), Offset(0f, hh * 0.48f), Size(w, hh * 0.52f))
+            }
+            "firetv" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF05070A), Color(0xFF111820), Color(0xFF05070A))))
+                blob(h.a, w * 0.12f, hh * 0.18f, w * 0.48f, 0.20f)
+                blob(h.b, w * 0.90f, hh * 0.72f, w * 0.42f, 0.11f)
+                for (i in 0..8) drawLine(Color(0x14FFFFFF), Offset(w * i / 8f, hh * 0.12f), Offset(w * i / 8f, hh * 0.88f), 1f)
+            }
+            "tizen" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF071321), Color(0xFF10253A), Color(0xFF07101D))))
+                blob(h.a, w * 0.82f, hh * 0.18f, w * 0.46f, 0.17f)
+                blob(h.b, w * 0.18f, hh * 0.72f, w * 0.42f, 0.12f)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD907101D)), hh * 0.55f, hh), Offset(0f, hh * 0.55f), Size(w, hh * 0.45f))
             }
             "studio" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF04121A), Color(0xFF0A1D2A), Color(0xFF06101C))))
