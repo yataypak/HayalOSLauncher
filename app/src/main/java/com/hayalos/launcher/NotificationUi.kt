@@ -44,16 +44,19 @@ import com.hayalos.launcher.service.HayalNotificationListener
 fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
     var current by remember { mutableStateOf<HayalNotificationListener.Notice?>(null) }
     var seenKeys by remember {
-        mutableStateOf(HayalNotificationListener.items.map { it.key }.toSet())
+        mutableStateOf(HayalNotificationListener.items.map { "${it.key}:${it.time}" }.toSet())
     }
 
     LaunchedEffect(visible) {
         while (true) {
             if (visible) {
                 val newest = HayalNotificationListener.items.firstOrNull()
-                if (newest != null && newest.key !in seenKeys) {
-                    seenKeys = seenKeys + newest.key
-                    current = newest
+                if (newest != null) {
+                    val eventId = "${newest.key}:${newest.time}"
+                    if (eventId !in seenKeys) {
+                        seenKeys = seenKeys + eventId
+                        current = newest
+                    }
                 }
             }
             delay(350L)
