@@ -31,16 +31,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,8 +70,13 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val media = ui.live.media
-    val videoApps = (ui.top + ui.favorites + ui.apps).filter { it.kind == Kind.VIDEO }.distinctBy { it.pkg }
-    val musicApps = (ui.top + ui.favorites + ui.apps).filter { it.kind == Kind.MUSIC }.distinctBy { it.pkg }
+    val videoApps = ui.apps.filter { it.kind == Kind.VIDEO }
+        .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }.thenByDescending { ui.store.last[it.pkg] ?: 0L })
+    val musicApps = ui.apps.filter { it.kind == Kind.MUSIC }
+        .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }.thenByDescending { ui.store.last[it.pkg] ?: 0L })
+    var noticeTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { noticeTick++; delay(2500L) } }
+    val providerNotices = remember(noticeTick) { HayalNotificationListener.items.toList() }
     
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -159,7 +167,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                     fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    media?.artist?.takeIf { it.isNotBlank() } ?: if (media != null) media.app else "Dünyayı değiştiren bir salgın… ve hayatta kalmak için verilen mücadele.",
+                                    media?.artist?.takeIf { it.isNotBlank() } ?: if (media != null) media.app else "Cihazındaki video platformları ve gerçek medya akışı.",
                                     color = Color(0xFFE0E6F0), fontSize = if (compact) 9.sp else 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -215,15 +223,25 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                 Text("Netflix, Prime Video, YouTube, Disney+, Exxen, Hulu, Stremio, TiviMate ve diğer yüklü video uygulamaları burada görünür.", color = Color(0xFF9EACC0), fontSize = 10.sp, modifier = Modifier.width(300.dp).padding(10.dp))
                             }
                             items(videoApps, key = { it.pkg }) { app ->
-                                FocusBox(Modifier.width(if (compact) 112.dp else 148.dp).fillMaxHeight(), RoundedCornerShape(12.dp),
+                                val latest = providerNotices.firstOrNull { it.packageName == app.pkg && (it.title.isNotBlank() || it.body.isNotBlank()) }
+                                val currentMedia = media?.takeIf { it.packageName == app.pkg }
+                                FocusBox(Modifier.width(if (compact) 124.dp else 160.dp).fillMaxHeight(), RoundedCornerShape(12.dp),
                                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
-                                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                                         .background(if (focused) Color(0xFFF4F6FC) else Color(0xD916263C))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))
-                                        .padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Image(app.icon, app.label, Modifier.size(if (compact) 34.dp else 42.dp))
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(app.label, color = if (focused) Color(0xFF101827) else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))) {
+                                        when {
+                                            currentMedia?.art != null -> Image(currentMedia.art, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                            latest?.image != null -> Image(latest.image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                            else -> Image(app.icon, app.label, Modifier.align(Alignment.Center).size(if (compact) 38.dp else 48.dp))
+                                        }
+                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE9000000)))))
+                                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp)) {
+                                            Text(app.label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            val info = currentMedia?.title?.takeIf { it.isNotBlank() } ?: latest?.title?.takeIf { it.isNotBlank() }
+                                            if (info != null) Text(info, color = Color(0xFFE1E8F5), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            else Text("Uygulamayı aç", color = Color(0xFFB8C8FF), fontSize = 7.sp)
+                                        }
                                     }
                                 }
                             }
