@@ -381,7 +381,7 @@ class Store(private val p: SharedPreferences, context: Context) {
     }
 }
 
-private val videoKeys = listOf("netflix", "youtube", "disney", "primevideo", "avod", "hbo", "twitch", "plex", "kodi", "exxen", "blutv", "gain", "tabii", "mxtech", "vlc", "video", "iptv", "hulu", "atve", "paramount", "crunchyroll", "trt", "player", "cast")
+private val videoKeys = listOf("netflix", "youtube", "disney", "primevideo", "amazonvideo", "avod", "hbo", "max", "twitch", "plex", "kodi", "exxen", "blutv", "gain", "tabii", "puhu", "tod", "mubi", "mxtech", "vlc", "video", "iptv", "hulu", "atve", "paramount", "crunchyroll", "trt", "player", "cast", "stremio", "nuvio", "tivimate", "inat", "cloudstream", "claudstream", "smarttube", "ottplayer", "ssiptv", "smartiptv", "iboplayer")
 private val musicKeys = listOf("spotify", "music", "deezer", "tidal", "soundcloud", "radio", "podcast", "audio", "fizy", "karaoke")
 private val gameKeys = listOf("game", "steam", "nvidia", "stadia", "xbox", "playstation", "roblox", "supercell", "minecraft", "emulator", "retro")
 
