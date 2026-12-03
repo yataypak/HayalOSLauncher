@@ -69,7 +69,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
     val media = ui.live.media
     val context = LocalContext.current
     var cinemaItems by remember { mutableStateOf<List<CinemaTitle>>(emptyList()) }
-    LaunchedEffect(Unit) { cinemaItems = withContext(Dispatchers.IO) { CinemaCatalog.load(context) } }
+    LaunchedEffect(CinemaCatalog.token(context)) { cinemaItems = withContext(Dispatchers.IO) { CinemaCatalog.load(context, forceRefresh = true) } }
     
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -218,7 +218,8 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         }
                         Spacer(Modifier.height(6.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(cinemaItems, key = { "${it.mediaType}-${it.id}" }) { item ->
+                            if (cinemaItems.isEmpty()) item { Text("Gerçek film ve dizi posterleri için Ayarlar > Medya katalogu bölümüne TMDB erişim anahtarını ekle.", color = Color(0xFF9EACC0), fontSize = 10.sp, modifier = Modifier.width(if (compact) 260.dp else 360.dp).padding(10.dp)) }
+                            items(cinemaItems, key = { item -> item.mediaType + "-" + item.id }) { item ->
                                 FocusBox(
                                     Modifier.width(if (compact) 132.dp else 172.dp).fillMaxHeight(),
                                     RoundedCornerShape(12.dp),
