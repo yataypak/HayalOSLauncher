@@ -8,9 +8,11 @@ import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -937,10 +939,10 @@ private fun IptvPlayerScreen(
             .background(Color.Black)
             .pointerInput(entry.id) {
                 var drag = 0f
-                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
-                    onHorizontalDrag = { change, amount ->
+                androidx.compose.foundation.gestures.detectDragGestures(
+                    onDrag = { change, amount ->
                         change.consume()
-                        drag += amount
+                        drag += amount.x
                         if (kotlin.math.abs(drag) > 72f) {
                             overlayVisible = true
                             val list = entries.filter { it.kind == entry.kind && it.streamUrl.isNotBlank() }
@@ -954,11 +956,11 @@ private fun IptvPlayerScreen(
                 )
             }
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTapGestures {
+                detectTapGestures {
                     overlayVisible = !overlayVisible
                 }
             }
-            .onPreviewKeyEvent { event ->
+            .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
                 if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
                     when (event.key) {
                         androidx.compose.ui.input.key.Key.DirectionUp,
