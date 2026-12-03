@@ -69,7 +69,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
     val media = ui.live.media
     val context = LocalContext.current
     var cinemaItems by remember { mutableStateOf<List<CinemaTitle>>(emptyList()) }
-    LaunchedEffect(CinemaCatalog.token(context)) { cinemaItems = withContext(Dispatchers.IO) { CinemaCatalog.load(context, forceRefresh = true) } }
+    LaunchedEffect(CinemaCatalog.token(context)) { cinemaItems = withContext(Dispatchers.IO) { CinemaCatalog.load(context) } }
     
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
