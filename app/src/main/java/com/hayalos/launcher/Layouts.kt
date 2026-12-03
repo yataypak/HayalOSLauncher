@@ -146,7 +146,13 @@ private fun MobileHomeLayout(ui: UiCtx, theme: AppTheme, phone: Boolean) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            HLogo(38.dp)
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF243B5A)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("H", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
                 Text("HayalOS", color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
