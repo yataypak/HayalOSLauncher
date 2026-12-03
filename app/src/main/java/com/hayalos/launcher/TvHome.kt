@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 
 /**
  * One consistent 16:9 TV home, replacing the old collection of phone-like theme layouts.
@@ -154,9 +155,16 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                             if (media?.art != null) {
                                 Image(media.art, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             } else {
-                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF351F32), Color(0xFF273D59), Color(0xFF111B2B)))))
+                                AsyncImage(
+                                    model = "https://image.tmdb.org/t/p/w780/uDgy6hyPd82kOHh6I95FLtLnj6p.jpg",
+                                    contentDescription = "The Last of Us",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
                                 if (featured != null) {
-                                    Image(featured.icon, featured.label, Modifier.align(Alignment.CenterEnd).padding(end = if (compact) 24.dp else 48.dp).size(if (compact) 68.dp else 104.dp))
+                                    Box(Modifier.align(Alignment.TopEnd).padding(16.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xAA101827)).padding(8.dp)) {
+                                        Text(featured.label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xEE070B13), Color(0xB8070B13), Color(0x11070B13)))))
@@ -165,14 +173,14 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                     .padding(if (compact) 16.dp else 26.dp),
                                 verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
                             ) {
-                                Text(if (media != null) "ŞİMDİ OYNATILIYOR" else "HAYALOS • ÖNE ÇIKAN", color = Color(0xFFFFD36F), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp)
+                                Text(if (media != null) "ŞİMDİ OYNATILIYOR" else "DİZİ  •  IMDb 8.7  •  13+", color = Color(0xFFFFD36F), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                                 Text(
-                                    media?.title ?: featured?.label ?: "Uygulamalarını keşfet",
+                                    media?.title ?: "THE LAST OF US",
                                     color = Color.White, fontSize = if (compact) 24.sp else 36.sp,
                                     fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    media?.artist?.takeIf { it.isNotBlank() } ?: if (media != null) media.app else "Favori uygulamalarına ve içeriklerine tek ekrandan ulaş.",
+                                    media?.artist?.takeIf { it.isNotBlank() } ?: if (media != null) media.app else "Dünyayı değiştiren bir salgın… ve hayatta kalmak için verilen mücadele.",
                                     color = Color(0xFFE0E6F0), fontSize = if (compact) 9.sp else 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -187,7 +195,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     }
 
                     // Uygulama kartları: geniş, yatay ve kumanda odağı belirgin.
-                    Column(Modifier.fillMaxWidth().height(if (compact) 88.dp else 112.dp)) {
+                    Column(Modifier.fillMaxWidth().height(if (compact) 82.dp else 104.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("★  ÖNE ÇIKAN UYGULAMALAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
@@ -215,7 +223,39 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         }
                     }
 
-                    // Alt bilgi şeridi: yalnızca istenen iki widget ve gerçek medya oturumu.
+                    // Film/dizi önerileri: posterler TMDB görsel CDN'inden yüklenir.
+                    Column(Modifier.fillMaxWidth().weight(if (compact) .68f else .78f)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("▣  SIRADAKİ ÖNERİLER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text("Tümünü Gör  →", color = Color(0xFF9EACC0), fontSize = 8.sp)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(cinemaRecommendations, key = { it.title }) { item ->
+                                FocusBox(
+                                    Modifier.width(if (compact) 132.dp else 172.dp).fillMaxHeight(),
+                                    RoundedCornerShape(12.dp),
+                                    onClick = { ui.go("nowplaying") }
+                                ) { focused ->
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Color(0xFF17243A))) {
+                                        AsyncImage(
+                                            model = item.poster,
+                                            contentDescription = item.title,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                        )
+                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE8000000)))))
+                                        Text(item.title, color = Color.White, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        if (focused) Box(Modifier.fillMaxSize().border(2.dp, Color(0xFFB8C8FF), RoundedCornerShape(12.dp)))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Alt bilgi şeridi: namaz vakti, aktif medya ve Kur'an.
                     Row(Modifier.fillMaxWidth().weight(if (compact) .78f else .88f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (widgetEnabled(ui.cfg, "prayer")) {
                             Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0xCC17263A))) {
@@ -242,6 +282,15 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
         }
     }
 }
+
+private data class CinemaRecommendation(val title: String, val poster: String)
+
+private val cinemaRecommendations = listOf(
+    CinemaRecommendation("Dune: Çöl Gezegeni", "https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg"),
+    CinemaRecommendation("Yüzüklerin Efendisi: Güç Yüzükleri", "https://image.tmdb.org/t/p/w500/nvvIkqTtiHeJPZB1VkNUjlWx9R.jpg"),
+    CinemaRecommendation("Inception", "https://image.tmdb.org/t/p/w500/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg"),
+    CinemaRecommendation("The Batman", "https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg")
+)
 
 @Composable
 private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
