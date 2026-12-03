@@ -505,19 +505,37 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             addError = "Sunucu veya M3U adresini gir."
             return
         }
-        if (sourceType == "xtream" &&
-            (sourceUser.isBlank() || sourcePassword.isBlank())
-        ) {
-            addError = "Xtream kullanıcı adı ve şifresi gerekli."
-            return
+        var normalizedAddress = sourceAddress.trim()
+        var normalizedUser = sourceUser.trim()
+        var normalizedPassword = sourcePassword
+        if (sourceType == "xtream") {
+            val parsed = runCatching { Uri.parse(normalizedAddress) }.getOrNull()
+            if (parsed != null && parsed.scheme != null && parsed.host != null) {
+                if (normalizedUser.isBlank()) normalizedUser = parsed.getQueryParameter("username").orEmpty()
+                if (normalizedPassword.isBlank()) normalizedPassword = parsed.getQueryParameter("password").orEmpty()
+                var path = parsed.path.orEmpty()
+                if (path.endsWith("/player_api.php", true)) path = path.removeSuffix("/player_api.php")
+                if (path.endsWith("/get.php", true)) path = path.removeSuffix("/get.php")
+                normalizedAddress = Uri.Builder()
+                    .scheme(parsed.scheme)
+                    .encodedAuthority(parsed.encodedAuthority)
+                    .encodedPath(path.trimEnd('/'))
+                    .build()
+                    .toString()
+                    .trimEnd('/')
+            }
+            if (normalizedUser.isBlank() || normalizedPassword.isBlank()) {
+                addError = "Xtream kullanıcı adı ve şifresi gerekli. Tam player_api.php URL'sini de yapıştırabilirsin."
+                return
+            }
         }
         val source = IptvSource(
             id = UUID.randomUUID().toString(),
             name = name,
             type = sourceType,
-            address = sourceAddress.trim(),
-            username = sourceUser.trim(),
-            password = sourcePassword
+            address = normalizedAddress,
+            username = normalizedUser,
+            password = normalizedPassword
         )
         sources = sources + source
         IptvVault.save(context, sources)
@@ -717,7 +735,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, label = { Text("Şifre") }, singleLine = true)
                     }
                     if (addError.isNotBlank()) Text(addError, color = Color(0xFFFFB4A9), fontSize = 11.sp)
-                    Text("M3U dosyası için aşağıdaki Dosya seç düğmesini kullan.", color = Ink.muted, fontSize = 10.sp)
+                    Text(
+                        if (sourceType == "xtream") "Sunucu adresi ve kullanıcı bilgileri gir; tam player_api.php URL'sini de yapıştırabilirsin."
+                        else "M3U dosyası için aşağıdaki Dosya seç düğmesini kullan.",
+                        color = Ink.muted, fontSize = 10.sp
+                    )
                 }
             },
             confirmButton = {
