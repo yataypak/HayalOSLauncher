@@ -82,12 +82,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
             delay(20_000L)
         }
     }
-    val ranked = remember(programs, ui.store.counts) {
-        programs.sortedWith(
-            compareByDescending<TvContentItem> { ui.store.counts[it.packageName] ?: 0 }
-                .thenByDescending { it.lastEngagement }
-        ).take(36)
-    }
+    val ranked = programs.sortedWith(
+        compareByDescending<TvContentItem> { ui.store.counts[it.packageName] ?: 0 }
+            .thenByDescending { it.lastEngagement }
+    ).take(36)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("UYGULAMALARINDAN İÇERİKLER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
@@ -258,6 +256,9 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         }
                     }
 
+                    // Netflix/YouTube/Prime gibi uygulamaların Android TV'ye yayınladığı gerçek poster akışı.
+                    PublishedContentRail(ui, compact)
+
                     // Uygulama kartları: geniş, yatay ve kumanda odağı belirgin.
                     Column(Modifier.fillMaxWidth().height(if (compact) 82.dp else 104.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -288,7 +289,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     }
 
                     // Cihazdaki gerçek video uygulamaları: kullanım sıklığı ui.top sıralamasından gelir.
-                    Column(Modifier.fillMaxWidth().weight(if (compact) .68f else .78f)) {
+                    Column(Modifier.fillMaxWidth().weight(if (compact) .52f else .62f)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("▣  CİHAZINDAKİ FİLM & TV UYGULAMALARI", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
