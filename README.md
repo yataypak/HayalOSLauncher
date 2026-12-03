@@ -27,6 +27,7 @@ HayalOS; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşa
 - Namaz ve Kur'an widget'ları dikey olarak büyütüldüğünde okunabilir liste görünümüne geçer; kompakt boyutta normal kart görünümünü korur.
 - Haber, spor ve döviz widget'ları kompakt görünümde kayan akış, dikey genişletilmiş görünümde içerik listesi sunar.
 - Medya merkezi: MediaSession üzerinden oynat/duraklat, önceki/sonraki ve albüm görseli.
+- IPTV / Akış Merkezi: M3U/M3U8 adresi, cihazdan yerel playlist dosyası veya Xtream Codes API bilgileri; Canlı TV, film, dizi ve bölüm listeleri; arama, kategori filtreleri, favoriler ve Media3/HLS oynatıcı. Xtream kimlik bilgileri Android Keystore ile şifrelenir. HayalOS kanal/abonelik sunmaz; yalnızca kullanıcının eklediği yetkili kaynakları oynatır.
 - Bildirim merkezi: Android Notification Listener erişimiyle bildirimleri görüntüleme.
 - Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan.
 - Icon Studio: uygulama başına özel simge görseli.
@@ -57,6 +58,7 @@ Ayarlar menüsü şu bölümlere ayrılmıştır:
 13. Marka kimliği
 14. Yedekleme
 15. Sistem
+16. IPTV / Akış
 
 Saat/tarih, sistem istatistikleri ve akış yenileme gibi kontroller ilgili ana kategoriye taşınmıştır. Yinelenen kontroller Widget Studio'dan kaldırılmıştır.
 
