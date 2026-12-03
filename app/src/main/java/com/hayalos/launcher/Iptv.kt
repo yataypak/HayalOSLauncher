@@ -436,6 +436,50 @@ private object IptvRepository {
         }
 }
 
+
+private data class IptvGenre(val id: String, val title: String, val emoji: String, val terms: List<String>)
+private data class IptvCountry(val id: String, val title: String, val flag: String, val terms: List<String>)
+
+private val iptvLiveGenres = listOf(
+    IptvGenre("national", "Ulusal", "🇹🇷", listOf("ulusal", "national", "yerel", "ulusal kanal")),
+    IptvGenre("sports", "Spor", "⚽", listOf("spor", "sport", "sports", "football", "futbol")),
+    IptvGenre("news", "Haber", "📰", listOf("haber", "news", "son dakika")),
+    IptvGenre("series", "Dizi", "🎭", listOf("dizi", "series", "drama", "serial")),
+    IptvGenre("films", "Film", "🎬", listOf("film", "movie", "sinema", "cinema")),
+    IptvGenre("documentary", "Belgesel", "🌍", listOf("belgesel", "documentary", "docu")),
+    IptvGenre("kids", "Çocuk", "🧸", listOf("çocuk", "cocuk", "kids", "cartoon", "animation")),
+    IptvGenre("music", "Müzik", "🎵", listOf("müzik", "muzik", "music"))
+)
+
+private val iptvCountries = listOf(
+    IptvCountry("tr", "Türkiye", "🇹🇷", listOf("türkiye", "turkiye", "turkey", "turkish", "türk", "turk")),
+    IptvCountry("az", "Azerbaycan", "🇦🇿", listOf("azerbaycan", "azerbaijan", "azeri")),
+    IptvCountry("ru", "Rusya", "🇷🇺", listOf("rusya", "russia", "russian")),
+    IptvCountry("de", "Almanya", "🇩🇪", listOf("almanya", "germany", "german", "deutsch")),
+    IptvCountry("uk", "Birleşik Krallık", "🇬🇧", listOf("ingiltere", "united kingdom", "british", "uk")),
+    IptvCountry("us", "ABD", "🇺🇸", listOf("abd", "usa", "united states", "american")),
+    IptvCountry("fr", "Fransa", "🇫🇷", listOf("fransa", "france", "french")),
+    IptvCountry("it", "İtalya", "🇮🇹", listOf("italya", "italy", "italian")),
+    IptvCountry("es", "İspanya", "🇪🇸", listOf("ispanya", "spain", "spanish")),
+    IptvCountry("ir", "İran", "🇮🇷", listOf("iran", "persian", "farsi")),
+    IptvCountry("nl", "Hollanda", "🇳🇱", listOf("hollanda", "netherlands", "dutch")),
+    IptvCountry("gr", "Yunanistan", "🇬🇷", listOf("yunanistan", "greece", "greek")),
+    IptvCountry("pl", "Polonya", "🇵🇱", listOf("polonya", "poland", "polish")),
+    IptvCountry("ua", "Ukrayna", "🇺🇦", listOf("ukrayna", "ukraine", "ukrainian"))
+)
+
+private fun iptvMatchesGenre(entry: IptvEntry, category: IptvGenre?): Boolean {
+    if (category == null) return false
+    val haystack = (entry.group + " " + entry.name).lowercase()
+    return category.terms.any { haystack.contains(it) }
+}
+
+private fun iptvMatchesCountry(entry: IptvEntry, country: IptvCountry?): Boolean {
+    if (country == null) return false
+    val haystack = (entry.group + " " + entry.name).lowercase()
+    return country.terms.any { haystack.contains(it) }
+}
+
 @Composable
 fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     val context = LocalContext.current
@@ -639,11 +683,25 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(currentSource?.name ?: "Kaynak seçilmedi", color = Ink.text, fontSize = 13.sp, maxLines = 1)
+                            Column(Modifier.widthIn(min = 72.dp, max = 118.dp)) {
+                                Text(currentSource?.name ?: "Kaynak seçilmedi", color = Ink.text, fontSize = 12.sp, maxLines = 1)
                                 Text(entries.size.toString() + " içerik", color = Ink.muted, fontSize = 9.sp)
+                            }
+                            LazyRow(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                listOf("live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler").forEach { pair ->
+                                    item {
+                                        GlassButton(pair.second, Icons.Rounded.LiveTv, selected = tab == pair.first) {
+                                            tab = pair.first
+                                            activeGroup = "Tümü"
+                                        }
+                                    }
+                                }
                             }
                             GlassButton("Kaynak ekle", Icons.Rounded.Add) { showAddDialog = true }
                             GlassButton("Yenile", Icons.Rounded.Refresh) { refresh() }
@@ -655,16 +713,6 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 GlassButton("İlk kaynağı ekle", Icons.Rounded.Add) { showAddDialog = true }
                             }
                         } else {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                                listOf("live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler").forEach { pair ->
-                                    item {
-                                        GlassButton(pair.second, Icons.Rounded.LiveTv, selected = tab == pair.first) {
-                                            tab = pair.first
-                                            activeGroup = "Tümü"
-                                        }
-                                    }
-                                }
-                            }
                             OutlinedTextField(
                                 value = query,
                                 onValueChange = { query = it },
@@ -673,19 +721,49 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 label = { Text("Kanal, film veya dizi ara") },
                                 leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
                             )
+                            val liveItems = entries.filter { it.kind == "live" }
+                            val liveGenres = iptvLiveGenres.filter { category ->
+                                liveItems.any { iptvMatchesGenre(it, category) }
+                            }
+                            val liveCountries = iptvCountries.filter { country ->
+                                liveItems.any { iptvMatchesCountry(it, country) }
+                            }
                             val matching = entries.filter { item ->
                                 (tab == "favorites" && item.id in favorites ||
                                     tab != "favorites" && item.kind == tab) &&
                                     (query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)) &&
-                                    (activeGroup == "Tümü" || item.group == activeGroup)
+                                    when {
+                                        activeGroup == "Tümü" -> true
+                                        tab == "live" && activeGroup.startsWith("genre:") ->
+                                            iptvMatchesGenre(item, iptvLiveGenres.firstOrNull { "genre:" + it.id == activeGroup })
+                                        tab == "live" && activeGroup.startsWith("country:") ->
+                                            iptvMatchesCountry(item, iptvCountries.firstOrNull { "country:" + it.id == activeGroup })
+                                        else -> item.group == activeGroup
+                                    }
                             }
-                            val groups = listOf("Tümü") + entries
-                                .filter { it.kind == if (tab == "favorites") "live" else tab }
-                                .map { it.group }.filter { it.isNotBlank() }.distinct().sorted()
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 5.dp)) {
-                                items(groups) { group ->
-                                    GlassButton(group, Icons.Rounded.Movie, selected = activeGroup == group) {
-                                        activeGroup = group
+                            if (tab == "live") {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                                    item { GlassButton("▦  Tümü", Icons.Rounded.LiveTv, selected = activeGroup == "Tümü") { activeGroup = "Tümü" } }
+                                    items(liveGenres, key = { "genre:" + it.id }) { category ->
+                                        val key = "genre:" + category.id
+                                        GlassButton(category.emoji + "  " + category.title, Icons.Rounded.LiveTv, selected = activeGroup == key) { activeGroup = key }
+                                    }
+                                }
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 5.dp)) {
+                                    items(liveCountries, key = { "country:" + it.id }) { country ->
+                                        val key = "country:" + country.id
+                                        GlassButton(country.flag + "  " + country.title, Icons.Rounded.LiveTv, selected = activeGroup == key) { activeGroup = key }
+                                    }
+                                }
+                            } else {
+                                val groups = listOf("Tümü") + entries
+                                    .filter { it.kind == if (tab == "favorites") "live" else tab }
+                                    .map { it.group }.filter { it.isNotBlank() }.distinct().sorted()
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 5.dp)) {
+                                    items(groups) { group ->
+                                        GlassButton(group, Icons.Rounded.Movie, selected = activeGroup == group) {
+                                            activeGroup = group
+                                        }
                                     }
                                 }
                             }
