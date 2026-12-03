@@ -475,6 +475,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             }
             if (quick) QuickSettingsDialog(ui) { quick = false }
             if (noteEdit) NoteDialog(cfg.note.value, { cfg.saveNote(it) }) { noteEdit = false }
+            NotificationHeadsUp(ui, visible = !booting && page != "notif")
             renaming?.let { app ->
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }
