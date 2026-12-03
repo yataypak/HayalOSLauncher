@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
@@ -902,8 +903,10 @@ private fun IptvPlayerScreen(
     val audio = remember(context) {
         context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
     }
-    // Player örneği içerik değişirken korunur; yalnızca medya kaynağı değiştirilir.
-    val exoPlayer = remember(context) { ExoPlayer.Builder(context).build() }
+    // Player ve track selector içerik değişirken korunur; yalnızca medya kaynağı değiştirilir.
+    val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    val exoPlayer = remember(context) { ExoPlayer.Builder(context).setTrackSelector(trackSelector).build() }
+    var quality by remember { mutableStateOf("Otomatik") }
     var overlayVisible by remember { mutableStateOf(false) }
     var selectedKind by remember(entry.kind) {
         mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind)
@@ -1043,6 +1046,20 @@ private fun IptvPlayerScreen(
                             0
                         )
                     }) { Text(if (muted) "Sesi aç" else "Sessiz", color = Color.White, fontSize = 11.sp) }
+                    TextButton(onClick = {
+                        val options = listOf("Otomatik", "1080p", "720p", "480p", "360p")
+                        quality = options[(options.indexOf(quality) + 1) % options.size]
+                        val bounds = when (quality) {
+                            "1080p" -> 1920 to 1080
+                            "720p" -> 1280 to 720
+                            "480p" -> 854 to 480
+                            "360p" -> 640 to 360
+                            else -> Int.MAX_VALUE to Int.MAX_VALUE
+                        }
+                        trackSelector.parameters = trackSelector.buildUponParameters()
+                            .setMaxVideoSize(bounds.first, bounds.second)
+                            .build()
+                    }) { Text("Kalite: $quality", color = Color.White, fontSize = 10.sp) }
                     TextButton(onClick = { overlayVisible = false }) { Text("Kapat", color = Color.White, fontSize = 11.sp) }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
