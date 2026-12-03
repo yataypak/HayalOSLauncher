@@ -67,9 +67,8 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val media = ui.live.media
-    val context = LocalContext.current
-    var cinemaItems by remember { mutableStateOf<List<CinemaTitle>>(emptyList()) }
-    LaunchedEffect(CinemaCatalog.token(context)) { cinemaItems = withContext(Dispatchers.IO) { CinemaCatalog.load(context) } }
+    val videoApps = (ui.top + ui.favorites + ui.apps).filter { it.kind == Kind.VIDEO }.distinctBy { it.pkg }
+    val musicApps = (ui.top + ui.favorites + ui.apps).filter { it.kind == Kind.MUSIC }.distinctBy { it.pkg }
     
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -209,33 +208,50 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         }
                     }
 
-                    // Film/dizi önerileri: posterler TMDB görsel CDN'inden yüklenir.
+                    // Cihazdaki gerçek video uygulamaları: kullanım sıklığı ui.top sıralamasından gelir.
                     Column(Modifier.fillMaxWidth().weight(if (compact) .68f else .78f)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("▣  SIRADAKİ ÖNERİLER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("▣  CİHAZINDAKİ FİLM & TV UYGULAMALARI", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            Text("Tümünü Gör  →", color = Color(0xFF9EACC0), fontSize = 8.sp)
+                            Text("${videoApps.size} uygulama", color = Color(0xFF9EACC0), fontSize = 8.sp)
                         }
                         Spacer(Modifier.height(6.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (cinemaItems.isEmpty()) item { Text("Gerçek film ve dizi posterleri için Ayarlar > Medya katalogu bölümüne TMDB erişim anahtarını ekle.", color = Color(0xFF9EACC0), fontSize = 10.sp, modifier = Modifier.width(if (compact) 260.dp else 360.dp).padding(10.dp)) }
-                            items(cinemaItems, key = { item -> item.mediaType + "-" + item.id }) { item ->
-                                FocusBox(
-                                    Modifier.width(if (compact) 132.dp else 172.dp).fillMaxHeight(),
-                                    RoundedCornerShape(12.dp),
-                                    onClick = { ui.go("nowplaying") }
-                                ) { focused ->
-                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Color(0xFF17243A))) {
-                                        AsyncImage(
-                                            model = item.poster,
-                                            contentDescription = item.title,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                        )
-                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE8000000)))))
-                                        Text(item.title + (if (item.year.isNotBlank()) " • ${item.year}" else "") + (if (item.rating.isNotBlank()) " • ★ ${item.rating}" else ""), color = Color.White, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        if (focused) Box(Modifier.fillMaxSize().border(2.dp, Color(0xFFB8C8FF), RoundedCornerShape(12.dp)))
+                            if (videoApps.isEmpty()) item {
+                                Text("Netflix, Prime Video, YouTube, Disney+, Exxen, Hulu, Stremio, TiviMate ve diğer yüklü video uygulamaları burada görünür.", color = Color(0xFF9EACC0), fontSize = 10.sp, modifier = Modifier.width(300.dp).padding(10.dp))
+                            }
+                            items(videoApps, key = { it.pkg }) { app ->
+                                FocusBox(Modifier.width(if (compact) 112.dp else 148.dp).fillMaxHeight(), RoundedCornerShape(12.dp),
+                                    onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+                                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                                        .background(if (focused) Color(0xFFF4F6FC) else Color(0xD916263C))
+                                        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))
+                                        .padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Image(app.icon, app.label, Modifier.size(if (compact) 34.dp else 42.dp))
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(app.label, color = if (focused) Color(0xFF101827) else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                        if (musicApps.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("♫  MÜZİK UYGULAMALARI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                Text("Spotify • YouTube Music ve diğerleri", color = Color(0xFF9EACC0), fontSize = 8.sp)
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(musicApps, key = { it.pkg }) { app ->
+                                    FocusBox(Modifier.width(92.dp).height(54.dp), RoundedCornerShape(10.dp),
+                                        onClick = { ui.open(app) }) { focused ->
+                                        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                                            .background(if (focused) Color(0xFFF4F6FC) else Color(0xD916263C))
+                                            .padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Image(app.icon, app.label, Modifier.size(28.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(app.label, color = if (focused) Color(0xFF101827) else Color.White, fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        }
                                     }
                                 }
                             }
