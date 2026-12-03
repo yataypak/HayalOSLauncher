@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -938,7 +940,7 @@ private fun IptvPlayerScreen(
             .background(Color.Black)
             .pointerInput(entry.id) {
                 var drag = 0f
-                androidx.compose.foundation.gestures.detectDragGestures(
+                detectDragGestures(
                     onDrag = { change, amount ->
                         change.consume()
                         drag += amount.x
