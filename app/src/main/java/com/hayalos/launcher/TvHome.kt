@@ -42,10 +42,163 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
-    when (theme.id) {
-        "aurora" -> AuroraTvHome(ui, theme)
-        "ember" -> MosaicTvHome(ui, theme)
-        else -> CinemaTvHome(ui, theme)
+    HayalTvHome(ui, theme)
+}
+
+
+/**
+ * HayalOS TV — tek, kumanda odaklı ana ekran mimarisi.
+ * Eski tema ekranlarından bağımsız yeni yerleşim: geniş spotlight,
+ * sağ hızlı erişim paneli ve altta uygulama rafı.
+ */
+@Composable
+private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
+    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
+    val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
+    val quickApps = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }.take(4)
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 760.dp
+        val sidePadding = if (compact) 22.dp else 34.dp
+        Column(
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF101B2A), Color(0xFF080D16), Color(0xFF070A10))))
+                .padding(horizontal = sidePadding, vertical = if (compact) 8.dp else 14.dp)
+                .focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HLogo(if (compact) 32.dp else 38.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("HAYALOS", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
+                    Text("TELEVİZYON DENEYİMİ", color = theme.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, if (compact) 21.sp else 25.sp, dateSize = 8.sp)
+                Spacer(Modifier.width(14.dp))
+                StatusIcons(ui)
+                Spacer(Modifier.width(8.dp))
+                ThemeChip(ui)
+            }
+
+            Row(
+                Modifier.fillMaxWidth().height(if (compact) 34.dp else 40.dp).focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GlassButton("Keşfet", Icons.Rounded.Home, Modifier.height(34.dp), selected = true) { ui.go("home") }
+                GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.height(34.dp)) { ui.goApps("Tümü") }
+                GlassButton("Favoriler", Icons.Rounded.Star, Modifier.height(34.dp)) { ui.goApps("Favoriler") }
+                GlassButton("Medya", Icons.Rounded.PlayArrow, Modifier.height(34.dp)) { ui.go("nowplaying") }
+                Spacer(Modifier.weight(1f))
+                GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.height(34.dp)) { ui.go("settings") }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().weight(1f, fill = true),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FocusBox(
+                    Modifier.weight(1.72f).fillMaxHeight(),
+                    RoundedCornerShape(28.dp),
+                    onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }
+                ) { focused ->
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF25476A).copy(alpha = if (focused) .92f else .72f),
+                                    Color(0xFF172A43),
+                                    Color(0xFF101722)
+                                )
+                            )
+                        )
+                    ) {
+                        Box(
+                            Modifier.align(Alignment.TopEnd).padding(22.dp)
+                                .size(if (compact) 94.dp else 132.dp)
+                                .background(theme.hues.a.copy(alpha = if (focused) .22f else .12f), RoundedCornerShape(30.dp))
+                        )
+                        if (featured != null) {
+                            Image(featured.icon, featured.label, Modifier.align(Alignment.CenterEnd).padding(end = if (compact) 28.dp else 42.dp).size(if (compact) 82.dp else 112.dp))
+                        }
+                        Column(
+                            Modifier.align(Alignment.BottomStart).fillMaxWidth(.78f).padding(if (compact) 18.dp else 26.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("HIZLI BAŞLAT", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                            Text(
+                                featured?.label ?: "Uygulamalarını keşfet",
+                                color = Color.White,
+                                fontSize = if (compact) 23.sp else 30.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (featured != null) "En sevdiğin içeriğe tek tuşla ulaş" else "Tüm uygulamalarını tek ekrandan yönet",
+                                color = Color(0xFFD4DFEC),
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                            Text("OK  ·  Aç", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("HIZLI ERİŞİM", color = Color(0xFFB8C7D9), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    quickApps.forEach { app ->
+                        FocusBox(
+                            Modifier.fillMaxWidth().weight(1f),
+                            RoundedCornerShape(18.dp),
+                            onClick = { ui.open(app) }
+                        ) { focused ->
+                            Row(
+                                Modifier.fillMaxSize().background(
+                                    if (focused) theme.hues.a.copy(alpha = .24f) else Color(0xAA182333),
+                                    RoundedCornerShape(18.dp)
+                                ).padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(app.icon, app.label, Modifier.size(if (compact) 30.dp else 38.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(app.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    if (quickApps.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xAA182333), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                            Text("Uygulamalar burada görünecek", color = Color(0xFFB8C7D9), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+
+            AppRowPanel(
+                ui,
+                "Uygulama koleksiyonun",
+                apps,
+                "Yüklü uygulama bulunamadı.",
+                Modifier.fillMaxWidth().height(if (compact) 94.dp else 116.dp),
+                size = if (compact) 52.dp else 62.dp,
+                action = "Tümünü gör",
+                onAction = { ui.goApps("Tümü") }
+            )
+
+            ThemeExtraWidgets(ui, theme, compact)
+
+            if (ui.cfg.wDock.value && !LocalHideDock.current) {
+                DockBar(ui, Modifier.fillMaxWidth().height(if (compact) 44.dp else 50.dp), if (compact) 32.dp else 38.dp)
+            }
+        }
     }
 }
 
