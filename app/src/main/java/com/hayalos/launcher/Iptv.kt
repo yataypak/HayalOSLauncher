@@ -261,8 +261,8 @@ private object IptvRepository {
                     val lower = (group + " " + channelName + " " + line).lowercase()
                     val extension = line.substringBefore('?').substringAfterLast('.', "").lowercase()
                     val kind = when {
-                        listOf("series", "dizi", "sezon", "episode", "bölüm").any(lower::contains) -> "series"
-                        listOf("movie", "film", "vod", "sinema").any(lower::contains) ||
+                        listOf("series", "dizi", "sezon", "episode", "bölüm").any { lower.contains(it) } -> "series"
+                        listOf("movie", "film", "vod", "sinema").any { lower.contains(it) } ||
                             extension in setOf("mp4", "mkv", "avi", "mov", "m4v") -> "movie"
                         else -> "live"
                     }
