@@ -392,11 +392,15 @@ fun kindOf(ai: ApplicationInfo, appLabel: String = ""): Kind {
         ApplicationInfo.CATEGORY_VIDEO -> return Kind.VIDEO
     }
     val identity = (ai.packageName + " " + appLabel).lowercase(Locale.ROOT)
+    val compactIdentity = identity.filter { it.isLetterOrDigit() }
+    fun matches(keys: List<String>): Boolean = keys.any { key ->
+        identity.contains(key) || compactIdentity.contains(key.filter { it.isLetterOrDigit() })
+    }
     return when {
-        gameKeys.any { identity.contains(it) } -> Kind.GAME
+        matches(gameKeys) -> Kind.GAME
         // YouTube Music must remain MUSIC instead of matching the YouTube video keyword.
-        musicKeys.any { identity.contains(it) } -> Kind.MUSIC
-        videoKeys.any { identity.contains(it) } -> Kind.VIDEO
+        matches(musicKeys) -> Kind.MUSIC
+        matches(videoKeys) -> Kind.VIDEO
         else -> Kind.TOOLS
     }
 }
@@ -479,8 +483,13 @@ fun loadAppsFlow(ctx: Context, progressive: Boolean): Flow<List<TvApp>> = flow {
         (tv + main).filter { it.activityInfo.packageName != ctx.packageName }.distinctBy { it.activityInfo.packageName }
     } catch (_: Exception) { emptyList() }
     val out = ArrayList<TvApp>(resolved.size)
+    // Load explicitly-known TV/video providers first so their row is visible immediately.
+    out.addAll(discoverKnownMediaApps(ctx, emptySet()))
+    if (progressive && out.isNotEmpty()) emit(out.toList())
+    val priorityPackages = out.mapTo(HashSet()) { it.pkg }
     for ((i, ri) in resolved.withIndex()) {
         val pkg = ri.activityInfo.packageName
+        if (pkg in priorityPackages) continue
         val app = AppCache.get(pkg) ?: try {
             val label = ri.loadLabel(pm).toString()
             TvApp(
