@@ -6,6 +6,7 @@ import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.app.Notification
+import android.graphics.Bitmap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
@@ -72,8 +73,13 @@ class HayalNotificationListener : NotificationListenerService() {
             )?.toString()?.trim().orEmpty().ifBlank { lines }
         if (title.isBlank() && body.isBlank()) return
 
+        @Suppress("DEPRECATION")
+        val image = runCatching {
+            (extras.get(Notification.EXTRA_PICTURE) as? Bitmap)
+                ?: (extras.get(Notification.EXTRA_LARGE_ICON) as? Bitmap)
+        }.getOrNull()
         items.removeAll { it.key == sbn.key }
-        items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime))
+        items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime, image))
         while (items.size > MAX_ITEMS) items.removeAt(items.lastIndex)
         persist(applicationContext)
     }
@@ -84,7 +90,8 @@ class HayalNotificationListener : NotificationListenerService() {
             val title: String,
             val body: String,
             val packageName: String,
-            val time: Long
+            val time: Long,
+            val image: Bitmap? = null
         )
 
         private const val PREFS = "hayalos_notifications"
@@ -152,6 +159,15 @@ class HayalNotificationListener : NotificationListenerService() {
                 pendingIntent.send()
                 true
             }.getOrDefault(false)
+        }
+
+        /** Tek bildirimi HayalOS geçmişinden ve izin varsa Android bildirim çekmecesinden kaldırır. */
+        fun dismiss(key: String): Boolean {
+            val existed = items.any { it.key == key }
+            instance?.let { service -> runCatching { service.cancelNotification(key) } }
+            items.removeAll { it.key == key }
+            persist()
+            return existed
         }
 
         /** HayalOS listesini temizler; Android'in sistem bildirimlerini topluca silmez. */
