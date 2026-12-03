@@ -35,6 +35,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -66,6 +68,80 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
  * Eski tema ekranlarından bağımsız yeni yerleşim: geniş spotlight,
  * sağ hızlı erişim paneli ve altta uygulama rafı.
  */
+@Composable
+private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
+    val context = LocalContext.current
+    var programs by remember { mutableStateOf(emptyList<TvContentItem>()) }
+    var permissionGranted by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        while (true) {
+            permissionGranted = context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED
+            programs = if (permissionGranted) withContext(Dispatchers.IO) {
+                TvContentRepository.readPublishedPrograms(context)
+            } else emptyList()
+            delay(20_000L)
+        }
+    }
+    val ranked = remember(programs, ui.store.counts) {
+        programs.sortedWith(
+            compareByDescending<TvContentItem> { ui.store.counts[it.packageName] ?: 0 }
+                .thenByDescending { it.lastEngagement }
+        ).take(36)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("UYGULAMALARINDAN İÇERİKLER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Spacer(Modifier.weight(1f))
+            Text(if (permissionGranted) "${ranked.size} içerik" else "TV içerik izni gerekli", color = Color(0xFF9EACC0), fontSize = 8.sp)
+        }
+        if (ranked.isEmpty()) {
+            Text(
+                if (permissionGranted) "Kurulu uygulamalar henüz TV ana ekranına içerik kartı yayınlamadı. Destekleyen uygulamalar içerik paylaştıkça burada otomatik görünür."
+                else "YouTube, Prime Video ve diğer destekleyen uygulamaların posterlerini göstermek için Ayarlar → İzinler → TV uygulamalarından poster ve öneriler iznini aç.",
+                color = Color(0xFF9EACC0), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+            )
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(ranked, key = { it.id }) { program ->
+                    val app = ui.apps.firstOrNull { it.pkg == program.packageName }
+                    FocusBox(
+                        Modifier.width(if (compact) 92.dp else 112.dp).height(if (compact) 116.dp else 142.dp),
+                        RoundedCornerShape(12.dp),
+                        onClick = {
+                            val launched = runCatching {
+                                val intent = Intent.parseUri(program.intentUri, Intent.URI_INTENT_SCHEME)
+                                context.startActivity(intent)
+                            }.isSuccess
+                            if (!launched) app?.let { ui.open(it) }
+                        }
+                    ) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                            .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
+                            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))) {
+                            if (program.posterUri.isNotBlank()) {
+                                AsyncImage(
+                                    model = program.posterUri,
+                                    contentDescription = program.title,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
+                            } else if (app != null) {
+                                Image(app.icon, app.label, Modifier.align(Alignment.Center).size(34.dp))
+                            }
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+                            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(program.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(app?.label ?: program.packageName.substringAfterLast('.'), color = Color(0xFFCAD6E8), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
@@ -374,6 +450,8 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
             }
         }
 
+        PublishedContentRail(ui, compact)
+
         AppRowPanel(
             ui,
             "Uygulamalar",
@@ -384,6 +462,8 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
             action = "Tümünü gör",
             onAction = { ui.goApps("Tümü") }
         )
+
+        PublishedContentRail(ui, compact)
 
         ThemeExtraWidgets(ui, theme, compact)
 
@@ -433,6 +513,7 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
                         if (featured != null) Image(featured.icon, featured.label, Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).size(96.dp))
                     }
                 }
+                PublishedContentRail(ui, compact)
                 AppRowPanel(ui, "Hızlı erişim", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 90.dp else 116.dp), size = 54.dp, action = "Tümü", onAction = { ui.goApps("Tümü") })
                 ThemeExtraWidgets(ui, theme, compact)
                 if (ui.cfg.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL) DockBar(ui, Modifier.fillMaxWidth().height(48.dp), 34.dp)
