@@ -146,9 +146,9 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     }
                 }
 
-                Text("SIRADAKİ ÖNERİLER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("ŞU ANDA ÇALIYOR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Box(Modifier.fillMaxWidth().weight(if (compact) .78f else .9f)) {
-                    StudioWidget("continue", ui, Modifier.fillMaxSize())
+                    StudioWidget("media", ui, Modifier.fillMaxSize())
                 }
 
                 Row(Modifier.fillMaxWidth().height(if (compact) 104.dp else 132.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
