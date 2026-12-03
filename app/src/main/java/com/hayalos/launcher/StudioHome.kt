@@ -622,7 +622,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "exchange" -> FeedPanel(WidgetLayoutState.title("exchange").ifBlank { "Döviz • EUR bazlı" }, ui.live.exchangeFeed, widgetModifier, expanded = WidgetLayoutState.height("exchange") >= 110)
         "appcards" -> AppWidgetsPanel(ui, widgetModifier)
         "quran" -> QuranWidgetPanel(ui, widgetModifier, expanded = WidgetLayoutState.height("quran") >= 210)
-        "continue" -> ContinueWatchingPanel(ui, widgetModifier)
+        "continue" -> MediaPanel(ui, widgetModifier, editable = false)
             }
         }
     }
