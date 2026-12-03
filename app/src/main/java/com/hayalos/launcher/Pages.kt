@@ -1017,9 +1017,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Medya katalogu")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem")
     var tab by rememberSaveable { mutableIntStateOf(1) }
-    var tmdbToken by rememberSaveable { mutableStateOf(CinemaCatalog.token(ctx)) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
@@ -1157,31 +1156,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 620.dp
         val pageContent: @Composable () -> Unit = {
-            if (tab == 15) {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp).focusGroup(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text("Gerçek film ve dizi katalogu", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("HayalOS ana ekranındaki posterler TMDB üzerinden haftalık popüler film ve dizilerden alınır. Afiş, Türkçe başlık, yayın yılı ve puan otomatik yüklenir.", color = Ink.muted, fontSize = 13.sp)
-                    OutlinedTextField(
-                        value = tmdbToken,
-                        onValueChange = { tmdbToken = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("TMDB API Read Access Token") },
-                        singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                    )
-                    GlassButton("Anahtarı kaydet", Icons.Rounded.Check) {
-                        CinemaCatalog.saveToken(ctx, tmdbToken)
-                        Toast.makeText(ctx, "TMDB erişim anahtarı kaydedildi. Ana ekrana dönünce katalog yüklenecek.", Toast.LENGTH_LONG).show()
-                    }
-                    Text("Anahtar almak için themoviedb.org hesabında Settings → API bölümünden API Read Access Token oluştur. Anahtar yalnızca bu cihazda saklanır.", color = Ink.muted, fontSize = 11.sp)
-                    Text("TMDB kaynak bildirimi: This product uses the TMDB API but is not endorsed or certified by TMDB.", color = Ink.muted, fontSize = 10.sp)
-                }
-            } else {
-                SettingsList(rows, Modifier.fillMaxSize())
-            }
+            SettingsList(rows, Modifier.fillMaxSize())
         }
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
             PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
