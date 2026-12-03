@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.hayalos.launcher.service.HayalNotificationListener
 
 /** Heads-up notification overlay designed for TV remote navigation and touch screens. */
 @Composable
@@ -50,9 +51,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
         while (true) {
             if (visible) {
                 val newest = HayalNotificationListener.items.firstOrNull()
-                if (newest == null) {
-                    lastSeenKey = ""
-                } else if (newest.key !in seenKeys) {
+                if (newest != null && newest.key !in seenKeys) {
                     seenKeys = seenKeys + newest.key
                     current = newest
                 }
