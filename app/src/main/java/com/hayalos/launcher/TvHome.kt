@@ -34,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,11 +57,10 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
  */
 @Composable
 private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
-    val context = LocalContext.current
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val media = ui.live.media
-    LaunchedEffect(theme.id) { WidgetLayoutState.load(context, theme.id, setOf("prayer", "quran")) }
+    
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 760.dp
@@ -89,28 +87,6 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     Text("HayalOS TV deneyimine hoş geldin", color = Color(0xFF9AAAC0), fontSize = 8.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                if (widgetEnabled(ui.cfg, "prayer")) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xAA18243A)).padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("☪", color = Color(0xFFFFD37B), fontSize = 18.sp)
-                        Spacer(Modifier.width(7.dp))
-                        Column {
-                            Text("NAMAZ VAKİTLERİ", color = Color(0xFFFFD37B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                            Text(ui.city.name, color = Color.White, fontSize = 9.sp)
-                        }
-                    }
-                    Spacer(Modifier.width(7.dp))
-                }
-                Row(
-                    Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xAA18243A)).padding(horizontal = 9.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("📖", fontSize = 16.sp)
-                    Spacer(Modifier.width(5.dp))
-                    Text("Kur'an", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                }
                 Spacer(Modifier.width(10.dp))
                 StatusIcons(ui)
                 Spacer(Modifier.width(7.dp))
@@ -255,22 +231,6 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         }
                     }
 
-                    // Alt bilgi şeridi: namaz vakti, aktif medya ve Kur'an.
-                    Row(Modifier.fillMaxWidth().weight(if (compact) .78f else .88f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (widgetEnabled(ui.cfg, "prayer")) {
-                            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0xCC17263A))) {
-                                StudioWidget("prayer", ui, Modifier.fillMaxSize())
-                            }
-                        }
-                        Box(Modifier.weight(1.18f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0xCC111D30))) {
-                            StudioWidget("media", ui, Modifier.fillMaxSize())
-                        }
-                        if (widgetEnabled(ui.cfg, "quran")) {
-                            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0xCC302719))) {
-                                StudioWidget("quran", ui, Modifier.fillMaxSize())
-                            }
-                        }
-                    }
                 }
             }
 
