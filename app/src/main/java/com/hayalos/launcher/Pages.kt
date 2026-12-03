@@ -49,6 +49,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Check
@@ -503,6 +504,14 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                             Text((app?.label ?: n.packageName), color = h.a, fontSize = 9.sp)
                         }
                         Text(fmt.format(Date(n.time)), color = Ink.muted, fontSize = 10.sp)
+                        FocusBox(Modifier.size(28.dp), CircleShape, onClick = {
+                            HayalNotificationListener.dismiss(n.key)
+                            list = list.filterNot { it.key == n.key }
+                        }) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, "Bildirimi sil", tint = h.a, modifier = Modifier.size(15.dp))
+                            }
+                        }
                         GlassButton("Aç", Icons.Rounded.PlayArrow) {
                             val opened = HayalNotificationListener.openNotification(n.key)
                             if (!opened) runCatching {
