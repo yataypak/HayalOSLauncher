@@ -1,11 +1,13 @@
 package com.hayalos.launcher
 
 import android.app.PendingIntent
+import android.app.DownloadManager
 import android.content.pm.PackageInstaller
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -199,6 +201,24 @@ private fun releaseNoteLines(body: String): List<String> = body
     .take(30)
     .toList()
 
+private fun downloadHayalApk(context: Context, url: String, version: String): String {
+    return runCatching {
+        require(url.startsWith("https://")) { "Güvenli APK indirme bağlantısı bulunamadı." }
+        val fileVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle("HayalOS $version")
+            .setDescription("HayalOS APK dosyası indiriliyor")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(false)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "HayalOS-$fileVersion.apk")
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        manager.enqueue(request)
+        "HayalOS APK indiriliyor. İndirme tamamlandığında Bildirimler veya İndirilenler klasöründen açabilirsin."
+    }.getOrElse { "APK indirme başlatılamadı: ${it.message ?: "bilinmeyen hata"}" }
+}
+
 private suspend fun downloadAndInstallHayalApk(context: Context, url: String, onProgress: (Int) -> Unit): String = withContext(Dispatchers.IO) {
     if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
         runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -363,13 +383,20 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text("Yayın tarihi: ${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
                 Text(if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni." else "Cihazındaki sürüm bu yayınla aynı veya daha yeni.", color = Ink.text, fontSize = 11.sp)
                 if (isNewer) {
-                    GlassButton(if (installing) "Güncelleme hazırlanıyor…" else "Şimdi güncelle", Icons.Rounded.Download, Modifier.fillMaxWidth()) {
-                        if (!installing) {
-                            installing = true; installProgress = 0; installMessage = "Güncelleme güvenli biçimde indiriliyor…"
-                            scope.launch {
-                                val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", { installProgress = it })
-                                installMessage = result; installing = false
-                                Toast.makeText(ctx, result, Toast.LENGTH_LONG).show()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton("APK'yı indir", Icons.Rounded.Download, Modifier.weight(1f)) {
+                            val result = downloadHayalApk(ctx, r.apkUrl ?: "", r.tag)
+                            Toast.makeText(ctx, result, Toast.LENGTH_LONG).show()
+                            installMessage = result
+                        }
+                        GlassButton(if (installing) "Hazırlanıyor…" else "İndir ve güncelle", Icons.Rounded.SystemUpdate, Modifier.weight(1f)) {
+                            if (!installing) {
+                                installing = true; installProgress = 0; installMessage = "Güncelleme güvenli biçimde indiriliyor…"
+                                scope.launch {
+                                    val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", { installProgress = it })
+                                    installMessage = result; installing = false
+                                    Toast.makeText(ctx, result, Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     }
