@@ -84,7 +84,16 @@ class HayalNotificationListener : NotificationListenerService() {
                 is Icon -> largeIcon.loadDrawable(applicationContext)?.toBitmap(320, 180)
                 else -> null
             }
-            picture ?: largeBitmap
+            val source = picture ?: largeBitmap
+            source?.let { bitmap ->
+                val scale = minOf(1f, 480f / maxOf(bitmap.width, bitmap.height).toFloat())
+                if (scale < 1f) Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * scale).toInt().coerceAtLeast(1),
+                    (bitmap.height * scale).toInt().coerceAtLeast(1),
+                    true
+                ) else bitmap
+            }
         }.getOrNull()
         items.removeAll { it.key == sbn.key }
         items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime, image))
