@@ -287,7 +287,11 @@ fun readMedia(ctx: Context): Pair<Boolean, MediaInfo?> {
             val md = c.metadata
             val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
             val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
-            val art = (md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART))?.asImageBitmap()
+            val art = (
+                md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                    ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            )?.asImageBitmap()
             val app = try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(c.packageName, 0)).toString() } catch (_: Exception) { c.packageName }
             true to MediaInfo(title.ifBlank { app }, artist, app, art, c.playbackState?.state == PlaybackState.STATE_PLAYING, c.packageName, c)
         }
