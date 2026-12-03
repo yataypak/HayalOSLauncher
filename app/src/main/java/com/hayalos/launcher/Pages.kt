@@ -1129,6 +1129,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirim", "Aç") { ui.go("notif") },
          )
         11 -> listOf(
+            SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "YouTube, Prime Video ve destekleyen uygulamaların yayınladığı kartları oku", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
+                val activity = ctx.findActivity()
+                if (activity != null) activity.requestPermissions(arrayOf("android.permission.READ_TV_LISTINGS"), 4310)
+                else Toast.makeText(ctx, "İzin isteği açılamadı. TV ayarlarından HayalOS izinlerini kontrol et.", Toast.LENGTH_LONG).show()
+            },
             SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimleri", "Yönet") { ui.go("permissions") }
         )
         12 -> listOf(
