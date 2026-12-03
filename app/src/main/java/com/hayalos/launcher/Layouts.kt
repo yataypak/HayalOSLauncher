@@ -112,37 +112,9 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme, compact: Boolean = false) {
 
 @Composable
 fun HomeLayout(ui: UiCtx, theme: AppTheme) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val narrow = maxWidth < 900.dp
-        val railWidth = if (narrow) 76.dp else 112.dp
-        Row(
-            Modifier.fillMaxSize().padding(if (narrow) 4.dp else 8.dp).focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(if (narrow) 5.dp else 9.dp)
-        ) {
-            Column(
-                Modifier.width(railWidth).fillMaxHeight().padding(vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(if (narrow) 5.dp else 7.dp)
-            ) {
-                GlassButton("Ana ekran", Icons.Rounded.Home, Modifier.fillMaxWidth().height(if (narrow) 46.dp else 52.dp)) { ui.go("home") }
-                GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth().height(if (narrow) 46.dp else 52.dp)) { ui.go("iptv") }
-                GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth().height(if (narrow) 46.dp else 52.dp)) { ui.goApps("Tümü") }
-                Spacer(Modifier.weight(1f))
-                GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth().height(if (narrow) 46.dp else 52.dp)) { ui.go("settings") }
-            }
-            if (ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
-                DockRail(ui, Modifier.width(if (narrow) 54.dp else 70.dp).fillMaxHeight(), if (narrow) 36.dp else 42.dp)
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    CompositionLocalProvider(LocalHideDock provides true) {
-                        ReferenceTvHome(ui, theme)
-                    }
-                }
-            } else {
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    ReferenceTvHome(ui, theme)
-                }
-            }
-        }
-    }
+    // Ana gezinme menüsü ReferenceTvHome içinde zaten bulunuyor.
+    // Burada ikinci bir sol menü oluşturmuyoruz; tüm ekranlarda aynı tema korunur.
+    ReferenceTvHome(ui, theme)
 }
 
 @Composable
