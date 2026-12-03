@@ -401,6 +401,61 @@ fun kindOf(ai: ApplicationInfo, appLabel: String = ""): Kind {
     }
 }
 
+private val knownMediaPackageNames = listOf(
+    "com.netflix.ninja",
+    "com.netflix.mediaclient",
+    "com.google.android.youtube.tv",
+    "com.google.android.youtube",
+    "com.google.android.apps.youtube.music",
+    "com.amazon.amazonvideo.livingroom",
+    "com.amazon.avod.thirdpartyclient",
+    "com.disney.disneyplus",
+    "com.hulu.livingroomplus",
+    "com.hulu.plus",
+    "com.exxen.android",
+    "com.stremio.one",
+    "com.nuvio.tv",
+    "com.nuvio.app",
+    "com.lagradost.cloudstream3",
+    "ar.tvplayer.tv",
+    "com.bp.box",
+    "com.wbd.stream",
+    "com.cbs.ott",
+    "com.peacocktv.peacockandroid",
+    "com.apple.atve.androidtv.appletv",
+    "com.crunchyroll.crunchyroid",
+    "com.plexapp.android",
+    "com.spotify.tv.android",
+    "tv.twitch.android.app",
+    "com.tubitv",
+    "tv.pluto.android"
+)
+
+/** Apps with known package IDs are checked explicitly because Android 11+ filters package queries. */
+@Suppress("DEPRECATION")
+private fun discoverKnownMediaApps(ctx: Context, alreadyLoaded: Set<String>): List<TvApp> {
+    val pm = ctx.packageManager
+    return knownMediaPackageNames.mapNotNull { pkg ->
+        if (pkg in alreadyLoaded) return@mapNotNull null
+        try {
+            val ai = pm.getApplicationInfo(pkg, 0)
+            val launchIntent = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+            if (launchIntent == null) return@mapNotNull null
+            val label = pm.getApplicationLabel(ai).toString()
+            TvApp(
+                label,
+                pkg,
+                pm.getApplicationIcon(ai).toBitmap(128, 128).asImageBitmap(),
+                kindOf(ai, label),
+                (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                try { pm.getPackageInfo(pkg, 0).firstInstallTime } catch (_: Exception) { 0L }
+            ).also { AppCache.put(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
 /** Uygulama kartı önbelleği: paket olayında tüm ikonlar yeniden çözülmez. */
 object AppCache {
     private val map = ConcurrentHashMap<String, TvApp>()
@@ -444,6 +499,8 @@ fun loadAppsFlow(ctx: Context, progressive: Boolean): Flow<List<TvApp>> = flow {
             emit(out.toList())
         }
     }
+    val loadedPackages = out.mapTo(HashSet()) { it.pkg }
+    out.addAll(discoverKnownMediaApps(ctx, loadedPackages))
     emit(out.toList())
 }.flowOn(Dispatchers.IO)
 
@@ -468,6 +525,8 @@ fun loadApps(ctx: Context): List<TvApp> {
                         try { pm.getPackageInfo(ri.activityInfo.packageName, 0).firstInstallTime } catch (_: Exception) { 0L }
                     )
                 } catch (_: Exception) { null }
+            }.let { loaded ->
+                loaded + discoverKnownMediaApps(ctx, loaded.mapTo(HashSet()) { it.pkg })
             }
     } catch (_: Exception) { emptyList() }
 }
