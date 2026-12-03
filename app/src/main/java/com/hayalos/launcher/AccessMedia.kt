@@ -9,6 +9,8 @@ import android.provider.Settings
 import android.content.Context
 import android.content.ComponentName
 import com.hayalos.launcher.service.HayalNotificationListener
+import com.hayalos.launcher.service.HayalRemoteAccessibilityService
+import com.hayalos.launcher.service.FireTvHomeRedirectService
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -62,6 +64,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private fun granted(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+private fun accessibilityServiceEnabled(context: Context, service: Class<*>): Boolean {
+    val expected = ComponentName(context, service)
+    val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+    return enabled.split(':').any { raw -> ComponentName.unflattenFromString(raw)?.let { it == expected } == true }
+}
 
 private fun notificationListenerGranted(context: Context): Boolean {
     val expected = ComponentName(context, HayalNotificationListener::class.java)
@@ -143,6 +151,8 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val postNotif = Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
     val listener = notificationListenerGranted(ctx)
     val listenerConnected = HayalNotificationListener.connected
+    val remoteAccessibility = accessibilityServiceEnabled(ctx, HayalRemoteAccessibilityService::class.java)
+    val fireTvAccessibility = accessibilityServiceEnabled(ctx, FireTvHomeRedirectService::class.java)
     val location = granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
     val media = mediaPermissions().any { granted(ctx, it) }
     val allMedia = mediaPermissions().all { granted(ctx, it) }
@@ -165,15 +175,30 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     // Önce sistemin gerçek bildirim erişimi ekranını aç. Android 13+,
                     // sideload edilmiş APK'da kullanıcı kısıtlı anahtara dokununca
                     // güvenlik uyarısını gösterir; bu adım App info'daki onay seçeneğini görünür kılar.
-                    runCatching {
+                    val opened = runCatching {
                         ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }.onFailure {
-                        // Bazı TV üretici yazılımları özel erişim ekranını farklı bir ayar sayfasına taşır.
-                        showRestrictedHelp = true
+                    }.isSuccess
+                    if (!opened) {
+                        val fallbackOpened = runCatching {
+                            ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+                        }.isSuccess
+                        if (!fallbackOpened) showRestrictedHelp = true
                     }
                 }
                 if (Build.VERSION.SDK_INT >= restrictionSdk() && !listener) GlassButton("Kısıtlı ayar adımları", Icons.Rounded.Settings) { showRestrictedHelp = true }
                 GlassButton("Merkezi aç", Icons.Rounded.Notifications) { ui.go("notif") }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Erişilebilirlik hizmetleri") {
+            Text("Sistem uygulama değiştirici: " + if (remoteAccessibility) "Açık" else "Kapalı", color = if (remoteAccessibility) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Fire TV ana ekran yönlendirme: " + if (fireTvAccessibility) "Açık" else "Kapalı", color = if (fireTvAccessibility) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Bu özel izin Android'in Erişilebilirlik ayarlarından kullanıcı tarafından etkinleştirilir. TV ve TV Box cihazlarında menü adı üreticiye göre değişebilir.", color = Ink.muted, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("Erişilebilirlik ayarlarını aç", Icons.Rounded.Settings) {
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+                }
+                GlassButton("Durumu yenile", Icons.Rounded.Settings) { refresh++ }
             }
         }
         Panel(Modifier.fillMaxWidth(), "Konum erişimi") {
@@ -215,7 +240,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     if (showRestrictedHelp) AlertDialog(
         onDismissRequest = { showRestrictedHelp = false },
         title = { Text("Android kısıtlanmış ayarı") },
-        text = { Text("Android 13 ve üzeri sürümlerde APK dosyasından yüklenen HayalOS için Android, Bildirim Erişimi anahtarını güvenlik nedeniyle kilitleyebilir. Önce Bildirim Erişimi ekranında HayalOS satırına dokunup çıkan ‘Kısıtlanmış ayar’ uyarısını Tamam ile kapat. Ardından HayalOS'a dön ve bu ekrandaki ‘Uygulama bilgilerini aç’ düğmesine bas.\\n\\nUygulama bilgileri ekranında ‘Kısıtlanmış ayarlara izin ver’ seçeneğini aç. Xiaomi/Redmi/POCO HyperOS sürümlerinde bu seçenek sağ üstteki ⋮ menüsünde değil, Uygulama bilgileri sayfasının en altında olabilir; aşağıya kadar kaydır. Eski MIUI/Android sürümlerinde ⋮ menüsünü kontrol et.\\n\\nSonra HayalOS'a dön, ‘Bildirim erişimini aç’ düğmesine yeniden bas, ‘HayalOS Bildirim Köprüsü’ anahtarını aç ve sistem onayını ver. Bu güvenlik onayını HayalOS senin yerine veremez.") },
+        text = { Text("Android 13 ve üzeri sürümlerde APK dosyasından yüklenen HayalOS için Android, Bildirim Erişimi anahtarını güvenlik nedeniyle kilitleyebilir. Önce Bildirim Erişimi ekranında HayalOS satırına dokunup çıkan ‘Kısıtlanmış ayar’ uyarısını Tamam ile kapat. Ardından HayalOS'a dön ve bu ekrandaki ‘Uygulama bilgilerini aç’ düğmesine bas.\n\nUygulama bilgileri ekranında ‘Kısıtlanmış ayarlara izin ver’ seçeneğini aç. Xiaomi/Redmi/POCO HyperOS sürümlerinde bu seçenek sağ üstteki ⋮ menüsünde değil, Uygulama bilgileri sayfasının en altında olabilir; aşağıya kadar kaydır. Eski MIUI/Android sürümlerinde ⋮ menüsünü kontrol et.\\n\\nSonra HayalOS'a dön, ‘Bildirim erişimini aç’ düğmesine yeniden bas, ‘HayalOS Bildirim Köprüsü’ anahtarını aç ve sistem onayını ver. Bu güvenlik onayını HayalOS senin yerine veremez.") },
         confirmButton = { TextButton(onClick = {
             showRestrictedHelp = false
             runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
