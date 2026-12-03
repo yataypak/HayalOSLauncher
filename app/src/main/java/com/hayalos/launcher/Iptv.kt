@@ -337,7 +337,7 @@ private object IptvRepository {
         val live = arrayRequest(source, "get_live_streams")
         val movies = arrayRequest(source, "get_vod_streams")
         val series = arrayRequest(source, "get_series")
-        val result = ArrayList<IptvEntry>(live.length() + movies.length() + series.length)
+        val result = ArrayList<IptvEntry>(live.length() + movies.length() + series.length())
 
         for (i in 0 until live.length()) {
             val item = live.optJSONObject(i) ?: continue
@@ -865,15 +865,15 @@ private fun IptvSettingsContent(
 @Composable
 private fun IptvPlayerScreen(entry: IptvEntry, onBack: () -> Unit) {
     val context = LocalContext.current
-    val player = remember(entry.streamUrl) {
+    val exoPlayer = remember(entry.streamUrl) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(entry.streamUrl))
             prepare()
             playWhenReady = true
         }
     }
-    DisposableEffect(player) {
-        onDispose { player.release() }
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
     }
     BackHandler { onBack() }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
@@ -888,13 +888,13 @@ private fun IptvPlayerScreen(entry: IptvEntry, onBack: () -> Unit) {
         AndroidView(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
-                    player = player
+                    setPlayer(exoPlayer)
                     useController = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
                 }
             },
-            update = { it.player = player },
+            update = { it.setPlayer(exoPlayer) },
             modifier = Modifier.fillMaxWidth().weight(1f)
         )
     }
