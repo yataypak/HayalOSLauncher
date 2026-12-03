@@ -42,7 +42,7 @@ import com.hayalos.launcher.service.HayalNotificationListener
 /** Heads-up notification overlay designed for TV remote navigation and touch screens. */
 @Composable
 fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
-    var current by remember { mutableStateOf<HayalNotificationListener.Notice?>(null) }
+    var current by remember { mutableStateOf<HayalNotificationListener.Companion.Notice?>(null) }
     var seenKeys by remember {
         mutableStateOf(HayalNotificationListener.items.map { "${it.key}:${it.time}" }.toSet())
     }
