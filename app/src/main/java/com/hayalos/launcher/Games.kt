@@ -79,11 +79,15 @@ fun GamesPage(onBack: () -> Unit) {
                     }
                 }
             }
-        } else when (selected) {
-            "2048" -> Game2048 { selected = "" }
-            "tic" -> GameTicTacToe { selected = "" }
-            "connect" -> GameConnectFour { selected = "" }
-            "memory" -> GameMemory { selected = "" }
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (selected) {
+                    "2048" -> Game2048 { selected = "" }
+                    "tic" -> GameTicTacToe { selected = "" }
+                    "connect" -> GameConnectFour { selected = "" }
+                    "memory" -> GameMemory { selected = "" }
+                }
+            }
         }
     }
 }
@@ -111,8 +115,9 @@ private fun GameTicTacToe(onExit: () -> Unit) {
     val cells = remember { mutableStateListOf<String>().apply { repeat(9) { add("") } } }
     var turn by remember { mutableStateOf("X") }
     var result by remember { mutableStateOf("") }
-    GameBoardHeader("XOX Arena", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
-    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("XOX Arena", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         repeat(3) { row ->
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(3) { col ->
@@ -132,9 +137,10 @@ private fun GameTicTacToe(onExit: () -> Unit) {
                 }
             }
         }
-        GlassButton("Yeniden başlat", Icons.Rounded.SportsEsports) {
-            for (i in cells.indices) cells[i] = ""
-            turn = "X"; result = ""
+            GlassButton("Yeniden başlat", Icons.Rounded.SportsEsports) {
+                for (i in cells.indices) cells[i] = ""
+                turn = "X"; result = ""
+            }
         }
     }
 }
@@ -156,8 +162,9 @@ private fun GameConnectFour(onExit: () -> Unit) {
     val cells = remember { mutableStateListOf<String>().apply { repeat(42) { add("") } } }
     var turn by remember { mutableStateOf("🔴") }
     var result by remember { mutableStateOf("") }
-    GameBoardHeader("Dört Sırada", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
-    Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF173B72), RoundedCornerShape(18.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Dört Sırada", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
+        Column(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF173B72), RoundedCornerShape(18.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         repeat(6) { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(7) { col ->
@@ -236,8 +243,9 @@ private fun Game2048(onExit: () -> Unit) {
         val next = move2048(board, direction)
         if (next != board) { score += next.sum() - board.sum(); board = next }
     }
-    GameBoardHeader("2048", "Puan: $score  •  Ok tuşları veya ekrandaki yönler", onExit)
-    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("2048", "Puan: $score  •  Ok tuşları veya ekrandaki yönler", onExit)
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF182334), RoundedCornerShape(18.dp)).padding(8.dp)
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown) when (e.key) {
@@ -266,7 +274,8 @@ private fun Game2048(onExit: () -> Unit) {
             GlassButton("↑", Icons.Rounded.ArrowBack) { move(0) }
             GlassButton("↓", Icons.Rounded.ArrowBack) { move(2) }
             GlassButton("→", Icons.Rounded.ArrowBack) { move(1) }
-            GlassButton("Sıfırla", Icons.Rounded.Refresh) { board = List(16) { if (it == 5) 2 else 0 }; score = 0 }
+                GlassButton("Sıfırla", Icons.Rounded.Refresh) { board = List(16) { if (it == 5) 2 else 0 }; score = 0 }
+            }
         }
     }
 }
@@ -282,8 +291,9 @@ private fun GameMemory(onExit: () -> Unit) {
     val symbols = remember { listOf("🍒", "🍋", "🍇", "🍉", "⭐", "🚀", "🎮", "⚽").flatMap { listOf(it, it) }.shuffled() }
     val open = remember { mutableStateListOf<Int>() }
     val matched = remember { mutableStateListOf<Int>() }
-    GameBoardHeader("Hafıza Kartları", "Bulunan çift: ${matched.size / 2} / 8", onExit)
-    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Hafıza Kartları", "Bulunan çift: ${matched.size / 2} / 8", onExit)
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         repeat(4) { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 repeat(4) { col ->
@@ -302,6 +312,7 @@ private fun GameMemory(onExit: () -> Unit) {
                 }
             }
         }
-        GlassButton("Yeni oyun", Icons.Rounded.Refresh) { open.clear(); matched.clear() }
+            GlassButton("Yeni oyun", Icons.Rounded.Refresh) { open.clear(); matched.clear() }
+        }
     }
 }
