@@ -29,6 +29,13 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
@@ -60,6 +67,9 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val media = ui.live.media
+    val context = LocalContext.current
+    var cinemaItems by remember { mutableStateOf<List<CinemaTitle>>(emptyList()) }
+    LaunchedEffect(Unit) { cinemaItems = withContext(Dispatchers.IO) { CinemaCatalog.load(context) } }
     
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -208,7 +218,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         }
                         Spacer(Modifier.height(6.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(cinemaRecommendations, key = { it.title }) { item ->
+                            items(cinemaItems, key = { "${it.mediaType}-${it.id}" }) { item ->
                                 FocusBox(
                                     Modifier.width(if (compact) 132.dp else 172.dp).fillMaxHeight(),
                                     RoundedCornerShape(12.dp),
@@ -222,7 +232,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                         )
                                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE8000000)))))
-                                        Text(item.title, color = Color.White, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.SemiBold,
+                                        Text(item.title + (if (item.year.isNotBlank()) " • ${item.year}" else "") + (if (item.rating.isNotBlank()) " • ★ ${item.rating}" else ""), color = Color.White, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.align(Alignment.BottomStart).padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         if (focused) Box(Modifier.fillMaxSize().border(2.dp, Color(0xFFB8C8FF), RoundedCornerShape(12.dp)))
                                     }
@@ -242,15 +252,6 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
         }
     }
 }
-
-private data class CinemaRecommendation(val title: String, val poster: String)
-
-private val cinemaRecommendations = listOf(
-    CinemaRecommendation("Dune: Çöl Gezegeni", "https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg"),
-    CinemaRecommendation("Yüzüklerin Efendisi: Güç Yüzükleri", "https://image.tmdb.org/t/p/w500/nvvIkqTtiHeJPZB1VkNUjlWx9R.jpg"),
-    CinemaRecommendation("Inception", "https://image.tmdb.org/t/p/w500/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg"),
-    CinemaRecommendation("The Batman", "https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg")
-)
 
 @Composable
 private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
