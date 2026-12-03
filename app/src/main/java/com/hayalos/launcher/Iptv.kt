@@ -8,6 +8,8 @@ import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -552,7 +554,31 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     BackHandler(enabled = playerEntry != null) { playerEntry = null }
 
     if (playerEntry != null) {
-        IptvPlayerScreen(entry = playerEntry!!, onBack = { playerEntry = null })
+        IptvPlayerScreen(
+            entry = playerEntry!!,
+            entries = entries,
+            favorites = favorites,
+            onFavorite = { favorites = IptvVault.toggleFavorite(context, it) },
+            onSelect = { item ->
+                if (item.kind == "series" && item.seriesId.isNotBlank() && currentSource?.type == "xtream") {
+                    scope.launch {
+                        loading = true
+                        runCatching { IptvRepository.loadEpisodes(currentSource, item.seriesId) }
+                            .onSuccess { episodes ->
+                                entries = entries.filterNot { it.kind == "episode" } + episodes
+                                playerEntry = null
+                                tab = "episode"
+                                activeGroup = "Tümü"
+                            }
+                            .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
+                        loading = false
+                    }
+                } else if (item.streamUrl.isNotBlank()) {
+                    playerEntry = item
+                }
+            },
+            onBack = { playerEntry = null }
+        )
         return
     }
 
@@ -863,28 +889,97 @@ private fun IptvSettingsContent(
 }
 
 @Composable
-private fun IptvPlayerScreen(entry: IptvEntry, onBack: () -> Unit) {
+private fun IptvPlayerScreen(
+    entry: IptvEntry,
+    entries: List<IptvEntry>,
+    favorites: Set<String>,
+    onFavorite: (String) -> Unit,
+    onSelect: (IptvEntry) -> Unit,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
-    val exoPlayer = remember(entry.streamUrl) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(entry.streamUrl))
-            prepare()
-            playWhenReady = true
+    val audio = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    }
+    // Player örneği içerik değişirken korunur; yalnızca medya kaynağı değiştirilir.
+    val exoPlayer = remember(context) { ExoPlayer.Builder(context).build() }
+    var overlayVisible by remember { mutableStateOf(false) }
+    var selectedKind by remember(entry.kind) {
+        mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind)
+    }
+    var muted by remember { mutableStateOf(false) }
+
+    LaunchedEffect(entry.streamUrl) {
+        if (entry.streamUrl.isNotBlank()) {
+            exoPlayer.setMediaItem(MediaItem.fromUri(entry.streamUrl))
+            exoPlayer.prepare()
+            exoPlayer.playWhenReady = true
         }
     }
     DisposableEffect(exoPlayer) {
         onDispose { exoPlayer.release() }
     }
-    BackHandler { onBack() }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GlassButton("Geri", Icons.Rounded.Home, onClick = onBack)
-            Spacer(Modifier.width(12.dp))
-            Text(entry.name, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
-        }
+    BackHandler {
+        if (overlayVisible) overlayVisible = false else onBack()
+    }
+
+    val availableKinds = listOf("live", "movie", "series", "episode")
+        .filter { kind -> entries.any { it.kind == kind } }
+    val visibleItems = entries.filter { it.kind == selectedKind }
+    val currentIndex = visibleItems.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
+
+    Box(
+        Modifier.fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(entry.id) {
+                var drag = 0f
+                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, amount ->
+                        change.consume()
+                        drag += amount
+                        if (kotlin.math.abs(drag) > 72f) {
+                            overlayVisible = true
+                            val list = entries.filter { it.kind == entry.kind && it.streamUrl.isNotBlank() }
+                            val index = list.indexOfFirst { it.id == entry.id }
+                            val next = (index + if (drag < 0) 1 else -1).coerceIn(0, (list.size - 1).coerceAtLeast(0))
+                            list.getOrNull(next)?.let(onSelect)
+                            drag = 0f
+                        }
+                    },
+                    onDragEnd = { drag = 0f }
+                )
+            }
+            .pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectTapGestures {
+                    overlayVisible = !overlayVisible
+                }
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                    when (event.key) {
+                        androidx.compose.ui.input.key.Key.DirectionUp,
+                        androidx.compose.ui.input.key.Key.DirectionDown -> {
+                            overlayVisible = true
+                            true
+                        }
+                        androidx.compose.ui.input.key.Key.DirectionLeft,
+                        androidx.compose.ui.input.key.Key.DirectionRight -> {
+                            if (overlayVisible && visibleItems.isNotEmpty()) {
+                                val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionRight) 1 else -1
+                                visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let(onSelect)
+                            } else overlayVisible = true
+                            true
+                        }
+                        androidx.compose.ui.input.key.Key.Enter,
+                        androidx.compose.ui.input.key.Key.DirectionCenter -> {
+                            overlayVisible = !overlayVisible
+                            true
+                        }
+                        else -> false
+                    }
+                } else false
+            }
+    ) {
         AndroidView(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
@@ -895,7 +990,126 @@ private fun IptvPlayerScreen(entry: IptvEntry, onBack: () -> Unit) {
                 }
             },
             update = { it.setPlayer(exoPlayer) },
-            modifier = Modifier.fillMaxWidth().weight(1f)
+            modifier = Modifier.fillMaxSize()
         )
+
+        if (overlayVisible) {
+            Column(
+                Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 14.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xC9101724))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        entry.name,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = {
+                        onFavorite(entry.id)
+                    }) {
+                        androidx.compose.material3.Icon(
+                            Icons.Rounded.Favorite,
+                            contentDescription = "Favoriye ekle",
+                            tint = if (entry.id in favorites) Color(0xFFFF6688) else Color.White
+                        )
+                    }
+                    TextButton(onClick = {
+                        audio.adjustStreamVolume(
+                            android.media.AudioManager.STREAM_MUSIC,
+                            android.media.AudioManager.ADJUST_LOWER,
+                            0
+                        )
+                    }) { Text("Ses −", color = Color.White, fontSize = 11.sp) }
+                    TextButton(onClick = {
+                        audio.adjustStreamVolume(
+                            android.media.AudioManager.STREAM_MUSIC,
+                            android.media.AudioManager.ADJUST_RAISE,
+                            0
+                        )
+                    }) { Text("Ses +", color = Color.White, fontSize = 11.sp) }
+                    TextButton(onClick = {
+                        muted = !muted
+                        audio.adjustStreamVolume(
+                            android.media.AudioManager.STREAM_MUSIC,
+                            if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
+                            0
+                        )
+                    }) { Text(if (muted) "Sesi aç" else "Sessiz", color = Color.White, fontSize = 11.sp) }
+                    TextButton(onClick = { overlayVisible = false }) { Text("Kapat", color = Color.White, fontSize = 11.sp) }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(availableKinds) { kind ->
+                        val label = when (kind) {
+                            "live" -> "Canlı TV"
+                            "movie" -> "Filmler"
+                            "series" -> "Diziler"
+                            else -> "Bölümler"
+                        }
+                        TextButton(onClick = { selectedKind = kind }) {
+                            Text(label, color = if (selectedKind == kind) Color(0xFF8DE1D2) else Color.White, fontSize = 11.sp)
+                        }
+                    }
+                }
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.fillMaxWidth().height(if (selectedKind == "movie" || selectedKind == "series") 88.dp else 62.dp)
+                ) {
+                    items(visibleItems, key = { it.id }) { item ->
+                        val isSelected = item.id == entry.id
+                        Row(
+                            Modifier.width(if (selectedKind == "movie" || selectedKind == "series") 132.dp else 148.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) Color(0xAA246B68) else Color(0x553D4A5D))
+                                .clickable { onSelect(item) }
+                                .padding(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            if (item.logo.isNotBlank()) {
+                                AsyncImage(
+                                    model = item.logo,
+                                    contentDescription = item.name,
+                                    modifier = Modifier.size(
+                                        width = if (selectedKind == "movie" || selectedKind == "series") 43.dp else 34.dp,
+                                        height = if (selectedKind == "movie" || selectedKind == "series") 64.dp else 34.dp
+                                    ).clip(RoundedCornerShape(6.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Box(
+                                    Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364A)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        if (selectedKind == "movie" || selectedKind == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
+                                        contentDescription = null,
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                            Text(
+                                item.name,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                maxLines = 2,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "Kaydır: içerik değiştir  •  Kumanda: yön tuşları  •  Geri: listeyi kapat",
+                    color = Color(0xFFB8C4D3),
+                    fontSize = 9.sp
+                )
+            }
+        }
     }
 }
