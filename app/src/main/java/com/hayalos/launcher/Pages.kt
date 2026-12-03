@@ -96,6 +96,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -497,7 +498,13 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
                 Panel(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (app != null) { Image(app.icon, null, Modifier.size(30.dp)); Spacer(Modifier.width(10.dp)) }
+                        when {
+                            n.image != null -> {
+                                Image(n.image.asImageBitmap(), null, Modifier.size(62.dp).clip(RoundedCornerShape(10.dp)))
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            app != null -> { Image(app.icon, null, Modifier.size(30.dp)); Spacer(Modifier.width(10.dp)) }
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(n.title, color = Ink.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(n.body, color = Ink.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
