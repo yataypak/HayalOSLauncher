@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.lazy.items
@@ -114,18 +115,30 @@ fun HomeLayout(ui: UiCtx, theme: AppTheme) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 900.dp) {
             MobileHomeLayout(ui, theme, maxWidth < 600.dp)
-        } else if (ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
+        } else {
             Row(
                 Modifier.fillMaxSize().padding(8.dp).focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                DockRail(ui, Modifier.width(70.dp).fillMaxHeight(), 42.dp)
-                CompositionLocalProvider(LocalHideDock provides true) {
-                    ReferenceTvHome(ui, theme)
+                Column(
+                    Modifier.width(104.dp).fillMaxHeight().padding(vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    GlassButton("Ana ekran", Icons.Rounded.Home, Modifier.fillMaxWidth().height(52.dp)) { ui.go("home") }
+                    GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth().height(52.dp)) { ui.go("iptv") }
+                    GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth().height(52.dp)) { ui.goApps("Tümü") }
+                    Spacer(Modifier.weight(1f))
+                    GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth().height(52.dp)) { ui.go("settings") }
+                }
+                if (ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
+                    DockRail(ui, Modifier.width(70.dp).fillMaxHeight(), 42.dp)
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        CompositionLocalProvider(LocalHideDock provides true) { ReferenceTvHome(ui, theme) }
+                    }
+                } else {
+                    Box(Modifier.weight(1f).fillMaxHeight()) { ReferenceTvHome(ui, theme) }
                 }
             }
-        } else {
-            ReferenceTvHome(ui, theme)
         }
     }
 }
@@ -165,6 +178,7 @@ private fun MobileHomeLayout(ui: UiCtx, theme: AppTheme, phone: Boolean) {
             GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.weight(1f)) { ui.goApps("Tümü") }
             GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f)) { ui.go("settings") }
         }
+        GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth()) { ui.go("iptv") }
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
