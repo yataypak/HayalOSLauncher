@@ -385,17 +385,18 @@ private val videoKeys = listOf("netflix", "youtube", "disney", "primevideo", "am
 private val musicKeys = listOf("spotify", "music", "deezer", "tidal", "soundcloud", "radio", "podcast", "audio", "fizy", "karaoke")
 private val gameKeys = listOf("game", "steam", "nvidia", "stadia", "xbox", "playstation", "roblox", "supercell", "minecraft", "emulator", "retro")
 
-fun kindOf(ai: ApplicationInfo): Kind {
+fun kindOf(ai: ApplicationInfo, appLabel: String = ""): Kind {
     when (ai.category) {
         ApplicationInfo.CATEGORY_GAME -> return Kind.GAME
         ApplicationInfo.CATEGORY_AUDIO -> return Kind.MUSIC
         ApplicationInfo.CATEGORY_VIDEO -> return Kind.VIDEO
     }
-    val n = ai.packageName.lowercase(Locale.ROOT)
+    val identity = (ai.packageName + " " + appLabel).lowercase(Locale.ROOT)
     return when {
-        gameKeys.any { n.contains(it) } -> Kind.GAME
-        musicKeys.any { n.contains(it) } -> Kind.MUSIC
-        videoKeys.any { n.contains(it) } -> Kind.VIDEO
+        gameKeys.any { identity.contains(it) } -> Kind.GAME
+        // YouTube Music must remain MUSIC instead of matching the YouTube video keyword.
+        musicKeys.any { identity.contains(it) } -> Kind.MUSIC
+        videoKeys.any { identity.contains(it) } -> Kind.VIDEO
         else -> Kind.TOOLS
     }
 }
@@ -426,10 +427,11 @@ fun loadAppsFlow(ctx: Context, progressive: Boolean): Flow<List<TvApp>> = flow {
     for ((i, ri) in resolved.withIndex()) {
         val pkg = ri.activityInfo.packageName
         val app = AppCache.get(pkg) ?: try {
+            val label = ri.loadLabel(pm).toString()
             TvApp(
-                ri.loadLabel(pm).toString(), pkg,
+                label, pkg,
                 ri.loadIcon(pm).toBitmap(128, 128).asImageBitmap(),
-                kindOf(ri.activityInfo.applicationInfo),
+                kindOf(ri.activityInfo.applicationInfo, label),
                 (ri.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                 try { pm.getPackageInfo(pkg, 0).firstInstallTime } catch (_: Exception) { 0L }
             ).also { AppCache.put(it) }
@@ -456,11 +458,12 @@ fun loadApps(ctx: Context): List<TvApp> {
             .distinctBy { it.activityInfo.packageName }
             .mapNotNull { ri ->
                 try {
+                    val label = ri.loadLabel(pm).toString()
                     TvApp(
-                        ri.loadLabel(pm).toString(),
+                        label,
                         ri.activityInfo.packageName,
                         ri.loadIcon(pm).toBitmap(128, 128).asImageBitmap(),
-                        kindOf(ri.activityInfo.applicationInfo),
+                        kindOf(ri.activityInfo.applicationInfo, label),
                         (ri.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                         try { pm.getPackageInfo(ri.activityInfo.packageName, 0).firstInstallTime } catch (_: Exception) { 0L }
                     )
