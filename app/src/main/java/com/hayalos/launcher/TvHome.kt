@@ -140,12 +140,6 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                             if (media?.art != null) {
                                 Image(media.art, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             } else {
-                                AsyncImage(
-                                    model = "https://image.tmdb.org/t/p/w780/uDgy6hyPd82kOHh6I95FLtLnj6p.jpg",
-                                    contentDescription = "The Last of Us",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                )
                                 if (featured != null) {
                                     Box(Modifier.align(Alignment.TopEnd).padding(16.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xAA101827)).padding(8.dp)) {
                                         Text(featured.label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -158,9 +152,9 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                     .padding(if (compact) 16.dp else 26.dp),
                                 verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
                             ) {
-                                Text(if (media != null) "ŞİMDİ OYNATILIYOR" else "DİZİ  •  IMDb 8.7  •  13+", color = Color(0xFFFFD36F), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                                Text(if (media != null) "ŞİMDİ OYNATILIYOR" else "YÜKLÜ MEDYA UYGULAMALARI", color = Color(0xFFFFD36F), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                                 Text(
-                                    media?.title ?: "THE LAST OF US",
+                                    media?.title ?: featured?.label ?: "Medya uygulamalarını keşfet",
                                     color = Color.White, fontSize = if (compact) 24.sp else 36.sp,
                                     fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis
                                 )
