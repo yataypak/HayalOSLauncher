@@ -62,10 +62,16 @@ fun GamesPage(onBack: () -> Unit) {
         }
         if (selected.isBlank()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GameTag("TEK OYUNCULU"); GameTag("2 OYUNCULU"); GameTag("KUMANDA + DOKUNMATİK")
+                GameTag("TEK OYUNCULU")
+                GameTag("2 OYUNCULU")
+                GameTag("KUMANDA + DOKUNMATİK")
             }
-            LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 155.dp), modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 155.dp),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 items(hayalGames, key = { it.id }) { game ->
                     FocusBox(Modifier.fillMaxWidth().aspectRatio(1.34f), RoundedCornerShape(20.dp), onClick = { selected = game.id }) {
                         Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -118,41 +124,41 @@ private fun GameTicTacToe(onExit: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("XOX Arena", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        repeat(3) { row ->
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(3) { col ->
-                    val index = row * 3 + col
-                    FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(18.dp), onClick = {
-                        if (cells[index].isBlank() && result.isBlank()) {
-                            cells[index] = turn
-                            val win = gameLineWinner(cells, 3)
-                            result = when { win.isNotBlank() -> "$win kazandı!"; cells.none { it.isBlank() } -> "Berabere!"; else -> "" }
-                            turn = if (turn == "X") "O" else "X"
-                        }
-                    }) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(cells[index], color = if (cells[index] == "X") Color(0xFF65D7FF) else Color(0xFFFF9DCE), fontSize = 42.sp, fontWeight = FontWeight.Black)
+            repeat(3) { row ->
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(3) { col ->
+                        val index = row * 3 + col
+                        FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(18.dp), onClick = {
+                            if (cells[index].isBlank() && result.isBlank()) {
+                                cells[index] = turn
+                                val win = gameLineWinner(cells)
+                                result = when { win.isNotBlank() -> "$win kazandı!"; cells.none { it.isBlank() } -> "Berabere!"; else -> "" }
+                                turn = if (turn == "X") "O" else "X"
+                            }
+                        }) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(cells[index], color = if (cells[index] == "X") Color(0xFF65D7FF) else Color(0xFFFF9DCE), fontSize = 42.sp, fontWeight = FontWeight.Black)
+                            }
                         }
                     }
                 }
             }
         }
-            GlassButton("Yeniden başlat", Icons.Rounded.SportsEsports) {
-                for (i in cells.indices) cells[i] = ""
-                turn = "X"; result = ""
-            }
+        GlassButton("Yeniden başlat", Icons.Rounded.SportsEsports) {
+            for (i in cells.indices) cells[i] = ""
+            turn = "X"; result = ""
         }
     }
 }
 
-private fun gameLineWinner(cells: List<String>, width: Int): String {
-    val lines = mutableListOf<List<Int>>()
-    for (r in 0 until width) lines += (0 until width).map { r * width + it }
-    for (c in 0 until width) lines += (0 until width).map { it * width + c }
-    lines += (0 until width).map { it * width + it }
-    lines += (0 until width).map { it * width + (width - 1 - it) }
+private fun gameLineWinner(cells: List<String>): String {
+    val lines = listOf(
+        listOf(0,1,2), listOf(3,4,5), listOf(6,7,8),
+        listOf(0,3,6), listOf(1,4,7), listOf(2,5,8),
+        listOf(0,4,8), listOf(2,4,6)
+    )
     return lines.firstNotNullOfOrNull { line ->
-        val v = cells[line.first()]
+        val v = cells[line[0]]
         if (v.isNotBlank() && line.all { cells[it] == v }) v else null
     }.orEmpty()
 }
@@ -165,32 +171,33 @@ private fun GameConnectFour(onExit: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("Dört Sırada", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
         Column(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF173B72), RoundedCornerShape(18.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        repeat(6) { row ->
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                repeat(7) { col ->
-                    val index = row * 7 + col
-                    FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(50), onClick = {
-                        if (result.isBlank()) {
-                            val target = (5 downTo 0).firstOrNull { cells[it * 7 + col].isBlank() }
-                            if (target != null) {
-                                cells[target * 7 + col] = turn
-                                val win = connectWinner(cells)
-                                if (win.isNotBlank()) result = "$win kazandı!" else if (cells.none { it.isBlank() }) result = "Berabere!"
-                                turn = if (turn == "🔴") "🟡" else "🔴"
+            repeat(6) { row ->
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(7) { col ->
+                        val index = row * 7 + col
+                        FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(50), onClick = {
+                            if (result.isBlank()) {
+                                val target = (5 downTo 0).firstOrNull { cells[it * 7 + col].isBlank() }
+                                if (target != null) {
+                                    cells[target * 7 + col] = turn
+                                    val win = connectWinner(cells)
+                                    if (win.isNotBlank()) result = "$win kazandı!" else if (cells.none { it.isBlank() }) result = "Berabere!"
+                                    turn = if (turn == "🔴") "🟡" else "🔴"
+                                }
                             }
-                        }
-                    }) {
-                        Box(Modifier.fillMaxSize().background(Color(0xFF0B1930), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                            Text(cells[index], fontSize = 18.sp)
+                        }) {
+                            Box(Modifier.fillMaxSize().background(Color(0xFF0B1930), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                                Text(cells[index], fontSize = 18.sp)
+                            }
                         }
                     }
                 }
             }
         }
-    }
-    GlassButton("Yeniden başlat", Icons.Rounded.Refresh) {
-        for (i in cells.indices) cells[i] = ""
-        turn = "🔴"; result = ""
+        GlassButton("Yeniden başlat", Icons.Rounded.Refresh) {
+            for (i in cells.indices) cells[i] = ""
+            turn = "🔴"; result = ""
+        }
     }
 }
 
@@ -246,34 +253,34 @@ private fun Game2048(onExit: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("2048", "Puan: $score  •  Ok tuşları veya ekrandaki yönler", onExit)
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF182334), RoundedCornerShape(18.dp)).padding(8.dp)
-            .onPreviewKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown) when (e.key) {
-                    Key.DirectionUp -> { move(0); true }
-                    Key.DirectionRight -> { move(1); true }
-                    Key.DirectionDown -> { move(2); true }
-                    Key.DirectionLeft -> { move(3); true }
-                    else -> false
-                } else false
-            }) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(4) { r ->
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(4) { c ->
-                            val value = board[r * 4 + c]
-                            Box(Modifier.weight(1f).aspectRatio(1f).background(tileColor(value), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                                Text(if (value == 0) "" else value.toString(), color = if (value >= 8) Color.White else Color(0xFF182334), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF182334), RoundedCornerShape(18.dp)).padding(8.dp)
+                .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown) when (e.key) {
+                        Key.DirectionUp -> { move(0); true }
+                        Key.DirectionRight -> { move(1); true }
+                        Key.DirectionDown -> { move(2); true }
+                        Key.DirectionLeft -> { move(3); true }
+                        else -> false
+                    } else false
+                }) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(4) { r ->
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(4) { c ->
+                                val value = board[r * 4 + c]
+                                Box(Modifier.weight(1f).aspectRatio(1f).background(tileColor(value), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                    Text(if (value == 0) "" else value.toString(), color = if (value >= 8) Color.White else Color(0xFF182334), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GlassButton("←", Icons.Rounded.ArrowBack) { move(3) }
-            GlassButton("↑", Icons.Rounded.ArrowBack) { move(0) }
-            GlassButton("↓", Icons.Rounded.ArrowBack) { move(2) }
-            GlassButton("→", Icons.Rounded.ArrowBack) { move(1) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("←", Icons.Rounded.ArrowBack) { move(3) }
+                GlassButton("↑", Icons.Rounded.ArrowBack) { move(0) }
+                GlassButton("↓", Icons.Rounded.ArrowBack) { move(2) }
+                GlassButton("→", Icons.Rounded.ArrowBack) { move(1) }
                 GlassButton("Sıfırla", Icons.Rounded.Refresh) { board = List(16) { if (it == 5) 2 else 0 }; score = 0 }
             }
         }
@@ -294,25 +301,25 @@ private fun GameMemory(onExit: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("Hafıza Kartları", "Bulunan çift: ${matched.size / 2} / 8", onExit)
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        repeat(4) { row ->
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                repeat(4) { col ->
-                    val index = row * 4 + col
-                    val shown = index in open || index in matched
-                    FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(14.dp), onClick = {
-                        if (!shown && open.size < 2) {
-                            open.add(index)
-                            if (open.size == 2 && symbols[open[0]] == symbols[open[1]]) { matched.addAll(open); open.clear() }
-                        } else if (open.size == 2) open.clear()
-                    }) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(if (shown) symbols[index] else "?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            repeat(4) { row ->
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    repeat(4) { col ->
+                        val index = row * 4 + col
+                        val shown = index in open || index in matched
+                        FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(14.dp), onClick = {
+                            if (!shown && open.size < 2) {
+                                open.add(index)
+                                if (open.size == 2 && symbols[open[0]] == symbols[open[1]]) { matched.addAll(open); open.clear() }
+                            } else if (open.size == 2) open.clear()
+                        }) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(if (shown) symbols[index] else "?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
         }
-            GlassButton("Yeni oyun", Icons.Rounded.Refresh) { open.clear(); matched.clear() }
-        }
+        GlassButton("Yeni oyun", Icons.Rounded.Refresh) { open.clear(); matched.clear() }
     }
 }
