@@ -7,6 +7,8 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.app.Notification
 import android.graphics.Bitmap
+import android.graphics.drawable.Icon
+import androidx.core.graphics.drawable.toBitmap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
@@ -75,8 +77,14 @@ class HayalNotificationListener : NotificationListenerService() {
 
         @Suppress("DEPRECATION")
         val image = runCatching {
-            (extras.get(Notification.EXTRA_PICTURE) as? Bitmap)
-                ?: (extras.get(Notification.EXTRA_LARGE_ICON) as? Bitmap)
+            val picture = extras.get(Notification.EXTRA_PICTURE) as? Bitmap
+            val largeIcon = extras.get(Notification.EXTRA_LARGE_ICON) ?: extras.get(Notification.EXTRA_LARGE_ICON_BIG)
+            val largeBitmap = when (largeIcon) {
+                is Bitmap -> largeIcon
+                is Icon -> largeIcon.loadDrawable(applicationContext)?.toBitmap(320, 180)
+                else -> null
+            }
+            picture ?: largeBitmap
         }.getOrNull()
         items.removeAll { it.key == sbn.key }
         items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime, image))
