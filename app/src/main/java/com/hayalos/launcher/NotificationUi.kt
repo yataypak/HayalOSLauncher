@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,8 +42,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
     var current by remember { mutableStateOf<HayalNotificationListener.Notice?>(null) }
-    var lastSeenKey by remember {
-        mutableStateOf(HayalNotificationListener.items.firstOrNull()?.key.orEmpty())
+    var seenKeys by remember {
+        mutableStateOf(HayalNotificationListener.items.map { it.key }.toSet())
     }
 
     LaunchedEffect(visible) {
@@ -51,8 +52,8 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 val newest = HayalNotificationListener.items.firstOrNull()
                 if (newest == null) {
                     lastSeenKey = ""
-                } else if (newest.key != lastSeenKey) {
-                    lastSeenKey = newest.key
+                } else if (newest.key !in seenKeys) {
+                    seenKeys = seenKeys + newest.key
                     current = newest
                 }
             }
@@ -83,7 +84,11 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (app != null) {
+                if (notice.image != null) {
+                Image(notice.image.asImageBitmap(), null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
+            } else {
                 Image(app.icon, app.label, Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
+            }
             } else {
                 Box(
                     Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
