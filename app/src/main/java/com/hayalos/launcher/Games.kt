@@ -1,0 +1,307 @@
+package com.hayalos.launcher
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.random.Random
+
+private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
+private val hayalGames = listOf(
+    HayalGameInfo("2048", "2048", "Bulmaca", "1 oyuncu", "Sayıları birleştir, 2048'e ulaş.", "²⁰⁴⁸"),
+    HayalGameInfo("tic", "XOX Arena", "Masa oyunu", "2 oyuncu", "Aynı ekranda sırayla X ve O.", "✕  ○"),
+    HayalGameInfo("connect", "Dört Sırada", "Strateji", "2 oyuncu", "Dört taşı yatay, dikey veya çapraz diz.", "●"),
+    HayalGameInfo("memory", "Hafıza Kartları", "Zihin", "1 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈")
+)
+
+@Composable
+fun GamesPage(onBack: () -> Unit) {
+    var selected by rememberSaveable { mutableStateOf("") }
+    BackHandler(enabled = selected.isNotBlank()) { selected = "" }
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("OYUNLAR", color = Ink.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Kumanda veya dokunmatik ekranla oyna", color = Ink.muted, fontSize = 11.sp)
+            }
+            GlassButton("Ana ekrana dön", Icons.Rounded.ArrowBack, onClick = { if (selected.isNotBlank()) selected = "" else onBack() })
+        }
+        if (selected.isBlank()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GameTag("TEK OYUNCULU"); GameTag("2 OYUNCULU"); GameTag("KUMANDA + DOKUNMATİK")
+            }
+            LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 155.dp), modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(hayalGames, key = { it.id }) { game ->
+                    FocusBox(Modifier.fillMaxWidth().aspectRatio(1.34f), RoundedCornerShape(20.dp), onClick = { selected = game.id }) {
+                        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text(game.symbol, color = LocalTheme.current.hues.a, fontSize = 29.sp, fontWeight = FontWeight.Black)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(game.title, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text(game.category + "  •  " + game.players, color = Ink.muted, fontSize = 9.sp)
+                                Text(game.description, color = Ink.muted, fontSize = 10.sp, maxLines = 2)
+                            }
+                        }
+                    }
+                }
+            }
+        } else when (selected) {
+            "2048" -> Game2048 { selected = "" }
+            "tic" -> GameTicTacToe { selected = "" }
+            "connect" -> GameConnectFour { selected = "" }
+            "memory" -> GameMemory { selected = "" }
+        }
+    }
+}
+
+@Composable
+private fun GameTag(label: String) {
+    Box(Modifier.background(Color(0x332D9CDB), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Text(label, color = Color(0xFFB9D8F7), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun GameBoardHeader(title: String, status: String, onExit: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(status, color = Ink.muted, fontSize = 10.sp)
+        }
+        GlassButton("Oyun seç", Icons.Rounded.GridView, onClick = onExit)
+    }
+}
+
+@Composable
+private fun GameTicTacToe(onExit: () -> Unit) {
+    val cells = remember { mutableStateListOf<String>().apply { repeat(9) { add("") } } }
+    var turn by remember { mutableStateOf("X") }
+    var result by remember { mutableStateOf("") }
+    GameBoardHeader("XOX Arena", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
+    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(3) { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) { col ->
+                    val index = row * 3 + col
+                    FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(18.dp), onClick = {
+                        if (cells[index].isBlank() && result.isBlank()) {
+                            cells[index] = turn
+                            val win = gameLineWinner(cells, 3)
+                            result = when { win.isNotBlank() -> "$win kazandı!"; cells.none { it.isBlank() } -> "Berabere!"; else -> "" }
+                            turn = if (turn == "X") "O" else "X"
+                        }
+                    }) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(cells[index], color = if (cells[index] == "X") Color(0xFF65D7FF) else Color(0xFFFF9DCE), fontSize = 42.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
+        }
+        GlassButton("Yeniden başlat", Icons.Rounded.SportsEsports) {
+            for (i in cells.indices) cells[i] = ""
+            turn = "X"; result = ""
+        }
+    }
+}
+
+private fun gameLineWinner(cells: List<String>, width: Int): String {
+    val lines = mutableListOf<List<Int>>()
+    for (r in 0 until width) lines += (0 until width).map { r * width + it }
+    for (c in 0 until width) lines += (0 until width).map { it * width + c }
+    lines += (0 until width).map { it * width + it }
+    lines += (0 until width).map { it * width + (width - 1 - it) }
+    return lines.firstNotNullOfOrNull { line ->
+        val v = cells[line.first()]
+        if (v.isNotBlank() && line.all { cells[it] == v }) v else null
+    }.orEmpty()
+}
+
+@Composable
+private fun GameConnectFour(onExit: () -> Unit) {
+    val cells = remember { mutableStateListOf<String>().apply { repeat(42) { add("") } } }
+    var turn by remember { mutableStateOf("🔴") }
+    var result by remember { mutableStateOf("") }
+    GameBoardHeader("Dört Sırada", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
+    Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF173B72), RoundedCornerShape(18.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        repeat(6) { row ->
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(7) { col ->
+                    val index = row * 7 + col
+                    FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(50), onClick = {
+                        if (result.isBlank()) {
+                            val target = (5 downTo 0).firstOrNull { cells[it * 7 + col].isBlank() }
+                            if (target != null) {
+                                cells[target * 7 + col] = turn
+                                val win = connectWinner(cells)
+                                if (win.isNotBlank()) result = "$win kazandı!" else if (cells.none { it.isBlank() }) result = "Berabere!"
+                                turn = if (turn == "🔴") "🟡" else "🔴"
+                            }
+                        }
+                    }) {
+                        Box(Modifier.fillMaxSize().background(Color(0xFF0B1930), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                            Text(cells[index], fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    GlassButton("Yeniden başlat", Icons.Rounded.Refresh) {
+        for (i in cells.indices) cells[i] = ""
+        turn = "🔴"; result = ""
+    }
+}
+
+private fun connectWinner(cells: List<String>): String {
+    for (r in 0 until 6) for (c in 0 until 7) {
+        val p = cells[r * 7 + c]
+        if (p.isBlank()) continue
+        for ((dr, dc) in listOf(0 to 1, 1 to 0, 1 to 1, 1 to -1)) {
+            val points = (0..3).map { k -> (r + dr * k) to (c + dc * k) }
+            if (points.all { (rr, cc) -> rr in 0..5 && cc in 0..6 && cells[rr * 7 + cc] == p }) return p
+        }
+    }
+    return ""
+}
+
+private fun merge2048(input: List<Int>): List<Int> {
+    val values = input.filter { it != 0 }
+    val out = mutableListOf<Int>()
+    var i = 0
+    while (i < values.size) {
+        if (i + 1 < values.size && values[i] == values[i + 1]) { out += values[i] * 2; i += 2 }
+        else { out += values[i]; i++ }
+    }
+    return (out + List(4 - out.size) { 0 }).take(4)
+}
+
+private fun move2048(board: List<Int>, direction: Int): List<Int> {
+    val next = MutableList(16) { 0 }
+    for (line in 0 until 4) {
+        val indexes = when (direction) {
+            0 -> (0..3).map { it * 4 + line }
+            1 -> (0..3).map { line * 4 + (3 - it) }
+            2 -> (0..3).map { (3 - it) * 4 + line }
+            else -> (0..3).map { line * 4 + it }
+        }
+        val merged = merge2048(indexes.map { board[it] })
+        indexes.forEachIndexed { i, index -> next[index] = merged[i] }
+    }
+    if (next == board) return board
+    val empty = next.indices.filter { next[it] == 0 }
+    if (empty.isNotEmpty()) next[empty.random()] = if (Random.nextFloat() < 0.1f) 4 else 2
+    return next
+}
+
+@Composable
+private fun Game2048(onExit: () -> Unit) {
+    var board by remember { mutableStateOf(List(16) { if (it == 5) 2 else 0 }) }
+    var score by remember { mutableStateOf(0) }
+    fun move(direction: Int) {
+        val next = move2048(board, direction)
+        if (next != board) { score += next.sum() - board.sum(); board = next }
+    }
+    GameBoardHeader("2048", "Puan: $score  •  Ok tuşları veya ekrandaki yönler", onExit)
+    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF182334), RoundedCornerShape(18.dp)).padding(8.dp)
+            .onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown) when (e.key) {
+                    Key.DirectionUp -> { move(0); true }
+                    Key.DirectionRight -> { move(1); true }
+                    Key.DirectionDown -> { move(2); true }
+                    Key.DirectionLeft -> { move(3); true }
+                    else -> false
+                } else false
+            }) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(4) { r ->
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(4) { c ->
+                            val value = board[r * 4 + c]
+                            Box(Modifier.weight(1f).aspectRatio(1f).background(tileColor(value), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                Text(if (value == 0) "" else value.toString(), color = if (value >= 8) Color.White else Color(0xFF182334), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassButton("←", Icons.Rounded.ArrowBack) { move(3) }
+            GlassButton("↑", Icons.Rounded.ArrowBack) { move(0) }
+            GlassButton("↓", Icons.Rounded.ArrowBack) { move(2) }
+            GlassButton("→", Icons.Rounded.ArrowBack) { move(1) }
+            GlassButton("Sıfırla", Icons.Rounded.Refresh) { board = List(16) { if (it == 5) 2 else 0 }; score = 0 }
+        }
+    }
+}
+
+private fun tileColor(value: Int): Color = when (value) {
+    0 -> Color(0xFF29384B); 2 -> Color(0xFFE8E4DA); 4 -> Color(0xFFE7D8B8)
+    8 -> Color(0xFFF2B46C); 16 -> Color(0xFFF18B58); 32 -> Color(0xFFED704F)
+    64 -> Color(0xFFE84C3D); else -> Color(0xFF8B6CE8)
+}
+
+@Composable
+private fun GameMemory(onExit: () -> Unit) {
+    val symbols = remember { listOf("🍒", "🍋", "🍇", "🍉", "⭐", "🚀", "🎮", "⚽").flatMap { listOf(it, it) }.shuffled() }
+    val open = remember { mutableStateListOf<Int>() }
+    val matched = remember { mutableStateListOf<Int>() }
+    GameBoardHeader("Hafıza Kartları", "Bulunan çift: ${matched.size / 2} / 8", onExit)
+    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        repeat(4) { row ->
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                repeat(4) { col ->
+                    val index = row * 4 + col
+                    val shown = index in open || index in matched
+                    FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(14.dp), onClick = {
+                        if (!shown && open.size < 2) {
+                            open.add(index)
+                            if (open.size == 2 && symbols[open[0]] == symbols[open[1]]) { matched.addAll(open); open.clear() }
+                        } else if (open.size == 2) open.clear()
+                    }) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(if (shown) symbols[index] else "?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        GlassButton("Yeni oyun", Icons.Rounded.Refresh) { open.clear(); matched.clear() }
+    }
+}
