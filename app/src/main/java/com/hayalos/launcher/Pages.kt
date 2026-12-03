@@ -1033,7 +1033,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış")
     var tab by rememberSaveable { mutableIntStateOf(1) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
@@ -1143,7 +1143,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Ayarları dışa aktar", "JSON yedeği oluştur", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
         )
-        15 -> emptyList()
+        15 -> listOf(
+            SRow("IPTV / Akış Merkezi", "M3U, M3U8 bağlantısı, yerel liste dosyası ve Xtream hesabı yönetimi", "Aç") { ui.go("iptv_settings") },
+            SRow("Canlı TV", "Kanal, film ve dizi akışlarını aç", "Başlat") { ui.go("iptv") }
+        )
         14 -> listOf(
             SRow(
                 "Varsayılan ana ekran uygulaması",
