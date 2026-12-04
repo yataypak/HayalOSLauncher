@@ -1232,7 +1232,7 @@ private fun IptvSettingsContent(
     var pinMode by remember { mutableStateOf("set") }
     var unlockAdultAfterPin by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Kaynak yönetimi", color = Ink.text, fontSize = 18.sp)
@@ -1248,7 +1248,7 @@ private fun IptvSettingsContent(
             }
             Panel(Modifier.weight(1f)) {
                 Text("ETKİN", color = Ink.muted, fontSize = 9.sp)
-                Text(if (activeSourceId.isBlank()) "Yok" else "Hazır", color = Ink.text, fontSize = 16.sp)
+                Text(if (activeSourceId.isBlank()) "Yok" else "Seçili", color = Ink.text, fontSize = 16.sp)
                 Text("Seçili kaynak", color = Ink.muted, fontSize = 9.sp)
             }
         }
@@ -1264,9 +1264,14 @@ private fun IptvSettingsContent(
             ) {
                 items(sources, key = { it.id }) { source ->
                     Panel(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(source.name, color = Ink.text, fontSize = 13.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(source.name, color = Ink.text, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                    if (activeSourceId == source.id) {
+                                        Text("ETKİN", color = LocalTheme.current.hues.a, fontSize = 8.sp)
+                                    }
+                                }
                                 Text(when (source.type) {
                                     "xtream" -> "Xtream Codes"
                                     "file" -> "Yerel M3U dosyası"
@@ -1276,21 +1281,20 @@ private fun IptvSettingsContent(
                                 Text(
                                     buildString {
                                         append("Zaman aşımı: ${source.timeoutSeconds} sn")
-                                        if (source.epgUrl.isNotBlank()) append(" • EPG tanımlı")
+                                        if (source.epgUrl.isNotBlank()) append(" • EPG")
+                                        if (source.userAgent.isNotBlank()) append(" • User-Agent")
                                         if (source.referer.isNotBlank()) append(" • Referer")
                                     },
                                     color = Ink.muted, fontSize = 9.sp, maxLines = 1
                                 )
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                GlassButton(if (activeSourceId == source.id) "Etkin" else "Seç", Icons.Rounded.LiveTv) { onSelect(source.id) }
-                                GlassButton("Ayarla", Icons.Rounded.Settings) { onEdit(source) }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                item { GlassButton(if (activeSourceId == source.id) "Etkin" else "Seç", Icons.Rounded.LiveTv) { onSelect(source.id) } }
+                                item { GlassButton("Ayarlar", Icons.Rounded.Settings) { onEdit(source) } }
+                                item { GlassButton(if (testingSourceId == source.id) "Test…" else "Test et", Icons.Rounded.PlayArrow, selected = testingSourceId == source.id) { onTest(source) } }
+                                item { GlassButton("Yenile", Icons.Rounded.Refresh) { if (activeSourceId == source.id) onRefresh() else onSelect(source.id) } }
+                                item { GlassButton("Sil", Icons.Rounded.Delete) { onRemove(source.id) } }
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                GlassButton(if (testingSourceId == source.id) "Test…" else "Test et", Icons.Rounded.PlayArrow, selected = testingSourceId == source.id) { onTest(source) }
-                                GlassButton("Sil", Icons.Rounded.Delete) { onRemove(source.id) }
-                            }
-                            GlassButton("Yenile", Icons.Rounded.Refresh, onClick = onRefresh)
                         }
                     }
                 }
@@ -1578,6 +1582,9 @@ private fun IptvPlayerScreen(
     val availableSeasons = entries.filter { it.kind == "episode" }.map { it.group }.distinct().sorted()
     val visibleItems = entries.filter {
         it.kind == selectedKind && (selectedKind != "episode" || selectedSeason == "Tümü" || it.group == selectedSeason)
+    }.filterNot { item ->
+        IptvPreferences.hideAdult(context) &&
+            (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
     }
     val currentIndex = visibleItems.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
     var retryCount by remember(entry.streamUrl) { mutableStateOf(0) }
