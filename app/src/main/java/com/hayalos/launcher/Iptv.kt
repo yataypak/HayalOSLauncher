@@ -498,12 +498,15 @@ private object IptvRepository {
         if (preview.startsWith("<!doctype html") || preview.startsWith("<html") || preview.startsWith("<head")) {
             error("Kaynak M3U yerine HTML sayfası döndürdü. Cloudflare Worker yanıtını, erişim kuralını ve yönlendirmeyi kontrol et.")
         }
-        val parsed = when {
+        val parsed: List<IptvEntry> = when {
             normalized.startsWith("#EXTM3U", true) ||
                 normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } ->
-                runCatching { parseM3u(normalized) }.getOrNull() ?: parsePlainTextPlaylist(normalized)
+                runCatching { parseM3u(normalized) }.getOrNull()
+                    ?: parsePlainTextPlaylist(normalized)
+                    ?: error("M3U içinde oynatılabilir yayın URL'si bulunamadı.")
             normalized.startsWith("{") || normalized.startsWith("[") -> parseJsonPlaylist(normalized)
             else -> parsePlainTextPlaylist(normalized)
+                ?: error("TXT listesinde geçerli http:// veya https:// yayın adresi bulunamadı.")
         }
         if (parsed.isEmpty()) {
             error("Liste başlığı okundu ancak oynatılabilir yayın adresi bulunamadı. M3U içindeki #EXTINF ve URL satırlarını kontrol et.")
@@ -523,7 +526,7 @@ private object IptvRepository {
             .toList()
         if (rows.isEmpty()) return null
 
-        val result = rows.mapNotNull { row ->
+        val result = rows.mapIndexedNotNull { index, row ->
             val pair = when {
                 row.contains('|') -> row.split('|', limit = 2).map { it.trim() }
                 row.contains(',') && !isHttp(row.substringBefore(',')) ->
@@ -534,7 +537,7 @@ private object IptvRepository {
                 pair.size == 1 && isHttp(pair[0]) -> pair[0]
                 pair.size == 2 && isHttp(pair[1]) -> pair[1]
                 pair.size == 2 && isHttp(pair[0]) -> pair[0]
-                else -> return@mapNotNull null
+                else -> return@mapIndexedNotNull null
             }
             val title = when {
                 pair.size == 2 && isHttp(pair[1]) -> pair[0]
@@ -546,7 +549,7 @@ private object IptvRepository {
             val kind = if (listOf("film", "movie", "sinema").any { lower.contains(it) } ||
                 ext in setOf("mp4", "mkv", "avi", "mov", "m4v")) "movie" else "live"
             IptvEntry(
-                id = "txt-" + result.size + "-" + url.hashCode(),
+                id = "txt-" + index + "-" + url.hashCode(),
                 name = title,
                 streamUrl = url,
                 group = "TXT listesi",
