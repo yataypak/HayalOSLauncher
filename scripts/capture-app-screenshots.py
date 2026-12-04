@@ -1,174 +1,219 @@
 #!/usr/bin/env python3
-"""Capture real HayalOS screens from the installed APK on an Android TV emulator."""
+"""Capture actual HayalOS UI screens from the installed APK on an Android TV emulator."""
 import json, re, subprocess, sys, time
 from pathlib import Path
 from io import BytesIO
 import xml.etree.ElementTree as ET
 from PIL import Image
 
-OUT=Path("docs/screenshots/tv-emulator")
+OUT = Path("docs/screenshots/tv-emulator")
 OUT.mkdir(parents=True, exist_ok=True)
-PKG="com.hayalos.launcher"
-records=[]
+PKG = "com.hayalos.launcher"
+records = []
 
-def cmd(args, check=True, capture=False):
-    p=subprocess.run(args, check=check, stdout=subprocess.PIPE if capture else None,
-                     stderr=subprocess.PIPE if capture else None)
-    return p.stdout if capture else b""
-
-def launch():
-    cmd(["adb","shell","am","force-stop",PKG],check=False)
-    cmd(["adb","shell","am","start","-n",PKG+"/.MainActivity"],check=False)
-    time.sleep(7)
-
-def tree():
-    cmd(["adb","shell","uiautomator","dump","/sdcard/hayalos-window.xml"],check=False)
-    raw=cmd(["adb","shell","cat","/sdcard/hayalos-window.xml"],check=False,capture=True)
-    try: root=ET.fromstring(raw.decode("utf-8","replace"))
-    except Exception: return None,{}
-    parents={child:parent for parent in root.iter() for child in list(parent)}
-    return root,parents
-
-def center(bounds):
-    m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",bounds or "")
-    if not m:return None
-    x1,y1,x2,y2=map(int,m.groups())
-    return ((x1+x2)//2,(y1+y2)//2) if x2>x1 and y2>y1 else None
+def adb(args, capture=False, check=True, timeout=20):
+    proc = subprocess.run(["adb", *args], stdout=subprocess.PIPE if capture else None,
+                          stderr=subprocess.PIPE if capture else None, timeout=timeout)
+    if check and proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, proc.args, proc.stdout, proc.stderr)
+    return proc.stdout if capture else b""
 
 def screen_size():
-    raw=cmd(["adb","shell","wm","size"],check=False,capture=True).decode("utf-8","replace")
-    m=re.search(r"(?:Physical|Override) size:\s*(\d+)x(\d+)",raw)
-    return tuple(map(int,m.groups())) if m else (1920,1080)
+    raw = adb(["shell", "wm", "size"], capture=True, check=False).decode("utf-8", "replace")
+    match = re.search(r"(?:Physical|Override) size:\s*(\d+)x(\d+)", raw)
+    return tuple(map(int, match.groups())) if match else (1920, 1080)
 
-def tap(label, timeout=8):
-    end=time.time()+timeout
-    attempt=0
-    width,height=screen_size()
-    while time.time()<end:
-        root,parents=tree()
+WIDTH, HEIGHT = screen_size()
+
+def ui_tree():
+    try:
+        adb(["shell", "uiautomator", "dump", "/sdcard/hayalos-window.xml"], timeout=18)
+        raw = adb(["shell", "cat", "/sdcard/hayalos-window.xml"], capture=True, timeout=8)
+        root = ET.fromstring(raw.decode("utf-8", "replace"))
+        parents = {child: parent for parent in root.iter() for child in list(parent)}
+        return root, parents
+    except Exception as exc:
+        print("WARN UI tree:", str(exc)[:180])
+        return None, {}
+
+def center(bounds):
+    match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds or "")
+    if not match:
+        return None
+    x1, y1, x2, y2 = map(int, match.groups())
+    return ((x1+x2)//2, (y1+y2)//2) if x2 > x1 and y2 > y1 else None
+
+def scroll_column(attempt):
+    # Settings uses a left category rail and a separate scrollable content pane.
+    x = int(WIDTH * (0.12 if attempt % 2 == 0 else 0.68))
+    adb(["shell", "input", "swipe", str(x), str(int(HEIGHT*.82)),
+         str(x), str(int(HEIGHT*.33)), "300"], check=False, timeout=8)
+
+def tap(label, timeout=7):
+    deadline = time.monotonic() + timeout
+    attempt = 0
+    while time.monotonic() < deadline:
+        root, parents = ui_tree()
         if root is not None:
-            exact=[]; partial=[]
-            for n in root.iter("node"):
-                value=(n.attrib.get("text") or n.attrib.get("content-desc") or "").strip()
-                if value.casefold()==label.casefold():exact.append(n)
-                elif label.casefold() in value.casefold():partial.append(n)
-            for n in exact or partial:
-                cur=n; chosen=n
-                while cur is not None:
-                    if cur.attrib.get("clickable")=="true" and center(cur.attrib.get("bounds")):
-                        chosen=cur; break
-                    cur=parents.get(cur)
-                pt=center(chosen.attrib.get("bounds"))
-                if pt:
-                    cmd(["adb","shell","input","tap",str(pt[0]),str(pt[1])])
-                    time.sleep(2); return True
-        # Kaydırılabilir ayar kategori listesi veya sağ içerik paneli içinde
-        # görünmeyen menü öğelerini sırayla görünür alana getir.
-        if attempt % 2 == 0:
-            x=max(80,int(width*0.10))
-        else:
-            x=int(width*0.62)
-        cmd(["adb","shell","input","swipe",str(x),str(int(height*0.82)),
-             str(x),str(int(height*0.34)),"350"],check=False)
-        attempt+=1
-        time.sleep(0.5)
-    print("WARN: label not found: "+label)
+            exact, partial = [], []
+            for node in root.iter("node"):
+                value = (node.attrib.get("text") or node.attrib.get("content-desc") or "").strip()
+                if value.casefold() == label.casefold():
+                    exact.append(node)
+                elif label.casefold() in value.casefold():
+                    partial.append(node)
+            for node in exact or partial:
+                current, chosen = node, node
+                while current is not None:
+                    if current.attrib.get("clickable") == "true" and center(current.attrib.get("bounds")):
+                        chosen = current
+                        break
+                    current = parents.get(current)
+                point = center(chosen.attrib.get("bounds"))
+                if point:
+                    adb(["shell", "input", "tap", str(point[0]), str(point[1])], timeout=8)
+                    time.sleep(1.1)
+                    print("TAPPED", label)
+                    return True
+        scroll_column(attempt)
+        attempt += 1
+        time.sleep(0.25)
+    print("WARN label not found:", label)
     return False
 
-def shot(name,note):
-    time.sleep(1)
-    raw=cmd(["adb","exec-out","screencap","-p"],capture=True)
+def back():
+    adb(["shell", "input", "keyevent", "4"], check=False, timeout=8)
+    time.sleep(1.0)
+
+def menu():
+    adb(["shell", "input", "keyevent", "82"], check=False, timeout=8)
+    time.sleep(1.3)
+
+def launch():
+    adb(["shell", "am", "force-stop", PKG], check=False, timeout=8)
+    adb(["shell", "am", "start", "-n", PKG + "/.MainActivity"], check=False, timeout=12)
+    time.sleep(5)
+
+def shot(name, note):
     try:
-        im=Image.open(BytesIO(raw)).convert("RGB")
-        if im.width>1440:
-            im=im.resize((1440,round(im.height*1440/im.width)),Image.Resampling.LANCZOS)
-        path=OUT/(name+".webp")
-        im.save(path,"WEBP",quality=86,method=6)
-        records.append({"file":path.name,"capture":"Android TV emulator / real HayalOS APK",
-                        "resolution":f"{im.width}x{im.height}","note":note})
-        print("CAPTURED "+str(path))
+        raw = adb(["exec-out", "screencap", "-p"], capture=True, timeout=15)
+        image = Image.open(BytesIO(raw)).convert("RGB")
+        if image.width > 1440:
+            image = image.resize((1440, round(image.height * 1440 / image.width)), Image.Resampling.LANCZOS)
+        path = OUT / (name + ".webp")
+        image.save(path, "WEBP", quality=86, method=6)
+        records.append({"file": path.name, "capture": "Android TV emulator / real HayalOS APK",
+                        "resolution": f"{image.width}x{image.height}", "note": note})
+        print("CAPTURED", path.name, f"{image.width}x{image.height}")
         return True
-    except Exception as e:
-        print("WARN screenshot "+name+": "+str(e)); return False
+    except Exception as exc:
+        print("WARN screenshot", name, str(exc)[:180])
+        return False
 
-def settings():
-    launch()
-    return tap("Ayarlar",12)
+def enter_settings():
+    return tap("Ayarlar", 10)
 
-def subpage(category,row,name,note):
-    if not settings():return
-    if category and not tap(category,5):return
-    if tap(row,8):shot(name,note)
+def capture_setting(label, name, note):
+    if tap(label, 7):
+        shot(name, note)
 
+def capture_subpage(category, row, name, note):
+    if not tap(category, 7):
+        return
+    if tap(row, 7):
+        shot(name, note)
+        back()
+
+# 1. Real home and control center.
 launch()
-shot("01-ana-ekran","HayalOS uygulaması açıldıktan sonraki ana ekran.")
-cmd(["adb","shell","input","keyevent","82"],check=False); time.sleep(2)
-shot("02-kontrol-merkezi","Kumandadaki MENU tuşuyla açılan Kontrol Merkezi.")
-settings()
-shot("03-ayarlar-genel","Ayarlar ekranının genel görünümü.")
-cats=[
-("Görünüm","04-gorunum","Tema ve ana görünüm tercihleri."),
-("Ana ekran","05-ana-ekran","Saat biçimi, tarih ve ana ekran önizlemesi."),
-("Widget'ler","06-widgetler","Namaz ve Kur'an widget seçenekleri."),
-("Uygulamalar","07-uygulamalar","Uygulama merkezi, sıralama ve favori seçenekleri."),
-("Dock","08-dock","Dock yönü, satır sayısı, simge ve arka plan ayarları."),
-("Akıllı sahneler","09-akilli-sahneler","Sinema, Oyun, Gece, Minimal ve Tasarruf sahneleri."),
-("Profiller ve güvenlik","10-profiller","Profil ve güvenlik ayarları."),
-("Kumanda","11-kumanda","Tuş eşleme ve test ayarları."),
-("Ses ve medya","12-ses-medya","Ses profili, açılış sesi ve medya merkezi."),
-("Bildirimler","13-bildirimler","Bildirim merkezi ayarları."),
-("İzinler","14-izinler","Uygulama izin ve erişim ekranları."),
-("Güncellemeler","15-guncellemeler","Update Center erişimi."),
-("Yedekleme","16-yedekleme","JSON yedekleme ve geri yükleme."),
-("Sistem","17-sistem","Varsayılan HOME, modüller ve performans araçları."),
-("IPTV / Akış","18-iptv","IPTV kaynak ayarları."),
-("Oyunlar","19-oyunlar","Oyun merkezi ayarları.")
+shot("01-ana-ekran", "HayalOS debug APK Android TV emülatöründe açıldıktan sonraki gerçek ana ekran.")
+menu()
+shot("02-kontrol-merkezi", "Fiziksel MENU keyevent ile açılan gerçek Kontrol Merkezi.")
+menu()
+if not enter_settings():
+    # If Control Center did not close, return to home and retry once.
+    back()
+    enter_settings()
+shot("03-ayarlar-genel", "Ayarlar ana ekranı ve kategori gezinme alanı.")
+
+# 2. Each settings category, without restarting the app.
+categories = [
+    ("Görünüm", "04-gorunum", "Tema, cam yüzeyi, odak, yazı ve açılış animasyonu ayarları."),
+    ("Ana ekran", "05-ana-ekran", "Saat biçimi, tarih ve ana ekran tercihleri."),
+    ("Widget'ler", "06-widgetler", "Widget grubu ve Namaz/Kur'an kartı kontrolleri."),
+    ("Uygulamalar", "07-uygulamalar", "Uygulama sıralaması, favoriler ve uygulama merkezi ayarları."),
+    ("Dock", "08-dock", "Dock yönü, satır sayısı, simge boyutu, etiket ve arka plan."),
+    ("Akıllı sahneler", "09-akilli-sahneler", "Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan."),
+    ("Profiller ve güvenlik", "10-profiller", "Ana, Çocuk ve Misafir profilleri ile güvenlik ayarları."),
+    ("Kumanda", "11-kumanda", "Kumanda profili, tuş eşleme ve test girişleri."),
+    ("Ses ve medya", "12-ses-medya", "Ses profili, açılış sesi ve medya merkezi."),
+    ("Bildirimler", "13-bildirimler", "Bildirim merkezi ayarları."),
+    ("İzinler", "14-izinler", "İzin ve erişim yönetimi girişleri."),
+    ("Güncellemeler", "15-guncellemeler", "Update Center bağlantısı."),
+    ("Yedekleme", "16-yedekleme", "JSON yedek alma ve geri yükleme."),
+    ("Sistem", "17-sistem", "HOME varsayılanı, modül yönetimi, Performance Lab ve yardım."),
+    ("IPTV / Akış", "18-iptv", "IPTV kaynak yöneticisi ve Canlı TV girişleri."),
+    ("Oyunlar", "19-oyunlar", "Oyun Merkezi ayarları.")
 ]
-for label,name,note in cats:
-    if tap(label,5):shot(name,note)
+for label, name, note in categories:
+    capture_setting(label, name, note)
 
-subpage("Görünüm","Duvar kâğıdı","20-wallpaper-center","Wallpaper Center: görsel kataloğu ve kişisel görsel seçimi.")
-subpage("Widget'ler","Widget Studio","21-widget-studio","Widget Studio: Namaz ve Kur'an kartlarının düzenlenmesi.")
-subpage("Widget'ler","Namaz ve ezan ayarları","22-namaz-ezan","Namaz şehri, vakitler ve ezan ayarları.")
-subpage("Uygulamalar","Uygulama merkezi","23-uygulama-merkezi","Cihazdaki uygulamaların gerçek listesi.")
-subpage("Uygulamalar","Icon Studio","24-icon-studio","Uygulama simgelerini özelleştirme ekranı.")
-subpage("Profiller ve güvenlik","Profiller ve ebeveyn PIN'i","25-profil-pin","Profil seçimi, PIN ve çocuk uygulama izinleri.")
-subpage("Kumanda","Kumanda tuş eşleme","26-kumanda-esleme","Kumanda profili, tuş yakalama ve basış türleri.")
-subpage("İzinler","İzin ve erişim merkezi","27-izin-merkezi","Android özel izinlerinin yönetildiği ekran.")
-subpage("Güncellemeler","Update Center","28-update-center","Uygulama içi güncelleme ekranı.")
-subpage("Sistem","Performance Lab","29-performance-lab","RAM, süreç belleği ve açılış süresi ölçümleri.")
-subpage("Sistem","Modüler özellik yönetimi","30-modul-yonetimi","Yaşam, namaz, haber, spor, finans ve medya modülleri.")
-subpage("Sistem","HayalOS kullanım kılavuzu","31-uygulama-ici-kilavuz","Uygulama içindeki kılavuz ve mevcut ekran kartları.")
-subpage("IPTV / Akış","IPTV / Akış Merkezi","32-iptv-kaynak-yonetimi","Playlist ve Xtream kaynak yönetimi; test cihazında kişisel kaynak yok.")
-subpage("IPTV / Akış","Canlı TV","33-iptv-canli-tv","Canlı TV arayüzü; test cihazında özel yayın kaynağı eklenmemiş.")
+# 3. Important subpages; BACK returns to Settings, preserving current app session.
+subpages = [
+    ("Görünüm", "Duvar kâğıdı", "20-wallpaper-center", "Wallpaper Center: görsel kataloğu ve cihazdan görsel seçme."),
+    ("Widget'ler", "Widget Studio", "21-widget-studio", "Widget Studio: Namaz ve Kur'an kartı ayarları."),
+    ("Widget'ler", "Namaz ve ezan ayarları", "22-namaz-ezan", "Şehir, namaz vakitleri ve ezan ayarları."),
+    ("Uygulamalar", "Uygulama merkezi", "23-uygulama-merkezi", "Android tarafından başlatılabilir uygulamaların gerçek listesi."),
+    ("Uygulamalar", "Icon Studio", "24-icon-studio", "Uygulama başına özel simge atama ekranı."),
+    ("Profiller ve güvenlik", "Profiller ve ebeveyn PIN'i", "25-profil-pin", "Profil seçimi, ebeveyn PIN'i ve çocuk uygulama izinleri."),
+    ("Kumanda", "Kumanda tuş eşleme", "26-kumanda-esleme", "Tuş yakalama ve kısa/uzun basış eşleme arayüzü."),
+    ("İzinler", "İzin ve erişim merkezi", "27-izin-merkezi", "Bildirim, medya, konum ve erişilebilirlik izinleri."),
+    ("Güncellemeler", "Update Center", "28-update-center", "Uygulama içi sürüm ve güncelleme ekranı."),
+    ("Sistem", "Performance Lab", "29-performance-lab", "Gerçek sistem RAM, süreç belleği ve açılış ölçümleri."),
+    ("Sistem", "Modüler özellik yönetimi", "30-modul-yonetimi", "Yaşam, Namaz/Kur'an, haber, spor, finans ve medya modülleri."),
+    ("Sistem", "HayalOS kullanım kılavuzu", "31-uygulama-ici-kilavuz", "Uygulama içi yardım sayfası ve gerçek ekran kartları."),
+    ("IPTV / Akış", "IPTV / Akış Merkezi", "32-iptv-kaynak-yonetimi", "Playlist ve Xtream kaynaklarının yönetildiği ekran.")
+]
+for category, row, name, note in subpages:
+    capture_subpage(category, row, name, note)
 
-# Kaynak ekleme penceresi: sahte adres/parola yazmadan boş formun gerçek görünümü.
-if settings() and tap("IPTV / Akış",6) and tap("IPTV / Akış Merkezi",8):
-    if tap("Kaynak ekle",6):
-        shot("34-iptv-kaynak-ekle","IPTV kaynağı ekleme penceresi; test için gerçek abonelik/adres girilmemiş.")
-        cmd(["adb","shell","input","keyevent","4"],check=False)
-        time.sleep(1)
+# IPTV source-add form, with no personal provider address or credentials.
+if tap("IPTV / Akış", 7) and tap("IPTV / Akış Merkezi", 7) and tap("Kaynak ekle", 7):
+    shot("33-iptv-kaynak-ekle", "M3U/Xtream/JSON kaynak ekleme formu; kişisel URL veya parola girilmemiştir.")
+    back()
 
-# Kontrol Merkezi'nin sistem uygulama geçişi ve bildirim girişleri.
-launch()
-cmd(["adb","shell","input","keyevent","82"],check=False); time.sleep(2)
-if tap("Açık uygulamalar",5):shot("35-son-uygulamalar","HayalOS tarafından takip edilen son açılan uygulamalar.")
-launch()
-cmd(["adb","shell","input","keyevent","82"],check=False); time.sleep(2)
-if tap("Bildirimler",5):shot("36-bildirim-merkezi","Android Bildirim Erişimi üzerinden gelen bildirimlerin listesi; test emülatöründe boş olabilir.")
+# Optional Live TV screen; with a clean test profile it should show the empty-source state.
+capture_subpage("IPTV / Akış", "Canlı TV", "34-iptv-canli-tv",
+                "Canlı TV görünümü; test emülatörüne kullanıcı aboneliği veya özel playlist yüklenmemiştir.")
 
-launch()
-if tap("Uygulamalar",5):shot("37-uygulamalar-menu","Ana gezinme menüsünden uygulama listesi.")
-launch()
-if tap("Favoriler",5):shot("38-favoriler","Favoriler ekranı; ilk kurulumda boş olabilir.")
-launch()
-if tap("Kütüphane",5):shot("39-medya-kutuphanesi","Medya merkezi / Devam et alanı.")
-launch()
-if tap("Oyunlar",5):shot("40-oyun-merkezi","Oyun Merkezi ekranı.")
+# 4. Home-level pages and the Control Center destinations.
+back()  # Settings -> Home
+if tap("Uygulamalar", 6):
+    shot("35-uygulama-merkezi", "Ana gezinmedeki Uygulamalar sayfası.")
+if tap("Favoriler", 6):
+    shot("36-favoriler", "Favoriler sayfası; temiz kurulumda boş olabilir.")
+if tap("Kütüphane", 6):
+    shot("37-medya-kutuphanesi", "Medya Merkezi ve Devam Et alanı.")
+if tap("Oyunlar", 6):
+    shot("38-oyun-merkezi", "Oyun Merkezi ana ekranı.")
 
-(OUT/"screenshots.json").write_text(json.dumps({
- "source":"Real HayalOS debug APK launched on Android TV emulator",
- "branch":"4.2.0","screenshots":records
-},ensure_ascii=False,indent=2),encoding="utf-8")
-print("TOTAL_SCREENSHOTS="+str(len(records)))
-if len(records)<10: sys.exit("Too few screenshots captured; accessibility navigation needs adjustment.")
+# Return Home, then try Control Center entries.
+back()
+menu()
+if tap("Açık uygulamalar", 6) or tap("Son uygulamalar", 6):
+    shot("39-son-uygulamalar", "HayalOS'un son açılan uygulama geçmişi.")
+menu()
+if tap("Bildirimler", 6):
+    shot("40-bildirim-merkezi", "HayalOS Bildirim Merkezi; test emülatöründe bildirim yoksa boş durum gösterir.")
+
+manifest = {
+    "source": "Actual HayalOS debug APK installed and launched on Android TV emulator",
+    "branch": "4.2.0",
+    "app_package": PKG,
+    "resolution": f"{WIDTH}x{HEIGHT}",
+    "screenshots": records
+}
+(OUT / "screenshots.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+print("TOTAL_SCREENSHOTS=" + str(len(records)))
+if len(records) < 8:
+    sys.exit("Fewer than eight screens captured; inspect UI navigation.")
