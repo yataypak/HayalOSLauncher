@@ -11,7 +11,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -2028,11 +2027,6 @@ private fun IptvPlayerScreen(
                     onDragEnd = { drag = 0f }
                 )
             }
-            .pointerInput(Unit) {
-                detectTapGestures {
-                    overlayVisible = true
-                }
-            }
             .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
                 if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
                     when (event.key) {
@@ -2071,13 +2065,15 @@ private fun IptvPlayerScreen(
             }
     ) {
         if (youtubeVideoId != null) {
-            YouTubeStreamSurface(
-                videoId = youtubeVideoId,
-                autoPlay = IptvPreferences.autoPlay(context),
-                onPlayerReady = { youtubePlayer = it },
-                onPlayerError = { youtubePlaybackError = "YouTube oynatma hatası: $it" },
-                onTap = { overlayVisible = true }
-            )
+            key(entry.id) {
+                YouTubeStreamSurface(
+                    videoId = youtubeVideoId,
+                    autoPlay = IptvPreferences.autoPlay(context),
+                    onPlayerReady = { youtubePlayer = it },
+                    onPlayerError = { youtubePlaybackError = "YouTube oynatma hatası: $it" },
+                    onTap = { overlayVisible = !overlayVisible }
+                )
+            }
             if (youtubePlaybackError.isNotBlank()) {
                 Text(
                     youtubePlaybackError,
