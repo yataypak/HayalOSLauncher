@@ -65,8 +65,9 @@ object TvContentRepository {
                     if (title.isBlank()) continue
                     val id = if (idIndex >= 0) cursor.getString(idIndex).orEmpty() else ""
                     val description = if (descriptionIndex >= 0) cursor.getString(descriptionIndex).orEmpty() else ""
-                    val poster = if (posterIndex >= 0) cursor.getString(posterIndex).orEmpty()
-                        else if (thumbnailIndex >= 0) cursor.getString(thumbnailIndex).orEmpty() else ""
+                    val poster = (if (posterIndex >= 0) cursor.getString(posterIndex).orEmpty() else "")
+                        .takeIf { it.isNotBlank() }
+                        ?: (if (thumbnailIndex >= 0) cursor.getString(thumbnailIndex).orEmpty() else "")
                     val engagement = if (engagementIndex >= 0 && !cursor.isNull(engagementIndex)) cursor.getLong(engagementIndex) else 0L
                     val key = "$pkg|$title|$intent"
                     val item = TvContentItem("$pkg:$id:$watchNext", pkg, title, description, poster, intent, engagement, watchNext)
