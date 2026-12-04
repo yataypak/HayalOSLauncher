@@ -1,55 +1,74 @@
 name: HayalOS gerçek uygulama ekran görüntüleri
 
 on:
-  push:
+  workflow_run:
+    workflows: ["HayalOS Android APK"]
+    types: [completed]
     branches: ["4.2.0"]
-    paths:
-      - ".github/workflows/capture-app-screenshots.yml"
-      - "scripts/capture-app-screenshots.py"
-      - "app/src/main/**"
-      - "app/build.gradle.kts"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
-      - "gradle/**"
   workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "APK derleme Actions çalıştırma kimliği (boşsa son başarılı 4.2.0 derlemesi)"
+        required: false
+        type: string
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   capture:
     name: 1080p yatay TV düzeninde gerçek arayüzü yakala
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: macos-15-intel
     timeout-minutes: 35
+    env:
+      TARGET_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref_name }}
     steps:
       - name: Kaynak kodunu al
         uses: actions/checkout@v4
-
-      - name: Java 17 hazırla
-        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: "17"
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Gradle 8.9 hazırla
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
-      - name: Gerçek APK'yı derle
+      - name: APK derleme çalıştırmasını belirle
+        id: source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.build_run_id }}
         run: |
-          set -o pipefail
-          for attempt in 1 2 3; do
-            echo "Debug APK derleme denemesi: $attempt/3"
-            if gradle --no-daemon assembleDebug; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Gradle eklenti/dependency erişimi başarısız; 20 saniye sonra yeniden denenecek."
-              sleep 20
-            fi
-          done
-          exit 1
+          if [ -n "$EVENT_RUN_ID" ]; then
+            RUN_ID="$EVENT_RUN_ID"
+          elif [ -n "$INPUT_RUN_ID" ]; then
+            RUN_ID="$INPUT_RUN_ID"
+          else
+            RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=$TARGET_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          fi
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "::error::Başarılı APK derleme çalıştırması bulunamadı."
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "APK artefaktı alınacak Actions çalıştırması: $RUN_ID"
+
+      - name: Gerçek HayalOS debug APK artefaktını indir
+        uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-debug-APK
+          path: downloaded-apk
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: APK'yı emülatör kurulum yoluna yerleştir
+        run: |
+          APK=$(find downloaded-apk -type f -name '*.apk' | head -n1)
+          if [ -z "$APK" ]; then
+            echo "::error::HayalOS debug APK artefaktında APK dosyası bulunamadı."
+            exit 1
+          fi
+          mkdir -p app/build/outputs/apk/debug
+          cp "$APK" app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: 1080p yatay Android emülatörünü başlat ve gerçek ekranları kaydet
         uses: reactivecircus/android-emulator-runner@v2
@@ -81,8 +100,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Ekran galerisi dosyalarını 4.2.0 dalına ekle
+      - name: Ekran galerisi dosyalarını kaynak dalına ekle
         if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -90,9 +111,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Yeni ekran görüntüsü yok."
           else
-            git commit -m "Android TV uygulama ekran galerisi yakalandı"
-            # The workflow checks out its triggering commit, which may be behind
-            # the branch if documentation/source commits arrive during capture.
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git commit -m "Gerçek HayalOS uygulama ekran galerisi"
+            git pull --rebase origin "$TARGET_BRANCH"
+            git push origin "HEAD:$TARGET_BRANCH"
           fi
