@@ -1,8 +1,16 @@
 package com.hayalos.launcher
 
 import android.content.Context
-import android.media.tv.TvContract
+import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
+import android.media.tv.TvContract
+import android.provider.Settings
+import com.hayalos.launcher.service.HayalNotificationListener
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class TvContentItem(
     val id: String,
@@ -27,7 +35,9 @@ object TvContentRepository {
         readTable(resolver, TvContract.WatchNextPrograms.CONTENT_URI, true, found)
         readTable(resolver, TvContract.PreviewPrograms.CONTENT_URI, false, found)
         return found.values
-            .filter { it.title.isNotBlank() && it.intentUri.isNotBlank() }
+            // Bazı uygulamalar poster ve başlığı yayımlıyor ancak deep-link URI eklemiyor.
+            // Kartı yine göster; tıklamada HayalOS ilgili uygulamayı açabilir.
+            .filter { it.title.isNotBlank() }
             .sortedWith(compareByDescending<TvContentItem> { it.watchNext }.thenByDescending { it.lastEngagement })
             .take(120)
     }
@@ -73,3 +83,217 @@ object TvContentRepository {
         }
     }
 }
+
+/**
+ * Telefonlarda TV Provider bulunmadığı için destekleyen uygulamaların aktif MediaSession
+ * ve MediaStyle bildirimlerinden gerçek oynatılan başlıkları toplar. Bu, uygulamanın tüm
+ * kataloğu değildir; uygulamanın Android'e açtığı medya bilgisidir.
+ */
+data class MobileMediaContent(
+    val id: String,
+    val packageName: String,
+    val appName: String,
+    val title: String,
+    val subtitle: String,
+    val artUri: String,
+    val durationMs: Long,
+    val positionMs: Long,
+    val lastPlayedAt: Long,
+    val playing: Boolean,
+    val artBitmap: Bitmap? = null
+)
+
+data class MobileMediaSnapshot(
+    val items: List<MobileMediaContent>,
+    val listenerAccess: Boolean,
+    val activeSessionCount: Int
+)
+
+object MobileMediaContentRepository {
+    private const val PREFS = "hayalos_mobile_media_content"
+    private const val KEY_HISTORY = "recent_items"
+    private const val MAX_ITEMS = 24
+    private const val MAX_AGE_MS = 30L * 24L * 60L * 60L * 1000L
+
+    fun refresh(context: Context): MobileMediaSnapshot {
+        val safe = context.applicationContext
+        val history = readHistory(safe)
+        val listener = ComponentName(safe, HayalNotificationListener::class.java)
+        val enabled = Settings.Secure.getString(
+            safe.contentResolver,
+            "enabled_notification_listeners"
+        ).orEmpty().split(':').any { raw ->
+            ComponentName.unflattenFromString(raw) == listener
+        }
+        if (!enabled) {
+            val noticeItems = readMediaNotices(safe)
+            val merged = merge(history, noticeItems, emptyList())
+            persist(safe, merged)
+            return MobileMediaSnapshot(merged, false, 0)
+        }
+
+        val controllers = runCatching {
+            val manager = safe.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            manager.getActiveSessions(listener)
+        }.getOrElse {
+            val noticeItems = readMediaNotices(safe)
+            val merged = merge(history, noticeItems, emptyList())
+            persist(safe, merged)
+            return MobileMediaSnapshot(merged, false, 0)
+        }
+
+        val now = System.currentTimeMillis()
+        val active = controllers.mapNotNull { controller ->
+            runCatching {
+                val metadata = controller.metadata ?: return@mapNotNull null
+                val description = metadata.description
+                val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
+                    ?.trim().orEmpty()
+                    .ifBlank { description?.title?.toString()?.trim().orEmpty() }
+                if (title.isBlank()) return@mapNotNull null
+                val packageName = controller.packageName
+                val appName = runCatching {
+                    safe.packageManager.getApplicationLabel(
+                        safe.packageManager.getApplicationInfo(packageName, 0)
+                    ).toString()
+                }.getOrDefault(packageName.substringAfterLast('.'))
+                val playback = controller.playbackState
+                val artUri = listOf(
+                    MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,
+                    MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+                    MediaMetadata.METADATA_KEY_ART_URI
+                ).firstNotNullOfOrNull { key ->
+                    metadata.getString(key)?.takeIf { it.isNotBlank() }
+                }.orEmpty()
+                val bitmap = runCatching {
+                    metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                        ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                        ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                }.getOrNull()
+                val state = playback?.state ?: 0
+                val position = playback?.position?.coerceAtLeast(0L) ?: 0L
+                val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0L)
+                MobileMediaContent(
+                    id = mobileContentId(packageName, title),
+                    packageName = packageName,
+                    appName = appName,
+                    title = title,
+                    subtitle = description?.subtitle?.toString()?.takeIf { it.isNotBlank() }
+                        ?: metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
+                        ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
+                    artUri = artUri,
+                    durationMs = duration,
+                    positionMs = position,
+                    lastPlayedAt = now,
+                    playing = state == android.media.session.PlaybackState.STATE_PLAYING ||
+                        state == android.media.session.PlaybackState.STATE_BUFFERING,
+                    artBitmap = bitmap
+                )
+            }.getOrNull()
+        }.sortedWith(compareByDescending<MobileMediaContent> { it.playing }.thenByDescending { it.lastPlayedAt })
+
+        val noticeItems = readMediaNotices(safe)
+        val merged = merge(history, noticeItems, active)
+        persist(safe, merged)
+        return MobileMediaSnapshot(merged, true, controllers.size)
+    }
+
+    private fun readMediaNotices(context: Context): List<MobileMediaContent> =
+        HayalNotificationListener.items.asSequence()
+            .filter { it.isMediaPlayback && it.title.isNotBlank() }
+            .map { notice ->
+                val appName = runCatching {
+                    context.packageManager.getApplicationLabel(
+                        context.packageManager.getApplicationInfo(notice.packageName, 0)
+                    ).toString()
+                }.getOrDefault(notice.packageName.substringAfterLast('.'))
+                MobileMediaContent(
+                    id = mobileContentId(notice.packageName, notice.title),
+                    packageName = notice.packageName,
+                    appName = appName,
+                    title = notice.title,
+                    subtitle = notice.body,
+                    artUri = "",
+                    durationMs = 0L,
+                    positionMs = 0L,
+                    lastPlayedAt = notice.time,
+                    playing = false,
+                    artBitmap = notice.image
+                )
+            }.toList()
+
+    private fun merge(
+        history: List<MobileMediaContent>,
+        notices: List<MobileMediaContent>,
+        active: List<MobileMediaContent>
+    ): List<MobileMediaContent> {
+        val merged = LinkedHashMap<String, MobileMediaContent>()
+        (history.map { it.copy(playing = false, artBitmap = null) } + notices + active)
+            .filter { it.title.isNotBlank() && System.currentTimeMillis() - it.lastPlayedAt <= MAX_AGE_MS }
+            .sortedWith(compareByDescending<MobileMediaContent> { it.playing }.thenByDescending { it.lastPlayedAt })
+            .forEach { item ->
+                val old = merged[item.id]
+                if (old == null || item.playing || item.artBitmap != null || (old.artUri.isBlank() && item.artUri.isNotBlank())) {
+                    merged[item.id] = item
+                }
+            }
+        return merged.values.sortedWith(
+            compareByDescending<MobileMediaContent> { it.playing }
+                .thenByDescending { it.lastPlayedAt }
+        ).take(MAX_ITEMS)
+    }
+
+    private fun readHistory(context: Context): List<MobileMediaContent> = runCatching {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_HISTORY, "[]") ?: "[]"
+        val json = JSONArray(raw)
+        buildList {
+            for (i in 0 until json.length()) {
+                val item = json.optJSONObject(i) ?: continue
+                val pkg = item.optString("package")
+                val title = item.optString("title")
+                if (pkg.isBlank() || title.isBlank()) continue
+                add(
+                    MobileMediaContent(
+                        id = item.optString("id", mobileContentId(pkg, title)),
+                        packageName = pkg,
+                        appName = item.optString("app"),
+                        title = title,
+                        subtitle = item.optString("subtitle"),
+                        artUri = item.optString("artUri"),
+                        durationMs = item.optLong("duration"),
+                        positionMs = item.optLong("position"),
+                        lastPlayedAt = item.optLong("lastPlayedAt"),
+                        playing = false
+                    )
+                )
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    private fun persist(context: Context, items: List<MobileMediaContent>) {
+        runCatching {
+            val json = JSONArray()
+            items.forEach { item ->
+                json.put(
+                    JSONObject()
+                        .put("id", item.id)
+                        .put("package", item.packageName)
+                        .put("app", item.appName)
+                        .put("title", item.title)
+                        .put("subtitle", item.subtitle)
+                        .put("artUri", item.artUri)
+                        .put("duration", item.durationMs)
+                        .put("position", item.positionMs)
+                        .put("lastPlayedAt", item.lastPlayedAt)
+                )
+            }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_HISTORY, json.toString()).apply()
+        }
+    }
+
+    private fun mobileContentId(packageName: String, title: String): String =
+        packageName + ":" + title.trim().lowercase().hashCode()
+}
+
