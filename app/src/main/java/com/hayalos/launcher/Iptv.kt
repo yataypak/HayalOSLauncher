@@ -77,7 +77,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.C
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -90,10 +94,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.StringReader
 import java.net.HttpURLConnection
+import java.text.SimpleDateFormat
 import java.net.URL
 import java.security.KeyStore
 import java.util.UUID
+import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -104,7 +111,18 @@ private data class IptvSource(
     val type: String,
     val address: String,
     val username: String = "",
-    val password: String = ""
+    val password: String = "",
+    val epgUrl: String = "",
+    val userAgent: String = "",
+    val referer: String = "",
+    val timeoutSeconds: Int = 20
+)
+
+private data class IptvProgram(
+    val channelId: String,
+    val title: String,
+    val startMillis: Long,
+    val endMillis: Long
 )
 
 private data class IptvEntry(
@@ -116,7 +134,8 @@ private data class IptvEntry(
     val kind: String = "live",
     val seriesId: String = "",
     val description: String = "",
-    val versionLabel: String = ""
+    val versionLabel: String = "",
+    val epgId: String = ""
 )
 
 private object IptvVault {
@@ -172,7 +191,11 @@ private object IptvVault {
                         type = item.optString("type"),
                         address = item.optString("address"),
                         username = item.optString("username"),
-                        password = item.optString("password")
+                        password = item.optString("password"),
+                        epgUrl = item.optString("epgUrl"),
+                        userAgent = item.optString("userAgent"),
+                        referer = item.optString("referer"),
+                        timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60)
                     )
                 )
             }
@@ -190,6 +213,10 @@ private object IptvVault {
                     .put("address", source.address)
                     .put("username", source.username)
                     .put("password", source.password)
+                    .put("epgUrl", source.epgUrl)
+                    .put("userAgent", source.userAgent)
+                    .put("referer", source.referer)
+                    .put("timeoutSeconds", source.timeoutSeconds.coerceIn(5, 60))
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -230,6 +257,8 @@ private object IptvPreferences {
     fun setAutoReconnect(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_reconnect", value).apply() }
     fun refreshMinutes(context: Context) = prefs(context).getInt("refresh_minutes", 0)
     fun setRefreshMinutes(context: Context, value: Int) { prefs(context).edit().putInt("refresh_minutes", value).apply() }
+    fun bufferProfile(context: Context) = prefs(context).getString("buffer_profile", "balanced").orEmpty()
+    fun setBufferProfile(context: Context, value: String) { prefs(context).edit().putString("buffer_profile", value).apply() }
     private fun pinHash(pin: String): String = android.util.Base64.encodeToString(
         java.security.MessageDigest.getInstance("SHA-256").digest(pin.toByteArray(Charsets.UTF_8)),
         android.util.Base64.NO_WRAP
@@ -251,19 +280,65 @@ private object IptvRepository {
                         ?: error("Seçilen M3U dosyası açılamadı.")
                     input.use { parseM3u(it.readBytes().toString(Charsets.UTF_8)) }
                 }
-                else -> parseM3u(downloadText(source.address))
+                else -> parseM3u(downloadText(source.address, source))
             }
         }
 
-    private fun downloadText(address: String): String {
+    suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
+        if (source.epgUrl.isBlank()) return@withContext emptyList()
+        val xml = downloadText(source.epgUrl, source)
+        val parser = android.util.Xml.newPullParser()
+        parser.setInput(StringReader(xml))
+        val result = ArrayList<IptvProgram>()
+        var channel = ""
+        var title = ""
+        var start = ""
+        var stop = ""
+        var event = parser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name.lowercase()) {
+                    "programme" -> {
+                        channel = parser.getAttributeValue(null, "channel").orEmpty()
+                        start = parser.getAttributeValue(null, "start").orEmpty()
+                        stop = parser.getAttributeValue(null, "stop").orEmpty()
+                        title = ""
+                    }
+                    "title" -> if (channel.isNotBlank()) title = parser.nextText().trim()
+                }
+                org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name.equals("programme", true)) {
+                    val startMs = parseXmlTvDate(start)
+                    val endMs = parseXmlTvDate(stop)
+                    if (channel.isNotBlank() && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
+                        result.add(IptvProgram(channel, title, startMs, endMs))
+                    }
+                    channel = ""
+                }
+            }
+            event = parser.next()
+        }
+        result
+    }
+
+    private fun parseXmlTvDate(value: String): Long? = runCatching {
+        val normalized = value.trim()
+        val hasZone = normalized.length >= 19 && normalized.substring(14).trim().matches(Regex("[+-]\\d{4}"))
+        val format = if (hasZone) SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US)
+        else SimpleDateFormat("yyyyMMddHHmmss", Locale.US)
+        format.parse(normalized)?.time
+    }.getOrNull()
+
+    private fun downloadText(address: String, source: IptvSource? = null): String {
         require(address.startsWith("http://", true) || address.startsWith("https://", true)) {
             "M3U adresi http:// veya https:// ile başlamalı."
         }
         val connection = URL(address).openConnection() as HttpURLConnection
-        connection.connectTimeout = 18_000
-        connection.readTimeout = 25_000
+        val timeout = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
+        connection.connectTimeout = timeout
+        connection.readTimeout = timeout
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", "HayalOS-IPTV/1.0")
+        connection.setRequestProperty("User-Agent", source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
+        source?.referer?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Referer", it) }
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("Liste sunucusu HTTP " + status + " yanıtı verdi.")
@@ -290,6 +365,7 @@ private object IptvRepository {
         var info = ""
         var group = ""
         var logo = ""
+        var tvgId = ""
         var channelName = ""
         val attrRegex = Regex("""([\w-]+)\s*=\s*["']([^"']*)["']""")
         text.lineSequence().forEach { raw ->
@@ -305,6 +381,7 @@ private object IptvRepository {
                     }
                     group = attrs["group-title"].orEmpty()
                     logo = attrs["tvg-logo"].orEmpty()
+                    tvgId = attrs["tvg-id"].orEmpty()
                 }
                 line.isNotBlank() && !line.startsWith("#") && info.isNotBlank() -> {
                     val lower = (group + " " + channelName + " " + line).lowercase()
@@ -323,6 +400,7 @@ private object IptvRepository {
                             group = group,
                             logo = logo,
                             kind = kind,
+                            epgId = tvgId,
                             versionLabel = extension.uppercase().ifBlank { "Akış" }
                         )
                     )
@@ -343,12 +421,14 @@ private object IptvRepository {
         return source.address.trimEnd('/') + "/player_api.php?" + credentials + actionPart
     }
 
-    private fun readResponse(address: String): String {
+    private fun readResponse(address: String, source: IptvSource): String {
         val connection = URL(address).openConnection() as HttpURLConnection
-        connection.connectTimeout = 18_000
-        connection.readTimeout = 30_000
+        val timeout = source.timeoutSeconds.coerceIn(5, 60) * 1000
+        connection.connectTimeout = timeout
+        connection.readTimeout = timeout
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", "HayalOS-IPTV/1.0")
+        connection.setRequestProperty("User-Agent", source.userAgent.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
+        source.referer.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Referer", it) }
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("IPTV sunucusu HTTP " + status + " yanıtı verdi.")
@@ -370,15 +450,15 @@ private object IptvRepository {
         }
     }
 
-    private fun jsonRequest(address: String): JSONObject = JSONObject(readResponse(address))
+    private fun jsonRequest(address: String, source: IptvSource): JSONObject = JSONObject(readResponse(address, source))
     private fun arrayRequest(source: IptvSource, action: String): JSONArray =
-        JSONArray(readResponse(xtreamUrl(source, action)))
+        JSONArray(readResponse(xtreamUrl(source, action), source))
 
     private fun loadXtream(source: IptvSource): List<IptvEntry> {
         require(source.address.startsWith("http://", true) || source.address.startsWith("https://", true)) {
             "Xtream sunucu adresi http:// veya https:// ile başlamalı."
         }
-        val auth = jsonRequest(xtreamUrl(source))
+        val auth = jsonRequest(xtreamUrl(source), source)
         val userInfo = auth.optJSONObject("user_info")
         if (auth.optInt("auth", 1) == 0 ||
             userInfo?.optString("status")?.equals("Disabled", true) == true
@@ -403,7 +483,8 @@ private object IptvRepository {
                         "/" + id + "." + extension,
                     group = item.optString("category_name", "Canlı TV"),
                     logo = item.optString("stream_icon"),
-                    kind = "live"
+                    kind = "live",
+                    epgId = item.optString("epg_channel_id")
                 )
             )
         }
@@ -454,7 +535,7 @@ private object IptvRepository {
     suspend fun loadEpisodes(source: IptvSource, seriesId: String): List<IptvEntry> =
         withContext(Dispatchers.IO) {
             val url = xtreamUrl(source, "get_series_info") + "&series_id=" + Uri.encode(seriesId)
-            val data = jsonRequest(url)
+            val data = jsonRequest(url, source)
             val episodes = data.optJSONObject("episodes") ?: return@withContext emptyList()
             val result = ArrayList<IptvEntry>()
             val seasons = episodes.keys()
