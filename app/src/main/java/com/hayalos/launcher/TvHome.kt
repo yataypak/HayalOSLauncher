@@ -1,5 +1,7 @@
 package com.hayalos.launcher
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,6 +84,11 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     var mobileItems by remember { mutableStateOf(emptyList<MobileMediaContent>()) }
     var permissionGranted by remember { mutableStateOf(false) }
     var mobileMediaAccess by remember { mutableStateOf(false) }
+    val tvListingsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        permissionGranted = granted
+    }
 
     LaunchedEffect(context, mobile, ui.apps) {
         while (true) {
@@ -138,7 +145,23 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
             )
         }
 
-        if (mobile) {
+        if (!mobile && !permissionGranted) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "Destekleyen Android TV uygulamalarının posterlerini ve içerik önerilerini okuyabilmek için TV içerik iznini onayla.",
+                    color = Color(0xFF9EACC0),
+                    fontSize = 9.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                GlassButton("TV içerik iznini ver", Icons.Rounded.Apps) {
+                    tvListingsPermissionLauncher.launch("android.permission.READ_TV_LISTINGS")
+                }
+            }
+        } else if (mobile) {
             if (recentMobile.isEmpty()) {
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 5.dp),
