@@ -266,6 +266,33 @@ private suspend fun downloadAndInstallHayalApk(context: Context, url: String, on
     } finally { connection?.disconnect() }
 }
 
+
+private fun translateReleaseTerms(value: String): String {
+    val translations = listOf(
+        "swipe" to "kaydırma", "channel" to "kanal", "channels" to "kanallar",
+        "quality" to "kalite", "video" to "video", "player" to "oynatıcı",
+        "playback" to "oynatım", "overlay" to "ekran üstü panel", "remote" to "kumanda",
+        "mobile" to "mobil", "sidebar" to "yan menü", "menu" to "menü",
+        "category" to "kategori", "categories" to "kategoriler", "filter" to "filtre",
+        "horizontal" to "yatay", "scroll" to "kaydırma", "release notes" to "sürüm notları",
+        "changelog" to "değişiklik listesi", "update" to "güncelleme",
+        "startup" to "başlangıç", "performance" to "performans", "bug" to "hata",
+        "crash" to "çökme", "error" to "hata", "fix" to "düzeltme",
+        "feature" to "özellik", "settings" to "ayarlar", "favorites" to "favoriler",
+        "movie" to "film", "movies" to "filmler", "series" to "diziler",
+        "episode" to "bölüm", "game" to "oyun", "games" to "oyunlar",
+        "theme" to "tema", "design" to "tasarım", "layout" to "yerleşim",
+        "icon" to "simge", "icons" to "simgeler", "build" to "derleme",
+        "compile" to "derleme", "navigation" to "gezinme", "gesture" to "hareket",
+        "gestures" to "hareketler", "support" to "desteği", "improved" to "iyileştirildi"
+    )
+    var result = value
+    translations.sortedByDescending { it.first.length }.forEach { (english, turkish) ->
+        result = result.replace(english, turkish, ignoreCase = true)
+    }
+    return result.trim().replaceFirstChar { it.uppercase(Locale("tr", "TR")) }
+}
+
 private fun localizeReleaseLine(raw: String): Pair<String, String> {
     val line = raw.trim().removePrefix("-").removePrefix("*").trim()
     val lower = line.lowercase(Locale.ROOT)
@@ -304,11 +331,11 @@ private fun localizeReleaseLine(raw: String): Pair<String, String> {
         lower.contains("pin") || lower.contains("security") || lower.contains("secure") -> "Güvenlik değişikliği: " + line
         lower.contains("update") || lower.contains("release") || lower.contains("download") || lower.contains("install") -> "Güncelleme işlemi: " + line
         lower.contains("cache") || lower.contains("startup") || lower.contains("performance") || lower.contains("optim") -> "Performans değişikliği: " + line
-        lower.startsWith("fix ") || lower.startsWith("bug ") || lower.startsWith("resolve ") -> "Düzeltildi: " + line.substringAfter(' ')
-        lower.startsWith("add ") || lower.startsWith("implement ") || lower.startsWith("introduce ") -> "Eklendi: " + line.substringAfter(' ')
-        lower.startsWith("remove ") || lower.startsWith("delete ") -> "Kaldırıldı: " + line.substringAfter(' ')
-        lower.startsWith("improve ") || lower.startsWith("update ") || lower.startsWith("refactor ") -> "İyileştirildi: " + line.substringAfter(' ')
-        else -> line
+        lower.startsWith("fix ") || lower.startsWith("bug ") || lower.startsWith("resolve ") -> "Düzeltildi: " + translateReleaseTerms(line.substringAfter(' '))
+        lower.startsWith("add ") || lower.startsWith("implement ") || lower.startsWith("introduce ") -> "Eklendi: " + translateReleaseTerms(line.substringAfter(' '))
+        lower.startsWith("remove ") || lower.startsWith("delete ") -> "Kaldırıldı: " + translateReleaseTerms(line.substringAfter(' '))
+        lower.startsWith("improve ") || lower.startsWith("update ") || lower.startsWith("refactor ") -> "İyileştirildi: " + translateReleaseTerms(line.substringAfter(' '))
+        else -> "Güncelleme ayrıntısı: " + translateReleaseTerms(line)
     }
     return group to description
 }
