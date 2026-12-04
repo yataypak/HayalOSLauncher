@@ -8,15 +8,18 @@ HayalOS, Android TV, Google TV ve TV Box cihazları için kumanda odaklı bir an
 - Geliştirme dalı: `4.2.0`
 
 
-## Proje bilgileri ve belgeler
+## Uygulama rehberi ve ekran galerisi
 
-- **[HayalOS Özellikler ve Modüller Rehberi](docs/OZELLIKLER-VE-MODULLER.md)** — ürünün tüm ana modülleri, ayarlar, teknik yapı, kullanım kapsamı, izin gereksinimleri, cihaz sınırlamaları ve sık sorulan sorular.
-- **[Ayrıntılı Türkçe Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md)** — kurulum ve adım adım kullanım.
-- **[Gerçek uygulama ekranları](docs/screenshots/)** — uygulamadan alınmış doğrulanmış ekran görüntüleri.
+**[HAYALOS TAM UYGULAMA REHBERİ](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md)** — APK indirme/yükleme, ilk açılış, HOME varsayılanı, ana ekranın bölümleri, 16 ayar kategorisi, uygulama yönetimi, widget, dock, kumanda, profil, izinler, IPTV kaynak kurulumu ve oynatıcı kullanımı dahil 37 bölümlük adım adım el kitabı.
+
+**Diğer belgeler:**
+- [Özellikler ve Modüller Rehberi](docs/OZELLIKLER-VE-MODULLER.md) — teknik kapsam, modül listesi ve uyumluluk sınırları.
+- [Kısa Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md) — hızlı başvuru.
+- [Gerçek uygulama ekranları](docs/screenshots/) — kullanıcı cihazından gönderilmiş ekranlar ve Android TV emülatöründen otomatik yakalanan gerçek uygulama ekranları.
 
 ## Kullanım kılavuzu ve gerçek uygulama ekranları
 
-**[Türkçe HayalOS Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md)** — ilk kurulumdan tema ve widget yönetimine, TV kumandasından IPTV kaynaklarına, izinlerden güncelleme ve sorun gidermeye kadar ayrıntılı rehber.
+**[HayalOS Tam Uygulama Rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md)** — uygulamayı ilk açan kullanıcı için adım adım kullanım ve gerçek ekran açıklamaları.
 
 Aşağıdaki görseller HayalOS uygulamasının gerçek kullanım ekranlarından alınmıştır.
 
