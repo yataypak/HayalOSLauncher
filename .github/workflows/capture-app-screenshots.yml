@@ -40,7 +40,19 @@ jobs:
           gradle-version: "8.9"
 
       - name: Gerçek APK'yı derle
-        run: gradle --no-daemon assembleDebug
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            echo "Debug APK derleme denemesi: $attempt/3"
+            if gradle --no-daemon assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle eklenti/dependency erişimi başarısız; 20 saniye sonra yeniden denenecek."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Android TV emülatörünü başlat ve ekranları kaydet
         uses: reactivecircus/android-emulator-runner@v2
