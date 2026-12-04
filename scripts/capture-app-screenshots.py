@@ -102,7 +102,7 @@ def shot(name, note):
             image = image.resize((1440, round(image.height * 1440 / image.width)), Image.Resampling.LANCZOS)
         path = OUT / (name + ".webp")
         image.save(path, "WEBP", quality=86, method=6)
-        records.append({"file": path.name, "capture": "Android TV emulator / real HayalOS APK",
+        records.append({"file": path.name, "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
                         "resolution": f"{image.width}x{image.height}", "note": note})
         print("CAPTURED", path.name, f"{image.width}x{image.height}")
         return True
@@ -207,7 +207,7 @@ if tap("Bildirimler", 6):
     shot("40-bildirim-merkezi", "HayalOS Bildirim Merkezi; test emülatöründe bildirim yoksa boş durum gösterir.")
 
 manifest = {
-    "source": "Actual HayalOS debug APK installed and launched on Android TV emulator",
+    "source": "Actual HayalOS debug APK installed and launched on Android emulator at 1920x1080 landscape resolution for TV layout",
     "branch": "4.2.0",
     "app_package": PKG,
     "resolution": f"{WIDTH}x{HEIGHT}",
