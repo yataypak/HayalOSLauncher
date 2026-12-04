@@ -670,8 +670,6 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
             onAction = { ui.goApps("Tümü") }
         )
 
-        PublishedContentRail(ui, compact)
-
         ThemeExtraWidgets(ui, theme, compact)
 
         if (c.wDock.value && !LocalHideDock.current) {
