@@ -220,6 +220,14 @@ private object IptvPreferences {
     fun setFillScreen(context: Context, value: Boolean) { prefs(context).edit().putBoolean("fill_screen", value).apply() }
     fun zapInfo(context: Context) = prefs(context).getBoolean("zap_info", true)
     fun setZapInfo(context: Context, value: Boolean) { prefs(context).edit().putBoolean("zap_info", value).apply() }
+    fun hideAdult(context: Context) = prefs(context).getBoolean("hide_adult", false)
+    fun setHideAdult(context: Context, value: Boolean) { prefs(context).edit().putBoolean("hide_adult", value).apply() }
+    fun sortAz(context: Context) = prefs(context).getBoolean("sort_az", false)
+    fun setSortAz(context: Context, value: Boolean) { prefs(context).edit().putBoolean("sort_az", value).apply() }
+    fun autoNext(context: Context) = prefs(context).getBoolean("auto_next", true)
+    fun setAutoNext(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_next", value).apply() }
+    fun autoReconnect(context: Context) = prefs(context).getBoolean("auto_reconnect", true)
+    fun setAutoReconnect(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_reconnect", value).apply() }
 }
 
 private object IptvRepository {
@@ -756,14 +764,19 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 label = { Text("Kanal, film veya dizi ara") },
                                 leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
                             )
-                            val liveItems = entries.filter { it.kind == "live" }
+                            val adultTerms = listOf("xxx", "adult", "18+", "porn", "porno", "erotik", "sex", "hot")
+                            val catalogEntries = entries.filterNot { item ->
+                                IptvPreferences.hideAdult(context) &&
+                                    (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
+                            }
+                            val liveItems = catalogEntries.filter { it.kind == "live" }
                             val liveGenres = iptvLiveGenres.filter { category ->
                                 liveItems.any { iptvMatchesGenre(it, category) }
                             }
                             val liveCountries = iptvCountries.filter { country ->
                                 liveItems.any { iptvMatchesCountry(it, country) }
                             }
-                            val matching = entries.filter { item ->
+                            val matchingUnsorted = catalogEntries.filter { item ->
                                 (tab == "favorites" && item.id in favorites ||
                                     tab != "favorites" && item.kind == tab) &&
                                     (query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)) &&
@@ -776,6 +789,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         else -> item.group == activeGroup
                                     }
                             }
+                            val matching = if (IptvPreferences.sortAz(context)) matchingUnsorted.sortedBy { it.name.lowercase() } else matchingUnsorted
                             if (tab == "live") {
                                 // Tür ve ülke filtreleri tek satırlı yatay şeritte kalır.
                                 LazyRow(
@@ -793,7 +807,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     }
                                 }
                             } else {
-                                val groups = listOf("Tümü") + entries
+                                val groups = listOf("Tümü") + catalogEntries
                                     .filter { it.kind == if (tab == "favorites") "live" else tab }
                                     .map { it.group }.filter { it.isNotBlank() }.distinct().sorted()
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 5.dp)) {
@@ -962,6 +976,10 @@ private fun IptvSettingsContent(
     var preferTurkish by remember { mutableStateOf(IptvPreferences.preferTurkish(context)) }
     var fillScreen by remember { mutableStateOf(IptvPreferences.fillScreen(context)) }
     var zapInfo by remember { mutableStateOf(IptvPreferences.zapInfo(context)) }
+    var hideAdult by remember { mutableStateOf(IptvPreferences.hideAdult(context)) }
+    var sortAz by remember { mutableStateOf(IptvPreferences.sortAz(context)) }
+    var autoNext by remember { mutableStateOf(IptvPreferences.autoNext(context)) }
+    var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1018,6 +1036,26 @@ private fun IptvSettingsContent(
             androidx.compose.material3.HorizontalDivider(color = Ink.line)
             IptvPreferenceSwitch("Görüntüyü ekrana yay", "Kapalı: oranı koruyarak sığdırır. Açık: ekranı doldurur, kenarlardan kırpabilir.", fillScreen) {
                 fillScreen = it; IptvPreferences.setFillScreen(context, it)
+            }
+        }
+        Text("İçerik ve liste yönetimi", color = Ink.text, fontSize = 16.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            IptvPreferenceSwitch("Yetişkin içerikleri gizle", "Adında veya kategori bilgisinde yetişkin içerik ibaresi bulunan kayıtları listelerden saklar.", hideAdult) {
+                hideAdult = it; IptvPreferences.setHideAdult(context, it)
+            }
+            androidx.compose.material3.HorizontalDivider(color = Ink.line)
+            IptvPreferenceSwitch("Kanal ve içerikleri A–Z sırala", "Listeleri ada göre alfabetik sıralar.", sortAz) {
+                sortAz = it; IptvPreferences.setSortAz(context, it)
+            }
+        }
+        Text("Otomatik oynatma ve bağlantı", color = Ink.text, fontSize = 16.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            IptvPreferenceSwitch("Sonraki bölümü otomatik oynat", "Bölüm bittiğinde listedeki bir sonraki bölümü başlatır.", autoNext) {
+                autoNext = it; IptvPreferences.setAutoNext(context, it)
+            }
+            androidx.compose.material3.HorizontalDivider(color = Ink.line)
+            IptvPreferenceSwitch("Yayın hatasında otomatik yeniden bağlan", "Bağlantı kesilirse oynatmayı en fazla 3 kez yeniden dener.", autoReconnect) {
+                autoReconnect = it; IptvPreferences.setAutoReconnect(context, it)
             }
         }
         Panel(Modifier.fillMaxWidth()) {
@@ -1117,6 +1155,34 @@ private fun IptvPlayerScreen(
         it.kind == selectedKind && (selectedKind != "episode" || selectedSeason == "Tümü" || it.group == selectedSeason)
     }
     val currentIndex = visibleItems.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
+    var retryCount by remember(entry.streamUrl) { mutableStateOf(0) }
+    DisposableEffect(exoPlayer, entry.id, visibleItems) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED &&
+                    entry.kind == "episode" && IptvPreferences.autoNext(context)) {
+                    visibleItems.getOrNull(currentIndex + 1)?.takeIf { it.streamUrl.isNotBlank() }?.let(onSelect)
+                }
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (IptvPreferences.autoReconnect(context) && retryCount < 3) {
+                    retryCount++
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        if (exoPlayer.isPlaying || exoPlayer.playbackState != androidx.media3.common.Player.STATE_IDLE) {
+                            exoPlayer.seekTo(0)
+                            exoPlayer.prepare()
+                            exoPlayer.playWhenReady = true
+                        } else {
+                            exoPlayer.prepare()
+                            exoPlayer.playWhenReady = true
+                        }
+                    }, 1500L)
+                }
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose { exoPlayer.removeListener(listener) }
+    }
 
     Box(
         Modifier.fillMaxSize()
@@ -1303,8 +1369,7 @@ private fun IptvPlayerScreen(
                         else TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
                             .setShowDisableOption(false).build().show()
                     }) {
-                        androidx.compose.material3.Icon(Icons.Rounded.HighQuality, "Görüntü kalitesi", tint = Color(0xFF8DE1D2), modifier = Modifier.size(17.dp))
-                        Text("Kalite", color = Color(0xFF8DE1D2), fontSize = 10.sp)
+                        androidx.compose.material3.Icon(Icons.Rounded.HighQuality, "Görüntü kalitesi", tint = Color(0xFF8DE1D2), modifier = Modifier.size(20.dp))
                     }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
