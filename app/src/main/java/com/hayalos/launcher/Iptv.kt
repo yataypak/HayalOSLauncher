@@ -75,13 +75,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -995,8 +998,9 @@ private fun IptvPlayerScreen(
     // Player ve track selector içerik değişirken korunur; yalnızca medya kaynağı değiştirilir.
     val trackSelector = remember(context) { DefaultTrackSelector(context) }
     val exoPlayer = remember(context) { ExoPlayer.Builder(context).setTrackSelector(trackSelector).build() }
-    var quality by remember { mutableStateOf("Otomatik") }
     var overlayVisible by remember { mutableStateOf(false) }
+    var zapInfoVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
     var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
     var muted by remember { mutableStateOf(false) }
     LaunchedEffect(entry.kind) { selectedKind = if (entry.kind == "episode") "episode" else entry.kind }
@@ -1034,7 +1038,7 @@ private fun IptvPlayerScreen(
                             val index = list.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
                             val next = (index + if (drag < 0) 1 else -1).coerceIn(0, (list.size - 1).coerceAtLeast(0))
                             list.getOrNull(next)?.let(onSelect)
-                            overlayVisible = true
+                            zapInfoVisible = true
                             drag = 0f
                         }
                     },
@@ -1058,7 +1062,7 @@ private fun IptvPlayerScreen(
                         androidx.compose.ui.input.key.Key.DirectionRight -> {
                             if (overlayVisible && visibleItems.isNotEmpty()) {
                                 val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionRight) 1 else -1
-                                visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let(onSelect)
+                                visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let { onSelect(it); zapInfoVisible = true }
                             } else overlayVisible = true
                             true
                         }
@@ -1085,6 +1089,22 @@ private fun IptvPlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
 
+        if (zapInfoVisible) {
+            Row(
+                Modifier.align(Alignment.TopStart).padding(14.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(Color(0xCC101722))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (entry.logo.isNotBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name,
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                Column {
+                    Text(entry.name, color = Color.White, fontSize = 12.sp, maxLines = 1)
+                    Text("Kanal değiştirildi", color = Color(0xFFB8C4D3), fontSize = 9.sp)
+                }
+            }
+        }
         if (overlayVisible) {
             Column(
                 Modifier.align(Alignment.BottomCenter)
@@ -1114,17 +1134,14 @@ private fun IptvPlayerScreen(
                             if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE, 0)
                     }) { androidx.compose.material3.Icon(Icons.Rounded.VolumeOff, if (muted) "Sesi aç" else "Sessiz", tint = Color.White, modifier = Modifier.size(16.dp)) }
                     androidx.compose.material3.TextButton(onClick = {
-                        val options = listOf("Otomatik", "1080p", "720p", "480p", "360p")
-                        quality = options[(options.indexOf(quality) + 1) % options.size]
-                        val bounds = when (quality) {
-                            "1080p" -> 1920 to 1080
-                            "720p" -> 1280 to 720
-                            "480p" -> 854 to 480
-                            "360p" -> 640 to 360
-                            else -> Int.MAX_VALUE to Int.MAX_VALUE
+                        TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
+                            .setShowDisableOption(false).build().show()
+                    }) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            androidx.compose.material3.Icon(Icons.Rounded.HighQuality, "Görüntü kalitesi", tint = Color.White, modifier = Modifier.size(16.dp))
+                            Text("Kalite", color = Color.White, fontSize = 10.sp)
                         }
-                        trackSelector.parameters = trackSelector.buildUponParameters().setMaxVideoSize(bounds.first, bounds.second).build()
-                    }) { androidx.compose.material3.Icon(Icons.Rounded.HighQuality, "Kalite: $quality", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                    }
                     androidx.compose.material3.TextButton(onClick = { overlayVisible = false }) {
                         androidx.compose.material3.Icon(Icons.Rounded.Close, "Kapat", tint = Color.White, modifier = Modifier.size(16.dp))
                     }
