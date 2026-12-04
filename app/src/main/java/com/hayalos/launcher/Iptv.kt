@@ -1083,9 +1083,9 @@ private fun IptvSettingsContent(
                     Text("Ebeveyn PIN koruması", color = Ink.text, fontSize = 12.sp)
                     Text(if (IptvPreferences.hasParentalPin(context)) "PIN etkin • yetişkin filtresini kapatmak için doğrulama gerekir." else "En az 4 haneli PIN belirleyerek yetişkin filtresini koru.", color = Ink.muted, fontSize = 9.sp)
                 }
-                GlassButton(if (IptvPreferences.hasParentalPin(context)) "PIN etkin" else "PIN belirle", Icons.Rounded.Settings) {
+                GlassButton(if (IptvPreferences.hasParentalPin(context)) "PIN değiştir" else "PIN belirle", Icons.Rounded.Settings) {
                     unlockAdultAfterPin = false
-                    pinMode = "set"
+                    pinMode = if (IptvPreferences.hasParentalPin(context)) "verify" else "set"
                     pinInput = ""
                     pinError = ""
                     showPinDialog = true
@@ -1143,10 +1143,12 @@ private fun IptvSettingsContent(
                                     if (unlockAdultAfterPin) {
                                         hideAdult = false
                                         IptvPreferences.setHideAdult(context, false)
+                                        showPinDialog = false
                                     } else {
-                                        pinError = "PIN doğrulandı. Yeni PIN belirlemek için PIN değiştirme özelliğini kullan."
+                                        pinMode = "set"
+                                        pinInput = ""
+                                        pinError = "Doğrulandı. Şimdi yeni PIN'i gir."
                                     }
-                                    showPinDialog = false
                                 } else pinError = "PIN hatalı."
                             }
                             else -> {
