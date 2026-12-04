@@ -79,6 +79,18 @@ Kurulu uygulamalarını tek tek bulmak yerine kategorilere ayır, sık kullandı
 
 **Kumanda ipucu:** Uygulama kartını seç; desteklenen kumandalarda OK/Enter tuşunu basılı tutarak veya MENU tuşuyla kart seçeneklerini aç.
 
+
+### Oyun Merkezi
+
+HayalOS'un yerleşik Oyun Merkezi, ek uygulama kurmadan kumandayla veya dokunmatik ekranla oynanabilen dört küçük oyunu bir araya getirir.
+
+- **2048:** Tek oyunculu sayı birleştirme bulmacası. Yön tuşlarıyla veya ekrandaki oklarla hamle yap; puan ve oyun alanı ekranda gösterilir.
+- **XOX Arena:** Aynı ekranda sırayla oynanan iki kişilik X-O oyunu.
+- **Dört Sırada:** İki oyuncunun taşlarını yatay, dikey veya çapraz dört sıra yapmaya çalıştığı strateji oyunu.
+- **Hafıza Kartları:** Tek oyunculu eşleşen sembol çiftlerini bulma oyunu.
+
+**Kullanım yolu:** Ana gezinme → Oyunlar veya Ayarlar → Oyunlar → Oyun Merkezi → Başlat. Oyunu seçmek için OK/Enter'a bas; oyun içindeki **Oyun seç** veya **Ana ekrana dön** düğmesiyle listeye/ana ekrana dön. Oyun Merkezi çevrim içi çok oyunculu servis değildir; iki kişilik oyunlar aynı cihazda sırayla oynanır.
+
 ### 03 · Widget Studio ve ana ekran kartları
 
 Ana ekrandaki desteklenen kartları ekranına ve kullanımına göre düzenle.
