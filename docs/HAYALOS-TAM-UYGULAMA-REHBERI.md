@@ -300,6 +300,18 @@ Ana gezinmeden Uygulamalar'a gir veya Ayarlar → Uygulamalar → Uygulama merke
 
 Uygulama Merkezi başlığındaki Ara düğmesiyle isim üzerinden uygulama arayabilirsin. Sonuç seçildiğinde uygulama açılır. Uygulama başlatılamazsa Android'in uygulama durumu veya üretici kısıtlamasını kontrol et.
 
+
+### Oyun Merkezi
+
+Ana gezinme menüsündeki **Oyunlar** öğesini veya Ayarlar → Oyunlar → Oyun Merkezi → Başlat yolunu kullan. Oyun listesinde dört yerleşik oyun bulunur:
+
+- **2048 (1 oyuncu):** Dört yön tuşuyla taşları kaydırıp aynı sayıları birleştir. Dokunmatik kullanımda oyun alanının altındaki yön düğmelerini kullanabilirsin. Puan, hamleyle oluşan sayı artışına göre güncellenir; Sıfırla yeni oyun başlatır.
+- **XOX Arena (2 oyuncu):** Aynı ekranda X ve O sırayla boş kareleri seçer. Üç sembolü yatay, dikey veya çapraz dizen oyuncu kazanır. Yeniden başlat ile tahtayı temizle.
+- **Dört Sırada (2 oyuncu):** Sırayla sütun seçerek taş bırak. Yatay, dikey veya çapraz dört taşı birleştiren oyuncu kazanır. Yeniden başlat yeni tur açar.
+- **Hafıza Kartları (1 oyuncu):** Kartları açıp sekiz sembol çiftini eşleştir. Bulunan çift sayısı üst bölümde gösterilir; Yeni oyun kartları yeniden karıştırır.
+
+Oyunlar internet bağlantısı gerektirmez. İki oyunculu oyunlar aynı TV/ekran üzerinde sırayla oynanır; çevrim içi eşleştirme veya ağ üzerinden çok oyunculu oturum sunulmaz. Oyun listesinden **OK/Enter** ile oyunu aç; oyun ekranındaki **Oyun seç** düğmesi oyun listesine döndürür. **BACK** tuşu da açık oyundan listeye dönmek için kullanılabilir.
+
 ## 10. Uygulama menüsü: favori, dock, gizle, ad değiştir, kaldır
 
 1. Uygulama kartını odakla.
