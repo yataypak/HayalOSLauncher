@@ -94,19 +94,49 @@ HayalOS, Android TV, Google TV ve Android TV Box gibi Android tabanlı televizyo
 
 Bildirim erişimi, HOME uygulaması seçimi, erişilebilirlik, HDMI kaynakları, Secure ADB ve pil optimizasyonu menülerinin yeri Android sürümüne ve üretici arayüzüne göre değişebilir.
 
-## 3. APK'yı indirme ve yükleme
+## 3. APK'yı GitHub'dan indirme ve yükleme
 
-1. GitHub deposunun Releases veya Actions bölümünden yüklemek istediğin APK'yı seç.
-2. APK'nın sürümünü ve dosya adını kontrol et. Debug APK ile Release APK aynı güncelleme kanalı gibi davranmayabilir.
-3. APK'yı Android cihazına indir.
-4. Dosya yöneticisinden APK dosyasını aç.
-5. Android “Bu kaynaktan yüklemeye izin ver” uyarısı gösterirse, APK'yı açtığın dosya yöneticisi/tarayıcı için izin ver.
-6. Android paket yükleyicisinde Yükle seçeneğini onayla.
-7. Kurulum bitince Aç seçeneğine dokun veya uygulamalar listesinden HayalOS'u başlat.
+HayalOS deposunda APK almak için iki ayrı yol bulunur. Hangisini kullandığını bilmek, imza ve güncelleme hatalarını önler.
+
+### A. Günlük kullanım için yayınlanmış Release APK
+
+1. [HayalOS Releases sayfasını](https://github.com/yataypak/HayalOSLauncher/releases) aç.
+2. En yeni uygun sürümü seç. Önizleme/test etiketi taşıyan sürümlerin kararlı yayın olmadığını unutma.
+3. Assets bölümündeki APK dosyasını indir. Kaynak kod ZIP dosyasını APK sanma.
+4. İndirme tamamlandığında dosya yöneticisinden APK'ya dokun.
+5. Android “Bu kaynaktan yüklemeye izin ver” uyarısı çıkarırsa, yalnızca APK'yı açtığın dosya yöneticisi veya tarayıcı için izin ver.
+6. Android paket yükleyicisinin uygulama adı ve sürüm bilgilerini kontrol et.
+7. **Yükle** düğmesine bas; Android güvenlik onayını tamamla.
+8. Kurulum bittikten sonra **Aç** düğmesine bas.
+
+### B. GitHub Actions derleme çıktısı (test / geliştirici paketi)
+
+1. [HayalOS Android APK iş akışını](https://github.com/yataypak/HayalOSLauncher/actions/workflows/android.yml) aç.
+2. Dal filtresinin `4.2.0` olduğuna bak.
+3. En yeni **başarılı** “HayalOS Android APK” çalıştırmasını seç. Kırmızı başarısız veya sarı devam eden çalıştırmanın paketini son sürüm gibi kullanma.
+4. Çalıştırma özetindeki **Artifacts** alanından `HayalOS-debug-APK` paketini indir. Kalıcı Release imza anahtarı yapılandırılmışsa `HayalOS-signed-release-APK` paketi de bulunur.
+5. ZIP artefaktını aç; içindeki APK dosyasını Android cihaza aktar.
+6. APK'yı dosya yöneticisinden aç ve Android paket yükleyicisiyle kur.
+
+**Artefakt saklama süreleri:** Debug APK Actions artefaktı 7 gün, imzalı Release APK artefaktı 30 gün saklanır. Süresi dolan artefakt yerine Releases bölümündeki uygun yayın dosyasını kullan.
+
+### Debug ve Release farkı
+
+- Debug APK, test ve hata ayıklama içindir; günlük kullanım için yayınlanmış Release APK tercih edilir.
+- İmzalı Release APK, aynı kalıcı imza anahtarıyla üretilmişse uygulamanın üzerine güncellenebilir.
+- Debug ve Release imzaları farklıysa Android mevcut kurulumun üzerine yüklemeyi reddedebilir.
+- İş akışında kalıcı Release imza yapılandırması yoksa yalnızca Debug APK üretilir; bu durumda imzalı Release artefaktının görünmemesi normaldir.
 
 ### Güncelleme yaparken
 
 Mevcut uygulamanın üzerine kurulum için APK imzasının önceki kurulumla uyumlu olması gerekir. “Uygulama yüklenmedi” hatasında önce mevcut sürümün debug mı Release mi olduğunu, APK imzasını, Android sürümünü ve depolama alanını kontrol et. Uygulamayı kaldırmak yerel uygulama verilerini silebilir; yedek almadan kaldırma.
+
+### Kurulumdan sonra ilk çalıştırma
+
+1. Uygulama listesinden **HayalOS** uygulamasını aç.
+2. İlk açılışta bildirim izni sorulursa, bildirimleri kullanacaksan izin ver.
+3. Uygulama ana ekranı açıldıktan sonra Ayarlar → Sistem → Varsayılan ana ekran uygulaması yoluyla HOME seçimini tamamla.
+4. Kumandadaki HOME tuşuna basarak HayalOS'un açıldığını doğrula.
 
 <figure>
   <img src="screenshots/iptv-canli-tv.webp" alt="Kullanıcının gerçek HayalOS IPTV ve Canlı TV ekran görüntüsü">
