@@ -89,5 +89,8 @@ jobs:
             echo "Yeni ekran görüntüsü yok."
           else
             git commit -m "Android TV uygulama ekran galerisi yakalandı"
-            git push origin "${GITHUB_REF_NAME}"
+            # The workflow checks out its triggering commit, which may be behind
+            # the branch if documentation/source commits arrive during capture.
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
