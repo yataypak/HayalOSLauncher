@@ -1277,6 +1277,14 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Son uygulamalar ekranındaki Geçmişi temizle işlemi HayalOS kullanım sayaçlarını ve son açılış zamanlarını sıfırlar.",
             "Misafir oturumunda kişisel medya geçmişi ve son kullanılan uygulama geçmişi gösterilmez; misafir kullanımı için geçmiş kaydedilmez."
         ),
+        "Oyun Merkezi" to listOf(
+            "Ana gezinmedeki Oyunlar bölümünden veya Ayarlar → Oyunlar → Oyun Merkezi yolundan oyun listesini aç.",
+            "2048 tek oyunculu bulmacadır: yön tuşlarıyla sayıları kaydırıp birleştir; dokunmatik kullanımda ekrandaki yön düğmelerini kullan. Sıfırla yeni oyun başlatır.",
+            "XOX Arena iki kişiliktir: aynı ekranda X ve O sırayla boş kare seçer. Üç sembolü yatay, dikey veya çapraz dizen oyuncu kazanır.",
+            "Dört Sırada iki kişiliktir: sütun seçerek taş bırak; yatay, dikey veya çapraz dört taşı birleştirmeye çalış.",
+            "Hafıza Kartları tek oyunculudur: kartları açıp sekiz sembol çiftini bul. Yeni oyun kartları yeniden karıştırır.",
+            "Oyunlar çevrim dışı çalışır. İki kişilik oyunlar aynı cihazda sırayla oynanır; çevrim içi çok oyunculu eşleştirme yoktur. Oyun ekranındaki Oyun seç veya BACK ile oyun listesine dön."
+        ),
         "Widget Studio ve ana ekran kartları" to listOf(
             "Ayarlar → Widget'ler → Widget Studio bölümünden kullanılabilir kartları etkinleştir veya kaldır.",
             "Saat, hava durumu, namaz, Kur'an, medya, devam, haber, spor ve döviz gibi kartlar cihazda ve sürümde desteklenen içerikleri gösterir.",
