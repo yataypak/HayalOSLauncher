@@ -7,6 +7,19 @@ HayalOS, Android TV, Google TV ve TV Box cihazları için kumanda odaklı bir an
 - Paket: `com.hayalos.launcher`
 - Geliştirme dalı: `4.2.0`
 
+
+## Kullanım kılavuzu ve gerçek uygulama ekranları
+
+**[Türkçe HayalOS Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md)** — ilk kurulumdan tema ve widget yönetimine, TV kumandasından IPTV kaynaklarına, izinlerden güncelleme ve sorun gidermeye kadar ayrıntılı rehber.
+
+Aşağıdaki görseller HayalOS uygulamasının gerçek kullanım ekranlarından alınmıştır.
+
+| IPTV / Canlı TV | Güncelleme Merkezi |
+|---|---|
+| ![HayalOS IPTV / Canlı TV](docs/screenshots/iptv-canli-tv.webp) | ![HayalOS Güncelleme Merkezi](docs/screenshots/guncelleme-merkezi.webp) |
+
+Uygulama içi yol: **Ayarlar → Sistem → HayalOS kullanım kılavuzu**.
+
 ## Tema sistemi
 
 HayalOS; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşam paneli yaklaşımlarını içeren 24 tema seçeneği (Studio dahil) sunar. Temalar yalnızca renk değiştirmez; kendi ana ekran yerleşimlerini, kart biçimlerini, saat sunumlarını ve dock düzenlerini kullanır.
