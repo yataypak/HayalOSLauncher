@@ -1024,6 +1024,23 @@ private fun IptvPlayerScreen(
     var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
     var selectedSeason by remember { mutableStateOf("Tümü") }
     var muted by remember { mutableStateOf(false) }
+    var volumeLevel by remember { mutableStateOf(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)) }
+    var volumeVisible by remember { mutableStateOf(false) }
+    var showQualityInfo by remember { mutableStateOf(false) }
+    val maxVolume = remember(audio) { audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+    val adjustVolume: (Int) -> Unit = { direction ->
+        audio.adjustStreamVolume(
+            android.media.AudioManager.STREAM_MUSIC,
+            if (direction > 0) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
+            android.media.AudioManager.FLAG_SHOW_UI
+        )
+        volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        muted = volumeLevel == 0
+        volumeVisible = true
+    }
+    LaunchedEffect(volumeVisible, volumeLevel) {
+        if (volumeVisible) { delay(1900); volumeVisible = false }
+    }
     LaunchedEffect(entry.kind) { selectedKind = if (entry.kind == "episode") "episode" else entry.kind }
 
     LaunchedEffect(entry.streamUrl) {
@@ -1077,6 +1094,17 @@ private fun IptvPlayerScreen(
             .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
                 if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
                     when (event.key) {
+                        androidx.compose.ui.input.key.Key.VolumeUp -> { adjustVolume(1); true }
+                        androidx.compose.ui.input.key.Key.VolumeDown -> { adjustVolume(-1); true }
+                        androidx.compose.ui.input.key.Key.VolumeMute -> {
+                            muted = !muted
+                            audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                                if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
+                                android.media.AudioManager.FLAG_SHOW_UI)
+                            volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                            volumeVisible = true
+                            true
+                        }
                         androidx.compose.ui.input.key.Key.DirectionUp,
                         androidx.compose.ui.input.key.Key.DirectionDown -> {
                             overlayVisible = true
@@ -1121,6 +1149,36 @@ private fun IptvPlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
 
+        if (volumeVisible) {
+            Column(
+                Modifier.align(Alignment.CenterEnd).padding(end = 22.dp)
+                    .width(48.dp).height(176.dp).clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xE616202D)).padding(vertical = 12.dp, horizontal = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                androidx.compose.material3.Icon(
+                    if (muted || volumeLevel == 0) Icons.Rounded.VolumeOff
+                    else if (volumeLevel < maxVolume / 2) Icons.Rounded.VolumeDown else Icons.Rounded.VolumeUp,
+                    contentDescription = "Ses seviyesi", tint = Color.White, modifier = Modifier.size(21.dp)
+                )
+                Box(Modifier.weight(1f).width(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF465365)),
+                    contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth()
+                        .fillMaxHeight((volumeLevel.toFloat() / maxVolume).coerceIn(0f, 1f))
+                        .clip(RoundedCornerShape(8.dp)).background(Color(0xFF63D6C4)))
+                }
+                Text("${(volumeLevel * 100 / maxVolume)}%", color = Color.White, fontSize = 9.sp)
+            }
+        }
+        if (showQualityInfo) {
+            AlertDialog(
+                onDismissRequest = { showQualityInfo = false },
+                title = { Text("Görüntü kalitesi") },
+                text = { Text("Bu yayında ayrı kalite seçenekleri sunulmuyor. Kalite seçenekleri yayın kaynağının sağladığı görüntü izlerine bağlıdır.") },
+                confirmButton = { TextButton(onClick = { showQualityInfo = false }) { Text("Tamam") } }
+            )
+        }
         if (zapInfoVisible) {
             Row(
                 Modifier.align(Alignment.TopStart).padding(14.dp)
@@ -1151,43 +1209,48 @@ private fun IptvPlayerScreen(
                     Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
                     androidx.compose.material3.TextButton(onClick = { onFavorite(entry.id) }) {
                         androidx.compose.material3.Icon(Icons.Rounded.Favorite, contentDescription = "Favoriye ekle",
-                            tint = if (entry.id in favorites) Color(0xFFFF6688) else Color.White,
-                            modifier = Modifier.size(16.dp))
-                    }
-                    androidx.compose.material3.TextButton(onClick = {
-                        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
-                    }) { androidx.compose.material3.Icon(Icons.Rounded.VolumeDown, "Ses azalt", tint = Color.White, modifier = Modifier.size(16.dp)) }
-                    androidx.compose.material3.TextButton(onClick = {
-                        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
-                    }) { androidx.compose.material3.Icon(Icons.Rounded.VolumeUp, "Ses artır", tint = Color.White, modifier = Modifier.size(16.dp)) }
-                    androidx.compose.material3.TextButton(onClick = {
-                        muted = !muted
-                        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
-                            if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE, 0)
-                    }) { androidx.compose.material3.Icon(Icons.Rounded.VolumeOff, if (muted) "Sesi aç" else "Sessiz", tint = Color.White, modifier = Modifier.size(16.dp)) }
-                    androidx.compose.material3.TextButton(onClick = {
-                        TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
-                            .setShowDisableOption(true).build().show()
-                    }) {
-                        Text("Altyazı", color = Color.White, fontSize = 10.sp)
-                    }
-                    androidx.compose.material3.TextButton(onClick = {
-                        TrackSelectionDialogBuilder(context, "Ses dili", exoPlayer, C.TRACK_TYPE_AUDIO)
-                            .setShowDisableOption(false).build().show()
-                    }) {
-                        Text("Ses", color = Color.White, fontSize = 10.sp)
-                    }
-                    androidx.compose.material3.TextButton(onClick = {
-                        TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
-                            .setShowDisableOption(false).build().show()
-                    }) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            androidx.compose.material3.Icon(Icons.Rounded.HighQuality, "Görüntü kalitesi", tint = Color.White, modifier = Modifier.size(16.dp))
-                            Text("Kalite", color = Color.White, fontSize = 10.sp)
-                        }
+                            tint = if (entry.id in favorites) Color(0xFFFF6688) else Color.White, modifier = Modifier.size(16.dp))
                     }
                     androidx.compose.material3.TextButton(onClick = { overlayVisible = false }) {
                         androidx.compose.material3.Icon(Icons.Rounded.Close, "Kapat", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.TextButton(onClick = { adjustVolume(-1) }) {
+                        androidx.compose.material3.Icon(Icons.Rounded.VolumeDown, "Ses azalt", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text("Ses −", color = Color.White, fontSize = 9.sp)
+                    }
+                    androidx.compose.material3.TextButton(onClick = { adjustVolume(1) }) {
+                        androidx.compose.material3.Icon(Icons.Rounded.VolumeUp, "Ses artır", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text("Ses +", color = Color.White, fontSize = 9.sp)
+                    }
+                    androidx.compose.material3.TextButton(onClick = {
+                        muted = !muted
+                        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                            if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
+                            android.media.AudioManager.FLAG_SHOW_UI)
+                        volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                        volumeVisible = true
+                    }) {
+                        androidx.compose.material3.Icon(Icons.Rounded.VolumeOff, if (muted) "Sesi aç" else "Sessiz", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = {
+                        TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
+                            .setShowDisableOption(true).build().show()
+                    }) { Text("Altyazı", color = Color.White, fontSize = 10.sp) }
+                    androidx.compose.material3.TextButton(onClick = {
+                        TrackSelectionDialogBuilder(context, "Ses dili", exoPlayer, C.TRACK_TYPE_AUDIO)
+                            .setShowDisableOption(false).build().show()
+                    }) { Text("Ses dili", color = Color.White, fontSize = 10.sp) }
+                    androidx.compose.material3.TextButton(onClick = {
+                        val videoGroups = trackSelector.currentMappedTrackInfo?.getTrackGroups(C.TRACK_TYPE_VIDEO)
+                        if (videoGroups == null || videoGroups.length == 0) showQualityInfo = true
+                        else TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
+                            .setShowDisableOption(false).build().show()
+                    }) {
+                        androidx.compose.material3.Icon(Icons.Rounded.HighQuality, "Görüntü kalitesi", tint = Color(0xFF8DE1D2), modifier = Modifier.size(17.dp))
+                        Text("Kalite", color = Color(0xFF8DE1D2), fontSize = 10.sp)
                     }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
