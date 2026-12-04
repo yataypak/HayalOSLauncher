@@ -228,6 +228,16 @@ private object IptvPreferences {
     fun setAutoNext(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_next", value).apply() }
     fun autoReconnect(context: Context) = prefs(context).getBoolean("auto_reconnect", true)
     fun setAutoReconnect(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_reconnect", value).apply() }
+    fun refreshMinutes(context: Context) = prefs(context).getInt("refresh_minutes", 0)
+    fun setRefreshMinutes(context: Context, value: Int) { prefs(context).edit().putInt("refresh_minutes", value).apply() }
+    private fun pinHash(pin: String): String = android.util.Base64.encodeToString(
+        java.security.MessageDigest.getInstance("SHA-256").digest(pin.toByteArray(Charsets.UTF_8)),
+        android.util.Base64.NO_WRAP
+    )
+    fun hasParentalPin(context: Context) = prefs(context).contains("parental_pin_hash")
+    fun setParentalPin(context: Context, pin: String) { prefs(context).edit().putString("parental_pin_hash", pinHash(pin)).apply() }
+    fun verifyParentalPin(context: Context, pin: String): Boolean =
+        prefs(context).getString("parental_pin_hash", null) == pinHash(pin)
 }
 
 private object IptvRepository {
@@ -588,6 +598,16 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
 
     LaunchedEffect(activeSourceId, sources) {
         if (activeSourceId.isNotBlank()) refresh() else entries = emptyList()
+    }
+
+    LaunchedEffect(activeSourceId, playerEntry, IptvPreferences.refreshMinutes(context)) {
+        val minutes = IptvPreferences.refreshMinutes(context)
+        if (minutes > 0 && activeSourceId.isNotBlank() && playerEntry == null) {
+            while (true) {
+                delay(minutes * 60_000L)
+                if (playerEntry == null) refresh()
+            }
+        }
     }
 
     fun saveSource() {
@@ -980,6 +1000,12 @@ private fun IptvSettingsContent(
     var sortAz by remember { mutableStateOf(IptvPreferences.sortAz(context)) }
     var autoNext by remember { mutableStateOf(IptvPreferences.autoNext(context)) }
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
+    var refreshMinutes by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
+    var pinMode by remember { mutableStateOf("set") }
+    var unlockAdultAfterPin by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1040,12 +1066,47 @@ private fun IptvSettingsContent(
         }
         Text("İçerik ve liste yönetimi", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
-            IptvPreferenceSwitch("Yetişkin içerikleri gizle", "Adında veya kategori bilgisinde yetişkin içerik ibaresi bulunan kayıtları listelerden saklar.", hideAdult) {
-                hideAdult = it; IptvPreferences.setHideAdult(context, it)
+            IptvPreferenceSwitch("Yetişkin içerikleri gizle", "Yetişkin içerikleri listelerden saklar. Gizlemeyi kapatmak için PIN gerekir.", hideAdult) {
+                if (it) {
+                    hideAdult = true
+                    IptvPreferences.setHideAdult(context, true)
+                } else {
+                    unlockAdultAfterPin = true
+                    pinMode = if (IptvPreferences.hasParentalPin(context)) "verify" else "set"
+                    pinInput = ""
+                    pinError = ""
+                    showPinDialog = true
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Ebeveyn PIN koruması", color = Ink.text, fontSize = 12.sp)
+                    Text(if (IptvPreferences.hasParentalPin(context)) "PIN etkin • yetişkin filtresini kapatmak için doğrulama gerekir." else "En az 4 haneli PIN belirleyerek yetişkin filtresini koru.", color = Ink.muted, fontSize = 9.sp)
+                }
+                GlassButton(if (IptvPreferences.hasParentalPin(context)) "PIN etkin" else "PIN belirle", Icons.Rounded.Settings) {
+                    unlockAdultAfterPin = false
+                    pinMode = "set"
+                    pinInput = ""
+                    pinError = ""
+                    showPinDialog = true
+                }
             }
             androidx.compose.material3.HorizontalDivider(color = Ink.line)
             IptvPreferenceSwitch("Kanal ve içerikleri A–Z sırala", "Listeleri ada göre alfabetik sıralar.", sortAz) {
                 sortAz = it; IptvPreferences.setSortAz(context, it)
+            }
+        }
+        Text("Otomatik liste yenileme", color = Ink.text, fontSize = 16.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Kaynak yenileme aralığı", color = Ink.text, fontSize = 12.sp)
+            Text("Uygulama açıkken seçili IPTV listesini belirlenen sürede yeniden yükler.", color = Ink.muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "Kapalı", 15 to "15 dk", 30 to "30 dk", 60 to "1 saat").forEach { option ->
+                    GlassButton(option.second, Icons.Rounded.Refresh, selected = refreshMinutes == option.first) {
+                        refreshMinutes = option.first
+                        IptvPreferences.setRefreshMinutes(context, option.first)
+                    }
+                }
             }
         }
         Text("Otomatik oynatma ve bağlantı", color = Ink.text, fontSize = 16.sp)
@@ -1057,6 +1118,53 @@ private fun IptvSettingsContent(
             IptvPreferenceSwitch("Yayın hatasında otomatik yeniden bağlan", "Bağlantı kesilirse oynatmayı en fazla 3 kez yeniden dener.", autoReconnect) {
                 autoReconnect = it; IptvPreferences.setAutoReconnect(context, it)
             }
+        }
+        if (showPinDialog) {
+            AlertDialog(
+                onDismissRequest = { showPinDialog = false; pinInput = "" },
+                title = { Text(if (pinMode == "verify") "Ebeveyn PIN doğrulama" else "Ebeveyn PIN belirle") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (pinMode == "verify") "Yetişkin içerik filtresini kapatmak için mevcut PIN'i gir." else "En az 4 karakterli bir PIN belirle. Bu PIN yalnızca bu cihazda saklanır.")
+                        OutlinedTextField(
+                            value = pinInput,
+                            onValueChange = { pinInput = it.filter(Char::isDigit).take(8); pinError = "" },
+                            singleLine = true,
+                            label = { Text("PIN") }
+                        )
+                        if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A80), fontSize = 11.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        when (pinMode) {
+                            "verify" -> {
+                                if (IptvPreferences.verifyParentalPin(context, pinInput)) {
+                                    if (unlockAdultAfterPin) {
+                                        hideAdult = false
+                                        IptvPreferences.setHideAdult(context, false)
+                                    } else {
+                                        pinError = "PIN doğrulandı. Yeni PIN belirlemek için PIN değiştirme özelliğini kullan."
+                                    }
+                                    showPinDialog = false
+                                } else pinError = "PIN hatalı."
+                            }
+                            else -> {
+                                if (pinInput.length < 4) pinError = "PIN en az 4 haneli olmalı."
+                                else {
+                                    IptvPreferences.setParentalPin(context, pinInput)
+                                    showPinDialog = false
+                                    if (unlockAdultAfterPin) {
+                                        hideAdult = false
+                                        IptvPreferences.setHideAdult(context, false)
+                                    }
+                                }
+                            }
+                        }
+                    }) { Text(if (pinMode == "verify") "Doğrula" else "Kaydet") }
+                },
+                dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Vazgeç") } }
+            )
         }
         Panel(Modifier.fillMaxWidth()) {
             Text("Bağlantı ve yayın bilgileri", color = Ink.text, fontSize = 13.sp)
