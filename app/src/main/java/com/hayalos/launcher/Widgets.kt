@@ -1,9 +1,30 @@
 package com.hayalos.launcher
 
+// Build verification: keep widget source aligned with the current Compose imports.
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Palette
+import com.hayalos.launcher.service.HayalNotificationListener
+
+import android.content.Context
 import android.os.Build
+import android.graphics.BitmapFactory
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.provider.Settings
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +40,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,13 +80,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -71,11 +104,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
+import java.net.URL
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -96,8 +135,9 @@ class UiCtx(
 ) {
     val city: City get() = Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]
     val favorites = apps.filter { it.pkg in store.favorites }
-    val recents = apps.filter { (store.last[it.pkg] ?: 0L) > 0L }.sortedByDescending { store.last[it.pkg] ?: 0L }.take(10)
-    val top = apps.filter { (store.counts[it.pkg] ?: 0) > 0 }.sortedByDescending { store.counts[it.pkg] ?: 0 }.take(10)
+    // Misafir oturumu, önceki kullanıcının kullanım geçmişini ve sıralamasını göstermez.
+    val recents = if (store.guestMode) emptyList() else apps.filter { (store.last[it.pkg] ?: 0L) > 0L }.sortedByDescending { store.last[it.pkg] ?: 0L }.take(10)
+    val top = if (store.guestMode) emptyList() else apps.filter { (store.counts[it.pkg] ?: 0) > 0 }.sortedByDescending { store.counts[it.pkg] ?: 0 }.take(10)
     val dock: List<TvApp> = if (store.dock.isNotEmpty()) store.dock.mapNotNull { p -> apps.firstOrNull { it.pkg == p } }
     else (favorites + top + apps).distinctBy { it.pkg }.take(9)
 }
@@ -117,14 +157,54 @@ fun tileShape(kind: Int, r: Dp): androidx.compose.ui.graphics.Shape = when (kind
     else -> RoundedCornerShape(r)
 }
 
+/** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
 fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
-    val kind = LocalTheme.current.tile
-    val outer = if (kind == 1) RoundedCornerShape(26.dp) else tileShape(kind, 14.dp)
-    FocusBox(Modifier, outer, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { f ->
-        Column(Modifier.width(size + 12.dp).padding(horizontal = 4.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(app.icon, app.label, Modifier.size(size).clip(if (kind == 1) CircleShape else tileShape(kind, 10.dp)))
-            if (label) Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+        val focusScale by animateFloatAsState(
+            targetValue = if (focused) 1.10f else 1f,
+            animationSpec = tween(durationMillis = 190),
+            label = "tv-app-focus"
+        )
+        val focusLift by animateFloatAsState(
+            targetValue = if (focused) -7f else 0f,
+            animationSpec = tween(durationMillis = 190),
+            label = "tv-app-lift"
+        )
+        val tileShape = RoundedCornerShape(20.dp)
+        val tileFill = if (focused) {
+            Brush.linearGradient(listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232)))
+        } else {
+            Brush.linearGradient(listOf(Color(0x66405269), Color(0x44303D52), Color(0x33202B3B)))
+        }
+        val tileBorder = if (focused) LocalTheme.current.hues.a.copy(alpha = 0.92f)
+            else Color.White.copy(alpha = 0.14f)
+        Column(
+            Modifier.width(size + 26.dp)
+                .graphicsLayer {
+                    scaleX = focusScale
+                    scaleY = focusScale
+                    translationY = focusLift * density
+                }
+                .clip(tileShape)
+                .background(tileFill)
+                .border(1.dp, tileBorder, tileShape)
+                .padding(horizontal = 7.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                rememberAppIcon(app),
+                app.label,
+                Modifier.size(size).clip(RoundedCornerShape(14.dp))
+            )
+            if (label) Text(
+                app.label,
+                color = if (focused) Color.White else Ink.muted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
@@ -132,59 +212,189 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true) {
 @Composable
 fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modifier: Modifier = Modifier, size: Dp = 40.dp, action: String? = null, onAction: (() -> Unit)? = null) {
     Panel(modifier, title, action, onAction) {
-        if (list.isEmpty()) Text(empty, color = Ink.muted, fontSize = 10.sp)
-        else LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { items(list, key = { it.pkg }) { AppTile(it, ui, size) } }
+        if (list.isEmpty()) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(empty, color = Ink.muted, fontSize = 10.sp)
+                GlassButton("Uygulamalara göz at", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.goApps("Tümü") }
+            }
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.focusGroup(),
+                contentPadding = PaddingValues(horizontal = 2.dp)
+            ) { items(list.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, size) } }
+        }
     }
 }
 
 // ───────────────────────── Saat ─────────────────────────
 @Composable
-fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false) {
-    val t = LocalTheme.current
-    val now = rememberNow(10_000)
+fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true) {
+    val context = LocalContext.current
+    ClockAppearancePrefs.load(context)
+    val scale = ClockAppearancePrefs.sizeScale()
+    val clockColor = when (ClockAppearancePrefs.color.intValue) {
+        0 -> Color.White
+        1 -> Color(0xFFFFD479)
+        2 -> Color(0xFF72D8FF)
+        3 -> Color(0xFF79E0B0)
+        4 -> Color(0xFFC8A6FF)
+        5 -> Color(0xFFFF8D83)
+        else -> LocalTheme.current.hues.a
+    }
+    val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
+    val now = rememberNow(if (clockStyle >= 10) 1_000L else 10_000L)
     val d = Date(now)
-    val time = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
+    val rawTime = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
+    val time = when (clockStyle) {
+        1 -> rawTime.replace(":", "  :  ")
+        2 -> rawTime.replace(":", " · ")
+        3 -> rawTime.replace(":", "  ✦  ")
+        4 -> "[ $rawTime ]"
+        5 -> rawTime.replace(":", "  |  ")
+        6 -> rawTime.replace(":", "  •  ")
+        7 -> rawTime.replace(":", "  /  ")
+        8 -> rawTime.replace(":", "  —  ")
+        9 -> rawTime.replace(":", "     ")
+        else -> rawTime
+    }
     val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
     val st = if (shadow) TextStyle(shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 8f)) else TextStyle.Default
-    Column(modifier) {
-        Text(time, color = Ink.text, fontSize = size, fontWeight = t.clockWeight, style = st, lineHeight = size)
-        if (ui.cfg.showDate.value) Text(date, color = Ink.text.copy(alpha = 0.9f), fontSize = dateSize, style = st)
+    val offsetX = when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
+    WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
+        Column(Modifier.wrapContentWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (clockStyle >= 10) {
+                val analogColor = when (clockStyle) {
+                    11, 15 -> Color(0xFFFFD479)
+                    13, 19 -> Color(0xFF62D9FF)
+                    16 -> Color(0xFF79E0B0)
+                    18 -> Color.White
+                    else -> clockColor
+                }
+                Canvas(Modifier.size((size.value * 1.55f).coerceIn(54f, 112f).dp)) {
+                    val radius = this.size.minDimension * 0.46f
+                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                    val sw = (this.size.minDimension * if (clockStyle == 17) 0.035f else 0.022f).coerceAtLeast(1f)
+                    drawCircle(analogColor.copy(alpha = 0.16f), radius, center)
+                    drawCircle(analogColor, radius, center, style = Stroke(sw))
+                    if (clockStyle == 17) drawCircle(analogColor.copy(alpha = 0.55f), radius * 0.82f, center, style = Stroke(sw * 0.65f))
+                    for (i in 0 until 60) {
+                        val angle = Math.toRadians(i * 6.0 - 90.0)
+                        val major = i % 5 == 0
+                        val inner = radius * if (major) 0.78f else 0.88f
+                        val outer = radius * 0.94f
+                        val p1 = Offset(center.x + inner * kotlin.math.cos(angle).toFloat(), center.y + inner * kotlin.math.sin(angle).toFloat())
+                        val p2 = Offset(center.x + outer * kotlin.math.cos(angle).toFloat(), center.y + outer * kotlin.math.sin(angle).toFloat())
+                        if (clockStyle == 11 && major) drawCircle(analogColor, sw * 1.15f, p2)
+                        else drawLine(if (major) analogColor else analogColor.copy(alpha = 0.48f), p1, p2, if (major) sw * 1.6f else sw * 0.65f, cap = StrokeCap.Round)
+                    }
+                    val cal = Calendar.getInstance().apply { timeInMillis = now }
+                    fun hand(degrees: Float, length: Float, width: Float, color: Color) {
+                        val angle = Math.toRadians(degrees.toDouble() - 90.0)
+                        drawLine(color, center, Offset(center.x + radius * length * kotlin.math.cos(angle).toFloat(), center.y + radius * length * kotlin.math.sin(angle).toFloat()), width, cap = StrokeCap.Round)
+                    }
+                    hand((cal.get(Calendar.HOUR) + cal.get(Calendar.MINUTE) / 60f) * 30f, 0.48f, sw * 2.8f, clockColor)
+                    hand(cal.get(Calendar.MINUTE) * 6f, 0.72f, sw * 1.7f, clockColor)
+                    if (clockStyle != 12 && clockStyle != 18) hand(cal.get(Calendar.SECOND) * 6f, 0.82f, sw * 0.7f, analogColor)
+                    drawCircle(analogColor, sw * 2.2f, center)
+                }
+            } else {
+                Text(time, color = clockColor, fontSize = size * scale,
+                    fontWeight = if (clockStyle == 9) FontWeight.Light else if (clockStyle == 8) FontWeight.ExtraBold else LocalTheme.current.clockWeight,
+                    style = st, lineHeight = size * scale, maxLines = 1, softWrap = false)
+            }
+            if (ui.cfg.showDate.value) Text(date, color = clockColor.copy(alpha = 0.78f), fontSize = dateSize * scale, style = st, maxLines = 1, softWrap = false)
+        }
     }
 }
 
 // ───────────────────────── Hava durumu ─────────────────────────
 @Composable
-fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false) {
-    val h = LocalTheme.current.hues
-    val w = ui.live.weather
-    Panel(modifier) {
-        if (w == null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text(ui.city.name + " • internet gerekir", color = Ink.muted, fontSize = 9.sp)
-                }
+private fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, windy: Boolean = false) {
+    val transition = rememberInfiniteTransition(label = "weather-motion")
+    val phase by transition.animateFloat(0f, 1f, animationSpec = infiniteRepeatable(tween(1400), repeatMode = RepeatMode.Restart), label = "weather-phase")
+    val isSnow = code in setOf(71, 73, 75, 77, 85, 86)
+    val isRain = code in setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)
+    val isWind = windy || code in setOf(45, 48)
+    val isSunny = code == 0 || code == 1
+    Canvas(modifier.size(46.dp)) {
+        val w = size.width
+        val h = size.height
+        val cloud = if (isSunny) tint.copy(alpha = 0.22f) else tint.copy(alpha = 0.88f)
+        if (isSunny) {
+            val sun = Offset(w * 0.50f, h * 0.40f)
+            drawCircle(Color(0xFFFFC857), w * 0.19f, sun)
+            for (i in 0 until 8) {
+                val a = Math.toRadians(i * 45.0)
+                drawLine(Color(0xFFFFC857), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.25f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.25f), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.34f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.34f), w * 0.035f, cap = StrokeCap.Round)
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(wxIcon(w.code), null, tint = h.a, modifier = Modifier.size(34.dp))
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(wxText(w.code), color = Ink.text, fontSize = 10.sp)
-                    Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind + " km/s", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+            drawCircle(cloud, w * 0.19f, Offset(w * 0.38f, h * 0.45f))
+            drawCircle(cloud, w * 0.23f, Offset(w * 0.57f, h * 0.39f))
+            drawCircle(cloud, w * 0.17f, Offset(w * 0.72f, h * 0.49f))
+            drawRoundRect(cloud, Offset(w * 0.22f, h * 0.44f), Size(w * 0.58f, h * 0.25f), androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
+        }
+        if (isRain) repeat(5) { i ->
+            val x = w * (0.28f + i * 0.11f)
+            val y = h * (0.75f + ((phase + i * 0.19f) % 1f) * 0.16f)
+            drawLine(Color(0xFF65BFFF), Offset(x, y), Offset(x - w * 0.045f, y + h * 0.12f), w * 0.045f, cap = StrokeCap.Round)
+        }
+        if (isSnow) repeat(6) { i ->
+            val x = w * (0.22f + i * 0.11f)
+            val y = h * (0.72f + ((phase + i * 0.13f) % 1f) * 0.19f)
+            drawCircle(Color.White, w * 0.035f, Offset(x, y))
+        }
+        if (isWind) repeat(3) { i ->
+            val y = h * (0.70f + i * 0.10f)
+            val start = w * (0.12f + ((phase + i * 0.2f) % 1f) * 0.08f)
+            drawLine(tint, Offset(start, y), Offset(start + w * 0.70f, y), w * 0.035f, cap = StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, editable: Boolean = true, title: String? = null) {
+    WidgetLongPressHost("weather", ui, modifier, editable) {
+        val h = LocalTheme.current.hues
+        val w = ui.live.weather
+        Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
+            if (w == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(ui.city.name + " • internet gerekir", color = Ink.muted, fontSize = 9.sp)
+                    }
                 }
-            }
-            if (forecast && w.days.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    w.days.drop(1).take(5).forEach { d ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(d.label, color = Ink.muted, fontSize = 8.sp)
-                            Icon(wxIcon(d.code), null, tint = h.a, modifier = Modifier.size(14.dp))
-                            Text(d.max.toString() + "°", color = Ink.text, fontSize = 9.sp)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedWeatherGlyph(w.code, h.a, Modifier.size(38.dp), windy = w.wind >= 25)
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(wxText(w.code), color = Ink.text, fontSize = 10.sp)
+                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                    }
+                }
+                val updatedMinutes = ((System.currentTimeMillis() - w.fetchedAt).coerceAtLeast(0L) / 60_000L).toInt()
+                Text(
+                    when {
+                        updatedMinutes < 1 -> "Şimdi güncellendi"
+                        updatedMinutes == 1 -> "1 dakika önce güncellendi"
+                        else -> updatedMinutes.toString() + " dakika önce güncellendi"
+                    },
+                    color = Ink.muted, fontSize = 7.sp, maxLines = 1
+                )
+                if (forecast && w.days.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        w.days.take(5).forEach { d ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                                Text(d.label, color = Ink.muted, fontSize = 8.sp)
+                                AnimatedWeatherGlyph(d.code, h.a, Modifier.size(23.dp), windy = w.wind >= 25)
+                                Text(d.max.toString() + "° / " + d.min.toString() + "°", color = Ink.text, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -195,28 +405,8 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
 
 // ───────────────────────── Namaz vakitleri ─────────────────────────
 @Composable
-fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false) {
-    val h = LocalTheme.current.hues
-    val now = rememberNow(1000)
-    val city = ui.city
-    val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-    val today = remember(city, day) { Prayer.times(city, Calendar.getInstance()) }
-    val next = Prayer.next(city, now)
-    Panel(modifier, "Namaz vakitleri") {
-        if (list) {
-            today.forEach { p ->
-                val isNext = next != null && p.millis == next.millis
-                Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                    Text(p.name, color = if (isNext) h.a else Ink.muted, fontSize = 10.sp, modifier = Modifier.weight(1f), fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal)
-                    Text(Prayer.fmt(p.millis), color = if (isNext) h.a else Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        } else if (next != null) {
-            Text(next.name + " • " + city.name, color = Ink.muted, fontSize = 9.sp)
-            Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Kalan süre: " + Prayer.remaining(next.millis, now), color = h.a, fontSize = 10.sp)
-        } else Text("Vakit hesaplanamadı", color = Ink.muted, fontSize = 10.sp)
-    }
+fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false, editable: Boolean = true, fullDashboard: Boolean = false, expanded: Boolean = false) {
+    WidgetLongPressHost("prayer", ui, modifier, editable) { if (fullDashboard) PrayerDashboard(ui, Modifier.fillMaxSize(), expanded) else PrayerMiniPanel(ui, Modifier.fillMaxSize()) }
 }
 
 // ───────────────────────── Sistem durumu ─────────────────────────
@@ -238,53 +428,78 @@ fun MiniRing(pct: Int, label: String, size: Dp = 52.dp) {
 }
 
 @Composable
-fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true) {
+    WidgetLongPressHost("system", ui, modifier, editable) {
     val s = ui.live.stats
     val b = ui.live.battery
-    Panel(modifier, "Sistem durumu") {
+    val h = LocalTheme.current.hues
+    Panel(Modifier.fillMaxSize(), "Sistem durumu") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            MiniRing(s.ramPct, "RAM")
-            MiniRing(s.storagePct, "Depolama")
-            if (b != null) MiniRing(b, "Pil") else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(24.dp))
-                Text(s.net, color = Ink.muted, fontSize = 8.sp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                MiniRing(s.ramPct, "RAM", 46.dp)
+                Text(s.ramText, color = Ink.muted, fontSize = 7.sp, maxLines = 1, softWrap = false)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                MiniRing(s.storagePct, "Depolama", 46.dp)
+                Text(s.storageText, color = Ink.muted, fontSize = 7.sp, maxLines = 1, softWrap = false)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                if (b != null) {
+                    MiniRing(b, "Pil", 46.dp)
+                    Text(if (ui.live.charging) "Şarj oluyor" else "Pil seviyesi", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                } else {
+                    Icon(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, tint = h.a, modifier = Modifier.size(24.dp))
+                    Text(s.net, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(if (ui.live.bluetooth == true) "Bluetooth açık" else "Ağ durumu", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                }
             }
         }
+    }
     }
 }
 
 // ───────────────────────── Medya ─────────────────────────
 @Composable
-fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true) {
+    WidgetLongPressHost("media", ui, modifier, editable) {
     val h = LocalTheme.current.hues
     val m = ui.live.media
-    Panel(modifier, "Şu an çalıyor") {
+    Panel(Modifier.fillMaxSize(), "Şu an çalıyor") {
         when {
             !ui.live.mediaPermission -> {
                 Text("Medya bilgisi için bildirim erişimi gerekir.", color = Ink.muted, fontSize = 9.sp)
                 Spacer(Modifier.height(4.dp))
-                GlassButton("İzin ver", Icons.Rounded.Notifications) { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") }
+                GlassButton("İzin ver", Icons.Rounded.Notifications) { ui.go("permissions") }
             }
             m == null -> Text("Çalan medya yok.", color = Ink.muted, fontSize = 10.sp)
-            else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
-                    if (m.art != null) Image(m.art, null, Modifier.fillMaxSize())
-                    else Icon(Icons.Rounded.ViewInAr, null, tint = h.a, modifier = Modifier.align(Alignment.Center).size(22.dp))
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(m.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MiniIcon(Icons.Rounded.SkipPrevious) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
-                        MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
-                            try { if (m.playing) m.controller.transportControls.pause() else m.controller.transportControls.play() } catch (_: Exception) {}
-                        }
-                        MiniIcon(Icons.Rounded.SkipNext) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
+            else -> Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
+                        if (m.art != null) Image(m.art, null, Modifier.fillMaxSize())
+                        else Icon(Icons.Rounded.ViewInAr, null, tint = h.a, modifier = Modifier.align(Alignment.Center).size(22.dp))
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(m.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MiniIcon(Icons.Rounded.SkipPrevious) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
+                            MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
+                                try { if (m.playing) m.controller.transportControls.pause() else m.controller.transportControls.play() } catch (_: Exception) {}
+                            }
+                            MiniIcon(Icons.Rounded.SkipNext) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ui.apps.firstOrNull { it.pkg == m.packageName }?.let { app ->
+                        GlassButton("Uygulamayı aç", Icons.Rounded.PlayArrow, Modifier.weight(1f)) { ui.open(app) }
+                    }
+                    GlassButton("Medya merkezi", Icons.Rounded.Dashboard, Modifier.weight(1f)) { ui.go("nowplaying") }
                 }
             }
         }
+    }
     }
 }
 
@@ -300,17 +515,22 @@ fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () 
 
 // ───────────────────────── Hızlı erişim ─────────────────────────
 @Composable
-fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier) {
-    Panel(modifier, "Hızlı erişim") {
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            GlassButton("Wi‑Fi", Icons.Rounded.Wifi, Modifier.weight(1f)) { ui.system(Settings.ACTION_WIFI_SETTINGS) }
-            GlassButton("Bluetooth", Icons.Rounded.Bluetooth, Modifier.weight(1f)) { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) }
+fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true) {
+    WidgetLongPressHost("quick", ui, modifier, editable) {
+    val s = ui.live.stats
+    val bt = ui.live.bluetooth
+    val muted = ui.live.muted || ui.live.volumePct == 0
+    Panel(Modifier.fillMaxSize(), "Hızlı erişim") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            GlassButton(if (s.netOn) s.net else "Wi‑Fi kapalı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, Modifier.weight(1f), selected = s.netOn) { ui.system(Settings.ACTION_WIFI_SETTINGS) }
+            GlassButton(when (bt) { true -> "Bluetooth açık"; false -> "Bluetooth kapalı"; null -> "Bluetooth" }, if (bt == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, Modifier.weight(1f), selected = bt == true) { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) }
         }
         Spacer(Modifier.height(5.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             GlassButton("Ekran", Icons.Rounded.Tune, Modifier.weight(1f)) { ui.system(Settings.ACTION_DISPLAY_SETTINGS) }
-            GlassButton("Ses", Icons.Rounded.VolumeUp, Modifier.weight(1f)) { ui.system(Settings.ACTION_SOUND_SETTINGS) }
+            GlassButton("Ses %${if (muted) 0 else ui.live.volumePct}", if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Modifier.weight(1f), selected = !muted) { ui.quick() }
         }
+    }
     }
 }
 
@@ -331,12 +551,30 @@ fun StatusIcons(ui: UiCtx) {
         StatusBtn(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, if (s.netOn) h.a else Ink.muted) { ui.quick() }
         ui.live.bluetooth?.let { on -> StatusBtn(if (on) Icons.Rounded.Bluetooth else Icons.Rounded.BluetoothDisabled, if (on) h.a else Ink.muted) { ui.quick() } }
         StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Ink.text) { ui.quick() }
-        if (ui.live.usb > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Usb, null, tint = h.a, modifier = Modifier.size(16.dp)); Text(ui.live.usb.toString(), color = Ink.text, fontSize = 10.sp)
+        if (ui.live.usb > 0) Row(
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(h.a.copy(alpha = 0.10f)).padding(horizontal = 5.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.Usb, null, tint = h.a, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(3.dp))
+            Text(ui.live.usb.toString(), color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
         }
-        ui.live.battery?.let { b -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.BatteryStd, null, tint = if (ui.live.charging) h.c else h.a, modifier = Modifier.size(16.dp)); Text("%$b", color = Ink.text, fontSize = 10.sp)
-        } }
+        ui.live.battery?.let { b ->
+            val batteryTint = when {
+                ui.live.charging -> h.c
+                b <= 15 -> Color(0xFFFF6577)
+                b <= 30 -> Color(0xFFFFC56B)
+                else -> h.a
+            }
+            Row(
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(batteryTint.copy(alpha = 0.10f)).padding(horizontal = 5.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(if (ui.live.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = batteryTint, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(3.dp))
+                Text("%$b", color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
         FocusBox(Modifier.size(30.dp), CircleShape, onClick = { ui.go("notif") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Notifications, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(17.dp))
@@ -352,7 +590,7 @@ fun StatusIcons(ui: UiCtx) {
 @Composable
 fun ThemeChip(ui: UiCtx) {
     val t = LocalTheme.current
-    GlassButton(t.title.lowercase().replaceFirstChar { it.uppercase() } + " ▾", Icons.Rounded.Dashboard) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
+    GlassButton(t.title, Icons.Rounded.Palette) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
 }
 
 @Composable
@@ -361,10 +599,21 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
     val w = ui.live.weather
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (ui.cfg.wClock.value) ClockBlock(ui, 26.sp, dateSize = 9.sp)
-        Spacer(Modifier.width(14.dp))
-        if (ui.cfg.wWeather.value && w != null) {
-            Icon(wxIcon(w.code), null, tint = h.a, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(5.dp))
-            Column { Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold); Text(ui.city.name, color = Ink.muted, fontSize = 8.sp) }
+        if (ui.cfg.wClock.value && ui.cfg.wWeather.value) Spacer(Modifier.width(14.dp))
+        if (ui.cfg.wWeather.value) {
+            if (w != null) {
+                Icon(wxIcon(w.code), null, tint = h.a, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(5.dp))
+                Column {
+                    Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(ui.city.name, color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                }
+            } else {
+                Column {
+                    Text("Hava durumu", color = Ink.muted, fontSize = 9.sp)
+                    Text(ui.city.name, color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                }
+            }
         }
         Spacer(Modifier.weight(1f))
         StatusIcons(ui)
@@ -372,46 +621,413 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
     }
 }
 
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun rememberFeedThumbnail(url: String, articleUrl: String = ""): ImageBitmap? {
+    val bitmap by produceState<ImageBitmap?>(null, url, articleUrl) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                fun imageFrom(target: String): ImageBitmap? {
+                    if (!target.startsWith("https://") && !target.startsWith("http://")) return null
+                    val c = (URL(target).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 4500; readTimeout = 5500; instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                    }
+                    return try {
+                        if (c.responseCode !in 200..299 || c.contentLengthLong > 4L * 1024L * 1024L) null
+                        else c.inputStream.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() }
+                    } finally { c.disconnect() }
+                }
+                imageFrom(url) ?: run {
+                    if (articleUrl.isBlank()) null else {
+                        val c = (URL(articleUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 4500; readTimeout = 5500; instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                        }
+                        val html = try { if (c.responseCode in 200..299) c.inputStream.bufferedReader().use { it.readText().take(700_000) } else "" } finally { c.disconnect() }
+                        val image = Regex("""<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.getOrNull(1)
+                            ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.getOrNull(1)
+                        imageFrom(image.orEmpty())
+                    }
+                }
+            }.getOrNull()
+        }
+    }
+    return bitmap
+}
+
+/** TV haber kanallarındaki gibi görselli ve hızlı akan son dakika bandı. */
+@Composable
+fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
+    val snapshot = ui.live.newsFeed
+    val context = LocalContext.current
+    val sizePrefs = remember { context.getSharedPreferences("hayalos_news_ticker", Context.MODE_PRIVATE) }
+    var sizeScale by remember { mutableStateOf(sizePrefs.getFloat("size_scale", 0.8f).coerceIn(0.6f, 1.2f)) }
+    var showSizeSettings by remember { mutableStateOf(false) }
+    val uniqueItems = remember(snapshot.items) {
+        snapshot.items.distinctBy { item ->
+            item.link.trim().ifBlank { item.title.trim().lowercase(Locale("tr")) }
+        }
+    }
+    var currentIndex by remember(uniqueItems) { mutableStateOf(0) }
+    var opened by remember { mutableStateOf<FeedItem?>(null) }
+    LaunchedEffect(uniqueItems) {
+        currentIndex = 0
+        while (uniqueItems.isNotEmpty()) {
+            currentIndex = (currentIndex + 1) % uniqueItems.size
+            delay(5_000L)
+        }
+    }
+    val item = uniqueItems.getOrNull(currentIndex)
+    val scaledHeight = 48.dp * sizeScale
+    Row(
+        modifier.fillMaxWidth().height(scaledHeight).clip(RoundedCornerShape(9.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xF51A202B), Color(0xF5121A27), Color(0xF51A202B))))
+            .border(1.dp, Color(0xAAE44756), RoundedCornerShape(9.dp))
+            .clickable(enabled = item?.link?.isNotBlank() == true) { if (item != null) opened = item }
+            .padding(horizontal = 6.dp * sizeScale, vertical = 3.dp * sizeScale),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp * sizeScale)
+    ) {
+        Box(Modifier.width(70.dp * sizeScale).fillMaxHeight().clip(RoundedCornerShape(6.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFE94757), Color(0xFFB91F35)))), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text("● CANLI", color = Color.White.copy(alpha = 0.9f), fontSize = 6.sp * sizeScale, fontWeight = FontWeight.Bold)
+                Text("SON DAKİKA", color = Color.White, fontSize = 8.sp * sizeScale, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            }
+        }
+        val thumbnail = rememberFeedThumbnail(item?.imageUrl.orEmpty(), item?.link.orEmpty())
+        Box(Modifier.size(width = 61.dp * sizeScale, height = 35.dp * sizeScale).clip(RoundedCornerShape(5.dp)).background(Color(0xFF293648)), contentAlignment = Alignment.Center) {
+            if (thumbnail != null) Image(thumbnail, "Haber fotoğrafı", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else Icon(Icons.Rounded.Public, null, tint = Color(0xFF8FA6C2), modifier = Modifier.size(18.dp * sizeScale))
+        }
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(3.dp)), verticalArrangement = Arrangement.Center) {
+            val headline = item?.title ?: (snapshot.error ?: "Son dakika haberleri yükleniyor…")
+            Text(headline, color = Color.White, fontSize = 9.sp * sizeScale,
+                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, velocity = 43.dp * sizeScale, initialDelayMillis = 0))
+            Text(item?.detail?.takeIf { it.isNotBlank() } ?: "Türkiye • Güncel haber akışı", color = Color(0xFFFFA6AE), fontSize = 6.sp * sizeScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.size(5.dp * sizeScale).clip(CircleShape).background(Color(0xFFFF475B)))
+            Text("CANLI", color = Color(0xFFFF9AA5), fontSize = 6.sp * sizeScale, fontWeight = FontWeight.ExtraBold)
+        }
+        Icon(Icons.Rounded.Tune, "Haber bandı boyut ayarı", tint = Color(0xFF9EB6C8),
+            modifier = Modifier.size(16.dp * sizeScale).clickable { showSizeSettings = true })
+    }
+    if (showSizeSettings) {
+        Dialog(onDismissRequest = { showSizeSettings = false }) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF142131)).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Haber bandı boyutu", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Genişlik ve yükseklik ölçeği: %${(sizeScale * 100).toInt()}", color = Color(0xFFB9C5D4), fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton("−", Icons.Rounded.Tune, Modifier.weight(1f)) {
+                        sizeScale = (sizeScale - 0.1f).coerceAtLeast(0.6f)
+                        sizePrefs.edit().putFloat("size_scale", sizeScale).apply()
+                    }
+                    GlassButton("+", Icons.Rounded.Tune, Modifier.weight(1f)) {
+                        sizeScale = (sizeScale + 0.1f).coerceAtMost(1.2f)
+                        sizePrefs.edit().putFloat("size_scale", sizeScale).apply()
+                    }
+                }
+                GlassButton("Tamam", Icons.Rounded.Stop, Modifier.fillMaxWidth()) { showSizeSettings = false }
+            }
+        }
+    }
+    opened?.let { selected ->
+        Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827))) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(selected.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
+                    GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
+                }
+                AndroidView(factory = { context -> WebView(context).apply {
+                    settings.javaScriptEnabled = false; settings.domStorageEnabled = false; webViewClient = WebViewClient(); loadUrl(selected.link)
+                } }, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false) {
+    val feedItems = remember(snapshot.items) {
+        snapshot.items.distinctBy { item ->
+            item.title.trim().lowercase(trLocale).replace(Regex("[^\\p{L}\\p{N}]"), "")
+                .ifBlank { item.link.substringBefore("?").trimEnd('/').lowercase(trLocale) }
+        }
+    }
+    var opened by remember { mutableStateOf<FeedItem?>(null) }
+    val pulse = rememberInfiniteTransition(label = "feed-live").animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(850), repeatMode = RepeatMode.Reverse),
+        label = "feed-pulse"
+    ).value
+    val tickerLabel = when {
+        title.contains("haber", true) -> "SON DAKİKA"
+        title.contains("spor", true) -> "CANLI SKOR"
+        title.contains("döviz", true) || title.contains("kur", true) -> "PİYASA"
+        else -> "CANLI AKIŞ"
+    }
+    val tickerText = remember(snapshot.items) {
+        feedItems.joinToString("     •     ") { item ->
+            buildString {
+                append(item.title)
+                if (item.detail.isNotBlank()) append("  ").append(item.detail)
+            }
+        }
+    }
+    Panel(modifier, title = title, pad = 7.dp) {
+        if (expanded) {
+            if (feedItems.isEmpty()) {
+                Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp)
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxWidth().weight(1f).focusGroup(),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    items(feedItems.take(8)) { item ->
+                        FocusBox(
+                            Modifier.fillMaxWidth(),
+                            RoundedCornerShape(8.dp),
+                            onClick = { if (item.link.isNotBlank()) opened = item }
+                        ) { focused ->
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else Color(0x221D2A3A))
+                                    .border(1.dp, if (focused) LocalTheme.current.hues.a else Color.Transparent, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val thumbnail = rememberFeedThumbnail(item.imageUrl, item.link)
+                                if (thumbnail != null) {
+                                    Image(thumbnail, contentDescription = null, modifier = Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                } else {
+                                    Box(Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x332D3B50)), contentAlignment = Alignment.Center) {
+                                        Text("i", color = Ink.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(item.title, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("●", color = Color(0xFFFF465B).copy(alpha = pulse), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    tickerLabel,
+                    color = if (tickerLabel == "SON DAKİKA") Color(0xFFFF6677) else LocalTheme.current.hues.a,
+                    fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
+                )
+                Box(Modifier.width(1.dp).height(15.dp).background(Ink.line))
+                if (tickerText.isBlank()) {
+                    Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+                } else {
+                    Text(
+                        tickerText,
+                        color = Ink.text,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.weight(1f).basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            velocity = 18.dp,
+                            initialDelayMillis = 900
+                        ).clickable(enabled = feedItems.firstOrNull()?.link?.isNotBlank() == true) {
+                            opened = feedItems.firstOrNull()
+                        }
+                    )
+                }
+                Text(if (snapshot.error != null) "ÖNB." else "CANLI", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+            }
+        }
+    }
+    opened?.let { item ->
+        Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827))) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
+                    GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
+                }
+                AndroidView(factory = { context -> WebView(context).apply {
+                    settings.javaScriptEnabled = false
+                    settings.domStorageEnabled = false
+                    webViewClient = WebViewClient()
+                    loadUrl(item.link)
+                } }, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+    val selected = ui.apps.filter { it.pkg in ui.store.appWidgets || it.kind == Kind.VIDEO }
+        .distinctBy { it.pkg }.take(10)
+    val refreshTick = rememberNow(4000)
+    val notices = remember(refreshTick) { HayalNotificationListener.items.toList() }
+    Panel(modifier, "İnteraktif uygulama akışı", pad = 10.dp) {
+        if (selected.isEmpty()) {
+            Text("Film ve dizi kartları için Uygulamalar bölümünden video uygulamalarını seç.", color = Ink.muted, fontSize = 9.sp)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.focusGroup()) {
+                items(selected, key = { it.pkg }) { app ->
+                    val nowPlaying = ui.live.media?.takeIf { it.packageName == app.pkg }
+                    val latest = notices.filter { it.packageName == app.pkg }
+                        .distinctBy { it.title.trim().lowercase(trLocale) }.take(if (nowPlaying != null) 1 else 2)
+                    FocusBox(
+                        Modifier.width(194.dp).height(132.dp),
+                        onLongClick = { ui.sheet(app) },
+                        onClick = { ui.open(app) }
+                    ) { focused ->
+                        Column(
+                            Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                                .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else Color(0x44131D30))
+                                .border(1.dp, if (focused) LocalTheme.current.hues.a else Ink.line, RoundedCornerShape(13.dp))
+                                .padding(9.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Image(app.icon, app.label, Modifier.size(30.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.label, color = if (focused) LocalTheme.current.hues.a else Ink.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("İÇERİK KARTI", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Icon(Icons.Rounded.PlayArrow, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
+                            }
+                            if (nowPlaying != null) {
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(LocalTheme.current.hues.a.copy(alpha = 0.13f)).padding(horizontal = 6.dp, vertical = 5.dp)) {
+                                    Text(if (nowPlaying.playing) "ŞİMDİ OYNATILIYOR" else "SON MEDYA", color = LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(nowPlaying.title, color = Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (nowPlaying.artist.isNotBlank()) Text(nowPlaying.artist, color = Ink.muted, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (latest.isNotEmpty()) {
+                                latest.forEach { notice ->
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Color(0x221A2638)).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                                        Text(notice.title.ifBlank { "Yeni içerik" }, color = Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (notice.body.isNotBlank()) Text(notice.body, color = Ink.muted, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            } else {
+                                Text("Uygulamada devam eden veya yeni içerik varsa burada gösterilir.", color = Ink.muted, fontSize = 8.sp, maxLines = 2)
+                                Text(if (ui.live.mediaPermission) "Son içerik bildirimi bekleniyor" else "İçerik akışı için bildirim erişimi gerekli", color = LocalTheme.current.hues.a, fontSize = 7.sp, maxLines = 1)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text("Açmak için OK • Düzenlemek için uzun bas", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ───────────────────────── Dock ─────────────────────────
 @Composable
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+    if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
-    val shape = when (t.dockStyle) {
+    val context = LocalContext.current
+    val advanced = remember(context) { AdvancedPrefs(context) }
+    val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
+    val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
+    val showLabels = dockPrefs.getBoolean("showLabels", false)
+    val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
+    val macStyle = dockPrefs.getInt("visualStyle", 0) == 4
+    val dockRows = advanced.dockRowsFor(t.id)
+    val shape = if (macStyle) RoundedCornerShape(30.dp) else when (t.dockStyle) {
         0, 2 -> RoundedCornerShape(40.dp)
         3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
         else -> RoundedCornerShape(14.dp)
     }
-    val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g).coerceIn(0.05f, 0.97f))
-    val borderBrush = if (t.dockStyle == 2) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c)) else Brush.horizontalGradient(listOf(t.border1, t.border2))
-    Row(
-        modifier.clip(shape).background(fill)
-            .background(Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = 0.06f), t.hues.b.copy(alpha = 0.10f))))
-            .border(if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)
+    val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
+    val borderBrush = if (macStyle) Brush.verticalGradient(listOf(Color(0xDDF7FAFF), Color(0x88AAB8CC))) else if (t.dockStyle == 2) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c)) else Brush.horizontalGradient(listOf(t.border1, t.border2))
+    val dockBackground = if (macStyle) Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha))) else Brush.verticalGradient(listOf(fill, fill))
+    Box(
+        modifier.clip(shape).background(dockBackground)
+            .then(if (backgroundAlpha > 0f) Modifier.border(if (macStyle) 1.4.dp else if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
+            .padding(horizontal = if (macStyle) 14.dp else 10.dp, vertical = if (macStyle) 7.dp else 4.dp)
     ) {
-        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            items(ui.dock, key = { it.pkg }) { AppTile(it, ui, size, label = false) }
+        if (dockRows == 1) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (ui.dock.isEmpty()) {
+                    GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
+                } else {
+                    LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
+                        items(ui.dock.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
+                    }
+                    GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                }
+            }
+        } else {
+            val rows = dockRows.coerceIn(2, 3)
+            val perRow = (ui.dock.size + rows - 1) / rows
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                repeat(rows) { rowIndex ->
+                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        LazyRow(
+                            Modifier.weight(1f).fillMaxWidth().focusGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(itemGap),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items(ui.dock.drop(rowIndex * perRow).take(perRow), key = { it.pkg }) {
+                                AppTile(it, ui, (size * (if (rows == 3) 0.48f else 0.62f) * iconScale).coerceIn(18.dp, 54.dp), label = showLabels)
+                            }
+                        }
+                        if (rowIndex == rows - 1) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                    }
+                }
+            }
         }
-        GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
     }
 }
 
 /** Dikey dock (Midnight Ocean). */
 @Composable
 fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+    if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
+    val context = LocalContext.current
+    val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
+    val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
+    val showLabels = dockPrefs.getBoolean("showLabels", false)
+    val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(30.dp)
     Column(
-        modifier.clip(shape).background(t.panelFill.copy(alpha = (t.panelFill.alpha * g).coerceIn(0.05f, 0.97f)))
-            .border(1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape).padding(vertical = 8.dp, horizontal = 6.dp),
+        modifier.clip(shape).background(t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f)))
+            .then(if (backgroundAlpha > 0f) Modifier.border(1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         HLogo(34.dp)
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            items(ui.dock, key = { it.pkg }) { AppTile(it, ui, size, label = false) }
+        if (ui.dock.isEmpty()) {
+            FocusBox(Modifier.size(42.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { focused ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Add, null, tint = if (focused) t.hues.a else Ink.text, modifier = Modifier.size(21.dp))
+                }
+            }
+        } else {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
+                items(ui.dock.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
+            }
         }
         FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = if (f) t.hues.a else Ink.text, modifier = Modifier.size(20.dp)) }
@@ -436,28 +1052,43 @@ fun BrandMark(logo: Dp = 34.dp) {
 @Composable
 fun AnalogClockPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
+    val style = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
     val now = rememberNow(1000)
-    Panel(modifier) {
+    val accent = when (style) {
+        11, 15 -> Color(0xFFFFD479)
+        13, 19 -> Color(0xFF62D9FF)
+        16 -> Color(0xFF79E0B0)
+        18 -> Color.White
+        else -> h.a
+    }
+    Panel(modifier, "Analog saat") {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxHeight().aspectRatio(1f)) {
-                val r = size.minDimension / 2f
+                val r = size.minDimension * 0.46f
                 val c = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(Ink.line, r, c, style = Stroke(2.dp.toPx()))
-                for (i in 0 until 12) {
-                    val a = Math.toRadians(i * 30.0 - 90.0)
-                    val inner = if (i % 3 == 0) 0.80f else 0.88f
-                    drawLine(if (i % 3 == 0) h.a else Ink.muted, Offset(c.x + (r * inner * Math.cos(a)).toFloat(), c.y + (r * inner * Math.sin(a)).toFloat()), Offset(c.x + (r * 0.95f * Math.cos(a)).toFloat(), c.y + (r * 0.95f * Math.sin(a)).toFloat()), 2f)
+                val stroke = (size.minDimension * if (style == 17) 0.035f else 0.018f).coerceAtLeast(1.dp.toPx())
+                drawCircle(accent.copy(alpha = 0.12f), r, c)
+                drawCircle(accent, r, c, style = Stroke(stroke))
+                if (style == 14 || style == 17) drawCircle(accent.copy(alpha = 0.45f), r * 0.84f, c, style = Stroke(stroke * 0.65f))
+                for (i in 0 until 60) {
+                    val a = Math.toRadians(i * 6.0 - 90.0)
+                    val major = i % 5 == 0
+                    val inner = r * if (major) 0.78f else 0.89f
+                    val outer = r * 0.94f
+                    val p1 = Offset(c.x + inner * Math.cos(a).toFloat(), c.y + inner * Math.sin(a).toFloat())
+                    val p2 = Offset(c.x + outer * Math.cos(a).toFloat(), c.y + outer * Math.sin(a).toFloat())
+                    if (style == 11 && major) drawCircle(accent, stroke * 1.25f, p2)
+                    else drawLine(if (major) accent else accent.copy(alpha = 0.45f), p1, p2, if (major) stroke * 1.5f else stroke * 0.65f, StrokeCap.Round)
                 }
                 val cal = Calendar.getInstance().apply { timeInMillis = now }
-                val hr = (cal.get(Calendar.HOUR) + cal.get(Calendar.MINUTE) / 60f) * 30f - 90f
-                val mn = cal.get(Calendar.MINUTE) * 6f - 90f
-                val sc = cal.get(Calendar.SECOND) * 6f - 90f
-                fun hand(deg: Float, len: Float, w: Float, col: Color) {
-                    val a = Math.toRadians(deg.toDouble())
-                    drawLine(col, c, Offset(c.x + (r * len * Math.cos(a)).toFloat(), c.y + (r * len * Math.sin(a)).toFloat()), w, StrokeCap.Round)
+                fun hand(degrees: Float, length: Float, width: Float, color: Color) {
+                    val a = Math.toRadians(degrees.toDouble() - 90.0)
+                    drawLine(color, c, Offset(c.x + r * length * Math.cos(a).toFloat(), c.y + r * length * Math.sin(a).toFloat()), width, StrokeCap.Round)
                 }
-                hand(hr, 0.5f, 5.dp.toPx(), Ink.text); hand(mn, 0.75f, 3.dp.toPx(), Ink.text); hand(sc, 0.82f, 1.5.dp.toPx(), h.a)
-                drawCircle(h.a, 3.dp.toPx(), c)
+                hand((cal.get(Calendar.HOUR) + cal.get(Calendar.MINUTE) / 60f) * 30f, 0.48f, stroke * 2.7f, Ink.text)
+                hand(cal.get(Calendar.MINUTE) * 6f, 0.72f, stroke * 1.65f, Ink.text)
+                if (style != 12 && style != 18) hand(cal.get(Calendar.SECOND) * 6f, 0.82f, stroke * 0.7f, accent)
+                drawCircle(accent, stroke * 2.1f, c)
             }
         }
     }
@@ -466,79 +1097,173 @@ fun AnalogClockPanel(modifier: Modifier = Modifier) {
 @Composable
 fun CalendarPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val cal = Calendar.getInstance()
-    val today = cal.get(Calendar.DAY_OF_MONTH)
-    val first = (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
-    val offset = (first.get(Calendar.DAY_OF_WEEK) + 5) % 7   // Pazartesi başlangıç
-    val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-    Panel(modifier, SimpleDateFormat("MMMM yyyy", trLocale).format(Date()).replaceFirstChar { it.uppercase() }, pad = 8.dp) {
-        Row(Modifier.fillMaxWidth()) { listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa").forEach { Text(it, color = Ink.muted, fontSize = 7.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) } }
-        var d = 1 - offset
-        while (d <= days) {
+    var monthOffset by remember { mutableStateOf(0) }
+    val today = Calendar.getInstance()
+    val month = (today.clone() as Calendar).apply {
+        add(Calendar.MONTH, monthOffset)
+        set(Calendar.DAY_OF_MONTH, 1)
+    }
+    val firstWeekday = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
+    val monthDays = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val title = SimpleDateFormat("MMMM yyyy", trLocale).format(month.time)
+        .replaceFirstChar { it.uppercase(trLocale) }
+    Panel(modifier, "Takvim", pad = 8.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FocusBox(Modifier.size(width = 34.dp, height = 30.dp), CircleShape, onClick = { monthOffset-- }) { focused ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("‹", color = if (focused) h.a else Ink.text, fontSize = 22.sp)
+                }
+            }
+            Text(title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            FocusBox(Modifier.size(width = 34.dp, height = 30.dp), CircleShape, onClick = { monthOffset++ }) { focused ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("›", color = if (focused) h.a else Ink.text, fontSize = 22.sp)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa").forEach {
+                Text(it, color = Ink.muted, fontSize = 7.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            }
+        }
+        for (week in 0 until 6) {
             Row(Modifier.fillMaxWidth()) {
-                for (i in 0 until 7) {
-                    val n = d + i
-                    val isToday = n == today
-                    Box(Modifier.weight(1f).padding(1.dp).clip(CircleShape).background(if (isToday) h.a else Color.Transparent), contentAlignment = Alignment.Center) {
-                        Text(if (n in 1..days) n.toString() else "", color = if (isToday) Color(0xFF050609) else Ink.text, fontSize = 8.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
+                for (day in 0 until 7) {
+                    val cell = week * 7 + day
+                    val number = cell - firstWeekday + 1
+                    val inMonth = number in 1..monthDays
+                    val isToday = monthOffset == 0 && inMonth && number == today.get(Calendar.DAY_OF_MONTH)
+                    val shownNumber = when {
+                        number < 1 -> {
+                            val previous = (month.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
+                            previous.getActualMaximum(Calendar.DAY_OF_MONTH) + number
+                        }
+                        number > monthDays -> number - monthDays
+                        else -> number
+                    }
+                    Box(
+                        Modifier.weight(1f).padding(1.dp).height(19.dp).clip(CircleShape)
+                            .background(if (isToday) h.a else Color.Transparent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(shownNumber.toString(),
+                            color = if (isToday) Color(0xFF050609) else if (inMonth) Ink.text else Ink.muted.copy(alpha = 0.42f),
+                            fontSize = 8.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
-            d += 7
         }
+        Text("Bugün: " + SimpleDateFormat("d MMMM", trLocale).format(today.time), color = Ink.muted, fontSize = 8.sp)
     }
 }
-
 @Composable
 fun WorldClockPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val now = rememberNow(10_000)
-    val zones = listOf("İstanbul" to "Europe/Istanbul", "Londra" to "Europe/London", "New York" to "America/New_York", "Tokyo" to "Asia/Tokyo", "Dubai" to "Asia/Dubai")
+    val now = rememberNow(1_000)
+    val zones = listOf(
+        "İstanbul" to "Europe/Istanbul",
+        "Londra" to "Europe/London",
+        "New York" to "America/New_York",
+        "Tokyo" to "Asia/Tokyo",
+        "Dubai" to "Asia/Dubai"
+    )
+    val localDay = Calendar.getInstance().apply {
+        timeInMillis = now
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }
     Panel(modifier, "Dünya saati", pad = 9.dp) {
-        zones.forEach { (n, id) ->
-            val f = SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone(id) }
-            Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                Text(n, color = Ink.muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
-                Text(f.format(Date(now)), color = if (id == "Europe/Istanbul") h.a else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        zones.forEach { (city, zoneId) ->
+            val zone = java.util.TimeZone.getTimeZone(zoneId)
+            val cityCalendar = Calendar.getInstance(zone).apply { timeInMillis = now }
+            val clock = SimpleDateFormat("HH:mm:ss", Locale.US).apply { timeZone = zone }
+            val date = SimpleDateFormat("EEE, d MMM", trLocale).apply { timeZone = zone }
+            val cityDay = (cityCalendar.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            val dayDelta = ((cityDay.timeInMillis - localDay.timeInMillis) / 86_400_000L).toInt()
+            val dayLabel = when (dayDelta) {
+                -1 -> "Dün"
+                0 -> "Bugün"
+                1 -> "Yarın"
+                else -> if (dayDelta < 0) "${-dayDelta} gün önce" else "${dayDelta} gün sonra"
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(city, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${date.format(cityCalendar.time)} · $dayLabel", color = Ink.muted, fontSize = 7.sp)
+                }
+                Text(clock.format(Date(now)), color = if (zoneId == "Europe/Istanbul") h.a else Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
-
 @Composable
 fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
-    val h = LocalTheme.current.hues
     Panel(modifier, "Kişisel not", "Düzenle", { ui.editNote() }) {
-        val n = ui.cfg.note.value
-        if (n.isBlank()) Text("Not yok. Düzenle'ye basarak yaz.", color = Ink.muted, fontSize = 10.sp)
-        else Text(n, color = Ink.text, fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        val note = ui.cfg.note.value.trim()
+        if (note.isBlank()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Henüz not eklenmedi", color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text("Kısa notlarını ve hatırlatmalarını burada sakla.", color = Ink.muted, fontSize = 9.sp)
+                GlassButton("Not yaz", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { ui.editNote() }
+            }
+        } else {
+            Text(note, color = Ink.text, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("${note.length} karakter", color = Ink.muted, fontSize = 7.sp, modifier = Modifier.weight(1f))
+                GlassButton("Düzenle", Icons.Rounded.Edit) { ui.editNote() }
+            }
+        }
     }
 }
-
 @Composable
 fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val now = rememberNow(500)
+    val ctx = LocalContext.current
+    val now = rememberNow(1_000L)
     val end = ui.live.timerEnd
     LaunchedEffect(end) {
         if (end > 0L) {
-            while (System.currentTimeMillis() < end) delay(300)
+            val remaining = end - System.currentTimeMillis()
+            if (remaining > 0L) delay(remaining)
             if (ui.live.timerEnd == end) {
                 ui.live.timerEnd = 0L
-                try { android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100).startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500) } catch (_: Exception) {}
+                runCatching {
+                    val alarmTone = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
+                    val toneStarted = alarmTone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1_500)
+                    if (toneStarted) {
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ alarmTone.release() }, 1_600L)
+                    } else {
+                        alarmTone.release()
+                    }
+                }
                 android.widget.Toast.makeText(ctx, "Zamanlayıcı doldu", android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }
     Panel(modifier, "Zamanlayıcı") {
         if (end > 0L) {
-            val s = ((end - now) / 1000).coerceAtLeast(0)
-            Text("%02d:%02d".format(s / 60, s % 60), color = h.a, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            GlassButton("Durdur", Icons.Rounded.Stop) { ui.live.timerEnd = 0L }
+            val seconds = ((end - now + 999L) / 1_000L).coerceAtLeast(0L)
+            val display = if (seconds >= 3_600L) {
+                "%02d:%02d:%02d".format(seconds / 3_600L, (seconds % 3_600L) / 60L, seconds % 60L)
+            } else "%02d:%02d".format(seconds / 60L, seconds % 60L)
+            Text(display, color = h.a, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Kalan süre", color = Ink.muted, fontSize = 8.sp)
+            GlassButton("Zamanlayıcıyı durdur", Icons.Rounded.Stop) { ui.live.timerEnd = 0L }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(5, 10, 15, 30).forEach { m -> GlassButton("$m dk", Icons.Rounded.Timer, Modifier.weight(1f)) { ui.live.timerEnd = System.currentTimeMillis() + m * 60_000L } }
+            Text("Hızlı zamanlayıcı başlat", color = Ink.muted, fontSize = 8.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(listOf(1, 3, 5, 10), listOf(15, 30, 45, 60)).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        row.forEach { minutes ->
+                            GlassButton(if (minutes == 60) "1 saat" else minutes.toString() + " dk", Icons.Rounded.Timer, Modifier.weight(1f)) {
+                                ui.live.timerEnd = System.currentTimeMillis() + minutes * 60_000L
+                            }
+                        }
+                    }
+                }
             }
         }
     }

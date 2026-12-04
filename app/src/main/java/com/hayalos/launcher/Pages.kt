@@ -2,21 +2,26 @@ package com.hayalos.launcher
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.ContextWrapper
 import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
 import android.view.KeyEvent as AndroidKeyEvent
 import android.widget.Toast
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,6 +35,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -42,7 +48,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -50,6 +60,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
@@ -72,15 +83,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -97,7 +114,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hayalos.launcher.service.HayalNotificationListener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -137,6 +157,9 @@ fun BootScreen() {
             val conv = (v / 0.5f).coerceIn(0f, 1f)
             val ease = 1f - (1f - conv) * (1f - conv)
             val maxR = maxOf(w, hh) * 0.55f
+            drawCircle(Brush.radialGradient(listOf(h.a.copy(alpha = 0.22f * (1f - v * 0.35f)), Color.Transparent), Offset(cx, cy), maxR * 0.34f), maxR * 0.34f, Offset(cx, cy))
+            drawCircle(h.a.copy(alpha = 0.16f + 0.18f * ease), maxR * (0.13f + 0.06f * ease), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx()))
+            drawCircle(h.b.copy(alpha = 0.12f + 0.18f * ease), maxR * (0.19f + 0.05f * ease), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4.dp.toPx()))
             bootParticles.forEach { s ->
                 val d = s[1] * maxR * (1f - ease)
                 val col = if (s[2] > 1.6f) h.a else h.b
@@ -150,13 +173,18 @@ fun BootScreen() {
             }
         }
         Column(
-            Modifier.align(Alignment.Center).graphicsLayer { alpha = ((p.value - 0.4f) / 0.25f).coerceIn(0f, 1f) },
+            Modifier.align(Alignment.Center).graphicsLayer {
+                val reveal = ((p.value - 0.34f) / 0.34f).coerceIn(0f, 1f)
+                alpha = reveal
+                scaleX = 0.82f + 0.18f * reveal
+                scaleY = 0.82f + 0.18f * reveal
+            },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             HLogo(120.dp)
             Spacer(Modifier.height(10.dp))
-            Text("HAYALOS", color = Ink.text, fontSize = 26.sp, letterSpacing = 9.sp, fontWeight = FontWeight.Bold)
-            Text("BEYOND THE SCREEN", color = h.a, fontSize = 10.sp, letterSpacing = 5.sp)
+            Text(LocalBrandName.current, color = Ink.text, fontSize = 26.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(LocalBrandTagline.current, color = h.a, fontSize = 10.sp, letterSpacing = 3.sp, maxLines = 1)
         }
     }
 }
@@ -183,7 +211,7 @@ data class SRow(val title: String, val desc: String, val value: String, val onCl
 @Composable
 fun SettingsList(rows: List<SRow>, modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+    LazyColumn(modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         items(rows) { r ->
             FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), onClick = r.onClick) { f ->
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +219,18 @@ fun SettingsList(rows: List<SRow>, modifier: Modifier = Modifier) {
                         Text(r.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(r.desc, color = Ink.muted, fontSize = 10.sp)
                     }
-                    Text(r.value, color = if (f) h.a else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    if (r.value == "Açık" || r.value == "Kapalı") {
+                        val enabled = r.value == "Açık"
+                        Box(
+                            Modifier.width(38.dp).height(20.dp).clip(CircleShape)
+                                .background(if (enabled) h.a.copy(alpha = 0.9f) else Ink.line.copy(alpha = 0.85f)),
+                            contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
+                        ) {
+                            Box(Modifier.padding(3.dp).size(14.dp).clip(CircleShape).background(Color.White))
+                        }
+                    } else {
+                        Text(r.value, color = if (f) h.a else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
                 }
             }
         }
@@ -210,10 +249,11 @@ fun AppSheet(
     LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
     val fav = app.pkg in store.favorites
     val inDock = app.pkg in store.dock
+    val inAppWidgets = app.pkg in store.appWidgets
     val hidden = app.pkg in store.hidden
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(330.dp).heightIn(max = 470.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828))
+            Modifier.fillMaxWidth(0.92f).widthIn(max = 330.dp).heightIn(max = 470.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828))
                 .padding(18.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -223,6 +263,7 @@ fun AppSheet(
             GlassButton("Aç", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth().focusRequester(fr), onClick = onOpen)
             GlassButton(if (fav) "Favorilerden çıkar" else "Favorilere ekle", if (fav) Icons.Rounded.Star else Icons.Rounded.StarBorder, Modifier.fillMaxWidth()) { store.toggleFav(app.pkg); onDismiss() }
             GlassButton(if (inDock) "Dock'tan çıkar" else "Dock'a ekle", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { store.toggleDock(app.pkg); onDismiss() }
+            GlassButton(if (inAppWidgets) "Uygulama kartını kaldır" else "Uygulama kartı oluştur", Icons.Rounded.Dashboard, Modifier.fillMaxWidth()) { store.toggleAppWidget(app.pkg); onDismiss() }
             if (inDock) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("← Sola taşı", Icons.Rounded.Apps, Modifier.weight(1f)) { store.moveDock(app.pkg, -1) }
                 GlassButton("Sağa taşı →", Icons.Rounded.Apps, Modifier.weight(1f)) { store.moveDock(app.pkg, 1) }
@@ -242,7 +283,7 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(120); try { fr.requestFocus() } catch (_: Exception) {} }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(360.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 360.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Uygulama adı", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Yalnızca HayalOS içinde görünür. Orijinal uygulama değişmez.", color = Ink.muted, fontSize = 10.sp)
             OutlinedTextField(
@@ -260,10 +301,11 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
 // ───────────────────────── Uygulama merkezi ─────────────────────────
 val AppTabs = listOf("Tümü", "Kullanıcı", "Sistem", "Oyun", "Medya", "Favoriler", "Son kullanılan", "Son yüklenen", "Gizli")
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit) {
     val cfg = ui.cfg; val store = ui.store
-    var tab by remember { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
+    var tab by rememberSaveable { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
     val sortNames = listOf("Alfabetik", "En çok kullanılan", "Son kullanılan")
     val visible = all.filter { it.pkg !in store.hidden }
     val list = when (tab) {
@@ -284,7 +326,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             Spacer(Modifier.width(8.dp))
             GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp).focusRestorer().focusGroup()) {
             items(AppTabs) { t -> GlassButton(t, Icons.Rounded.Apps, selected = tab == t) { tab = t } }
         }
         if (list.isEmpty()) Text(
@@ -309,14 +351,79 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
 }
 
+// ───────────────────────── Son uygulamalar değiştiricisi ─────────────────────────
+@Composable
+fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val store = ui.store
+    val recent = if (store.guestMode) emptyList() else ui.apps
+        .distinctBy { it.pkg }
+        .filter { (store.last[it.pkg] ?: 0L) > 0L }
+        .sortedWith(compareByDescending<TvApp> { store.last[it.pkg] ?: 0L }.thenBy { it.label.lowercase(TrLocale) })
+    val timeFormat = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
+        PageHeader("Açık / son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama", onBack) {
+            if (recent.isNotEmpty()) GlassButton("Geçmişi temizle", Icons.Rounded.Delete) { store.clearUsage() }
+        }
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Bu liste HayalOS üzerinden açılan son uygulamaları gösterir. Android TV güvenlik kuralları diğer uygulamaları arka plandan zorla kapatmaya izin vermez; Durdur düğmesi ilgili uygulamanın sistem bilgi ekranını açar. Buradan 'Zorla durdur' seçebilirsin.", color = Ink.muted, fontSize = 10.sp)
+        }
+        if (recent.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Apps, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(42.dp))
+                    Text(if (store.guestMode) "Misafir oturumunda uygulama geçmişi gösterilmez." else "Henüz açılmış uygulama yok.", color = Ink.muted, fontSize = 13.sp)
+                    if (!store.guestMode) GlassButton("Uygulamalara göz at", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
+                items(recent, key = { it.pkg }) { app ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FocusBox(Modifier.weight(1f).height(76.dp), RoundedCornerShape(22.dp),
+                            onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+                            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Image(app.icon, null, Modifier.size(48.dp))
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(app.label, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(timeFormat.format(Date(store.last[app.pkg] ?: 0L)), color = Ink.muted, fontSize = 10.sp)
+                                }
+                                Text((store.counts[app.pkg] ?: 0).toString() + " açılış", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+                                Spacer(Modifier.width(12.dp))
+                                Icon(Icons.Rounded.PlayArrow, null, tint = if (focused) LocalTheme.current.hues.a else Ink.muted)
+                            }
+                        }
+                        GlassButton("Durdur", Icons.Rounded.Settings) {
+                            runCatching {
+                                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                    .setData(android.net.Uri.parse("package:${app.pkg}"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }.onFailure {
+                                Toast.makeText(ctx, "Uygulama bilgi ekranı açılamadı.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ───────────────────────── Arama ─────────────────────────
 @Composable
 fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
-    var q by remember { mutableStateOf("") }
+    var q by rememberSaveable { mutableStateOf("") }
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); try { fr.requestFocus() } catch (_: Exception) {} }
-    val results = if (q.isBlank()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
+    val normalizedQuery = q.trim()
+    val results = remember(apps, normalizedQuery) {
+        if (normalizedQuery.isBlank()) apps.distinctBy { it.pkg }
+        else apps.distinctBy { it.pkg }
+            .filter { it.label.contains(normalizedQuery, ignoreCase = true) }
+            .sortedWith(compareBy<TvApp> { if (it.label.startsWith(normalizedQuery, ignoreCase = true)) 0 else 1 }.thenBy { it.label.lowercase(TrLocale) })
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Ara", "Uygulama adını yaz", onBack)
         OutlinedTextField(
@@ -331,9 +438,18 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
                 focusedLeadingIconColor = h.a, unfocusedLeadingIconColor = Ink.muted
             )
         )
-        Spacer(Modifier.height(12.dp))
-        if (results.isEmpty()) Text("Sonuç yok.", color = Ink.muted)
-        LazyVerticalGrid(
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(0.6f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (normalizedQuery.isBlank()) "${results.size} uygulama" else "${results.size} sonuç", color = Ink.muted, fontSize = 10.sp)
+            if (q.isNotEmpty()) GlassButton("Temizle", Icons.Rounded.Delete) { q = "" }
+        }
+        Spacer(Modifier.height(6.dp))
+        if (results.isEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("“$normalizedQuery” için sonuç bulunamadı.", color = Ink.muted, fontSize = 12.sp)
+                Text("Uygulama adının bir bölümünü deneyebilirsin.", color = Ink.muted, fontSize = 10.sp)
+            }
+        } else LazyVerticalGrid(
             columns = GridCells.Adaptive(120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(5.dp)
         ) {
@@ -355,28 +471,60 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
 fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val h = LocalTheme.current.hues
-    var list by remember { mutableStateOf(HayalNotificationListener.items.toList()) }
-    LaunchedEffect(Unit) { while (true) { list = HayalNotificationListener.items.toList(); delay(1500) } }
+    var list by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }) }
+    var listenerConnected by remember { mutableStateOf(HayalNotificationListener.connected) }
+    LaunchedEffect(Unit) {
+        HayalNotificationListener.restore(ctx)
+        while (true) {
+            list = HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }
+            listenerConnected = HayalNotificationListener.connected
+            delay(800)
+        }
+    }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Bildirim merkezi", list.size.toString() + " bildirim • yalnızca bu cihazda tutulur", onBack) {
+        PageHeader("Bildirim merkezi", "${list.size} bildirim • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack) {
             GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList() }
             Spacer(Modifier.width(8.dp))
-            GlassButton("Erişim izni", Icons.Rounded.Notifications) { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") }
+            GlassButton("Erişim izni", Icons.Rounded.Notifications) { ui.go("permissions") }
         }
-        if (list.isEmpty()) Text("Henüz bildirim yok. Bildirimleri görmek için HayalOS'a bildirim erişimi ver.", color = Ink.muted, fontSize = 12.sp)
+        if (!listenerConnected) Panel(Modifier.fillMaxWidth()) {
+            Text("Canlı bildirim bağlantısı kapalı. İzin ve Erişim Merkezi'nden 'HayalOS Bildirim Köprüsü' erişimini etkinleştir; ardından bu ekrana dönüp Yenile'ye bas.", color = Ink.muted, fontSize = 11.sp)
+            GlassButton("Bildirim erişimini ayarla", Icons.Rounded.Notifications) { ui.go("permissions") }
+        }
+        if (list.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = Ink.muted, fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(list, key = { it.key }) { n ->
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
                 Panel(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (app != null) { Image(app.icon, null, Modifier.size(30.dp)); Spacer(Modifier.width(10.dp)) }
+                        when {
+                            n.image != null -> {
+                                Image(n.image.asImageBitmap(), null, Modifier.size(62.dp).clip(RoundedCornerShape(10.dp)))
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            app != null -> { Image(app.icon, null, Modifier.size(30.dp)); Spacer(Modifier.width(10.dp)) }
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(n.title, color = Ink.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(n.body, color = Ink.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text((app?.label ?: n.packageName), color = h.a, fontSize = 9.sp)
                         }
                         Text(fmt.format(Date(n.time)), color = Ink.muted, fontSize = 10.sp)
+                        FocusBox(Modifier.size(28.dp), CircleShape, onClick = {
+                            HayalNotificationListener.dismiss(n.key)
+                            list = list.filterNot { it.key == n.key }
+                        }) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, "Bildirimi sil", tint = h.a, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                        GlassButton("Aç", Icons.Rounded.PlayArrow) {
+                            val opened = HayalNotificationListener.openNotification(n.key)
+                            if (!opened) runCatching {
+                                ctx.packageManager.getLaunchIntentForPackage(n.packageName)?.let { ctx.startActivity(it) }
+                            }
+                        }
                     }
                 }
             }
@@ -422,7 +570,12 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Triple("Ekran koruyucu", "Sistem ayarı", Icons.Rounded.Dashboard to { ui.system("android.settings.DREAM_SETTINGS") }),
             Triple("Tema değiştir", LocalTheme.current.title, Icons.Rounded.Dashboard to { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }),
             Triple("Bildirimler", ui.live.notifCount.toString() + " bildirim", Icons.Rounded.Notifications to { ui.go("notif") }),
-            Triple("Orbit", "Dairesel gezinme", Icons.Rounded.Dashboard to { ui.go("orbit") }),
+            Triple("Açık uygulamalar", "Son kullanılanları yönet", Icons.Rounded.Apps to { ui.go("recent") }),
+            Triple("Rahatsız Etmeyin", "Bildirim sessizliği ayarları", Icons.Rounded.Notifications to { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }),
+            Triple("RAM ve performans", s.ramText, Icons.Rounded.Storage to { ui.go("perf") }),
+            Triple("TV girişleri", "HDMI ve TV kaynakları", Icons.Rounded.Tune to { ui.system("android.settings.TV_SETTINGS") }),
+            Triple("Kumanda eşleme", "Kısa / uzun / çoklu basış", Icons.Rounded.Tune to { ui.go("advanced_remote") }),
+            Triple("Cihaz güvenliği", "PIN ve Secure ADB", Icons.Rounded.Settings to { ui.go("advanced_security") }),
             Triple("Android ayarları", "Tüm sistem ayarları", Icons.Rounded.Settings to { ui.system(Settings.ACTION_SETTINGS) })
         )
         tiles.chunked(4).forEach { row ->
@@ -444,33 +597,305 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         }
+        MarketPulsePanel()
     }
 }
+
+
+@Composable
+private fun MarketPulsePanel() {
+    var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
+    var groupIndex by remember { mutableIntStateOf(0) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refreshKey) {
+        while (true) {
+            val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
+            if (latest != null) { snapshot = latest; loadFailed = false }
+            else if (snapshot == null) loadFailed = true
+            delay(120_000L)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) { delay(7_200L); groupIndex = (groupIndex + 1) % 3 }
+    }
+    val titles = listOf("ALTIN PİYASASI", "KRİPTO PİYASASI", "BORSA İSTANBUL")
+    val subtitles = listOf("Değerli metaller • TL bazında", "Önde gelen coinler • TL", "BIST şirketleri • son işlem fiyatı")
+    val accent = when (groupIndex) {
+        0 -> Color(0xFFFFD36A); 1 -> Color(0xFFB99BFF); else -> Color(0xFF79B8FF)
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(Brush.linearGradient(listOf(Color(0xF014202E), Color(0xF00B1522), Color(0xF01A1B2C))))
+            .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("PİYASA RADARI", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Text(titles[groupIndex] + "  •  " + subtitles[groupIndex], color = accent, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (snapshot != null) "GÜNCEL VERİ" else if (loadFailed) "BAĞLANTI BEKLENİYOR" else "VERİ ALINIYOR",
+                    color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                FocusBox(Modifier.height(22.dp).width(66.dp), RoundedCornerShape(7.dp), onClick = { refreshKey++ }) { focused ->
+                    Row(Modifier.fillMaxSize().background(if (focused) Color.White.copy(alpha = .12f) else Color.Transparent),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Refresh, null, tint = accent, modifier = Modifier.size(11.dp))
+                        Text("YENİLE", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("DÖVİZ KURLARI", color = Color(0xFF74D6C5), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Spacer(Modifier.width(7.dp))
+            Text("USD • EUR • GBP • CHF / TL", color = Color(0xFF9BAABD), fontSize = 7.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        val forexEntries = snapshot?.forex.orEmpty()
+        if (forexEntries.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x221D2A3A)),
+                contentAlignment = Alignment.Center) {
+                Text(if (loadFailed) "Döviz verisi alınamadı • bağlantı yeniden denenecek" else "Döviz kurları yükleniyor…",
+                    color = Color(0xFFB9C5D4), fontSize = 9.sp)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                forexEntries.take(4).forEach { quote -> MarketQuoteTile(quote, Color(0xFF74D6C5), Modifier.weight(1f)) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Crossfade(targetState = groupIndex, animationSpec = tween(720), label = "market-group-fade") { active ->
+            val activeEntries = when (active) {
+                0 -> snapshot?.gold.orEmpty()
+                1 -> snapshot?.crypto.orEmpty()
+                else -> snapshot?.stocks.orEmpty()
+            }
+            if (activeEntries.isEmpty()) {
+                Box(Modifier.fillMaxWidth().height(66.dp), contentAlignment = Alignment.Center) {
+                    Text(if (loadFailed) "Piyasa verisine şu anda ulaşılamıyor. Yeniden denenecek." else "Güncel piyasa verileri yükleniyor…",
+                        color = Color(0xFFB9C5D4), fontSize = 10.sp, textAlign = TextAlign.Center)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    activeEntries.take(4).forEach { quote -> MarketQuoteTile(quote, accent, Modifier.weight(1f)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(3) { index ->
+                    Box(Modifier.width(if (index == groupIndex) 17.dp else 5.dp).height(4.dp).clip(CircleShape)
+                        .background(if (index == groupIndex) accent else Color.White.copy(alpha = 0.24f)))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(snapshot?.let { "Son kontrol: " + SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) } ?: "İnternet bağlantısı gerekir",
+                color = Color(0xFF8998AA), fontSize = 7.sp)
+        }
+    }
+}
+
+@Composable
+fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
+    var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var marketIndex by remember { mutableIntStateOf(0) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(refreshKey) {
+        while (true) {
+            val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
+            if (latest != null) { snapshot = latest; failed = false }
+            else if (snapshot == null) failed = true
+            delay(60_000L)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(6_000L)
+            marketIndex = (marketIndex + 1) % 4
+        }
+    }
+
+    val titles = listOf("DÖVİZ KURLARI", "ALTIN PİYASASI", "KRİPTO / BITCOIN", "BORSA İSTANBUL")
+    val subtitles = listOf("USD • EUR • GBP • CHF", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • önde gelen coinler", "BIST hisse senetleri")
+    val entries = when (marketIndex) {
+        0 -> snapshot?.forex.orEmpty()
+        1 -> snapshot?.gold.orEmpty()
+        2 -> snapshot?.crypto.orEmpty()
+        else -> snapshot?.stocks.orEmpty()
+    }
+    val accent = when (marketIndex) {
+        0 -> Color(0xFF74D6C5)
+        1 -> Color(0xFFFFD36A)
+        2 -> Color(0xFFB99BFF)
+        else -> Color(0xFF79B8FF)
+    }
+
+    Column(
+        modifier.fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier)
+            .clip(RoundedCornerShape(if (compact) 13.dp else 16.dp))
+            .background(Brush.linearGradient(listOf(Color(0xF0182D3B), Color(0xF0101D2B))))
+            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(if (compact) 13.dp else 16.dp))
+            .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = if (compact) 9.dp else 8.dp),
+        verticalArrangement = if (compact) Arrangement.SpaceEvenly else Arrangement.spacedBy(6.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(titles[marketIndex], color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (snapshot != null) "● CANLI" else if (failed) "ÇEVRİMDIŞI" else "…",
+                    color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                FocusBox(Modifier.size(22.dp), CircleShape, onClick = { refreshKey++ }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) Color.White.copy(alpha = .16f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Refresh, "Piyasayı yenile", tint = accent, modifier = Modifier.size(13.dp))
+                    }
+                }
+            }
+        }
+        Text(subtitles[marketIndex], color = Color(0xFF8FA6B8), fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Crossfade(targetState = marketIndex, animationSpec = tween(380), label = "forex-market-rotation") { active ->
+            val activeEntries = when (active) {
+                0 -> snapshot?.forex.orEmpty()
+                1 -> snapshot?.gold.orEmpty()
+                2 -> snapshot?.crypto.orEmpty()
+                else -> snapshot?.stocks.orEmpty()
+            }
+            if (activeEntries.isEmpty()) {
+                Box(Modifier.fillMaxWidth().height(if (compact) 60.dp else 48.dp), contentAlignment = Alignment.Center) {
+                    Text(if (failed) "Piyasa verisi alınamadı; yeniden denenecek" else "Veriler yükleniyor…",
+                        color = Color(0xFFB9C5D4), fontSize = 8.sp, textAlign = TextAlign.Center)
+                }
+            } else if (compact) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    activeEntries.take(4).forEach { quote ->
+                        Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(7.dp))
+                            .background(Color(0x33263849)).padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(quote.symbol.ifBlank { quote.name }, color = Color(0xFF9EB6C8), fontSize = 7.sp,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = Color.White, fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Spacer(Modifier.width(4.dp))
+                            Text(quote.changePct?.let { String.format(Locale("tr", "TR"), "%+.1f%%", it) } ?: "—",
+                                color = when { quote.changePct == null -> Color(0xFFB5C0CF); quote.changePct >= 0 -> Color(0xFF73D9A5); else -> Color(0xFFFF8585) },
+                                fontSize = 6.sp, maxLines = 1)
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    activeEntries.take(4).forEach { quote -> MarketQuoteTile(quote, accent, Modifier.weight(1f)) }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            repeat(4) { index ->
+                Box(Modifier.padding(horizontal = 2.dp).width(if (index == marketIndex) 13.dp else 4.dp)
+                    .height(3.dp).clip(CircleShape).background(if (index == marketIndex) accent else Color.White.copy(alpha = 0.25f)))
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(snapshot?.let { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) + " • 6 sn" } ?: "Veri bekleniyor",
+                color = Color(0xFF8FA6B8), fontSize = 6.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifier = Modifier) {
+    val changeColor = when {
+        quote.changePct == null -> Color(0xFFB5C0CF)
+        quote.changePct >= 0.0 -> Color(0xFF73D9A5)
+        else -> Color(0xFFFF8585)
+    }
+    Column(modifier.height(72.dp).clip(RoundedCornerShape(13.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF243448), Color(0xFF172334))))
+        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(13.dp))
+        .padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(23.dp).clip(CircleShape).background(accent.copy(alpha = 0.17f)), contentAlignment = Alignment.Center) {
+                Text(quote.icon, color = accent, fontSize = if (quote.icon.length > 2) 7.sp else 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
+                Text(quote.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(quote.symbol, color = Color(0xFF9BAABD), fontSize = 7.sp, maxLines = 1)
+            }
+        }
+        Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(quote.changePct?.let { String.format(Locale("tr", "TR"), "%+.2f%%", it) } ?: "Referans kur",
+            color = changeColor, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
 
 // ───────────────────────── Widget Studio ─────────────────────────
 @Composable
 fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
     val c = ui.cfg
-    val rows = listOf(
-        SRow("Saat ve tarih", "Veri kaynağı: cihaz saati", onOff(c.wClock.value)) { c.flip("wClock", c.wClock) },
-        SRow("Hava durumu", "Open-Meteo • internet gerekir • şehir: " + ui.city.name, onOff(c.wWeather.value)) { c.flip("wWeather", c.wWeather) },
-        SRow("Namaz vakitleri", "Çevrimdışı astronomik hesap • şehir: " + ui.city.name, onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
-        SRow("Sistem durumu", "RAM, depolama, pil (varsa), ağ", onOff(c.wSystem.value)) { c.flip("wSystem", c.wSystem) },
-        SRow("Şu an çalıyor", "MediaSession • bildirim erişimi gerekir", onOff(c.wMedia.value)) { c.flip("wMedia", c.wMedia) },
-        SRow("Son uygulamalar", "HayalOS'tan açtıklarını gösterir", onOff(c.wRecent.value)) { c.flip("wRecent", c.wRecent) },
-        SRow("Favoriler", "Favori yaptığın uygulamalar", onOff(c.wFav.value)) { c.flip("wFav", c.wFav) },
-        SRow("Hızlı erişim", "Wi‑Fi, Bluetooth, ekran, ses kısayolları", onOff(c.wQuick.value)) { c.flip("wQuick", c.wQuick) },
-        SRow("Dock", "Alt uygulama çubuğu", onOff(c.wDock.value)) { c.flip("wDock", c.wDock) },
-        SRow("Analog saat", "Cihaz saati • Sunset, Ocean, Sakura temalarında", onOff(c.wAnalog.value)) { c.flip("wAnalog", c.wAnalog) },
-        SRow("Takvim", "Bu ayın takvimi • Quantum, Aurora, Sunset, Sakura", onOff(c.wCalendar.value)) { c.flip("wCalendar", c.wCalendar) },
-        SRow("Dünya saati", "İstanbul, Londra, New York, Tokyo, Dubai • Aurora, Ocean", onOff(c.wWorld.value)) { c.flip("wWorld", c.wWorld) },
-        SRow("Kişisel not", "Düzenle ile yaz, cihazda saklanır • Aurora, Sunset, Crimson", onOff(c.wNote.value)) { c.flip("wNote", c.wNote) },
-        SRow("Zamanlayıcı", "5/10/15/30 dk, bitince sesli uyarı • Aurora, Ocean, Crimson", onOff(c.wTimer.value)) { c.flip("wTimer", c.wTimer) },
-        SRow("Şehir", "Hava ve namaz vakitleri için konum", ui.city.name) { c.cycle("city", c.city, Cities.size) }
-    )
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Widget Studio", "Widget'ları aç/kapat • veri bulunamazsa sahte bilgi gösterilmez", onBack)
-        SettingsList(rows, Modifier.weight(1f))
+    val context = LocalContext.current
+    val themeId = LocalTheme.current.id
+    LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId, defaultWidgetsForTheme(themeId)) }
+
+    val catalog = listOf(
+        Triple("clock", "Saat ve tarih", "Cihaz saati ve tarih bilgisi"),
+        Triple("weather", "Hava durumu", "Open-Meteo • şehir: ${ui.city.name}"),
+        Triple("prayer", "Namaz vakitleri", "Diyanet yöntemi • şehir: ${Cities[PrayerPrefs.city(context)].name} • günlük/haftalık/aylık"),
+        Triple("quran", "Kur’an-ı Kerim", "114 sûre • Arapça metin • Türkçe meal • sesli okuma"),
+        Triple("system", "Sistem durumu", "RAM, depolama, pil ve ağ"),
+        Triple("media", "Şu an çalıyor", "MediaSession ve bildirim erişimi"),
+        Triple("continue", "Kaldığın yerden devam et", "Son medya oturumundan devam et"),
+        Triple("recent", "Son uygulamalar", "Son açılan uygulamalar"),
+        Triple("favorites", "Favoriler", "Favori uygulamalar"),
+        Triple("quick", "Hızlı erişim", "Wi‑Fi, Bluetooth, ekran ve ses"),
+        Triple("analog", "Analog saat", "Canlı analog saat"),
+        Triple("calendar", "Takvim", "Aylık takvim"),
+        Triple("world", "Dünya saati", "İstanbul, Londra, New York, Tokyo ve Dubai"),
+        Triple("notes", "Kişisel not", "Ana ekranda düzenlenebilir not"),
+        Triple("timer", "Zamanlayıcı", "5 / 10 / 15 / 30 dakika"),
+        Triple("news", "Haberler / RSS", "BBC Türkçe akışı ve çevrimdışı önbellek"),
+        Triple("sports", "Spor sonuçları", "ESPN futbol skorları ve fikstür"),
+        Triple("exchange", "Döviz kurları", "EUR bazlı USD, TRY ve GBP"),
+        Triple("appcards", "Uygulama özellik kartları", "Uygulamalar bölümünden kişisel uygulama kartı oluştur"),
+     )
+    fun enabled(key: String): Boolean = WidgetLayoutState.isVisible(key)
+    fun toggle(key: String) { WidgetLayoutState.toggleVisibility(context, themeId, key) }
+
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PageHeader("Widget Studio", "${themeId.uppercase()} • Widget ekle, kaldır, sırala ve boyutlandır", onBack) {
+            GlassButton("Studio teması", Icons.Rounded.Dashboard) {
+                c.setInt("theme", c.theme, Themes.indexOfFirst { it.id == "studio" }.coerceAtLeast(0))
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Aktif tema") {
+            Text("Yaptığın değişiklikler yalnızca $themeId teması için kaydedilir. Bir widget'ı kapatmak kaldırır; yeniden açmak tekrar ekler.", color = Ink.muted, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Varsayılan düzene dön", Icons.Rounded.Tune) { WidgetLayoutState.reset(context, themeId, defaultWidgetsForTheme(themeId)) }
+                GlassButton("Tüm widget'ları aç", Icons.Rounded.Apps) { catalog.forEach { if (!enabled(it.first)) toggle(it.first) } }
+            }
+        }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(catalog, key = { it.first }) { item ->
+                val key = item.first
+                Panel(Modifier.fillMaxWidth(), item.second, pad = 8.dp) {
+                    Text(item.third, color = Ink.muted, fontSize = 9.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(if (enabled(key)) "Ana ekranda" else "Kitaplıkta", color = if (enabled(key)) LocalTheme.current.hues.a else Ink.muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                        GlassButton(if (enabled(key)) "Kaldır" else "Ekle", if (enabled(key)) Icons.Rounded.Delete else Icons.Rounded.Apps) { toggle(key) }
+                        GlassButton("↑", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, -1) }
+                        GlassButton("↓", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, 1) }
+                        GlassButton(if ((WidgetLayoutState.sizes[key] ?: 1) == 1) "Büyüt" else "Küçült", Icons.Rounded.Tune) { WidgetLayoutState.cycleSize(context, themeId, key) }
+                        GlassButton("Renk", Icons.Rounded.Tune) { WidgetLayoutState.cycleAccent(context, themeId, key) }
+                    }
+                }
+            }
+        }
+        Text("Dock görünürlüğü ve yönü de aktif tema ayarlarından bağımsız yönetilir.", color = Ink.muted, fontSize = 9.sp)
     }
 }
 
@@ -478,46 +903,53 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
 private fun backupFile(ctx: Context): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
 
 fun exportBackup(ctx: Context): String? = try {
-    val p = ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
-    val out = JSONObject()
-    p.all.forEach { (k, v) ->
-        val o = JSONObject()
-        when (v) {
-            is Int -> { o.put("t", "i"); o.put("v", v) }
-            is Long -> { o.put("t", "l"); o.put("v", v) }
-            is Boolean -> { o.put("t", "b"); o.put("v", v) }
-            is String -> { o.put("t", "s"); o.put("v", v) }
-            is Set<*> -> { o.put("t", "set"); o.put("v", JSONArray(v.map { it.toString() })) }
-            else -> return@forEach
-        }
-        out.put(k, o)
-    }
-    val root = JSONObject().put("app", "HayalOS").put("version", 3).put("prefs", out)
-    val f = backupFile(ctx)
-    f.writeText(root.toString(2))
-    f.absolutePath
+    val file = backupFile(ctx)
+    file.writeText(HayalBackup.create(ctx))
+    file.absolutePath
 } catch (_: Exception) { null }
 
-/** Bozuk yedekleri kontrol eder; başarılıysa true. */
+/** Yeni tam yedek biçimini kullanır; eski v3 yedeklerini de içe aktarabilir. */
 fun importBackup(ctx: Context): Boolean {
     return try {
-        val f = backupFile(ctx)
-        if (!f.exists()) return false
-        val root = JSONObject(f.readText())
-        if (root.optString("app") != "HayalOS") return false
-        val prefs = root.getJSONObject("prefs")
-        val e = ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE).edit().clear()
-        prefs.keys().forEach { k ->
-            val o = prefs.getJSONObject(k)
-            when (o.getString("t")) {
-                "i" -> e.putInt(k, o.getInt("v"))
-                "l" -> e.putLong(k, o.getLong("v"))
-                "b" -> e.putBoolean(k, o.getBoolean("v"))
-                "s" -> e.putString(k, o.getString("v"))
-                "set" -> { val a = o.getJSONArray("v"); e.putStringSet(k, (0 until a.length()).map { a.getString(it) }.toSet()) }
+        val file = backupFile(ctx)
+        if (!file.exists()) return false
+        val root = JSONObject(file.readText())
+        if (root.optString("application") == "com.hayalos.launcher") {
+            HayalBackup.restore(ctx, root.toString())
+        } else {
+            if (root.optString("app") != "HayalOS") return false
+            val prefs = root.getJSONObject("prefs")
+            val values = mutableMapOf<String, Any>()
+            prefs.keys().forEach { key ->
+                val item = prefs.getJSONObject(key)
+                when (item.getString("t")) {
+                    "i" -> values[key] = item.getInt("v")
+                    "l" -> values[key] = item.getLong("v")
+                    "b" -> values[key] = item.getBoolean("v")
+                    "s" -> values[key] = item.getString("v")
+                    "set" -> {
+                        val array = item.getJSONArray("v")
+                        values[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+                    }
+                }
             }
+            val editor = ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE).edit().clear()
+            values.forEach { (key, value) ->
+                when (value) {
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is String -> editor.putString(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            editor.commit() && runCatching {
+                kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                    HayalSettingsRepository(ctx).restoreConfigValues(values)
+                    HayalBackup.syncLibrary(ctx, values)
+                }
+            }.isSuccess
         }
-        e.commit()
     } catch (_: Exception) { false }
 }
 
@@ -551,106 +983,375 @@ fun KeyTestPage(onBack: () -> Unit) {
     }
 }
 
+// ───────────────────────── Varsayılan ana ekran ─────────────────────────
+private fun isHayalOsDefaultHome(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT >= 29) {
+        val manager = context.getSystemService(android.app.role.RoleManager::class.java)
+        if (manager?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) {
+            return manager.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
+        }
+    }
+    val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val resolved = context.packageManager.resolveActivity(homeIntent, 0)
+    return resolved?.activityInfo?.packageName == context.packageName
+}
+
+private fun requestHayalOsHomeRole(context: Context) {
+    try {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val manager = context.getSystemService(android.app.role.RoleManager::class.java)
+            if (manager != null && manager.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) {
+                if (manager.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
+                    Toast.makeText(context, "HayalOS zaten varsayılan ana ekran.", Toast.LENGTH_SHORT).show()
+                } else {
+                    context.startActivity(manager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME))
+                }
+            } else {
+                context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            }
+        } else {
+            context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        }
+    } catch (_: Exception) {
+        Toast.makeText(context, "Varsayılan ana ekran ayarları açılamadı. Cihaz ayarlarından HayalOS'u seç.", Toast.LENGTH_LONG).show()
+    }
+}
+
+private fun isAmazonFireDevice(): Boolean {
+    return Build.MANUFACTURER.equals("Amazon", ignoreCase = true) ||
+        Build.BRAND.equals("Amazon", ignoreCase = true) ||
+        Build.DEVICE.startsWith("aft", ignoreCase = true)
+}
+
 // ───────────────────────── Ayarlar ─────────────────────────
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val c = ui.cfg; val store = ui.store
-    val tabs = listOf("Menü", "Akıllı sahneler", "Genel", "Görünüm", "Ana ekran", "Uygulamalar", "Dock", "Orbit", "Yedekleme", "Kumanda", "Sistem")
-    var tab by remember { mutableStateOf(0) }
-    val glassN = listOf("Düşük", "Orta", "Yüksek"); val growN = listOf("Düşük", "Orta", "Yüksek")
-    val countN = listOf("5 uygulama", "7 uygulama", "9 uygulama"); val curveN = listOf("Düz", "Orta", "Derin"); val sizeN = listOf("Küçük", "Orta", "Büyük")
-    val sortN = listOf("Alfabetik", "En çok kullanılan", "Son kullanılan")
-
-    val rows: List<SRow> = when (tab) {
-        0 -> listOf(
-            SRow("Uygulamalar", "Tüm uygulamalar ve kategoriler", "Aç") { ui.goApps("Tümü") },
-            SRow("Favoriler", store.favorites.size.toString() + " favori uygulama", "Aç") { ui.goApps("Favoriler") },
-            SRow("Son kullanılanlar", "HayalOS'tan açtıkların", "Aç") { ui.goApps("Son kullanılan") },
-            SRow("Ara", "Uygulama ara", "Aç") { ui.go("search") },
-            SRow("Widget Studio", "Widget'ları aç/kapat", "Aç") { ui.go("widgets") },
-            SRow("Orbit", "Dairesel uygulama gezintisi", "Aç") { ui.go("orbit") },
-            SRow("Kontrol merkezi", "Sistem kısayolları ve bilgi", "Aç") { ui.go("control") },
-            SRow("Hızlı ayarlar", "Wi‑Fi, Bluetooth, ses", "Aç") { ui.quick() },
-            SRow("Bildirimler", ui.live.notifCount.toString() + " bildirim", "Aç") { ui.go("notif") },
-            SRow("Performance Lab", "RAM, açılış süresi, performans profili", "Aç") { ui.go("perf") }
-        )
+    val c = ui.cfg
+    val store = ui.store
+    val advanced = remember { AdvancedPrefs(ctx) }
+    val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val scope = rememberCoroutineScope()
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
+    var tab by rememberSaveable { mutableIntStateOf(1) }
+    val glassNames = listOf("Düşük", "Orta", "Yüksek")
+    val sizeNames = listOf("Küçük", "Orta", "Büyük")
+    val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
+    val rows = when (tab) {
+        0 -> emptyList()
         1 -> listOf(
-            SRow("Sinema modu", "Kızıl tema, sade widget'lar", "Uygula") { c.applyPreset("cinema") },
-            SRow("Oyun modu", "Cyber tema, büyük odak", "Uygula") { c.applyPreset("game") },
-            SRow("Gece modu", "Obsidian, animasyonsuz", "Uygula") { c.applyPreset("night") },
-            SRow("Minimal mod", "Obsidian, yalnızca saat ve dock", "Uygula") { c.applyPreset("minimal") },
-            SRow("Tasarruf modu", "Animasyon ve cam efekti kapalı, hızlı başlatma", "Uygula") { c.applyPreset("saver") },
-            SRow("Varsayılan görünüm", "Cosmic Infinity ve tüm widget'lar açık", "Uygula") { c.applyPreset("default") }
+            SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
+            SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
+            SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
+            SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
+            SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
+            SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
+            SRow("Duvar kâğıdı", "Ana ekran arka planını seç", "Wallpaper Center") { ui.go("wallpaper") }
         )
         2 -> listOf(
-            SRow("Tema", Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)].tagline, Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)].title) { c.cycle("theme", c.theme, Themes.size) },
-            SRow("Şehir", "Hava durumu ve namaz vakitleri için", ui.city.name) { c.cycle("city", c.city, Cities.size) },
-            SRow("24 saat biçimi", "Kapalıyken 12 saat", onOff(c.clock24.value)) { c.flip("clock24", c.clock24) },
-            SRow("Tarihi göster", "Saatin altında gün ve tarih", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
-            SRow("Açılış animasyonu", "Parçacık, logo ve portal animasyonu", onOff(c.boot.value)) { c.flip("boot", c.boot) }
+            SRow("Saat biçimi", "Ana ekrandaki saat için 24 veya 12 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
+            SRow("Tarih gösterimi", "Ana ekrandaki saat alanında tarihi göster veya gizle", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
+            SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() }
         )
         3 -> listOf(
-            SRow("Cam şeffaflığı", "Panel yüzey yoğunluğu", glassN[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
-            SRow("Odak büyümesi", "Seçili öğenin büyüme miktarı", growN[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
-            SRow("Büyük yazı", "Tüm yazıları %20 büyütür", onOff(c.bigText.value)) { c.flip("bigText", c.bigText) },
-            SRow("Animasyonlar", "Arka plan ve geçiş hareketleri (kapatınca düşük donanımda akıcı)", onOff(c.anim.value)) { c.flip("anim", c.anim) }
+            SRow("Widget Studio", "Yalnızca Namaz Vakitleri ve Kur’an kartlarını düzenle", "Düzenle") { ui.go("widgets") },
+            SRow("Namaz vakitleri widget'ı", "Günlük vakitler, sonraki vakit ve ezan durumu", onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
+            SRow("Kur’an widget’ı", "Ayet, sure ve Türkçe meal kartı", onOff(c.wQuran.value)) { c.flip("wQuran", c.wQuran) },
+            SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimi", "Ayarla") { ui.go("prayer_settings") }
         )
-        4 -> listOf(
-            SRow("Widget Studio", "Widget'ları aç/kapat, şehir seç", "Aç") { ui.go("widgets") },
-            SRow("Orbit görünümü", "Dairesel uygulama gezintisi", "Aç") { ui.go("orbit") }
-        )
-        5 -> {
-            val hiddenApps = all.filter { it.pkg in store.hidden }
+        4 -> {
+            val hidden = all.filter { it.pkg in store.hidden }
             listOf(
-                SRow("Sıralama", "Uygulama listelerinin sırası", sortN[c.sort.intValue.coerceIn(0, 2)]) { c.cycle("sort", c.sort, 3) },
-                SRow("Favoriler önde", "Favoriler listelerin başında", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
-                SRow("Kullanım geçmişini sıfırla", "Yalnızca HayalOS'un kendi kayıtları", "Sıfırla") { store.clearUsage() },
-                SRow("Favorileri temizle", store.favorites.size.toString() + " favori", "Temizle") { store.clearFavorites() },
-                SRow("Özel adları sıfırla", store.names.size.toString() + " özel ad", "Sıfırla") { store.names.keys.toList().forEach { store.rename(it, "") } }
-            ) + hiddenApps.map { a -> SRow(a.label, "Gizli uygulama", "Göster") { store.toggleHidden(a.pkg) } }
+                SRow("Uygulama merkezi", "Yüklü uygulamalar ve kategoriler", "Aç") { ui.goApps("Tümü") },
+                SRow("Uygulama sıralaması", "Alfabetik / en çok / son kullanılan", listOf("Alfabetik", "En çok kullanılan", "Son kullanılan")[c.sort.intValue.coerceIn(0, 2)]) { c.cycle("sort", c.sort, 3) },
+                SRow("Favorileri öne al", "Uygulama listelerinde favori önceliği", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
+                SRow("Favorileri yönet", "${store.favorites.size} uygulama", "Aç") { ui.goApps("Favoriler") },
+                SRow("Açık / son uygulamaları yönet", "Son kullanılan uygulamalar ve sistemden durdurma", "Aç") { ui.go("recent") },
+                SRow("Kullanım geçmişini temizle", "HayalOS sayaçlarını sıfırlar", "Temizle") { store.clearUsage() },
+                SRow("Favorileri temizle", "Favori listesini sıfırlar", "Temizle") { store.clearFavorites() },
+                SRow("Özel adları sıfırla", "${store.names.size} özel ad", "Sıfırla") { store.names.keys.toList().forEach { store.rename(it, "") } },
+                SRow("Icon Studio", "Uygulama simgelerine özel görsel ata", "Aç") { ui.go("icons") }
+            ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
         }
+        5 -> listOf(
+            SRow("Dock görünüm stili", "Klasik, cam, neon, minimal veya macOS tarzı", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock")[ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getInt("visualStyle", 0).coerceIn(0, 4)]) {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                p.edit().putInt("visualStyle", (p.getInt("visualStyle", 0) + 1) % 5).apply()
+            },
+            SRow("Dock yönü", "Yatay alt dock / dikey sol dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
+                val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
+                scope.launch { settingsRepository.setDockOrientation(activeTheme.id, next); ui.live.dockOrientation = next }
+            },
+            SRow("Dock satır sayısı", "Seçili tema için 1–3 satır • tvOS tarzı geniş dock", when (advanced.dockRowsFor(activeTheme.id)) { 1 -> "Tek sıra"; 2 -> "İki sıra"; else -> "Üç sıra" }) { advanced.changeDockRows(activeTheme.id, if (advanced.dockRowsFor(activeTheme.id) >= 3) 1 else advanced.dockRowsFor(activeTheme.id) + 1) },
+            SRow("Dock simge boyutu", "Dock uygulama simgelerini büyüt veya küçült", "${(ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getFloat("iconScale", 1f) * 100).toInt()}%") {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                val v = p.getFloat("iconScale", 1f); p.edit().putFloat("iconScale", if (v >= 1.45f) .65f else v + .15f).apply()
+            },
+            SRow("Dock simge aralığı", "Uygulama simgeleri arasındaki boşluk", "${ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getInt("itemGap", 4)} dp") {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                val v = p.getInt("itemGap", 4); p.edit().putInt("itemGap", if (v >= 16) 0 else v + 4).apply()
+            },
+            SRow("Dock uygulama adları", "Simge altında uygulama adlarını göster", if (ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getBoolean("showLabels", false)) "Açık" else "Kapalı") {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                p.edit().putBoolean("showLabels", !p.getBoolean("showLabels", false)).apply()
+            },
+            SRow("Dock arka plan saydamlığı", "Dock zeminini tamamen kaldırabilir veya saydamlaştırabilirsin", "${(ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getFloat("backgroundAlpha", .72f) * 100).toInt()}%") {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                val v = p.getFloat("backgroundAlpha", .72f); p.edit().putFloat("backgroundAlpha", if (v >= .95f) 0f else (v + .2f).coerceAtMost(1f)).apply()
+            },
+            SRow("Dock uygulamalarını yönet", "${store.dock.size} özel uygulama • ana ekranda uzun basarak sırala", "Uygulamalar") { ui.goApps("Tümü") },
+            SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
+        )
         6 -> listOf(
-            SRow("Dock'u otomatik düzenle", "Dock listesini temizler; favoriler ve sık kullanılanlar gösterilir", "Sıfırla") { store.clearDock() },
-            SRow("Dock'taki uygulama", store.dock.size.toString() + " uygulama • uygulamaya uzun basarak ekle/çıkar/taşı", if (store.dock.isEmpty()) "Otomatik" else "Özel") {}
+            SRow("Sinema sahnesi", "Kızıl tema ve sade widget düzeni", "Uygula") { c.applyPreset("cinema") },
+            SRow("Oyun sahnesi", "Cyber tema ve güçlü odak", "Uygula") { c.applyPreset("game") },
+            SRow("Gece sahnesi", "Obsidian tema ve azaltılmış animasyon", "Uygula") { c.applyPreset("night") },
+            SRow("Minimal sahne", "Sade ana ekran", "Uygula") { c.applyPreset("minimal") },
+            SRow("Tasarruf sahnesi", "Animasyon ve efektleri azalt", "Uygula") { c.applyPreset("saver") },
+            SRow("Varsayılan sahne", "Standart düzene dön", "Uygula") { c.applyPreset("default") }
         )
         7 -> listOf(
-            SRow("Yörüngede görünen", "Aynı anda görünen uygulama", countN[c.orbitCount.intValue.coerceIn(0, 2)]) { c.cycle("orbitCount", c.orbitCount, 3) },
-            SRow("Yay eğimi", "Yörüngenin kavis derinliği", curveN[c.curve.intValue.coerceIn(0, 2)]) { c.cycle("curve", c.curve, 3) },
-            SRow("Simge boyutu", "Yörüngedeki kart boyutu", sizeN[c.iconSize.intValue.coerceIn(0, 2)]) { c.cycle("iconSize", c.iconSize, 3) }
-        )
+            SRow("Profiller ve ebeveyn PIN'i", "Ana kullanıcı, çocuk, misafir ve izinli uygulamalar", "Yönet") { ui.go("advanced") },
+            SRow("Cihaz güvenliği", "Secure ADB ve HDMI/TV girişleri", "Yönet") { ui.go("advanced_security") },
+         )
         8 -> listOf(
-            SRow("Ayarları dışa aktar", "JSON dosyası olarak uygulama klasörüne yazar", "Dışa aktar") {
-                val p = exportBackup(ctx)
-                Toast.makeText(ctx, if (p != null) "Yedek yazıldı: $p" else "Yedek alınamadı", Toast.LENGTH_LONG).show()
-            },
-            SRow("Yedekten geri yükle", "Aynı klasördeki hayalos-backup.json dosyasını okur ve doğrular", "İçe aktar") {
-                if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi, yeniden başlatılıyor", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() }
-                else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk", Toast.LENGTH_LONG).show()
-            }
+            SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara eylem ata", "Yönet") { ui.go("advanced_remote") },
+            SRow("Sistem açık uygulama pencereleri", "Atadığın tuşla Android TV'nin gerçek uygulama değiştiricisini açmak için erişilebilirlik izni", "İzin ver") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+            SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüle", "Test et") { ui.go("keytest") }
         )
         9 -> listOf(
-            SRow("Tuş test ekranı", "Kumanda tuş kodu ve scancode değerlerini gösterir", "Aç") { ui.go("keytest") },
-            SRow("Menü tuşu", "Her yerden kontrol merkezini açar; uygulamada seçenekleri açar", "Sabit") {}
+            SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
+            SRow("Açılış sesi", "Kısa açılış ses efekti", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
+            SRow("Medya merkezi", "Aktif MediaSession ve oynatma kontrolleri", "Aç") { ui.go("nowplaying") }
+        )
+        10 -> listOf(
+            SRow("Bildirim merkezi", "${ui.live.notifCount} bildirim", "Aç") { ui.go("notif") },
+         )
+        11 -> listOf(
+            SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "YouTube, Prime Video ve destekleyen uygulamaların yayınladığı kartları oku", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
+                val activity = ctx.findActivity()
+                if (activity != null) activity.requestPermissions(arrayOf("android.permission.READ_TV_LISTINGS"), 4310)
+                else Toast.makeText(ctx, "İzin isteği açılamadı. TV ayarlarından HayalOS izinlerini kontrol et.", Toast.LENGTH_LONG).show()
+            },
+            SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimleri", "Yönet") { ui.go("permissions") }
+        )
+        12 -> listOf(
+            SRow("Update Center", "Yeni GitHub sürümlerini kontrol et ve onaylayarak kur", "Aç") { ui.go("update") }
+        )
+        13 -> listOf(
+            SRow("Ayarları dışa aktar", "JSON yedeği oluştur", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
+            SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
+        )
+        15 -> listOf(
+            SRow("IPTV / Akış Merkezi", "M3U, M3U8 bağlantısı, yerel liste dosyası ve Xtream hesabı yönetimi", "Aç") { ui.go("iptv_settings") },
+            SRow("Canlı TV", "Kanal, film ve dizi akışlarını aç", "Başlat") { ui.go("iptv") }
+        )
+        16 -> listOf(
+            SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları aç", "Başlat") { ui.go("games") },
+            SRow("Oyun kumandası", "Bluetooth veya USB oyun kumandası bağlayarak uyumlu oyunlarda kullan", "Android desteği") {}
+        )
+        14 -> listOf(
+            SRow(
+                "Varsayılan ana ekran uygulaması",
+                if (isHayalOsDefaultHome(ctx)) "HayalOS şu anda varsayılan HOME uygulaması." else "Home tuşu ve cihaz açılışında HayalOS'u kullan.",
+                if (isHayalOsDefaultHome(ctx)) "Etkin" else "Seç"
+            ) { requestHayalOsHomeRole(ctx) },
+            SRow(
+                "Fire TV Home yönlendirme yardımcısı",
+                if (isAmazonFireDevice()) "Fire OS 7/8: Amazon ana ekranı açıldığında HayalOS'u öne getirir. Erişilebilirlik iznini elle etkinleştir." else "Fire TV Stick'te Fire OS 7/8 için isteğe bağlı erişilebilirlik yönlendirmesi.",
+                "Kurulum"
+            ) {
+                try { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                catch (_: Exception) { Toast.makeText(ctx, "Erişilebilirlik ayarları açılamadı.", Toast.LENGTH_LONG).show() }
+            },
+            SRow("Modüler özellik yönetimi", "Haber, spor, döviz, medya ve widget gruplarını aç veya kapat", "Yönet") { ui.go("modules") },
+            SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
+            SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
+            SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
+            SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
+            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
         )
         else -> listOf(
-            SRow("Varsayılan ana ekran", "HayalOS'u ana ekran olarak seç", "Aç") { ui.system(Settings.ACTION_HOME_SETTINGS) },
-            SRow("Bildirim erişimi", "Bildirim merkezi ve medya için izin", "Aç") { ui.system("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS") },
-            SRow("Tüm Android ayarları", "Sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
-            SRow("Performance Lab", "RAM, açılış süresi, performans profili ve rapor", "Aç") { ui.go("perf") },
-            SRow("HayalOS ayarlarını sıfırla", "Tüm HayalOS tercihlerini varsayılana döndürür", "Sıfırla") { c.reset(); store.resetAll() },
-            SRow("Sürüm", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
+            SRow("Varsayılan ana ekran uygulaması", "HayalOS'u cihazın HOME uygulaması olarak seç", "Seç") { if (Build.VERSION.SDK_INT >= 29) { val role = ctx.getSystemService(android.app.role.RoleManager::class.java); if (role?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) ctx.startActivity(role.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) else ui.system(Settings.ACTION_HOME_SETTINGS) } else ui.system(Settings.ACTION_HOME_SETTINGS) },
+            SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
+            SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
+            SRow("HayalOS ayarlarını sıfırla", "Launcher tercihlerini varsayılana döndür", "Sıfırla") { c.reset(); store.resetAll() },
+            SRow("Sürüm ve cihaz", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Ayarlar", "Her ayar kalıcıdır ve arayüze gerçekten uygulanır", onBack)
-        Row(Modifier.fillMaxSize()) {
-            Column(Modifier.width(170.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                tabs.forEachIndexed { i, t -> GlassButton(t, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == i) { tab = i } }
-            }
-            Spacer(Modifier.width(16.dp))
-            SettingsList(rows, Modifier.weight(1f))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 620.dp
+        val pageContent: @Composable () -> Unit = {
+            SettingsList(rows, Modifier.fillMaxSize())
         }
+        Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
+            PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
+            if (compact) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
+                    items(tabs.size) { index ->
+                        val targetTab = index + 1
+                        GlassButton(tabs[index], Icons.Rounded.Tune, selected = tab == targetTab) { tab = targetTab }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.weight(1f).fillMaxWidth()) { pageContent() }
+            } else {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        tabs.forEachIndexed { index, title ->
+                            val targetTab = index + 1
+                            GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == targetTab) { tab = targetTab }
+                        }
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Box(Modifier.weight(1f).fillMaxHeight()) { pageContent() }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
+    val sections = listOf(
+        "İlk kurulum ve gezinme" to listOf(
+            "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
+            "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Menü tuşu hızlı kontrol merkezini açar.",
+            "Hızlı Ayarlar paneli, etkinse genişletilmiş hava durumu kartını da gösterir. Kontrol Merkezi; Wi‑Fi, Bluetooth, ses, ekran, depolama, bildirimler, Rahatsız Etmeyin, RAM ve performans, TV girişleri ve kumanda ayarlarına hızlı erişim sağlar. Bazı işlemler Android sistem ayarlarına yönlendirir.",
+            "Ayarlar ekranında özellikler kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir."
+        ),
+        "Temalar, görünüm ve kişiselleştirme" to listOf(
+            "Ayarlar → Görünüm bölümünden tema ve ana ekran görünümünü değiştir. Temalar farklı yerleşim ve görsel stiller sunar.",
+            "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
+            "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
+            "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
+            "tvOS 26 Liquid Glass artık ayrı bir ana ekran kompozisyonu kullanır: diğer temaların ortak Panel, AppTile, AppRowPanel, WeatherPanel, MediaPanel ve DockBar kartları bu ekranda kullanılmaz. Kendine özgü buzlu cam yüzeyleri, geniş uygulama kutucukları, sinematik öneri alanı ve özel dock görünümü vardır.",
+            "tvOS ana ekranındaki Ara, Tüm Uygulamalar, Kontrol Merkezi, Son Uygulamalar ve Ayarlar kısayolları aynı Liquid Glass görsel diliyle tasarlanmış hızlı erişim alanlarıdır. Dock satır sayısı 1–3 arasında ayarlanabilir; uygulama kutucukları bu düzene göre yeniden dağıtılır.",
+            "tvOS kendi kart yüzeylerini, odak/hover durumlarını ve uygulama kutucuklarını kullanır. Uygulama listesi, arama, hızlı ayarlar ve kontrol ekranlarında da Liquid Glass kart ve odak stilleri uygulanır; ortak widget şeridi ve dikey genel dock bu temaya eklenmez. Diğer temaların widget yerleşim tercihleri tvOS ana ekranını etkilemez. Başka uygulamaların üzerinde sistem genelinde açılan tvOS tarzı overlay ayrı bir sonraki geliştirme aşamasıdır."
+        ),
+        "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
+            "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",
+            "Bir uygulamanın menüsünden veya uzun basma işleminden favoriye ekleme, gizleme, yeniden adlandırma ve uygulama bilgisi seçeneklerine ulaş.",
+            "Hızlı Ayarlar veya Kontrol Merkezi içindeki Son uygulamalar kısayolu, en son açtığın uygulamaları zaman bilgisi ve açılış sayısıyla listeler. Uygulamayı seçerek yeniden açabilir, uzun basarak seçeneklerine ulaşabilirsin.",
+            "Son uygulamalar ekranındaki Geçmişi temizle işlemi HayalOS kullanım sayaçlarını ve son açılış zamanlarını sıfırlar.",
+            "Misafir oturumunda kişisel medya geçmişi ve son kullanılan uygulama geçmişi gösterilmez; misafir kullanımı için geçmiş kaydedilmez."
+        ),
+        "Widget Studio ve ana ekran kartları" to listOf(
+            "Ayarlar → Widget'ler → Widget Studio bölümünden kullanılabilir kartları etkinleştir veya kaldır.",
+            "Saat, hava durumu, namaz, Kur'an, medya, devam, haber, spor ve döviz gibi kartlar cihazda ve sürümde desteklenen içerikleri gösterir.",
+            "Kart üzerinde uzun basarak sunulan düzenleme seçeneklerini aç. Desteklenen kartlarda boyut, görünüm ve yerleşim ayarlarını kullan; sürükleme davranışı kart ve cihaz arayüzüne göre değişebilir.",
+            "Bir kartın gösterdiği içerik ilgili uygulamanın paylaştığı veriye, internet bağlantısına ve Android izinlerine bağlı olabilir."
+        ),
+        "Haber, spor ve bilgi akışları" to listOf(
+            "Haber ve spor kartlarını ana ekranda kullan; genişletilmiş akış görünümünde mevcut haber ve karşılaşma listelerini incele.",
+            "Desteklenen haber ve spor kayıtlarında kaynak tarafından sağlanan küçük resimler gösterilir. Görsel yoksa kart metin veya yer tutucu ile görüntülenebilir.",
+            "Döviz ve diğer çevrimiçi bilgi kartları güncel veriyi internet üzerinden alır. Bağlantı yoksa son veri görünmeyebilir veya yenilenmeyebilir."
+        ),
+        "Namaz vakitleri, ezan ve Kur'an" to listOf(
+            "Namaz ayarlarından şehrini seç. Widget'ın desteklediği günlük, haftalık veya aylık görünüm seçeneklerini kullan.",
+            "Ezan için müezzin sesini seçip test et. Zamanında bildirim ve ses için bildirim ve kesin alarm izinlerini Android ayarlarından da etkinleştir.",
+            "Cihaz yeniden başladığında veya saat ve saat dilimi değiştiğinde namaz bildirimleri yeniden planlanır; yine de cihazın pil ve arka plan kısıtlamaları çalışmayı etkileyebilir.",
+            "Kur'an bölümünden sûre seç; Arapça metin ve Türkçe meal görünümünü kullan. Desteklenen widget görünümünde ayetler sırayla kayabilir; sesli okuma için internet ve ses akışı gerekebilir."
+        ),
+        "Kumanda, tuş eşleme ve kısayollar" to listOf(
+            "Ayarlar → Kumanda bölümünden cihazına uygun kumanda profilini seç veya özel tuş eşlemesi oluştur.",
+            "Tuş yakalama ekranında kumandadaki tuşa bas. Desteklenen tuşlarda kısa, uzun, çift ve üç kez basma için ayrı eylemler belirle. Üçlü basış, tek ve çift basışla çakışmaması için kısa bir algılama aralığı kullanır.",
+            "OK/Enter ile seç, BACK ile geri dön. Tuş kodları ve renkli tuşların davranışı TV üreticisine ve kumanda modeline göre değişebilir."
+        ),
+        "Çocuk ve misafir profilleri, PIN ve gizlilik" to listOf(
+            "Profil bölümünden ana kullanıcı, Çocuk veya Misafir kullanımına geçiş yap.",
+            "Çocuk profilinde izin verilen uygulamaları belirle; izin listesinde olmayan uygulamalar çocuk görünümünde gösterilmez.",
+            "PIN korumasını etkinleştir. Art arda hatalı PIN denemelerinde güvenlik için geçici bekleme uygulanabilir.",
+            "Misafir profilinde kişisel medya geçmişi yüklenmez ve misafir oturumu medya geçmişini kalıcı olarak kaydetmez. Profil değiştirirken kişisel içeriklerin gizliliği için oturumu kapat."
+        ),
+        "Medya merkezi ve ses profilleri" to listOf(
+            "Medya merkezi, Android'in desteklediği aktif MediaSession oturumlarından oynatma bilgisi ve kontrol seçenekleri sunar.",
+            "Ses profillerinden Standart, Sinema, Gece, Diyalog veya Müzik seçeneklerini cihazının desteklediği biçimde kullan.",
+            "Açılış sesi seçeneği kısa açılış efektini kontrol eder. Ses ve medya davranışı TV üreticisinin ses altyapısına bağlı olabilir."
+        ),
+        "Performans ve sistem araçları" to listOf(
+            "Performance Lab ekranında RAM, uygulama belleği ve açılış süresi gibi mevcut tanılama bilgilerini incele.",
+            "Normal veya Performans Tasarrufu profilini cihazının hız ve kaynak ihtiyacına göre seç. Ölçümler cihazın Android sürümüne göre değişebilir.",
+            "İzin ve Erişim Merkezi'nden bildirim, konum, medya, dosya ve kesin alarm izinlerinin durumunu kontrol et.",
+            "HDMI girişleri, güvenli ADB ve gelişmiş kumanda araçları yalnızca cihazın ve Android sürümünün desteklediği yeteneklerle çalışır."
+        ),
+        "Yedekleme ve geri yükleme" to listOf(
+            "Ayarlar → Yedekleme bölümünden desteklenen tercihlerini JSON dosyasına aktar veya doğrulanmış bir yedeği geri yükle.",
+            "Yedek; tema ve widget yerleşimleri, desteklenen kişiselleştirme ve uygulama tercihlerini içerebilir. Güvenlik nedeniyle ebeveyn PIN özeti yedeğe eklenmez.",
+            "Özel simgeler ve duvar kâğıtları gibi bazı dosya izinleri başka cihaza geçişte yeniden istenebilir. Geri yükleme sonrasında uygulamayı yeniden başlatman gerekebilir."
+        ),
+        "Güncelleme Merkezi ve sürüm notları" to listOf(
+            "Ayarlar → Güncellemeler bölümünden cihazın sürüm kanalına uygun imzalı HayalOS yayınlarını kontrol et.",
+            "Güncelleme Merkezi'nde yeni özellikler, hata düzeltmeleri, performans ve tasarım değişiklikleri Türkçe açıklamalarla listelenir.",
+            "Otomatik kontrol açıksa yeni uygun sürüm yayımlandığında bildirim alabilirsin. Bildirim izni kapalıysa Android bildirimi göstermeyebilir.",
+            "APK kurulumu Android'in güvenli paket yükleyicisine gönderilir ve kullanıcı onayı gerektirir. Debug ve normal yayın kanalları birbirinin yerine kullanılamayabilir."
+        ),
+        "Sorun giderme ve geri bildirim" to listOf(
+            "Bir widget boşsa internet bağlantısını, ilgili widget'ın etkin olduğunu ve gereken Android izinlerini kontrol et.",
+            "Namaz bildirimi gelmiyorsa şehir, bildirim izni, kesin alarm izni ve cihazın pil tasarrufu kısıtlamalarını kontrol et.",
+            "Görseller yüklenmiyorsa internet bağlantısını kontrol et; içerik kaynağında görsel bulunmayan kayıtlar metin olarak gösterilebilir.",
+            "Sorun devam ederse İletişim ve Geri Bildirim bölümünden cihaz modelini, Android sürümünü, izlediğin adımları ve hata ekranını ilet."
+        )
+    )
+    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("HAYALOS • KULLANIM KILAVUZU", "Özellikler, ayarlar, gizlilik ve kumanda kullanımı", onBack)
+        Panel(Modifier.fillMaxWidth(), "Hoş geldin") {
+            Text("Bu kılavuz HayalOS'un güncel özelliklerini ve kullanım adımlarını açıklar. Yeni özellikler eklendikçe ve mevcut davranışlar değiştikçe ilgili başlıkların açıklamaları da sürümle birlikte güncellenir.", color = Ink.text, fontSize = 12.sp)
+            Text("İpucu: TV kumandasında OK seçer, BACK geri döner, HOME ana ekrana gider. Menü tuşu hızlı kontrol merkezini açar.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
+        }
+        sections.forEachIndexed { index, section ->
+            Panel(Modifier.fillMaxWidth(), "${index + 1}. ${section.first}") {
+                section.second.forEachIndexed { itemIndex, instruction ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                        Text("${itemIndex + 1}.", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
+                        Text(instruction, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Uyumluluk notu") {
+            Text("Bazı özellikler Android sürümüne, TV üreticisine, kumanda modeline, internet bağlantısına veya kullanıcı tarafından verilen sistem izinlerine bağlıdır. Desteklenmeyen cihazlarda ilgili seçenek görünmeyebilir ya da sınırlı çalışabilir.", color = Ink.muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+fun HayalAboutPage(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("HAKKIMIZDA", "HayalOS • Android TV ana ekran deneyimi", onBack)
+        Panel(Modifier.fillMaxWidth(), "HAYALOS") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HLogo(76.dp)
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text("HayalOS Launcher", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Sürüm ${BuildConfig.VERSION_NAME}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
+                    Text("TV deneyimini kişiselleştir.", color = Ink.muted, fontSize = 10.sp)
+                }
+            }
+            Text("HayalOS; Android TV ve Google TV cihazlarında uygulamalarını, widget'larını, medya kısayollarını ve sistem araçlarını tek bir kişiselleştirilebilir ana ekranda bir araya getirmek için geliştirilen bir launcher projesidir.", color = Ink.text, fontSize = 12.sp)
+        }
+        Panel(Modifier.fillMaxWidth(), "Öne çıkan özellikler") {
+            listOf("24 farklı görsel tema ve kişiselleştirilebilir ana ekran", "Widget Studio: saat, hava durumu, namaz, Kur'an, medya ve bilgi kartları", "Kumanda profilleri, kısa/uzun basma eşlemesi ve uygulama kısayolları", "Çocuk / misafir profilleri, PIN ve izin yönetimi", "Duvar kâğıdı merkezi, Icon Studio ve yedekleme", "Haber, spor ve döviz akışları ile güncelleme merkezi").forEach { item ->
+                Text("✦  $item", color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Açık kaynak proje") { Text("Kaynak kodu ve geliştirme geçmişi GitHub üzerinde yayımlanır. Geri bildirim ve hata bildirimi için İletişim bölümünü kullanabilirsin.", color = Ink.muted, fontSize = 10.sp) }
+    }
+}
+
+@Composable
+fun HayalContactPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("İLETİŞİM", "Öneri, hata bildirimi ve proje bağlantıları", onBack)
+        Panel(Modifier.fillMaxWidth(), "Geri bildirim gönder") {
+            Text("Bir hata bulduğunda cihaz modelini, Android sürümünü, hangi ekranda olduğunu ve tekrar etme adımlarını yaz. Ekran görüntüsü eklemek sorunun daha hızlı çözülmesini sağlar.", color = Ink.text, fontSize = 12.sp)
+            GlassButton("GitHub hata bildirimi / öneri", Icons.Rounded.OpenInNew) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher/issues/new"))) } }
+            GlassButton("HayalOS kaynak kodu", Icons.Rounded.Code) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher"))) } }
+        }
+        Panel(Modifier.fillMaxWidth(), "Bildirimde bulunurken") { Text("• Cihaz markası ve modeli\n• Android / Google TV sürümü\n• Sorunun görüldüğü tema veya ayar\n• Beklenen davranış ve gerçekleşen sonuç\n• Varsa hata mesajı ve ekran görüntüsü", color = Ink.muted, fontSize = 11.sp) }
     }
 }

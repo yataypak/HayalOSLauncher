@@ -1,1 +1,791 @@
-placeholder
+package com.hayalos.launcher
+
+import android.content.Context
+import android.app.Activity
+import android.media.tv.TvInputInfo
+import android.media.tv.TvInputManager
+import android.widget.Toast
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.provider.Settings
+import android.util.Base64
+import android.view.KeyEvent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+enum class HayalProfile(val title: String) { MAIN("Ana kullanıcı"), CHILD("Çocuk"), GUEST("Misafir") }
+
+/** HayalOS gelişmiş özellikleri. PIN hiçbir zaman açık metin olarak saklanmaz. */
+class AdvancedPrefs(context: Context) {
+    private val p = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+    private val repository = HayalSettingsRepository(context)
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var dataStoreValues by mutableStateOf<Map<String, Any>>(emptyMap())
+    private val themeDockRows = mutableStateMapOf<String, Int>()
+
+    private fun saveValue(key: String, value: Any) {
+        when (value) {
+            is String -> p.edit().putString(key, value).apply()
+            is Boolean -> p.edit().putBoolean(key, value).apply()
+            is Int -> p.edit().putInt(key, value).apply()
+            is Set<*> -> p.edit().putStringSet(key, value.filterIsInstance<String>().toSet()).apply()
+        }
+        io.launch { repository.setConfigValue(key, value) }
+    }
+
+    var profile by mutableStateOf(
+        runCatching { HayalProfile.valueOf(p.getString("profile", "MAIN") ?: "MAIN") }.getOrDefault(HayalProfile.MAIN)
+    )
+        private set
+    var bootSound by mutableStateOf(p.getBoolean("boot_sound", false))
+        private set
+    var soundProfile by mutableStateOf(p.getString("sound_profile", "standard") ?: "standard")
+        private set
+    var dockRows by mutableStateOf(p.getInt("dock_rows", 1).coerceIn(1, 3))
+        private set
+
+    init {
+        io.launch {
+            val initialValues = repository.configValues().first()
+            dataStoreValues = initialValues
+            val migratedHash = initialValues["pin_hash"] as? String
+            val migratedSalt = initialValues["pin_salt"] as? String
+            val migratedWallpaper = initialValues["wallpaper_uri"] as? String
+            val securityEditor = p.edit()
+            var hasRecovery = false
+            if ((!p.getString("pin_hash", null).isNullOrBlank() || !migratedHash.isNullOrBlank()) &&
+                (!p.getString("pin_salt", null).isNullOrBlank() || !migratedSalt.isNullOrBlank())
+            ) {
+                if (p.getString("pin_hash", null).isNullOrBlank()) securityEditor.putString("pin_hash", migratedHash)
+                if (p.getString("pin_salt", null).isNullOrBlank()) securityEditor.putString("pin_salt", migratedSalt)
+                hasRecovery = true
+            }
+            if (p.getString("wallpaper_uri", null).isNullOrBlank() && !migratedWallpaper.isNullOrBlank()) {
+                securityEditor.putString("wallpaper_uri", migratedWallpaper)
+                hasRecovery = true
+            }
+            if (hasRecovery && securityEditor.commit()) {
+                repository.removeConfigValues(setOf("pin_hash", "pin_salt", "wallpaper_uri"))
+            }
+            dataStoreValues = repository.configValues().first()
+            dataStoreValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
+            (dataStoreValues["boot_sound"] as? Boolean)?.let { bootSound = it }
+            (dataStoreValues["sound_profile"] as? String)?.let { soundProfile = it }
+            (dataStoreValues["dock_rows"] as? Int)?.let { dockRows = it.coerceIn(1, 3) }
+            Themes.forEach { theme ->
+                (dataStoreValues["dock_rows.${theme.id}"] as? Int)?.let { themeDockRows[theme.id] = it.coerceIn(1, 3) }
+            }
+        }
+    }
+
+    val hasPin: Boolean get() = !p.getString("pin_hash", null).isNullOrBlank() || !((dataStoreValues["pin_hash"] as? String).isNullOrBlank())
+
+    fun changeProfile(value: HayalProfile) {
+        profile = value
+        saveValue("profile", value.name)
+    }
+
+    fun changeBootSound(value: Boolean) {
+        bootSound = value
+        saveValue("boot_sound", value)
+    }
+
+    fun changeDockRows(value: Int) {
+        dockRows = value.coerceIn(1, 3)
+        saveValue("dock_rows", dockRows)
+    }
+
+    fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { (dataStoreValues["dock_rows." + themeId] as? Int ?: p.getInt("dock_rows." + themeId, dockRows )).coerceIn(1, 3) }
+    fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 3); themeDockRows[themeId] = next; saveValue("dock_rows." + themeId, next) }
+
+    fun setSoundProfile(context: Context, value: String) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val pct = when (value) {
+            "cinema" -> 85
+            "night" -> 30
+            "dialogue" -> 60
+            "music" -> 78
+            else -> 70
+        }
+        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (max * pct / 100).coerceIn(0, max), 0) }
+        soundProfile = value
+        saveValue("sound_profile", value)
+    }
+
+    fun setPin(pin: String): Boolean {
+        if (pin.length !in 4..8 || pin.any { !it.isDigit() }) return false
+        return try {
+            val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val hash = hashPin(pin, salt)
+            p.edit().putString("pin_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                .putString("pin_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
+                .remove("pin_failed_attempts").remove("pin_lock_until").apply()
+            true
+        } catch (_: Exception) { false }
+    }
+
+    /** PIN denemelerini cihazda kalıcı olarak sınırlar; uygulama yeniden açılsa da bekleme sürer. */
+    fun pinFailureMessage(): String {
+        val remaining = ((p.getLong("pin_lock_until", 0L) - System.currentTimeMillis()).coerceAtLeast(0L) + 999L) / 1000L
+        return if (remaining > 0L) "Çok fazla hatalı deneme. $remaining saniye sonra tekrar deneyin." else "PIN yanlış."
+    }
+
+    fun verifyPin(pin: String): Boolean {
+        val now = System.currentTimeMillis()
+        val lockedUntil = p.getLong("pin_lock_until", 0L)
+        if (lockedUntil > now) return false
+        return try {
+            val saltText = p.getString("pin_salt", null) ?: (dataStoreValues["pin_salt"] as? String).orEmpty()
+            val hashText = p.getString("pin_hash", null) ?: (dataStoreValues["pin_hash"] as? String).orEmpty()
+            val salt = Base64.decode(saltText, Base64.NO_WRAP)
+            val expected = Base64.decode(hashText, Base64.NO_WRAP)
+            val actual = hashPin(pin, salt)
+            val valid = MessageDigest.isEqual(expected, actual)
+            if (valid) {
+                p.edit().remove("pin_failed_attempts").remove("pin_lock_until").apply()
+            } else {
+                val attempts = p.getInt("pin_failed_attempts", 0) + 1
+                if (attempts >= 5) {
+                    p.edit().putInt("pin_failed_attempts", 0)
+                        .putLong("pin_lock_until", now + 30_000L).apply()
+                } else p.edit().putInt("pin_failed_attempts", attempts).apply()
+            }
+            valid
+        } catch (_: Exception) { false }
+    }
+
+    private fun hashPin(pin: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, 120_000, 256)
+        return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded }
+        finally { spec.clearPassword() }
+    }
+
+    fun allowedPackages(): Set<String> = (dataStoreValues["child_allowed"] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: p.getStringSet("child_allowed", emptySet())?.toSet() ?: emptySet()
+
+    fun toggleAllowed(pkg: String) {
+        if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(pkg)) return
+        val set = allowedPackages().toMutableSet()
+        if (!set.add(pkg)) set.remove(pkg)
+        dataStoreValues = dataStoreValues + ("child_allowed" to set.toSet())
+        saveValue("child_allowed", set)
+    }
+
+    fun canLaunch(pkg: String): Boolean = profile != HayalProfile.CHILD || pkg in allowedPackages()
+
+    fun remoteAction(keyCode: Int, longPress: Boolean = false): String {
+        val key = "remote_${keyCode}_${if (longPress) "long" else "short"}"
+        val fallback = if (longPress) "none" else p.getString("remote_$keyCode", "none") ?: "none"
+        return dataStoreValues[key] as? String ?: p.getString(key, fallback) ?: fallback
+    }
+
+    fun setRemoteAction(keyCode: Int, action: String, longPress: Boolean = false) {
+        val key = "remote_${keyCode}_${if (longPress) "long" else "short"}"
+        dataStoreValues = dataStoreValues + (key to action)
+        saveValue(key, action)
+    }
+
+    fun remoteDoubleAction(keyCode: Int): String {
+        val key = "remote_${keyCode}_double"
+        return dataStoreValues[key] as? String ?: p.getString(key, "none") ?: "none"
+    }
+
+    fun setRemoteDoubleAction(keyCode: Int, action: String) {
+        val key = "remote_${keyCode}_double"
+        dataStoreValues = dataStoreValues + (key to action)
+        saveValue(key, action)
+    }
+
+    fun remoteTripleAction(keyCode: Int): String {
+        val key = "remote_${keyCode}_triple"
+        return dataStoreValues[key] as? String ?: p.getString(key, "none") ?: "none"
+    }
+
+    fun setRemoteTripleAction(keyCode: Int, action: String) {
+        val key = "remote_${keyCode}_triple"
+        dataStoreValues = dataStoreValues + (key to action)
+        saveValue(key, action)
+    }
+
+    private fun remoteComboKey(first: Int, second: Int): String {
+        val low = minOf(first, second)
+        val high = maxOf(first, second)
+        return "remote_combo_${low}_${high}"
+    }
+
+    fun remoteComboAction(first: Int, second: Int): String {
+        val key = remoteComboKey(first, second)
+        return dataStoreValues[key] as? String ?: p.getString(key, "none") ?: "none"
+    }
+
+    fun setRemoteComboAction(first: Int, second: Int, action: String) {
+        val key = remoteComboKey(first, second)
+        dataStoreValues = dataStoreValues + (key to action)
+        saveValue(key, action)
+    }
+
+    fun remoteCombos(): List<Triple<Int, Int, String>> = p.all.mapNotNull { (key, value) ->
+        if (!key.startsWith("remote_combo_") || value !is String) null
+        else key.removePrefix("remote_combo_").split("_").takeIf { it.size == 2 }?.let { parts ->
+            val first = parts[0].toIntOrNull()
+            val second = parts[1].toIntOrNull()
+            if (first != null && second != null) Triple(first, second, value) else null
+        }
+    }.filter { it.third != "none" }
+
+    private var customRemoteKeyRevision by mutableStateOf(0)
+
+    fun customRemoteKeys(): List<Pair<Int, String>> {
+        customRemoteKeyRevision // Compose'u yeni yakalanan tuşta yeniden çiz.
+        return p.all.mapNotNull { (key, value) ->
+        if (!key.startsWith("remote_label_") || value !is String) null
+        else key.removePrefix("remote_label_").toIntOrNull()?.let { it to value }
+        }.sortedBy { it.second }
+    }
+
+    fun mappedRemoteKeyCodes(): Set<Int> = (remoteKeyCodes + customRemoteKeys().map { it.first } +
+        remoteCombos().flatMap { listOf(it.first, it.second) })
+        .filterNot { it in reservedRemoteNavigationKeys }.toSet()
+
+    fun addCustomRemoteKey(keyCode: Int, label: String) {
+        if (keyCode !in remoteKeyCodes && keyCode !in reservedRemoteNavigationKeys && keyCode > 0) {
+            p.edit().putString("remote_label_$keyCode", label).apply()
+            customRemoteKeyRevision++
+        }
+    }
+
+    fun remoteProfile(): String = p.getString("remote_profile", "android_tv") ?: "android_tv"
+
+    fun setRemoteProfile(profile: String) {
+        val safeProfile = remoteProfiles.firstOrNull { it.first == profile }?.first ?: "android_tv"
+        p.edit().putString("remote_profile", safeProfile).apply()
+        saveValue("remote_profile", safeProfile)
+        val defaults = when (safeProfile) {
+            "mibox" -> mapOf(KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_ASSIST to "search")
+            "hiremco" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_GUIDE to "control")
+            "samsung" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_TV to "home")
+            "fire_tv" -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_MEDIA_NEXT to "apps", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "favorites", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
+            "lg" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
+            "arcelik" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
+            else -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search", KeyEvent.KEYCODE_F2 to "widgets")
+        }
+        remoteKeys.forEach { (key, _) ->
+            setRemoteAction(key, "none")
+            setRemoteAction(key, "none", true)
+            setRemoteDoubleAction(key, "none")
+            setRemoteTripleAction(key, "none")
+        }
+        defaults.forEach { (key, action) -> setRemoteAction(key, action) }
+    }
+
+    fun adbEnabled(context: Context): Boolean = runCatching {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+    }.getOrDefault(false)
+
+    fun canManageAdb(context: Context): Boolean =
+        context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun setAdbEnabled(context: Context, enabled: Boolean): Boolean = runCatching {
+        if (!canManageAdb(context)) return false
+        Settings.Global.putInt(context.contentResolver, Settings.Global.ADB_ENABLED, if (enabled) 1 else 0)
+    }.getOrDefault(false)
+}
+
+fun playHayalBootSound() {
+    runCatching {
+        val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 45)
+        tone.startTone(ToneGenerator.TONE_PROP_ACK, 180)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tone.release() }, 350)
+    }
+}
+
+private val remoteKeys = listOf(
+    KeyEvent.KEYCODE_DPAD_CENTER to "OK / D-Pad Center",
+    KeyEvent.KEYCODE_ENTER to "Enter", KeyEvent.KEYCODE_BUTTON_A to "A",
+    KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "F2",
+    KeyEvent.KEYCODE_F3 to "F3", KeyEvent.KEYCODE_F4 to "F4",
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "Oynat / Duraklat",
+    KeyEvent.KEYCODE_MEDIA_NEXT to "Sonraki", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "Önceki",
+    KeyEvent.KEYCODE_GUIDE to "Guide", KeyEvent.KEYCODE_INFO to "Info",
+    KeyEvent.KEYCODE_PROG_RED to "Kırmızı", KeyEvent.KEYCODE_PROG_GREEN to "Yeşil",
+    KeyEvent.KEYCODE_PROG_YELLOW to "Sarı", KeyEvent.KEYCODE_PROG_BLUE to "Mavi",
+    KeyEvent.KEYCODE_TV to "TV", KeyEvent.KEYCODE_CHANNEL_UP to "Kanal +",
+    KeyEvent.KEYCODE_CHANNEL_DOWN to "Kanal −"
+)
+val remoteKeyCodes: Set<Int> = remoteKeys.map { it.first }.toSet()
+private val reservedRemoteNavigationKeys = setOf(
+    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER,
+    KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_MENU
+)
+private val remoteProfiles = listOf(
+    "android_tv" to "Android TV / Google TV",
+    "mibox" to "Xiaomi Mi Box / Mi TV Stick",
+    "hiremco" to "Hiremco",
+    "samsung" to "Samsung Smart TV",
+    "fire_tv" to "Amazon Fire TV / Stick",
+    "lg" to "LG webOS",
+    "arcelik" to "Arçelik / Beko"
+)
+private val remoteActions = listOf(
+    "none" to "Atanmadı", "home" to "Ana ekran", "apps" to "Uygulamalar",
+    "settings" to "Ayarlar", "search" to "Ara", "control" to "Kontrol merkezi",
+    "widgets" to "Widget Studio", "favorites" to "Favoriler", "recent" to "Son uygulamalar",
+    "nowplaying" to "Medya oynatıcı", "notif" to "Bildirim merkezi",
+    "open_apps" to "Sistem açık uygulamalar",
+    "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sessize al",
+    "media_play" to "Oynat", "media_pause" to "Duraklat", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
+)
+
+
+fun performRemoteAction(
+    action: String,
+    go: (String) -> Unit,
+    goApps: (String) -> Unit,
+    openPackage: ((String) -> Unit)? = null,
+    systemAction: ((String) -> Unit)? = null
+) {
+    when {
+        action.startsWith("app:") -> openPackage?.invoke(action.removePrefix("app:"))
+        action == "home" -> go("home")
+        action == "apps" -> goApps("Tümü")
+        action == "settings" -> go("settings")
+        action == "search" -> go("search")
+        action == "control" -> go("control")
+        action == "widgets" -> go("widgets")
+        action == "favorites" -> goApps("Favoriler")
+        action == "recent" -> go("recent")
+        action == "open_apps" -> if (systemAction != null) systemAction.invoke("open_apps") else go("recent")
+        action == "nowplaying" -> go("nowplaying")
+        action == "notif" -> go("notif")
+        action in setOf("volume_up", "volume_down", "mute", "media_play", "media_pause", "media_next", "media_previous") -> systemAction?.invoke(action)
+    }
+}
+
+@Composable
+fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialSection: Int = 0) {
+    val ctx = LocalContext.current
+    val advanced = remember { AdvancedPrefs(ctx) }
+    val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val scope = rememberCoroutineScope()
+    var pinDialog by remember { mutableStateOf(false) }
+    var captureRemoteKey by remember { mutableStateOf(false) }
+    var remoteActionTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var remoteComboDialog by remember { mutableStateOf(false) }
+    var remoteComboActionTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var remoteProfileDialog by remember { mutableStateOf(false) }
+    var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
+    var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
+    var pendingAllowedPackage by remember { mutableStateOf<String?>(null) }
+    var allowedPinDialog by remember { mutableStateOf(false) }
+    var allowedPin by remember { mutableStateOf("") }
+    var allowedPinError by remember { mutableStateOf("") }
+    var currentPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val saved = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(HayalBackup.create(ctx)) } ?: error("Dosya açılamadı")
+                true
+            }.getOrDefault(false)
+            Toast.makeText(ctx, if (saved) "HayalOS yedeği kaydedildi." else "Yedek kaydedilemedi.", Toast.LENGTH_LONG).show()
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val restored = runCatching {
+                val json = ctx.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("Dosya okunamadı")
+                HayalBackup.restore(ctx, json)
+            }.getOrDefault(false)
+            Toast.makeText(ctx, if (restored) "Ayarlar geri yüklendi. Değişikliklerin tamamı için uygulamayı yeniden açın." else "Yedek geçersiz veya okunamadı.", Toast.LENGTH_LONG).show()
+            if (restored) (ctx as? Activity)?.recreate()
+        }
+    }
+
+    val soundNames = mapOf("standard" to "Standart", "cinema" to "Sinema", "night" to "Gece", "dialogue" to "Diyalog", "music" to "Müzik")
+    val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
+    val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
+    val rows = buildList {
+        add(SRow("Aktif profil", "Ana kullanıcı / çocuk / misafir", advanced.profile.title) {})
+        HayalProfile.values().forEach { mode ->
+            add(SRow(mode.title, when (mode) {
+                HayalProfile.MAIN -> "Tüm uygulamalara erişim"
+                HayalProfile.CHILD -> "Yalnızca izin verilen uygulamalar"
+                HayalProfile.GUEST -> "Misafir profili; kullanım geçmişi kaydedilmez"
+            }, if (advanced.profile == mode) "Aktif" else "Geç") {
+                when {
+                    mode == advanced.profile -> Unit
+                    !advanced.hasPin && mode != HayalProfile.MAIN -> { pendingProfile = mode; pinDialog = true }
+                    advanced.hasPin -> profileDialog = mode
+                    else -> advanced.changeProfile(mode)
+                }
+            })
+        }
+        add(SRow("Ebeveyn PIN'i", "4–8 haneli PIN; PBKDF2 ile özetlenerek saklanır", if (advanced.hasPin) "Değiştir" else "Oluştur") { pinDialog = true })
+        add(SRow("Çocuk profili izin listesi", "İzin verilen uygulamalar: ${advanced.allowedPackages().size}", "Aşağıda") {})
+        all.forEach { app ->
+            val allowed = app.pkg in advanced.allowedPackages()
+            add(SRow(app.label, app.pkg, if (allowed) "İzinli" else "Engelli") {
+                if (advanced.profile == HayalProfile.CHILD && advanced.hasPin) {
+                    pendingAllowedPackage = app.pkg
+                    allowedPin = ""
+                    allowedPinError = ""
+                    allowedPinDialog = true
+                } else advanced.toggleAllowed(app.pkg)
+            })
+        }
+        val currentProfile = advanced.remoteProfile()
+        add(SRow("Kumanda profili", "Cihazının kumanda modelini seç", remoteProfiles.firstOrNull { it.first == currentProfile }?.second ?: "Android TV") {
+            remoteProfileDialog = true
+        })
+        add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
+        add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
+        add(SRow("Tuş eşleştirme", "Her tuşa kısa, uzun, çift veya üç kez basma işlemi ata", "Aşağıda") {})
+        configuredRemoteKeys.forEach { (key, label) ->
+            listOf("short", "long", "double", "triple").forEach { pressType ->
+                val action = when (pressType) {
+                    "long" -> advanced.remoteAction(key, true)
+                    "double" -> advanced.remoteDoubleAction(key)
+                    "triple" -> advanced.remoteTripleAction(key)
+                    else -> advanced.remoteAction(key, false)
+                }
+                val pressLabel = when (pressType) {
+                    "long" -> "Uzun basma"
+                    "double" -> "Çift basma"
+                    "triple" -> "Üç kez basma"
+                    else -> "Kısa basma"
+                }
+                val actionLabel = availableRemoteActions.firstOrNull { it.first == action }?.second ?: "Atanmadı"
+                add(SRow("$label • $pressLabel", "Tuş kodu: $key", actionLabel) {
+                    remoteActionTarget = key to pressType
+                })
+            }
+        }
+        add(SRow("Secure ADB", if (advanced.adbEnabled(ctx)) "ADB açık" else "ADB kapalı", if (advanced.canManageAdb(ctx)) "Aç / Kapat" else "Yetki gerekli") {
+            if (advanced.canManageAdb(ctx)) {
+                val ok = advanced.setAdbEnabled(ctx, !advanced.adbEnabled(ctx))
+                Toast.makeText(ctx, if (ok) "ADB durumu güncellendi." else "Üretici güvenlik ilkesi değişikliği engelledi.", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(ctx, "Doğrudan yönetim için WRITE_SECURE_SETTINGS izni gerekir.", Toast.LENGTH_LONG).show()
+                ui.system("android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
+            }
+        })
+        val tvManager = ctx.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
+        val hdmiInputs = runCatching { tvManager?.tvInputList.orEmpty().filter { it.type == TvInputInfo.TYPE_HDMI } }.getOrDefault(emptyList())
+        add(SRow("TV / HDMI girişleri", hdmiInputs.size.toString() + " HDMI girişi bulundu", "TV ayarları") { ui.system("android.settings.TV_SETTINGS") })
+        hdmiInputs.forEach { input ->
+            add(SRow(input.loadLabel(ctx).toString(), "TV Input: " + input.id, "Aç") {
+                runCatching { ctx.startActivity(android.content.Intent(ctx, TvInputActivity::class.java).putExtra("input_id", input.id).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { runCatching { input.createSetupIntent()?.let { setup -> ctx.startActivity(setup.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
+            })
+        }
+    }
+
+    var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
+    val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
+    val profileNames = HayalProfile.values().map { it.title }.toSet()
+    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu")
+    val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
+    val visibleRows = rows.filter { row ->
+        when (section) {
+            0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "Çocuk profili izin listesi") || all.any { it.label == row.title }
+            1 -> row.title in remoteNames
+            else -> row.title in securityNames || row.title.contains("HDMI")
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
+        PageHeader("Gelişmiş özellikler", "Profiller • kumanda • cihaz güvenliği", onBack)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            sectionNames.forEachIndexed { index, name ->
+                GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index) { section = index }
+            }
+        }
+        if (section == 1) RemoteControlVisual(advanced.remoteProfile(), configuredRemoteKeys) { code ->
+            remoteActionTarget = code to "short"
+        }
+        SettingsList(visibleRows, Modifier.weight(1f))
+    }
+
+    if (captureRemoteKey) RemoteKeyCaptureDialog(advanced) { captureRemoteKey = false }
+    if (remoteComboDialog) {
+        val comboPairs = configuredRemoteKeys.flatMapIndexed { index, first ->
+            configuredRemoteKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
+        }
+        AlertDialog(
+            onDismissRequest = { remoteComboDialog = false },
+            title = { Text("İki tuş kombinasyonu") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(comboPairs) { combo ->
+                        val action = advanced.remoteComboAction(combo.first, combo.second)
+                        val actionLabel = availableRemoteActions.firstOrNull { it.first == action }?.second ?: "Komut seç"
+                        GlassButton("${combo.third} • $actionLabel", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                            remoteComboActionTarget = combo.first to combo.second
+                            remoteComboDialog = false
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { remoteComboDialog = false }) { Text("Kapat") } }
+        )
+    }
+    remoteComboActionTarget?.let { pair ->
+        AlertDialog(
+            onDismissRequest = { remoteComboActionTarget = null },
+            title = { Text("Kombinasyon komutu seç") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(availableRemoteActions) { item ->
+                        GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
+                            selected = advanced.remoteComboAction(pair.first, pair.second) == item.first) {
+                            advanced.setRemoteComboAction(pair.first, pair.second, item.first)
+                            remoteComboActionTarget = null
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { remoteComboActionTarget = null }) { Text("Kapat") } }
+        )
+    }
+    if (remoteProfileDialog) AlertDialog(
+        onDismissRequest = { remoteProfileDialog = false },
+        title = { Text("Kumanda modelini seç") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(remoteProfiles) { profile ->
+                    GlassButton(profile.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = advanced.remoteProfile() == profile.first) {
+                        advanced.setRemoteProfile(profile.first)
+                        remoteProfileDialog = false
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { remoteProfileDialog = false }) { Text("Kapat") } }
+    )
+    remoteActionTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { remoteActionTarget = null },
+            title = { Text("Tuş komutu seç") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(availableRemoteActions) { item ->
+                        GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
+                            selected = when (target.second) {
+                                "long" -> advanced.remoteAction(target.first, true)
+                                "double" -> advanced.remoteDoubleAction(target.first)
+                                "triple" -> advanced.remoteTripleAction(target.first)
+                                else -> advanced.remoteAction(target.first, false)
+                            } == item.first) {
+                            when (target.second) {
+                                "long" -> advanced.setRemoteAction(target.first, item.first, true)
+                                "double" -> advanced.setRemoteDoubleAction(target.first, item.first)
+                                "triple" -> advanced.setRemoteTripleAction(target.first, item.first)
+                                else -> advanced.setRemoteAction(target.first, item.first, false)
+                            }
+                            remoteActionTarget = null
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { remoteActionTarget = null }) { Text("Kapat") } }
+        )
+    }
+
+    if (pinDialog) {
+        AlertDialog(
+            onDismissRequest = { pinDialog = false; currentPin = ""; newPin = ""; pinError = "" },
+            title = { Text("Ebeveyn PIN'i") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (advanced.hasPin) OutlinedTextField(currentPin, { currentPin = it.filter(Char::isDigit).take(8) }, label = { Text("Mevcut PIN") }, singleLine = true)
+                    OutlinedTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) }, label = { Text("Yeni PIN (4–8 hane)") }, singleLine = true)
+                    if (pinError.isNotBlank()) Text(pinError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                if (advanced.hasPin && !advanced.verifyPin(currentPin)) pinError = "Mevcut PIN yanlış."
+                else if (!advanced.setPin(newPin)) pinError = "PIN 4–8 rakam olmalıdır."
+                else {
+                    pendingProfile?.let { advanced.changeProfile(it) }
+                    pendingProfile = null
+                    pinDialog = false; currentPin = ""; newPin = ""; pinError = ""
+                }
+            }) { Text("Kaydet") } },
+            dismissButton = { TextButton(onClick = { pinDialog = false }) { Text("İptal") } }
+        )
+    }
+
+    profileDialog?.let { target ->
+        AlertDialog(
+            onDismissRequest = { profileDialog = null; currentPin = ""; pinError = "" },
+            title = { Text("Profil geçişi") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Ebeveyn PIN'ini girin.")
+                    OutlinedTextField(currentPin, { currentPin = it.filter(Char::isDigit).take(8) }, label = { Text("PIN") }, singleLine = true)
+                    if (pinError.isNotBlank()) Text(pinError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                if (advanced.verifyPin(currentPin)) { advanced.changeProfile(target); profileDialog = null; currentPin = ""; pinError = "" }
+                else pinError = advanced.pinFailureMessage()
+            }) { Text("Onayla") } },
+            dismissButton = { TextButton(onClick = { profileDialog = null; currentPin = ""; pinError = "" }) { Text("İptal") } }
+        )
+    }
+
+    if (allowedPinDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                allowedPinDialog = false
+                pendingAllowedPackage = null
+                allowedPin = ""
+                allowedPinError = ""
+            },
+            title = { Text("Ebeveyn doğrulaması") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Çocuk profilinin uygulama izinlerini değiştirmek için ebeveyn PIN'ini girin.")
+                    OutlinedTextField(allowedPin, { allowedPin = it.filter(Char::isDigit).take(8) }, label = { Text("Ebeveyn PIN'i") }, singleLine = true)
+                    if (allowedPinError.isNotBlank()) Text(allowedPinError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                if (advanced.verifyPin(allowedPin)) {
+                    pendingAllowedPackage?.let { advanced.toggleAllowed(it) }
+                    allowedPinDialog = false
+                    pendingAllowedPackage = null
+                    allowedPin = ""
+                    allowedPinError = ""
+                } else allowedPinError = advanced.pinFailureMessage()
+            }) { Text("Onayla") } },
+            dismissButton = { TextButton(onClick = {
+                allowedPinDialog = false
+                pendingAllowedPackage = null
+                allowedPin = ""
+                allowedPinError = ""
+            }) { Text("İptal") } }
+        )
+    }
+}
+
+
+@Composable
+private fun RemoteControlPreview(profile: String) {
+    val brand = when (profile) {
+        "mibox" -> "Xiaomi Mi Remote"
+        "hiremco" -> "Hiremco Kumanda"
+        "samsung" -> "Samsung Smart Remote"
+        "fire_tv" -> "Amazon Fire TV Remote"
+        "lg" -> "LG Magic Remote"
+        "arcelik" -> "Arçelik / Beko Kumanda"
+        else -> "Android TV / Google TV Kumandası"
+    }
+    val keys = when (profile) {
+        "hiremco", "samsung", "lg", "arcelik" -> listOf("POWER", "SOURCE", "GUIDE", "INFO", "RED", "GREEN", "YELLOW", "BLUE", "CH+", "CH−", "VOL+", "VOL−")
+        "fire_tv" -> listOf("POWER", "HOME", "BACK", "MENU", "VOICE", "PLAY/PAUSE", "PREV", "NEXT")
+        "mibox" -> listOf("POWER", "GOOGLE", "HOME", "BACK", "MENU", "LIVE", "PLAY/PAUSE")
+        else -> listOf("POWER", "INPUT", "HOME", "BACK", "MENU", "GUIDE", "INFO", "PLAY/PAUSE", "VOL+", "VOL−", "CH+", "CH−")
+    }
+    Panel(Modifier.fillMaxWidth(), "Seçili kumanda • $brand") {
+        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                keys.take(3).forEach { key -> GlassButton(key, Icons.Rounded.Tune, Modifier.weight(1f)) {} }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                GlassButton("▲", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+                GlassButton("◀", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+                GlassButton("OK", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+                GlassButton("▶", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+                GlassButton("▼", Icons.Rounded.Tune, Modifier.weight(1f)) {}
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                keys.drop(3).take(5).forEach { key -> GlassButton(key, Icons.Rounded.Tune, Modifier.weight(1f)) {} }
+            }
+            Text("Tuş etiketleri seçilen kumanda profiline göre gösterilir. Üreticiye göre fiziksel tuş dizilimi değişebilir.", color = Ink.muted, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
+    val requester = remember { FocusRequester() }
+    var captured by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Kumanda tuşunu tanı") },
+        text = {
+            Box(
+                Modifier.fillMaxWidth().height(110.dp)
+                    .focusRequester(requester).focusable()
+                    .onPreviewKeyEvent { event ->
+                        val code = event.nativeKeyEvent.keyCode
+                        if (event.type == KeyEventType.KeyDown && code > 0 &&
+                            code !in reservedRemoteNavigationKeys && code != KeyEvent.KEYCODE_DPAD_CENTER &&
+                            code != KeyEvent.KEYCODE_ENTER
+                        ) {
+                            val label = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ')
+                            advanced.addCustomRemoteKey(code, label)
+                            captured = "$label • $code"
+                            true
+                        } else false
+                    },
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                Text(if (captured.isBlank()) "Eşleştirmek istediğin özel kumanda tuşuna bas." else "Tanınan tuş: $captured", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
+    )
+    LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
+}

@@ -10,7 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,11 +21,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Edit
@@ -117,10 +123,20 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
     }
     fun go(a: () -> Unit) { onDismiss(); a() }
 
+    // Sistem ses tuşları veya fiziksel kumanda panel dışından sesi değiştirdiğinde de gösterge güncel kalsın.
+    LaunchedEffect(Unit) {
+        while (true) {
+            sync()
+            delay(500)
+        }
+    }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
+            val panelMaxHeight = (maxHeight - 32.dp).coerceAtLeast(200.dp)
             Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 28.dp).width(400.dp)
+                Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp).fillMaxWidth(0.92f).widthIn(max = 400.dp)
+                    .heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState())
                     .clip(RoundedCornerShape(34.dp)).background(Color(0xF0121A2E))
                     .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = 0.7f), h.b.copy(alpha = 0.4f))), RoundedCornerShape(34.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
@@ -139,6 +155,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                     QTile("Wi‑Fi", if (s.netOn) s.net else "Çevrimdışı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, s.netOn, Modifier.weight(1f).fillMaxSize(), fr) { go { ui.system(Settings.ACTION_WIFI_SETTINGS) } }
                     QTile("Bluetooth", when (btOn) { true -> "Açık"; false -> "Kapalı"; null -> "Yok" }, if (btOn == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, btOn == true, Modifier.weight(1f).fillMaxSize()) { go { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) } }
                 }
+                if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(82.dp), forecast = true, editable = false)
                 // Ses kaydırıcısı: Sol/Sağ ile ayarlanır, OK ile sessize alır
                 Box(Modifier.onKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown) when (e.key) {
@@ -177,6 +194,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                     QTile("Tema", LocalTheme.current.title.lowercase().replaceFirstChar { it.uppercase() }, Icons.Rounded.Palette, false, Modifier.weight(1f).fillMaxSize()) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
                     QTile("Ayarlar", "Tüm HayalOS ayarları", Icons.Rounded.Settings, false, Modifier.weight(1f).fillMaxSize()) { go { ui.go("settings") } }
                 }
+                GlassButton("Açık / son uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { go { ui.go("recent") } }
                 GlassButton("Tüm kontrol merkezi", Icons.Rounded.Dashboard, Modifier.fillMaxWidth()) { go { ui.go("control") } }
             }
         }
@@ -190,7 +208,7 @@ fun NoteDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit)
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(120); try { fr.requestFocus() } catch (_: Exception) {} }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Kişisel not", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Ana ekran widget'ında görünür. Yalnızca bu cihazda saklanır.", color = Ink.muted, fontSize = 10.sp)
             OutlinedTextField(

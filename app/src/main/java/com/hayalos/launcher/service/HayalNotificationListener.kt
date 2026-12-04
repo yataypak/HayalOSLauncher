@@ -1,44 +1,196 @@
 package com.hayalos.launcher.service
 
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.app.Notification
+import android.graphics.Bitmap
+import android.graphics.drawable.Icon
+import androidx.core.graphics.drawable.toBitmap
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** İsteğe bağlı bildirim köprüsü. Kullanıcı Android ayarlarında açıkça erişim vermelidir. */
+/**
+ * Android TV / Google TV bildirim köprüsü.
+ * Kullanıcı erişimi sistem ayarlarından açıkça verir; servis yalnızca görünen bildirimleri okur.
+ */
 class HayalNotificationListener : NotificationListenerService() {
 
-    override fun onListenerConnected() {
-        instance = this
-        try { activeNotifications?.forEach { add(it) } } catch (_: Exception) {}
+    override fun onCreate() {
+        super.onCreate()
+        appContext = applicationContext
+        restore(applicationContext)
     }
 
-    override fun onListenerDisconnected() { instance = null }
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        instance = this
+        connected = true
+        lastError = ""
+        restore(applicationContext)
+        runCatching {
+            activeNotifications?.forEach { add(it) }
+        }.onFailure { lastError = it.message.orEmpty() }
+        persist(applicationContext)
+    }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) { sbn?.let { add(it) } }
+    override fun onListenerDisconnected() {
+        connected = false
+        instance = null
+        super.onListenerDisconnected()
+        // Android TV üretici yazılımları servisi zaman zaman ayırabiliyor; kullanıcı izni
+        // hâlâ açıksa sistemin tekrar bağlanmasını iste.
+        if (Build.VERSION.SDK_INT >= 24) {
+            runCatching { requestRebind(ComponentName(this, HayalNotificationListener::class.java)) }
+        }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        sbn?.let { add(it) }
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        sbn?.let { item -> items.removeAll { it.key == item.key } }
+        sbn?.let { item ->
+            items.removeAll { it.key == item.key }
+            persist(applicationContext)
+        }
     }
 
     private fun add(sbn: StatusBarNotification) {
-        val extras = sbn.notification?.extras ?: return
-        val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val body = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val notification = sbn.notification ?: return
+        val extras = notification.extras ?: return
+        val title = (
+            extras.getCharSequence(Notification.EXTRA_TITLE)
+                ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
+            )?.toString()?.trim().orEmpty()
+        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.map { it.toString().trim() }?.filter { it.isNotBlank() }?.joinToString(" • ").orEmpty()
+        val body = (
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+                ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
+            )?.toString()?.trim().orEmpty().ifBlank { lines }
         if (title.isBlank() && body.isBlank()) return
+
+        @Suppress("DEPRECATION")
+        val image = runCatching {
+            val picture = extras.get(Notification.EXTRA_PICTURE) as? Bitmap
+            val largeIcon = extras.get(Notification.EXTRA_LARGE_ICON) ?: extras.get(Notification.EXTRA_LARGE_ICON_BIG)
+            val largeBitmap = when (largeIcon) {
+                is Bitmap -> largeIcon
+                is Icon -> largeIcon.loadDrawable(applicationContext)?.toBitmap(320, 180)
+                else -> null
+            }
+            val source = picture ?: largeBitmap
+            source?.let { bitmap ->
+                val scale = minOf(1f, 480f / maxOf(bitmap.width, bitmap.height).toFloat())
+                if (scale < 1f) Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * scale).toInt().coerceAtLeast(1),
+                    (bitmap.height * scale).toInt().coerceAtLeast(1),
+                    true
+                ) else bitmap
+            }
+        }.getOrNull()
         items.removeAll { it.key == sbn.key }
-        items.add(0, Notice(sbn.key, title, body, sbn.packageName, sbn.postTime))
-        while (items.size > 60) items.removeAt(items.lastIndex)
+        items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime, image))
+        while (items.size > MAX_ITEMS) items.removeAt(items.lastIndex)
+        persist(applicationContext)
     }
 
     companion object {
-        data class Notice(val key: String, val title: String, val body: String, val packageName: String, val time: Long)
+        data class Notice(
+            val key: String,
+            val title: String,
+            val body: String,
+            val packageName: String,
+            val time: Long,
+            val image: Bitmap? = null
+        )
+
+        private const val PREFS = "hayalos_notifications"
+        private const val KEY_ITEMS = "active_items"
+        private const val MAX_ITEMS = 60
+
         val items = CopyOnWriteArrayList<Notice>()
         @Volatile var instance: HayalNotificationListener? = null
+            private set
+        @Volatile var connected: Boolean = false
+            private set
+        @Volatile var lastError: String = ""
+            private set
+        @Volatile private var appContext: Context? = null
 
-        /** Yalnızca launcher listesini ve sistem bildirimlerini temizler (izin varsa). */
+        fun restore(context: Context) {
+            appContext = context.applicationContext
+            if (items.isNotEmpty()) return
+            runCatching {
+                val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getString(KEY_ITEMS, "[]") ?: "[]"
+                val json = JSONArray(raw)
+                for (i in 0 until json.length()) {
+                    val o = json.optJSONObject(i) ?: continue
+                    val key = o.optString("key")
+                    if (key.isBlank()) continue
+                    items.add(
+                        Notice(
+                            key,
+                            o.optString("title"),
+                            o.optString("body"),
+                            o.optString("package"),
+                            o.optLong("time")
+                        )
+                    )
+                }
+            }.onFailure { lastError = it.message.orEmpty() }
+        }
+
+        private fun persist(context: Context? = appContext) {
+            val safeContext = context?.applicationContext ?: return
+            runCatching {
+                val json = JSONArray()
+                items.take(MAX_ITEMS).forEach { notice ->
+                    json.put(
+                        JSONObject()
+                            .put("key", notice.key)
+                            .put("title", notice.title)
+                            .put("body", notice.body)
+                            .put("package", notice.packageName)
+                            .put("time", notice.time)
+                    )
+                }
+                safeContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit().putString(KEY_ITEMS, json.toString()).apply()
+            }.onFailure { lastError = it.message.orEmpty() }
+        }
+
+        /** Bildirim kartının kendi açma eylemini çalıştırır; saklanan eski kartlarda false döner. */
+        fun openNotification(key: String): Boolean {
+            val service = instance ?: return false
+            return runCatching {
+                val active = service.activeNotifications?.firstOrNull { it.key == key } ?: return false
+                val pendingIntent = active.notification.contentIntent ?: return false
+                pendingIntent.send()
+                true
+            }.getOrDefault(false)
+        }
+
+        /** Tek bildirimi HayalOS geçmişinden ve izin varsa Android bildirim çekmecesinden kaldırır. */
+        fun dismiss(key: String): Boolean {
+            val existed = items.any { it.key == key }
+            instance?.let { service -> runCatching { service.cancelNotification(key) } }
+            items.removeAll { it.key == key }
+            persist()
+            return existed
+        }
+
+        /** HayalOS listesini temizler; Android'in sistem bildirimlerini topluca silmez. */
         fun clearAll() {
-            try { instance?.cancelAllNotifications() } catch (_: Exception) {}
             items.clear()
+            persist()
         }
     }
 }

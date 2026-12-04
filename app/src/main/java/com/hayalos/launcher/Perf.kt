@@ -1,5 +1,6 @@
 package com.hayalos.launcher
 
+import androidx.compose.ui.graphics.Color
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
@@ -65,7 +66,10 @@ private fun perfReport(ctx: Context, ui: UiCtx): String {
     sb.appendLine("Cihaz: " + deviceName() + " • Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
     sb.appendLine("Düşük RAM'li cihaz: " + (if (am.isLowRamDevice) "evet" else "hayır"))
     sb.appendLine("Sistem RAM: " + s.ramText + " (%" + s.ramPct + ")")
+    val memoryInfo = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
     sb.appendLine("Launcher heap: " + mb(rt.totalMemory() - rt.freeMemory()) + " / " + mb(rt.maxMemory()))
+    sb.appendLine("Süreç belleği (PSS): " + android.os.Debug.getPss() / 1024 + " MB")
+    sb.appendLine("Sistemde kullanılabilir RAM: " + mb(memoryInfo.availMem) + " • düşük bellek: " + memoryInfo.lowMemory)
     sb.appendLine("İlk uygulamalar görünene kadar: " + Perf.fmt(Perf.firstAppsMs))
     sb.appendLine("Tüm uygulamalar yüklenene kadar: " + Perf.fmt(Perf.allAppsMs) + " (" + Perf.appCount + " uygulama)")
     sb.appendLine("Ana ekran hazır: " + Perf.fmt(Perf.homeMs))
@@ -85,6 +89,10 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
     val am = remember { ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager }
     val heapUsed = rt.totalMemory() - rt.freeMemory()
     val heapPct = (heapUsed * 100 / rt.maxMemory().coerceAtLeast(1)).toInt()
+    val memoryInfo = remember(tick) {
+        ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+    }
+    val processPssMb = remember(tick) { android.os.Debug.getPss() / 1024 }
     val lite = c.lite.value
     val uptime = if (tick >= 0) Perf.since() else 0L
 
@@ -97,6 +105,8 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
                 Column {
                     Text("Sistem: " + s.ramText, color = Ink.muted, fontSize = 11.sp)
                     Text("Launcher heap: " + mb(heapUsed) + " / " + mb(rt.maxMemory()), color = Ink.muted, fontSize = 11.sp)
+                    Text("Süreç belleği (PSS): " + processPssMb + " MB", color = Ink.muted, fontSize = 11.sp)
+                    Text("Sistemde kullanılabilir: " + mb(memoryInfo.availMem) + (if (memoryInfo.lowMemory) " • düşük" else ""), color = if (memoryInfo.lowMemory) Color(0xFFFF6577) else Ink.muted, fontSize = 11.sp)
                     Text("Düşük RAM'li cihaz: " + (if (am.isLowRamDevice) "evet" else "hayır"), color = Ink.muted, fontSize = 11.sp)
                     Text("Önbellekte " + AppCache.size() + " uygulama kartı", color = Ink.muted, fontSize = 11.sp)
                 }

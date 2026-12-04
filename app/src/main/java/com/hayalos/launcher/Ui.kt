@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -76,15 +77,6 @@ val Palettes = listOf(
     Hues("Mono", Color(0xFFE8ECF4), Color(0xFF8FA0B8), Color(0xFF5B6B84))
 )
 
-enum class Scene(val title: String, val icon: ImageVector, val hues: Hues?) {
-    ALL("Tümü", Icons.Rounded.Apps, null),
-    FAV("Favoriler", Icons.Rounded.Star, Hues("Altın", Color(0xFFFFD166), Color(0xFFFF9F43), Color(0xFFEF476F))),
-    VIDEO("Sinema", Icons.Rounded.Movie, Hues("Sinema", Color(0xFFFF6B6B), Color(0xFFFFA94D), Color(0xFF9B2CFF))),
-    GAME("Oyun", Icons.Rounded.SportsEsports, Hues("Oyun", Color(0xFFB36BFF), Color(0xFF3BC9FF), Color(0xFFFF4FD8))),
-    MUSIC("Müzik", Icons.Rounded.MusicNote, Hues("Müzik", Color(0xFF5BF29A), Color(0xFF2CC7B8), Color(0xFF3B82F6))),
-    TOOLS("Araçlar", Icons.Rounded.Build, Hues("Araç", Color(0xFF8FB4FF), Color(0xFF6C7BFF), Color(0xFF38E8D0)))
-}
-
 object Ink {
     val bg = Color(0xFF060911)
     val text = Color(0xFFF2F6FF)
@@ -95,6 +87,7 @@ object Ink {
 }
 
 val LocalHues = compositionLocalOf { Palettes[0] }
+val LocalHideDock = compositionLocalOf { false }
 
 /** D-pad odağı olan, tıklanabilir cam yüzey. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -111,19 +104,28 @@ fun FocusBox(
     var longFired by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
     val h = LocalHues.current
+    val isTvOs = LocalTheme.current.id == "tvos26"
+    val surfaceShape = if (isTvOs) RoundedCornerShape(20.dp) else shape
     val grow = LocalFocusGrow.current
-    val scale by animateFloatAsState(if (focused) grow else 1f, tween(120), label = "focusScale")
+    val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 170 else 120), label = "focusScale")
     val fill = when {
+        focused && isTvOs -> Color(0xAA6685A8)
         focused -> Ink.glassHi
+        selected && isTvOs -> Color(0x664D9CE8)
         selected -> h.a.copy(alpha = 0.16f)
+        isTvOs -> Color(0x553B4B62)
         else -> Ink.glass
     }
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape)
+            .clip(surfaceShape)
             .background(fill)
-            .border(if (focused) 2.dp else 1.dp, if (focused) h.a else if (selected) h.a.copy(alpha = 0.5f) else Ink.line, shape)
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused && isTvOs) Color.White else if (focused) h.a else if (selected) h.a.copy(alpha = 0.5f) else if (isTvOs) Color(0x55FFFFFF) else Ink.line,
+                surfaceShape
+            )
             .onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val code = n.keyCode
@@ -152,11 +154,12 @@ fun FocusBox(
 @Composable
 fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     val h = LocalHues.current
-    FocusBox(modifier, RoundedCornerShape(14.dp), selected, onClick = onClick) { f ->
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = if (f || selected) h.a else Ink.muted, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(text, color = if (f || selected) Ink.text else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    val mobile = LocalConfiguration.current.screenWidthDp < 600
+    FocusBox(modifier, RoundedCornerShape(if (mobile) 11.dp else 14.dp), selected, onClick = onClick) { f ->
+        Row(Modifier.padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = if (f || selected) h.a else Ink.muted, modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
+            Spacer(Modifier.width(if (mobile) 5.dp else 8.dp))
+            Text(text, color = if (f || selected) Ink.text else Ink.muted, fontSize = if (mobile) 10.sp else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -164,9 +167,10 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
 @Composable
 fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val h = LocalHues.current
-    FocusBox(Modifier.size(40.dp), CircleShape, onClick = onClick) { f ->
+    val mobile = LocalConfiguration.current.screenWidthDp < 600
+    FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp), CircleShape, onClick = onClick) { f ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(if (mobile) 17.dp else 20.dp))
         }
     }
 }

@@ -45,18 +45,93 @@ import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.math.tan
 
+/** Uzak servis yanıtlarını bellek tüketimini sınırlayarak oku. */
+private fun readBoundedResponse(connection: HttpURLConnection, maxBytes: Int): String {
+    val declared = connection.contentLengthLong
+    require(declared < 0L || declared <= maxBytes.toLong()) { "Yanıt boyutu sınırı aşıldı" }
+    val output = java.io.ByteArrayOutputStream()
+    connection.inputStream.use { input ->
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= maxBytes) { "Yanıt boyutu sınırı aşıldı" }
+            output.write(buffer, 0, count)
+        }
+    }
+    return output.toString(Charsets.UTF_8.name())
+}
 // ───────────────────────── Şehirler ─────────────────────────
 data class City(val name: String, val lat: Double, val lon: Double)
 
 val Cities = listOf(
-    City("İstanbul", 41.01, 28.98), City("Ankara", 39.93, 32.86), City("İzmir", 38.42, 27.14),
+City("İstanbul", 41.01, 28.98), City("Ankara", 39.93, 32.86), City("İzmir", 38.42, 27.14),
     City("Bursa", 40.19, 29.06), City("Antalya", 36.90, 30.69), City("Adana", 37.00, 35.32),
     City("Konya", 37.87, 32.48), City("Gaziantep", 37.07, 37.38), City("Şanlıurfa", 37.16, 38.79),
     City("Kayseri", 38.72, 35.49), City("Trabzon", 41.00, 39.72), City("Samsun", 41.29, 36.33),
     City("Diyarbakır", 37.91, 40.24), City("Eskişehir", 39.78, 30.52), City("Erzurum", 39.90, 41.27),
     City("Mersin", 36.81, 34.64), City("Van", 38.49, 43.38), City("Malatya", 38.35, 38.31),
     City("Denizli", 37.78, 29.09), City("Kocaeli", 40.77, 29.92), City("Muğla", 37.22, 28.36),
-    City("Sakarya", 40.76, 30.40), City("Hatay", 36.40, 36.35), City("Edirne", 41.68, 26.56)
+    City("Sakarya", 40.76, 30.40), City("Hatay", 36.40, 36.35), City("Edirne", 41.68, 26.56),
+    City("Adıyaman", 37.76441, 38.27629),
+    City("Afyonkarahisar", 38.75778, 30.53861),
+    City("Ağrı", 39.71861, 43.05083),
+    City("Amasya", 40.6524, 35.8288),
+    City("Artvin", 41.18333, 41.81806),
+    City("Aydın", 37.8481, 27.8453),
+    City("Balıkesir", 39.6472, 27.8881),
+    City("Bilecik", 40.14306, 29.97917),
+    City("Bingöl", 38.88611, 40.50167),
+    City("Bitlis", 38.4, 42.10833),
+    City("Bolu", 40.67917, 31.55833),
+    City("Burdur", 37.7203, 30.2908),
+    City("Çanakkale", 40.1555, 26.4127),
+    City("Çankırı", 40.5986, 33.6192),
+    City("Çorum", 40.5522, 34.9539),
+    City("Elazığ", 38.675, 39.222),
+    City("Erzincan", 39.747, 39.491),
+    City("Giresun", 40.917, 38.3874),
+    City("Gümüşhane", 40.45972, 39.47778),
+    City("Hakkari", 37.57444, 43.74083),
+    City("Isparta", 37.76472, 30.55667),
+    City("Kars", 40.6078, 43.0958),
+    City("Kastamonu", 41.3887, 33.7827),
+    City("Kırklareli", 41.7333, 27.2167),
+    City("Kırşehir", 39.1425, 34.1709),
+    City("Kütahya", 39.4242, 29.9833),
+    City("Manisa", 38.6144, 27.4292),
+    City("Kahramanmaraş", 37.5753, 36.9228),
+    City("Mardin", 37.31306, 40.735),
+    City("Muş", 38.7333, 41.4911),
+    City("Nevşehir", 38.625, 34.7122),
+    City("Niğde", 37.91583, 34.69361),
+    City("Ordu", 40.983, 37.883),
+    City("Rize", 41.02472, 40.52222),
+    City("Siirt", 37.925, 41.9458),
+    City("Sinop", 42.02667, 35.15111),
+    City("Sivas", 39.75056, 37.015),
+    City("Tekirdağ", 40.9778, 27.5183),
+    City("Tokat", 40.3223, 36.5582),
+    City("Tunceli", 39.1064, 39.5472),
+    City("Uşak", 38.67778, 29.40417),
+    City("Yozgat", 39.82083, 34.80833),
+    City("Zonguldak", 41.45639, 31.79861),
+    City("Aksaray", 38.37417, 34.02889),
+    City("Bayburt", 40.2597, 40.2278),
+    City("Karaman", 37.1819, 33.2181),
+    City("Kırıkkale", 39.84, 33.50528),
+    City("Batman", 37.887, 41.132),
+    City("Şırnak", 37.52, 42.459),
+    City("Bartın", 41.63444, 32.3375),
+    City("Ardahan", 41.11111, 42.70222),
+    City("Iğdır", 39.92083, 44.04444),
+    City("Yalova", 40.65502, 29.27693),
+    City("Karabük", 41.20488, 32.62768),
+    City("Kilis", 36.717, 37.117),
+    City("Osmaniye", 37.075, 36.25),
+    City("Düzce", 40.8417, 31.1583)
 )
 
 // ───────────────────────── Namaz vakitleri (çevrimdışı hesap) ─────────────────────────
@@ -180,9 +255,9 @@ fun fetchWeather(city: City): Weather? {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
             "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6"
-        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
+        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 6000; instanceFollowRedirects = false; setRequestProperty("Accept", "application/json") }
         if (conn.responseCode != 200) return null
-        val j = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        val j = JSONObject(readBoundedResponse(conn, 512 * 1024))
         val cur = j.getJSONObject("current")
         val d = j.getJSONObject("daily")
         val dates = d.getJSONArray("time"); val mx = d.getJSONArray("temperature_2m_max")
@@ -190,7 +265,7 @@ fun fetchWeather(city: City): Weather? {
         val parse = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val out = SimpleDateFormat("EEE", Locale("tr"))
         val days = (0 until dates.length()).map { i ->
-            WxDay(parse.parse(dates.getString(i))?.let { out.format(it) } ?: "", Math.round(mx.getDouble(i)).toInt(), Math.round(mn.getDouble(i)).toInt(), cd.getInt(i))
+            WxDay(parse.apply { isLenient = false; timeZone = TimeZone.getTimeZone("UTC") }.parse(dates.getString(i))?.let { out.format(it) } ?: "", Math.round(mx.getDouble(i)).toInt(), Math.round(mn.getDouble(i)).toInt(), cd.getInt(i))
         }
         Weather(
             Math.round(cur.getDouble("temperature_2m")).toInt(), cur.getInt("weather_code"),
@@ -200,7 +275,7 @@ fun fetchWeather(city: City): Weather? {
 }
 
 // ───────────────────────── Medya oturumu ─────────────────────────
-class MediaInfo(val title: String, val artist: String, val app: String, val art: ImageBitmap?, val playing: Boolean, val controller: MediaController)
+class MediaInfo(val title: String, val artist: String, val app: String, val art: ImageBitmap?, val playing: Boolean, val packageName: String, val controller: MediaController)
 
 /** (izin var mı, aktif medya) */
 fun readMedia(ctx: Context): Pair<Boolean, MediaInfo?> {
@@ -212,17 +287,28 @@ fun readMedia(ctx: Context): Pair<Boolean, MediaInfo?> {
             val md = c.metadata
             val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
             val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
-            val art = (md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART))?.asImageBitmap()
+            val art = (
+                md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                    ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            )?.asImageBitmap()
             val app = try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(c.packageName, 0)).toString() } catch (_: Exception) { c.packageName }
-            true to MediaInfo(title.ifBlank { app }, artist, app, art, c.playbackState?.state == PlaybackState.STATE_PLAYING, c)
+            true to MediaInfo(title.ifBlank { app }, artist, app, art, c.playbackState?.state == PlaybackState.STATE_PLAYING, c.packageName, c)
         }
     } catch (_: SecurityException) { false to null } catch (_: Exception) { true to null }
 }
 
 // ───────────────────────── Aygıt durumu ─────────────────────────
+data class LastMediaInfo(val title: String, val artist: String, val app: String, val packageName: String)
+
 class Live {
+    var lastMedia by mutableStateOf<LastMediaInfo?>(null)
     var weather by mutableStateOf<Weather?>(null)
     var weatherFailed by mutableStateOf(false)
+    var newsFeed by mutableStateOf(FeedSnapshot())
+    var sportsFeed by mutableStateOf(FeedSnapshot())
+    var exchangeFeed by mutableStateOf(FeedSnapshot())
+    var dockOrientation by mutableStateOf(DockOrientation.HORIZONTAL)
     var media by mutableStateOf<MediaInfo?>(null)
     var mediaPermission by mutableStateOf(true)
     var battery by mutableStateOf<Int?>(null)
@@ -259,3 +345,107 @@ fun readVolume(ctx: Context): Pair<Int, Boolean> = try {
     val max = a.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     (a.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max) to (a.isStreamMute(android.media.AudioManager.STREAM_MUSIC))
 } catch (_: Exception) { 0 to false }
+
+
+// ───────────────────────── Canlı piyasa verileri ─────────────────────────
+data class MarketQuote(
+    val name: String,
+    val symbol: String,
+    val price: Double,
+    val changePct: Double?,
+    val icon: String
+)
+data class MarketSnapshot(
+    val gold: List<MarketQuote>,
+    val forex: List<MarketQuote>,
+    val crypto: List<MarketQuote>,
+    val stocks: List<MarketQuote>,
+    val fetchedAt: Long
+)
+
+private fun marketJson(url: String): JSONObject? {
+    var conn: HttpURLConnection? = null
+    return try {
+        conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 3000
+            readTimeout = 3000
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            setRequestProperty("Accept", "application/json")
+        }
+        if (conn.responseCode !in 200..299) return null
+        JSONObject(readBoundedResponse(conn, 256 * 1024))
+    } catch (_: Exception) { null } finally { conn?.disconnect() }
+}
+
+private fun marketPrice(j: JSONObject?): Double? {
+    if (j == null) return null
+    val keys = listOf("price", "regularMarketPrice", "last", "value")
+    for (key in keys) {
+        val value = j.optDouble(key, Double.NaN)
+        if (value.isFinite() && value > 0.0) return value
+    }
+    return null
+}
+
+private fun marketChange(j: JSONObject?): Double? {
+    if (j == null) return null
+    val keys = listOf("chp", "changePercent", "changePercentage", "regularMarketChangePercent", "change_percent")
+    for (key in keys) {
+        val value = j.optDouble(key, Double.NaN)
+        if (value.isFinite()) return value
+    }
+    return null
+}
+
+/** Veriler halka açık servislerden alınır; erişilemeyen semboller sahte fiyatla doldurulmaz. */
+fun fetchMarketSnapshot(): MarketSnapshot? {
+    val fx = marketJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=TRY,EUR,GBP,CHF")
+    val rates = fx?.optJSONObject("rates")
+    val usdTry = rates?.optDouble("TRY", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+    val eurUsd = rates?.optDouble("EUR", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+    val gbpUsd = rates?.optDouble("GBP", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+    val chfUsd = rates?.optDouble("CHF", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+
+    val goldRaw = marketJson("https://api.gold-api.com/price/XAU")
+    val silverRaw = marketJson("https://api.gold-api.com/price/XAG")
+    val goldUsdOz = marketPrice(goldRaw)
+    val silverUsdOz = marketPrice(silverRaw)
+    val gold = buildList {
+        if (goldUsdOz != null && usdTry != null) add(MarketQuote("Gram Altın", "24 AYAR", goldUsdOz * usdTry / 31.1034768, marketChange(goldRaw), "Au"))
+        if (goldUsdOz != null && usdTry != null) add(MarketQuote("Ons Altın", "XAU/USD", goldUsdOz * usdTry, marketChange(goldRaw), "✦"))
+        if (silverUsdOz != null && usdTry != null) add(MarketQuote("Gram Gümüş", "XAG", silverUsdOz * usdTry / 31.1034768, marketChange(silverRaw), "Ag"))
+    }
+
+    val forex = buildList {
+        if (usdTry != null) add(MarketQuote("Dolar", "USD/TRY", usdTry, null, "$"))
+        if (eurUsd != null && usdTry != null) add(MarketQuote("Euro", "EUR/TRY", usdTry / eurUsd, null, "€"))
+        if (gbpUsd != null && usdTry != null) add(MarketQuote("Sterlin", "GBP/TRY", usdTry / gbpUsd, null, "£"))
+        if (chfUsd != null && usdTry != null) add(MarketQuote("İsviçre Frangı", "CHF/TRY", usdTry / chfUsd, null, "₣"))
+    }
+
+    val cryptoSymbols = listOf("BTC" to "Bitcoin", "ETH" to "Ethereum", "SOL" to "Solana", "XRP" to "XRP")
+    val crypto = cryptoSymbols.mapNotNull { (symbol, name) ->
+        val raw = marketJson("https://api.gold-api.com/price/$symbol")
+        val usd = marketPrice(raw)
+        if (usd != null && usdTry != null) MarketQuote(name, symbol, usd * usdTry, marketChange(raw), when (symbol) { "BTC" -> "₿"; "ETH" -> "◆"; "SOL" -> "◎"; else -> "✕" }) else null
+    }
+
+    val stockSymbols = listOf(
+        Triple("THYAO.IS", "Türk Hava Yolları", "THY"),
+        Triple("ASELS.IS", "Aselsan", "ASE"),
+        Triple("BIMAS.IS", "BİM", "BİM"),
+        Triple("TUPRS.IS", "Tüpraş", "TUP")
+    )
+    val stocks = stockSymbols.mapNotNull { (ticker, name, icon) ->
+        val raw = marketJson("https://query1.finance.yahoo.com/v8/finance/chart/$ticker?range=1d&interval=5m")
+        val meta = raw?.optJSONObject("chart")?.optJSONArray("result")?.optJSONObject(0)?.optJSONObject("meta")
+        val price = meta?.optDouble("regularMarketPrice", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+        val previous = meta?.optDouble("chartPreviousClose", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+            ?: meta?.optDouble("previousClose", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+        if (price != null) MarketQuote(name, ticker.removeSuffix(".IS"), price, if (previous != null) (price - previous) / previous * 100.0 else null, icon) else null
+    }
+
+    val snapshot = MarketSnapshot(gold, forex, crypto, stocks, System.currentTimeMillis())
+    return if (gold.isNotEmpty() || forex.isNotEmpty() || crypto.isNotEmpty() || stocks.isNotEmpty()) snapshot else null
+}

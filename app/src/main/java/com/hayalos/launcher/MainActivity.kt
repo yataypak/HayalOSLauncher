@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -21,29 +22,47 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import android.os.SystemClock
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.hayalos.launcher.service.HayalNotificationListener
+import com.hayalos.launcher.service.HayalRemoteAccessibilityService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
+    private val updateSignal = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302)
+        }
+        PrayerReminderScheduler.scheduleNext(this)
+        HayalUpdateNotifier.schedule(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val lastContentCheck = RemoteContentUpdates.lastCheck(applicationContext)
+            if (System.currentTimeMillis() - lastContentCheck >= 6L * 60L * 60L * 1000L) {
+                runCatching { RemoteContentUpdates.checkAndInstall(applicationContext) }
+            }
+        }
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
-        setContent { HayalApp(homeSignal.intValue) }
+        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
     }
 
     @Suppress("DEPRECATION")
@@ -54,18 +73,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
+        if (intent.getBooleanExtra("open_update_center", false)) updateSignal.intValue++
+        else if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
     }
 }
 
 @Composable
-fun HayalApp(homeSignal: Int) {
+fun HayalApp(homeSignal: Int, updateSignal: Int) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
-    val cfg = remember { Cfg(prefs) }
-    val store = remember { Store(prefs) }
+    val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val cfg = remember { Cfg(prefs, settingsRepository) }
+    val store = remember { Store(prefs, ctx) }
+    val advanced = remember { AdvancedPrefs(ctx) }
     val live = remember { Live() }
+    val feedRepository = remember { HayalFeedRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
+    // Keep each destination composition state while navigating between launcher pages.
+    val pageStateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
     // Uygulama listesi
     var tick by remember { mutableIntStateOf(0) }
@@ -94,8 +119,36 @@ fun HayalApp(homeSignal: Int) {
         onDispose { try { ctx.unregisterReceiver(receiver) } catch (_: Exception) {} }
     }
 
+    LaunchedEffect(settingsRepository, cfg) {
+        settingsRepository.configValues().collect { values -> cfg.restoreFromDataStore(values) }
+    }
+    LaunchedEffect(settingsRepository, theme.id) {
+        settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }
+    }
+    LaunchedEffect(
+        feedRepository, cfg.feedRefreshMinutes.intValue,
+        cfg.moduleNews.value, cfg.moduleSports.value, cfg.moduleFinance.value
+    ) {
+        // Her içerik modülü yalnızca etkin olduğunda ağ isteği yapar.
+        delay(1800)
+        while (cfg.moduleNews.value || cfg.moduleSports.value || cfg.moduleFinance.value) {
+            if (cfg.moduleNews.value) {
+                live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
+            }
+            if (cfg.moduleSports.value) {
+                live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
+            }
+            if (cfg.moduleFinance.value) {
+                live.exchangeFeed = withContext(Dispatchers.IO) { feedRepository.exchange(cfg.feedRefreshMinutes.intValue) }
+            }
+            delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
+        }
+    }
+
     // Canlı veriler
     LaunchedEffect(Unit) {
+        // İlk açılışta sistem servislerini sorgulamak yerine önce launcher arayüzünü göster.
+        delay(1200)
         while (true) {
             live.stats = withContext(Dispatchers.Default) { readStats(ctx) }
             val b = readBattery(ctx); live.battery = b.first; live.charging = b.second
@@ -105,53 +158,110 @@ fun HayalApp(homeSignal: Int) {
             delay(if (cfg.lite.value) 15_000L else 5000L)
         }
     }
-    LaunchedEffect(cfg.wMedia.value) {
-        while (cfg.wMedia.value) {
-            val r = withContext(Dispatchers.Default) { readMedia(ctx) }
-            live.mediaPermission = r.first; live.media = r.second
-            delay(if (cfg.lite.value) 5000L else 2000L)
-        }
-    }
-    LaunchedEffect(cfg.city.intValue, cfg.wWeather.value) {
+    LaunchedEffect(cfg.city.intValue, cfg.wWeather.value, cfg.moduleLifestyle.value) {
         live.weather = null; live.weatherFailed = false
-        while (cfg.wWeather.value) {
-            val w = withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
-            if (w != null) { live.weather = w; live.weatherFailed = false } else live.weatherFailed = true
-            delay(if (w == null) 60_000L else 1_800_000L)
+        // Hava durumu ağı yalnızca Yaşam modülü ve widget etkinse çalışır.
+        if (cfg.moduleLifestyle.value && cfg.wWeather.value) {
+            delay(2200)
+            while (cfg.moduleLifestyle.value && cfg.wWeather.value) {
+                val w = withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
+                if (w != null) { live.weather = w; live.weatherFailed = false } else live.weatherFailed = true
+                delay(if (w == null) 60_000L else 1_800_000L)
+            }
         }
     }
 
     // Gezinme durumu
     var page by remember { mutableStateOf("home") }
     var appsTab by remember { mutableStateOf("Tümü") }
-    var scene by remember { mutableStateOf(Scene.values().getOrElse(prefs.getInt("scene", 0)) { Scene.ALL }) }
-    var turn by remember { mutableIntStateOf(0) }
     var booting by remember { mutableStateOf(cfg.boot.value) }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
     var renaming by remember { mutableStateOf<TvApp?>(null) }
     var quick by remember { mutableStateOf(false) }
     var noteEdit by remember { mutableStateOf(false) }
+    val remoteScope = rememberCoroutineScope()
+    var pendingRemoteShorts by remember { mutableStateOf<Map<Int, Job>>(emptyMap()) }
+    var lastRemoteTapAtByKey by remember { mutableStateOf<Map<Int, Long>>(emptyMap()) }
+    var remoteTapCounts by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
+    var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
+
+
+    LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
+        // Medya oturumu sorgusunu ilk çizimden sonraya bırak.
+        delay(1400)
+        val saved = ctx.getSharedPreferences("hayalos_continue", 0)
+        val guestSession = advanced.profile == HayalProfile.GUEST
+        store.updateGuestMode(guestSession)
+        // Misafir oturumunda önceki kullanıcının "Devam et" geçmişini gösterme
+        // ve misafir oturumunda izlenen içeriği kalıcı geçmişe yazma.
+        if (guestSession) {
+            live.lastMedia = null
+        } else {
+            val savedTitle = saved.getString("title", "").orEmpty()
+            if (savedTitle.isNotBlank() && live.lastMedia == null) {
+                live.lastMedia = LastMediaInfo(savedTitle, saved.getString("artist", "").orEmpty(), saved.getString("app", "").orEmpty(), saved.getString("package", "").orEmpty())
+            }
+        }
+        while (cfg.moduleMedia.value && (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying")) {
+            val r = withContext(Dispatchers.Default) { readMedia(ctx) }
+            live.mediaPermission = r.first
+            live.media = r.second
+            if (!guestSession) {
+                r.second?.let { media ->
+                    val last = LastMediaInfo(media.title, media.artist, media.app, media.packageName)
+                    live.lastMedia = last
+                    saved.edit().putString("title", last.title).putString("artist", last.artist).putString("app", last.app).putString("package", last.packageName).apply()
+                }
+            }
+            delay(if (cfg.lite.value) 5000L else 2000L)
+        }
+    }
 
     LaunchedEffect(booting) {
         if (booting) {
-            delay(1800)
-            var waited = 0
-            while (rawApps.isEmpty() && waited < 2200) { delay(100); waited += 100 }
+            if (advanced.bootSound) playHayalBootSound()
+            // Ana ekranı uygulama taramasına bağlama: ikonlar arka planda yüklenirken
+            // launcher kabuğu kısa animasyondan hemen sonra kullanılabilir olsun.
+            delay(650)
             booting = false
         }
         if (!booting && Perf.homeMs < 0) Perf.homeMs = Perf.since()
     }
+    LaunchedEffect(page) {
+        // Ekran değiştiğinde yarım kalan çoklu basış zamanlayıcılarını ve tuş durumlarını sıfırla.
+        pendingRemoteShorts.values.forEach { it.cancel() }
+        pendingRemoteShorts = emptyMap()
+        lastRemoteTapAtByKey = emptyMap()
+        remoteTapCounts = emptyMap()
+        remoteKeysDown = emptySet()
+        consumedRemoteComboKeys = emptySet()
+    }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
+    LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
-        if (page == "keytest") page = "settings" else if (page != "home") page = "home"
+        when {
+            // Kapatma sırası, aşağıdaki çizim sırasıyla aynı olmalı:
+            // yeniden adlandırma > not düzenleme > hızlı ayarlar > uygulama menüsü.
+            renaming != null -> renaming = null
+            noteEdit -> noteEdit = false
+            quick -> quick = false
+            sheet != null -> sheet = null
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings") -> page = "settings"
+            page == "settings" -> page = "home"
+            page != "home" -> page = "home"
+        }
     }
 
     val apps = rawApps.map { a -> store.names[a.pkg]?.let { a.copy(label = it) } ?: a }
-    val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden }, cfg, store)
+    val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden && (advanced.profile != HayalProfile.CHILD || it.pkg in advanced.allowedPackages()) }, cfg, store)
 
     val open: (TvApp) -> Unit = { a ->
-        if (launchPkg(ctx, a.pkg)) store.recordLaunch(a.pkg)
-        else Toast.makeText(ctx, "Uygulama açılamadı", Toast.LENGTH_SHORT).show()
+        if (!advanced.canLaunch(a.pkg)) {
+            Toast.makeText(ctx, "Bu uygulama çocuk profili için izinli değil", Toast.LENGTH_SHORT).show()
+        } else if (launchPkg(ctx, a.pkg)) {
+            if (advanced.profile != HayalProfile.GUEST) store.recordLaunch(a.pkg)
+        } else Toast.makeText(ctx, "Uygulama açılamadı", Toast.LENGTH_SHORT).show()
     }
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
@@ -160,6 +270,43 @@ fun HayalApp(homeSignal: Int) {
         { AppCache.clear(); tick++ }
     )
 
+    val dispatchRemoteAction: (String) -> Unit = { chosen ->
+        if (chosen != "none") performRemoteAction(
+            chosen,
+            { page = it },
+            { tab -> appsTab = tab; page = "apps" },
+            { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } },
+            { operation ->
+                when (operation) {
+                    "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
+                    "volume_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
+                    "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                    "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
+                    "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
+                    "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
+                    "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
+                    "open_apps" -> {
+                        if (HayalRemoteAccessibilityService.connected) {
+                            runCatching {
+                                ctx.sendBroadcast(
+                                    android.content.Intent(HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS)
+                                        .setPackage(ctx.packageName)
+                                )
+                            }.onFailure {
+                                page = "recent"
+                                Toast.makeText(ctx, "Sistem uygulama değiştiricisi açılamadı.", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            page = "recent"
+                            Toast.makeText(ctx, "Gerçek açık pencere görünümü için İzinler > Erişilebilirlik bölümünden HayalOS Sistem Uygulama Değiştirici'ni etkinleştir.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+
     val dens = LocalDensity.current
     val density = if (cfg.bigText.value) Density(dens.density, dens.fontScale * 1.2f) else dens
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
@@ -167,25 +314,158 @@ fun HayalApp(homeSignal: Int) {
 
     CompositionLocalProvider(
         LocalDensity provides density, LocalTheme provides theme, LocalHues provides theme.hues,
-        LocalGlass provides glass, LocalFocusGrow provides grow
+        LocalGlass provides glass, LocalFocusGrow provides grow,
+        LocalBrandName provides cfg.brandName.value, LocalBrandMark provides cfg.brandMark.value,
+        LocalBrandTagline provides cfg.brandTagline.value
     ) {
         Box(
-            Modifier.fillMaxSize().onKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && page != "keytest") { page = "control"; true } else false
+            Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+                val native = e.nativeKeyEvent
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && native.repeatCount == 0 && page != "keytest") {
+                    when {
+                        renaming != null -> renaming = null
+                        noteEdit -> noteEdit = false
+                        quick -> quick = false
+                        sheet != null -> sheet = null
+                        page == "home" -> page = "control"
+                        page == "control" -> page = "home"
+                        // Diğer ekranlarda Menu tuşu FocusBox uzun basma davranışına ulaşabilsin.
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    true
+                // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
+                // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
+                } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
+                    native.keyCode in advanced.mappedRemoteKeyCodes()) {
+                    val code = native.keyCode
+                    val shortAction = advanced.remoteAction(code, false)
+                    val longAction = advanced.remoteAction(code, true)
+                    val doubleAction = advanced.remoteDoubleAction(code)
+                    val tripleAction = advanced.remoteTripleAction(code)
+                    // Kombinasyon için tanımlanan tuşlar, tekil eylemleri olmasa da dinlenmelidir.
+                    val hasComboMapping = advanced.remoteCombos().any { it.first == code || it.second == code }
+                    val hasMapping = shortAction != "none" || longAction != "none" ||
+                        doubleAction != "none" || tripleAction != "none" || hasComboMapping
+                    // Yalnızca uzun basma atanmış OK/Enter gibi tuşların normal kısa basma
+                    // davranışı (odaklı düğmeyi etkinleştirme) korunur.
+                    val longOnlyMapping = longAction != "none" && shortAction == "none" &&
+                        doubleAction == "none" && tripleAction == "none" && !hasComboMapping
+                    if (longOnlyMapping) {
+                        if (e.type == KeyEventType.KeyDown) false
+                        else if (e.type == KeyEventType.KeyUp) {
+                            val isLongPress = native.eventTime - native.downTime >= 550L
+                            if (isLongPress) dispatchRemoteAction(longAction)
+                            isLongPress
+                        } else false
+                    } else if (!hasMapping) false
+                    else if (e.type == KeyEventType.KeyDown) {
+                        if (code !in remoteKeysDown) {
+                            remoteKeysDown = remoteKeysDown + code
+                            val partner = remoteKeysDown.firstOrNull { other ->
+                                other != code && advanced.remoteComboAction(other, code) != "none"
+                            }
+                            if (partner != null) {
+                                consumedRemoteComboKeys = consumedRemoteComboKeys + partner + code
+                                dispatchRemoteAction(advanced.remoteComboAction(partner, code))
+                            }
+                        }
+                        true
+                    } else if (e.type == KeyEventType.KeyUp && code !in remoteKeysDown && code !in consumedRemoteComboKeys) {
+                        // Odak/ekran değişimi sonrası eşleşmeyen KEY_UP sahte komut çalıştırmasın.
+                        false
+                    } else if (code in consumedRemoteComboKeys) {
+                        consumedRemoteComboKeys = consumedRemoteComboKeys - code
+                        remoteKeysDown = remoteKeysDown - code
+                        true
+                    } else {
+                        remoteKeysDown = remoteKeysDown - code
+                        val longPress = native.eventTime - native.downTime >= 550L
+                        if (longPress) {
+                            pendingRemoteShorts[code]?.cancel()
+                            pendingRemoteShorts = pendingRemoteShorts - code
+                            lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                            remoteTapCounts = remoteTapCounts - code
+                            dispatchRemoteAction(if (longAction != "none") longAction else shortAction)
+                        } else if (tripleAction != "none") {
+                            val now = SystemClock.elapsedRealtime()
+                            val previousTap = lastRemoteTapAtByKey[code] ?: 0L
+                            val count = if (previousTap > 0L && now - previousTap <= 520L) (remoteTapCounts[code] ?: 1) + 1 else 1
+                            pendingRemoteShorts[code]?.cancel()
+                            if (count >= 3) {
+                                pendingRemoteShorts = pendingRemoteShorts - code
+                                lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                                remoteTapCounts = remoteTapCounts - code
+                                dispatchRemoteAction(tripleAction)
+                            } else {
+                                lastRemoteTapAtByKey = lastRemoteTapAtByKey + (code to now)
+                                remoteTapCounts = remoteTapCounts + (code to count)
+                                val job = remoteScope.launch {
+                                    delay(520L)
+                                    val taps = remoteTapCounts[code] ?: count
+                                    dispatchRemoteAction(if (taps >= 2 && doubleAction != "none") doubleAction else shortAction)
+                                    pendingRemoteShorts = pendingRemoteShorts - code
+                                    lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                                    remoteTapCounts = remoteTapCounts - code
+                                }
+                                pendingRemoteShorts = pendingRemoteShorts + (code to job)
+                            }
+                        } else if (doubleAction != "none") {
+                            val now = SystemClock.elapsedRealtime()
+                            val previousTap = lastRemoteTapAtByKey[code] ?: 0L
+                            if (previousTap > 0L && now - previousTap <= 380L) {
+                                pendingRemoteShorts[code]?.cancel()
+                                pendingRemoteShorts = pendingRemoteShorts - code
+                                lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                                dispatchRemoteAction(doubleAction)
+                            } else {
+                                lastRemoteTapAtByKey = lastRemoteTapAtByKey + (code to now)
+                                pendingRemoteShorts[code]?.cancel()
+                                val job = remoteScope.launch {
+                                    delay(380L)
+                                    dispatchRemoteAction(shortAction)
+                                    pendingRemoteShorts = pendingRemoteShorts - code
+                                    lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                                }
+                                pendingRemoteShorts = pendingRemoteShorts + (code to job)
+                            }
+                        } else dispatchRemoteAction(shortAction)
+                        true
+                    }
+                } else false
             }
         ) {
             ThemeBackground(theme, cfg.anim.value)
-            if (booting) BootScreen() else when (page) {
-                "apps" -> AppsPage(ui, apps, appsTab) { page = "home" }
+            WallpaperLayer()
+            if (booting) BootScreen() else pageStateHolder.SaveableStateProvider(page) {
+                when (page) {
+                "apps" -> AppsPage(ui, visibleApps, appsTab) { page = "home" }
+                "recent" -> RecentAppsPage(ui) { page = "home" }
                 "widgets" -> WidgetStudioPage(ui) { page = "home" }
-                "orbit" -> OrbitPage(ui, scene, { s -> scene = s; turn = 0; prefs.edit().putInt("scene", s.ordinal).apply() }, turn, { turn = it }) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
+                "iptv" -> IptvPage(ui, onBack = { page = "home" })
+                "games" -> GamesPage { page = "home" }
+                "iptv_settings" -> IptvPage(ui, onBack = { page = "settings" }, settingsOnly = true)
+                "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
+                "nowplaying" -> NowPlayingPage(ui) { page = "home" }
+                "permissions" -> PermissionCenterPage(ui) { page = "settings" }
+                "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
+                "quran" -> QuranPage(ui) { page = "home" }
+                "prayer_settings" -> PrayerSettingsPage { page = "settings" }
+                "update" -> UpdateCenterPage(ui) { page = "settings" }
+                "guide" -> HayalGuidePage(ui) { page = "settings" }
+                "about" -> HayalAboutPage { page = "settings" }
+                "contact" -> HayalContactPage { page = "settings" }
+                "icons" -> IconStudioPage(ui, apps) { page = "settings" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
+                "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
+                "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
+                "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
                 "keytest" -> KeyTestPage { page = "settings" }
-                else -> HomeLayout(ui, theme)
+                    else -> HomeLayout(ui, theme)
+                }
             }
             sheet?.let { app ->
                 AppSheet(
@@ -198,6 +478,7 @@ fun HayalApp(homeSignal: Int) {
             }
             if (quick) QuickSettingsDialog(ui) { quick = false }
             if (noteEdit) NoteDialog(cfg.note.value, { cfg.saveNote(it) }) { noteEdit = false }
+            NotificationHeadsUp(ui, visible = !booting && page != "notif")
             renaming?.let { app ->
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }

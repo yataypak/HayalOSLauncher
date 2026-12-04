@@ -1,11 +1,13 @@
 package com.hayalos.launcher
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +20,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,8 +31,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +51,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,42 +80,29 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
+// Üç ana TV teması: her biri ayrı kart, köşe ve dock karakteri taşır.
+// Tema kimlikleri eski kullanıcı ayarlarıyla uyumluluk için korunmuştur.
 val Themes = listOf(
-    AppTheme("cosmic", "COSMIC INFINITY", "Derin uzay, holografik kartlar",
-        Hues("Cosmic", Color(0xFF31DDF3), Color(0xFF8654FF), Color(0xFF377BFF)),
-        Color(0xAA0B1530), Color(0x8831DDF3), Color(0x888654FF), 22.dp, false, FontWeight.Bold, true, false, 0, 0),
-    AppTheme("obsidian", "OBSIDIAN LUXURY", "OLED siyah, platin ve şampanya",
-        Hues("Obsidian", Color(0xFFE6C98F), Color(0xFFDCE5F2), Color(0xFF8C7A55)),
-        Color(0xEE0A0A0C), Color(0x66E6C98F), Color(0x22DCE5F2), 10.dp, false, FontWeight.ExtraLight, false, false, 3, 1),
-    AppTheme("cyber", "CYBER DIMENSION", "Neon, ızgara, keskin geometri",
-        Hues("Cyber", Color(0xFF2CF6FF), Color(0xFFB45CFF), Color(0xFF39FF88)),
-        Color(0xCC061226), Color(0xAA2CF6FF), Color(0x66B45CFF), 12.dp, true, FontWeight.Medium, false, false, 2, 3),
-    AppTheme("quantum", "QUANTUM GLASS", "Çok katmanlı buzlu cam",
-        Hues("Quantum", Color(0xFF8CC8FF), Color(0xFFFFB27A), Color(0xFFB8A6FF)),
-        Color(0x66101C38), Color(0x99FFFFFF), Color(0x33FFFFFF), 26.dp, false, FontWeight.SemiBold, true, true, 0, 2),
-    AppTheme("nebula", "NEBULA", "Mor bulutsular ve gezegenler",
-        Hues("Nebula", Color(0xFFFF6FD8), Color(0xFF8E6BFF), Color(0xFF4DA3FF)),
-        Color(0xAA1A1040), Color(0x88FF6FD8), Color(0x668E6BFF), 24.dp, false, FontWeight.Bold, true, false, 1, 0),
-    AppTheme("aurora", "AURORA", "Kuzey ışıkları, zümrüt ve turkuaz",
-        Hues("Aurora", Color(0xFF4DFFB0), Color(0xFF3AD1FF), Color(0xFFA97BFF)),
-        Color(0x99082028), Color(0x884DFFB0), Color(0x443AD1FF), 30.dp, false, FontWeight.Light, true, false, 0, 2),
-    AppTheme("sunset", "SUNSET DRIFT", "Gün batımı, sıcak turuncu ve pembe",
-        Hues("Sunset", Color(0xFFFFA24D), Color(0xFFFF5E8A), Color(0xFFB05CFF)),
-        Color(0xAA2A1030), Color(0x88FFA24D), Color(0x44FF5E8A), 16.dp, false, FontWeight.Black, false, false, 3, 1),
-    AppTheme("ocean", "MIDNIGHT OCEAN", "Derin okyanus, dalgalar ve dikey dock",
-        Hues("Ocean", Color(0xFF3DDCFF), Color(0xFF2F7BFF), Color(0xFF35F2C2)),
-        Color(0x99082246), Color(0x883DDCFF), Color(0x442F7BFF), 20.dp, false, FontWeight.Medium, true, false, 1, 4),
-    AppTheme("crimson", "CRIMSON FORGE", "Siyah ve kızıl, konsol tarzı üst dock",
-        Hues("Crimson", Color(0xFFFF3B4E), Color(0xFFFF9A3D), Color(0xFFB3122B)),
-        Color(0xCC12060A), Color(0xAAFF3B4E), Color(0x55FF9A3D), 8.dp, true, FontWeight.ExtraBold, false, false, 2, 5),
-    AppTheme("sakura", "SAKURA", "Pembe taç yaprakları, yuvarlak kartlar",
-        Hues("Sakura", Color(0xFFFF9EC8), Color(0xFFC59BFF), Color(0xFFFFD1A6)),
-        Color(0x99281236), Color(0x88FF9EC8), Color(0x44C59BFF), 28.dp, false, FontWeight.ExtraLight, true, false, 1, 2)
+    AppTheme("midnight", "CINEMA", "Sinematik • derin gece, mavi vurgu ve geniş afiş yüzeyleri",
+        Hues("Cinema", Color(0xFF9ABEFF), Color(0xFF5478C7), Color(0xFFC2D7FF)),
+        Color(0xCC111925), Color(0x665C83C8), Color(0x333B568A), 26.dp, false, FontWeight.SemiBold, true,
+        light = false, tile = 0, dockStyle = 0),
+    AppTheme("aurora", "AURORA", "Modern • zümrüt ışık, yumuşak kartlar ve dengeli cam yüzeyler",
+        Hues("Aurora", Color(0xFF78E2C1), Color(0xFF8D7BDF), Color(0xFF65BBD0)),
+        Color(0xCC102322), Color(0x6678E2C1), Color(0x338D7BDF), 30.dp, false, FontWeight.Medium, true,
+        light = false, tile = 1, dockStyle = 1),
+    AppTheme("ember", "MOSAIC", "Canlı • sıcak kor, keskin geometriler ve belirgin odak alanları",
+        Hues("Mosaic", Color(0xFFFFAD7A), Color(0xFFC75B45), Color(0xFFFFD18A)),
+        Color(0xCC211713), Color(0x66FFAD7A), Color(0x33C75B45), 12.dp, true, FontWeight.Bold, false,
+        light = false, tile = 2, dockStyle = 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
 val LocalGlass = compositionLocalOf { 1f }
 val LocalFocusGrow = compositionLocalOf { 1.05f }
+val LocalBrandName = compositionLocalOf { "HAYALOS" }
+val LocalBrandMark = compositionLocalOf { "H" }
+val LocalBrandTagline = compositionLocalOf { "BEYOND THE SCREEN" }
 
 /** Temaya ait cam yüzey. */
 @Composable
@@ -112,51 +111,118 @@ fun Panel(
     title: String? = null,
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
+    titleAction: (@Composable () -> Unit)? = null,
     pad: Dp = 11.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val t = LocalTheme.current
-    val g = LocalGlass.current
-    val shape = t.shape()
-    val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g).coerceIn(0.05f, 0.97f))
-    Column(
-        modifier
-            .clip(shape)
-            .background(fill)
-            .border(1.dp, Brush.linearGradient(listOf(t.border1, t.border2)), shape)
-            .padding(pad)
-    ) {
-        if (title != null) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-                if (actionText != null && onAction != null) {
-                    FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { f ->
-                        Text(actionText + " →", color = if (f) Ink.text else t.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
+    val baseTheme = LocalTheme.current
+    val isTvOs = baseTheme.id == "tvos26"
+    val context = LocalContext.current
+    val widgetKey = if (isTvOs) null else widgetKeyForPanelTitle(title)
+    val accentIndex = widgetKey?.let { WidgetLayoutState.accent(it) } ?: -1
+    val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
+    val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
+    val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val chosenAlpha = if (widgetKey != null) WidgetLayoutState.alpha(widgetKey) else baseTheme.panelFill.alpha.coerceIn(0f, 1f)
+    val panelTheme = if (isTvOs) baseTheme.copy(
+        panelFill = Color(0x553B4B62), border1 = Color(0x77FFFFFF),
+        border2 = Color(0x448CCBFF), corner = 24.dp, cut = false
+    ) else if (palette != null) baseTheme.copy(hues = palette,
+        panelFill = palette.a.copy(alpha = chosenAlpha), border1 = palette.a.copy(alpha = 0f),
+        border2 = palette.b.copy(alpha = 0f), corner = corner, cut = shapeIndex == 1)
+        else baseTheme.copy(panelFill = baseTheme.panelFill.copy(alpha = chosenAlpha),
+            border1 = baseTheme.border1.copy(alpha = 0f), border2 = baseTheme.border2.copy(alpha = 0f),
+            corner = corner, cut = shapeIndex == 1)
+    var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
+    // Widget/card surfaces are intentionally clean: no card fill, frame, shadow or glass blur.
+    val sizedModifier = if (widgetKey != null) modifier
+        .then(if (WidgetLayoutState.customWidths[widgetKey] == true) Modifier.widthIn(max = WidgetLayoutState.width(widgetKey).dp) else Modifier)
+        .then(if (WidgetLayoutState.customHeights[widgetKey] == true) Modifier.heightIn(max = WidgetLayoutState.height(widgetKey).dp) else Modifier)
+        else modifier
+    val longPressModifier = if (widgetKey != null) sizedModifier.pointerInput(widgetKey, baseTheme.id) {
+        detectTapGestures(onLongPress = { editing = true })
+    } else sizedModifier
+    CompositionLocalProvider(LocalTheme provides panelTheme) {
+        val cardModifier = if (isTvOs) {
+            longPressModifier.clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xAA34465F), Color(0x66304058), Color(0x553D5270))))
+                .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x228CCBFF))), RoundedCornerShape(24.dp))
+        } else {
+            val surfaceShape = panelTheme.shape()
+            val surfaceAlpha = chosenAlpha.coerceIn(0.25f, 1f)
+            longPressModifier.clip(surfaceShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            panelTheme.hues.a.copy(alpha = 0.13f * surfaceAlpha),
+                            Color(0xCC1D2939).copy(alpha = surfaceAlpha),
+                            Color(0xAA121B28).copy(alpha = surfaceAlpha)
+                        )
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            panelTheme.hues.a.copy(alpha = 0.38f),
+                            Color.White.copy(alpha = 0.12f),
+                            panelTheme.hues.b.copy(alpha = 0.22f)
+                        )
+                    ),
+                    surfaceShape
+                )
+        }
+        Column(cardModifier.padding(pad)) {
+            if (title != null) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (actionText != null && onAction != null) {
+                        FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { focused ->
+                            Text(actionText + " →", color = if (focused) Ink.text else panelTheme.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
+                        }
                     }
+                    titleAction?.invoke()
                 }
             }
+            content()
         }
-        content()
+    }
+    if (editing && widgetKey != null) {
+        WidgetAppearanceDialog(widgetKey, context, baseTheme.id) { editing = false }
+    }
+}
+
+private fun widgetKeyForPanelTitle(title: String?): String? {
+    val value = title.orEmpty().lowercase()
+    return when {
+        "namaz" in value -> "prayer"
+        "kur'an" in value || "kuran" in value -> "quran"
+        "haber" in value -> "news"
+        "spor" in value || "futbol" in value -> "sports"
+        "döviz" in value || "piyasa" in value -> "exchange"
+        "takvim" in value || "calendar" in value -> "calendar"
+        "dünya saati" in value -> "world"
+        "analog" in value -> "analog"
+        "saat" in value || "clock" in value -> "clock"
+        "hava" in value -> "weather"
+        "not" in value -> "notes"
+        "zamanlayıcı" in value || "timer" in value -> "timer"
+        "favori" in value -> "favorites"
+        "son uygulama" in value -> "recent"
+        "sistem" in value -> "system"
+        "medya" in value -> "media"
+        else -> null
     }
 }
 
 // ───────────────────────── Logo ─────────────────────────
 @Composable
 fun HLogo(size: Dp, modifier: Modifier = Modifier) {
-    val h = LocalTheme.current.hues
-    Canvas(modifier.size(size)) {
-        val s = this.size.minDimension
-        val br = Brush.linearGradient(listOf(h.a, h.b, h.c), Offset(0f, 0f), Offset(s, s))
-        rotate(-16f, Offset(s / 2, s / 2)) {
-            drawOval(h.b.copy(alpha = 0.75f), Offset(s * 0.02f, s * 0.22f), Size(s * 0.96f, s * 0.56f), style = Stroke(s * 0.035f))
-            drawOval(h.a.copy(alpha = 0.45f), Offset(s * 0.08f, s * 0.28f), Size(s * 0.84f, s * 0.44f), style = Stroke(s * 0.018f))
-        }
-        val bar = s * 0.15f
-        drawRoundRect(br, Offset(s * 0.24f, s * 0.17f), Size(bar, s * 0.66f), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
-        drawRoundRect(br, Offset(s * 0.61f, s * 0.17f), Size(bar, s * 0.66f), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
-        drawRoundRect(Brush.linearGradient(listOf(h.b, h.a), Offset(0f, 0f), Offset(s, 0f)), Offset(s * 0.36f, s * 0.44f), Size(s * 0.28f, s * 0.13f))
-        drawCircle(Color.White.copy(alpha = 0.9f), s * 0.02f, Offset(s * 0.5f, s * 0.12f))
-    }
+    Image(
+        painter = painterResource(id = R.drawable.ic_hayalos),
+        contentDescription = "HayalOS",
+        modifier = modifier.size(size)
+    )
 }
 
 // ───────────────────────── Gezegen çizimi ─────────────────────────
@@ -188,141 +254,56 @@ private fun DrawScope.blob(c: Color, cx: Float, cy: Float, r: Float, a: Float) {
     drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy))
 }
 
-/** Temaya özel canlı arka plan. */
+/** Tema değişiminde odak ve ana ekran ağacını yeniden kurmadan arka planı yumuşakça geçir. */
 @Composable
 fun ThemeBackground(theme: AppTheme, animate: Boolean) {
-    val inf = rememberInfiniteTransition(label = "themeBg")
-    val tAnim = inf.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(70000, easing = LinearEasing)), label = "bgT")
-    val h = theme.hues
+    Crossfade(targetState = theme.id, animationSpec = tween(durationMillis = 420), label = "themeBackground") { targetId ->
+        val targetTheme = remember(targetId) { Themes.firstOrNull { it.id == targetId } ?: theme }
+        ThemeBackgroundCanvas(targetTheme, animate)
+    }
+}
+
+/** Temaya özel canlı arka plan çizimi. */
+@Composable
+private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean) {
+    val transition = rememberInfiniteTransition(label = "tvThemeGlow")
+    val animated = if (animate) {
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(70000, easing = LinearEasing)),
+            label = "tvThemeDrift"
+        )
+    } else null
+    val t = animated?.value ?: 0.8f
+    val background = tvThemeBackground(theme.id)
     Canvas(Modifier.fillMaxSize()) {
-        val t = if (animate) tAnim.value else 0.8f
-        val w = size.width; val hh = size.height
-        when (theme.id) {
-            "obsidian" -> {
-                drawRect(Color(0xFF030304))
-                blob(h.a, w * 0.5f, -hh * 0.1f, w * 0.7f, 0.10f)
-                blob(h.c, w * (0.8f + 0.03f * sin(t)), hh * 1.05f, w * 0.5f, 0.07f)
-                drawLine(h.a.copy(alpha = 0.25f), Offset(w * 0.1f, hh * 0.16f), Offset(w * 0.9f, hh * 0.16f), 1f)
-            }
-            "cyber" -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF040918), Color(0xFF0A0F2B), Color(0xFF050818))))
-                blob(h.a, w * (0.2f + 0.1f * cos(t)), hh * 0.25f, w * 0.5f, 0.22f)
-                blob(h.b, w * (0.85f + 0.05f * sin(t)), hh * 0.3f, w * 0.45f, 0.22f)
-                blob(h.c, w * 0.5f, hh * 1.0f, w * 0.55f, 0.16f)
-                val gc = h.a.copy(alpha = 0.07f)
-                for (i in 0..24) drawLine(gc, Offset(w * i / 24f, 0f), Offset(w * i / 24f, hh), 1f)
-                for (i in 0..14) drawLine(gc, Offset(0f, hh * i / 14f), Offset(w, hh * i / 14f), 1f)
-                val sy = hh * (0.5f + 0.5f * sin(t * 2f))
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, h.a.copy(alpha = 0.06f), Color.Transparent), sy - 40f, sy + 40f), Offset(0f, sy - 40f), Size(w, 80f))
-            }
-            "quantum" -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF1E3F8A), Color(0xFF5E86C9), Color(0xFFF2B27F), Color(0xFFE88A64)), 0f, hh * 0.72f))
-                val sx = w * 0.55f; val sy = hh * 0.40f
-                blob(Color(0xFFFFE2B0), sx, sy, w * 0.35f, 0.65f)
-                drawCircle(Color(0xFFFFF4DA), w * 0.012f, Offset(sx, sy))
-                blob(Color.White, w * (0.3f + 0.05f * sin(t)), hh * 0.2f, w * 0.3f, 0.10f)
-                val back = Path().apply {
-                    moveTo(0f, hh * 0.66f); lineTo(w * 0.16f, hh * 0.52f); lineTo(w * 0.28f, hh * 0.60f)
-                    lineTo(w * 0.50f, hh * 0.34f); lineTo(w * 0.62f, hh * 0.50f); lineTo(w * 0.80f, hh * 0.40f)
-                    lineTo(w, hh * 0.60f); lineTo(w, hh * 0.72f); lineTo(0f, hh * 0.72f); close()
-                }
-                drawPath(back, Brush.verticalGradient(listOf(Color(0xFF8C9CC8), Color(0xFF3D4A7A)), hh * 0.34f, hh * 0.72f))
-                drawRect(Brush.verticalGradient(listOf(Color(0xFFE8A27A), Color(0xFF3A4A7C)), hh * 0.72f, hh), Offset(0f, hh * 0.72f), Size(w, hh * 0.28f))
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA050A1A)), hh * 0.4f, hh), Offset(0f, hh * 0.4f), Size(w, hh * 0.6f))
-            }
-            "aurora" -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF020A10), Color(0xFF06222A), Color(0xFF04141C))))
-                stars(t, 0.6f)
-                val cols = listOf(h.a, h.b, h.c)
-                for (i in 0..2) {
-                    val base = hh * (0.22f + 0.13f * i)
-                    val p = Path()
-                    p.moveTo(0f, 0f)
-                    var x = 0f
-                    while (x <= w + 20f) {
-                        p.lineTo(x, base + hh * 0.07f * sin(x / w * 5f + t * (1f + i) + i * 2f) + hh * 0.03f * sin(x / w * 11f - t * 2f))
-                        x += 16f
-                    }
-                    p.lineTo(w, 0f); p.close()
-                    drawPath(p, Brush.verticalGradient(listOf(Color.Transparent, cols[i].copy(alpha = 0.30f), Color.Transparent), base - hh * 0.25f, base + hh * 0.12f))
-                }
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC02080C)), hh * 0.5f, hh), Offset(0f, hh * 0.5f), Size(w, hh * 0.5f))
-            }
-            "sunset" -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF1B0B3A), Color(0xFF6A1B6E), Color(0xFFE8456B), Color(0xFFFFA24D)), 0f, hh * 0.78f))
-                blob(Color(0xFFFFE0A0), w * 0.5f, hh * 0.72f, w * 0.45f, 0.55f)
-                drawCircle(Brush.verticalGradient(listOf(Color(0xFFFFF1C2), Color(0xFFFFA24D)), hh * 0.5f, hh * 0.78f), hh * 0.2f, Offset(w * 0.5f, hh * 0.72f))
-                for (i in 0..2) {
-                    val y = hh * (0.74f + 0.07f * i)
-                    val p = Path(); p.moveTo(0f, hh); var x = 0f
-                    while (x <= w + 20f) { p.lineTo(x, y + hh * 0.012f * sin(x / w * (5f + i * 2) + t * (1f + i * 0.5f) + i)); x += 16f }
-                    p.lineTo(w, hh); p.close()
-                    drawPath(p, Color(0xFF1E0A32).copy(alpha = 0.55f + 0.15f * i))
-                }
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA12051F)), hh * 0.45f, hh), Offset(0f, hh * 0.45f), Size(w, hh * 0.55f))
-            }
-            "ocean" -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF031530), Color(0xFF05295A), Color(0xFF02101F))))
-                for (i in 0..3) {
-                    val x0 = w * (0.15f + 0.22f * i) + w * 0.03f * sin(t + i)
-                    val ray = Path(); ray.moveTo(x0, 0f); ray.lineTo(x0 + w * 0.10f, 0f); ray.lineTo(x0 + w * 0.28f, hh); ray.lineTo(x0 - w * 0.04f, hh); ray.close()
-                    drawPath(ray, Brush.verticalGradient(listOf(h.a.copy(alpha = 0.10f), Color.Transparent), 0f, hh * 0.8f))
-                }
-                for (i in 0..2) {
-                    val y = hh * (0.80f + 0.07f * i)
-                    val p = Path(); p.moveTo(0f, hh); var x = 0f
-                    while (x <= w + 20f) { p.lineTo(x, y + hh * 0.015f * sin(x / w * (6f + i * 2) + t * (1.5f + i) + i)); x += 14f }
-                    p.lineTo(w, hh); p.close()
-                    drawPath(p, h.b.copy(alpha = 0.14f + 0.06f * i))
-                }
-                stars(t, 0.25f, h.a)
-            }
-            "crimson" -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF080204), Color(0xFF14050A), Color(0xFF060102))))
-                blob(h.a, w * 0.1f, hh * 0.9f, w * 0.5f, 0.22f)
-                blob(h.b, w * 0.95f, hh * 0.1f, w * 0.4f, 0.14f)
-                val sc = h.a.copy(alpha = 0.06f)
-                for (i in -3..14) {
-                    val x = w * i / 12f + w * 0.02f * sin(t)
-                    drawLine(sc, Offset(x, hh), Offset(x + hh * 0.5f, 0f), 2f)
-                }
-                for (i in 0..39) {
-                    val k = starField[i]
-                    val y = hh - ((k[1] + t * 0.08f * (0.5f + k[2] * 0.3f)) % 1f) * hh
-                    drawCircle(h.b.copy(alpha = 0.5f * (1f - y / hh)), k[2] * 0.9f, Offset(k[0] * w + 12f * sin(t * 2f + k[3]), y))
-                }
-            }
-            "sakura" -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF1A0B2E), Color(0xFF3D1A4F), Color(0xFF6B2C5E), Color(0xFF2A1238))))
-                blob(h.a, w * 0.8f, hh * 0.2f, w * 0.45f, 0.30f)
-                blob(h.b, w * 0.15f, hh * 0.7f, w * 0.5f, 0.25f)
-                drawCircle(Color(0xFFFFE9F2).copy(alpha = 0.9f), hh * 0.07f, Offset(w * 0.82f, hh * 0.2f))
-                for (i in 0..44) {
-                    val k = starField[i]
-                    val y = ((k[1] + t * 0.05f * (0.6f + k[2] * 0.3f)) % 1f) * hh
-                    val x = k[0] * w + w * 0.03f * sin(t * 2f + k[3])
-                    rotate(degrees = (t * 60f + k[3] * 40f) % 360f, pivot = Offset(x, y)) {
-                        drawOval(h.a.copy(alpha = 0.65f), Offset(x - k[2] * 3.5f, y - k[2] * 1.8f), Size(k[2] * 7f, k[2] * 3.6f))
-                    }
-                }
-            }
-            "nebula" -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0B0720), Color(0xFF1B0F44), Color(0xFF0A0A22))))
-                blob(h.a, w * (0.18f + 0.08f * cos(t)), hh * 0.30f, w * 0.5f, 0.30f)
-                blob(h.b, w * (0.60f + 0.10f * sin(t)), hh * 0.15f, w * 0.55f, 0.32f)
-                blob(h.c, w * (0.90f + 0.04f * cos(t)), hh * 0.65f, w * 0.45f, 0.26f)
-                stars(t, 0.8f)
-                planet(w * 0.93f, hh * 0.98f, hh * 0.32f, Color(0xFFB07BFF), Color(0xFF3A2A8A), false)
-            }
-            else -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF040716), Color(0xFF0A1230), Color(0xFF080C20))))
-                blob(h.a, w * (0.22f + 0.10f * cos(t)), hh * 0.28f, w * 0.5f, 0.22f)
-                blob(h.b, w * (0.70f + 0.08f * sin(t)), hh * 0.30f, w * 0.5f, 0.28f)
-                blob(h.c, w * 0.45f, hh * 1.0f, w * 0.6f, 0.20f)
-                stars(t, 0.9f)
-                planet(w * 0.97f, hh * 0.32f, hh * 0.36f, Color(0xFF5DB8FF), Color(0xFF3B2C8F), true)
-            }
+        drawRect(background.base)
+        background.glows.forEachIndexed { index, glow ->
+            val drift = if (animate) sin(t + index * 1.7f) * 0.018f else 0f
+            val center = Offset(size.width * (glow.x + drift), size.height * glow.y)
+            val radius = size.width * glow.radius
+            drawCircle(
+                Brush.radialGradient(
+                    colors = listOf(
+                        glow.color.copy(alpha = 0.38f),
+                        glow.color.copy(alpha = 0.16f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = radius
+                ),
+                radius = radius,
+                center = center
+            )
         }
+        drawRect(
+            Brush.verticalGradient(
+                colors = listOf(Color.Transparent, Color(0xB804070D)),
+                startY = size.height * 0.52f,
+                endY = size.height
+            )
+        )
     }
 }
 
@@ -342,7 +323,7 @@ fun HeroBanner(title: String, subtitle: String, cta: String, onCta: () -> Unit, 
         }
         Column(Modifier.align(Alignment.CenterStart).padding(start = 22.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = Ink.text.copy(alpha = 0.9f), fontSize = 12.sp)
-            Text("HAYALOS", color = Ink.text, fontSize = 30.sp, letterSpacing = 6.sp, fontWeight = FontWeight.Bold)
+            Text(LocalBrandName.current, color = Ink.text, fontSize = 30.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(subtitle, color = h.a, fontSize = 9.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(8.dp))
             GlassButton(cta, Icons.Rounded.PlayArrow, onClick = onCta)

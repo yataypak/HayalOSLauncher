@@ -1,0 +1,152 @@
+package com.hayalos.launcher
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import com.hayalos.launcher.service.HayalNotificationListener
+
+/** Heads-up notification overlay designed for TV remote navigation and touch screens. */
+@Composable
+fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
+    var current by remember { mutableStateOf<HayalNotificationListener.Companion.Notice?>(null) }
+    var seenKeys by remember {
+        mutableStateOf(HayalNotificationListener.items.map { "${it.key}:${it.time}" }.toSet())
+    }
+
+    LaunchedEffect(visible) {
+        while (true) {
+            if (visible) {
+                val newest = HayalNotificationListener.items.firstOrNull()
+                if (newest != null) {
+                    val eventId = "${newest.key}:${newest.time}"
+                    if (eventId !in seenKeys) {
+                        seenKeys = seenKeys + eventId
+                        current = newest
+                    }
+                }
+            }
+            delay(350L)
+        }
+    }
+
+    LaunchedEffect(current?.key) {
+        val shown = current ?: return@LaunchedEffect
+        delay(6_000L)
+        if (current?.key == shown.key) current = null
+    }
+
+    val notice = current
+    if (!visible || notice == null) return
+
+    val app = ui.apps.firstOrNull { it.pkg == notice.packageName }
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.align(Alignment.TopEnd)
+                .padding(top = 20.dp, end = 22.dp)
+                .widthIn(max = 430.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xF21B2A40))
+                .border(1.dp, Color(0x667FA8D8), RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (app != null) {
+                if (notice.image != null) {
+                Image(notice.image.asImageBitmap(), null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
+            } else {
+                Image(app.icon, app.label, Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
+            }
+            } else {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x334D9CE8)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Notifications, null, tint = Color(0xFFB7D3FF))
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    app?.label ?: notice.packageName,
+                    color = Color(0xFF9FC4F5),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    notice.title,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (notice.body.isNotBlank()) {
+                    Text(
+                        notice.body,
+                        color = Color(0xFFD0D9E8),
+                        fontSize = 10.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            FocusBox(Modifier.size(30.dp), CircleShape, onClick = {
+                HayalNotificationListener.dismiss(notice.key)
+                current = null
+            }) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, "Bildirimi kapat", tint = Color.White, modifier = Modifier.size(15.dp))
+                }
+            }
+            FocusBox(Modifier.size(34.dp), RoundedCornerShape(11.dp), onClick = {
+                val opened = HayalNotificationListener.openNotification(notice.key)
+                if (!opened) {
+                    val installed = app
+                    if (installed != null) ui.open(installed) else ui.go("notif")
+                }
+                current = null
+            }) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.OpenInNew, "Bildirimi aç", tint = Color(0xFFB7D3FF), modifier = Modifier.size(17.dp))
+                }
+            }
+        }
+    }
+}
