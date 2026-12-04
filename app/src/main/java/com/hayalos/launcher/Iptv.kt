@@ -114,7 +114,8 @@ private data class IptvEntry(
     val logo: String = "",
     val kind: String = "live",
     val seriesId: String = "",
-    val description: String = ""
+    val description: String = "",
+    val versionLabel: String = ""
 )
 
 private object IptvVault {
@@ -289,7 +290,8 @@ private object IptvRepository {
                             streamUrl = line,
                             group = group,
                             logo = logo,
-                            kind = kind
+                            kind = kind,
+                            versionLabel = extension.uppercase().ifBlank { "Akış" }
                         )
                     )
                     info = ""
@@ -388,7 +390,12 @@ private object IptvRepository {
                     group = item.optString("category_name", "Filmler"),
                     logo = item.optString("stream_icon"),
                     kind = "movie",
-                    description = item.optString("plot")
+                    description = item.optString("plot"),
+                    versionLabel = listOf(
+                        extension.uppercase(),
+                        item.optJSONObject("info")?.optString("video").orEmpty(),
+                        item.optJSONObject("info")?.optString("audio").orEmpty()
+                    ).filter { it.isNotBlank() && it != "null" }.distinct().joinToString(" · ")
                 )
             )
         }
@@ -436,7 +443,11 @@ private object IptvRepository {
                                 "/" + id + "." + extension,
                             group = "Sezon " + seasonKey,
                             kind = "episode",
-                            description = item.optJSONObject("info")?.optString("plot").orEmpty()
+                            description = item.optJSONObject("info")?.optString("plot").orEmpty(),
+                            versionLabel = listOf(
+                                extension.uppercase(),
+                                item.optJSONObject("info")?.optString("video").orEmpty()
+                            ).filter { it.isNotBlank() && it != "null" }.distinct().joinToString(" · ")
                         )
                     )
                 }
@@ -1245,6 +1256,9 @@ private fun IptvPlayerScreen(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(item.name, color = Color.White, fontSize = 10.sp, maxLines = 2)
+                                if (item.versionLabel.isNotBlank()) {
+                                    Text(item.versionLabel, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
+                                }
                                 if (selectedKind == "episode") {
                                     Text(item.group, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
                                 }
