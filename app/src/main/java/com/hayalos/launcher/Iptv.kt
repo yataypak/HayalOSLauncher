@@ -1317,8 +1317,25 @@ private fun IptvSettingsContent(
     var pinError by remember { mutableStateOf("") }
     var pinMode by remember { mutableStateOf("set") }
     var unlockAdultAfterPin by remember { mutableStateOf(false) }
+    var settingsSection by remember { mutableStateOf("all") }
+    val settingsSections = listOf(
+        "all" to "Genel",
+        "sources" to "Kaynaklar",
+        "player" to "Oynatıcı",
+        "catalog" to "Liste ve ebeveyn",
+        "network" to "Ağ ve yenileme",
+        "security" to "Güvenlik"
+    )
 
     Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            items(settingsSections, key = { it.first }) { section ->
+                GlassButton(section.second, Icons.Rounded.Settings, selected = settingsSection == section.first) {
+                    settingsSection = section.first
+                }
+            }
+        }
+        if (settingsSection == "all" || settingsSection == "sources") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Kaynak yönetimi", color = Ink.text, fontSize = 18.sp)
@@ -1398,6 +1415,8 @@ private fun IptvSettingsContent(
             }
         }
 
+        }
+        if (settingsSection == "all" || settingsSection == "player") {
         Text("Oynatıcı tercihleri", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
             IptvPreferenceSwitch("Otomatik oynatmayı başlat", "İçerik seçildiğinde oynatmayı otomatik başlatır.", autoPlay) {
@@ -1416,6 +1435,8 @@ private fun IptvSettingsContent(
                 fillScreen = it; IptvPreferences.setFillScreen(context, it)
             }
         }
+        }
+        if (settingsSection == "all" || settingsSection == "catalog") {
         Text("İçerik ve liste yönetimi", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
             IptvPreferenceSwitch("Yetişkin içerikleri gizle", "Yetişkin içerikleri listelerden saklar. Gizlemeyi kapatmak için PIN gerekir.", hideAdult) {
@@ -1448,6 +1469,8 @@ private fun IptvSettingsContent(
                 sortAz = it; IptvPreferences.setSortAz(context, it)
             }
         }
+        }
+        if (settingsSection == "all" || settingsSection == "network") {
         Text("Otomatik liste yenileme", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
             Text("Kaynak yenileme aralığı", color = Ink.text, fontSize = 12.sp)
@@ -1485,6 +1508,8 @@ private fun IptvSettingsContent(
                 autoReconnect = it; IptvPreferences.setAutoReconnect(context, it)
             }
         }
+        }
+        if (settingsSection == "all" || settingsSection == "security") {
         if (showPinDialog) {
             AlertDialog(
                 onDismissRequest = { showPinDialog = false; pinInput = "" },
@@ -1540,6 +1565,7 @@ private fun IptvSettingsContent(
             Text("• HTTPS kullanılması önerilir. Bazı eski IPTV sunucuları HTTP gerektirebilir.", color = Ink.muted, fontSize = 10.sp)
             Text("• EPG, catch-up, arşiv ve alternatif kalite seçenekleri sağlayıcının sunduğu verilere bağlıdır.", color = Ink.muted, fontSize = 10.sp)
             Text("• HayalOS yayın veya abonelik sağlamaz; yalnızca eklediğin ve erişim hakkına sahip olduğun kaynakları oynatır.", color = Ink.muted, fontSize = 10.sp)
+        }
         }
     }
 }
