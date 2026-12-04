@@ -76,10 +76,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.C
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -303,6 +310,9 @@ private object IptvPreferences {
     }
 }
 
+private const val IPTV_DEFAULT_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 private object IptvRepository {
     fun requestHeaders(source: IptvSource): Map<String, String> = buildMap {
         source.referer.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
@@ -317,6 +327,39 @@ private object IptvRepository {
             }
         }
     }
+
+    /** Detect HLS/DASH returned by extensionless Cloudflare Worker stream endpoints. */
+    fun detectStreamMimeType(address: String, source: IptvSource?): String? = runCatching {
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = ((source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000)
+            readTimeout = ((source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000)
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", source?.userAgent?.takeIf { it.isNotBlank() } ?: IPTV_DEFAULT_USER_AGENT)
+            setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, application/dash+xml, */*")
+            setRequestProperty("Range", "bytes=0-2047")
+            source?.let { requestHeaders(it) }?.forEach { (name, value) -> setRequestProperty(name, value) }
+        }
+        try {
+            if (connection.responseCode !in 200..299) return@runCatching null
+            val type = connection.contentType.orEmpty().substringBefore(';').trim().lowercase(Locale.ROOT)
+            when {
+                type.contains("mpegurl") -> return@runCatching MimeTypes.APPLICATION_M3U8
+                type.contains("dash+xml") || type.contains("dash") -> return@runCatching MimeTypes.APPLICATION_MPD
+            }
+            val bytes = ByteArray(2048)
+            val count = connection.inputStream.use { it.read(bytes) }.coerceAtLeast(0)
+            val prefix = String(bytes, 0, count, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n', '\t')
+            when {
+                prefix.startsWith("#EXTM3U", ignoreCase = true) && prefix.contains("#EXT-X-", ignoreCase = true) -> MimeTypes.APPLICATION_M3U8
+                prefix.startsWith("<?xml", ignoreCase = true) && prefix.contains("<MPD", ignoreCase = true) -> MimeTypes.APPLICATION_MPD
+                prefix.startsWith("<MPD", ignoreCase = true) -> MimeTypes.APPLICATION_MPD
+                else -> null
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrNull()
 
     suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
         withContext(Dispatchers.IO) {
@@ -386,7 +429,8 @@ private object IptvRepository {
         connection.connectTimeout = timeout
         connection.readTimeout = timeout
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
+        connection.setRequestProperty("User-Agent", source?.userAgent?.takeIf { it.isNotBlank() } ?: IPTV_DEFAULT_USER_AGENT)
+        connection.setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, application/json, text/plain, */*")
         source?.let { requestHeaders(it) }?.forEach { (name, value) -> connection.setRequestProperty(name, value) }
         try {
             val status = connection.responseCode
@@ -443,10 +487,20 @@ private object IptvRepository {
 
     private fun parsePlaylist(text: String): List<IptvEntry> {
         val normalized = text.trim().removePrefix("\uFEFF")
-        if (normalized.startsWith("#EXTM3U", true) ||
-            normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) }) return parseM3u(normalized)
-        if (normalized.startsWith("{") || normalized.startsWith("[")) return parseJsonPlaylist(normalized)
-        error("Desteklenmeyen liste biçimi. M3U/M3U8 veya tanınan JSON içerik sağlayın.")
+        val preview = normalized.take(240).lowercase(Locale.ROOT)
+        if (preview.startsWith("<!doctype html") || preview.startsWith("<html") || preview.startsWith("<head")) {
+            error("Kaynak M3U yerine HTML sayfası döndürdü. Cloudflare Worker yanıtını, erişim kuralını ve yönlendirmeyi kontrol et.")
+        }
+        val parsed = when {
+            normalized.startsWith("#EXTM3U", true) ||
+                normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } -> parseM3u(normalized)
+            normalized.startsWith("{") || normalized.startsWith("[") -> parseJsonPlaylist(normalized)
+            else -> error("Desteklenmeyen liste biçimi. Sunucu M3U/M3U8 veya tanınan JSON yerine HTML/başka bir yanıt döndürmüş olabilir.")
+        }
+        if (parsed.isEmpty()) {
+            error("Liste başlığı okundu ancak oynatılabilir yayın adresi bulunamadı. M3U içindeki #EXTINF ve URL satırlarını kontrol et.")
+        }
+        return parsed
     }
 
     private fun parseJsonPlaylist(text: String): List<IptvEntry> {
@@ -559,6 +613,9 @@ private object IptvRepository {
                 }
             }
         }
+        if (result.isEmpty()) {
+            error("M3U dosyasında #EXTINF sonrasında http:// veya https:// yayın adresi bulunamadı.")
+        }
         return result
     }
 
@@ -575,7 +632,7 @@ private object IptvRepository {
         connection.connectTimeout = timeout
         connection.readTimeout = timeout
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", source.userAgent.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
+        connection.setRequestProperty("User-Agent", source.userAgent.takeIf { it.isNotBlank() } ?: IPTV_DEFAULT_USER_AGENT)
         requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
         try {
             val status = connection.responseCode
@@ -1705,6 +1762,86 @@ private fun IptvPreferenceSwitch(
     }
 }
 
+
+/** YouTube sayfa adreslerinden video kimliğini çıkarır; kanal/playlist sayfalarını tahmin etmez. */
+private fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
+    val uri = Uri.parse(rawUrl.trim())
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching null
+    val isYouTubeHost = host == "youtu.be" ||
+        host == "youtube.com" || host.endsWith(".youtube.com") ||
+        host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")
+    if (!isYouTubeHost) return@runCatching null
+    val segments = uri.pathSegments
+    val candidate = when {
+        host == "youtu.be" -> segments.firstOrNull()
+        !uri.getQueryParameter("v").isNullOrBlank() -> uri.getQueryParameter("v")
+        segments.firstOrNull() in setOf("embed", "shorts", "live", "v") -> segments.getOrNull(1)
+        else -> null
+    }
+    candidate?.takeIf { Regex("^[A-Za-z0-9_-]{6,20}$").matches(it) }
+}.getOrNull()
+
+@Composable
+private fun YouTubeStreamSurface(
+    videoId: String,
+    autoPlay: Boolean,
+    onReady: (YouTubePlayer) -> Unit,
+    onError: (String) -> Unit,
+    onTap: () -> Unit
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var playerView by remember { mutableStateOf<YouTubePlayerView?>(null) }
+    var player by remember { mutableStateOf<YouTubePlayer?>(null) }
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { viewContext ->
+            YouTubePlayerView(viewContext).apply {
+                enableAutomaticInitialization = false
+                isFocusable = true
+                isFocusableInTouchMode = true
+                keepScreenOn = true
+                lifecycleOwner.lifecycle.addObserver(this)
+                val options = IFramePlayerOptions.Builder(viewContext)
+                    .controls(1)
+                    .fullscreen(0)
+                    .autoplay(0)
+                    .build()
+                initialize(object : AbstractYouTubePlayerListener() {
+                    override fun onReady(youTubePlayer: YouTubePlayer) {
+                        player = youTubePlayer
+                        onReady(youTubePlayer)
+                    }
+
+                    override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
+                        onError(error.name)
+                    }
+                }, options)
+                setOnClickListener { onTap() }
+                playerView = this
+            }
+        },
+        update = { view -> view.setOnClickListener { onTap() } }
+    )
+
+    LaunchedEffect(player, videoId, autoPlay) {
+        player?.let {
+            if (autoPlay) it.loadVideo(videoId, 0f) else it.cueVideo(videoId, 0f)
+        }
+    }
+
+    DisposableEffect(playerView, lifecycleOwner) {
+        val view = playerView
+        onDispose {
+            view?.let {
+                lifecycleOwner.lifecycle.removeObserver(it)
+                it.release()
+            }
+            player = null
+        }
+    }
+}
+
 @Composable
 private fun IptvPlayerScreen(
     entry: IptvEntry,
@@ -1736,7 +1873,7 @@ private fun IptvPlayerScreen(
         val headers = source?.let { IptvRepository.requestHeaders(it) }.orEmpty()
         val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
         val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
+            .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: IPTV_DEFAULT_USER_AGENT)
             .setConnectTimeoutMs(timeoutMs)
             .setReadTimeoutMs(timeoutMs)
             .setDefaultRequestProperties(headers)
@@ -1759,6 +1896,9 @@ private fun IptvPlayerScreen(
             .setMediaSourceFactory(DefaultMediaSourceFactory(mediaDataSourceFactory))
             .build()
     }
+    val youtubeVideoId = remember(entry.streamUrl) { extractYouTubeVideoId(entry.streamUrl) }
+    var youtubePlayer by remember(entry.id) { mutableStateOf<YouTubePlayer?>(null) }
+    var youtubePlaybackError by remember(entry.id) { mutableStateOf("") }
     var overlayVisible by remember { mutableStateOf(false) }
     var zapInfoVisible by remember { mutableStateOf(false) }
     LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
@@ -1787,18 +1927,37 @@ private fun IptvPlayerScreen(
     LaunchedEffect(sleepMinutes) {
         if (sleepMinutes > 0) {
             delay(sleepMinutes * 60_000L)
-            exoPlayer.pause()
+            if (youtubeVideoId != null) youtubePlayer?.pause() else exoPlayer.pause()
             sleepMinutes = 0
             overlayVisible = true
         }
     }
     LaunchedEffect(entry.kind) { selectedKind = if (entry.kind == "episode") "episode" else entry.kind }
 
-    LaunchedEffect(entry.streamUrl) {
-        if (entry.streamUrl.isNotBlank()) {
-            exoPlayer.setMediaItem(MediaItem.fromUri(entry.streamUrl))
+    LaunchedEffect(entry.streamUrl, youtubeVideoId) {
+        youtubePlaybackError = ""
+        youtubePlayer = null
+        if (youtubeVideoId == null && entry.streamUrl.isNotBlank()) {
+            val path = runCatching { Uri.parse(entry.streamUrl).path.orEmpty() }.getOrDefault("")
+            val extension = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            val explicitType = when (extension) {
+                "m3u8" -> MimeTypes.APPLICATION_M3U8
+                "mpd" -> MimeTypes.APPLICATION_MPD
+                else -> null
+            }
+            val detectedType = explicitType ?: if (extension.isBlank()) {
+                withContext(Dispatchers.IO) { IptvRepository.detectStreamMimeType(entry.streamUrl, source) }
+            } else null
+            val mediaItem = MediaItem.Builder()
+                .setUri(entry.streamUrl)
+                .apply { detectedType?.let { setMimeType(it) } }
+                .build()
+            exoPlayer.setMediaItem(mediaItem)
             exoPlayer.prepare()
             exoPlayer.playWhenReady = IptvPreferences.autoPlay(context)
+        } else {
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
         }
     }
     DisposableEffect(exoPlayer) {
@@ -1910,27 +2069,47 @@ private fun IptvPlayerScreen(
                 } else false
             }
     ) {
-        AndroidView(
-            factory = { viewContext ->
-                PlayerView(viewContext).apply {
-                    setPlayer(exoPlayer)
-                    // PlayerView AndroidView dokunma olaylarını tükettiği için tıklamayı
-                    // doğrudan native görünümden Compose durumuna iletiyoruz.
-                    useController = false
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                    setOnClickListener { overlayVisible = !overlayVisible }
-                    resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    keepScreenOn = true
-                }
-            },
-            update = {
-                it.setPlayer(exoPlayer)
-                it.resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                it.setOnClickListener { overlayVisible = !overlayVisible }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
+        if (youtubeVideoId != null) {
+            YouTubeStreamSurface(
+                videoId = youtubeVideoId,
+                autoPlay = IptvPreferences.autoPlay(context),
+                onReady = { youtubePlayer = it },
+                onError = { youtubePlaybackError = "YouTube oynatma hatası: $it" },
+                onTap = { overlayVisible = true }
+            )
+            if (youtubePlaybackError.isNotBlank()) {
+                Text(
+                    youtubePlaybackError,
+                    color = Color(0xFFFFB4AB),
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .padding(14.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xDD251C1C))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        } else {
+            AndroidView(
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        setPlayer(exoPlayer)
+                        useController = false
+                        isFocusable = true
+                        isFocusableInTouchMode = true
+                        setOnClickListener { overlayVisible = !overlayVisible }
+                        resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        keepScreenOn = true
+                    }
+                },
+                update = {
+                    it.setPlayer(exoPlayer)
+                    it.resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    it.setOnClickListener { overlayVisible = !overlayVisible }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         if (volumeVisible) {
             Column(
