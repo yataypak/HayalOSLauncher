@@ -371,7 +371,14 @@ private object IptvRepository {
                         ?: error("Seçilen liste dosyası açılamadı.")
                     input.use { parseImportedBytes(it.readBytes()) }
                 }
-                "json" -> parseJsonPlaylist(source.address)
+                "json" -> {
+                    val value = source.address.trim()
+                    if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
+                        parsePlaylist(downloadText(value, source))
+                    } else {
+                        parseJsonPlaylist(value)
+                    }
+                }
                 else -> parsePlaylist(downloadText(source.address, source))
             }
         }
@@ -463,7 +470,7 @@ private object IptvRepository {
             java.util.zip.ZipInputStream(bytes.inputStream()).use { archive ->
                 var entry = archive.nextEntry
                 while (entry != null) {
-                    if (!entry.isDirectory && entry.name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8", "json")) {
+                    if (!entry.isDirectory && entry.name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8", "json", "txt")) {
                         val out = ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         var total = 0
@@ -493,14 +500,61 @@ private object IptvRepository {
         }
         val parsed = when {
             normalized.startsWith("#EXTM3U", true) ||
-                normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } -> parseM3u(normalized)
+                normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } ->
+                runCatching { parseM3u(normalized) }.getOrNull() ?: parsePlainTextPlaylist(normalized)
             normalized.startsWith("{") || normalized.startsWith("[") -> parseJsonPlaylist(normalized)
-            else -> error("Desteklenmeyen liste biçimi. Sunucu M3U/M3U8 veya tanınan JSON yerine HTML/başka bir yanıt döndürmüş olabilir.")
+            else -> parsePlainTextPlaylist(normalized)
         }
         if (parsed.isEmpty()) {
             error("Liste başlığı okundu ancak oynatılabilir yayın adresi bulunamadı. M3U içindeki #EXTINF ve URL satırlarını kontrol et.")
         }
         return parsed
+    }
+
+
+    /** Plain TXT playlists: one URL per line, or name|URL / name,URL rows. */
+    private fun parsePlainTextPlaylist(text: String): List<IptvEntry>? {
+        fun isHttp(value: String) =
+            value.startsWith("http://", true) || value.startsWith("https://", true)
+
+        val rows = text.lineSequence()
+            .map { it.trim().removeSurrounding("\"") }
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+            .toList()
+        if (rows.isEmpty()) return null
+
+        val result = rows.mapNotNull { row ->
+            val pair = when {
+                row.contains('|') -> row.split('|', limit = 2).map { it.trim() }
+                row.contains(',') && !isHttp(row.substringBefore(',')) ->
+                    row.split(',', limit = 2).map { it.trim() }
+                else -> listOf(row)
+            }
+            val url = when {
+                pair.size == 1 && isHttp(pair[0]) -> pair[0]
+                pair.size == 2 && isHttp(pair[1]) -> pair[1]
+                pair.size == 2 && isHttp(pair[0]) -> pair[0]
+                else -> return@mapNotNull null
+            }
+            val title = when {
+                pair.size == 2 && isHttp(pair[1]) -> pair[0]
+                pair.size == 2 && isHttp(pair[0]) -> pair[1]
+                else -> Uri.parse(url).lastPathSegment.orEmpty().ifBlank { "Yayın" }
+            }.ifBlank { "Yayın" }
+            val ext = Uri.parse(url).path.orEmpty().substringAfterLast('.', "").lowercase(Locale.ROOT)
+            val lower = title.lowercase(Locale.ROOT)
+            val kind = if (listOf("film", "movie", "sinema").any { lower.contains(it) } ||
+                ext in setOf("mp4", "mkv", "avi", "mov", "m4v")) "movie" else "live"
+            IptvEntry(
+                id = "txt-" + result.size + "-" + url.hashCode(),
+                name = title,
+                streamUrl = url,
+                group = "TXT listesi",
+                kind = kind,
+                versionLabel = ext.uppercase(Locale.ROOT)
+            )
+        }
+        return result.takeIf { it.isNotEmpty() }
     }
 
     private fun parseJsonPlaylist(text: String): List<IptvEntry> {
@@ -982,15 +1036,26 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             when (sourceType) { "xtream" -> "Xtream kaynağı"; "json" -> "JSON listesi"; else -> "M3U listesi" }
         }
         if (sourceAddress.isBlank()) {
-            addError = if (sourceType == "json") "JSON içeriğini yapıştır." else "Sunucu veya M3U adresini gir."
+            addError = if (sourceType == "json") "JSON URL veya içeriğini gir." else "Sunucu veya M3U adresini gir."
             return
         }
         if (sourceType == "m3u" && !(sourceAddress.trim().startsWith("http://", true) || sourceAddress.trim().startsWith("https://", true))) {
             addError = "Bağlantı http:// veya https:// ile başlamalı."
             return
         }
-        if (sourceType == "json" && !(sourceAddress.trimStart().startsWith("{") || sourceAddress.trimStart().startsWith("["))) {
-            addError = "Geçerli bir JSON nesnesi veya dizisi yapıştır."
+        if (sourceType == "json") {
+            val candidate = sourceAddress.trim()
+            val isUrl = candidate.startsWith("http://", true) || candidate.startsWith("https://", true)
+            val isJsonText = candidate.startsWith("{") || candidate.startsWith("[")
+            if (!isUrl && !isJsonText) {
+                addError = "Geçerli bir JSON URL'si veya JSON nesnesi/dizisi gir."
+                return
+            }
+        }
+        if (sourceType == "json" && sourceAddress.trim().startsWith("https://", true).not() &&
+            sourceAddress.trim().startsWith("http://", true).not() &&
+            !(sourceAddress.trimStart().startsWith("{") || sourceAddress.trimStart().startsWith("["))) {
+            addError = "Geçerli bir JSON URL'si veya JSON nesnesi/dizisi gir."
             return
         }
         var normalizedAddress = sourceAddress.trim()
@@ -1330,7 +1395,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     OutlinedTextField(
                         value = sourceAddress,
                         onValueChange = { sourceAddress = it; addError = "" },
-                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON kodu (yapıştır)"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
+                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
                         singleLine = sourceType != "json",
                         minLines = if (sourceType == "json") 5 else 1,
                         maxLines = if (sourceType == "json") 8 else 1
@@ -1549,10 +1614,18 @@ private fun IptvSettingsContent(
                                 }
                                 Text(when (source.type) {
                                     "xtream" -> "Xtream Codes"
-                                    "file" -> "Yerel M3U dosyası"
+                                    "file" -> "Yerel liste dosyası"
+                                    "json" -> "JSON URL / metin"
                                     else -> "M3U / M3U8 URL"
                                 }, color = Ink.muted, fontSize = 10.sp)
-                                Text(if (source.type == "file") "Cihazdaki dosya" else source.address, color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+                                Text(
+                                    when (source.type) {
+                                        "file" -> "Cihazdaki dosya"
+                                        "json" -> if (source.address.trim().startsWith("http", true)) source.address else "Yapıştırılmış JSON içeriği"
+                                        else -> source.address
+                                    },
+                                    color = Ink.muted, fontSize = 9.sp, maxLines = 1
+                                )
                                 Text(
                                     buildString {
                                         append("Zaman aşımı: ${source.timeoutSeconds} sn")
