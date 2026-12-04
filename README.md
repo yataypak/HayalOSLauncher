@@ -274,6 +274,32 @@ APK kurulumu her zaman Android'in kullanıcı onayına tabidir. Debug ve Release
 
 Tuşların üreticiye göre değişebileceğini unutma. Ayrıntılar için [Kumanda ve Tuş Eşleme](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md#25-kumanda-profilleri-ve-tuş-eşleme) bölümüne bak.
 
+
+## Ayarlar menüsü: kategori kategori kullanım
+
+Ayarlar ekranında sol kategori listesinden (dar ekranda yatay kategori şeridinden) ilgili başlığı seç. TV'de yön tuşlarıyla kategoriye, ardından sağdaki ayara ilerle; OK/Enter seçer, BACK önceki ekrana döner. Desteklenen tercihler otomatik kaydedilir.
+
+| Ayarlar kategorisi | Burada neler yönetilir? |
+|---|---|
+| Görünüm | Tema, panel/cam yoğunluğu, odak büyümesi, yazı ölçeği, animasyon ve görünüm ayrıntıları |
+| Ana ekran | Ana ekran yerleşimi, saat/tarih ve görünürlük tercihleri |
+| Widget'ler | Widget Studio, Namaz ve Kur'an kartları ile ilgili ayarlar |
+| Uygulamalar | Uygulama Merkezi, kategori görünümü ve uygulama yönetimi |
+| Dock | Yatay/dikey Dock, 1–3 satır, simge boyutu, etiket ve arka plan |
+| Akıllı sahneler | Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan görünümler |
+| Profiller ve güvenlik | Ana kullanıcı, Çocuk/Misafir profilleri, ebeveyn PIN'i ve cihaz güvenliği |
+| Kumanda | Kumanda profili, özel tuş eşleme ve tuş test ekranı |
+| Ses ve medya | Ses profilleri, açılış sesi ve medya kontrolleri |
+| Bildirimler | HayalOS bildirim görünümü ve bildirim tercihleri |
+| İzinler | Bildirim, medya, konum, kesin alarm ve erişim izinleri için yönlendirmeler |
+| Güncellemeler | Update Center ve sürüm kontrolü |
+| Yedekleme | Desteklenen tercihleri JSON olarak dışa aktarma ve geri yükleme |
+| Sistem | Varsayılan HOME, modüller, Performance Lab, kullanım kılavuzu ve sistem bilgisi |
+| IPTV / Akış | M3U/Xtream/JSON kaynak yönetimi ve Canlı TV'ye geçiş |
+| Oyunlar | Oyun Merkezi ve uyumlu Bluetooth/USB oyun kumandası bilgisi |
+
+**İzin notu:** Bazı satırlar Android'in kendi sistem ayarlarına yönlendirir. Bildirim, erişilebilirlik, kesin alarm, varsayılan HOME ve üreticiye özel TV/HDMI özellikleri Android sürümüne ve cihaz yazılımına bağlıdır; HayalOS bu izinleri kullanıcı onayı olmadan veremez.
+
 ## Uyumlu cihazlar ve platform sınırları
 
 | Alan | Bilgi |
