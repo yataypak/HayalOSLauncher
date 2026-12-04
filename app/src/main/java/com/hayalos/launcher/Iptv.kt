@@ -1080,12 +1080,20 @@ private fun IptvPlayerScreen(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
                     setPlayer(exoPlayer)
-                    useController = true
+                    // PlayerView AndroidView dokunma olaylarını tükettiği için tıklamayı
+                    // doğrudan native görünümden Compose durumuna iletiyoruz.
+                    useController = false
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    setOnClickListener { overlayVisible = !overlayVisible }
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
                 }
             },
-            update = { it.setPlayer(exoPlayer) },
+            update = {
+                it.setPlayer(exoPlayer)
+                it.setOnClickListener { overlayVisible = !overlayVisible }
+            },
             modifier = Modifier.fillMaxSize()
         )
 
