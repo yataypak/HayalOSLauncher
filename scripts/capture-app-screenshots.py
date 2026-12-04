@@ -89,26 +89,63 @@ def menu():
     adb(["shell", "input", "keyevent", "82"], check=False, timeout=8)
     time.sleep(1.3)
 
+def foreground_component():
+    # Read the actual focused/resumed component, not a package mention elsewhere.
+    checks = [
+        (["shell", "dumpsys", "window"], r"mCurrentFocus=.*?\\s([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)"),
+        (["shell", "dumpsys", "activity", "activities"], r"(?:mResumedActivity|topResumedActivity).*?([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)")
+    ]
+    for command, pattern in checks:
+        try:
+            output = adb(command, capture=True, check=False, timeout=30).decode("utf-8", "replace")
+            match = re.search(pattern, output)
+            if match:
+                return match.group(1)
+        except Exception as exc:
+            print("WARN foreground check:", str(exc)[:160])
+    return ""
+
 def launch():
-    # Android TV emulators show a "Select a Home app" resolver on first install.
-    # Without selecting HayalOS as HOME, screenshots are black or show the resolver.
-    adb(["shell", "cmd", "package", "set-home-activity", PKG + "/.MainActivity"],
-        check=False, timeout=12)
-    adb(["shell", "am", "force-stop", PKG], check=False, timeout=8)
-    adb(["shell", "am", "start", "-a", "android.intent.action.MAIN",
-         "-c", "android.intent.category.HOME"], check=False, timeout=18)
-    time.sleep(12)
-    # Fail early instead of saving a black/resolver screenshot as a product screen.
-    focus = adb(["shell", "dumpsys", "window"], capture=True, check=False, timeout=12).decode("utf-8", "replace")
-    if PKG not in focus:
-        print("WARN HayalOS is not the foreground app after HOME launch; trying explicit activity.")
-        adb(["shell", "am", "start", "-n", PKG + "/.MainActivity"], check=False, timeout=18)
-        time.sleep(12)
+    # Android TV HOME role + package HOME assignment, as in proven TV launcher CI.
+    component = PKG + "/.MainActivity"
+    adb(["shell", "cmd", "role", "add-role-holder", "--user", "0",
+         "android.app.role.HOME", PKG], check=False, timeout=30)
+    adb(["shell", "cmd", "package", "set-home-activity", component],
+        check=False, timeout=30)
+    adb(["shell", "am", "force-stop", PKG], check=False, timeout=15)
+    adb(["shell", "input", "keyevent", "KEYCODE_HOME"], check=False, timeout=15)
+
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        current = foreground_component()
+        if current.startswith(PKG + "/"):
+            print("VERIFIED_FOREGROUND", current)
+            return
+        time.sleep(2)
+
+    print("WARN HOME did not foreground HayalOS; trying explicit activity.")
+    adb(["shell", "am", "start", "-W", "-n", component], check=False, timeout=45)
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        current = foreground_component()
+        if current.startswith(PKG + "/"):
+            print("VERIFIED_FOREGROUND", current)
+            return
+        time.sleep(2)
+
+    current = foreground_component()
+    print("ERROR HayalOS is not foreground:", current or "unknown")
+    raise RuntimeError("HayalOS ön planda doğrulanamadı; sahte ekran görüntüsü kaydedilmeyecek.")
 
 def shot(name, note):
     try:
-        raw = adb(["exec-out", "screencap", "-p"], capture=True, timeout=15)
+        current = foreground_component()
+        if not current.startswith(PKG + "/"):
+            raise RuntimeError("Önde HayalOS yok: " + (current or "unknown"))
+        raw = adb(["exec-out", "screencap", "-p"], capture=True, timeout=30)
         image = Image.open(BytesIO(raw)).convert("RGB")
+        if image.width < 640 or image.height < 360:
+            raise RuntimeError(f"Beklenmeyen ekran boyutu: {image.width}x{image.height}")
         if image.width > 1440:
             image = image.resize((1440, round(image.height * 1440 / image.width)), Image.Resampling.LANCZOS)
         path = OUT / (name + ".webp")
