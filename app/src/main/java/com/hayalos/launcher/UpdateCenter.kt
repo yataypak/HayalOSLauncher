@@ -277,41 +277,38 @@ private fun localizeReleaseLine(raw: String): Pair<String, String> {
         else -> "DİĞER GELİŞTİRMELER"
     }
     val description = when {
+        lower.contains("games") || lower.contains("game center") || lower.contains("xox") || lower.contains("connect four") ->
+            "Oyunlar merkezi: 2048, XOX, Dört Sırada ve Hafıza Kartları oyunları eklendi; oyunlar dokunmatik ve TV kumandasıyla oynanabilir."
+        lower.contains("iptv") && (lower.contains("genre") || lower.contains("country") || lower.contains("channel")) ->
+            "IPTV: Canlı TV kanalları tür ve ülke gruplarına ayrıldı; ülke filtrelerinde bayraklar, tür filtrelerinde ikonlar kullanılıyor."
+        lower.contains("iptv") && (lower.contains("toolbar") || lower.contains("tab") || lower.contains("category")) ->
+            "IPTV: Canlı TV, Filmler, Diziler ve Favoriler sekmelerinin araç çubuğu düzeni iyileştirildi."
+        lower.contains("sidebar") || lower.contains("side menu") || lower.contains("navigation menu") ->
+            "Ana ekran: Mobil yan menünün açma/kapatma kontrolü düzenlendi; kapalı menüyü yeniden açmak için üstte Menü düğmesi gösterilir."
+        lower.contains("horizontal") && (lower.contains("category") || lower.contains("filter") || lower.contains("scroll")) ->
+            "Mobil arayüz: Kategori filtreleri tek satırda sağa-sola kaydırılabilir hale getirildi."
+        lower.contains("release note") || lower.contains("changelog") ->
+            "Güncelleme Merkezi: Sürüm notları yapılan değişikliklerin gerçek başlıklarını ve içeriklerini gösterir."
         lower.contains("focusgroup") || lower.contains("focus group") || lower.contains("focus navigation") ->
-            "TV kumandasıyla odaklanma ve gezinme davranışı iyileştirildi."
+            "TV kumandası: Odak grupları ve yön tuşlarıyla gezinme davranışı düzenlendi."
         lower.contains("guest") || lower.contains("child profile") || lower.contains("parental") ->
-            "Misafir ve çocuk profillerinde gizlilik ve erişim kontrolleri güçlendirildi."
+            "Profiller: Misafir ve çocuk profillerinin erişim ve gizlilik kontrolleri güncellendi."
         lower.contains("media history") || lower.contains("recent") || lower.contains("most used") ->
-            "Son kullanılan uygulamalar ve medya geçmişinin gösterimi düzenlendi."
+            "Ana ekran: Son kullanılan uygulamalar ve medya geçmişi alanı güncellendi."
         lower.contains("thumbnail") || lower.contains("image") || lower.contains("rss") || lower.contains("espn") ->
-            "Haber ve spor akışlarına görseller ve küçük resimler eklendi."
+            "Haber ve spor: Akış kartlarının görsel ve küçük resim desteği güncellendi."
         lower.contains("prayer") || lower.contains("quran") || lower.contains("adhan") ->
-            "Namaz vakitleri, ezan bildirimleri ve Kur’an bileşenleri geliştirildi."
-        lower.contains("widget") ->
-            "Widget bileşenlerinin görünümü, kullanımı ve kararlılığı iyileştirildi."
-        lower.contains("theme") || lower.contains("design") || lower.contains("interface") || lower.contains("ui ") ->
-            "Tema ve arayüz deneyiminde görsel düzenlemeler yapıldı."
-        lower.contains("pin") || lower.contains("security") || lower.contains("secure") ->
-            "Güvenlik ve PIN koruması güçlendirildi."
-        lower.contains("update") || lower.contains("release") || lower.contains("download") || lower.contains("install") ->
-            "Güncelleme kontrolü, indirme ve kurulum süreçleri iyileştirildi."
-        lower.contains("cache") || lower.contains("startup") || lower.contains("performance") || lower.contains("optim") ->
-            "Önbellek kullanımı ve performans iyileştirildi."
-        lower.startsWith("fix") || lower.startsWith("bug") || lower.startsWith("resolve") ->
-            "Tespit edilen hata giderildi ve ilgili bölümün kararlılığı artırıldı."
-        lower.startsWith("add") || lower.startsWith("implement") || lower.startsWith("introduce") ->
-            "Yeni işlev eklendi ve uygulamaya entegre edildi."
-        lower.startsWith("remove") || lower.startsWith("delete") ->
-            "Soruna neden olan veya artık gerekmeyen bileşen kaldırıldı."
-        lower.startsWith("improve") || lower.startsWith("update") || lower.startsWith("refactor") ->
-            "İlgili bölümün işleyişi ve kararlılığı iyileştirildi."
-        else -> when (group) {
-            "DÜZELTMELER" -> "Bu sürümde ilgili hata giderildi ve uygulamanın kararlılığı artırıldı."
-            "YENİ ÖZELLİKLER" -> "Uygulamaya yeni bir işlev ve kullanım iyileştirmesi eklendi."
-            "PERFORMANS" -> "Uygulamanın performansı ve kaynak kullanımı iyileştirildi."
-            "TASARIM" -> "Arayüz ve görsel deneyim üzerinde iyileştirmeler yapıldı."
-            else -> "Uygulamanın ilgili bölümünde geliştirme ve kararlılık iyileştirmeleri yapıldı."
-        }
+            "Namaz ve Kur’an: İlgili widget ve bildirim özellikleri güncellendi."
+        lower.contains("widget") -> "Widget değişikliği: " + line
+        lower.contains("theme") || lower.contains("design") || lower.contains("interface") || lower.contains("ui ") -> "Görünüm değişikliği: " + line
+        lower.contains("pin") || lower.contains("security") || lower.contains("secure") -> "Güvenlik değişikliği: " + line
+        lower.contains("update") || lower.contains("release") || lower.contains("download") || lower.contains("install") -> "Güncelleme işlemi: " + line
+        lower.contains("cache") || lower.contains("startup") || lower.contains("performance") || lower.contains("optim") -> "Performans değişikliği: " + line
+        lower.startsWith("fix ") || lower.startsWith("bug ") || lower.startsWith("resolve ") -> "Düzeltildi: " + line.substringAfter(' ')
+        lower.startsWith("add ") || lower.startsWith("implement ") || lower.startsWith("introduce ") -> "Eklendi: " + line.substringAfter(' ')
+        lower.startsWith("remove ") || lower.startsWith("delete ") -> "Kaldırıldı: " + line.substringAfter(' ')
+        lower.startsWith("improve ") || lower.startsWith("update ") || lower.startsWith("refactor ") -> "İyileştirildi: " + line.substringAfter(' ')
+        else -> line
     }
     return group to description
 }
