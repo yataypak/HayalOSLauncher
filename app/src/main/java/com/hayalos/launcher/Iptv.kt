@@ -304,14 +304,14 @@ private object IptvPreferences {
 }
 
 private object IptvRepository {
-    private fun IptvSource.requestHeaders(): Map<String, String> = buildMap {
-        referer.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
-        customHeaders.lineSequence().forEach { line ->
+    fun requestHeaders(source: IptvSource): Map<String, String> = buildMap {
+        source.referer.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+        source.customHeaders.lineSequence().forEach { line ->
             val separator = line.indexOf(':')
             if (separator > 0) {
                 val name = line.substring(0, separator).trim()
                 val value = line.substring(separator + 1).trim()
-                if (name.matches(Regex("[A-Za-z0-9-]{1,64}")) && value.length <= 4096 && !value.contains('\\r') && !value.contains('\\n')) {
+                if (name.matches(Regex("[A-Za-z0-9-]{1,64}")) && value.length <= 4096 && !value.contains('\r') && !value.contains('\n')) {
                     put(name, value)
                 }
             }
@@ -386,7 +386,7 @@ private object IptvRepository {
         connection.readTimeout = timeout
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
-        source?.requestHeaders()?.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        source?.let { requestHeaders(it) }?.forEach { (name, value) -> connection.setRequestProperty(name, value) }
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("Liste sunucusu HTTP " + status + " yanıtı verdi.")
@@ -476,7 +476,7 @@ private object IptvRepository {
         connection.readTimeout = timeout
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", source.userAgent.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
-        source.requestHeaders().forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("IPTV sunucusu HTTP " + status + " yanıtı verdi.")
@@ -1564,7 +1564,7 @@ private fun IptvPlayerScreen(
     }
     val bufferProfile = IptvPreferences.bufferProfile(context)
     val mediaDataSourceFactory = remember(context, source?.userAgent, source?.referer, source?.timeoutSeconds) {
-        val headers = source?.let { IptvRepository.run { it.requestHeaders() } }.orEmpty()
+        val headers = source?.let { IptvRepository.requestHeaders(it) }.orEmpty()
         val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
