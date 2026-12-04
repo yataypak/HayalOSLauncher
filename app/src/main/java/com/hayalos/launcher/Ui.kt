@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -153,11 +154,12 @@ fun FocusBox(
 @Composable
 fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     val h = LocalHues.current
-    FocusBox(modifier, RoundedCornerShape(14.dp), selected, onClick = onClick) { f ->
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = if (f || selected) h.a else Ink.muted, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(text, color = if (f || selected) Ink.text else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    val mobile = LocalConfiguration.current.screenWidthDp < 600
+    FocusBox(modifier, RoundedCornerShape(if (mobile) 11.dp else 14.dp), selected, onClick = onClick) { f ->
+        Row(Modifier.padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = if (f || selected) h.a else Ink.muted, modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
+            Spacer(Modifier.width(if (mobile) 5.dp else 8.dp))
+            Text(text, color = if (f || selected) Ink.text else Ink.muted, fontSize = if (mobile) 10.sp else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -165,9 +167,10 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
 @Composable
 fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val h = LocalHues.current
-    FocusBox(Modifier.size(40.dp), CircleShape, onClick = onClick) { f ->
+    val mobile = LocalConfiguration.current.screenWidthDp < 600
+    FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp), CircleShape, onClick = onClick) { f ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(if (mobile) 17.dp else 20.dp))
         }
     }
 }
