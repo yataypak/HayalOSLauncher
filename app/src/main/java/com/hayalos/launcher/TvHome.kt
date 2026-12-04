@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -76,32 +77,192 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
 @Composable
 private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     val context = LocalContext.current
+    val mobile = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     var programs by remember { mutableStateOf(emptyList<TvContentItem>()) }
+    var mobileItems by remember { mutableStateOf(emptyList<MobileMediaContent>()) }
     var permissionGranted by remember { mutableStateOf(false) }
-    LaunchedEffect(context) {
+    var mobileMediaAccess by remember { mutableStateOf(false) }
+
+    LaunchedEffect(context, mobile, ui.apps) {
         while (true) {
-            permissionGranted = context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED
-            programs = if (permissionGranted) withContext(Dispatchers.IO) {
-                TvContentRepository.readPublishedPrograms(context)
-            } else emptyList()
-            delay(20_000L)
+            if (mobile) {
+                val snapshot = withContext(Dispatchers.IO) {
+                    MobileMediaContentRepository.refresh(context)
+                }
+                mobileMediaAccess = snapshot.listenerAccess
+                mobileItems = snapshot.items.filter { item ->
+                    ui.apps.any { it.pkg == item.packageName }
+                }
+                programs = emptyList()
+                permissionGranted = false
+            } else {
+                permissionGranted = context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED
+                programs = if (permissionGranted) withContext(Dispatchers.IO) {
+                    TvContentRepository.readPublishedPrograms(context)
+                } else emptyList()
+                mobileItems = emptyList()
+            }
+            delay(if (mobile) 6_000L else 20_000L)
         }
     }
+
     val ranked = programs.sortedWith(
         compareByDescending<TvContentItem> { ui.store.counts[it.packageName] ?: 0 }
             .thenByDescending { it.lastEngagement }
     ).take(36)
+    val recentMobile = mobileItems.sortedWith(
+        compareByDescending<MobileMediaContent> { it.playing }
+            .thenByDescending { it.lastPlayedAt }
+    ).take(24)
+
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("UYGULAMALARINDAN İÇERİKLER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Text(
+                if (mobile) "UYGULAMALARINDAN SON İÇERİKLER" else "UYGULAMALARINDAN İÇERİKLER",
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp
+            )
             Spacer(Modifier.weight(1f))
-            Text(if (permissionGranted) "${ranked.size} içerik" else "TV içerik izni gerekli", color = Color(0xFF9EACC0), fontSize = 8.sp)
+            Text(
+                when {
+                    mobile && recentMobile.isNotEmpty() -> "${recentMobile.size} kayıt"
+                    mobile && mobileMediaAccess -> "Oynatma bekleniyor"
+                    mobile -> "Medya erişimi gerekli"
+                    permissionGranted -> "${ranked.size} içerik"
+                    else -> "TV içerik izni gerekli"
+                },
+                color = Color(0xFF9EACC0),
+                fontSize = 8.sp
+            )
         }
-        if (ranked.isEmpty()) {
+
+        if (mobile) {
+            if (recentMobile.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        if (mobileMediaAccess) {
+                            "Bir video veya müzik uygulamasında içerik oynat. Uygulama Android medya oturumu ya da medya bildirimi yayınladığında son içerik burada görünür."
+                        } else {
+                            "Telefon uygulamalarının oynatma başlıklarını ve kapaklarını göstermek için bildirim dinleme erişimini aç."
+                        },
+                        color = Color(0xFF9EACC0),
+                        fontSize = 9.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!mobileMediaAccess) {
+                        GlassButton("Medya erişimini aç", Icons.Rounded.Notifications) {
+                            ui.go("permissions")
+                        }
+                    }
+                }
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    items(recentMobile, key = { it.id }) { item ->
+                        val app = ui.apps.firstOrNull { it.pkg == item.packageName }
+                        FocusBox(
+                            Modifier.width(if (compact) 104.dp else 124.dp)
+                                .height(if (compact) 132.dp else 150.dp),
+                            RoundedCornerShape(12.dp),
+                            onClick = {
+                                if (app != null) ui.open(app) else {
+                                    runCatching {
+                                        context.packageManager.getLaunchIntentForPackage(item.packageName)
+                                            ?.let { context.startActivity(it) }
+                                    }
+                                }
+                            }
+                        ) { focused ->
+                            Box(
+                                Modifier.fillMaxSize()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
+                                    .border(
+                                        if (focused) 2.dp else 1.dp,
+                                        if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                            ) {
+                                val artwork: Any? = item.artBitmap
+                                    ?: item.artUri.takeIf { it.isNotBlank() }
+                                if (artwork != null) {
+                                    AsyncImage(
+                                        model = artwork,
+                                        contentDescription = item.title,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                    )
+                                } else if (app != null) {
+                                    Image(
+                                        app.icon,
+                                        app.label,
+                                        Modifier.align(Alignment.Center).size(38.dp)
+                                    )
+                                }
+                                Box(
+                                    Modifier.fillMaxSize()
+                                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000))))
+                                )
+                                Column(
+                                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    if (item.playing) {
+                                        Text("ŞİMDİ OYNATIYOR", color = Color(0xFFFFD36F), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(
+                                        item.title,
+                                        color = Color.White,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        item.appName,
+                                        color = Color(0xFFCAD6E8),
+                                        fontSize = 7.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (item.durationMs > 0L) {
+                                        val progress = (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+                                        Box(
+                                            Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(3.dp))
+                                                .background(Color(0x668B9AAF))
+                                        ) {
+                                            Box(
+                                                Modifier.fillMaxWidth(progress).height(3.dp)
+                                                    .clip(RoundedCornerShape(3.dp))
+                                                    .background(Color(0xFFFFD36F))
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Gösterilenler uygulamaların Android'e verdiği oynatma bilgisidir; tam film/dizi kataloğu değildir.",
+                    color = Color(0xFF788BA5),
+                    fontSize = 8.sp,
+                    maxLines = 2
+                )
+            }
+        } else if (ranked.isEmpty()) {
             Text(
                 if (permissionGranted) "Kurulu uygulamalar henüz TV ana ekranına içerik kartı yayınlamadı. Destekleyen uygulamalar içerik paylaştıkça burada otomatik görünür."
-                else "YouTube, Prime Video ve diğer destekleyen uygulamaların posterlerini göstermek için Ayarlar → İzinler → TV uygulamalarından poster ve öneriler iznini aç.",
-                color = Color(0xFF9EACC0), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                else "TV uygulamalarının posterlerini göstermek için TV içerik iznini aç.",
+                color = Color(0xFF9EACC0),
+                fontSize = 9.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
             )
         } else {
@@ -113,10 +274,17 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         RoundedCornerShape(12.dp),
                         onClick = {
                             val launched = runCatching {
+                                if (program.intentUri.isBlank()) error("Bu içerik için doğrudan açma bağlantısı yok.")
                                 val intent = Intent.parseUri(program.intentUri, Intent.URI_INTENT_SCHEME)
                                 context.startActivity(intent)
                             }.isSuccess
-                            if (!launched) app?.let { ui.open(it) }
+                            if (!launched) {
+                                if (app != null) ui.open(app)
+                                else runCatching {
+                                    context.packageManager.getLaunchIntentForPackage(program.packageName)
+                                        ?.let { context.startActivity(it) }
+                                }
+                            }
                         }
                     ) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
