@@ -65,6 +65,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1785,8 +1786,8 @@ private fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
 private fun YouTubeStreamSurface(
     videoId: String,
     autoPlay: Boolean,
-    onReady: (YouTubePlayer) -> Unit,
-    onError: (String) -> Unit,
+    onPlayerReady: (YouTubePlayer) -> Unit,
+    onPlayerError: (String) -> Unit,
     onTap: () -> Unit
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1810,11 +1811,11 @@ private fun YouTubeStreamSurface(
                 initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
                         player = youTubePlayer
-                        onReady(youTubePlayer)
+                        onPlayerReady(youTubePlayer)
                     }
 
                     override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
-                        onError(error.name)
+                        onPlayerError(error.name)
                     }
                 }, options)
                 setOnClickListener { onTap() }
@@ -2073,8 +2074,8 @@ private fun IptvPlayerScreen(
             YouTubeStreamSurface(
                 videoId = youtubeVideoId,
                 autoPlay = IptvPreferences.autoPlay(context),
-                onReady = { youtubePlayer = it },
-                onError = { youtubePlaybackError = "YouTube oynatma hatası: $it" },
+                onPlayerReady = { youtubePlayer = it },
+                onPlayerError = { youtubePlaybackError = "YouTube oynatma hatası: $it" },
                 onTap = { overlayVisible = true }
             )
             if (youtubePlaybackError.isNotBlank()) {
