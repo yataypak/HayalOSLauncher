@@ -45,9 +45,9 @@ jobs:
       - name: Android TV emülatörünü başlat ve ekranları kaydet
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: android-tv
-          arch: x86_64
+          arch: x86
           cores: 4
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
