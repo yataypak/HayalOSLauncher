@@ -24,7 +24,7 @@ permissions:
 jobs:
   capture:
     name: 1080p yatay TV düzeninde gerçek arayüzü yakala
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: macos-15-intel
     timeout-minutes: 35
     env:
