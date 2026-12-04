@@ -632,6 +632,20 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var sourceAddress by remember { mutableStateOf("") }
     var sourceUser by remember { mutableStateOf("") }
     var sourcePassword by remember { mutableStateOf("") }
+    var sourceEpgUrl by remember { mutableStateOf("") }
+    var sourceUserAgent by remember { mutableStateOf("") }
+    var sourceReferer by remember { mutableStateOf("") }
+    var sourceTimeout by remember { mutableStateOf("20") }
+    var editingSource by remember { mutableStateOf<IptvSource?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editEpgUrl by remember { mutableStateOf("") }
+    var editUserAgent by remember { mutableStateOf("") }
+    var editReferer by remember { mutableStateOf("") }
+    var editTimeout by remember { mutableStateOf("20") }
+    var sourceTestId by remember { mutableStateOf("") }
+    var sourceTestMessage by remember { mutableStateOf("") }
+    var epgPrograms by remember { mutableStateOf(emptyList<IptvProgram>()) }
+    var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var addError by remember { mutableStateOf("") }
     val currentSource = sources.firstOrNull { it.id == activeSourceId }
@@ -670,6 +684,21 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 entries = it
                 activeGroup = "Tümü"
                 if (it.isEmpty()) error = "Kaynak açıldı ancak oynatılabilir içerik bulunamadı."
+                if (source.epgUrl.isNotBlank()) {
+                    epgStatus = "EPG rehberi yükleniyor…"
+                    runCatching { IptvRepository.loadEpg(source) }
+                        .onSuccess { programs ->
+                            epgPrograms = programs
+                            epgStatus = if (programs.isEmpty()) "EPG verisi bulunamadı" else "${programs.size} program rehbere yüklendi"
+                        }
+                        .onFailure {
+                            epgPrograms = emptyList()
+                            epgStatus = it.message ?: "EPG yüklenemedi"
+                        }
+                } else {
+                    epgPrograms = emptyList()
+                    epgStatus = "Bu kaynak için XMLTV / EPG adresi eklenmedi"
+                }
             }.onFailure {
                 error = it.message ?: "IPTV kaynağı yüklenemedi."
             }
@@ -688,6 +717,46 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 delay(minutes * 60_000L)
                 if (playerEntry == null) refresh()
             }
+        }
+    }
+
+    fun testSource(source: IptvSource) {
+        scope.launch {
+            sourceTestId = source.id
+            sourceTestMessage = "Bağlantı ve liste kontrol ediliyor…"
+            val test = runCatching { IptvRepository.load(context, source) }
+            sourceTestMessage = test.fold(
+                onSuccess = { "${source.name}: bağlantı başarılı • ${it.size} içerik bulundu" },
+                onFailure = { "${source.name}: ${it.message ?: "bağlantı başarısız"}" }
+            )
+            sourceTestId = ""
+        }
+    }
+
+    fun beginEditSource(source: IptvSource) {
+        editingSource = source
+        editName = source.name
+        editEpgUrl = source.epgUrl
+        editUserAgent = source.userAgent
+        editReferer = source.referer
+        editTimeout = source.timeoutSeconds.toString()
+    }
+
+    fun saveEditedSource() {
+        val current = editingSource ?: return
+        val updated = current.copy(
+            name = editName.trim().ifBlank { current.name },
+            epgUrl = editEpgUrl.trim(),
+            userAgent = editUserAgent.trim(),
+            referer = editReferer.trim(),
+            timeoutSeconds = editTimeout.toIntOrNull()?.coerceIn(5, 60) ?: 20
+        )
+        sources = sources.map { if (it.id == current.id) updated else it }
+        IptvVault.save(context, sources)
+        editingSource = null
+        if (activeSourceId == updated.id) {
+            epgPrograms = emptyList()
+            refresh()
         }
     }
 
@@ -729,7 +798,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             type = sourceType,
             address = normalizedAddress,
             username = normalizedUser,
-            password = normalizedPassword
+            password = normalizedPassword,
+            epgUrl = sourceEpgUrl.trim(),
+            userAgent = sourceUserAgent.trim(),
+            referer = sourceReferer.trim(),
+            timeoutSeconds = sourceTimeout.toIntOrNull()?.coerceIn(5, 60) ?: 20
         )
         sources = sources + source
         IptvVault.save(context, sources)
@@ -739,6 +812,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         sourceAddress = ""
         sourceUser = ""
         sourcePassword = ""
+        sourceEpgUrl = ""
+        sourceUserAgent = ""
+        sourceReferer = ""
+        sourceTimeout = "20"
         addError = ""
         showAddDialog = false
     }
@@ -749,6 +826,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         IptvPlayerScreen(
             entry = playerEntry!!,
             entries = entries,
+            source = currentSource,
+            epgPrograms = epgPrograms,
             favorites = favorites,
             onFavorite = { favorites = IptvVault.toggleFavorite(context, it) },
             onSelect = { item ->
@@ -813,6 +892,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             activeSourceId = activeSourceId,
                             onAdd = { showAddDialog = true },
                             onSelect = { activeSourceId = it },
+                            onEdit = { beginEditSource(it) },
+                            onTest = { testSource(it) },
+                            testingSourceId = sourceTestId,
+                            testMessage = sourceTestMessage,
+                            epgStatus = epgStatus,
                             onRemove = { id ->
                                 sources = sources.filterNot { it.id == id }
                                 IptvVault.save(context, sources)
@@ -934,6 +1018,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     items(matching, key = { it.id }) { item ->
                                         IptvEntryRow(
                                             item = item,
+                                            epgLine = iptvEpgLine(item, epgPrograms),
                                             favorite = item.id in favorites,
                                             onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id) },
                                             onClick = {
@@ -972,12 +1057,38 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         }
     }
 
+    if (editingSource != null) {
+        AlertDialog(
+            onDismissRequest = { editingSource = null },
+            title = { Text("Kaynak ayarları") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Kaynak adı") }, singleLine = true)
+                    Text("EPG ve yayın sunucusu seçenekleri", color = Ink.text, fontSize = 12.sp)
+                    OutlinedTextField(value = editEpgUrl, onValueChange = { editEpgUrl = it }, label = { Text("XMLTV / EPG URL") }, singleLine = true)
+                    OutlinedTextField(value = editUserAgent, onValueChange = { editUserAgent = it }, label = { Text("User-Agent") }, singleLine = true)
+                    OutlinedTextField(value = editReferer, onValueChange = { editReferer = it }, label = { Text("Referer") }, singleLine = true)
+                    OutlinedTextField(value = editTimeout, onValueChange = { editTimeout = it.filter(Char::isDigit).take(2) }, label = { Text("Zaman aşımı (5–60 saniye)") }, singleLine = true)
+                    Text("Bu başlıklar liste indirme, Xtream API istekleri ve oynatıcı yayın bağlantılarında kullanılır.", color = Ink.muted, fontSize = 10.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { saveEditedSource() }) { Text("Kaydet") } },
+            dismissButton = { TextButton(onClick = { editingSource = null }) { Text("Vazgeç") } }
+        )
+    }
+
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false; addError = "" },
             title = { Text("IPTV kaynağı ekle") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(
+                    Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = sourceType == "m3u", onClick = { sourceType = "m3u"; addError = "" })
                         Text("M3U URL")
@@ -995,6 +1106,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         OutlinedTextField(value = sourceUser, onValueChange = { sourceUser = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
                         OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, label = { Text("Şifre") }, singleLine = true)
                     }
+                    Text("Gelişmiş kaynak seçenekleri", color = Ink.text, fontSize = 12.sp)
+                    OutlinedTextField(value = sourceEpgUrl, onValueChange = { sourceEpgUrl = it }, label = { Text("XMLTV / EPG adresi (isteğe bağlı)") }, singleLine = true)
+                    OutlinedTextField(value = sourceUserAgent, onValueChange = { sourceUserAgent = it }, label = { Text("Özel User-Agent") }, singleLine = true)
+                    OutlinedTextField(value = sourceReferer, onValueChange = { sourceReferer = it }, label = { Text("Referer adresi") }, singleLine = true)
+                    OutlinedTextField(value = sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) }, label = { Text("Bağlantı zaman aşımı (5–60 sn)") }, singleLine = true)
                     if (addError.isNotBlank()) Text(addError, color = Color(0xFFFFB4A9), fontSize = 11.sp)
                     Text(
                         if (sourceType == "xtream") "Sunucu adresi ve kullanıcı bilgileri gir; tam player_api.php URL'sini de yapıştırabilirsin."
