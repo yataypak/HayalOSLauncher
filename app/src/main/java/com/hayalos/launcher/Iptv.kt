@@ -208,6 +208,19 @@ private object IptvVault {
     }
 }
 
+private object IptvPreferences {
+    private const val FILE = "hayalos_iptv_preferences"
+    private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    fun autoPlay(context: Context) = prefs(context).getBoolean("auto_play", true)
+    fun setAutoPlay(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_play", value).apply() }
+    fun preferTurkish(context: Context) = prefs(context).getBoolean("prefer_turkish", true)
+    fun setPreferTurkish(context: Context, value: Boolean) { prefs(context).edit().putBoolean("prefer_turkish", value).apply() }
+    fun fillScreen(context: Context) = prefs(context).getBoolean("fill_screen", false)
+    fun setFillScreen(context: Context, value: Boolean) { prefs(context).edit().putBoolean("fill_screen", value).apply() }
+    fun zapInfo(context: Context) = prefs(context).getBoolean("zap_info", true)
+    fun setZapInfo(context: Context, value: Boolean) { prefs(context).edit().putBoolean("zap_info", value).apply() }
+}
+
 private object IptvRepository {
     suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
         withContext(Dispatchers.IO) {
@@ -685,6 +698,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     if (settingsOnly || tab == "settings") {
                         IptvSettingsContent(
+                            context = context,
                             sources = sources,
                             activeSourceId = activeSourceId,
                             onAdd = { showAddDialog = true },
@@ -935,6 +949,7 @@ private fun IptvEntryRow(
 
 @Composable
 private fun IptvSettingsContent(
+    context: Context,
     sources: List<IptvSource>,
     activeSourceId: String,
     onAdd: () -> Unit,
@@ -942,7 +957,12 @@ private fun IptvSettingsContent(
     onRemove: (String) -> Unit,
     onRefresh: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var autoPlay by remember { mutableStateOf(IptvPreferences.autoPlay(context)) }
+    var preferTurkish by remember { mutableStateOf(IptvPreferences.preferTurkish(context)) }
+    var fillScreen by remember { mutableStateOf(IptvPreferences.fillScreen(context)) }
+    var zapInfo by remember { mutableStateOf(IptvPreferences.zapInfo(context)) }
+
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Kaynak yönetimi", color = Ink.text, fontSize = 18.sp)
@@ -950,32 +970,29 @@ private fun IptvSettingsContent(
             }
             GlassButton("Kaynak ekle", Icons.Rounded.Add, onClick = onAdd)
         }
-        Text("Xtream hesap bilgileri Android Keystore ile şifrelenerek saklanır.", color = Ink.muted, fontSize = 10.sp)
         if (sources.isEmpty()) {
             Panel(Modifier.fillMaxWidth()) {
                 Text("Henüz IPTV kaynağı eklenmedi.", color = Ink.text, fontSize = 13.sp)
                 GlassButton("M3U veya Xtream ekle", Icons.Rounded.Add, onClick = onAdd)
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
                 items(sources, key = { it.id }) { source ->
                     Panel(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(source.name, color = Ink.text, fontSize = 13.sp)
-                                Text(
-                                    when (source.type) {
-                                        "xtream" -> "Xtream Codes"
-                                        "file" -> "Yerel M3U dosyası"
-                                        else -> "M3U / M3U8 URL"
-                                    },
-                                    color = Ink.muted, fontSize = 10.sp
-                                )
+                                Text(when (source.type) {
+                                    "xtream" -> "Xtream Codes"
+                                    "file" -> "Yerel M3U dosyası"
+                                    else -> "M3U / M3U8 URL"
+                                }, color = Ink.muted, fontSize = 10.sp)
                                 Text(if (source.type == "file") "Cihazdaki dosya" else source.address, color = Ink.muted, fontSize = 9.sp, maxLines = 1)
                             }
-                            GlassButton(if (activeSourceId == source.id) "Etkin" else "Seç", Icons.Rounded.LiveTv) {
-                                onSelect(source.id)
-                            }
+                            GlassButton(if (activeSourceId == source.id) "Etkin" else "Seç", Icons.Rounded.LiveTv) { onSelect(source.id) }
                             GlassButton("Yenile", Icons.Rounded.Refresh, onClick = onRefresh)
                             GlassButton("Sil", Icons.Rounded.Delete) { onRemove(source.id) }
                         }
@@ -983,13 +1000,48 @@ private fun IptvSettingsContent(
                 }
             }
         }
+
+        Text("Oynatıcı tercihleri", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
-            Text("Oynatma ve kaynak notları", color = Ink.text, fontSize = 13.sp)
-            Text("• HayalOS kanal, film veya dizi aboneliği sağlamaz; yalnızca eklediğin kaynakları oynatır.", color = Ink.muted, fontSize = 10.sp)
-            Text("• HTTPS kullanılması önerilir. Bazı eski IPTV sunucuları HTTP gerektirebilir.", color = Ink.muted, fontSize = 10.sp)
-            Text("• EPG, catch-up ve arşiv erişimi sağlayıcının sunduğu veriye bağlıdır.", color = Ink.muted, fontSize = 10.sp)
-            Text("• Kaynağı yalnızca erişim hakkına sahip olduğun yayınlarda kullan.", color = Ink.muted, fontSize = 10.sp)
+            IptvPreferenceSwitch("Otomatik oynatmayı başlat", "İçerik seçildiğinde oynatmayı otomatik başlatır.", autoPlay) {
+                autoPlay = it; IptvPreferences.setAutoPlay(context, it)
+            }
+            androidx.compose.material3.HorizontalDivider(color = Ink.line)
+            IptvPreferenceSwitch("Türkçe altyazıyı tercih et", "Yayın Türkçe altyazı sunuyorsa otomatik seçer.", preferTurkish) {
+                preferTurkish = it; IptvPreferences.setPreferTurkish(context, it)
+            }
+            androidx.compose.material3.HorizontalDivider(color = Ink.line)
+            IptvPreferenceSwitch("Kanal değişim bilgisini göster", "Kanal değiştirildiğinde adını kısa süre ekranda gösterir.", zapInfo) {
+                zapInfo = it; IptvPreferences.setZapInfo(context, it)
+            }
+            androidx.compose.material3.HorizontalDivider(color = Ink.line)
+            IptvPreferenceSwitch("Görüntüyü ekrana yay", "Kapalı: oranı koruyarak sığdırır. Açık: ekranı doldurur, kenarlardan kırpabilir.", fillScreen) {
+                fillScreen = it; IptvPreferences.setFillScreen(context, it)
+            }
         }
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Bağlantı ve yayın bilgileri", color = Ink.text, fontSize = 13.sp)
+            Text("• Xtream kullanıcı adı ve şifresi Android Keystore ile şifrelenerek saklanır.", color = Ink.muted, fontSize = 10.sp)
+            Text("• HTTPS kullanılması önerilir. Bazı eski IPTV sunucuları HTTP gerektirebilir.", color = Ink.muted, fontSize = 10.sp)
+            Text("• EPG, catch-up, arşiv ve alternatif kalite seçenekleri sağlayıcının sunduğu verilere bağlıdır.", color = Ink.muted, fontSize = 10.sp)
+            Text("• HayalOS yayın veya abonelik sağlamaz; yalnızca eklediğin ve erişim hakkına sahip olduğun kaynakları oynatır.", color = Ink.muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun IptvPreferenceSwitch(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = Ink.text, fontSize = 12.sp)
+            Text(detail, color = Ink.muted, fontSize = 9.sp)
+        }
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -1012,7 +1064,7 @@ private fun IptvPlayerScreen(
             // Türkçe altyazıyı varsayılan tercih yap; kullanıcı oynatıcıdan başka dili seçebilir.
             setParameters(
                 buildUponParameters()
-                    .setPreferredTextLanguages("tr", "tur")
+                    .setPreferredTextLanguages(*if (IptvPreferences.preferTurkish(context)) arrayOf("tr", "tur") else emptyArray())
                     .build()
             )
         }
@@ -1047,7 +1099,7 @@ private fun IptvPlayerScreen(
         if (entry.streamUrl.isNotBlank()) {
             exoPlayer.setMediaItem(MediaItem.fromUri(entry.streamUrl))
             exoPlayer.prepare()
-            exoPlayer.playWhenReady = true
+            exoPlayer.playWhenReady = IptvPreferences.autoPlay(context)
         }
     }
     DisposableEffect(exoPlayer) {
@@ -1079,7 +1131,7 @@ private fun IptvPlayerScreen(
                             val index = list.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
                             val next = (index + if (drag < 0) 1 else -1).coerceIn(0, (list.size - 1).coerceAtLeast(0))
                             list.getOrNull(next)?.let(onSelect)
-                            zapInfoVisible = true
+                            zapInfoVisible = IptvPreferences.zapInfo(context)
                             drag = 0f
                         }
                     },
@@ -1114,7 +1166,7 @@ private fun IptvPlayerScreen(
                         androidx.compose.ui.input.key.Key.DirectionRight -> {
                             if (overlayVisible && visibleItems.isNotEmpty()) {
                                 val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionRight) 1 else -1
-                                visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let { onSelect(it); zapInfoVisible = true }
+                                visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let { onSelect(it); zapInfoVisible = IptvPreferences.zapInfo(context) }
                             } else overlayVisible = true
                             true
                         }
@@ -1138,12 +1190,13 @@ private fun IptvPlayerScreen(
                     isFocusable = true
                     isFocusableInTouchMode = true
                     setOnClickListener { overlayVisible = !overlayVisible }
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
                 }
             },
             update = {
                 it.setPlayer(exoPlayer)
+                it.resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                 it.setOnClickListener { overlayVisible = !overlayVisible }
             },
             modifier = Modifier.fillMaxSize()
