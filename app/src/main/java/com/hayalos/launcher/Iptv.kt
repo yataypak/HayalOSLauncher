@@ -1224,31 +1224,51 @@ private fun IptvEntryRow(
     onFavorite: () -> Unit,
     onClick: () -> Unit
 ) {
+    val poster = item.kind == "movie" || item.kind == "series"
     Panel(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onClick),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (item.logo.isNotBlank()) {
                 AsyncImage(
                     model = item.logo,
                     contentDescription = item.name,
-                    modifier = Modifier.size(58.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF162235)),
+                    modifier = Modifier.size(
+                        width = if (poster) 66.dp else 54.dp,
+                        height = if (poster) 94.dp else 54.dp
+                    ).clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
+                        .background(Color(0xFF162235)),
                     contentScale = ContentScale.Crop
                 )
             } else {
                 Box(
-                    Modifier.size(58.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF162235)),
+                    Modifier.size(width = if (poster) 66.dp else 54.dp, height = if (poster) 94.dp else 54.dp)
+                        .clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
+                        .background(Color(0xFF162235)),
                     contentAlignment = Alignment.Center
                 ) {
-                    androidx.compose.material3.Icon(Icons.Rounded.LiveTv, null, tint = LocalTheme.current.hues.a)
+                    androidx.compose.material3.Icon(
+                        if (poster) Icons.Rounded.Movie else Icons.Rounded.LiveTv,
+                        null,
+                        tint = LocalTheme.current.hues.a,
+                        modifier = Modifier.size(25.dp)
+                    )
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(item.name, color = Ink.text, fontSize = 13.sp, maxLines = 2)
-                Text(item.group.ifBlank { item.kind.uppercase() }, color = Ink.muted, fontSize = 10.sp, maxLines = 1)
-                if (epgLine.isNotBlank()) Text(epgLine, color = LocalTheme.current.hues.a, fontSize = 9.sp, maxLines = 1)
+                Text(item.group.ifBlank { if (poster) "Film / dizi" else "Canlı yayın" }, color = Ink.muted, fontSize = 10.sp, maxLines = 1)
+                if (item.description.isNotBlank() && poster) {
+                    Text(item.description, color = Ink.muted, fontSize = 9.sp, maxLines = 2)
+                }
+                if (item.versionLabel.isNotBlank() && poster) {
+                    Text(item.versionLabel, color = LocalTheme.current.hues.a, fontSize = 9.sp, maxLines = 1)
+                }
+                if (epgLine.isNotBlank()) {
+                    Text(epgLine, color = LocalTheme.current.hues.a, fontSize = 9.sp, maxLines = 1)
+                }
             }
             TextButton(onClick = onFavorite) {
                 androidx.compose.material3.Icon(
@@ -1257,7 +1277,11 @@ private fun IptvEntryRow(
                     tint = if (favorite) LocalTheme.current.hues.a else Ink.muted
                 )
             }
-            androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = "Oynat", tint = LocalTheme.current.hues.a)
+            androidx.compose.material3.Icon(
+                Icons.Rounded.PlayArrow,
+                contentDescription = "Oynat",
+                tint = LocalTheme.current.hues.a
+            )
         }
     }
 }
