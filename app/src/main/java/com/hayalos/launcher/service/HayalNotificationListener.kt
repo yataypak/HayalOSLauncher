@@ -73,6 +73,8 @@ class HayalNotificationListener : NotificationListenerService() {
                 ?: extras.getCharSequence(Notification.EXTRA_TEXT)
                 ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
             )?.toString()?.trim().orEmpty().ifBlank { lines }
+        val mediaPlayback = notification.category == Notification.CATEGORY_TRANSPORT ||
+            extras.containsKey("android.mediaSession")
         if (title.isBlank() && body.isBlank()) return
 
         @Suppress("DEPRECATION")
@@ -96,7 +98,7 @@ class HayalNotificationListener : NotificationListenerService() {
             }
         }.getOrNull()
         items.removeAll { it.key == sbn.key }
-        items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime, image))
+        items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime, image, mediaPlayback))
         while (items.size > MAX_ITEMS) items.removeAt(items.lastIndex)
         persist(applicationContext)
     }
@@ -108,7 +110,8 @@ class HayalNotificationListener : NotificationListenerService() {
             val body: String,
             val packageName: String,
             val time: Long,
-            val image: Bitmap? = null
+            val image: Bitmap? = null,
+            val isMediaPlayback: Boolean = false
         )
 
         private const val PREFS = "hayalos_notifications"
@@ -141,7 +144,9 @@ class HayalNotificationListener : NotificationListenerService() {
                             o.optString("title"),
                             o.optString("body"),
                             o.optString("package"),
-                            o.optLong("time")
+                            o.optLong("time"),
+                            null,
+                            o.optBoolean("mediaPlayback", false)
                         )
                     )
                 }
@@ -160,6 +165,7 @@ class HayalNotificationListener : NotificationListenerService() {
                             .put("body", notice.body)
                             .put("package", notice.packageName)
                             .put("time", notice.time)
+                            .put("mediaPlayback", notice.isMediaPlayback)
                     )
                 }
                 safeContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
