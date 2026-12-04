@@ -8,6 +8,12 @@ HayalOS, Android TV, Google TV ve TV Box cihazları için kumanda odaklı bir an
 - Geliştirme dalı: `4.2.0`
 
 
+## Proje bilgileri ve belgeler
+
+- **[HayalOS Özellikler ve Modüller Rehberi](docs/OZELLIKLER-VE-MODULLER.md)** — ürünün tüm ana modülleri, ayarlar, teknik yapı, kullanım kapsamı, izin gereksinimleri, cihaz sınırlamaları ve sık sorulan sorular.
+- **[Ayrıntılı Türkçe Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md)** — kurulum ve adım adım kullanım.
+- **[Gerçek uygulama ekranları](docs/screenshots/)** — uygulamadan alınmış doğrulanmış ekran görüntüleri.
+
 ## Kullanım kılavuzu ve gerçek uygulama ekranları
 
 **[Türkçe HayalOS Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md)** — ilk kurulumdan tema ve widget yönetimine, TV kumandasından IPTV kaynaklarına, izinlerden güncelleme ve sorun gidermeye kadar ayrıntılı rehber.
