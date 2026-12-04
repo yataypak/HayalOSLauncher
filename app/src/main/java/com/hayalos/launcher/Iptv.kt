@@ -1448,6 +1448,7 @@ private fun IptvSettingsContent(
                     pinMode = if (IptvPreferences.hasParentalPin(context)) "verify" else "set"
                     pinInput = ""
                     pinError = ""
+                    settingsSection = "security"
                     showPinDialog = true
                 }
             }
@@ -1461,6 +1462,7 @@ private fun IptvSettingsContent(
                     pinMode = if (IptvPreferences.hasParentalPin(context)) "verify" else "set"
                     pinInput = ""
                     pinError = ""
+                    settingsSection = "security"
                     showPinDialog = true
                 }
             }
