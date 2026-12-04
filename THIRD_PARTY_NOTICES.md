@@ -28,3 +28,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## YouTube embedded player
+
+HayalOS uses [android-youtube-player](https://github.com/PierfrancescoSoffritti/android-youtube-player)
+(core 13.1.0), an MIT-licensed wrapper around YouTube's IFrame Player API.
+Copyright (c) 2025 Pierfrancesco Soffritti.
+
+MIT License: https://github.com/PierfrancescoSoffritti/android-youtube-player/blob/dev/LICENSE
