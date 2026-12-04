@@ -1,4 +1,4 @@
-name: HayalOS gerçek Android TV ekran görüntüleri
+name: HayalOS gerçek uygulama ekran görüntüleri
 
 on:
   push:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   capture:
-    name: Android TV emülatöründe gerçek arayüzü yakala
+    name: 1080p yatay TV düzeninde gerçek arayüzü yakala
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -66,6 +66,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: false
           script: |
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 1
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell pm grant com.hayalos.launcher android.permission.POST_NOTIFICATIONS || true
             python3 -m pip install --quiet Pillow
@@ -75,7 +79,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HayalOS-gercek-Android-TV-ekran-goruntuleri
+          name: HayalOS-gercek-TV-duzeni-ekran-goruntuleri
           path: docs/screenshots/tv-emulator/
           if-no-files-found: warn
           retention-days: 30
