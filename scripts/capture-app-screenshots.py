@@ -90,9 +90,20 @@ def menu():
     time.sleep(1.3)
 
 def launch():
+    # Android TV emulators show a "Select a Home app" resolver on first install.
+    # Without selecting HayalOS as HOME, screenshots are black or show the resolver.
+    adb(["shell", "cmd", "package", "set-home-activity", PKG + "/.MainActivity"],
+        check=False, timeout=12)
     adb(["shell", "am", "force-stop", PKG], check=False, timeout=8)
-    adb(["shell", "am", "start", "-n", PKG + "/.MainActivity"], check=False, timeout=12)
-    time.sleep(5)
+    adb(["shell", "am", "start", "-a", "android.intent.action.MAIN",
+         "-c", "android.intent.category.HOME"], check=False, timeout=18)
+    time.sleep(12)
+    # Fail early instead of saving a black/resolver screenshot as a product screen.
+    focus = adb(["shell", "dumpsys", "window"], capture=True, check=False, timeout=12).decode("utf-8", "replace")
+    if PKG not in focus:
+        print("WARN HayalOS is not the foreground app after HOME launch; trying explicit activity.")
+        adb(["shell", "am", "start", "-n", PKG + "/.MainActivity"], check=False, timeout=18)
+        time.sleep(12)
 
 def shot(name, note):
     try:
