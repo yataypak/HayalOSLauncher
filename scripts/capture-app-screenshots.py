@@ -35,8 +35,15 @@ def center(bounds):
     x1,y1,x2,y2=map(int,m.groups())
     return ((x1+x2)//2,(y1+y2)//2) if x2>x1 and y2>y1 else None
 
+def screen_size():
+    raw=cmd(["adb","shell","wm","size"],check=False,capture=True).decode("utf-8","replace")
+    m=re.search(r"(?:Physical|Override) size:\\s*(\\d+)x(\\d+)",raw)
+    return tuple(map(int,m.groups())) if m else (1920,1080)
+
 def tap(label, timeout=8):
     end=time.time()+timeout
+    attempt=0
+    width,height=screen_size()
     while time.time()<end:
         root,parents=tree()
         if root is not None:
@@ -55,7 +62,16 @@ def tap(label, timeout=8):
                 if pt:
                     cmd(["adb","shell","input","tap",str(pt[0]),str(pt[1])])
                     time.sleep(2); return True
-        time.sleep(1)
+        # Kaydırılabilir ayar kategori listesi veya sağ içerik paneli içinde
+        # görünmeyen menü öğelerini sırayla görünür alana getir.
+        if attempt % 2 == 0:
+            x=max(80,int(width*0.10))
+        else:
+            x=int(width*0.62)
+        cmd(["adb","shell","input","swipe",str(x),str(int(height*0.82)),
+             str(x),str(int(height*0.34)),"350"],check=False)
+        attempt+=1
+        time.sleep(0.5)
     print("WARN: label not found: "+label)
     return False
 
@@ -126,14 +142,29 @@ subpage("Sistem","HayalOS kullanım kılavuzu","31-uygulama-ici-kilavuz","Uygula
 subpage("IPTV / Akış","IPTV / Akış Merkezi","32-iptv-kaynak-yonetimi","Playlist ve Xtream kaynak yönetimi; test cihazında kişisel kaynak yok.")
 subpage("IPTV / Akış","Canlı TV","33-iptv-canli-tv","Canlı TV arayüzü; test cihazında özel yayın kaynağı eklenmemiş.")
 
+# Kaynak ekleme penceresi: sahte adres/parola yazmadan boş formun gerçek görünümü.
+if settings() and tap("IPTV / Akış",6) and tap("IPTV / Akış Merkezi",8):
+    if tap("Kaynak ekle",6):
+        shot("34-iptv-kaynak-ekle","IPTV kaynağı ekleme penceresi; test için gerçek abonelik/adres girilmemiş.")
+        cmd(["adb","shell","input","keyevent","4"],check=False)
+        time.sleep(1)
+
+# Kontrol Merkezi'nin sistem uygulama geçişi ve bildirim girişleri.
 launch()
-if tap("Uygulamalar",5):shot("34-uygulamalar-menu","Ana gezinme menüsünden uygulama listesi.")
+cmd(["adb","shell","input","keyevent","82"],check=False); time.sleep(2)
+if tap("Açık uygulamalar",5):shot("35-son-uygulamalar","HayalOS tarafından takip edilen son açılan uygulamalar.")
 launch()
-if tap("Favoriler",5):shot("35-favoriler","Favoriler ekranı; ilk kurulumda boş olabilir.")
+cmd(["adb","shell","input","keyevent","82"],check=False); time.sleep(2)
+if tap("Bildirimler",5):shot("36-bildirim-merkezi","Android Bildirim Erişimi üzerinden gelen bildirimlerin listesi; test emülatöründe boş olabilir.")
+
 launch()
-if tap("Kütüphane",5):shot("36-medya-kutuphanesi","Medya merkezi / Devam et alanı.")
+if tap("Uygulamalar",5):shot("37-uygulamalar-menu","Ana gezinme menüsünden uygulama listesi.")
 launch()
-if tap("Oyunlar",5):shot("37-oyun-merkezi","Oyun Merkezi ekranı.")
+if tap("Favoriler",5):shot("38-favoriler","Favoriler ekranı; ilk kurulumda boş olabilir.")
+launch()
+if tap("Kütüphane",5):shot("39-medya-kutuphanesi","Medya merkezi / Devam et alanı.")
+launch()
+if tap("Oyunlar",5):shot("40-oyun-merkezi","Oyun Merkezi ekranı.")
 
 (OUT/"screenshots.json").write_text(json.dumps({
  "source":"Real HayalOS debug APK launched on Android TV emulator",
