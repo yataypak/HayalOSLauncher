@@ -1472,6 +1472,8 @@ private fun IptvPreferenceSwitch(
 private fun IptvPlayerScreen(
     entry: IptvEntry,
     entries: List<IptvEntry>,
+    source: IptvSource?,
+    epgPrograms: List<IptvProgram>,
     favorites: Set<String>,
     onFavorite: (String) -> Unit,
     onSelect: (IptvEntry) -> Unit,
@@ -1492,7 +1494,36 @@ private fun IptvPlayerScreen(
             )
         }
     }
-    val exoPlayer = remember(context) { ExoPlayer.Builder(context).setTrackSelector(trackSelector).build() }
+    val bufferProfile = IptvPreferences.bufferProfile(context)
+    val mediaDataSourceFactory = remember(context, source?.userAgent, source?.referer, source?.timeoutSeconds) {
+        val headers = buildMap {
+            source?.referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+        }
+        val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
+            .setConnectTimeoutMs(timeoutMs)
+            .setReadTimeoutMs(timeoutMs)
+            .setDefaultRequestProperties(headers)
+        DefaultDataSource.Factory(context, httpFactory)
+    }
+    val loadControl = remember(bufferProfile) {
+        val values = when (bufferProfile) {
+            "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
+            "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
+            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
+        }
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(values[0], values[1], values[2], values[3])
+            .build()
+    }
+    val exoPlayer = remember(context, source?.id, source?.userAgent, source?.referer, source?.timeoutSeconds, bufferProfile) {
+        ExoPlayer.Builder(context)
+            .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(mediaDataSourceFactory))
+            .build()
+    }
     var overlayVisible by remember { mutableStateOf(false) }
     var zapInfoVisible by remember { mutableStateOf(false) }
     LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
@@ -1502,6 +1533,8 @@ private fun IptvPlayerScreen(
     var volumeLevel by remember { mutableStateOf(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)) }
     var volumeVisible by remember { mutableStateOf(false) }
     var showQualityInfo by remember { mutableStateOf(false) }
+    var showSleepDialog by remember { mutableStateOf(false) }
+    var sleepMinutes by remember { mutableStateOf(0) }
     val maxVolume = remember(audio) { audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     val adjustVolume: (Int) -> Unit = { direction ->
         audio.adjustStreamVolume(
@@ -1515,6 +1548,14 @@ private fun IptvPlayerScreen(
     }
     LaunchedEffect(volumeVisible, volumeLevel) {
         if (volumeVisible) { delay(1900); volumeVisible = false }
+    }
+    LaunchedEffect(sleepMinutes) {
+        if (sleepMinutes > 0) {
+            delay(sleepMinutes * 60_000L)
+            exoPlayer.pause()
+            sleepMinutes = 0
+            overlayVisible = true
+        }
     }
     LaunchedEffect(entry.kind) { selectedKind = if (entry.kind == "episode") "episode" else entry.kind }
 
@@ -1675,6 +1716,26 @@ private fun IptvPlayerScreen(
                 Text("${(volumeLevel * 100 / maxVolume)}%", color = Color.White, fontSize = 9.sp)
             }
         }
+        if (showSleepDialog) {
+            AlertDialog(
+                onDismissRequest = { showSleepDialog = false },
+                title = { Text("Uyku zamanlayıcısı") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Süre dolduğunda yayın duraklatılır.", color = Ink.muted, fontSize = 11.sp)
+                        listOf(0 to "Kapalı", 15 to "15 dakika", 30 to "30 dakika", 45 to "45 dakika", 60 to "1 saat", 90 to "1,5 saat").forEach { option ->
+                            TextButton(onClick = {
+                                sleepMinutes = option.first
+                                showSleepDialog = false
+                            }) {
+                                Text(if (sleepMinutes == option.first) "✓ ${option.second}" else option.second, color = Color.White)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSleepDialog = false }) { Text("Tamam") } }
+            )
+        }
         if (showQualityInfo) {
             AlertDialog(
                 onDismissRequest = { showQualityInfo = false },
@@ -1695,7 +1756,7 @@ private fun IptvPlayerScreen(
                     modifier = Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
                 Column {
                     Text(entry.name, color = Color.White, fontSize = 12.sp, maxLines = 1)
-                    Text("Kanal değiştirildi", color = Color(0xFFB8C4D3), fontSize = 9.sp)
+                    Text(iptvEpgLine(entry, epgPrograms).ifBlank { "Kanal değiştirildi" }, color = Color(0xFFB8C4D3), fontSize = 9.sp, maxLines = 1)
                 }
             }
         }
@@ -1739,6 +1800,9 @@ private fun IptvPlayerScreen(
                         androidx.compose.material3.Icon(Icons.Rounded.VolumeOff, if (muted) "Sesi aç" else "Sessiz", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { showSleepDialog = true }) {
+                        androidx.compose.material3.Icon(Icons.Rounded.Settings, "Uyku zamanlayıcısı", tint = if (sleepMinutes > 0) Color(0xFF8DE1D2) else Color.White, modifier = Modifier.size(18.dp))
+                    }
                     androidx.compose.material3.TextButton(onClick = {
                         TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
                             .setShowDisableOption(true).build().show()
