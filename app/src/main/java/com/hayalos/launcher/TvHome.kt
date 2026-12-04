@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -32,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
@@ -156,10 +159,12 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
     val providerNotices = remember(noticeTick) { HayalNotificationListener.items.toList() }
     
 
+    var mobileNavVisible by rememberSaveable { mutableStateOf(true) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 760.dp
+        val mobile = maxWidth < 600.dp
         val headerHeight = if (compact) 48.dp else 62.dp
-        val navWidth = if (compact) 132.dp else 166.dp
+        val navWidth = if (mobile) 116.dp else if (compact) 132.dp else 166.dp
         Column(
             Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF0B1528), Color(0xFF070D19), Color(0xFF030711))))
@@ -170,6 +175,10 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                 Modifier.fillMaxWidth().height(headerHeight).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (mobile && !mobileNavVisible) {
+                    GlassButton("Menü", Icons.Rounded.Menu, Modifier.height(32.dp)) { mobileNavVisible = true }
+                    Spacer(Modifier.width(6.dp))
+                }
                 HLogo(if (compact) 34.dp else 42.dp)
                 Spacer(Modifier.width(9.dp))
                 Text("HayalOS", color = Color.White, fontSize = if (compact) 19.sp else 24.sp, fontWeight = FontWeight.Bold)
@@ -189,7 +198,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
 
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp)) {
                 // Solda sabit TV gezinme menüsü.
-                Column(
+                if (!mobile || mobileNavVisible) Column(
                     Modifier.width(navWidth).fillMaxHeight()
                         .clip(RoundedCornerShape(19.dp))
                         .background(Color(0x99101B2D))
@@ -205,7 +214,9 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Favoriler") }
                     Spacer(Modifier.weight(1f))
                     GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("settings") }
-                    Text("Kapat", color = Color(0xFF91A0B5), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    if (mobile) {
+                        GlassButton("Menüyü kapat", Icons.Rounded.Close, Modifier.fillMaxWidth().height(34.dp)) { mobileNavVisible = false }
+                    }
                 }
 
                 Column(
