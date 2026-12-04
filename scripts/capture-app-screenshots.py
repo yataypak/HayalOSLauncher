@@ -8,7 +8,7 @@ from PIL import Image
 
 OUT = Path("docs/screenshots/tv-emulator")
 OUT.mkdir(parents=True, exist_ok=True)
-PKG = "com.hayalos.launcher"
+PKG = "com.hayalos.launcher.debug"
 records = []
 
 def adb(args, capture=False, check=True, timeout=20):
