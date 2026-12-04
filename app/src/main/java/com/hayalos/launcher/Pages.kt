@@ -1384,10 +1384,10 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         Panel(Modifier.fillMaxWidth(), "Tam çevrim içi kılavuz") {
-            Text("Bu bölüm çevrim dışı kullanım için temel adımları içerir. Ayrıntılı ekran açıklamaları ve ekran görüntüleri GitHub kılavuzunda bulunur.", color = Ink.muted, fontSize = 10.sp)
-            GlassButton("GitHub'da tam kılavuzu aç", Icons.Rounded.OpenInNew) {
+            Text("Bu bölüm uygulama içindeki hızlı başvuru alanıdır. Kurulumdan her menüye, ayar ekranlarına ve IPTV kullanımına kadar tam açıklama ve gerçek uygulama ekranları için kapsamlı GitHub el kitabını aç.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("GitHub'da tam uygulama el kitabını aç", Icons.Rounded.OpenInNew) {
                 runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher/blob/4.2.0/docs/KULLANIM-KILAVUZU.md")))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher/blob/4.2.0/docs/HAYALOS-TAM-UYGULAMA-REHBERI.md")))
                 }.onFailure {
                     Toast.makeText(context, "Bağlantı açılamadı.", Toast.LENGTH_SHORT).show()
                 }
