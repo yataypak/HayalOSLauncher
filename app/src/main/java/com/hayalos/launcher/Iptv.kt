@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -102,7 +103,10 @@ import java.net.URL
 import java.security.KeyStore
 import java.util.UUID
 import java.util.Locale
+import java.security.SecureRandom
 import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
@@ -260,14 +264,38 @@ private object IptvPreferences {
     fun setRefreshMinutes(context: Context, value: Int) { prefs(context).edit().putInt("refresh_minutes", value).apply() }
     fun bufferProfile(context: Context) = prefs(context).getString("buffer_profile", "balanced").orEmpty()
     fun setBufferProfile(context: Context, value: String) { prefs(context).edit().putString("buffer_profile", value).apply() }
-    private fun pinHash(pin: String): String = android.util.Base64.encodeToString(
+    private fun legacyPinHash(pin: String): String = android.util.Base64.encodeToString(
         java.security.MessageDigest.getInstance("SHA-256").digest(pin.toByteArray(Charsets.UTF_8)),
         android.util.Base64.NO_WRAP
     )
+    private fun pinHash(pin: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, 120_000, 256)
+        return try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
     fun hasParentalPin(context: Context) = prefs(context).contains("parental_pin_hash")
-    fun setParentalPin(context: Context, pin: String) { prefs(context).edit().putString("parental_pin_hash", pinHash(pin)).apply() }
-    fun verifyParentalPin(context: Context, pin: String): Boolean =
-        prefs(context).getString("parental_pin_hash", null) == pinHash(pin)
+    fun setParentalPin(context: Context, pin: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val encodedSalt = android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP)
+        val encodedHash = android.util.Base64.encodeToString(pinHash(pin, salt), android.util.Base64.NO_WRAP)
+        prefs(context).edit()
+            .putString("parental_pin_salt", encodedSalt)
+            .putString("parental_pin_hash", encodedHash)
+            .apply()
+    }
+    fun verifyParentalPin(context: Context, pin: String): Boolean {
+        val stored = prefs(context).getString("parental_pin_hash", null) ?: return false
+        val encodedSalt = prefs(context).getString("parental_pin_salt", null)
+        if (encodedSalt.isNullOrBlank()) return stored == legacyPinHash(pin)
+        return runCatching {
+            val salt = android.util.Base64.decode(encodedSalt, android.util.Base64.NO_WRAP)
+            val expected = android.util.Base64.decode(stored, android.util.Base64.NO_WRAP)
+            java.security.MessageDigest.isEqual(expected, pinHash(pin, salt))
+        }.getOrDefault(false)
+    }
 }
 
 private object IptvRepository {
@@ -1808,7 +1836,7 @@ private fun IptvPlayerScreen(
                     }
                     Spacer(Modifier.weight(1f))
                     androidx.compose.material3.TextButton(onClick = { showSleepDialog = true }) {
-                        androidx.compose.material3.Icon(Icons.Rounded.Settings, "Uyku zamanlayıcısı", tint = if (sleepMinutes > 0) Color(0xFF8DE1D2) else Color.White, modifier = Modifier.size(18.dp))
+                        androidx.compose.material3.Icon(Icons.Rounded.Timer, "Uyku zamanlayıcısı", tint = if (sleepMinutes > 0) Color(0xFF8DE1D2) else Color.White, modifier = Modifier.size(18.dp))
                     }
                     androidx.compose.material3.TextButton(onClick = {
                         TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
