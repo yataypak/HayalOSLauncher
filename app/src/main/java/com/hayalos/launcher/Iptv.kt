@@ -122,6 +122,7 @@ private data class IptvSource(
     val epgUrl: String = "",
     val userAgent: String = "",
     val referer: String = "",
+    val customHeaders: String = "",
     val timeoutSeconds: Int = 20
 )
 
@@ -202,6 +203,7 @@ private object IptvVault {
                         epgUrl = item.optString("epgUrl"),
                         userAgent = item.optString("userAgent"),
                         referer = item.optString("referer"),
+                        customHeaders = item.optString("customHeaders"),
                         timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60)
                     )
                 )
@@ -223,6 +225,7 @@ private object IptvVault {
                     .put("epgUrl", source.epgUrl)
                     .put("userAgent", source.userAgent)
                     .put("referer", source.referer)
+                    .put("customHeaders", source.customHeaders)
                     .put("timeoutSeconds", source.timeoutSeconds.coerceIn(5, 60))
             )
         }
@@ -301,6 +304,20 @@ private object IptvPreferences {
 }
 
 private object IptvRepository {
+    private fun IptvSource.requestHeaders(): Map<String, String> = buildMap {
+        referer.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+        customHeaders.lineSequence().forEach { line ->
+            val separator = line.indexOf(':')
+            if (separator > 0) {
+                val name = line.substring(0, separator).trim()
+                val value = line.substring(separator + 1).trim()
+                if (name.matches(Regex("[A-Za-z0-9-]{1,64}")) && value.length <= 4096 && !value.contains('\\r') && !value.contains('\\n')) {
+                    put(name, value)
+                }
+            }
+        }
+    }
+
     suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
         withContext(Dispatchers.IO) {
             when (source.type) {
@@ -369,7 +386,7 @@ private object IptvRepository {
         connection.readTimeout = timeout
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
-        source?.referer?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Referer", it) }
+        source?.requestHeaders()?.forEach { (name, value) -> connection.setRequestProperty(name, value) }
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("Liste sunucusu HTTP " + status + " yanıtı verdi.")
@@ -459,7 +476,7 @@ private object IptvRepository {
         connection.readTimeout = timeout
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", source.userAgent.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
-        source.referer.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Referer", it) }
+        source.requestHeaders().forEach { (name, value) -> connection.setRequestProperty(name, value) }
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("IPTV sunucusu HTTP " + status + " yanıtı verdi.")
@@ -666,12 +683,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var sourceEpgUrl by remember { mutableStateOf("") }
     var sourceUserAgent by remember { mutableStateOf("") }
     var sourceReferer by remember { mutableStateOf("") }
+    var sourceCustomHeaders by remember { mutableStateOf("") }
     var sourceTimeout by remember { mutableStateOf("20") }
     var editingSource by remember { mutableStateOf<IptvSource?>(null) }
     var editName by remember { mutableStateOf("") }
     var editEpgUrl by remember { mutableStateOf("") }
     var editUserAgent by remember { mutableStateOf("") }
     var editReferer by remember { mutableStateOf("") }
+    var editCustomHeaders by remember { mutableStateOf("") }
     var editTimeout by remember { mutableStateOf("20") }
     var sourceTestId by remember { mutableStateOf("") }
     var sourceTestMessage by remember { mutableStateOf("") }
@@ -779,6 +798,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         editEpgUrl = source.epgUrl
         editUserAgent = source.userAgent
         editReferer = source.referer
+        editCustomHeaders = source.customHeaders
         editTimeout = source.timeoutSeconds.toString()
     }
 
@@ -789,6 +809,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             epgUrl = editEpgUrl.trim(),
             userAgent = editUserAgent.trim(),
             referer = editReferer.trim(),
+            customHeaders = editCustomHeaders.trim(),
             timeoutSeconds = editTimeout.toIntOrNull()?.coerceIn(5, 60) ?: 20
         )
         sources = sources.map { if (it.id == current.id) updated else it }
@@ -841,6 +862,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             epgUrl = sourceEpgUrl.trim(),
             userAgent = sourceUserAgent.trim(),
             referer = sourceReferer.trim(),
+            customHeaders = sourceCustomHeaders.trim(),
             timeoutSeconds = sourceTimeout.toIntOrNull()?.coerceIn(5, 60) ?: 20
         )
         sources = sources + source
@@ -854,6 +876,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         sourceEpgUrl = ""
         sourceUserAgent = ""
         sourceReferer = ""
+        sourceCustomHeaders = ""
         sourceTimeout = "20"
         addError = ""
         showAddDialog = false
@@ -1111,6 +1134,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     OutlinedTextField(value = editEpgUrl, onValueChange = { editEpgUrl = it }, label = { Text("XMLTV / EPG URL") }, singleLine = true)
                     OutlinedTextField(value = editUserAgent, onValueChange = { editUserAgent = it }, label = { Text("User-Agent") }, singleLine = true)
                     OutlinedTextField(value = editReferer, onValueChange = { editReferer = it }, label = { Text("Referer") }, singleLine = true)
+                    OutlinedTextField(value = editCustomHeaders, onValueChange = { editCustomHeaders = it }, label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = editTimeout, onValueChange = { editTimeout = it.filter(Char::isDigit).take(2) }, label = { Text("Zaman aşımı (5–60 saniye)") }, singleLine = true)
                     Text("Bu başlıklar liste indirme, Xtream API istekleri ve oynatıcı yayın bağlantılarında kullanılır.", color = Ink.muted, fontSize = 10.sp)
                 }
@@ -1150,6 +1174,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     OutlinedTextField(value = sourceEpgUrl, onValueChange = { sourceEpgUrl = it }, label = { Text("XMLTV / EPG adresi (isteğe bağlı)") }, singleLine = true)
                     OutlinedTextField(value = sourceUserAgent, onValueChange = { sourceUserAgent = it }, label = { Text("Özel User-Agent") }, singleLine = true)
                     OutlinedTextField(value = sourceReferer, onValueChange = { sourceReferer = it }, label = { Text("Referer adresi") }, singleLine = true)
+                    OutlinedTextField(value = sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it }, label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) }, label = { Text("Bağlantı zaman aşımı (5–60 sn)") }, singleLine = true)
                     if (addError.isNotBlank()) Text(addError, color = Color(0xFFFFB4A9), fontSize = 11.sp)
                     Text(
@@ -1321,6 +1346,7 @@ private fun IptvSettingsContent(
                                         if (source.epgUrl.isNotBlank()) append(" • EPG")
                                         if (source.userAgent.isNotBlank()) append(" • User-Agent")
                                         if (source.referer.isNotBlank()) append(" • Referer")
+                                        if (source.customHeaders.isNotBlank()) append(" • Özel başlıklar")
                                     },
                                     color = Ink.muted, fontSize = 9.sp, maxLines = 1
                                 )
@@ -1538,9 +1564,7 @@ private fun IptvPlayerScreen(
     }
     val bufferProfile = IptvPreferences.bufferProfile(context)
     val mediaDataSourceFactory = remember(context, source?.userAgent, source?.referer, source?.timeoutSeconds) {
-        val headers = buildMap {
-            source?.referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
-        }
+        val headers = source?.let { IptvRepository.run { it.requestHeaders() } }.orEmpty()
         val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS-IPTV/1.0")
