@@ -46,6 +46,11 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.VolumeDown
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -992,10 +997,9 @@ private fun IptvPlayerScreen(
     val exoPlayer = remember(context) { ExoPlayer.Builder(context).setTrackSelector(trackSelector).build() }
     var quality by remember { mutableStateOf("Otomatik") }
     var overlayVisible by remember { mutableStateOf(false) }
-    var selectedKind by remember(entry.kind) {
-        mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind)
-    }
+    var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
     var muted by remember { mutableStateOf(false) }
+    LaunchedEffect(entry.kind) { selectedKind = if (entry.kind == "episode") "episode" else entry.kind }
 
     LaunchedEffect(entry.streamUrl) {
         if (entry.streamUrl.isNotBlank()) {
@@ -1026,11 +1030,11 @@ private fun IptvPlayerScreen(
                         change.consume()
                         drag += amount.x
                         if (kotlin.math.abs(drag) > 72f) {
-                            overlayVisible = true
-                            val list = entries.filter { it.kind == entry.kind && it.streamUrl.isNotBlank() }
-                            val index = list.indexOfFirst { it.id == entry.id }
+                            val list = visibleItems.filter { it.streamUrl.isNotBlank() }
+                            val index = list.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
                             val next = (index + if (drag < 0) 1 else -1).coerceIn(0, (list.size - 1).coerceAtLeast(0))
                             list.getOrNull(next)?.let(onSelect)
+                            overlayVisible = true
                             drag = 0f
                         }
                     },
@@ -1039,7 +1043,7 @@ private fun IptvPlayerScreen(
             }
             .pointerInput(Unit) {
                 detectTapGestures {
-                    overlayVisible = !overlayVisible
+                    overlayVisible = true
                 }
             }
             .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
@@ -1085,52 +1089,31 @@ private fun IptvPlayerScreen(
             Column(
                 Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 14.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xC9101724))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        entry.name,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = {
-                        onFavorite(entry.id)
-                    }) {
-                        androidx.compose.material3.Icon(
-                            Icons.Rounded.Favorite,
-                            contentDescription = "Favoriye ekle",
-                            tint = if (entry.id in favorites) Color(0xFFFF6688) else Color.White
-                        )
+                    Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { onFavorite(entry.id) }) {
+                        androidx.compose.material3.Icon(Icons.Rounded.Favorite, contentDescription = "Favoriye ekle",
+                            tint = if (entry.id in favorites) Color(0xFFFF6688) else Color.White,
+                            modifier = Modifier.size(16.dp))
                     }
-                    TextButton(onClick = {
-                        audio.adjustStreamVolume(
-                            android.media.AudioManager.STREAM_MUSIC,
-                            android.media.AudioManager.ADJUST_LOWER,
-                            0
-                        )
-                    }) { Text("Ses −", color = Color.White, fontSize = 11.sp) }
-                    TextButton(onClick = {
-                        audio.adjustStreamVolume(
-                            android.media.AudioManager.STREAM_MUSIC,
-                            android.media.AudioManager.ADJUST_RAISE,
-                            0
-                        )
-                    }) { Text("Ses +", color = Color.White, fontSize = 11.sp) }
-                    TextButton(onClick = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
+                    }) { androidx.compose.material3.Icon(Icons.Rounded.VolumeDown, "Ses azalt", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                    androidx.compose.material3.TextButton(onClick = {
+                        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
+                    }) { androidx.compose.material3.Icon(Icons.Rounded.VolumeUp, "Ses artır", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                    androidx.compose.material3.TextButton(onClick = {
                         muted = !muted
-                        audio.adjustStreamVolume(
-                            android.media.AudioManager.STREAM_MUSIC,
-                            if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
-                            0
-                        )
-                    }) { Text(if (muted) "Sesi aç" else "Sessiz", color = Color.White, fontSize = 11.sp) }
-                    TextButton(onClick = {
+                        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                            if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE, 0)
+                    }) { androidx.compose.material3.Icon(Icons.Rounded.VolumeOff, if (muted) "Sesi aç" else "Sessiz", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                    androidx.compose.material3.TextButton(onClick = {
                         val options = listOf("Otomatik", "1080p", "720p", "480p", "360p")
                         quality = options[(options.indexOf(quality) + 1) % options.size]
                         val bounds = when (quality) {
@@ -1140,11 +1123,11 @@ private fun IptvPlayerScreen(
                             "360p" -> 640 to 360
                             else -> Int.MAX_VALUE to Int.MAX_VALUE
                         }
-                        trackSelector.parameters = trackSelector.buildUponParameters()
-                            .setMaxVideoSize(bounds.first, bounds.second)
-                            .build()
-                    }) { Text("Kalite: $quality", color = Color.White, fontSize = 10.sp) }
-                    TextButton(onClick = { overlayVisible = false }) { Text("Kapat", color = Color.White, fontSize = 11.sp) }
+                        trackSelector.parameters = trackSelector.buildUponParameters().setMaxVideoSize(bounds.first, bounds.second).build()
+                    }) { androidx.compose.material3.Icon(Icons.Rounded.HighQuality, "Kalite: $quality", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                    androidx.compose.material3.TextButton(onClick = { overlayVisible = false }) {
+                        androidx.compose.material3.Icon(Icons.Rounded.Close, "Kapat", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(availableKinds) { kind ->
