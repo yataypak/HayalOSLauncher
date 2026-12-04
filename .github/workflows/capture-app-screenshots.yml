@@ -25,7 +25,7 @@ jobs:
   capture:
     name: 1080p yatay TV düzeninde gerçek arayüzü yakala
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
       TARGET_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref_name }}
@@ -75,24 +75,29 @@ jobs:
           cp "$APK" app/build/outputs/apk/debug/app-debug.apk
           ls -lh app/build/outputs/apk/debug/app-debug.apk
 
-      - name: 1080p yatay Android emülatörünü başlat ve gerçek ekranları kaydet
+      - name: Android emülatörü için KVM hızlandırmasını etkinleştir
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm && ls -l /dev/kvm
+
+      - name: Gerçek Android TV 1080p emülatöründe ekranları kaydet
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
-          emulator-boot-timeout: 1200
+          emulator-boot-timeout: 600
           disable-animations: false
           script: |
             adb shell wm size 1920x1080
             adb shell wm density 240
             adb shell settings put system accelerometer_rotation 0
-            adb shell settings put system user_rotation 1
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell pm grant com.hayalos.launcher.debug android.permission.POST_NOTIFICATIONS || true
             python3 -m pip install --quiet Pillow
