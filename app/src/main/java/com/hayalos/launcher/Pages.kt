@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import android.app.Activity
+import android.graphics.BitmapFactory
 import android.content.Context
 import android.content.Intent
 import android.content.ContextWrapper
@@ -97,6 +98,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -1214,8 +1216,44 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
 }
 
 
+
+@Composable
+private fun GuideScreenshotCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    caption: String,
+    assetName: String,
+    imageHeight: androidx.compose.ui.unit.Dp
+) {
+    val context = LocalContext.current
+    val screenshot = remember(assetName) {
+        runCatching {
+            context.assets.open("guide/$assetName").use { stream ->
+                BitmapFactory.decodeStream(stream)?.asImageBitmap()
+            }
+        }.getOrNull()
+    }
+    Panel(modifier, title) {
+        if (screenshot != null) {
+            Image(
+                bitmap = screenshot,
+                contentDescription = caption,
+                modifier = Modifier.fillMaxWidth()
+                    .height(imageHeight)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF0C1420)),
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            Text("Ekran görüntüsü henüz yüklenemedi.", color = Ink.muted, fontSize = 10.sp)
+        }
+        Text(caption, color = Ink.muted, fontSize = 10.sp)
+    }
+}
+
 @Composable
 fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
+    val context = LocalContext.current
     val sections = listOf(
         "İlk kurulum ve gezinme" to listOf(
             "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
@@ -1289,6 +1327,26 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Otomatik kontrol açıksa yeni uygun sürüm yayımlandığında bildirim alabilirsin. Bildirim izni kapalıysa Android bildirimi göstermeyebilir.",
             "APK kurulumu Android'in güvenli paket yükleyicisine gönderilir ve kullanıcı onayı gerektirir. Debug ve normal yayın kanalları birbirinin yerine kullanılamayabilir."
         ),
+        "IPTV / Akış Merkezi: kaynak ekleme" to listOf(
+            "Ayarlar → IPTV / Akış bölümünden Akış Merkezi'ni aç veya ana ekrandaki Canlı TV kısayolunu kullan. Kaynak ekle düğmesiyle yeni liste oluştur.",
+            "M3U/M3U8 URL alanına http:// veya https:// adresini yaz. Dosya seç ile cihazdan M3U, M3U8, TXT veya ZIP dosyası içe aktarabilirsin.",
+            "Xtream Codes için sunucu adresi, kullanıcı adı ve şifreyi gir. Sunucu yanıt veriyorsa canlı kanallar, filmler, diziler ve bölüm bilgileri alınır; dizi seçildiğinde bölüm listesi ayrıca yüklenir.",
+            "JSON seçeneğinde bir JSON URL'si kullanabilir veya JSON metnini alana yapıştırabilirsin. Genel JSON listelerinde name/title ve url/stream_url/link gibi alanlar tanınır; desteklenmeyen özel API şemaları için dönüştürülmüş playlist gerekir.",
+            "TXT listelerinde her satıra bir URL yazabilir veya Kanal adı|https://adres biçimini kullanabilirsin. ZIP dosyasında desteklenen ilk M3U, M3U8, JSON veya TXT listesi okunur.",
+            "Kaynak ayarlarında XMLTV/EPG adresi, özel User-Agent, Referer, ek HTTP başlıkları ve zaman aşımı tanımlanabilir. Bu alanlar yalnızca ilgili yayın sağlayıcısı gerektiriyorsa doldurulmalıdır.",
+            "EPG, M3U içindeki tvg-id ile XMLTV channel id değerini eşleştirir. Eşleşme bulunmazsa kanal adıyla eşleştirme yedeği denenir.",
+            "HayalOS kanal, yayın aboneliği veya kullanıcı adı/şifre sağlamaz. Yalnızca erişim iznin olan kaynakları ekle; sağlayıcı ve ağ koşulları oynatmayı etkileyebilir."
+        ),
+        "Canlı TV oynatıcısı ve kumanda kullanımı" to listOf(
+            "Kanalı veya filmi seçerek oynatıcıyı aç. Mobilde video alanına dokunmak, TV'de OK/Enter veya yön tuşları oynatıcı panelini açıp kapatır.",
+            "Panel açıkken Canlı TV, Filmler, Diziler ve Bölümler arasında geçiş yapabilir; yatay kanal şeridinden başka bir yayın seçebilirsin.",
+            "Mobilde video üzerinde sola/sağa kaydırma kanal veya listedeki içerik arasında geçiş yapar. Panel açıkken yatay kanal listesiyle de seçim yapılabilir.",
+            "Ses artırma/azaltma, sessize alma, altyazı ve ses dili seçimleri oynatıcı panelindedir. Kalite seçenekleri yalnızca yayın ayrı görüntü izleri sunuyorsa kullanılabilir.",
+            "YouTube watch, youtu.be, live, shorts ve embed video adresleri YouTube'un gömülü oynatıcısında açılır. Bu oynatma YouTube'un kendi IFrame API'sine, internet erişimine, bölge ve içerik izinlerine bağlıdır.",
+            "Uzantısız Worker adreslerinde sunucu HLS veya DASH manifesti döndürürse akış türü MIME başlığı ve içerik başlangıcından algılanır. Worker HTML hata sayfası döndürürse liste biçimi hatası gösterilir.",
+            "Oynatma başlamazsa önce aynı bağlantının cihazın tarayıcısında açılıp açılmadığını, kaynak User-Agent/Referer gerektirip gerektirmediğini ve URL'nin gerçek yayın adresi olup olmadığını kontrol et. YouTube sayfa URL'si doğrudan HLS akış URL'si değildir.",
+            "Mevcut IPTV oynatıcı canlı yayın, VOD ve bölüm izlemeye odaklıdır; kendi DVR kayıt motoru, zaman kaydırmalı TV kaydı veya yayın sağlayıcısı sunmaz."
+        ),
         "Sorun giderme ve geri bildirim" to listOf(
             "Bir widget boşsa internet bağlantısını, ilgili widget'ın etkin olduğunu ve gereken Android izinlerini kontrol et.",
             "Namaz bildirimi gelmiyorsa şehir, bildirim izni, kesin alarm izni ve cihazın pil tasarrufu kısıtlamalarını kontrol et.",
@@ -1301,6 +1359,39 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
         Panel(Modifier.fillMaxWidth(), "Hoş geldin") {
             Text("Bu kılavuz HayalOS'un güncel özelliklerini ve kullanım adımlarını açıklar. Yeni özellikler eklendikçe ve mevcut davranışlar değiştikçe ilgili başlıkların açıklamaları da sürümle birlikte güncellenir.", color = Ink.text, fontSize = 12.sp)
             Text("İpucu: TV kumandasında OK seçer, BACK geri döner, HOME ana ekrana gider. Menü tuşu hızlı kontrol merkezini açar.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val screenshotWidth = if (maxWidth < 600.dp) maxWidth else 500.dp
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                item {
+                    GuideScreenshotCard(
+                        modifier = Modifier.width(screenshotWidth),
+                        title = "Gerçek ekran • Canlı TV",
+                        caption = "HayalOS IPTV / Canlı TV ekranından alınmış uygulama görüntüsü.",
+                        assetName = "iptv-canli-tv.webp",
+                        imageHeight = 220.dp
+                    )
+                }
+                item {
+                    GuideScreenshotCard(
+                        modifier = Modifier.width(screenshotWidth),
+                        title = "Gerçek ekran • Güncelleme Merkezi",
+                        caption = "Uygulama içindeki Güncelleme Merkezi ve sürüm notları ekranı.",
+                        assetName = "guncelleme-merkezi.webp",
+                        imageHeight = 320.dp
+                    )
+                }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Tam çevrim içi kılavuz") {
+            Text("Bu bölüm çevrim dışı kullanım için temel adımları içerir. Ayrıntılı ekran açıklamaları ve ekran görüntüleri GitHub kılavuzunda bulunur.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("GitHub'da tam kılavuzu aç", Icons.Rounded.OpenInNew) {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher/blob/4.2.0/docs/KULLANIM-KILAVUZU.md")))
+                }.onFailure {
+                    Toast.makeText(context, "Bağlantı açılamadı.", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
         sections.forEachIndexed { index, section ->
             Panel(Modifier.fillMaxWidth(), "${index + 1}. ${section.first}") {
