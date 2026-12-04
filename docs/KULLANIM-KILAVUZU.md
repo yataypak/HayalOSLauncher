@@ -1,6 +1,8 @@
 # HayalOS — Kullanım Kılavuzu
 
 > **Android TV · Google TV · TV Box**
+> **Bu belge hızlı başvuru içindir.** İlk kurulum, Android HOME seçimi, uygulamanın açılışı, ana ekranın tüm alanları, ayarlar, kumanda, widget, IPTV ve özelliklerin ekran ekran anlatıldığı kapsamlı el kitabı için **[HayalOS Tam Uygulama Rehberi](HAYALOS-TAM-UYGULAMA-REHBERI.md)** sayfasını aç. Bu rehber, uygulamanın gerçek ekran görüntülerini ve Android TV emülatöründen alınan ekran galerisini içerir.
+
 > Geliştirme dalı: `4.2.0` · Uygulama sürümü: `4.4.0` · Paket: `com.hayalos.launcher`
 
 HayalOS, Android TV ve Google TV cihazlarında ana ekranı, uygulamaları, widget'ları, medya kontrollerini ve sistem kısayollarını tek bir kumanda odaklı arayüzde bir araya getirir. Bu kılavuz, bu depodaki mevcut özellikleri ve cihaz/izin gerektiren sınırları açıklar.
