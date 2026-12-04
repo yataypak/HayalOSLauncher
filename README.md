@@ -110,7 +110,7 @@ Günlük ibadet bilgilerini ana ekranda takip etmek için ayrılmış kartlar ve
 
 ### 06 · IPTV / Akış Merkezi
 
-<img src="screenshots/iptv-canli-tv.webp" alt="HayalOS gerçek IPTV ve Canlı TV arayüzü" width="100%">
+<img src="docs/screenshots/iptv-canli-tv.webp" alt="HayalOS gerçek IPTV ve Canlı TV arayüzü" width="100%">
 
 **Ekran görüntüsü:** HayalOS'un kullanıcı tarafından sağlanan gerçek Canlı TV/akış ekranı. Görsel, bu bölümde anlatılan kaynak ve yayın yönetimine eşlik eder.
 
@@ -211,7 +211,7 @@ Cihaz ve launcher performansını gerçek çalışma zamanı ölçümleriyle izl
 ### 12 · Güncelleme Merkezi ve yedekleme
 
 <div align="center">
-  <img src="screenshots/guncelleme-merkezi.webp" alt="HayalOS gerçek Güncelleme Merkezi ekranı" width="420">
+  <img src="docs/screenshots/guncelleme-merkezi.webp" alt="HayalOS gerçek Güncelleme Merkezi ekranı" width="420">
 </div>
 
 **Ekran görüntüsü:** Kullanıcı tarafından paylaşılan gerçek Güncelleme Merkezi ekranı.
