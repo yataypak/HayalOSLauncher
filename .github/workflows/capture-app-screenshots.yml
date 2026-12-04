@@ -1,6 +1,11 @@
 name: HayalOS gerçek uygulama ekran görüntüleri
 
 on:
+  push:
+    branches: ["4.2.0"]
+    paths:
+      - ".github/workflows/capture-app-screenshots.yml"
+      - "scripts/capture-app-screenshots.py"
   workflow_run:
     workflows: ["HayalOS Android APK"]
     types: [completed]
