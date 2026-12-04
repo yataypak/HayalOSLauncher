@@ -62,7 +62,7 @@ object TvContentRepository {
                     val pkg = if (packageIndex >= 0) cursor.getString(packageIndex).orEmpty() else ""
                     val title = if (titleIndex >= 0) cursor.getString(titleIndex).orEmpty() else ""
                     val intent = if (intentIndex >= 0) cursor.getString(intentIndex).orEmpty() else ""
-                    if (title.isBlank() || intent.isBlank()) continue
+                    if (title.isBlank()) continue
                     val id = if (idIndex >= 0) cursor.getString(idIndex).orEmpty() else ""
                     val description = if (descriptionIndex >= 0) cursor.getString(descriptionIndex).orEmpty() else ""
                     val poster = if (posterIndex >= 0) cursor.getString(posterIndex).orEmpty()
