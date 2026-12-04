@@ -996,12 +996,22 @@ private fun IptvPlayerScreen(
         context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
     }
     // Player ve track selector içerik değişirken korunur; yalnızca medya kaynağı değiştirilir.
-    val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    val trackSelector = remember(context) {
+        DefaultTrackSelector(context).apply {
+            // Türkçe altyazıyı varsayılan tercih yap; kullanıcı oynatıcıdan başka dili seçebilir.
+            setParameters(
+                buildUponParameters()
+                    .setPreferredTextLanguages("tr", "tur")
+                    .build()
+            )
+        }
+    }
     val exoPlayer = remember(context) { ExoPlayer.Builder(context).setTrackSelector(trackSelector).build() }
     var overlayVisible by remember { mutableStateOf(false) }
     var zapInfoVisible by remember { mutableStateOf(false) }
     LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
     var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
+    var selectedSeason by remember { mutableStateOf("Tümü") }
     var muted by remember { mutableStateOf(false) }
     LaunchedEffect(entry.kind) { selectedKind = if (entry.kind == "episode") "episode" else entry.kind }
 
@@ -1021,7 +1031,10 @@ private fun IptvPlayerScreen(
 
     val availableKinds = listOf("live", "movie", "series", "episode")
         .filter { kind -> entries.any { it.kind == kind } }
-    val visibleItems = entries.filter { it.kind == selectedKind }
+    val availableSeasons = entries.filter { it.kind == "episode" }.map { it.group }.distinct().sorted()
+    val visibleItems = entries.filter {
+        it.kind == selectedKind && (selectedKind != "episode" || selectedSeason == "Tümü" || it.group == selectedSeason)
+    }
     val currentIndex = visibleItems.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
 
     Box(
@@ -1142,6 +1155,18 @@ private fun IptvPlayerScreen(
                             if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE, 0)
                     }) { androidx.compose.material3.Icon(Icons.Rounded.VolumeOff, if (muted) "Sesi aç" else "Sessiz", tint = Color.White, modifier = Modifier.size(16.dp)) }
                     androidx.compose.material3.TextButton(onClick = {
+                        TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
+                            .setShowDisableOption(true).build().show()
+                    }) {
+                        Text("Altyazı", color = Color.White, fontSize = 10.sp)
+                    }
+                    androidx.compose.material3.TextButton(onClick = {
+                        TrackSelectionDialogBuilder(context, "Ses dili", exoPlayer, C.TRACK_TYPE_AUDIO)
+                            .setShowDisableOption(false).build().show()
+                    }) {
+                        Text("Ses", color = Color.White, fontSize = 10.sp)
+                    }
+                    androidx.compose.material3.TextButton(onClick = {
                         TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
                             .setShowDisableOption(false).build().show()
                     }) {
@@ -1164,6 +1189,20 @@ private fun IptvPlayerScreen(
                         }
                         TextButton(onClick = { selectedKind = kind }) {
                             Text(label, color = if (selectedKind == kind) Color(0xFF8DE1D2) else Color.White, fontSize = 11.sp)
+                        }
+                    }
+                }
+                if (selectedKind == "episode" && availableSeasons.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        item {
+                            TextButton(onClick = { selectedSeason = "Tümü" }) {
+                                Text("Tüm sezonlar", color = if (selectedSeason == "Tümü") Color(0xFF8DE1D2) else Color.White, fontSize = 10.sp)
+                            }
+                        }
+                        items(availableSeasons) { season ->
+                            TextButton(onClick = { selectedSeason = season }) {
+                                Text(season, color = if (selectedSeason == season) Color(0xFF8DE1D2) else Color.White, fontSize = 10.sp)
+                            }
                         }
                     }
                 }
@@ -1204,13 +1243,12 @@ private fun IptvPlayerScreen(
                                     )
                                 }
                             }
-                            Text(
-                                item.name,
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                maxLines = 2,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(item.name, color = Color.White, fontSize = 10.sp, maxLines = 2)
+                                if (selectedKind == "episode") {
+                                    Text(item.group, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }
