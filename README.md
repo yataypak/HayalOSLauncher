@@ -24,32 +24,6 @@ HayalOS; Android TV, Google TV ve uyumlu Android TV Box cihazlarında ana ekran�
 
 Arayüz; farklı tema düzenleri, favori uygulama rafları, yatay/dikey Dock, düzenlenebilir kartlar ve TV kumandasıyla kullanılabilen menüler etrafında şekillenir. Telefon ve tablet ekranlarında da dokunmatik kullanıma uyum sağlayan yerleşimler bulunur.
 
-### Gerçek uygulama ekranları
-
-Aşağıdaki görseller HayalOS'un kullanıcı tarafından paylaşılan gerçek uygulama ekranlarından alınmıştır. Tasarım taslağı veya başka bir launcher'a ait örnek değildir.
-
-### 01 · IPTV ve Canlı TV
-
-<img src="docs/screenshots/iptv-canli-tv.webp" alt="HayalOS uygulamasının gerçek IPTV ve Canlı TV ekranı" width="100%">
-
-**Kendi yayın kaynaklarını tek yerde yönet.**
-
-M3U/M3U8, Xtream, JSON ve desteklenen yerel liste dosyalarını ekle. Kaynakta bulunan canlı kanal, film, dizi ve bölüm kayıtlarını ara; kategorilere ayır ve favorilerine ekle. Oynatma, eklediğin kaynağın ve yayın sağlayıcısının erişilebilirliğine bağlıdır.
-
-### 02 · Güncelleme Merkezi
-
-<div align="center">
-  <img src="docs/screenshots/guncelleme-merkezi.webp" alt="HayalOS uygulamasının gerçek Güncelleme Merkezi ekranı" width="300">
-</div>
-
-**Yeni sürümleri uygulama içinden takip et.**
-
-Kurulu sürümü, yayın bilgisini ve mevcut değişiklik notlarını görüntüle. Yeni APK bulunduğunda indirme ve Android'in paket yükleyicisiyle kurulum akışını başlat.
-
-> **Ekran görüntüsü notu:** Görseller, kullanıcı tarafından paylaşılan gerçek HayalOS ekranlarıdır. Farklı uygulama sürümlerinde metinler ve yerleşimler değişebilir. Diğer ekranlar gerçek APK üzerinden yakalandıkça bu bölümde ilgili özellik başlıklarının altına eklenecektir.
-
----
-
 ## Uygulama özellikleri
 
 ### 01 · Ana ekran ve tema deneyimi
@@ -135,6 +109,10 @@ Günlük ibadet bilgilerini ana ekranda takip etmek için ayrılmış kartlar ve
 **Kullanım yolu:** Ayarlar → Widget'ler içinden Namaz/Kur'an kartlarını ve ilgili ayarları aç. Bildirim ve alarm davranışı Android izinleri ile üretici pil yönetimine bağlıdır.
 
 ### 06 · IPTV / Akış Merkezi
+
+<img src="screenshots/iptv-canli-tv.webp" alt="HayalOS gerçek IPTV ve Canlı TV arayüzü" width="100%">
+
+**Ekran görüntüsü:** HayalOS'un kullanıcı tarafından sağlanan gerçek Canlı TV/akış ekranı. Görsel, bu bölümde anlatılan kaynak ve yayın yönetimine eşlik eder.
 
 <details>
   <summary><strong>Desteklenen kaynak ve liste biçimlerini gör</strong></summary>
@@ -231,6 +209,12 @@ Cihaz ve launcher performansını gerçek çalışma zamanı ölçümleriyle izl
 Ölçümler cihaz modeline, Android sürümüne ve çalışma koşullarına göre değişir; tüm TV'lerde aynı sonuç beklenmemelidir.
 
 ### 12 · Güncelleme Merkezi ve yedekleme
+
+<div align="center">
+  <img src="screenshots/guncelleme-merkezi.webp" alt="HayalOS gerçek Güncelleme Merkezi ekranı" width="420">
+</div>
+
+**Ekran görüntüsü:** Kullanıcı tarafından paylaşılan gerçek Güncelleme Merkezi ekranı.
 
 **Güncelleme Merkezi**
 - GitHub Releases üzerinden sürüm kontrolü.
