@@ -28,22 +28,23 @@ Arayüz; farklı tema düzenleri, favori uygulama rafları, yatay/dikey Dock, d�
 
 Aşağıdaki görseller HayalOS'un kullanıcı tarafından paylaşılan gerçek uygulama ekranlarından alınmıştır. Tasarım taslağı veya başka bir launcher'a ait örnek değildir.
 
-<table>
-  <tr>
-    <td width="68%" valign="top">
-      <h3>01 · IPTV ve Canlı TV</h3>
-      <img src="docs/screenshots/iptv-canli-tv.webp" alt="HayalOS uygulamasının gerçek IPTV ve Canlı TV ekranı" width="100%">
-      <p><strong>Kendi yayın kaynaklarını tek yerde yönet.</strong></p>
-      <p>M3U/M3U8, Xtream, JSON ve desteklenen yerel liste dosyalarını ekle. Kaynakta bulunan canlı kanal, film, dizi ve bölüm kayıtlarını ara; kategorilere ayır ve favorilerine ekle. Oynatma, eklediğin kaynağın ve yayın sağlayıcısının erişilebilirliğine bağlıdır.</p>
-    </td>
-    <td width="32%" valign="top">
-      <h3>02 · Güncelleme Merkezi</h3>
-      <img src="docs/screenshots/guncelleme-merkezi.webp" alt="HayalOS uygulamasının gerçek Güncelleme Merkezi ekranı" width="100%">
-      <p><strong>Yeni sürümleri uygulama içinden takip et.</strong></p>
-      <p>Kurulu sürümü, yayın bilgisini ve mevcut değişiklik notlarını görüntüle. Yeni APK bulunduğunda indirme ve Android'in paket yükleyicisiyle kurulum akışını başlat.</p>
-    </td>
-  </tr>
-</table>
+### 01 · IPTV ve Canlı TV
+
+<img src="docs/screenshots/iptv-canli-tv.webp" alt="HayalOS uygulamasının gerçek IPTV ve Canlı TV ekranı" width="100%">
+
+**Kendi yayın kaynaklarını tek yerde yönet.**
+
+M3U/M3U8, Xtream, JSON ve desteklenen yerel liste dosyalarını ekle. Kaynakta bulunan canlı kanal, film, dizi ve bölüm kayıtlarını ara; kategorilere ayır ve favorilerine ekle. Oynatma, eklediğin kaynağın ve yayın sağlayıcısının erişilebilirliğine bağlıdır.
+
+### 02 · Güncelleme Merkezi
+
+<div align="center">
+  <img src="docs/screenshots/guncelleme-merkezi.webp" alt="HayalOS uygulamasının gerçek Güncelleme Merkezi ekranı" width="300">
+</div>
+
+**Yeni sürümleri uygulama içinden takip et.**
+
+Kurulu sürümü, yayın bilgisini ve mevcut değişiklik notlarını görüntüle. Yeni APK bulunduğunda indirme ve Android'in paket yükleyicisiyle kurulum akışını başlat.
 
 > **Ekran görüntüsü notu:** Görseller, kullanıcı tarafından paylaşılan gerçek HayalOS ekranlarıdır. Farklı uygulama sürümlerinde metinler ve yerleşimler değişebilir. Diğer ekranlar gerçek APK üzerinden yakalandıkça bu bölümde ilgili özellik başlıklarının altına eklenecektir.
 
