@@ -1452,20 +1452,6 @@ private fun IptvSettingsContent(
                     showPinDialog = true
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Ebeveyn PIN koruması", color = Ink.text, fontSize = 12.sp)
-                    Text(if (IptvPreferences.hasParentalPin(context)) "PIN etkin • yetişkin filtresini kapatmak için doğrulama gerekir." else "En az 4 haneli PIN belirleyerek yetişkin filtresini koru.", color = Ink.muted, fontSize = 9.sp)
-                }
-                GlassButton(if (IptvPreferences.hasParentalPin(context)) "PIN değiştir" else "PIN belirle", Icons.Rounded.Settings) {
-                    unlockAdultAfterPin = false
-                    pinMode = if (IptvPreferences.hasParentalPin(context)) "verify" else "set"
-                    pinInput = ""
-                    pinError = ""
-                    settingsSection = "security"
-                    showPinDialog = true
-                }
-            }
             androidx.compose.material3.HorizontalDivider(color = Ink.line)
             IptvPreferenceSwitch("Kanal ve içerikleri A–Z sırala", "Listeleri ada göre alfabetik sıralar.", sortAz) {
                 sortAz = it; IptvPreferences.setSortAz(context, it)
@@ -1512,6 +1498,22 @@ private fun IptvSettingsContent(
         }
         }
         if (settingsSection == "all" || settingsSection == "security") {
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Ebeveyn PIN koruması", color = Ink.text, fontSize = 13.sp)
+            Text(
+                if (IptvPreferences.hasParentalPin(context)) "PIN etkin • yetişkin içerik filtresini değiştirmek için doğrulama gerekir."
+                else "En az 4 haneli PIN belirleyerek içerik filtresini koru.",
+                color = Ink.muted, fontSize = 10.sp
+            )
+            GlassButton(if (IptvPreferences.hasParentalPin(context)) "PIN değiştir" else "PIN belirle", Icons.Rounded.Settings) {
+                unlockAdultAfterPin = false
+                pinMode = if (IptvPreferences.hasParentalPin(context)) "verify" else "set"
+                pinInput = ""
+                pinError = ""
+                settingsSection = "security"
+                showPinDialog = true
+            }
+        }
         if (showPinDialog) {
             AlertDialog(
                 onDismissRequest = { showPinDialog = false; pinInput = "" },
