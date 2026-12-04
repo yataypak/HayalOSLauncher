@@ -37,7 +37,7 @@ def center(bounds):
 
 def screen_size():
     raw=cmd(["adb","shell","wm","size"],check=False,capture=True).decode("utf-8","replace")
-    m=re.search(r"(?:Physical|Override) size:\\s*(\\d+)x(\\d+)",raw)
+    m=re.search(r"(?:Physical|Override) size:\s*(\d+)x(\d+)",raw)
     return tuple(map(int,m.groups())) if m else (1920,1080)
 
 def tap(label, timeout=8):
