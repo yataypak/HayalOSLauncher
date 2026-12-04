@@ -149,6 +149,7 @@ object MobileMediaContentRepository {
                 val description = metadata.description
                 val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
                     ?.trim().orEmpty()
+                    .ifBlank { metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.trim().orEmpty() }
                     .ifBlank { description?.title?.toString()?.trim().orEmpty() }
                 if (title.isBlank()) return@mapNotNull null
                 val packageName = controller.packageName
@@ -179,6 +180,7 @@ object MobileMediaContentRepository {
                     appName = appName,
                     title = title,
                     subtitle = description?.subtitle?.toString()?.takeIf { it.isNotBlank() }
+                        ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?.takeIf { it.isNotBlank() }
                         ?: metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
                         ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
                     artUri = artUri,
