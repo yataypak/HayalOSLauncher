@@ -661,7 +661,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 id = UUID.randomUUID().toString(),
                 name = sourceName.ifBlank { uri.lastPathSegment?.substringAfterLast('/') ?: "Yerel M3U" },
                 type = "file",
-                address = uri.toString()
+                address = uri.toString(),
+                epgUrl = sourceEpgUrl.trim(),
+                userAgent = sourceUserAgent.trim(),
+                referer = sourceReferer.trim(),
+                timeoutSeconds = sourceTimeout.toIntOrNull()?.coerceIn(5, 60) ?: 20
             )
             sources = sources + source
             IptvVault.save(context, sources)
@@ -1136,8 +1140,25 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
 }
 
 @Composable
+private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>): String {
+    if (entry.kind != "live" || programs.isEmpty()) return ""
+    val now = System.currentTimeMillis()
+    val matching = programs.filter {
+        (entry.epgId.isNotBlank() && it.channelId.equals(entry.epgId, true)) ||
+            (entry.epgId.isBlank() && it.channelId.equals(entry.name.trim(), true))
+    }.sortedBy { it.startMillis }
+    val current = matching.firstOrNull { now >= it.startMillis && now < it.endMillis }
+    val next = matching.firstOrNull { it.startMillis >= now }
+    return buildList {
+        current?.let { add("Şimdi: ${it.title}") }
+        next?.let { add("Sonra: ${it.title}") }
+    }.joinToString("  •  ")
+}
+
+@Composable
 private fun IptvEntryRow(
     item: IptvEntry,
+    epgLine: String = "",
     favorite: Boolean,
     onFavorite: () -> Unit,
     onClick: () -> Unit
@@ -1166,6 +1187,7 @@ private fun IptvEntryRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(item.name, color = Ink.text, fontSize = 13.sp, maxLines = 2)
                 Text(item.group.ifBlank { item.kind.uppercase() }, color = Ink.muted, fontSize = 10.sp, maxLines = 1)
+                if (epgLine.isNotBlank()) Text(epgLine, color = LocalTheme.current.hues.a, fontSize = 9.sp, maxLines = 1)
             }
             TextButton(onClick = onFavorite) {
                 androidx.compose.material3.Icon(
@@ -1186,6 +1208,11 @@ private fun IptvSettingsContent(
     activeSourceId: String,
     onAdd: () -> Unit,
     onSelect: (String) -> Unit,
+    onEdit: (IptvSource) -> Unit,
+    onTest: (IptvSource) -> Unit,
+    testingSourceId: String,
+    testMessage: String,
+    epgStatus: String,
     onRemove: (String) -> Unit,
     onRefresh: () -> Unit
 ) {
@@ -1198,6 +1225,7 @@ private fun IptvSettingsContent(
     var autoNext by remember { mutableStateOf(IptvPreferences.autoNext(context)) }
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
     var refreshMinutes by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
+    var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
     var showPinDialog by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
@@ -1211,6 +1239,18 @@ private fun IptvSettingsContent(
                 Text("M3U URL, yerel liste dosyası ve Xtream hesabını yönet.", color = Ink.muted, fontSize = 11.sp)
             }
             GlassButton("Kaynak ekle", Icons.Rounded.Add, onClick = onAdd)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Panel(Modifier.weight(1f)) {
+                Text("KAYNAK", color = Ink.muted, fontSize = 9.sp)
+                Text("${sources.size}", color = Ink.text, fontSize = 20.sp)
+                Text("Kayıtlı bağlantı", color = Ink.muted, fontSize = 9.sp)
+            }
+            Panel(Modifier.weight(1f)) {
+                Text("ETKİN", color = Ink.muted, fontSize = 9.sp)
+                Text(if (activeSourceId.isBlank()) "Yok" else "Hazır", color = Ink.text, fontSize = 16.sp)
+                Text("Seçili kaynak", color = Ink.muted, fontSize = 9.sp)
+            }
         }
         if (sources.isEmpty()) {
             Panel(Modifier.fillMaxWidth()) {
@@ -1233,13 +1273,37 @@ private fun IptvSettingsContent(
                                     else -> "M3U / M3U8 URL"
                                 }, color = Ink.muted, fontSize = 10.sp)
                                 Text(if (source.type == "file") "Cihazdaki dosya" else source.address, color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+                                Text(
+                                    buildString {
+                                        append("Zaman aşımı: ${source.timeoutSeconds} sn")
+                                        if (source.epgUrl.isNotBlank()) append(" • EPG tanımlı")
+                                        if (source.referer.isNotBlank()) append(" • Referer")
+                                    },
+                                    color = Ink.muted, fontSize = 9.sp, maxLines = 1
+                                )
                             }
-                            GlassButton(if (activeSourceId == source.id) "Etkin" else "Seç", Icons.Rounded.LiveTv) { onSelect(source.id) }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                GlassButton(if (activeSourceId == source.id) "Etkin" else "Seç", Icons.Rounded.LiveTv) { onSelect(source.id) }
+                                GlassButton("Ayarla", Icons.Rounded.Settings) { onEdit(source) }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                GlassButton(if (testingSourceId == source.id) "Test…" else "Test et", Icons.Rounded.PlayArrow, selected = testingSourceId == source.id) { onTest(source) }
+                                GlassButton("Sil", Icons.Rounded.Delete) { onRemove(source.id) }
+                            }
                             GlassButton("Yenile", Icons.Rounded.Refresh, onClick = onRefresh)
-                            GlassButton("Sil", Icons.Rounded.Delete) { onRemove(source.id) }
                         }
                     }
                 }
+            }
+            if (testMessage.isNotBlank()) {
+                Panel(Modifier.fillMaxWidth()) {
+                    Text(testMessage, color = if (testMessage.contains("başarılı")) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+                }
+            }
+            Panel(Modifier.fillMaxWidth()) {
+                Text("EPG / TV rehberi", color = Ink.text, fontSize = 12.sp)
+                Text(epgStatus, color = Ink.muted, fontSize = 10.sp)
+                Text("Her kaynağa ayrı XMLTV adresi ekle; M3U kaynaklarında tvg-id üzerinden eşleşir.", color = Ink.muted, fontSize = 9.sp)
             }
         }
 
@@ -1302,6 +1366,19 @@ private fun IptvSettingsContent(
                     GlassButton(option.second, Icons.Rounded.Refresh, selected = refreshMinutes == option.first) {
                         refreshMinutes = option.first
                         IptvPreferences.setRefreshMinutes(context, option.first)
+                    }
+                }
+            }
+        }
+        Text("Görüntü akışı ve ağ performansı", color = Ink.text, fontSize = 16.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Tamponlama profili", color = Ink.text, fontSize = 12.sp)
+            Text("Ağ durumuna göre başlangıç gecikmesi ve yeniden tamponlama dengesi.", color = Ink.muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("fast" to "Hızlı zap", "balanced" to "Dengeli", "stable" to "Zayıf ağ").forEach { option ->
+                    GlassButton(option.second, Icons.Rounded.Settings, selected = bufferProfile == option.first) {
+                        bufferProfile = option.first
+                        IptvPreferences.setBufferProfile(context, option.first)
                     }
                 }
             }
