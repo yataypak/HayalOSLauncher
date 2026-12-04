@@ -743,14 +743,16 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     }
                             }
                             if (tab == "live") {
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                                // Tür ve ülke filtreleri tek satırlı yatay şeritte kalır.
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                ) {
                                     item { GlassButton("▦  Tümü", Icons.Rounded.LiveTv, selected = activeGroup == "Tümü") { activeGroup = "Tümü" } }
                                     items(liveGenres, key = { "genre:" + it.id }) { category ->
                                         val key = "genre:" + category.id
                                         GlassButton(category.emoji + "  " + category.title, Icons.Rounded.LiveTv, selected = activeGroup == key) { activeGroup = key }
                                     }
-                                }
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 5.dp)) {
                                     items(liveCountries, key = { "country:" + it.id }) { country ->
                                         val key = "country:" + country.id
                                         GlassButton(country.flag + "  " + country.title, Icons.Rounded.LiveTv, selected = activeGroup == key) { activeGroup = key }
