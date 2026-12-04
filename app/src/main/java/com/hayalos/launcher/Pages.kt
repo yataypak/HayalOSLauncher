@@ -1261,6 +1261,25 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Hızlı Ayarlar paneli, etkinse genişletilmiş hava durumu kartını da gösterir. Kontrol Merkezi; Wi‑Fi, Bluetooth, ses, ekran, depolama, bildirimler, Rahatsız Etmeyin, RAM ve performans, TV girişleri ve kumanda ayarlarına hızlı erişim sağlar. Bazı işlemler Android sistem ayarlarına yönlendirir.",
             "Ayarlar ekranında özellikler kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir."
         ),
+        "Ayarlar kategorileri ve kullanım" to listOf(
+            "Ayarlar ekranında TV kumandasıyla kategori listesine ilerle; OK/Enter seçer, BACK önceki ekrana döner. Dar ekranda kategori başlıkları yatay kaydırma şeridinde görünür.",
+            "Görünüm: tema, panel/cam yoğunluğu, odak büyümesi, yazı ölçeği ve animasyon tercihlerini değiştir.",
+            "Ana ekran: saat, tarih ve ana ekran görünümüne ait seçenekleri yönet.",
+            "Widget'ler: Widget Studio, Namaz ve Kur'an kartları ile ilgili ayarları aç.",
+            "Uygulamalar: Uygulama Merkezi'ne, kategori filtrelerine ve uygulama yönetimine geç.",
+            "Dock: yatay/dikey yön, 1–3 satır, simge boyutu, etiket ve arka plan görünümünü ayarla.",
+            "Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan görünümlerinden birini uygula.",
+            "Profiller ve güvenlik: Ana kullanıcı, Çocuk/Misafir profilleri, ebeveyn PIN'i ve cihaz güvenliği ayarlarını yönet.",
+            "Kumanda: kumanda profili, özel tuş eşleme ve tuş test ekranını kullan.",
+            "Ses ve medya: desteklenen ses profillerini, açılış sesini ve medya kontrollerini yönet.",
+            "Bildirimler ve İzinler: HayalOS bildirimlerini incele; Android bildirim, konum, medya, kesin alarm ve erişim ayarlarına yönlendir.",
+            "Güncellemeler: Update Center ile sürüm kontrolü ve APK indirme akışını aç.",
+            "Yedekleme: desteklenen tercihleri JSON olarak dışa aktar veya geri yükle.",
+            "Sistem: varsayılan HOME, modüler özellikler, Performance Lab ve kullanım kılavuzuna ulaş.",
+            "IPTV / Akış: M3U/Xtream/JSON kaynaklarını yönet ve Canlı TV'yi başlat.",
+            "Oyunlar: yerleşik Oyun Merkezi'ni ve uyumlu Bluetooth/USB oyun kumandası bilgisini aç.",
+            "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
+        ),
         "Temalar, görünüm ve kişiselleştirme" to listOf(
             "Ayarlar → Görünüm bölümünden tema ve ana ekran görünümünü değiştir. Temalar farklı yerleşim ve görsel stiller sunar.",
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
