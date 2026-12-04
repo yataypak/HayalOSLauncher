@@ -675,6 +675,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var sourceTestMessage by remember { mutableStateOf("") }
     var epgPrograms by remember { mutableStateOf(emptyList<IptvProgram>()) }
     var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
+    var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var addError by remember { mutableStateOf("") }
     val currentSource = sources.firstOrNull { it.id == activeSourceId }
@@ -743,8 +744,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         if (activeSourceId.isNotBlank()) refresh() else entries = emptyList()
     }
 
-    LaunchedEffect(activeSourceId, playerEntry, IptvPreferences.refreshMinutes(context)) {
-        val minutes = IptvPreferences.refreshMinutes(context)
+    LaunchedEffect(activeSourceId, playerEntry, refreshInterval) {
+        val minutes = refreshInterval
         if (minutes > 0 && activeSourceId.isNotBlank() && playerEntry == null) {
             while (true) {
                 delay(minutes * 60_000L)
@@ -757,9 +758,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         scope.launch {
             sourceTestId = source.id
             sourceTestMessage = "Bağlantı ve liste kontrol ediliyor…"
-            val test = runCatching { IptvRepository.load(context, source) }
+            val test = runCatching {
+                val catalog = IptvRepository.load(context, source)
+                val guideCount = if (source.epgUrl.isNotBlank()) IptvRepository.loadEpg(source).size else 0
+                catalog.size to guideCount
+            }
             sourceTestMessage = test.fold(
-                onSuccess = { "${source.name}: bağlantı başarılı • ${it.size} içerik bulundu" },
+                onSuccess = { "${source.name}: bağlantı başarılı • ${it.first} içerik • ${it.second} EPG programı" },
                 onFailure = { "${source.name}: ${it.message ?: "bağlantı başarısız"}" }
             )
             sourceTestId = ""
@@ -929,6 +934,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             testingSourceId = sourceTestId,
                             testMessage = sourceTestMessage,
                             epgStatus = epgStatus,
+                            onRefreshIntervalChanged = { refreshInterval = it },
                             onRemove = { id ->
                                 sources = sources.filterNot { it.id == id }
                                 IptvVault.save(context, sources)
@@ -1241,6 +1247,7 @@ private fun IptvSettingsContent(
     testingSourceId: String,
     testMessage: String,
     epgStatus: String,
+    onRefreshIntervalChanged: (Int) -> Unit,
     onRemove: (String) -> Unit,
     onRefresh: () -> Unit
 ) {
@@ -1398,6 +1405,7 @@ private fun IptvSettingsContent(
                     GlassButton(option.second, Icons.Rounded.Refresh, selected = refreshMinutes == option.first) {
                         refreshMinutes = option.first
                         IptvPreferences.setRefreshMinutes(context, option.first)
+                        onRefreshIntervalChanged(option.first)
                     }
                 }
             }
