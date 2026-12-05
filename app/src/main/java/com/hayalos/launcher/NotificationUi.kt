@@ -50,6 +50,19 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
     val headsUpEnabled = notificationPrefs.getBoolean("heads_up_enabled", true)
     val showAppIcon = notificationPrefs.getBoolean("show_app_icon", true)
     val showBodyPreview = notificationPrefs.getBoolean("show_body_preview", true)
+    val bodyMaxLines = notificationPrefs.getInt("body_max_lines", 2).coerceIn(1, 4)
+    val cardOpacity = notificationPrefs.getInt("card_opacity", 95).coerceIn(65, 100) / 100f
+    val cardPosition = notificationPrefs.getString("card_position", "top_end") ?: "top_end"
+    val cardAlignment = when (cardPosition) {
+        "top_start" -> Alignment.TopStart
+        "bottom_start" -> Alignment.BottomStart
+        "bottom_end" -> Alignment.BottomEnd
+        else -> Alignment.TopEnd
+    }
+    val cardOuterPadding = when (cardPosition) {
+        "bottom_start", "bottom_end" -> Modifier.padding(bottom = 20.dp)
+        else -> Modifier.padding(top = 20.dp)
+    }
     var current by remember { mutableStateOf<HayalNotificationListener.Companion.Notice?>(null) }
     var seenKeys by remember {
         mutableStateOf(HayalNotificationListener.items.map { "${it.key}:${it.time}" }.toSet())
@@ -84,12 +97,13 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
     val app = ui.apps.firstOrNull { it.pkg == notice.packageName }
     Box(Modifier.fillMaxSize()) {
         Row(
-            Modifier.align(Alignment.TopEnd)
-                .padding(top = 20.dp, end = 22.dp)
+            Modifier.align(cardAlignment)
+                .then(cardOuterPadding)
+                .padding(horizontal = 22.dp)
                 .widthIn(max = 430.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xF21B2A40))
-                .border(1.dp, Color(0x667FA8D8), RoundedCornerShape(20.dp))
+                .background(Color(0xF21B2A40).copy(alpha = cardOpacity))
+                .border(1.dp, Color(0x667FA8D8).copy(alpha = cardOpacity), RoundedCornerShape(20.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -133,7 +147,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                         notice.body,
                         color = Color(0xFFD0D9E8),
                         fontSize = 10.sp,
-                        maxLines = 2,
+                        maxLines = bodyMaxLines,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
