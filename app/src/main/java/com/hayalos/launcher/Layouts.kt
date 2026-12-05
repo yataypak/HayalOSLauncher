@@ -73,7 +73,7 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme, compact: Boolean = false) {
                 val customHeight = WidgetLayoutState.height(key)
                 val visibleWidgetKeys = visible.toSet()
                 FocusBox(
-                    Modifier.width(customWidth.coerceIn(380, 520).dp).height(if (compact) customHeight.coerceIn(150, 180).dp else customHeight.coerceIn(210, 280).dp)
+                    Modifier.width(customWidth.coerceIn(120, 640).dp).height(customHeight.coerceIn(72, 360).dp)
                         .pointerInput(key, theme.id) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
