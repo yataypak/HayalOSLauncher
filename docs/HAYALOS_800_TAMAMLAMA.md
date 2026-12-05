@@ -81,6 +81,30 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 - Kod commit'i: `d8c665ac7b02c717994a973feb2296924e0e4fc1`.
 - APK derlemesi: [GitHub Actions 47584788664](https://github.com/yataypak/HayalOSLauncher/actions/runs/47584788664) — son kontrol sırasında Gradle debug APK adımı çalışıyordu; sonuç henüz doğrulanmadı.
 
+### Kısayol satırları eklendikten sonraki görünen kategori satır sayısı
+
+| Bölüm | Görünen satır |
+|---|---:|
+| Görünüm | 25 |
+| Ana ekran | 16 |
+| Widget'ler | 34 |
+| Uygulamalar | 25 |
+| Dock | 22 |
+| Akıllı sahneler | 21 |
+| Profiller ve güvenlik | 13 |
+| Kumanda | 13 |
+| Ses ve medya | 15 |
+| Bildirimler | 19 |
+| İzinler | 21 |
+| Güncellemeler | 11 |
+| Yedekleme | 15 |
+| Sistem | 48 |
+| IPTV / Akış | 20 |
+| Oyunlar | 15 |
+| **Toplam** | **333** |
+
+Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayol satırını bir arada gösterir. 800 hedefinin gerçek HayalOS ayarları sayacında Android yönlendirmeleri ayrı tutulur.
+
 ## Önemli geliştirme ilkeleri
 
 - Yalnızca `yataypak/HayalOSLauncher` deposunda çalış; çalışma dalı `4.2.0`.
