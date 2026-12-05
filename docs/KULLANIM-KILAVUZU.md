@@ -33,8 +33,6 @@ Aşağıdaki görseller HayalOS uygulamasından alınmış gerçek ekran görün
 
 ![HayalOS Ayarlar](screenshots/tv-emulator/03-ayarlar-genel.webp)
 
-![HayalOS Görünüm ayarları](screenshots/tv-emulator/04-gorunum.webp)
-
 **Uygulama Merkezi ve Favoriler**
 
 ![HayalOS Uygulama Merkezi](screenshots/tv-emulator/35-uygulama-merkezi.webp)
