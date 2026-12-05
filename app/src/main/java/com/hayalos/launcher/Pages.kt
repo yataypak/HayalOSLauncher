@@ -1088,7 +1088,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
             SRow("Performans tasarrufu", "Animasyon ve arka plan yükünü azaltır; düşük güçlü cihazlarda akıcılığı artırmayı hedefler", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
             SRow("Widget kart renkleri ve şekilleri", "Her widget için vurgu rengi, köşe biçimi ve yüzey saydamlığını ayarlar", "Düzenle") { ui.go("widgets") },
-            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") }
+            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") },
             SRow("Android ekran ayarları", "Çözünürlük, ekran yenileme ve görüntü seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
             SRow("Erişilebilirlik ve metin", "Sistem yazı boyutu, büyütme ve okunabilirlik seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
             SRow("Ekran koruyucu", "Desteklenen Android TV cihazlarında ekran koruyucu seçeneklerini açar", "Yönet") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
