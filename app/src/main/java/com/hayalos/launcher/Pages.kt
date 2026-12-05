@@ -1114,6 +1114,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val iptvSortAz = remember(iptvSettingsRevision) { IptvPreferences.sortAz(ctx) }
     val iptvBufferProfile = remember(iptvSettingsRevision) { IptvPreferences.bufferProfile(ctx) }
     val iptvRefreshMinutes = remember(iptvSettingsRevision) { IptvPreferences.refreshMinutes(ctx) }
+    var gameSettingsRevision by remember { mutableIntStateOf(0) }
+    val gameCardSize = remember(gameSettingsRevision) { HayalGamePrefs.cardSize(ctx) }
+    val gameShowDescriptions = remember(gameSettingsRevision) { HayalGamePrefs.showDescriptions(ctx) }
+    val gameShowCategories = remember(gameSettingsRevision) { HayalGamePrefs.showCategories(ctx) }
+    val gameShowPlayerCount = remember(gameSettingsRevision) { HayalGamePrefs.showPlayerCount(ctx) }
+    val gameMemoryPairs = remember(gameSettingsRevision) { HayalGamePrefs.memoryPairs(ctx) }
+    val gameFourTileChance = remember(gameSettingsRevision) { HayalGamePrefs.fourTileChance(ctx) }
     val dockAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     var dockSettingsRevision by remember { mutableIntStateOf(0) }
     val dockSource = remember(dockSettingsRevision) { dockAppearancePrefs.getString("source", "smart") ?: "smart" }
@@ -1467,6 +1474,38 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         16 -> listOf(
             SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları açar", "Başlat") { ui.go("games") },
+            SRow("Oyun kartı boyutu", "Oyun seçim ekranındaki kartların genişliğini ve ekrana sığan oyun sayısını ayarlar", when {
+                gameCardSize <= 130 -> "Küçük"
+                gameCardSize <= 160 -> "Orta"
+                gameCardSize <= 190 -> "Büyük"
+                else -> "Geniş"
+            }) {
+                val sizes = listOf(120, 140, 155, 180, 200, 220)
+                val index = sizes.indexOf(gameCardSize).coerceAtLeast(0)
+                HayalGamePrefs.setCardSize(ctx, sizes[(index + 1) % sizes.size])
+                gameSettingsRevision++
+            },
+            SRow("Oyun açıklamalarını göster", "Oyun kartlarındaki kısa oynanış açıklamasını görüntüler", onOff(gameShowDescriptions)) {
+                HayalGamePrefs.setShowDescriptions(ctx, !gameShowDescriptions); gameSettingsRevision++
+            },
+            SRow("Oyun kategorilerini göster", "Bulmaca, strateji ve zihin gibi oyun türlerini kartlarda gösterir", onOff(gameShowCategories)) {
+                HayalGamePrefs.setShowCategories(ctx, !gameShowCategories); gameSettingsRevision++
+            },
+            SRow("Oyuncu sayısını göster", "Tek veya iki oyunculu bilgisini oyun kartlarında gösterir", onOff(gameShowPlayerCount)) {
+                HayalGamePrefs.setShowPlayerCount(ctx, !gameShowPlayerCount); gameSettingsRevision++
+            },
+            SRow("Hafıza Kartları eş sayısı", "Bir oyunda bulunacak sembol çiftlerini ayarlar", "$gameMemoryPairs çift") {
+                val options = listOf(4, 6, 8)
+                val index = options.indexOf(gameMemoryPairs).coerceAtLeast(0)
+                HayalGamePrefs.setMemoryPairs(ctx, options[(index + 1) % options.size])
+                gameSettingsRevision++
+            },
+            SRow("2048 dört taşı çıkma olasılığı", "Yeni taş üretiminde 4 değerli taşın çıkma oranını ayarlar", "%$gameFourTileChance") {
+                val options = listOf(0, 10, 20, 30, 40, 50)
+                val index = options.indexOf(gameFourTileChance).coerceAtLeast(0)
+                HayalGamePrefs.setFourTileChance(ctx, options[(index + 1) % options.size])
+                gameSettingsRevision++
+            },
             SRow("Bluetooth oyun kumandası", "Bluetooth oyun kolu ve kumanda eşleştirme ekranını açar", "Bağla") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
             SRow("Bluetooth klavye ve kumanda", "Bluetooth klavye, oyun kolu veya kumanda eşleştirme ekranını açar", "Bağla") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
             SRow("Oyun görüntü ayarları", "Cihazın ekran ve görüntü çıkış seçeneklerini açar", "Görüntü") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) }
