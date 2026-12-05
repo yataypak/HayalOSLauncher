@@ -127,3 +127,76 @@ jobs:
             git pull --rebase origin "$TARGET_BRANCH"
             git push origin "HEAD:$TARGET_BRANCH"
           fi
+
+  mobile-smoke:
+    name: Android telefon emülatöründe gerçek APK testi
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Kaynak kodunu al
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: APK derleme çalıştırmasını belirle
+        id: source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.build_run_id }}
+          TARGET_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref_name }}
+        run: |
+          if [ -n "$EVENT_RUN_ID" ]; then RUN_ID="$EVENT_RUN_ID"; elif [ -n "$INPUT_RUN_ID" ]; then RUN_ID="$INPUT_RUN_ID"; else RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=$TARGET_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].id'); fi
+          test -n "$RUN_ID" && test "$RUN_ID" != "null"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Gerçek HayalOS APK dosyasını indir
+        uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-debug-APK
+          path: downloaded-apk
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: APK'yı doğrula
+        run: |
+          APK=$(find downloaded-apk -type f -name '*.apk' | head -n1)
+          test -n "$APK"
+          mkdir -p app/build/outputs/apk/debug
+          cp "$APK" app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Android telefon emülatöründe HayalOS'u aç ve doğrula
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            set -e
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.hayalos.launcher.debug/com.hayalos.launcher.MainActivity
+            sleep 12
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep 'com.hayalos.launcher.debug'
+            adb shell pidof com.hayalos.launcher.debug
+            adb shell screencap -p /sdcard/hayalos-mobile-home.png
+            adb pull /sdcard/hayalos-mobile-home.png mobile-home.png
+            if adb logcat -d -t 500 | grep -E 'FATAL EXCEPTION|AndroidRuntime.*Process: com.hayalos.launcher.debug'; then
+              echo "::error::Mobil emülatöründe uygulama çökmesi bulundu."
+              exit 1
+            fi
+
+      - name: Telefon emülatörü ekranını sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-gercek-mobil-emulator-test
+          path: mobile-home.png
+          if-no-files-found: warn
+          retention-days: 30
