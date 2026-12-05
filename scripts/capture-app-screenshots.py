@@ -174,90 +174,43 @@ def capture_subpage(category, row, name, note):
         shot(name, note)
         back()
 
-# 1. Real home and control center.
+# Only capture screens reached by the verified TV navigation path.
+# Avoid guessed category names: duplicate labels can otherwise capture the wrong page.
 launch()
-shot("01-ana-ekran", "HayalOS debug APK Android TV emülatöründe açıldıktan sonraki gerçek ana ekran.")
 menu()
-shot("02-kontrol-merkezi", "Fiziksel MENU keyevent ile açılan gerçek Kontrol Merkezi.")
+shot("02-kontrol-merkezi", "Gerçek Kontrol Merkezi; ana ekrandan kumandanın MENU tuşuyla açıldı.")
 menu()
+
 if not enter_settings():
-    # If Control Center did not close, return to home and retry once.
     back()
-    enter_settings()
-shot("03-ayarlar-genel", "Ayarlar ana ekranı ve kategori gezinme alanı.")
+    if not enter_settings():
+        raise RuntimeError("Ayarlar ekranına ulaşılamadı.")
 
-# 2. Each settings category, without restarting the app.
-categories = [
-    ("Görünüm", "04-gorunum", "Tema, cam yüzeyi, odak, yazı ve açılış animasyonu ayarları."),
-    ("Ana ekran", "05-ana-ekran", "Saat biçimi, tarih ve ana ekran tercihleri."),
-    ("Widget'ler", "06-widgetler", "Widget grubu ve Namaz/Kur'an kartı kontrolleri."),
-    ("Uygulamalar", "07-uygulamalar", "Uygulama sıralaması, favoriler ve uygulama merkezi ayarları."),
-    ("Dock", "08-dock", "Dock yönü, satır sayısı, simge boyutu, etiket ve arka plan."),
-    ("Akıllı sahneler", "09-akilli-sahneler", "Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan."),
-    ("Profiller ve güvenlik", "10-profiller", "Ana, Çocuk ve Misafir profilleri ile güvenlik ayarları."),
-    ("Kumanda", "11-kumanda", "Kumanda profili, tuş eşleme ve test girişleri."),
-    ("Ses ve medya", "12-ses-medya", "Ses profili, açılış sesi ve medya merkezi."),
-    ("Bildirimler", "13-bildirimler", "Bildirim merkezi ayarları."),
-    ("İzinler", "14-izinler", "İzin ve erişim yönetimi girişleri."),
-    ("Güncellemeler", "15-guncellemeler", "Update Center bağlantısı."),
-    ("Yedekleme", "16-yedekleme", "JSON yedek alma ve geri yükleme."),
-    ("Sistem", "17-sistem", "HOME varsayılanı, modül yönetimi, Performance Lab ve yardım."),
-    ("IPTV / Akış", "18-iptv", "IPTV kaynak yöneticisi ve Canlı TV girişleri."),
-    ("Oyunlar", "19-oyunlar", "Oyun Merkezi ayarları.")
-]
-for label, name, note in categories:
-    capture_setting(label, name, note)
+shot("03-ayarlar-genel", "HayalOS Ayarlar ana ekranı ve kategori gezinme alanı.")
 
-# 3. Important subpages; BACK returns to Settings, preserving current app session.
-subpages = [
-    ("Görünüm", "Duvar kâğıdı", "20-wallpaper-center", "Wallpaper Center: görsel kataloğu ve cihazdan görsel seçme."),
-    ("Widget'ler", "Widget Studio", "21-widget-studio", "Widget Studio: Namaz ve Kur'an kartı ayarları."),
-    ("Widget'ler", "Namaz ve ezan ayarları", "22-namaz-ezan", "Şehir, namaz vakitleri ve ezan ayarları."),
-    ("Uygulamalar", "Uygulama merkezi", "23-uygulama-merkezi", "Android tarafından başlatılabilir uygulamaların gerçek listesi."),
-    ("Uygulamalar", "Icon Studio", "24-icon-studio", "Uygulama başına özel simge atama ekranı."),
-    ("Profiller ve güvenlik", "Profiller ve ebeveyn PIN'i", "25-profil-pin", "Profil seçimi, ebeveyn PIN'i ve çocuk uygulama izinleri."),
-    ("Kumanda", "Kumanda tuş eşleme", "26-kumanda-esleme", "Tuş yakalama ve kısa/uzun basış eşleme arayüzü."),
-    ("İzinler", "İzin ve erişim merkezi", "27-izin-merkezi", "Bildirim, medya, konum ve erişilebilirlik izinleri."),
-    ("Güncellemeler", "Update Center", "28-update-center", "Uygulama içi sürüm ve güncelleme ekranı."),
-    ("Sistem", "Performance Lab", "29-performance-lab", "Gerçek sistem RAM, süreç belleği ve açılış ölçümleri."),
-    ("Sistem", "Modüler özellik yönetimi", "30-modul-yonetimi", "Yaşam, Namaz/Kur'an, haber, spor, finans ve medya modülleri."),
-    ("Sistem", "HayalOS kullanım kılavuzu", "31-uygulama-ici-kilavuz", "Uygulama içi yardım sayfası ve gerçek ekran kartları."),
-    ("IPTV / Akış", "IPTV / Akış Merkezi", "32-iptv-kaynak-yonetimi", "Playlist ve Xtream kaynaklarının yönetildiği ekran.")
-]
-for category, row, name, note in subpages:
-    capture_subpage(category, row, name, note)
+if tap("Görünüm", 8):
+    shot("04-gorunum", "Ayarlar içindeki Görünüm kategorisinin gerçek ekranı.")
+else:
+    print("WARN Görünüm ekranı açılamadı; bu görüntü atlandı.")
 
-# IPTV source-add form, with no personal provider address or credentials.
-if tap("IPTV / Akış", 7) and tap("IPTV / Akış Merkezi", 7) and tap("Kaynak ekle", 7):
-    shot("33-iptv-kaynak-ekle", "M3U/Xtream/JSON kaynak ekleme formu; kişisel URL veya parola girilmemiştir.")
-    back()
+# The left navigation item returns to the actual home page.
+if tap("Ana ekran", 8):
+    shot("05-ana-ekran", "Gerçek HayalOS ana ekranı; sol ana gezinme alanı ve uygulama rafları.")
+else:
+    print("WARN Ana ekrana dönülemedi; ana ekran görüntüsü atlandı.")
 
-# Optional Live TV screen; with a clean test profile it should show the empty-source state.
-capture_subpage("IPTV / Akış", "Canlı TV", "34-iptv-canli-tv",
-                "Canlı TV görünümü; test emülatörüne kullanıcı aboneliği veya özel playlist yüklenmemiştir.")
+if tap("Uygulamalar", 8):
+    shot("35-uygulama-merkezi", "Ana gezinmeden açılan gerçek Uygulama Merkezi; temiz test cihazındaki kurulu uygulamalar.")
+else:
+    print("WARN Uygulama Merkezi açılamadı; bu görüntü atlandı.")
 
-# 4. Home-level pages and the Control Center destinations.
-back()  # Settings -> Home
-if tap("Uygulamalar", 6):
-    shot("35-uygulama-merkezi", "Ana gezinmedeki Uygulamalar sayfası.")
-if tap("Favoriler", 6):
-    shot("36-favoriler", "Favoriler sayfası; temiz kurulumda boş olabilir.")
-if tap("Kütüphane", 6):
-    shot("37-medya-kutuphanesi", "Medya Merkezi ve Devam Et alanı.")
-if tap("Oyunlar", 6):
-    shot("38-oyun-merkezi", "Oyun Merkezi ana ekranı.")
-
-# Return Home, then try Control Center entries.
-back()
-menu()
-if tap("Açık uygulamalar", 6) or tap("Son uygulamalar", 6):
-    shot("39-son-uygulamalar", "HayalOS'un son açılan uygulama geçmişi.")
-menu()
-if tap("Bildirimler", 6):
-    shot("40-bildirim-merkezi", "HayalOS Bildirim Merkezi; test emülatöründe bildirim yoksa boş durum gösterir.")
+if tap("Favoriler", 8):
+    shot("36-favoriler", "Gerçek Favoriler ekranı; ilk kurulumda henüz favori eklenmediyse boş görünür.")
+else:
+    print("WARN Favoriler ekranı açılamadı; bu görüntü atlandı.")
 
 manifest = {
-    "source": "Actual HayalOS debug APK installed and launched on Android emulator at 1920x1080 landscape resolution for TV layout",
+    "source": "Actual HayalOS debug APK installed and launched on Android TV profile emulator",
     "branch": "4.2.0",
     "app_package": PKG,
     "resolution": f"{WIDTH}x{HEIGHT}",
@@ -265,5 +218,5 @@ manifest = {
 }
 (OUT / "screenshots.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 print("TOTAL_SCREENSHOTS=" + str(len(records)))
-if len(records) < 8:
-    sys.exit("Fewer than eight screens captured; inspect UI navigation.")
+if len(records) < 5:
+    sys.exit("Beşten az doğrulanmış TV ekranı yakalandı; iş akışı başarısız sayılacak.")
