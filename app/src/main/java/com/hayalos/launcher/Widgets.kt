@@ -936,6 +936,18 @@ fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     }
 }
 
+private fun selectDockApps(ui: UiCtx, source: String, limit: Int): List<TvApp> {
+    val selected = when (source) {
+        "favorites" -> ui.favorites
+        "recent" -> ui.recents
+        "popular" -> ui.top
+        "all" -> ui.apps
+        else -> ui.dock
+    }
+    return selected.distinctBy { it.pkg }.take(limit.coerceIn(1, 32))
+}
+
+/** Dock içerik kaynağı ve sınırı hem yatay hem dikey dock'ta aynı şekilde uygulanır. */
 // ───────────────────────── Dock ─────────────────────────
 @Composable
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
@@ -945,6 +957,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val context = LocalContext.current
     val advanced = remember(context) { AdvancedPrefs(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
@@ -966,18 +979,18 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     ) {
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (ui.dock.isEmpty()) {
+                if (dockItems.isEmpty()) {
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
-                        items(ui.dock.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
+                        items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
                     }
                     GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
             }
         } else {
             val rows = dockRows.coerceIn(2, 3)
-            val perRow = (ui.dock.size + rows - 1) / rows
+            val perRow = (dockItems.size + rows - 1) / rows
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 repeat(rows) { rowIndex ->
                     Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -986,7 +999,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                             horizontalArrangement = Arrangement.spacedBy(itemGap),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            items(ui.dock.drop(rowIndex * perRow).take(perRow), key = { it.pkg }) {
+                            items(dockItems.drop(rowIndex * perRow).take(perRow), key = { it.pkg }) {
                                 AppTile(it, ui, (size * (if (rows == 3) 0.48f else 0.62f) * iconScale).coerceIn(18.dp, 54.dp), label = showLabels)
                             }
                         }
@@ -1006,6 +1019,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val g = LocalGlass.current
     val context = LocalContext.current
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
@@ -1018,7 +1032,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         HLogo(34.dp)
-        if (ui.dock.isEmpty()) {
+        if (dockItems.isEmpty()) {
             FocusBox(Modifier.size(42.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Add, null, tint = if (focused) t.hues.a else Ink.text, modifier = Modifier.size(21.dp))
@@ -1026,7 +1040,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(ui.dock.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
             }
         }
         FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->

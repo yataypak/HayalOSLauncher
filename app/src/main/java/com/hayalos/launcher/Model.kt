@@ -170,7 +170,8 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     fun applyPreset(id: String) {
         val all = listOf("wClock" to wClock, "wWeather" to wWeather, "wPrayer" to wPrayer, "wSystem" to wSystem, "wMedia" to wMedia,
             "wRecent" to wRecent, "wFav" to wFav, "wQuick" to wQuick, "wDock" to wDock, "wAnalog" to wAnalog,
-            "wCalendar" to wCalendar, "wWorld" to wWorld, "wNote" to wNote, "wTimer" to wTimer, "wQuran" to wQuran, "wContinue" to wContinue)
+            "wCalendar" to wCalendar, "wWorld" to wWorld, "wNote" to wNote, "wTimer" to wTimer, "wQuran" to wQuran,
+            "wContinue" to wContinue, "wNews" to wNews, "wSports" to wSports, "wExchange" to wExchange)
         all.forEach { (k, s) -> setBool(k, s, true) }
         fun hide(vararg keys: String) { all.filter { it.first in keys }.forEach { (k, s) -> setBool(k, s, false) } }
         when (id) {
@@ -179,6 +180,126 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
             "night" -> { setInt("theme", theme, themeIdx("midnight")); setBool("anim", anim, false); setInt("glass", glass, 1) }
             "minimal" -> { setInt("theme", theme, themeIdx("aurora")); hide("wSystem", "wQuick", "wMedia", "wRecent", "wNote", "wTimer", "wCalendar", "wWorld", "wAnalog") }
             "saver" -> { setBool("anim", anim, false); setBool("boot", boot, false); setInt("glass", glass, 0); setInt("focusGrow", focusGrow, 0) }
+            "work" -> {
+                setInt("theme", theme, themeIdx("aurora"))
+                setModuleEnabled("lifestyle", moduleLifestyle, true)
+                setModuleEnabled("prayer", modulePrayer, false)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, false)
+                setModuleEnabled("finance", moduleFinance, false)
+                setModuleEnabled("media", moduleMedia, false)
+                hide("wPrayer", "wQuran", "wNews", "wSports", "wExchange", "wMedia", "wContinue", "wWorld")
+                setBool("anim", anim, true)
+                setInt("focusGrow", focusGrow, 1)
+            }
+            "family" -> {
+                setInt("theme", theme, themeIdx("aurora"))
+                setModuleEnabled("lifestyle", moduleLifestyle, true)
+                setModuleEnabled("prayer", modulePrayer, true)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, false)
+                setModuleEnabled("finance", moduleFinance, false)
+                setModuleEnabled("media", moduleMedia, true)
+                hide("wNews", "wSports", "wExchange", "wSystem", "wQuick", "wNote", "wTimer", "wWorld")
+                setBool("wPrayer", wPrayer, true)
+                setBool("wQuran", wQuran, true)
+                setBool("wCalendar", wCalendar, true)
+                setBool("wWeather", wWeather, true)
+            }
+            "news" -> {
+                setInt("theme", theme, themeIdx("nebula"))
+                setModuleEnabled("lifestyle", moduleLifestyle, true)
+                setModuleEnabled("prayer", modulePrayer, false)
+                setModuleEnabled("news", moduleNews, true)
+                setModuleEnabled("sports", moduleSports, true)
+                setModuleEnabled("finance", moduleFinance, true)
+                setModuleEnabled("media", moduleMedia, false)
+                hide("wPrayer", "wQuran", "wMedia", "wContinue", "wNote", "wTimer", "wWorld", "wRecent")
+                setBool("wNews", wNews, true)
+                setBool("wSports", wSports, true)
+                setBool("wExchange", wExchange, true)
+            }
+            "sports" -> {
+                setInt("theme", theme, themeIdx("ember"))
+                setModuleEnabled("lifestyle", moduleLifestyle, true)
+                setModuleEnabled("prayer", modulePrayer, false)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, true)
+                setModuleEnabled("finance", moduleFinance, false)
+                setModuleEnabled("media", moduleMedia, true)
+                hide("wPrayer", "wQuran", "wNews", "wExchange", "wNote", "wTimer", "wWorld")
+                setBool("wSports", wSports, true)
+                setBool("wMedia", wMedia, true)
+                setBool("wContinue", wContinue, true)
+            }
+            "music" -> {
+                setInt("theme", theme, themeIdx("tvos26"))
+                setModuleEnabled("lifestyle", moduleLifestyle, true)
+                setModuleEnabled("prayer", modulePrayer, false)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, false)
+                setModuleEnabled("finance", moduleFinance, false)
+                setModuleEnabled("media", moduleMedia, true)
+                hide("wPrayer", "wQuran", "wNews", "wSports", "wExchange", "wSystem", "wNote", "wTimer", "wWorld")
+                setBool("wMedia", wMedia, true)
+                setBool("wContinue", wContinue, true)
+                setBool("wFav", wFav, true)
+            }
+            "travel" -> {
+                setInt("theme", theme, themeIdx("aurora"))
+                setModuleEnabled("lifestyle", moduleLifestyle, true)
+                setModuleEnabled("prayer", modulePrayer, false)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, false)
+                setModuleEnabled("finance", moduleFinance, false)
+                setModuleEnabled("media", moduleMedia, false)
+                hide("wPrayer", "wQuran", "wNews", "wSports", "wExchange", "wSystem", "wMedia", "wContinue", "wNote", "wTimer")
+                setBool("wWeather", wWeather, true)
+                setBool("wWorld", wWorld, true)
+                setBool("wCalendar", wCalendar, true)
+            }
+            "focus" -> {
+                setInt("theme", theme, themeIdx("midnight"))
+                setBool("anim", anim, false)
+                setBool("boot", boot, false)
+                setInt("glass", glass, 0)
+                setInt("focusGrow", focusGrow, 0)
+                setModuleEnabled("prayer", modulePrayer, false)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, false)
+                setModuleEnabled("finance", moduleFinance, false)
+                setModuleEnabled("media", moduleMedia, false)
+                hide("wWeather", "wPrayer", "wQuran", "wSystem", "wQuick", "wMedia", "wContinue", "wNews", "wSports", "wExchange", "wRecent", "wNote", "wTimer", "wWorld", "wAnalog")
+            }
+            "reading" -> {
+                setInt("theme", theme, themeIdx("midnight"))
+                setModuleEnabled("lifestyle", moduleLifestyle, true)
+                setModuleEnabled("prayer", modulePrayer, true)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, false)
+                setModuleEnabled("finance", moduleFinance, false)
+                setModuleEnabled("media", moduleMedia, false)
+                hide("wNews", "wSports", "wExchange", "wSystem", "wQuick", "wMedia", "wContinue", "wRecent", "wTimer", "wWorld")
+                setBool("wPrayer", wPrayer, true)
+                setBool("wQuran", wQuran, true)
+                setBool("wNote", wNote, true)
+                setBool("wCalendar", wCalendar, true)
+            }
+            "presentation" -> {
+                setInt("theme", theme, themeIdx("tvos26"))
+                setBool("bigText", bigText, true)
+                setBool("anim", anim, true)
+                setInt("glass", glass, 2)
+                setModuleEnabled("prayer", modulePrayer, false)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, false)
+                setModuleEnabled("finance", moduleFinance, false)
+                setModuleEnabled("media", moduleMedia, false)
+                hide("wPrayer", "wQuran", "wSystem", "wMedia", "wContinue", "wNews", "wSports", "wExchange", "wRecent", "wNote", "wTimer", "wWorld")
+                setBool("wClock", wClock, true)
+                setBool("wWeather", wWeather, true)
+                setBool("wFav", wFav, true)
+            }
             else -> { setInt("theme", theme, 0); setBool("anim", anim, true); setBool("boot", boot, true); setInt("glass", glass, 1); setInt("focusGrow", focusGrow, 1) }
         }
     }

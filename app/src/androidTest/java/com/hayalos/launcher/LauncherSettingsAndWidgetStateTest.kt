@@ -63,6 +63,38 @@ class LauncherSettingsAndWidgetStateTest {
     }
 
     @Test
+    fun advancedScenesApplyAndPersistTheirWidgetAndModuleSettings() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("hayalos_android_test_scenes", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val cfg = Cfg(prefs)
+        cfg.applyPreset("news")
+        assertTrue(cfg.wNews.value)
+        assertTrue(cfg.wSports.value)
+        assertTrue(cfg.wExchange.value)
+        assertTrue(cfg.moduleNews.value)
+        assertTrue(cfg.moduleSports.value)
+        assertTrue(cfg.moduleFinance.value)
+        assertEquals(true, prefs.getBoolean("wNews", false))
+        assertEquals(true, prefs.getBoolean("wSports", false))
+        assertEquals(true, prefs.getBoolean("wExchange", false))
+
+        cfg.applyPreset("focus")
+        assertEquals(false, cfg.anim.value)
+        assertEquals(false, cfg.boot.value)
+        assertTrue(cfg.lite.value.not())
+        assertEquals(false, cfg.moduleNews.value)
+        assertEquals(false, cfg.wNews.value)
+        assertEquals(false, prefs.getBoolean("wNews", true))
+
+        cfg.applyPreset("family")
+        assertTrue(cfg.modulePrayer.value)
+        assertTrue(cfg.wPrayer.value)
+        assertTrue(cfg.wQuran.value)
+    }
+
+    @Test
     fun homeAndPerformanceSettingsPersistTheirValues() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("hayalos_android_test_cfg", Context.MODE_PRIVATE)

@@ -1047,6 +1047,17 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     var automaticUpdateCheck by remember {
         mutableStateOf(ctx.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).getBoolean("auto_check", true))
     }
+    val dockAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    var dockSettingsRevision by remember { mutableIntStateOf(0) }
+    val dockSource = remember(dockSettingsRevision) { dockAppearancePrefs.getString("source", "smart") ?: "smart" }
+    val dockMaxItems = remember(dockSettingsRevision) { dockAppearancePrefs.getInt("maxItems", 9).coerceIn(4, 16) }
+    val dockSourceLabel = when (dockSource) {
+        "favorites" -> "Yalnızca favoriler"
+        "recent" -> "Son kullanılanlar"
+        "popular" -> "En çok açılanlar"
+        "all" -> "Tüm uygulamalar"
+        else -> "Akıllı öneriler"
+    }
     fun widgetSetting(key: String, title: String, description: String, enabled: Boolean, update: (Boolean) -> Unit): SRow {
         val moduleEnabled = when (key) {
             "clock", "weather", "calendar", "world", "notes", "timer", "analog" -> c.moduleLifestyle.value
@@ -1106,7 +1117,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Widget görünürlüğü ve yerleşimi", "Ana ekrana hangi kartların ekleneceğini, boyutunu ve sırasını düzenler", "Düzenle") { ui.go("widgets") },
             SRow("Favori uygulama önceliği", "Uygulama rafı ve listelerinde favorileri üst sıralara alır", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
             SRow("Hava durumu şehri", "Hava durumu widget'ının veri aldığı şehri sırayla değiştirir", ui.city.name) { c.cycle("city", c.city, Cities.size) },
-            SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() }
+            SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() },
+            SRow("Varsayılan ana ekran olarak ayarla", "Android HOME rolü için sistem onay ekranını açar; seçim kullanıcı onayıyla yapılır", "Ayarla") { requestHayalOsHomeRole(ctx) },
+            SRow("Ana ekranı yeniden yükle", "Uygulama simgesi önbelleğini temizler ve uygulama listesini yeniden tarar", "Yenile") { ui.reload() }
         )
         3 -> listOf(
             SRow("Widget Studio", "Widget ekle/kaldır, konumlandır, genişlik ve yüksekliği ayarla", "Düzenle") { ui.go("widgets") },
@@ -1177,13 +1190,24 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
                 val v = p.getInt("itemGap", 4); p.edit().putInt("itemGap", if (v >= 16) 0 else v + 4).apply()
             },
-            SRow("Dock uygulama adları", "Simge altında uygulama adlarını göster", if (ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getBoolean("showLabels", false)) "Açık" else "Kapalı") {
-                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
-                p.edit().putBoolean("showLabels", !p.getBoolean("showLabels", false)).apply()
+            SRow("Dock uygulama adları", "Simge altında uygulama adlarını göster", if (dockAppearancePrefs.getBoolean("showLabels", false)) "Açık" else "Kapalı") {
+                dockAppearancePrefs.edit().putBoolean("showLabels", !dockAppearancePrefs.getBoolean("showLabels", false)).apply()
             },
-            SRow("Dock arka plan saydamlığı", "Dock zeminini tamamen kaldırabilir veya saydamlaştırabilirsin", "${(ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getFloat("backgroundAlpha", .72f) * 100).toInt()}%") {
-                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
-                val v = p.getFloat("backgroundAlpha", .72f); p.edit().putFloat("backgroundAlpha", if (v >= .95f) 0f else (v + .2f).coerceAtMost(1f)).apply()
+            SRow("Dock arka plan saydamlığı", "Dock zeminini tamamen kaldırabilir veya saydamlaştırabilirsin", "${(dockAppearancePrefs.getFloat("backgroundAlpha", .72f) * 100).toInt()}%") {
+                val v = dockAppearancePrefs.getFloat("backgroundAlpha", .72f)
+                dockAppearancePrefs.edit().putFloat("backgroundAlpha", if (v >= .95f) 0f else (v + .2f).coerceAtMost(1f)).apply()
+            },
+            SRow("Dock uygulama kaynağı", "Akıllı öneri, favori, son kullanılan, en çok açılan veya tüm uygulama listesini kullanır", dockSourceLabel) {
+                val modes = listOf("smart", "favorites", "recent", "popular", "all")
+                val next = modes[(modes.indexOf(dockSource).coerceAtLeast(0) + 1) % modes.size]
+                dockAppearancePrefs.edit().putString("source", next).apply()
+                dockSettingsRevision++
+            },
+            SRow("Dock uygulama sınırı", "Dock'ta gösterilecek en fazla uygulama sayısını belirler", "$dockMaxItems uygulama") {
+                val limits = listOf(4, 6, 8, 9, 10, 12, 16)
+                val index = limits.indexOf(dockMaxItems).coerceAtLeast(0)
+                dockAppearancePrefs.edit().putInt("maxItems", limits[(index + 1) % limits.size]).apply()
+                dockSettingsRevision++
             },
             SRow("Dock uygulamalarını yönet", "${store.dock.size} özel uygulama • ana ekranda uzun basarak sırala", "Uygulamalar") { ui.goApps("Tümü") },
             SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
@@ -1195,6 +1219,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Minimal sahne", "Sade ana ekran widget düzeni uygular", "Uygula") { c.applyPreset("minimal") },
             SRow("Tasarruf sahnesi", "Animasyon, açılış efekti ve görsel yükü azaltır", "Uygula") { c.applyPreset("saver") },
             SRow("Varsayılan sahne", "Tema ve temel görünüm tercihlerini varsayılana döndürür", "Uygula") { c.applyPreset("default") },
+            SRow("Çalışma sahnesi", "Saat, takvim, favoriler ve temel kısayolları öne çıkarır; eğlence akışlarını gizler", "Uygula") { c.applyPreset("work") },
+            SRow("Aile sahnesi", "Hava durumu, takvim, namaz vakitleri ve Kur’an kartlarını birlikte açar", "Uygula") { c.applyPreset("family") },
+            SRow("Haber ve finans sahnesi", "Haber, spor ve döviz widget'larını tek ekranda toplar", "Uygula") { c.applyPreset("news") },
+            SRow("Spor sahnesi", "Spor sonuçları ve medya devam kartlarını öne çıkarır", "Uygula") { c.applyPreset("sports") },
+            SRow("Müzik sahnesi", "Şu an çalıyor ve kaldığın yerden devam et kartlarını öne çıkarır", "Uygula") { c.applyPreset("music") },
+            SRow("Seyahat sahnesi", "Hava durumu, dünya saati ve takvim kartlarını öne çıkarır", "Uygula") { c.applyPreset("travel") },
+            SRow("Odak sahnesi", "Hareketi ve dikkat dağıtan kartları azaltır; sade ana ekran bırakır", "Uygula") { c.applyPreset("focus") },
+            SRow("Okuma sahnesi", "Kur’an, kişisel not, takvim ve saat kartlarını birlikte gösterir", "Uygula") { c.applyPreset("reading") },
+            SRow("Sunum sahnesi", "Büyük yazı, yüksek kontrastlı panel ve temiz ana ekran düzeni uygular", "Uygula") { c.applyPreset("presentation") },
             SRow("Sahne bileşenleri", "Haber, spor, finans ve yaşam modüllerini ayrı ayrı düzenle", "Modüller") { ui.go("modules") }
         )
         7 -> listOf(
