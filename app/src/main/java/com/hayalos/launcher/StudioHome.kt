@@ -360,11 +360,11 @@ object WidgetLayoutState {
         if (key !in defaults) return
         val next = if ((sizes[key] ?: 1) == 1) 2 else 1
         sizes[key] = next
-        val factor = if (next == 2) 1.25f else 1f
+        val factor = if (next == 2) 1.25f else 0.8f
         resize(
             context, themeId, key,
-            width = (defaultWidgetWidth(key) * factor).toInt(),
-            height = (defaultWidgetHeight(themeId, key) * factor).toInt()
+            width = (width(key) * factor).toInt(),
+            height = (height(key) * factor).toInt()
         )
         save(context, themeId)
     }
