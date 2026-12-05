@@ -164,16 +164,32 @@ class AdvancedPrefs(context: Context) {
     fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { (dataStoreValues["dock_rows." + themeId] as? Int ?: p.getInt("dock_rows." + themeId, dockRows )).coerceIn(1, 3) }
     fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 3); themeDockRows[themeId] = next; saveValue("dock_rows." + themeId, next) }
 
+    private fun defaultSoundLevel(profile: String): Int = when (profile) {
+        "cinema" -> 85
+        "night" -> 30
+        "dialogue" -> 60
+        "music" -> 78
+        else -> 70
+    }
+
+    fun soundLevel(profile: String): Int =
+        (p.getInt("sound_level_$profile", defaultSoundLevel(profile))).coerceIn(0, 100)
+
+    fun setSoundLevel(context: Context, profile: String, percent: Int) {
+        val safeProfile = profile.takeIf { it in setOf("standard", "cinema", "night", "dialogue", "music") } ?: "standard"
+        val safePercent = percent.coerceIn(0, 100)
+        saveValue("sound_level_$safeProfile", safePercent)
+        if (soundProfile == safeProfile) {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (max * safePercent / 100).coerceIn(0, max), 0) }
+        }
+    }
+
     fun setSoundProfile(context: Context, value: String) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val pct = when (value) {
-            "cinema" -> 85
-            "night" -> 30
-            "dialogue" -> 60
-            "music" -> 78
-            else -> 70
-        }
+        val pct = soundLevel(value)
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (max * pct / 100).coerceIn(0, max), 0) }
         soundProfile = value
         saveValue("sound_profile", value)
