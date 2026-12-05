@@ -1281,7 +1281,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
         "Temalar, görünüm ve kişiselleştirme" to listOf(
-            "Ayarlar → Görünüm bölümünden tema ve ana ekran görünümünü değiştir. Temalar farklı yerleşim ve görsel stiller sunar.",
+            "Ayarlar → Görünüm bölümünden tema ve ana ekran görünümünü değiştir. Ana tema kataloğunda CINEMA, AURORA ve MOSAIC olmak üzere üç tema bulunur; her biri farklı renk, kart köşesi ve Dock karakteri sunar.",
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
@@ -1406,6 +1406,60 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                         caption = "Uygulama içindeki Güncelleme Merkezi ve sürüm notları ekranı.",
                         assetName = "guncelleme-merkezi.webp",
                         imageHeight = 320.dp
+                    )
+                }
+                item {
+                    GuideScreenshotCard(
+                        modifier = Modifier.width(screenshotWidth),
+                        title = "Gerçek ekran • Ana ekran",
+                        caption = "Android TV emülatöründe çalışan HayalOS ana ekranı.",
+                        assetName = "tv-ana-ekran.webp",
+                        imageHeight = 220.dp
+                    )
+                }
+                item {
+                    GuideScreenshotCard(
+                        modifier = Modifier.width(screenshotWidth),
+                        title = "Gerçek ekran • Kontrol Merkezi",
+                        caption = "Kumandayla açılan gerçek Kontrol Merkezi.",
+                        assetName = "tv-kontrol-merkezi.webp",
+                        imageHeight = 220.dp
+                    )
+                }
+                item {
+                    GuideScreenshotCard(
+                        modifier = Modifier.width(screenshotWidth),
+                        title = "Gerçek ekran • Ayarlar",
+                        caption = "Ayar kategorilerinin Android TV arayüzündeki görünümü.",
+                        assetName = "tv-ayarlar.webp",
+                        imageHeight = 220.dp
+                    )
+                }
+                item {
+                    GuideScreenshotCard(
+                        modifier = Modifier.width(screenshotWidth),
+                        title = "Gerçek ekran • Görünüm",
+                        caption = "Tema ve görünüm tercihleri ekranı.",
+                        assetName = "tv-gorunum.webp",
+                        imageHeight = 220.dp
+                    )
+                }
+                item {
+                    GuideScreenshotCard(
+                        modifier = Modifier.width(screenshotWidth),
+                        title = "Gerçek ekran • Uygulama Merkezi",
+                        caption = "Cihaza kurulu uygulamaları listeleyen ekran.",
+                        assetName = "tv-uygulamalar.webp",
+                        imageHeight = 220.dp
+                    )
+                }
+                item {
+                    GuideScreenshotCard(
+                        modifier = Modifier.width(screenshotWidth),
+                        title = "Gerçek ekran • Favoriler",
+                        caption = "İlk kurulumda henüz favori eklenmediğinde görünen durum.",
+                        assetName = "tv-favoriler.webp",
+                        imageHeight = 220.dp
                     )
                 }
             }
