@@ -70,6 +70,17 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 - Son kayıtlı kod commit'i: `0a02d2a1f4f34703d187ecb9f1354daf074ca31a`.
 - KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme, IPTV, oyun ve profil bazlı ses ve Dock ve bildirim görünümü ve Android sistem erişim kısayolları ve izin ayarlarını içeren `0a02d2a1f4f34703d187ecb9f1354daf074ca31a` commit'i için APK derleme sonucu henüz doğrulanmadı.
 
+## 2026-12-06 — 100 satırlık Android yönetim kısayolu partisi
+
+- Sonraki geliştirme partisi için istenen hız hedefi: **her partide en az 100 yeni ayar/özellik satırı**.
+- Bu partide 16 kategoriye toplam **100 yeni Android sistem kısayolu satırı** eklendi.
+- Kısayollar 71 farklı Android intent action tanımlayıcısına karşılık geliyor; bazı ortak sistem sayfaları (ör. klavye, bildirim ve Bluetooth) bağlama göre birden fazla kategoride gösteriliyor.
+- Android/üretici sürümüne göre desteklenmeyen intent'ler tıklanınca kullanıcıya Türkçe uyarı gösterir. Bu kısayollar HayalOS'un kendisinin bu sistem davranışlarını değiştirdiği anlamına gelmez.
+- Bu 100 kısayol, **800 gerçek HayalOS tercihi** sayacına dahil edilmedi. Gerçek uygulama tercihi sayacı **233 / 800** olarak korunuyor; sistem yönlendirmeleri ayrıca raporlanır.
+- Yeni kısayol satırı toplamıyla kategori listelerinde görünen sabit satır sayısı: **333** (233 mevcut uygulama tercihi + 100 Android kısayolu; dinamik uygulama listeleri hariç).
+- Kod commit'i: `d8c665ac7b02c717994a973feb2296924e0e4fc1`.
+- APK derlemesi: [GitHub Actions 47584788664](https://github.com/yataypak/HayalOSLauncher/actions/runs/47584788664) — son kontrol sırasında Gradle debug APK adımı çalışıyordu; sonuç henüz doğrulanmadı.
+
 ## Önemli geliştirme ilkeleri
 
 - Yalnızca `yataypak/HayalOSLauncher` deposunda çalış; çalışma dalı `4.2.0`.
