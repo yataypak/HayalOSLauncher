@@ -1482,6 +1482,54 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                     }
                 }
             }
+            when (index) {
+                0 -> {
+                    GuideScreenshotCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Gerçek ekran • Ana ekran",
+                        caption = "HayalOS ana ekranı, Android TV yatay düzeninde.",
+                        assetName = "tv-ana-ekran.webp",
+                        imageHeight = 220.dp
+                    )
+                    GuideScreenshotCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Gerçek ekran • Kontrol Merkezi",
+                        caption = "MENU tuşuyla açılan hızlı kontrol alanı.",
+                        assetName = "tv-kontrol-merkezi.webp",
+                        imageHeight = 220.dp
+                    )
+                }
+                1 -> GuideScreenshotCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    title = "Gerçek ekran • Ayarlar",
+                    caption = "Ayar kategorileri ve seçenek alanı.",
+                    assetName = "tv-ayarlar.webp",
+                    imageHeight = 220.dp
+                )
+                2 -> GuideScreenshotCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    title = "Gerçek ekran • Görünüm",
+                    caption = "Tema ve görünüm tercihlerinin gerçek ekranı.",
+                    assetName = "tv-gorunum.webp",
+                    imageHeight = 220.dp
+                )
+                3 -> {
+                    GuideScreenshotCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Gerçek ekran • Uygulama Merkezi",
+                        caption = "Android tarafından listelenen uygulamalar.",
+                        assetName = "tv-uygulamalar.webp",
+                        imageHeight = 220.dp
+                    )
+                    GuideScreenshotCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = "Gerçek ekran • Favoriler",
+                        caption = "Henüz favori eklenmemiş ilk kurulum görünümü.",
+                        assetName = "tv-favoriler.webp",
+                        imageHeight = 220.dp
+                    )
+                }
+            }
         }
         Panel(Modifier.fillMaxWidth(), "Uyumluluk notu") {
             Text("Bazı özellikler Android sürümüne, TV üreticisine, kumanda modeline, internet bağlantısına veya kullanıcı tarafından verilen sistem izinlerine bağlıdır. Desteklenmeyen cihazlarda ilgili seçenek görünmeyebilir ya da sınırlı çalışabilir.", color = Ink.muted, fontSize = 10.sp)
@@ -1505,7 +1553,7 @@ fun HayalAboutPage(onBack: () -> Unit) {
             Text("HayalOS; Android TV ve Google TV cihazlarında uygulamalarını, widget'larını, medya kısayollarını ve sistem araçlarını tek bir kişiselleştirilebilir ana ekranda bir araya getirmek için geliştirilen bir launcher projesidir.", color = Ink.text, fontSize = 12.sp)
         }
         Panel(Modifier.fillMaxWidth(), "Öne çıkan özellikler") {
-            listOf("24 farklı görsel tema ve kişiselleştirilebilir ana ekran", "Widget Studio: saat, hava durumu, namaz, Kur'an, medya ve bilgi kartları", "Kumanda profilleri, kısa/uzun basma eşlemesi ve uygulama kısayolları", "Çocuk / misafir profilleri, PIN ve izin yönetimi", "Duvar kâğıdı merkezi, Icon Studio ve yedekleme", "Haber, spor ve döviz akışları ile güncelleme merkezi").forEach { item ->
+            listOf("Üç ana tema: CINEMA, AURORA ve MOSAIC", "Widget Studio: saat, hava durumu, namaz, Kur'an, medya ve bilgi kartları", "Kumanda profilleri, kısa/uzun basma eşlemesi ve uygulama kısayolları", "Çocuk / misafir profilleri, PIN ve izin yönetimi", "Duvar kâğıdı merkezi, Icon Studio ve yedekleme", "Haber, spor ve döviz akışları ile güncelleme merkezi").forEach { item ->
                 Text("✦  $item", color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
             }
         }
