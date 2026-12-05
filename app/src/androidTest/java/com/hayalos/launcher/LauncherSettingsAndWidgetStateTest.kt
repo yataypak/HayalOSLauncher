@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,9 +45,17 @@ class LauncherSettingsAndWidgetStateTest {
 
         val orderBefore = WidgetLayoutState.order.toList()
         val beforeIndex = WidgetLayoutState.order.indexOf("clock")
-        WidgetLayoutState.move(context, themeId, "clock", 1)
+        val allVisible = HayalWidgetKeys.toSet()
+
+        // Yatay oklar aynı satırda sağa/sola, dikey oklar bir satır yukarı/aşağı taşır.
+        WidgetLayoutState.moveVisibleDirectional(context, themeId, "clock", 1, 0, 3, allVisible)
         assertEquals(beforeIndex + 1, WidgetLayoutState.order.indexOf("clock"))
-        WidgetLayoutState.move(context, themeId, "clock", -1)
+        WidgetLayoutState.moveVisibleDirectional(context, themeId, "clock", -1, 0, 3, allVisible)
+        assertEquals(orderBefore, WidgetLayoutState.order.toList())
+
+        WidgetLayoutState.moveVisibleDirectional(context, themeId, "clock", 0, 1, 3, allVisible)
+        assertEquals(beforeIndex + 3, WidgetLayoutState.order.indexOf("clock"))
+        WidgetLayoutState.moveVisibleDirectional(context, themeId, "clock", 0, -1, 3, allVisible)
         assertEquals(orderBefore, WidgetLayoutState.order.toList())
 
         val savedOrder = prefs.getString("order.$themeId", "").orEmpty().split(",")
