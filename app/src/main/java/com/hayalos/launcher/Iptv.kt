@@ -1705,7 +1705,7 @@ private fun IptvSettingsContent(
         Text("Seçtiğin diller yayın birden fazla ses izi içeriyorsa öncelik sırasıyla denenir.", color = Ink.muted, fontSize = 10.sp)
         Panel(Modifier.fillMaxWidth()) {
             iptvLanguageChoices.forEach { (code, label) ->
-                IptvPreferenceSwitch(label, "Ses izi dili: $code", code in preferredAudioLanguages) { enabled ->
+                IptvPreferenceSwitch(label, "Ses izi: $code • Öncelik ${preferredAudioLanguages.indexOf(code).let { if (it < 0) "seçilmedi" else it + 1 }}", code in preferredAudioLanguages) { enabled ->
                     IptvPreferences.togglePreferredLanguage(context, true, code, enabled)
                     preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
                 }
@@ -1716,7 +1716,7 @@ private fun IptvSettingsContent(
         Text("Seçtiğin diller altyazı izleri arasından otomatik seçimde kullanılır. Hiç seçim yoksa Türkçe önceliği ayarı geçerlidir.", color = Ink.muted, fontSize = 10.sp)
         Panel(Modifier.fillMaxWidth()) {
             iptvLanguageChoices.forEach { (code, label) ->
-                IptvPreferenceSwitch(label, "Altyazı dili: $code", code in preferredTextLanguages) { enabled ->
+                IptvPreferenceSwitch(label, "Altyazı: $code • Öncelik ${preferredTextLanguages.indexOf(code).let { if (it < 0) "seçilmedi" else it + 1 }}", code in preferredTextLanguages) { enabled ->
                     IptvPreferences.togglePreferredLanguage(context, false, code, enabled)
                     preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
                 }
@@ -1993,7 +1993,7 @@ private fun IptvPlayerScreen(
     // Player ve track selector içerik değişirken korunur; yalnızca medya kaynağı değiştirilir.
     val trackSelector = remember(context) {
         DefaultTrackSelector(context).apply {
-            // Türkçe altyazıyı varsayılan tercih yap; kullanıcı oynatıcıdan başka dili seçebilir.
+            // Kullanıcının sıralı ses ve altyazı dil tercihlerini parça seçicisine uygula.
             setParameters(
                 buildUponParameters()
                     .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
