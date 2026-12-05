@@ -225,6 +225,12 @@ Medya oturumu açıksa desteklenen başlık ve kapak görseli ana afiş alanınd
 
 Bir kartın görünmemesi, uygulamanın bozuk olduğu anlamına gelmeyebilir. İlgili modülün kapalı, widget'ın devre dışı veya o an veri kaynağının boş olması ihtimallerini kontrol et.
 
+**Gerçek Android TV ekranı**
+
+![HayalOS ana ekranı — Android TV emülatöründe çalışan gerçek uygulama](screenshots/tv-emulator/05-ana-ekran.webp)
+
+Bu görüntü gerçek HayalOS APK'sından alınmıştır. Test emülatöründe sınırlı sayıda uygulama kurulu olduğundan uygulama rafı seyrektir.
+
 ## 7. TV kumandasıyla temel kullanım
 
 | Fiziksel tuş | Kullanım |
@@ -276,6 +282,10 @@ Ana ekrandayken kumandadaki MENU tuşuna bas. Menü tuşu ana ekrandan Kontrol M
 
 Hızlı Ayarlar, desteklenen ekranlarda ses, kişisel not ve ilgili hızlı kontrolleri bir panelde toplar. Kişisel not bu cihazda saklanır ve ana ekran not widget'ında görünebilir. Panelde BACK veya tekrar MENU kullanarak geri dön.
 
+**Gerçek Kontrol Merkezi ekranı**
+
+![HayalOS Kontrol Merkezi — gerçek Android TV ekranı](screenshots/tv-emulator/02-kontrol-merkezi.webp)
+
 ## 9. Uygulama Merkezi
 
 Ana gezinmeden Uygulamalar'a gir veya Ayarlar → Uygulamalar → Uygulama merkezi satırını seç.
@@ -299,6 +309,12 @@ Ana gezinmeden Uygulamalar'a gir veya Ayarlar → Uygulamalar → Uygulama merke
 ### Arama
 
 Uygulama Merkezi başlığındaki Ara düğmesiyle isim üzerinden uygulama arayabilirsin. Sonuç seçildiğinde uygulama açılır. Uygulama başlatılamazsa Android'in uygulama durumu veya üretici kısıtlamasını kontrol et.
+
+**Gerçek Uygulama Merkezi ekranı**
+
+![HayalOS Uygulama Merkezi — gerçek Android TV ekranı](screenshots/tv-emulator/07-uygulamalar.webp)
+
+Temiz test emülatöründe az sayıda uygulama bulunduğu için örnek listede az kart görünür.
 
 
 ### Oyun Merkezi
@@ -331,6 +347,12 @@ Oyunlar internet bağlantısı gerektirmez. İki oyunculu oyunlar aynı TV/ekran
 - **Kaldır (sistem ekranı):** Android paket yükleyicisinin kaldırma/onay ekranını açar.
 
 Android sistem uygulamaları, yönetilen cihaz uygulamaları veya üretici uygulamaları kaldırılamayabilir. HayalOS Android'in güvenlik onayını atlamaz.
+
+**Gerçek Favoriler ekranı**
+
+![HayalOS Favoriler ekranı — boş ilk kullanım durumu](screenshots/tv-emulator/36-favoriler.webp)
+
+Henüz favori eklenmemiş test kurulumunda listenin boş olması beklenen durumdur.
 
 ## 11. Son ve açık uygulamalar
 
@@ -373,6 +395,12 @@ HayalOS logosu ve açılış efektinin gösterimini kontrol eder. Bu ayar Androi
 
 ### Duvar kâğıdı
 Wallpaper Center'a yönlendirir.
+
+**Gerçek Ayarlar ekranları**
+
+![HayalOS Ayarlar kategorileri — gerçek Android TV ekranı](screenshots/tv-emulator/03-ayarlar-genel.webp)
+
+![HayalOS Görünüm ayarları — gerçek Android TV ekranı](screenshots/tv-emulator/04-gorunum.webp)
 
 ## 13. Ana ekran, saat ve tarih
 
@@ -936,7 +964,7 @@ Parola, Xtream kullanıcı adı, abonelik bilgisi, özel playlist URL'si veya ki
 
 ## 36. Ekran galerisi ve görüntü açıklamaları
 
-Bu galeride yalnızca gerçek çalışan uygulamadan alınmış ekranlar yayınlanır. Kullanıcının gerçek cihazından alınan görseller ile otomatik Android TV emülatör çekimleri ayrı etiketlenir.
+Bu bölümde yalnızca HayalOS uygulamasının gerçek ekran görüntüleri bulunur. Emülatör görüntüleri fiziksel televizyon fotoğrafı değildir; gerçek APK'nın Android TV profilli emülatörde çalışırken alınmış ekranlarıdır.
 
 ### Kullanıcının gerçek cihazından paylaşılan ekranlar
 
@@ -944,22 +972,30 @@ Bu galeride yalnızca gerçek çalışan uygulamadan alınmış ekranlar yayınl
 
 ![HayalOS IPTV / Canlı TV gerçek ekranı](screenshots/iptv-canli-tv.webp)
 
-Bu ekran, kullanıcı tarafından paylaşılan HayalOS Canlı TV/akış arayüzüdür.
+Bu görüntü kullanıcı tarafından paylaşılan HayalOS Canlı TV/akış arayüzüdür.
 
 **Güncelleme Merkezi**
 
 ![HayalOS Güncelleme Merkezi gerçek ekranı](screenshots/guncelleme-merkezi.webp)
 
-Bu ekran, kullanıcı tarafından paylaşılan HayalOS Güncelleme Merkezi arayüzüdür.
+Bu görüntü kullanıcı tarafından paylaşılan HayalOS Güncelleme Merkezi arayüzüdür.
 
-### Otomatik Android TV emülatör galerisi
+### Android TV emülatöründe çekilen gerçek ekranlar
 
-Android TV emülatöründe gerçek APK çalıştırılarak alınan ekran görüntüleri aşağıdaki klasörde saklanır. Emülatör çekimleri fiziksel televizyon fotoğrafı değildir; uygulamanın gerçek çalışır ekranıdır.
+| Ekran | Dosya |
+|---|---|
+| Ana ekran | [05-ana-ekran.webp](screenshots/tv-emulator/05-ana-ekran.webp) |
+| Kontrol Merkezi | [02-kontrol-merkezi.webp](screenshots/tv-emulator/02-kontrol-merkezi.webp) |
+| Ayarlar kategorileri | [03-ayarlar-genel.webp](screenshots/tv-emulator/03-ayarlar-genel.webp) |
+| Görünüm ayarları | [04-gorunum.webp](screenshots/tv-emulator/04-gorunum.webp) |
+| Uygulama listesi | [07-uygulamalar.webp](screenshots/tv-emulator/07-uygulamalar.webp) |
+| Favoriler | [36-favoriler.webp](screenshots/tv-emulator/36-favoriler.webp) |
 
-- [Android TV emülatör ekran galerisi](screenshots/tv-emulator/)
-- [Ekran çekimi envanteri](screenshots/tv-emulator/screenshots.json)
+[**Tüm otomatik çekim dosyalarını aç**](screenshots/tv-emulator/) · [Çekim envanteri](screenshots/tv-emulator/screenshots.json)
 
-Her ekranın dosya adı, çözünürlüğü ve ne gösterdiği envanter dosyasında açıklanır. Kullanıcı playlist'i, Xtream hesabı veya kişisel medya verisi test emülatörüne eklenmez; bu nedenle IPTV kaynak ekranı boş durum gösterebilir.
+**Test ortamı notu:** Emülatörde kullanıcıya ait IPTV aboneliği, M3U listesi veya kişisel uygulama kataloğu bulunmaz. Favoriler ilk kurulumda boş olabilir. Bu nedenle ekranlar özelliklerin boş/temiz kurulum durumunu da gösterir; test için özel hesap veya kişisel kaynak eklenmemiştir.
+
+---
 
 ## 37. Gizlilik, güvenlik ve kullanım sınırları
 
