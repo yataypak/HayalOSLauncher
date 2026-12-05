@@ -1,0 +1,78 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LauncherSettingsAndWidgetStateTest {
+
+    @Test
+    fun everyWidgetCanBeShownHiddenResizedAndReordered() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val themeId = "android_test_widget_layout"
+        val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        WidgetLayoutState.load(context, themeId, defaultWidgetsForTheme(themeId))
+        WidgetLayoutState.reset(context, themeId, defaultWidgetsForTheme(themeId))
+
+        assertEquals(HayalWidgetKeys.toSet(), WidgetLayoutState.order.toSet())
+
+        HayalWidgetKeys.forEach { key ->
+            val before = WidgetLayoutState.isVisible(key)
+            WidgetLayoutState.toggleVisibility(context, themeId, key)
+            assertEquals("Görünürlük değişmedi: $key", !before, WidgetLayoutState.isVisible(key))
+            val savedVisible = prefs.getString("visible.$themeId", "").orEmpty().split(",").toSet()
+            assertEquals("Görünürlük kaydedilmedi: $key", !before, key in savedVisible)
+        }
+
+        WidgetLayoutState.resize(context, themeId, "clock", width = 414, height = 222)
+        assertEquals(414, WidgetLayoutState.width("clock"))
+        assertEquals(222, WidgetLayoutState.height("clock"))
+        assertEquals(414, prefs.getInt("width.$themeId.clock", -1))
+        assertEquals(222, prefs.getInt("height.$themeId.clock", -1))
+
+        val widthBeforeSizeAction = WidgetLayoutState.width("clock")
+        val heightBeforeSizeAction = WidgetLayoutState.height("clock")
+        WidgetLayoutState.cycleSize(context, themeId, "clock")
+        assertTrue("Büyüt komutu gerçek genişliği değiştirmedi", WidgetLayoutState.width("clock") > widthBeforeSizeAction)
+        assertTrue("Büyüt komutu gerçek yüksekliği değiştirmedi", WidgetLayoutState.height("clock") > heightBeforeSizeAction)
+
+        val orderBefore = WidgetLayoutState.order.toList()
+        val beforeIndex = WidgetLayoutState.order.indexOf("clock")
+        WidgetLayoutState.move(context, themeId, "clock", 1)
+        assertEquals(beforeIndex + 1, WidgetLayoutState.order.indexOf("clock"))
+        WidgetLayoutState.move(context, themeId, "clock", -1)
+        assertEquals(orderBefore, WidgetLayoutState.order.toList())
+
+        val savedOrder = prefs.getString("order.$themeId", "").orEmpty().split(",")
+        assertEquals(WidgetLayoutState.order.toList(), savedOrder)
+    }
+
+    @Test
+    fun homeAndPerformanceSettingsPersistTheirValues() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("hayalos_android_test_cfg", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val cfg = Cfg(prefs)
+        val originalAnimation = cfg.anim.value
+        cfg.flip("anim", cfg.anim)
+        assertEquals(!originalAnimation, cfg.anim.value)
+        assertEquals(!originalAnimation, prefs.getBoolean("anim", originalAnimation))
+
+        cfg.setInt("feedRefreshMinutes", cfg.feedRefreshMinutes, 15)
+        assertEquals(15, cfg.feedRefreshMinutes.intValue)
+        assertEquals(15, prefs.getInt("feedRefreshMinutes", -1))
+
+        cfg.setBool("lite", cfg.lite, true)
+        assertTrue(cfg.lite.value)
+        assertTrue(prefs.getBoolean("lite", false))
+    }
+}
