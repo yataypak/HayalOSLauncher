@@ -207,7 +207,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setBool("wWeather", wWeather, true)
             }
             "news" -> {
-                setInt("theme", theme, themeIdx("nebula"))
+                setInt("theme", theme, themeIdx("ember"))
                 setModuleEnabled("lifestyle", moduleLifestyle, true)
                 setModuleEnabled("prayer", modulePrayer, false)
                 setModuleEnabled("news", moduleNews, true)
@@ -233,7 +233,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setBool("wContinue", wContinue, true)
             }
             "music" -> {
-                setInt("theme", theme, themeIdx("tvos26"))
+                setInt("theme", theme, themeIdx("midnight"))
                 setModuleEnabled("lifestyle", moduleLifestyle, true)
                 setModuleEnabled("prayer", modulePrayer, false)
                 setModuleEnabled("news", moduleNews, false)
@@ -286,7 +286,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setBool("wCalendar", wCalendar, true)
             }
             "presentation" -> {
-                setInt("theme", theme, themeIdx("tvos26"))
+                setInt("theme", theme, themeIdx("midnight"))
                 setBool("bigText", bigText, true)
                 setBool("anim", anim, true)
                 setInt("glass", glass, 2)

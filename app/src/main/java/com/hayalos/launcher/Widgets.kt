@@ -434,24 +434,36 @@ fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tr
     val b = ui.live.battery
     val h = LocalTheme.current.hues
     Panel(Modifier.fillMaxSize(), "Sistem durumu") {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                MiniRing(s.ramPct, "RAM", 46.dp)
-                Text(s.ramText, color = Ink.muted, fontSize = 7.sp, maxLines = 1, softWrap = false)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                MiniRing(s.storagePct, "Depolama", 46.dp)
-                Text(s.storageText, color = Ink.muted, fontSize = 7.sp, maxLines = 1, softWrap = false)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                if (b != null) {
-                    MiniRing(b, "Pil", 46.dp)
-                    Text(if (ui.live.charging) "Şarj oluyor" else "Pil seviyesi", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
-                } else {
-                    Icon(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, tint = h.a, modifier = Modifier.size(24.dp))
-                    Text(s.net, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(if (ui.live.bluetooth == true) "Bluetooth açık" else "Ağ durumu", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+        if (ui.cfg.showStats.value) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    MiniRing(s.ramPct, "RAM", 46.dp)
+                    Text(s.ramText, color = Ink.muted, fontSize = 7.sp, maxLines = 1, softWrap = false)
                 }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    MiniRing(s.storagePct, "Depolama", 46.dp)
+                    Text(s.storageText, color = Ink.muted, fontSize = 7.sp, maxLines = 1, softWrap = false)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    if (b != null) {
+                        MiniRing(b, "Pil", 46.dp)
+                        Text(if (ui.live.charging) "Şarj oluyor" else "Pil seviyesi", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                    } else {
+                        Icon(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, tint = h.a, modifier = Modifier.size(24.dp))
+                        Text(s.net, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(if (ui.live.bluetooth == true) "Bluetooth açık" else "Ağ durumu", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                    }
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, tint = h.a, modifier = Modifier.size(28.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (s.netOn) "Bağlantı etkin" else "Ağ bağlantısı kapalı", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(s.net, color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                    Text("Ayrıntılı RAM, depolama ve pil göstergeleri gizli", color = Ink.muted, fontSize = 7.sp, maxLines = 2)
+                }
+                if (b != null) Text("$b%", color = h.a, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

@@ -1123,6 +1123,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         3 -> listOf(
             SRow("Widget Studio", "Widget ekle/kaldır, konumlandır, genişlik ve yüksekliği ayarla", "Düzenle") { ui.go("widgets") },
+            SRow("Sistem durumu ayrıntıları", "Sistem Durumu kartında RAM, depolama ve pil göstergelerini göster veya sade ağ görünümüne geç", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
             widgetSetting("clock", "Saat ve tarih", "Dijital/analog saati ana ekrana ekler veya kaldırır", c.wClock.value) { c.setBool("wClock", c.wClock, it) },
             widgetSetting("weather", "Hava durumu", "Seçili şehre ait sıcaklık ve hava koşullarını gösterir", c.wWeather.value) { c.setBool("wWeather", c.wWeather, it) },
             widgetSetting("prayer", "Namaz vakitleri", "Günlük vakitleri ve sonraki vakti gösterir", c.wPrayer.value) { c.setBool("wPrayer", c.wPrayer, it) },
@@ -1427,7 +1428,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Widget'ler: Widget Studio, Namaz ve Kur'an kartları ile ilgili ayarları aç.",
             "Uygulamalar: Uygulama Merkezi'ne, kategori filtrelerine ve uygulama yönetimine geç.",
             "Dock: yatay/dikey yön, 1–3 satır, simge boyutu, etiket ve arka plan görünümünü ayarla.",
-            "Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan görünümlerinden birini uygula.",
+            "Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf, Çalışma, Aile, Haber ve finans, Spor, Müzik, Seyahat, Odak, Okuma, Sunum veya Varsayılan düzenlerinden birini uygula.",
             "Profiller ve güvenlik: Ana kullanıcı, Çocuk/Misafir profilleri, ebeveyn PIN'i ve cihaz güvenliği ayarlarını yönet.",
             "Kumanda: kumanda profili, özel tuş eşleme ve tuş test ekranını kullan.",
             "Ses ve medya: desteklenen ses profillerini, açılış sesini ve medya kontrollerini yönet.",

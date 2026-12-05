@@ -70,6 +70,7 @@ class LauncherSettingsAndWidgetStateTest {
 
         val cfg = Cfg(prefs)
         cfg.applyPreset("news")
+        assertEquals(2, cfg.theme.intValue)
         assertTrue(cfg.wNews.value)
         assertTrue(cfg.wSports.value)
         assertTrue(cfg.wExchange.value)
@@ -89,6 +90,7 @@ class LauncherSettingsAndWidgetStateTest {
         assertEquals(false, prefs.getBoolean("wNews", true))
 
         cfg.applyPreset("family")
+        assertEquals(1, cfg.theme.intValue)
         assertTrue(cfg.modulePrayer.value)
         assertTrue(cfg.wPrayer.value)
         assertTrue(cfg.wQuran.value)
@@ -113,5 +115,9 @@ class LauncherSettingsAndWidgetStateTest {
         cfg.setBool("lite", cfg.lite, true)
         assertTrue(cfg.lite.value)
         assertTrue(prefs.getBoolean("lite", false))
+
+        cfg.flip("showStats", cfg.showStats)
+        assertEquals(false, cfg.showStats.value)
+        assertEquals(false, prefs.getBoolean("showStats", true))
     }
 }
