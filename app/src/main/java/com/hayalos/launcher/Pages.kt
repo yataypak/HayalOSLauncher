@@ -1171,6 +1171,157 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             update(next)
         }
     }
+    // Android'in resmi Settings intent'leri: üretici/Android sürümünde bulunmayanlar güvenli uyarı verir.
+    fun batchShortcutRows(section: Int): List<SRow> {
+        val shortcuts: Map<Int, List<Triple<String, String, String>>> = mapOf(
+            1 to listOf(
+                Triple("Gece ekranı ve mavi ışık filtresi", "Android destekliyorsa gece ekranı renk sıcaklığını yönetir", "android.settings.NIGHT_DISPLAY_SETTINGS"),
+                Triple("Altyazı biçimlendirme", "Altyazı boyutu, renk ve arka planını sistemde düzenler", "android.settings.CAPTIONING_SETTINGS"),
+                Triple("Otomatik ekran döndürme", "Telefon/tablet cihazlarda otomatik döndürme tercihlerini açar", "android.settings.AUTO_ROTATE_SETTINGS"),
+                Triple("Haftanın ilk günü", "Takvim uygulamaları için sistemde haftanın ilk gününü seçer", "android.settings.FIRST_DAY_OF_WEEK_SETTINGS"),
+                Triple("Ölçü birimi sistemi", "Metrik veya emperyal ölçü tercihlerini yönetir", "android.settings.MEASUREMENT_SYSTEM_SETTINGS"),
+                Triple("Sıcaklık birimi", "Desteklenen sistemlerde Celsius/Fahrenheit tercihini değiştirir", "android.settings.TEMPERATURE_UNIT_SETTINGS")
+            ),
+            2 to listOf(
+                Triple("Bölgesel tercihler", "Tarih, sayı ve bölgesel biçim tercihlerini sistemde yönetir", "android.settings.REGIONAL_PREFERENCES_SETTINGS"),
+                Triple("Ülke ve bölge seçimi", "Android'in sunduğu bölge ayarlarını açar", "android.settings.REGION_SETTINGS"),
+                Triple("Ana saat dilimi", "Destekleyen cihazlarda ev saat dilimini belirler", "android.settings.HOME_TIME_ZONE_SETTINGS"),
+                Triple("Sistem arama tercihleri", "Android'in genel arama sağlayıcısı ayarlarını açar", "android.search.action.SEARCH_SETTINGS"),
+                Triple("Uygulama arama ayarları", "Cihaz destekliyorsa uygulama araması tercihlerini yönetir", "android.settings.APP_SEARCH_SETTINGS"),
+                Triple("Hızlı başlatma kısayolları", "Sistemin sunduğu hızlı başlatma kısayollarını yapılandırır", "android.settings.QUICK_LAUNCH_SETTINGS"),
+                Triple("Kişisel sözlük", "Sistem klavyesinde kayıtlı kelimeleri yönetir", "android.settings.USER_DICTIONARY_SETTINGS"),
+                Triple("Tarih biçimi ve bölgesel takvim", "Android tarih ve takvim biçimi seçeneklerini açar", "android.settings.DATE_SETTINGS")
+            ),
+            3 to listOf(
+                Triple("Hızlı erişim cüzdanı", "Destekleyen cihazlarda kilit ekranı cüzdan kısayolunu yönetir", "android.settings.QUICK_ACCESS_WALLET_SETTINGS"),
+                Triple("VR bildirim dinleyicileri", "Sanal gerçeklik bildirim erişimi ayarlarını açar", "android.settings.VR_LISTENER_SETTINGS"),
+                Triple("WebView sağlayıcısı", "Destekleyen Android sürümlerinde sistem WebView sağlayıcısını seçer", "android.settings.WEBVIEW_SETTINGS"),
+                Triple("Sistem güncelleme ekranı", "Üreticinin Android sistem güncelleme sayfasını açar", "android.settings.SYSTEM_UPDATE_SETTINGS"),
+                Triple("Hafıza kartı yönetimi", "microSD veya çıkarılabilir depolama ayarlarını açar", "android.settings.MEMORY_CARD_SETTINGS")
+            ),
+            4 to listOf(
+                Triple("Uygulama tercihleri", "Yüklü uygulamaların sistem genelindeki yönetim ayarlarını açar", "android.settings.APPLICATION_SETTINGS"),
+                Triple("Varsayılan açılma bağlantıları", "HayalOS uygulamasının desteklenen bağlantı açma tercihlerini yönetir", "pkg:android.settings.APP_OPEN_BY_DEFAULT_SETTINGS"),
+                Triple("Uygulama kullanım ayrıntıları", "HayalOS için sunulan kullanım erişimi ayrıntılarını açar", "pkg:android.settings.APP_USAGE_SETTINGS"),
+                Triple("HayalOS uygulama dili", "Android destekliyorsa uygulamaya özel dil seçimini açar", "pkg:android.settings.APP_LOCALE_SETTINGS"),
+                Triple("Uygulama baloncuk bildirimleri", "HayalOS için baloncuk bildirim tercihlerini açar", "pkg:android.settings.APP_NOTIFICATION_BUBBLE_SETTINGS"),
+                Triple("Öne çıkarılmış bildirim izinleri", "Android sürümü destekliyorsa önemli bildirim yetkilerini açar", "pkg:android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS"),
+                Triple("Bildirim gönderen uygulamalar", "Bildirim oluşturan uygulamaların sistem listesini gösterir", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS")
+            ),
+            5 to listOf(
+                Triple("Fiziksel klavye düzeni", "USB veya Bluetooth klavyenin donanım düzenini yapılandırır", "android.settings.HARD_KEYBOARD_SETTINGS"),
+                Triple("Klavye dil ve alt düzenleri", "Etkin giriş yöntemlerinin dil ve alt düzenlerini yönetir", "android.settings.INPUT_METHOD_SUBTYPE_SETTINGS"),
+                Triple("Sesli giriş sağlayıcısı", "Desteklenen cihazlarda sesli giriş yöntemlerini seçer", "android.settings.VOICE_INPUT_SETTINGS"),
+                Triple("Otomatik doldurma hizmeti", "Android destekliyorsa otomatik doldurma sağlayıcısı seçimini açar", "pkg:android.settings.REQUEST_SET_AUTOFILL_SERVICE"),
+                Triple("Çevre birimi özelleştirme", "Üretici destekliyorsa kumanda ve bağlı çevre birimi özelleştirmelerini yönetir", "android.settings.MANAGE_PERIPHERAL_CUSTOMIZATION"),
+                Triple("Kısayol başlatıcı tercihleri", "Sistem hızlı başlatma kısayolları için yönetim ekranını açar", "android.settings.QUICK_LAUNCH_SETTINGS"),
+                Triple("Klavye sözlük yönetimi", "Kullanıcı tarafından eklenen kelime ve düzeltmeleri açar", "android.settings.USER_DICTIONARY_SETTINGS")
+            ),
+            6 to listOf(
+                Triple("Otomatik Rahatsız Etmeyin kuralları", "Zaman ve etkinlik tabanlı otomatik sessiz mod kurallarını yönetir", "android.settings.ACTION_CONDITION_PROVIDER_SETTINGS"),
+                Triple("Rahatsız Etmeyin öncelikleri", "İzin verilen arama, alarm ve bildirim önceliklerini ayarlar", "android.settings.ZEN_MODE_PRIORITY_SETTINGS"),
+                Triple("Gece ekranı sahnesi", "Cihazın yerleşik gece ekranı filtresini açar", "android.settings.NIGHT_DISPLAY_SETTINGS"),
+                Triple("Pil tasarrufu sahnesi", "Android enerji tasarrufu modunun sistem seçeneklerini açar", "android.settings.BATTERY_SAVER_SETTINGS"),
+                Triple("Ebeveyn gözetimi ayarları", "Üretici veya Android sürümü destekliyorsa gözetim ayarlarını açar", "android.settings.SUPERVISION_SETTINGS")
+            ),
+            7 to listOf(
+                Triple("Uygulama kilidi", "Üretici arayüzü sunuyorsa uygulama kilidi yönetimini açar", "android.settings.APP_LOCK_SETTINGS"),
+                Triple("Biyometrik kayıt", "Desteklenen cihazlarda parmak izi veya biyometrik kayıt ekranını açar", "android.settings.BIOMETRIC_ENROLL"),
+                Triple("Kimlik bilgisi sağlayıcısı", "Android destekliyorsa kimlik bilgisi sağlayıcı izinlerini yönetir", "pkg:android.settings.CREDENTIAL_PROVIDER"),
+                Triple("Gözetim ve aile denetimi", "Cihazda sunulan aile/gözetim ayarlarını açar", "android.settings.SUPERVISION_SETTINGS"),
+                Triple("Kişi erişim yönetimi", "Android destekliyorsa kişi yönetim izinlerini gösterir", "android.settings.MANAGE_CONTACTS"),
+                Triple("Asistan ses erişimi", "Destekleyen Android sürümlerinde asistan ses erişimini yönetir", "pkg:android.settings.MANAGE_ASSISTANT_AUDIO"),
+                Triple("Gelişmiş bellek koruması", "Destekleyen Android sürümlerinde bellek koruma ayarlarını açar", "android.settings.ADVANCED_MEMORY_PROTECTION_SETTINGS"),
+                Triple("Biyometrik ve ekran kilidi", "Üretici güvenlik ekranını destekliyorsa kilit yöntemlerini yönetir", "android.settings.SECURITY_SETTINGS")
+            ),
+            8 to listOf(
+                Triple("Donanım klavye ayarı", "Kumandaya bağlı USB/Bluetooth klavye düzenini açar", "android.settings.HARD_KEYBOARD_SETTINGS"),
+                Triple("Giriş yöntemi alt düzenleri", "Klavye dili ve tuş düzeni seçeneklerini gösterir", "android.settings.INPUT_METHOD_SUBTYPE_SETTINGS"),
+                Triple("Sesli komut girişi", "Uygun cihazlarda sesli giriş sağlayıcılarını yönetir", "android.settings.VOICE_INPUT_SETTINGS"),
+                Triple("Kullanıcı klavye sözlüğü", "Kumanda ile kullanılan klavyenin kişisel sözlüğünü düzenler", "android.settings.USER_DICTIONARY_SETTINGS"),
+                Triple("NFC cihaz ayarları", "NFC donanımı bulunan cihazlarda NFC ayarlarını açar", "android.settings.NFC_SETTINGS"),
+                Triple("NFC paylaşım ayarları", "Destekleyen cihazlarda NFC üzerinden paylaşım ayarlarını açar", "android.settings.NFCSHARING_SETTINGS"),
+                Triple("Temassız ödeme seçenekleri", "NFC ödeme donanımı ve servisi varsa tercihleri açar", "android.settings.NFC_PAYMENT_SETTINGS")
+            ),
+            9 to listOf(
+                Triple("Hızlı ses paneli", "Android destekliyorsa kompakt sistem ses panelini açar", "android.settings.panel.action.VOLUME"),
+                Triple("Altyazı ve işitme desteği", "Video altyazısı ve işitme erişilebilirliği seçeneklerini yönetir", "android.settings.CAPTIONING_SETTINGS"),
+                Triple("Sesli giriş ayarları", "Sesli giriş hizmeti ve giriş yöntemlerini sistemde yönetir", "android.settings.VOICE_INPUT_SETTINGS"),
+                Triple("Gece ekranı ve renk filtresi", "Gece görüntü filtresi ayarlarını açar", "android.settings.NIGHT_DISPLAY_SETTINGS"),
+                Triple("Ses çıkış paneli", "Cihaz destekliyorsa ses/çıkış hızlı ayar panelini açar", "android.settings.panel.action.VOLUME")
+            ),
+            10 to listOf(
+                Triple("Bildirim asistanı", "Android destekliyorsa bildirim asistanı hizmetlerini yönetir", "android.settings.NOTIFICATION_ASSISTANT_SETTINGS"),
+                Triple("Otomatik sessiz mod kuralları", "Bildirim ve sessiz mod için otomatik kural listesini açar", "android.settings.ACTION_CONDITION_PROVIDER_SETTINGS"),
+                Triple("Uygulama baloncukları", "Android destekliyorsa uygulama bildirim baloncuklarını yapılandırır", "pkg:android.settings.APP_NOTIFICATION_BUBBLE_SETTINGS"),
+                Triple("Önemli bildirim görünümü", "Destekleyen sürümlerde öne çıkarılmış bildirim izinlerini açar", "pkg:android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS"),
+                Triple("Bildirim gönderen uygulama listesi", "Bildirimleri olan uygulamaların sistem listesini gösterir", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS"),
+                Triple("Rahatsız Etmeyin öncelik listesi", "Öncelikli bildirim ve arama kurallarını düzenler", "android.settings.ZEN_MODE_PRIORITY_SETTINGS"),
+                Triple("Bildirim yönetimi", "Android'in genel bildirim yönetimi ekranını açar", "android.settings.NOTIFICATION_SETTINGS")
+            ),
+            11 to listOf(
+                Triple("Bilinmeyen kaynaklardan kurulum", "HayalOS için harici APK yükleme iznini kullanıcı onayına açar", "pkg:android.settings.MANAGE_UNKNOWN_APP_SOURCES"),
+                Triple("Tam ekran bildirim izni", "Destekleyen Android sürümlerinde tam ekran bildirim yetkisini yönetir", "pkg:android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT"),
+                Triple("Pil optimizasyonu istisnası iste", "HayalOS arka plan görevleri için pil istisnası isteğini açar", "pkg:android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"),
+                Triple("Arka plan veri kısıtlaması", "HayalOS için arka plan veri kısıtlaması ekranını açar", "pkg:android.settings.IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS"),
+                Triple("Otomatik doldurma izni", "Destekleyen sistemlerde otomatik doldurma hizmeti seçimini açar", "pkg:android.settings.REQUEST_SET_AUTOFILL_SERVICE"),
+                Triple("Medya yönetim izni", "Android destekliyorsa medya yönetim izni ekranını açar", "pkg:android.settings.REQUEST_MANAGE_MEDIA"),
+                Triple("Medya yönlendirme izni", "Desteklenen cihazlarda medya yönlendirme izin ekranını açar", "pkg:android.settings.REQUEST_MEDIA_ROUTING_CONTROL"),
+                Triple("Tüm dosya erişimi", "HayalOS için özel dosya yönetimi iznini açar", "pkg:android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION"),
+                Triple("Tüm uygulamaların dosya erişimi", "Android'in tüm dosya erişimi yetkisi listesini görüntüler", "android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION")
+            ),
+            12 to listOf(
+                Triple("Android sistem güncellemesi", "TV üreticisinin sistem yazılımı güncelleme sayfasını açar", "android.settings.SYSTEM_UPDATE_SETTINGS"),
+                Triple("Mevzuat ve cihaz sertifikaları", "Üretici sunuyorsa cihaz mevzuat bilgilerini gösterir", "android.settings.SHOW_REGULATORY_INFO"),
+                Triple("Sistem sürümü ve yapı numarası", "Android cihaz bilgileri ekranını açar", "android.settings.DEVICE_INFO_SETTINGS"),
+                Triple("Güncelleme güvenlik tercihleri", "Android sistem güvenliği ayarlarına yönlendirir", "android.settings.SECURITY_SETTINGS")
+            ),
+            13 to listOf(
+                Triple("Yeni hesap ekle", "Desteklenen hesap sağlayıcılarını Android'e ekleme ekranını açar", "android.settings.ADD_ACCOUNT"),
+                Triple("Hesap ve eşitleme seçenekleri", "Cihaz hesaplarının eşitleme ayarlarını açar", "android.settings.SYNC_SETTINGS"),
+                Triple("Yedekleme ve gizlilik merkezi", "Google/Android yedekleme ve gizlilik ayarlarına yönlendirir", "android.settings.PRIVACY_SETTINGS"),
+                Triple("Hesap eşitleme yönetimi", "Sistem hesaplarının senkronizasyon sayfasını açar", "android.settings.ACCOUNT_SYNC_SETTINGS")
+            ),
+            14 to listOf(
+                Triple("Uçak modu", "Destekleyen cihazlarda uçak modu sistem ayarlarını açar", "android.settings.AIRPLANE_MODE_SETTINGS"),
+                Triple("Mobil erişim noktası ve APN", "Telefon/tablet cihazlarda erişim noktası adlarını yönetir", "android.settings.APN_SETTINGS"),
+                Triple("Veri dolaşımı", "Mobil şebeke bulunan cihazlarda dolaşım seçeneklerini açar", "android.settings.DATA_ROAMING_SETTINGS"),
+                Triple("Hafıza kartı depolaması", "Çıkarılabilir depolama birimlerini yönetir", "android.settings.MEMORY_CARD_SETTINGS"),
+                Triple("Şebeke operatörü", "Mobil bağlantı destekleniyorsa operatör seçimini açar", "android.settings.NETWORK_OPERATOR_SETTINGS"),
+                Triple("NFC yönetimi", "NFC donanımı bulunan cihazlarda sistem ayarlarını açar", "android.settings.NFC_SETTINGS"),
+                Triple("Kablosuz ve bağlantı merkezi", "Wi-Fi, Bluetooth ve mobil ağ seçeneklerini tek ekranda açar", "android.settings.WIRELESS_SETTINGS"),
+                Triple("Android sistem araması", "Sistem ayarları arama sayfasını destekleyen cihazlarda açar", "android.settings.APP_SEARCH_SETTINGS")
+            ),
+            15 to listOf(
+                Triple("Wi-Fi statik IP", "IPTV ağı için desteklenen Wi-Fi statik IP ayarlarını açar", "android.settings.WIFI_IP_SETTINGS"),
+                Triple("VPN uygulama istisnaları", "HayalOS VPN hizmeti varsa uygulama istisnalarını yönetir", "pkg:android.settings.VPN_APP_EXCLUSION_SETTINGS"),
+                Triple("Kablosuz bağlantı ayarları", "Wi-Fi ve diğer kablosuz bağlantıları sistemde yönetir", "android.settings.WIRELESS_SETTINGS"),
+                Triple("Ağ ve veri kullanımı", "Destekleyen cihazlarda uygulama ve ağ veri kullanımını gösterir", "android.settings.DATA_USAGE_SETTINGS"),
+                Triple("Mobil veri dolaşımı", "Mobil ağ bulunan cihazlarda dolaşım tercihlerini açar", "android.settings.DATA_ROAMING_SETTINGS")
+            ),
+            16 to listOf(
+                Triple("NFC donanımı", "Oyun aksesuarları veya NFC kumanda bulunan cihazlarda ayarları açar", "android.settings.NFC_SETTINGS"),
+                Triple("Bluetooth bağlantı yöneticisi", "Bluetooth oyun kolu ve kablosuz aksesuar eşleştirmesini açar", "android.settings.BLUETOOTH_SETTINGS"),
+                Triple("Oyun aksesuarı özelleştirme", "Üretici desteği varsa bağlı çevre birimi ayarlarını açar", "android.settings.MANAGE_PERIPHERAL_CUSTOMIZATION"),
+                Triple("Oyun ekranı ve görüntü", "TV ekranı, çözünürlük ve görüntü seçeneklerine yönlendirir", "android.settings.DISPLAY_SETTINGS"),
+                Triple("Geliştirici ve grafik tanılama", "Android geliştirici seçeneklerini cihaz desteğine göre açar", "android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
+            )
+        )
+        return shortcuts[section].orEmpty().map { entry ->
+            SRow(entry.first, entry.second, "Ayarı aç") {
+                val packageScoped = entry.third.startsWith("pkg:")
+                val action = if (packageScoped) entry.third.removePrefix("pkg:") else entry.third
+                runCatching {
+                    val intent = Intent(action)
+                    if (packageScoped) intent.data = android.net.Uri.parse("package:${ctx.packageName}")
+                    ctx.startActivity(intent)
+                }.onFailure {
+                    Toast.makeText(ctx, "${entry.first}: Bu Android sürümü veya cihaz bu ayar ekranını sunmuyor.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     val rows = when (tab) {
         0 -> emptyList()
         1 -> listOf(
@@ -1667,7 +1818,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("HayalOS ayarlarını sıfırla", "Launcher tercihlerini varsayılana döndür", "Sıfırla") { c.reset(); store.resetAll() },
             SRow("Sürüm ve cihaz", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
         )
-    }
+    } + batchShortcutRows(tab)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 620.dp
