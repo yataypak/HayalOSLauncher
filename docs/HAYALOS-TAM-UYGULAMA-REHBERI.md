@@ -400,8 +400,6 @@ Wallpaper Center'a yönlendirir.
 
 ![HayalOS Ayarlar kategorileri — gerçek Android TV ekranı](screenshots/tv-emulator/03-ayarlar-genel.webp)
 
-![HayalOS Görünüm ayarları — gerçek Android TV ekranı](screenshots/tv-emulator/04-gorunum.webp)
-
 ## 13. Ana ekran, saat ve tarih
 
 Ayarlar → Ana ekran kategorisi.
@@ -987,7 +985,6 @@ Bu görüntü kullanıcı tarafından paylaşılan HayalOS Güncelleme Merkezi a
 | Ana ekran | [05-ana-ekran.webp](screenshots/tv-emulator/05-ana-ekran.webp) |
 | Kontrol Merkezi | [02-kontrol-merkezi.webp](screenshots/tv-emulator/02-kontrol-merkezi.webp) |
 | Ayarlar kategorileri | [03-ayarlar-genel.webp](screenshots/tv-emulator/03-ayarlar-genel.webp) |
-| Görünüm ayarları | [04-gorunum.webp](screenshots/tv-emulator/04-gorunum.webp) |
 | Uygulama listesi | [07-uygulamalar.webp](screenshots/tv-emulator/07-uygulamalar.webp) |
 | Favoriler | [36-favoriler.webp](screenshots/tv-emulator/36-favoriler.webp) |
 
