@@ -376,7 +376,7 @@ Misafir profilinde kişisel uygulama geçmişi gösterilmez. Geçmişi temizle s
 Ayarlar → Görünüm kategorisi.
 
 ### Tema
-Tema satırında OK/Enter ile bir sonraki tema seçilir. Seçili tema başlığı ve kısa açıklaması satırda görünür. Tema değişiminden sonra ana ekrana dönüp yerleşimi ve okunabilirliği kontrol et.
+Tema satırında OK/Enter ile kullanılabilir temalar arasında geçiş yap. Güncel ana tema kataloğunda CINEMA (derin gece ve mavi vurgu), AURORA (zümrüt/soğuk renkler ve yumuşak kartlar) ve MOSAIC (sıcak kor tonları ve geometrik kartlar) bulunur. Tema değişiminden sonra ana ekrana dönüp yerleşimi ve okunabilirliği kontrol et.
 
 ### Panel şeffaflığı
 Düşük, Orta ve Yüksek cam yüzey yoğunlukları arasında geçiş yapar. Daha düşük değer bazı kartlardaki cam efektini azaltır.
