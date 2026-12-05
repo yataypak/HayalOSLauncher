@@ -1089,6 +1089,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val notificationDuration = remember(notificationSettingsRevision) { notificationPrefs.getInt("duration_seconds", 6).coerceIn(3, 15) }
     val notificationIconVisible = remember(notificationSettingsRevision) { notificationPrefs.getBoolean("show_app_icon", true) }
     val notificationBodyVisible = remember(notificationSettingsRevision) { notificationPrefs.getBoolean("show_body_preview", true) }
+    val notificationBodyMaxLines = remember(notificationSettingsRevision) { notificationPrefs.getInt("body_max_lines", 2).coerceIn(1, 4) }
+    val notificationCardOpacity = remember(notificationSettingsRevision) { notificationPrefs.getInt("card_opacity", 95).coerceIn(65, 100) }
+    val notificationCardPosition = remember(notificationSettingsRevision) { notificationPrefs.getString("card_position", "top_end") ?: "top_end" }
     val backupOptions = remember(ctx) { ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE) }
     var backupSettingsRevision by remember { mutableIntStateOf(0) }
     val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
@@ -1408,6 +1411,28 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             },
             SRow("Bildirim metin önizlemesi", "Ekran üstü kartında bildirim gövdesini gösterir veya gizler", onOff(notificationBodyVisible)) {
                 notificationPrefs.edit().putBoolean("show_body_preview", !notificationBodyVisible).apply()
+                notificationSettingsRevision++
+            },
+            SRow("Bildirim kartı konumu", "Ekran üstü bildirim kartının ekranda açılacağı köşeyi seçer", when (notificationCardPosition) {
+                "top_start" -> "Sol üst"
+                "bottom_start" -> "Sol alt"
+                "bottom_end" -> "Sağ alt"
+                else -> "Sağ üst"
+            }) {
+                val positions = listOf("top_end", "top_start", "bottom_end", "bottom_start")
+                val index = positions.indexOf(notificationCardPosition).coerceAtLeast(0)
+                notificationPrefs.edit().putString("card_position", positions[(index + 1) % positions.size]).apply()
+                notificationSettingsRevision++
+            },
+            SRow("Bildirim kartı saydamlığı", "Kart zeminini %65 ile %100 arasında ayarlar", "$notificationCardOpacity%") {
+                val values = listOf(65, 75, 85, 95, 100)
+                val index = values.indexOf(notificationCardOpacity).coerceAtLeast(0)
+                notificationPrefs.edit().putInt("card_opacity", values[(index + 1) % values.size]).apply()
+                notificationSettingsRevision++
+            },
+            SRow("Bildirim metin satır sınırı", "Önizlemede gösterilecek en fazla bildirim gövdesi satırını belirler", "$notificationBodyMaxLines satır") {
+                val next = if (notificationBodyMaxLines >= 4) 1 else notificationBodyMaxLines + 1
+                notificationPrefs.edit().putInt("body_max_lines", next).apply()
                 notificationSettingsRevision++
             },
             SRow("Bildirim dinleme erişimi", "Medya ve bildirim kartları için Android bildirim erişimi ekranını açar", "Yönet") { ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
