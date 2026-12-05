@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -103,6 +104,38 @@ class LauncherSettingsAndWidgetStateTest {
         assertTrue(cfg.modulePrayer.value)
         assertTrue(cfg.wPrayer.value)
         assertTrue(cfg.wQuran.value)
+    }
+
+    @Test
+    fun appSortingSupportsAlphabeticUsageAndInstallDateModes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("hayalos_android_test_sort", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val cfg = Cfg(prefs)
+        val store = Store(prefs, context)
+        val icon = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+        val apps = listOf(
+            TvApp("Beta", "test.beta", icon, Kind.TOOLS, installed = 100L),
+            TvApp("Alfa", "test.alfa", icon, Kind.TOOLS, installed = 300L),
+            TvApp("Gamma", "test.gamma", icon, Kind.TOOLS, installed = 200L)
+        )
+        store.recordLaunch("test.beta")
+        store.recordLaunch("test.beta")
+        store.recordLaunch("test.gamma")
+        store.recordLaunch("test.alfa")
+
+        cfg.setInt("sort", cfg.sort, 0)
+        assertEquals(listOf("Alfa", "Beta", "Gamma"), orderApps(apps, cfg, store).map { it.label })
+        cfg.setInt("sort", cfg.sort, 3)
+        assertEquals(listOf("Gamma", "Beta", "Alfa"), orderApps(apps, cfg, store).map { it.label })
+        cfg.setInt("sort", cfg.sort, 1)
+        assertEquals("Beta", orderApps(apps, cfg, store).first().label)
+        cfg.setInt("sort", cfg.sort, 4)
+        assertEquals(listOf("Alfa", "Gamma", "Beta"), orderApps(apps, cfg, store).map { it.label })
+        cfg.setInt("sort", cfg.sort, 5)
+        assertEquals(listOf("Beta", "Gamma", "Alfa"), orderApps(apps, cfg, store).map { it.label })
+        cfg.setInt("sort", cfg.sort, 6)
+        assertEquals("Alfa", orderApps(apps, cfg, store).first().label)
     }
 
     @Test

@@ -132,9 +132,13 @@ import kotlin.math.sin
 val TrLocale = Locale("tr")
 
 fun orderApps(list: List<TvApp>, cfg: Cfg, store: Store): List<TvApp> {
-    val sorted = when (cfg.sort.intValue) {
+    val sorted = when (cfg.sort.intValue.coerceIn(0, 6)) {
         1 -> list.sortedWith(compareByDescending<TvApp> { store.counts[it.pkg] ?: 0 }.thenBy { it.label.lowercase(TrLocale) })
         2 -> list.sortedWith(compareByDescending<TvApp> { store.last[it.pkg] ?: 0L }.thenBy { it.label.lowercase(TrLocale) })
+        3 -> list.sortedWith(compareByDescending<TvApp> { it.label.lowercase(TrLocale) }.thenBy { it.pkg })
+        4 -> list.sortedWith(compareByDescending<TvApp> { it.installed }.thenBy { it.label.lowercase(TrLocale) })
+        5 -> list.sortedWith(compareBy<TvApp> { it.installed }.thenBy { it.label.lowercase(TrLocale) })
+        6 -> list.sortedWith(compareBy<TvApp> { store.counts[it.pkg] ?: 0 }.thenBy { it.label.lowercase(TrLocale) })
         else -> list.sortedBy { it.label.lowercase(TrLocale) }
     }
     return if (cfg.favFirst.value) sorted.sortedByDescending { it.pkg in store.favorites } else sorted
@@ -308,7 +312,7 @@ val AppTabs = listOf("Tümü", "Kullanıcı", "Sistem", "Oyun", "Medya", "Favori
 fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit) {
     val cfg = ui.cfg; val store = ui.store
     var tab by rememberSaveable { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
-    val sortNames = listOf("Alfabetik", "En çok kullanılan", "Son kullanılan")
+    val sortNames = listOf("A–Z", "En çok kullanılan", "Son kullanılan", "Z–A", "Yeni yüklenen", "Eski yüklenen", "En az kullanılan")
     val visible = all.filter { it.pkg !in store.hidden }
     val list = when (tab) {
         "Kullanıcı" -> orderApps(visible.filter { !it.system }, cfg, store)
@@ -324,7 +328,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val h = LocalTheme.current.hues
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Uygulama merkezi", list.size.toString() + " uygulama • uzun bas veya Menü tuşu: seçenekler", onBack) {
-            GlassButton("Sıralama: " + sortNames[cfg.sort.intValue.coerceIn(0, 2)], Icons.Rounded.Tune) { cfg.cycle("sort", cfg.sort, 3) }
+            GlassButton("Sıralama: " + sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], Icons.Rounded.Tune) { cfg.cycle("sort", cfg.sort, 7) }
             Spacer(Modifier.width(8.dp))
             GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
         }
@@ -1157,7 +1161,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             val hidden = all.filter { it.pkg in store.hidden }
             listOf(
                 SRow("Uygulama merkezi", "Yüklü uygulamalar ve kategoriler", "Aç") { ui.goApps("Tümü") },
-                SRow("Uygulama sıralaması", "Alfabetik / en çok / son kullanılan", listOf("Alfabetik", "En çok kullanılan", "Son kullanılan")[c.sort.intValue.coerceIn(0, 2)]) { c.cycle("sort", c.sort, 3) },
+                SRow("Uygulama sıralaması", "A–Z, Z–A, en çok/az kullanılan, son kullanılan veya yüklenme tarihine göre sırala", listOf("A–Z", "En çok kullanılan", "Son kullanılan", "Z–A", "Yeni yüklenen", "Eski yüklenen", "En az kullanılan")[c.sort.intValue.coerceIn(0, 6)]) { c.cycle("sort", c.sort, 7) },
                 SRow("Favorileri öne al", "Uygulama listelerinde favori önceliği", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
                 SRow("Favorileri yönet", "${store.favorites.size} uygulama", "Aç") { ui.goApps("Favoriler") },
                 SRow("Açık / son uygulamaları yönet", "Son kullanılan uygulamalar ve sistemden durdurma", "Aç") { ui.go("recent") },
