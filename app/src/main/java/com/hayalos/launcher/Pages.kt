@@ -1453,6 +1453,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Erişilebilirlik izni", "Sistem uygulama değiştirici ve desteklenen TV kısayolları için erişimi yönetir", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
             SRow("Konum ayarları", "Hava durumu ve konum kullanan hizmetler için cihaz konumunu yönetir", "Aç") { ui.system(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
             SRow("Pil optimizasyonu", "Android'in arka plan kısıtlamalarını ve pil optimizasyonu istisnalarını görüntüler", "Aç") { ui.system(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
+            SRow("Kesin alarm izni", "Namaz vakti ve zamanlanmış bildirimlerin kesin zamanlaması için Android erişimini yönet", "İzinleri aç") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + ctx.packageName))) }
+                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+            },
+            SRow("Tüm dosyalara erişim", "Yalnızca desteklenen yedek ve yerel dosya işlemleri için Android özel dosya erişimini yönet", "İzinleri aç") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }
+                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+            },
             SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimlerinin mevcut durumunu kontrol eder", "Yönet") { ui.go("permissions") },
             SRow("HayalOS uygulama bilgisi", "Android uygulama izinleri, depolama ve bildirim ayarlarını açar", "Uygulama bilgisi") {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
