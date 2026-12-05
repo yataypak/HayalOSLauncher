@@ -22,6 +22,26 @@ Sürüm kontrolü, yayın notları ve güncelleme alanı.
 
 > Görsel galerisi mevcut gerçek ekran görüntüleriyle sınırlıdır. Belgede ekran görüntüsü bulunmayan modüller için sahte arayüz görseli kullanılmamıştır.
 
+### Android TV ana ekranı
+
+![HayalOS gerçek Android TV ana ekranı](screenshots/tv-emulator/05-ana-ekran.webp)
+
+### Kontrol Merkezi ve ayarlar
+
+![HayalOS Kontrol Merkezi](screenshots/tv-emulator/02-kontrol-merkezi.webp)
+
+![HayalOS Ayarlar kategorileri](screenshots/tv-emulator/03-ayarlar-genel.webp)
+
+![HayalOS Görünüm ayarları](screenshots/tv-emulator/04-gorunum.webp)
+
+### Uygulama Merkezi ve favoriler
+
+![HayalOS Uygulama Merkezi](screenshots/tv-emulator/35-uygulama-merkezi.webp)
+
+![HayalOS Favoriler](screenshots/tv-emulator/36-favoriler.webp)
+
+*Görseller gerçek APK'dan alınmıştır. Emülatörde kurulu uygulama ve favori sayısı sınırlı olduğu için bazı listeler boş/seyrek görünür.*
+
 ## 1. Ürün özeti
 
 HayalOS, Android cihazın varsayılan ana ekranı olarak çalışabilen, televizyon kumandası ve büyük ekran kullanımına odaklı bir launcher'dır. Uygulama merkezi, kişiselleştirilebilir ana ekran, widget sistemi, medya/akış alanları, profil ve kumanda araçları tek arayüzde birleştirilir.
@@ -35,9 +55,15 @@ HayalOS, Android cihazın varsayılan ana ekranı olarak çalışabilen, televiz
 
 Tema sistemi yalnızca renk paleti değiştirmez. Tema seçimine göre ana ekranın kartları, uygulama kutucukları, saat alanı, odak vurgusu ve dock yerleşimi farklılaşabilir.
 
-### Tema aileleri
+### Tema kataloğu
 
-Depoda tanımlı tema seçenekleri; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşam paneli gibi görsel ailelere ayrılır. README'de listelenen tema adları arasında Cosmic Infinity, Obsidian Luxury, Cyber Dimension, Quantum Glass, Nebula, Aurora, Sunset Drift, Midnight Ocean, Crimson Forge, Sakura, Horizon One, Atlas Living, Zen Sanctuary, Cinema Immersion, Vatan & Miras, Apple TV Experience, webOS Cinema, Google TV Style, Fire TV Style, Samsung Tizen Style, Nova Prime, Aether Glass ve Noir Luxe bulunur. Tema sayısı ve adları kaynak kodundaki tema kataloğuna göre değişebilir.
+Güncel kaynak kodunda üç ana tema tanımlıdır:
+
+- **CINEMA:** Derin gece tonları, mavi vurgu, geniş ve yumuşak kart yüzeyleri.
+- **AURORA:** Zümrüt/soğuk renk vurguları, yumuşak köşeler ve dengeli cam yüzeyler.
+- **MOSAIC:** Sıcak kor tonları, keskin geometrik kartlar ve belirgin odak alanları.
+
+Önceki dokümanlarda yer alan 20'den fazla tema adı güncel `Themes.kt` kataloğunda bulunmadığı için kaldırılmıştır.
 
 ### Görünüm ayarları
 
@@ -49,9 +75,6 @@ Depoda tanımlı tema seçenekleri; kozmik, OLED, neon, cam, sinematik, minimali
 - Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan
 - Wallpaper Center üzerinden duvar kâğıdı seçimi
 
-### tvOS 26 Liquid Glass
-
-Liquid Glass teması diğer temaların ortak kart/dock düzeninden ayrı bir ana ekran kompozisyonu kullanır. Buzlu cam yüzeyler, geniş uygulama kutucukları, sinematik öneri alanı ve kendine ait dock/odak stilleri vardır. Diğer temaların widget şeridi ve dikey dock ayarları bu temaya bire bir uygulanmaz. Bu tema, diğer uygulamaların üzerinde sistem genelinde açılan bir overlay anlamına gelmez.
 
 ## 3. Uygulama merkezi
 
