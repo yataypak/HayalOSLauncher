@@ -1067,13 +1067,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
             SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
             SRow("Performans tasarrufu", "Animasyon ve arka plan yükünü azaltır; düşük güçlü cihazlarda akıcılığı artırmayı hedefler", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
-            SRow("Vurgu paleti", "Arayüzde kullanılan etkin renk paletini değiştirir", "Paleti değiştir") { c.cycle("palette", c.palette, Palettes.size) },
+            SRow("Widget kart renkleri ve şekilleri", "Her widget için vurgu rengi, köşe biçimi ve yüzey saydamlığını ayarlar", "Düzenle") { ui.go("widgets") },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") }
         )
         2 -> listOf(
             SRow("Saat biçimi", "Ana ekrandaki saat için 24 veya 12 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
             SRow("Tarih gösterimi", "Ana ekrandaki saat alanında tarihi göster veya gizle", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
-            SRow("Sistem bilgisi şeridi", "Ana ekranda RAM, depolama ve cihaz durum özetini gösterir", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
+            SRow("Widget görünürlüğü ve yerleşimi", "Ana ekrana hangi kartların ekleneceğini, boyutunu ve sırasını düzenler", "Düzenle") { ui.go("widgets") },
             SRow("Favori uygulama önceliği", "Uygulama rafı ve listelerinde favorileri üst sıralara alır", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
             SRow("Hava durumu şehri", "Hava durumu widget'ının veri aldığı şehri sırayla değiştirir", ui.city.name) { c.cycle("city", c.city, Cities.size) },
             SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() }
@@ -1262,7 +1262,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 c.setInt("feedRefreshMinutes", c.feedRefreshMinutes, steps[(index + 1) % steps.size])
             },
             SRow("Düşük bellek modu", "Widget ve akış arka plan işlerinin kaynak kullanımını azaltır", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
-            SRow("Sistem bilgi kartları", "Ana ekran sistem özeti gösterimini yönetir", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
             SRow("Android görüntü ayarları", "Ekran çözünürlüğü, yazı ölçeği ve görüntü davranışını açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
             SRow("Android ağ ayarları", "Wi‑Fi, Ethernet ve bağlantı durumunu Android ayarlarında yönetir", "Aç") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
             SRow("Performance Lab", "RAM, açılış süresi ve performans profilini ölçer", "Aç") { ui.go("perf") },
