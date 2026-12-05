@@ -217,10 +217,8 @@ jobs:
             adb shell pidof com.hayalos.launcher.debug
             adb shell screencap -p /sdcard/hayalos-mobile-home.png
             adb pull /sdcard/hayalos-mobile-home.png mobile-home.png
-            if adb logcat -d -t 500 | grep -E 'FATAL EXCEPTION|AndroidRuntime.*Process: com.hayalos.launcher.debug'; then
-              echo "::error::Mobil emülatöründe uygulama çökmesi bulundu."
-              exit 1
-            fi
+            # Emülatör eylemi komutları satır satır yürütür; çökme kontrolünü tek satır tut.
+            ! adb logcat -d -t 500 | grep -qE 'FATAL EXCEPTION|AndroidRuntime.*Process: com.hayalos.launcher.debug'
             gradle connectedDebugAndroidTest --stacktrace
 
       - name: Telefon emülatörü ekranını sakla
