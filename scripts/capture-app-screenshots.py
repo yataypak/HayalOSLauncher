@@ -8,6 +8,9 @@ from PIL import Image
 
 OUT = Path("docs/screenshots/tv-emulator")
 OUT.mkdir(parents=True, exist_ok=True)
+for stale in OUT.iterdir():
+    if stale.is_file():
+        stale.unlink()
 PKG = "com.hayalos.launcher.debug"
 ACTIVITY = "com.hayalos.launcher.MainActivity"
 COMPONENT = PKG + "/" + ACTIVITY
@@ -188,11 +191,6 @@ if not enter_settings():
 
 shot("03-ayarlar-genel", "HayalOS Ayarlar ana ekranı ve kategori gezinme alanı.")
 
-if tap("Görünüm", 8):
-    shot("04-gorunum", "Ayarlar içindeki Görünüm kategorisinin gerçek ekranı.")
-else:
-    print("WARN Görünüm ekranı açılamadı; bu görüntü atlandı.")
-
 # The left navigation item returns to the actual home page.
 if tap("Ana ekran", 8):
     shot("05-ana-ekran", "Gerçek HayalOS ana ekranı; sol ana gezinme alanı ve uygulama rafları.")
@@ -208,6 +206,25 @@ if tap("Favoriler", 8):
     shot("36-favoriler", "Gerçek Favoriler ekranı; ilk kurulumda henüz favori eklenmediyse boş görünür.")
 else:
     print("WARN Favoriler ekranı açılamadı; bu görüntü atlandı.")
+
+# Additional first-level TV pages. These are real app screens; empty states are retained as-is.
+if tap("Ana ekran", 8):
+    if tap("Oyunlar", 8):
+        shot("37-oyun-merkezi", "HayalOS yerleşik Oyun Merkezi; dört yerel oyunun gerçek seçim ekranı.")
+    else:
+        print("WARN Oyun Merkezi açılamadı; bu görüntü atlandı.")
+
+if tap("Ana ekran", 8):
+    if tap("Canlı TV", 8):
+        shot("38-canli-tv", "Canlı TV / IPTV ekranı; test ortamında kişisel yayın kaynağı eklenmemiştir.")
+    else:
+        print("WARN Canlı TV açılamadı; bu görüntü atlandı.")
+
+if tap("Ana ekran", 8):
+    if tap("Kütüphane", 8):
+        shot("39-medya-kutuphanesi", "Medya Merkezi / Kütüphane ekranı; test ortamında medya oturumu bulunmayabilir.")
+    else:
+        print("WARN Kütüphane açılamadı; bu görüntü atlandı.")
 
 manifest = {
     "source": "Actual HayalOS debug APK installed and launched on Android TV profile emulator",
