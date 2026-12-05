@@ -595,7 +595,7 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     Text("Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")", color = Ink.muted, fontSize = 10.sp)
                     Text("Bellek: " + s.ramText, color = Ink.muted, fontSize = 10.sp)
                     Text("USB aygıt: " + ui.live.usb, color = Ink.muted, fontSize = 10.sp)
-                    Text("HayalOS " + BuildConfig.VERSION_NAME + " Cosmic Infinity", color = Ink.muted, fontSize = 10.sp)
+                    Text("HayalOS " + BuildConfig.VERSION_NAME, color = Ink.muted, fontSize = 10.sp)
                 }
             }
         }
