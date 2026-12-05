@@ -31,25 +31,70 @@ object HayalUpdateNotifier {
     private const val CHANNEL = "hayalos_updates"
     private const val WORK = "hayalos_github_release_watch"
 
+    private val allowedIntervals = setOf(15, 30, 60, 180, 360, 720, 1440)
+
+    fun checkIntervalMinutes(context: Context): Int {
+        val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+        val saved = prefs.getInt("check_interval_minutes", 60)
+        return if (saved in allowedIntervals) saved else 60
+    }
+
+    fun setCheckIntervalMinutes(context: Context, minutes: Int) {
+        val safe = if (minutes in allowedIntervals) minutes else 60
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit()
+            .putInt("check_interval_minutes", safe).apply()
+        schedule(context)
+    }
+
+    fun wifiOnly(context: Context): Boolean =
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).getBoolean("wifi_only", false)
+
+    fun setWifiOnly(context: Context, enabled: Boolean) {
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit().putBoolean("wifi_only", enabled).apply()
+        schedule(context)
+    }
+
+    fun checkOnStartup(context: Context): Boolean =
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).getBoolean("check_on_startup", true)
+
+    fun setCheckOnStartup(context: Context, enabled: Boolean) {
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit().putBoolean("check_on_startup", enabled).apply()
+        schedule(context)
+    }
+
+    fun notificationsEnabled(context: Context): Boolean =
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).getBoolean("notify_updates", true)
+
+    fun setNotificationsEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit().putBoolean("notify_updates", enabled).apply()
+    }
+
     fun schedule(context: Context) {
         val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+        val manager = WorkManager.getInstance(context)
         if (!prefs.getBoolean("auto_check", true)) {
-            WorkManager.getInstance(context).apply { cancelUniqueWork(WORK); cancelUniqueWork("${WORK}_startup") }
+            manager.apply { cancelUniqueWork(WORK); cancelUniqueWork("${WORK}_startup") }
             return
         }
         createChannel(context)
         // WorkManager periyodik işlerde en az 15 dakika aralığına izin verir.
-        val request = PeriodicWorkRequestBuilder<HayalReleaseWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        val interval = checkIntervalMinutes(context).toLong()
+        val networkType = if (wifiOnly(context)) NetworkType.UNMETERED else NetworkType.CONNECTED
+        val constraints = Constraints.Builder().setRequiredNetworkType(networkType).build()
+        val request = PeriodicWorkRequestBuilder<HayalReleaseWorker>(interval, TimeUnit.MINUTES)
+            .setConstraints(constraints)
             .build()
-        val manager = WorkManager.getInstance(context)
-        manager.enqueueUniqueWork(
-            "${WORK}_startup",
-            ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<HayalReleaseWorker>()
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .build()
-        )
+        if (checkOnStartup(context)) {
+            manager.enqueueUniqueWork(
+                "${WORK}_startup",
+                ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<HayalReleaseWorker>()
+                    .setConstraints(constraints)
+                    .build()
+            )
+        } else {
+            manager.cancelUniqueWork("${WORK}_startup")
+        }
         manager.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
@@ -68,6 +113,7 @@ object HayalUpdateNotifier {
     }
 
     internal fun notifyUpdate(context: Context, tag: String, title: String): Boolean {
+        if (!notificationsEnabled(context)) return false
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         createChannel(context)
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
