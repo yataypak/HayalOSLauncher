@@ -1103,10 +1103,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             },
             SRow("Yaşam modülü", "Saat, hava, takvim, not ve dünya saati widget'larını birlikte yönetir", onOff(c.moduleLifestyle.value)) { c.setModuleEnabled("lifestyle", c.moduleLifestyle, !c.moduleLifestyle.value) },
             SRow("Namaz ve Kur’an modülü", "Namaz vakitleri ve Kur’an widget'larını birlikte etkinleştirir", onOff(c.modulePrayer.value)) { c.setModuleEnabled("prayer", c.modulePrayer, !c.modulePrayer.value) },
-            SRow("Haber akışı modülü", "Haber RSS widget'ının arka plan veri alımını yönetir", onOff(c.moduleNews.value)) { c.setModuleEnabled("news", c.moduleNews, !c.moduleNews.value) },
-            SRow("Spor akışı modülü", "Spor sonuçları widget'ının arka plan veri alımını yönetir", onOff(c.moduleSports.value)) { c.setModuleEnabled("sports", c.moduleSports, !c.moduleSports.value) },
-            SRow("Finans modülü", "Döviz widget'ının kur verisi yenilemesini yönetir", onOff(c.moduleFinance.value)) { c.setModuleEnabled("finance", c.moduleFinance, !c.moduleFinance.value) },
-            SRow("Medya modülü", "Medya ve kaldığın yerden devam kartlarının veri gösterimini yönetir", onOff(c.moduleMedia.value)) { c.setModuleEnabled("media", c.moduleMedia, !c.moduleMedia.value) },
+            SRow("Haber akışı modülü", "Haber RSS widget'larının ana ekranda gösterilmesini yönetir", onOff(c.moduleNews.value)) { c.setModuleEnabled("news", c.moduleNews, !c.moduleNews.value) },
+            SRow("Spor akışı modülü", "Spor sonuçları widget'larının ana ekranda gösterilmesini yönetir", onOff(c.moduleSports.value)) { c.setModuleEnabled("sports", c.moduleSports, !c.moduleSports.value) },
+            SRow("Finans modülü", "Döviz ve finans widget'larının ana ekranda gösterilmesini yönetir", onOff(c.moduleFinance.value)) { c.setModuleEnabled("finance", c.moduleFinance, !c.moduleFinance.value) },
+            SRow("Medya modülü", "Şu an çalıyor ve kaldığın yerden devam widget'larının görünürlüğünü yönetir", onOff(c.moduleMedia.value)) { c.setModuleEnabled("media", c.moduleMedia, !c.moduleMedia.value) },
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
         )
         4 -> {
@@ -1180,7 +1180,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("İki tuş kombinasyonları", "İki fiziksel tuşa birlikte basıldığında çalışacak eylemleri tanımla", "Kombinasyonlar") { ui.go("advanced_remote") },
             SRow("Sistem açık uygulama pencereleri", "Atadığın tuşla Android TV'nin gerçek uygulama değiştiricisini açmak için erişilebilirlik izni", "İzin ver") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüleyerek kumanda tuşlarını sınar", "Test et") { ui.go("keytest") },
-            SRow("Android giriş cihazları", "Bluetooth kumanda, klavye ve bağlı giriş aygıtlarını Android ayarlarında aç", "Aygıtlar") { ui.system(Settings.ACTION_INPUT_METHOD_SETTINGS) }
+            SRow("Bluetooth giriş aygıtları", "Bluetooth kumanda, klavye ve oyun kolu eşleştirme ekranını açar", "Aygıtları yönet") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) }
         )
         9 -> listOf(
             SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik ses seviyesini seçer", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
@@ -1238,7 +1238,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         16 -> listOf(
             SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları açar", "Başlat") { ui.go("games") },
             SRow("Bluetooth oyun kumandası", "Bluetooth oyun kolu ve kumanda eşleştirme ekranını açar", "Bağla") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
-            SRow("Klavye ve giriş aygıtları", "USB/Bluetooth klavye ve bağlı giriş aygıtlarının sistem ayarlarını açar", "Giriş ayarları") { ui.system(Settings.ACTION_INPUT_METHOD_SETTINGS) },
+            SRow("Bluetooth klavye ve kumanda", "Bluetooth klavye, oyun kolu veya kumanda eşleştirme ekranını açar", "Bağla") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
             SRow("Oyun görüntü ayarları", "Cihazın ekran ve görüntü çıkış seçeneklerini açar", "Görüntü") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) }
         )
         14 -> listOf(
