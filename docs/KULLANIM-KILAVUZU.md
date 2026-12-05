@@ -19,6 +19,30 @@ Aşağıdaki görseller HayalOS uygulamasından alınmış gerçek ekran görün
 
 *Güncelleme Merkezi, APK aktarımı, sürüm notları ve içerik güncelleme alanı.*
 
+### Android TV emülatöründe alınan gerçek ekranlar
+
+**Ana ekran**
+
+![HayalOS ana ekranı](screenshots/tv-emulator/05-ana-ekran.webp)
+
+**Kontrol Merkezi**
+
+![HayalOS Kontrol Merkezi](screenshots/tv-emulator/02-kontrol-merkezi.webp)
+
+**Ayarlar ve görünüm**
+
+![HayalOS Ayarlar](screenshots/tv-emulator/03-ayarlar-genel.webp)
+
+![HayalOS Görünüm ayarları](screenshots/tv-emulator/04-gorunum.webp)
+
+**Uygulama Merkezi ve Favoriler**
+
+![HayalOS Uygulama Merkezi](screenshots/tv-emulator/35-uygulama-merkezi.webp)
+
+![HayalOS Favoriler](screenshots/tv-emulator/36-favoriler.webp)
+
+*Bunlar fiziksel TV fotoğrafı değil, gerçek HayalOS APK'sının Android TV emülatöründe çalışırken alınan görüntüleridir. Temiz test cihazında uygulama/favori listeleri seyrek olabilir.*
+
 ## İçindekiler
 
 1. [İlk kurulum](#1-ilk-kurulum)
@@ -79,8 +103,7 @@ HayalOS'ta tema yalnızca arka plan rengini değiştirmez; desteklenen temalarda
 - **Görünüm:** Tema, renk/vurgu, yazı boyutu, köşe biçimi, yüzey ve odak görünümü gibi desteklenen tercihleri düzenler.
 - **Akıllı sahneler:** Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan gibi hazır tercih gruplarını uygular. Sahne uygulandığında mevcut kişisel düzenin her öğesi aynı biçimde korunmayabilir; değişiklik sonrası ana ekranı kontrol et.
 - **Wallpaper Center:** Cihazdan bir resim seçebilir veya desteklenen çevrim içi görsel kataloğunu kullanabilirsin.
-- **TV temaları:** Büyük ekran ve kumanda odağı için tasarlanan görsel stiller kullanılır. Her tema tüm widget türlerini aynı yerleşimde göstermeyebilir.
-- **Liquid Glass / tvOS tarzı ekran:** Bu tema ayrı kart ve odak yüzeyi kullanır; diğer temaların widget/dock yerleşimleriyle bire bir aynı görünmesi beklenmemelidir.
+- **TV temaları:** Kaynak kodundaki üç ana tema CINEMA, AURORA ve MOSAIC'tir. Renk, kart köşesi, yüzey ve Dock karakterleri birbirinden farklıdır.
 
 Bir tema değiştirdikten sonra Ayarlar'a dönüp dock ve Widget Studio seçeneklerini tekrar gözden geçir.
 
