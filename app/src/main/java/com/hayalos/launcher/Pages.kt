@@ -1041,6 +1041,22 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
+    LaunchedEffect(activeTheme.id) {
+        WidgetLayoutState.load(ctx, activeTheme.id, defaultWidgetsForTheme(activeTheme.id))
+    }
+    var automaticUpdateCheck by remember {
+        mutableStateOf(ctx.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).getBoolean("auto_check", true))
+    }
+    fun widgetSetting(key: String, title: String, description: String, enabled: Boolean, update: (Boolean) -> Unit): SRow {
+        val shown = WidgetLayoutState.isVisible(key) && enabled
+        return SRow(title, description, onOff(shown)) {
+            val next = !shown
+            if (WidgetLayoutState.isVisible(key) != next) {
+                WidgetLayoutState.toggleVisibility(ctx, activeTheme.id, key)
+            }
+            update(next)
+        }
+    }
     val rows = when (tab) {
         0 -> emptyList()
         1 -> listOf(
@@ -1050,18 +1066,48 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
             SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
-            SRow("Duvar kâğıdı", "Ana ekran arka planını seç", "Wallpaper Center") { ui.go("wallpaper") }
+            SRow("Performans tasarrufu", "Animasyon ve arka plan yükünü azaltır; düşük güçlü cihazlarda akıcılığı artırmayı hedefler", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
+            SRow("Vurgu paleti", "Arayüzde kullanılan etkin renk paletini değiştirir", "Paleti değiştir") { c.cycle("palette", c.palette, Palettes.size) },
+            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") }
         )
         2 -> listOf(
             SRow("Saat biçimi", "Ana ekrandaki saat için 24 veya 12 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
             SRow("Tarih gösterimi", "Ana ekrandaki saat alanında tarihi göster veya gizle", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
+            SRow("Sistem bilgisi şeridi", "Ana ekranda RAM, depolama ve cihaz durum özetini gösterir", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
+            SRow("Favori uygulama önceliği", "Uygulama rafı ve listelerinde favorileri üst sıralara alır", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
+            SRow("Hava durumu şehri", "Hava durumu widget'ının veri aldığı şehri sırayla değiştirir", ui.city.name) { c.cycle("city", c.city, Cities.size) },
             SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() }
         )
         3 -> listOf(
-            SRow("Widget Studio", "Yalnızca Namaz Vakitleri ve Kur’an kartlarını düzenle", "Düzenle") { ui.go("widgets") },
-            SRow("Namaz vakitleri widget'ı", "Günlük vakitler, sonraki vakit ve ezan durumu", onOff(c.wPrayer.value)) { c.flip("wPrayer", c.wPrayer) },
-            SRow("Kur’an widget’ı", "Ayet, sure ve Türkçe meal kartı", onOff(c.wQuran.value)) { c.flip("wQuran", c.wQuran) },
-            SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimi", "Ayarla") { ui.go("prayer_settings") }
+            SRow("Widget Studio", "Widget ekle/kaldır, konumlandır, genişlik ve yüksekliği ayarla", "Düzenle") { ui.go("widgets") },
+            widgetSetting("clock", "Saat ve tarih", "Dijital/analog saati ana ekrana ekler veya kaldırır", c.wClock.value) { c.setBool("wClock", c.wClock, it) },
+            widgetSetting("weather", "Hava durumu", "Seçili şehre ait sıcaklık ve hava koşullarını gösterir", c.wWeather.value) { c.setBool("wWeather", c.wWeather, it) },
+            widgetSetting("prayer", "Namaz vakitleri", "Günlük vakitleri ve sonraki vakti gösterir", c.wPrayer.value) { c.setBool("wPrayer", c.wPrayer, it) },
+            widgetSetting("quran", "Kur’an-ı Kerim", "Ayet, sure ve Türkçe meal kartını gösterir", c.wQuran.value) { c.setBool("wQuran", c.wQuran, it) },
+            widgetSetting("system", "Sistem durumu", "RAM, depolama, pil ve ağ özetini gösterir", c.wSystem.value) { c.setBool("wSystem", c.wSystem, it) },
+            widgetSetting("media", "Şu an çalıyor", "Android medya oturumundan oynatma bilgilerini gösterir", c.wMedia.value) { c.setBool("wMedia", c.wMedia, it) },
+            widgetSetting("continue", "Kaldığın yerden devam et", "Desteklenen medya oturumlarının son içeriğine dönüş sağlar", c.wContinue.value) { c.setBool("wContinue", c.wContinue, it) },
+            widgetSetting("recent", "Son uygulamalar", "Son açılan uygulamalara hızlı erişim sağlar", c.wRecent.value) { c.setBool("wRecent", c.wRecent, it) },
+            widgetSetting("favorites", "Favoriler", "Favori uygulamaları yatay kart olarak gösterir", c.wFav.value) { c.setBool("wFav", c.wFav, it) },
+            widgetSetting("quick", "Hızlı erişim", "Wi‑Fi, Bluetooth, ekran ve ses ayarlarına kısayol verir", c.wQuick.value) { c.setBool("wQuick", c.wQuick, it) },
+            widgetSetting("analog", "Analog saat", "Ana ekrana analog saat kartı ekler", c.wAnalog.value) { c.setBool("wAnalog", c.wAnalog, it) },
+            widgetSetting("calendar", "Takvim", "Aylık takvim görünümünü ekler", c.wCalendar.value) { c.setBool("wCalendar", c.wCalendar, it) },
+            widgetSetting("world", "Dünya saati", "İstanbul, Londra, New York, Tokyo ve Dubai saatlerini gösterir", c.wWorld.value) { c.setBool("wWorld", c.wWorld, it) },
+            widgetSetting("notes", "Kişisel not", "Düzenlenebilir kısa not kartını gösterir", c.wNote.value) { c.setBool("wNote", c.wNote, it) },
+            widgetSetting("timer", "Zamanlayıcı", "Kısa süreli geri sayım kartını ekler", c.wTimer.value) { c.setBool("wTimer", c.wTimer, it) },
+            widgetSetting("news", "Haberler / RSS", "Etkin RSS kaynaklarından haber başlıklarını gösterir", c.wNews.value) { c.setBool("wNews", c.wNews, it) },
+            widgetSetting("sports", "Spor sonuçları", "Etkin spor akışından skor ve fikstür başlıklarını gösterir", c.wSports.value) { c.setBool("wSports", c.wSports, it) },
+            widgetSetting("exchange", "Döviz kurları", "Desteklenen para birimlerinin güncel kur özetini gösterir", c.wExchange.value) { c.setBool("wExchange", c.wExchange, it) },
+            SRow("Uygulama özellik kartları", "Uygulama merkezinde seçtiğin uygulama kartlarını ana ekrana ekler", onOff(WidgetLayoutState.isVisible("appcards"))) {
+                WidgetLayoutState.toggleVisibility(ctx, activeTheme.id, "appcards")
+            },
+            SRow("Yaşam modülü", "Saat, hava, takvim, not ve dünya saati widget'larını birlikte yönetir", onOff(c.moduleLifestyle.value)) { c.setModuleEnabled("lifestyle", c.moduleLifestyle, !c.moduleLifestyle.value) },
+            SRow("Namaz ve Kur’an modülü", "Namaz vakitleri ve Kur’an widget'larını birlikte etkinleştirir", onOff(c.modulePrayer.value)) { c.setModuleEnabled("prayer", c.modulePrayer, !c.modulePrayer.value) },
+            SRow("Haber akışı modülü", "Haber RSS widget'ının arka plan veri alımını yönetir", onOff(c.moduleNews.value)) { c.setModuleEnabled("news", c.moduleNews, !c.moduleNews.value) },
+            SRow("Spor akışı modülü", "Spor sonuçları widget'ının arka plan veri alımını yönetir", onOff(c.moduleSports.value)) { c.setModuleEnabled("sports", c.moduleSports, !c.moduleSports.value) },
+            SRow("Finans modülü", "Döviz widget'ının kur verisi yenilemesini yönetir", onOff(c.moduleFinance.value)) { c.setModuleEnabled("finance", c.moduleFinance, !c.moduleFinance.value) },
+            SRow("Medya modülü", "Medya ve kaldığın yerden devam kartlarının veri gösterimini yönetir", onOff(c.moduleMedia.value)) { c.setModuleEnabled("media", c.moduleMedia, !c.moduleMedia.value) },
+            SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
         )
         4 -> {
             val hidden = all.filter { it.pkg in store.hidden }
@@ -1074,7 +1120,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 SRow("Kullanım geçmişini temizle", "HayalOS sayaçlarını sıfırlar", "Temizle") { store.clearUsage() },
                 SRow("Favorileri temizle", "Favori listesini sıfırlar", "Temizle") { store.clearFavorites() },
                 SRow("Özel adları sıfırla", "${store.names.size} özel ad", "Sıfırla") { store.names.keys.toList().forEach { store.rename(it, "") } },
-                SRow("Icon Studio", "Uygulama simgelerine özel görsel ata", "Aç") { ui.go("icons") }
+                SRow("Icon Studio", "Uygulama simgelerine özel görsel ata", "Aç") { ui.go("icons") },
+                SRow("Android uygulama yöneticisi", "Sistem uygulamaları, depolama ve uygulama izinlerini Android ayarlarında yönet", "Aç") { ui.system(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS) },
+                SRow("HayalOS uygulama bildirimleri", "Bu uygulamanın Android bildirim kanal ve izinlerini aç", "Yönet") {
+                    runCatching {
+                        ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                    }.onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+                }
             ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
         }
         5 -> listOf(
@@ -1107,52 +1159,87 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
         )
         6 -> listOf(
-            SRow("Sinema sahnesi", "Kızıl tema ve sade widget düzeni", "Uygula") { c.applyPreset("cinema") },
-            SRow("Oyun sahnesi", "Cyber tema ve güçlü odak", "Uygula") { c.applyPreset("game") },
-            SRow("Gece sahnesi", "Obsidian tema ve azaltılmış animasyon", "Uygula") { c.applyPreset("night") },
-            SRow("Minimal sahne", "Sade ana ekran", "Uygula") { c.applyPreset("minimal") },
-            SRow("Tasarruf sahnesi", "Animasyon ve efektleri azalt", "Uygula") { c.applyPreset("saver") },
-            SRow("Varsayılan sahne", "Standart düzene dön", "Uygula") { c.applyPreset("default") }
+            SRow("Sinema sahnesi", "Kızıl tema ve sade widget düzeni uygular", "Uygula") { c.applyPreset("cinema") },
+            SRow("Oyun sahnesi", "Cyber tema ve belirgin kumanda odağı uygular", "Uygula") { c.applyPreset("game") },
+            SRow("Gece sahnesi", "Koyu görünüm ve azaltılmış hareket uygular", "Uygula") { c.applyPreset("night") },
+            SRow("Minimal sahne", "Sade ana ekran widget düzeni uygular", "Uygula") { c.applyPreset("minimal") },
+            SRow("Tasarruf sahnesi", "Animasyon, açılış efekti ve görsel yükü azaltır", "Uygula") { c.applyPreset("saver") },
+            SRow("Varsayılan sahne", "Tema ve temel görünüm tercihlerini varsayılana döndürür", "Uygula") { c.applyPreset("default") },
+            SRow("Sahne bileşenleri", "Haber, spor, finans ve yaşam modüllerini ayrı ayrı düzenle", "Modüller") { ui.go("modules") }
         )
         7 -> listOf(
             SRow("Profiller ve ebeveyn PIN'i", "Ana kullanıcı, çocuk, misafir ve izinli uygulamalar", "Yönet") { ui.go("advanced") },
-            SRow("Cihaz güvenliği", "Secure ADB ve HDMI/TV girişleri", "Yönet") { ui.go("advanced_security") },
-         )
+            SRow("Çocuk profili izin listesi", "Çocuk hesabında açılmasına izin verilen uygulamaları seç", "Uygulamaları seç") { ui.go("advanced") },
+            SRow("Misafir profili", "Kişisel kullanım geçmişini göstermeyen geçici profil seçeneklerini yönet", "Profiller") { ui.go("advanced") },
+            SRow("PIN ve kilit güvenliği", "Ebeveyn PIN'i ve hatalı deneme korumasını düzenle", "Güvenlik") { ui.go("advanced") },
+            SRow("Cihaz güvenliği", "Secure ADB ve HDMI/TV girişlerini cihaz desteğine göre yönet", "Yönet") { ui.go("advanced_security") }
+        )
         8 -> listOf(
-            SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara eylem ata", "Yönet") { ui.go("advanced_remote") },
+            SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
+            SRow("Kumanda profilleri", "Android TV ve tanımlı kumanda profilleri arasından uygun olanı seç", "Profiller") { ui.go("advanced_remote") },
+            SRow("İki tuş kombinasyonları", "İki fiziksel tuşa birlikte basıldığında çalışacak eylemleri tanımla", "Kombinasyonlar") { ui.go("advanced_remote") },
             SRow("Sistem açık uygulama pencereleri", "Atadığın tuşla Android TV'nin gerçek uygulama değiştiricisini açmak için erişilebilirlik izni", "İzin ver") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüle", "Test et") { ui.go("keytest") }
+            SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüleyerek kumanda tuşlarını sınar", "Test et") { ui.go("keytest") },
+            SRow("Android giriş cihazları", "Bluetooth kumanda, klavye ve bağlı giriş aygıtlarını Android ayarlarında aç", "Aygıtlar") { ui.system(Settings.ACTION_INPUT_METHOD_SETTINGS) }
         )
         9 -> listOf(
-            SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
-            SRow("Açılış sesi", "Kısa açılış ses efekti", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
-            SRow("Medya merkezi", "Aktif MediaSession ve oynatma kontrolleri", "Aç") { ui.go("nowplaying") }
+            SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik ses seviyesini seçer", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
+            SRow("Açılış sesi", "HayalOS açılırken kısa ses efektini çalar veya susturur", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
+            SRow("Android ses ayarları", "Sistem ses seviyesi, çıkış ve ses cihazı seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_SOUND_SETTINGS) },
+            SRow("Medya bildirim erişimi", "Desteklenen uygulamaların oynatma bilgisini okuyabilmek için bildirim erişimini açar", "İzinler") { ui.go("permissions") },
+            SRow("Medya merkezi", "Aktif MediaSession ve oynatma kontrollerini gösterir", "Aç") { ui.go("nowplaying") }
         )
         10 -> listOf(
-            SRow("Bildirim merkezi", "${ui.live.notifCount} bildirim", "Aç") { ui.go("notif") },
-         )
+            SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
+            SRow("Bildirim dinleme erişimi", "Medya ve bildirim kartları için Android bildirim erişimi ekranını açar", "Yönet") { ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
+            SRow("Rahatsız Etmeyin", "Sessiz mod ve öncelikli bildirim izinlerini yönetir", "Ayarlar") { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
+            SRow("Uygulama bildirimleri", "HayalOS bildirim kanallarını ve izinlerini Android ekranında yönetir", "Yönet") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+            },
+            SRow("Tüm bildirim ayarları", "Cihazdaki uygulamaların bildirim davranışlarını açar", "Android ayarları") { ui.system(Settings.ACTION_NOTIFICATION_SETTINGS) }
+        )
         11 -> listOf(
-            SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "YouTube, Prime Video ve destekleyen uygulamaların yayınladığı kartları oku", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
+            SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
                 val activity = ctx.findActivity()
                 if (activity != null) activity.requestPermissions(arrayOf("android.permission.READ_TV_LISTINGS"), 4310)
                 else Toast.makeText(ctx, "İzin isteği açılamadı. TV ayarlarından HayalOS izinlerini kontrol et.", Toast.LENGTH_LONG).show()
             },
-            SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimleri", "Yönet") { ui.go("permissions") }
+            SRow("Bildirim dinleme izni", "Medya oturumu başlıkları ve bildirim kartları için erişimi yönetir", "Aç") { ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
+            SRow("Erişilebilirlik izni", "Sistem uygulama değiştirici ve desteklenen TV kısayolları için erişimi yönetir", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+            SRow("Konum ayarları", "Hava durumu ve konum kullanan hizmetler için cihaz konumunu yönetir", "Aç") { ui.system(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
+            SRow("Pil optimizasyonu", "Android'in arka plan kısıtlamalarını ve pil optimizasyonu istisnalarını görüntüler", "Aç") { ui.system(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
+            SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimlerinin mevcut durumunu kontrol eder", "Yönet") { ui.go("permissions") },
+            SRow("HayalOS uygulama bilgisi", "Android uygulama izinleri, depolama ve bildirim ayarlarını açar", "Uygulama bilgisi") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
+                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
+            }
         )
         12 -> listOf(
-            SRow("Update Center", "Yeni GitHub sürümlerini kontrol et ve onaylayarak kur", "Aç") { ui.go("update") }
+            SRow("Update Center", "Yeni GitHub sürümlerini kontrol et, sürüm notlarını incele ve onaylayarak kur", "Aç") { ui.go("update") },
+            SRow("Otomatik güncelleme kontrolü", "İnternet varken yeni HayalOS yayınlarını arka planda kontrol eder", onOff(automaticUpdateCheck)) {
+                automaticUpdateCheck = !automaticUpdateCheck
+                HayalUpdateNotifier.setAutomaticCheck(ctx, automaticUpdateCheck)
+            },
+            SRow("Güncellemeleri elle denetle", "Güncelleme merkezini açarak mevcut yayınları hemen kontrol et", "Kontrol et") { ui.go("update") }
         )
         13 -> listOf(
-            SRow("Ayarları dışa aktar", "JSON yedeği oluştur", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
-            SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğini geri yükle", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() }
+            SRow("Ayarları dışa aktar", "Desteklenen launcher tercihlerini JSON yedeği olarak kaydeder", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
+            SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğindeki desteklenen ayarları geri yükler", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() },
+            SRow("Android yedekleme ve gizlilik", "Cihazın Google yedekleme, gizlilik ve sistem geri yükleme seçeneklerini açar", "Android ayarları") { ui.system(Settings.ACTION_PRIVACY_SETTINGS) }
         )
         15 -> listOf(
-            SRow("IPTV / Akış Merkezi", "M3U, M3U8 bağlantısı, yerel liste dosyası ve Xtream hesabı yönetimi", "Aç") { ui.go("iptv_settings") },
-            SRow("Canlı TV", "Kanal, film ve dizi akışlarını aç", "Başlat") { ui.go("iptv") }
+            SRow("IPTV / Akış Merkezi", "M3U, M3U8 bağlantısı, yerel liste dosyası ve Xtream hesabı yönetimini açar", "Aç") { ui.go("iptv_settings") },
+            SRow("Canlı TV", "Kanal, film ve dizi akışlarını açar", "Başlat") { ui.go("iptv") },
+            SRow("Ağ bağlantısını kontrol et", "Yayın listesi ve EPG yüklenmiyorsa cihaz ağ ayarlarını aç", "Ağ ayarları") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
+            SRow("Uygulama izinleri", "Yerel M3U dosyası veya medya kaynağı erişiminde Android izinlerini kontrol et", "İzinler") { ui.go("permissions") },
+            SRow("Oynatıcı ve kaynak ayarları", "M3U, M3U8, Xtream, EPG ve oynatıcı tercihlerini düzenle", "Yönet") { ui.go("iptv_settings") }
         )
         16 -> listOf(
-            SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları aç", "Başlat") { ui.go("games") },
-            SRow("Oyun kumandası", "Bluetooth veya USB oyun kumandası bağlayarak uyumlu oyunlarda kullan", "Android desteği") {}
+            SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları açar", "Başlat") { ui.go("games") },
+            SRow("Bluetooth oyun kumandası", "Bluetooth oyun kolu ve kumanda eşleştirme ekranını açar", "Bağla") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
+            SRow("Klavye ve giriş aygıtları", "USB/Bluetooth klavye ve bağlı giriş aygıtlarının sistem ayarlarını açar", "Giriş ayarları") { ui.system(Settings.ACTION_INPUT_METHOD_SETTINGS) },
+            SRow("Oyun görüntü ayarları", "Cihazın ekran ve görüntü çıkış seçeneklerini açar", "Görüntü") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) }
         )
         14 -> listOf(
             SRow(
@@ -1169,7 +1256,16 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 catch (_: Exception) { Toast.makeText(ctx, "Erişilebilirlik ayarları açılamadı.", Toast.LENGTH_LONG).show() }
             },
             SRow("Modüler özellik yönetimi", "Haber, spor, döviz, medya ve widget gruplarını aç veya kapat", "Yönet") { ui.go("modules") },
-            SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
+            SRow("Haber ve spor yenileme aralığı", "Arka plan haber, spor ve döviz sorgularının bekleme süresini belirler", "${c.feedRefreshMinutes.intValue} dk") {
+                val steps = listOf(5, 10, 15, 30, 60)
+                val index = steps.indexOf(c.feedRefreshMinutes.intValue).coerceAtLeast(0)
+                c.setInt("feedRefreshMinutes", c.feedRefreshMinutes, steps[(index + 1) % steps.size])
+            },
+            SRow("Düşük bellek modu", "Widget ve akış arka plan işlerinin kaynak kullanımını azaltır", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
+            SRow("Sistem bilgi kartları", "Ana ekran sistem özeti gösterimini yönetir", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
+            SRow("Android görüntü ayarları", "Ekran çözünürlüğü, yazı ölçeği ve görüntü davranışını açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
+            SRow("Android ağ ayarları", "Wi‑Fi, Ethernet ve bağlantı durumunu Android ayarlarında yönetir", "Aç") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
+            SRow("Performance Lab", "RAM, açılış süresi ve performans profilini ölçer", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
