@@ -1461,6 +1461,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }
                     .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             },
+            SRow("Diğer uygulamaların üzerinde gösterme", "HayalOS'un desteklenen kayan panelleri ve ekran üstü bildirimleri için özel erişimi yönet", if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(ctx)) "Açık" else "İzinleri aç") {
+                if (Build.VERSION.SDK_INT >= 23) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${ctx.packageName}"))) }
+                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+            },
+            SRow("Sistem ayarlarını değiştirme", "Desteklenen cihazlarda parlaklık ve sistem tercihlerini değiştirme erişimini yönet", if (Build.VERSION.SDK_INT >= 23 && Settings.System.canWrite(ctx)) "Açık" else "İzinleri aç") {
+                if (Build.VERSION.SDK_INT >= 23) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
+                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+            },
+            SRow("Uygulama kullanım erişimi", "Uygulama kullanım istatistikleri ve son kullanılanlar için Android özel erişim ekranını aç", "Ayarları aç") { ui.system(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
             SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimlerinin mevcut durumunu kontrol eder", "Yönet") { ui.go("permissions") },
             SRow("HayalOS uygulama bilgisi", "Android uygulama izinleri, depolama ve bildirim ayarlarını açar", "Uygulama bilgisi") {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
