@@ -111,7 +111,7 @@ Dock, favori uygulamalara hızlı erişim sağlar.
 - Arka plan ve saydamlık
 - Tema bazlı dock yönü ve yerleşim tercihleri
 
-Dock seçenekleri seçili temaya göre farklı davranabilir. Liquid Glass gibi özel kompozisyon kullanan temalarda ortak dock ayarlarının tamamı geçerli olmayabilir.
+Dock seçeneklerinin kapsamı seçili temaya ve ekran düzenine göre değişebilir.
 
 ## 5. Widget Studio
 
