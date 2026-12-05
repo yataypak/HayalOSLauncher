@@ -117,13 +117,25 @@ object ClockAppearancePrefs {
     }
 }
 
+val HayalWidgetKeys = listOf(
+    "clock", "weather", "prayer", "quran", "system", "media", "continue",
+    "recent", "favorites", "quick", "analog", "calendar", "world", "notes",
+    "timer", "news", "sports", "exchange", "appcards"
+)
+
 fun defaultWidgetsForTheme(themeId: String): Set<String> = setOf("prayer", "quran")
 
-private fun defaultWidgetWidth(key: String): Int = when (key) { "prayer", "quran" -> 440; else -> 218 }
+private fun defaultWidgetWidth(key: String): Int = when (key) {
+    "prayer", "quran" -> 440
+    "weather", "media", "system", "news", "sports", "exchange" -> 300
+    else -> 240
+}
 
 private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) {
     "prayer", "quran" -> 230
-    else -> 86
+    "news", "sports", "exchange" -> 160
+    "timer" -> 104
+    else -> 132
 }
 
 object WidgetLayoutState {
@@ -142,7 +154,7 @@ object WidgetLayoutState {
     val contentScales = mutableStateMapOf<String, Float>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val defaults = listOf("prayer", "quran")
+    private val defaults = HayalWidgetKeys
 
     fun load(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         if (loadedTheme == themeId) return
@@ -150,7 +162,13 @@ object WidgetLayoutState {
         val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
-        defaults.forEach { sizes[it] = prefs.getInt("size.$themeId.$it", 1).coerceIn(1, 2); customWidths[it] = prefs.contains("width.$themeId.$it"); customHeights[it] = prefs.contains("height.$themeId.$it"); widths[it] = if (it in setOf("prayer", "quran")) prefs.getInt("width.$themeId.$it", defaultWidgetWidth(it)).coerceIn(380, 520) else defaultWidgetWidth(it); heights[it] = if (it in setOf("prayer", "quran")) prefs.getInt("height.$themeId.$it", defaultWidgetHeight(themeId, it)).coerceIn(210, 280) else defaultWidgetHeight(themeId, it) }
+        defaults.forEach { key ->
+            sizes[key] = prefs.getInt("size.$themeId.$key", 1).coerceIn(1, 2)
+            customWidths[key] = prefs.contains("width.$themeId.$key")
+            customHeights[key] = prefs.contains("height.$themeId.$key")
+            widths[key] = prefs.getInt("width.$themeId.$key", defaultWidgetWidth(key)).coerceIn(120, 640)
+            heights[key] = prefs.getInt("height.$themeId.$key", defaultWidgetHeight(themeId, key)).coerceIn(72, 360)
+        }
         val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
@@ -199,10 +217,21 @@ object WidgetLayoutState {
     }
 
     private fun save(context: Context, themeId: String) {
-        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
-            .putString("order.$themeId", order.joinToString(","))
+        val editor = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
+            .putString("order.$themeId", order.filter { it in defaults }.distinct().joinToString(","))
             .putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(","))
-            .apply()
+        defaults.forEach { key ->
+            editor.putInt("size.$themeId.$key", sizes[key] ?: 1)
+                .putInt("width.$themeId.$key", width(key))
+                .putInt("height.$themeId.$key", height(key))
+                .putFloat("contentScale.$themeId.$key", contentScale(key))
+                .putString("title.$themeId.$key", title(key))
+                .putInt("accent.$themeId.$key", accent(key))
+                .putInt("shape.$themeId.$key", shapes[key] ?: 0)
+                .putFloat("surfaceAlpha.$themeId.$key", rawAlpha(key))
+                .putBoolean("surfaceEnabled.$themeId.$key", surfaceEnabled[key] != false)
+        }
+        editor.apply()
         val snapshot = defaults.associateWith { sizes[it] ?: 1 }
         io.launch { HayalSettingsRepository(context).setWidgetLayout(themeId, order.joinToString(","), snapshot) }
     }
@@ -270,6 +299,8 @@ object WidgetLayoutState {
     }
 
     fun toggleVisibility(context: Context, themeId: String, key: String) {
+        if (key !in defaults) return
+        if (key !in order) order.add(key)
         visibility[key] = !(visibility[key] ?: false)
         save(context, themeId)
     }
@@ -292,11 +323,13 @@ object WidgetLayoutState {
     }
 
     fun resize(context: Context, themeId: String, key: String, width: Int? = null, height: Int? = null) {
-        if (width != null) { widths[key] = width.coerceIn(80, 640); customWidths[key] = true }
-        if (height != null) { heights[key] = height.coerceIn(50, 360); customHeights[key] = true }
+        if (key !in defaults) return
+        if (width != null) { widths[key] = width.coerceIn(120, 640); customWidths[key] = true }
+        if (height != null) { heights[key] = height.coerceIn(72, 360); customHeights[key] = true }
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
-            .putInt("width.$themeId.$key", widths[key] ?: 218)
-            .putInt("height.$themeId.$key", heights[key] ?: 145).apply()
+            .putInt("width.$themeId.$key", widths[key] ?: defaultWidgetWidth(key))
+            .putInt("height.$themeId.$key", heights[key] ?: defaultWidgetHeight(themeId, key))
+            .apply()
     }
 
     fun accent(key: String): Int = accents[key] ?: -1
@@ -324,19 +357,38 @@ object WidgetLayoutState {
     }
 
     fun cycleSize(context: Context, themeId: String, key: String) {
+        if (key !in defaults) return
         val next = if ((sizes[key] ?: 1) == 1) 2 else 1
         sizes[key] = next
-        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("size.$themeId.$key", next).apply()
+        val factor = if (next == 2) 1.25f else 1f
+        resize(
+            context, themeId, key,
+            width = (defaultWidgetWidth(key) * factor).toInt(),
+            height = (defaultWidgetHeight(themeId, key) * factor).toInt()
+        )
         save(context, themeId)
     }
 
     fun reset(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
         order.clear()
         order.addAll(defaults)
-        defaults.forEach { sizes[it] = 1; widths[it] = defaultWidgetWidth(it); heights[it] = defaultWidgetHeight(themeId, it); visibility[it] = it in defaultVisible; accents[it] = -1; shapes[it] = 0; surfaceAlpha[it] = 0.16f; surfaceEnabled[it] = true }
+        defaults.forEach {
+            sizes[it] = 1
+            widths[it] = defaultWidgetWidth(it)
+            heights[it] = defaultWidgetHeight(themeId, it)
+            visibility[it] = it in defaultVisible
+            accents[it] = -1
+            shapes[it] = 0
+            surfaceAlpha[it] = 0.16f
+            surfaceEnabled[it] = true
+            customWidths[it] = false
+            customHeights[it] = false
+            customTitles[it] = ""
+            contentScales[it] = 1f
+        }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.remove("width.$themeId.$it"); e.remove("height.$themeId.$it"); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0); e.putBoolean("surfaceEnabled.$themeId.$it", true); e.putFloat("surfaceAlpha.$themeId.$it", 0.16f); customWidths[it] = false; customHeights[it] = false }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.remove("width.$themeId.$it"); e.remove("height.$themeId.$it"); e.remove("title.$themeId.$it"); e.putFloat("contentScale.$themeId.$it", 1f); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0); e.putBoolean("surfaceEnabled.$themeId.$it", true); e.putFloat("surfaceAlpha.$themeId.$it", 0.16f); customWidths[it] = false; customHeights[it] = false }; e.apply() }
         val migratedKeys = buildSet {
             add("order.$themeId"); add("visible.$themeId")
             defaults.forEach { key ->
@@ -401,12 +453,11 @@ fun WidgetEditDialog(
             }
             Text("Arka plan saydamlığı: %${(WidgetLayoutState.rawAlpha(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
             Slider(value = WidgetLayoutState.rawAlpha(key), onValueChange = { WidgetLayoutState.setSurface(context, themeId, key, true, it) }, valueRange = 0f..1f)
-            val moveColumns = (LocalConfiguration.current.screenWidthDp / 218).coerceAtLeast(1)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                GlassButton("←", Icons.Rounded.KeyboardArrowLeft, Modifier.weight(1f)) { WidgetLayoutState.moveDirectional(context, themeId, key, -1, 0, moveColumns) }
-                GlassButton("↑", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.moveDirectional(context, themeId, key, 0, -1, moveColumns) }
-                GlassButton("↓", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.moveDirectional(context, themeId, key, 0, 1, moveColumns) }
-                GlassButton("→", Icons.Rounded.KeyboardArrowRight, Modifier.weight(1f)) { WidgetLayoutState.moveDirectional(context, themeId, key, 1, 0, moveColumns) }
+                GlassButton("←", Icons.Rounded.KeyboardArrowLeft, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
+                GlassButton("↑", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
+                GlassButton("↓", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
+                GlassButton("→", Icons.Rounded.KeyboardArrowRight, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
             }
             if (key == "clock") {
                 ClockAppearancePrefs.load(context)
