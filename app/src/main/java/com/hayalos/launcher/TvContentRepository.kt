@@ -137,10 +137,12 @@ object MobileMediaContentRepository {
             val manager = safe.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
             manager.getActiveSessions(listener)
         }.getOrElse {
+            // Erişim izni açık olup üretici servisi henüz bağlamadıysa izin durumunu
+            // kapalı göstermeyiz; bildirim köprüsünden ve yerel geçmişten kartları sun.
             val noticeItems = readMediaNotices(safe)
             val merged = merge(history, noticeItems, emptyList())
             persist(safe, merged)
-            return MobileMediaSnapshot(merged, false, 0)
+            return MobileMediaSnapshot(merged, enabled, 0)
         }
 
         val now = System.currentTimeMillis()
