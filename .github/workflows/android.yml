@@ -30,6 +30,7 @@ jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -84,7 +85,7 @@ jobs:
           : > build.log
           for attempt in 1 2 3; do
             echo "Debug derleme denemesi: $attempt/3"
-            if gradle --no-daemon clean assembleDebug 2>&1 | tee -a build.log; then
+            if gradle --no-daemon --console=plain --stacktrace clean assembleDebug 2>&1 | tee -a build.log; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
