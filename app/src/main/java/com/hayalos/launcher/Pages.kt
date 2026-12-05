@@ -1437,15 +1437,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                 item {
                     GuideScreenshotCard(
                         modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Görünüm",
-                        caption = "Tema ve görünüm tercihleri ekranı.",
-                        assetName = "tv-gorunum.webp",
-                        imageHeight = 220.dp
-                    )
-                }
-                item {
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
                         title = "Gerçek ekran • Uygulama Merkezi",
                         caption = "Cihaza kurulu uygulamaları listeleyen ekran.",
                         assetName = "tv-uygulamalar.webp",
@@ -1504,13 +1495,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                     title = "Gerçek ekran • Ayarlar",
                     caption = "Ayar kategorileri ve seçenek alanı.",
                     assetName = "tv-ayarlar.webp",
-                    imageHeight = 220.dp
-                )
-                2 -> GuideScreenshotCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    title = "Gerçek ekran • Görünüm",
-                    caption = "Tema ve görünüm tercihlerinin gerçek ekranı.",
-                    assetName = "tv-gorunum.webp",
                     imageHeight = 220.dp
                 )
                 3 -> {
