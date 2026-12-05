@@ -5,12 +5,6 @@
   "resolution": "1920x1080",
   "screenshots": [
     {
-      "file": "01-ana-ekran.webp",
-      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
-      "resolution": "1440x810",
-      "note": "HayalOS açılış animasyonunun yıldız alanı ve merkez ışık görünümü."
-    },
-    {
       "file": "02-kontrol-merkezi.webp",
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
