@@ -392,7 +392,32 @@ private val remoteKeys = listOf(
     KeyEvent.KEYCODE_PROG_RED to "Kırmızı", KeyEvent.KEYCODE_PROG_GREEN to "Yeşil",
     KeyEvent.KEYCODE_PROG_YELLOW to "Sarı", KeyEvent.KEYCODE_PROG_BLUE to "Mavi",
     KeyEvent.KEYCODE_TV to "TV", KeyEvent.KEYCODE_CHANNEL_UP to "Kanal +",
-    KeyEvent.KEYCODE_CHANNEL_DOWN to "Kanal −"
+    KeyEvent.KEYCODE_CHANNEL_DOWN to "Kanal −",
+    KeyEvent.KEYCODE_MEDIA_PLAY to "Medya oynat",
+    KeyEvent.KEYCODE_MEDIA_PAUSE to "Medya duraklat",
+    KeyEvent.KEYCODE_MEDIA_STOP to "Medya durdur",
+    KeyEvent.KEYCODE_MEDIA_REWIND to "Geri sar",
+    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to "İleri sar",
+    KeyEvent.KEYCODE_MEDIA_RECORD to "Kayıt",
+    KeyEvent.KEYCODE_MEDIA_EJECT to "Çıkar",
+    KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK to "Ses izi",
+    KeyEvent.KEYCODE_MEDIA_CLOSE to "Medya kapat",
+    KeyEvent.KEYCODE_MEDIA_TOP_MENU to "Medya ana menüsü",
+    KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD to "İleri atla",
+    KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD to "Geri atla",
+    KeyEvent.KEYCODE_MEDIA_STEP_FORWARD to "İleri adım",
+    KeyEvent.KEYCODE_MEDIA_STEP_BACKWARD to "Geri adım",
+    KeyEvent.KEYCODE_CAPTIONS to "Altyazı",
+    KeyEvent.KEYCODE_SUBTITLE to "Altyazı seç",
+    KeyEvent.KEYCODE_TV_INPUT to "TV giriş seç",
+    KeyEvent.KEYCODE_TV_POWER to "TV güç",
+    KeyEvent.KEYCODE_TV_RADIO_SERVICE to "Radyo servisi",
+    KeyEvent.KEYCODE_TV_TELETEXT to "Teletekst",
+    KeyEvent.KEYCODE_TV_NUMBER_ENTRY to "Kanal numarası",
+    KeyEvent.KEYCODE_TV_DATA_SERVICE to "TV veri servisi",
+    KeyEvent.KEYCODE_TV_SATELLITE to "Uydu TV",
+    KeyEvent.KEYCODE_TV_TERRESTRIAL_ANALOG to "Analog yayın",
+    KeyEvent.KEYCODE_TV_TERRESTRIAL_DIGITAL to "Dijital yayın"
 )
 val remoteKeyCodes: Set<Int> = remoteKeys.map { it.first }.toSet()
 private val reservedRemoteNavigationKeys = setOf(
