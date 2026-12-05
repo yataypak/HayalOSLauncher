@@ -75,6 +75,17 @@ jobs:
           cp "$APK" app/build/outputs/apk/debug/app-debug.apk
           ls -lh app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Java 17 ortamını hazırla
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.9 ortamını hazırla
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Android emülatörü için KVM hızlandırmasını etkinleştir
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -102,7 +113,7 @@ jobs:
             adb shell pm grant com.hayalos.launcher.debug android.permission.POST_NOTIFICATIONS || true
             python3 -m pip install --quiet Pillow
             python3 scripts/capture-app-screenshots.py
-            ./gradlew connectedDebugAndroidTest --stacktrace
+            gradle connectedDebugAndroidTest --stacktrace
 
       - name: Ekran görüntülerini Actions artefaktı olarak sakla
         if: always()
@@ -167,6 +178,17 @@ jobs:
           mkdir -p app/build/outputs/apk/debug
           cp "$APK" app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Java 17 ortamını hazırla
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.9 ortamını hazırla
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Android telefon emülatörü için KVM hızlandırmasını etkinleştir
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -199,7 +221,7 @@ jobs:
               echo "::error::Mobil emülatöründe uygulama çökmesi bulundu."
               exit 1
             fi
-            ./gradlew connectedDebugAndroidTest --stacktrace
+            gradle connectedDebugAndroidTest --stacktrace
 
       - name: Telefon emülatörü ekranını sakla
         if: always()
