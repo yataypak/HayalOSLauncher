@@ -1300,6 +1300,38 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 dockAppearancePrefs.edit().putInt("maxItems", limits[(index + 1) % limits.size]).apply()
                 dockSettingsRevision++
             },
+            SRow("Dock odak büyümesi", "Kumandayla seçilen simgenin büyüme oranını yatay ve dikey dock'ta ayarlar", "${(dockAppearancePrefs.getFloat("focusScale", 1.10f) * 100).toInt()}%") {
+                val options = listOf(1.00f, 1.05f, 1.10f, 1.15f, 1.20f, 1.25f, 1.30f)
+                val current = dockAppearancePrefs.getFloat("focusScale", 1.10f)
+                val index = options.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }.coerceAtLeast(0)
+                dockAppearancePrefs.edit().putFloat("focusScale", options[(index + 1) % options.size]).apply()
+                dockSettingsRevision++
+            },
+            SRow("Dock kenarlığı", "Dock yüzeyinin çevresindeki çerçeveyi gösterir veya gizler", onOff(dockAppearancePrefs.getBoolean("showBorder", true))) {
+                dockAppearancePrefs.edit().putBoolean("showBorder", !dockAppearancePrefs.getBoolean("showBorder", true)).apply()
+                dockSettingsRevision++
+            },
+            SRow("Dock köşe yuvarlaklığı", "Dock köşe biçimini otomatik veya 8–44 dp aralığında ayarlar", when (val radius = dockAppearancePrefs.getInt("roundness", -1)) {
+                -1 -> "Otomatik"
+                else -> "${radius.coerceIn(0, 44)} dp"
+            }) {
+                val options = listOf(-1, 8, 14, 20, 28, 36, 44)
+                val current = dockAppearancePrefs.getInt("roundness", -1)
+                val index = options.indexOf(current).coerceAtLeast(0)
+                dockAppearancePrefs.edit().putInt("roundness", options[(index + 1) % options.size]).apply()
+                dockSettingsRevision++
+            },
+            SRow("Dock iç boşluğu", "Dock kartının kenar içi boşluğunu ayarlar; otomatik mod tema ölçülerini kullanır", when (val padding = dockAppearancePrefs.getInt("dockPadding", -1)) {
+                -1 -> "Otomatik"
+                else -> "${padding.coerceIn(0, 32)} dp"
+            }) {
+                val options = listOf(-1, 4, 8, 12, 16, 20, 24, 28, 32)
+                val current = dockAppearancePrefs.getInt("dockPadding", -1)
+                val index = options.indexOf(current).coerceAtLeast(0)
+                val next = options[(index + 1) % options.size]
+                dockAppearancePrefs.edit().putInt("dockPadding", next).putInt("railPadding", if (next < 0) 6 else next).apply()
+                dockSettingsRevision++
+            },
             SRow("Dock uygulamalarını yönet", "${store.dock.size} özel uygulama • ana ekranda uzun basarak sırala", "Uygulamalar") { ui.goApps("Tümü") },
             SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
         )
