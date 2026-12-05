@@ -123,6 +123,16 @@ jobs:
           path: docs/screenshots/tv-emulator/
           if-no-files-found: warn
           retention-days: 30
+      - name: TV Android test raporlarını sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-TV-android-test-raporlari
+          path: |
+            app/build/reports/androidTests/connected/debug/
+            app/build/outputs/androidTest-results/connected/debug/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Ekran galerisi dosyalarını kaynak dalına ekle
         if: success()
@@ -227,5 +237,15 @@ jobs:
         with:
           name: HayalOS-gercek-mobil-emulator-test
           path: mobile-home.png
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Telefon Android test raporlarını sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-telefon-android-test-raporlari
+          path: |
+            app/build/reports/androidTests/connected/debug/
+            app/build/outputs/androidTest-results/connected/debug/
           if-no-files-found: warn
           retention-days: 30
