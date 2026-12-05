@@ -12,7 +12,17 @@ object HayalBackup {
     private const val FORMAT = 1
     private val protectedKeys = setOf("pin_hash", "pin_salt")
 
-    fun create(context: Context): String {
+    fun create(
+        context: Context,
+        includeWidgets: Boolean = true,
+        includePrayer: Boolean = true,
+        includeFeedSources: Boolean = true,
+        includeUpdates: Boolean = true,
+        includeDockAppearance: Boolean = true,
+        includeIcons: Boolean = true,
+        includeContinueMedia: Boolean = true,
+        includeContentUpdates: Boolean = true
+    ): String {
         val root = JSONObject()
             .put("application", "com.hayalos.launcher")
             .put("format", FORMAT)
@@ -29,14 +39,14 @@ object HayalBackup {
         val contentUpdates = context.getSharedPreferences("hayalos_content_updates", Context.MODE_PRIVATE)
         root.put("launcher", encode(main.all))
         root.put("advanced", encode(advanced.all.filterKeys { it !in protectedKeys }))
-        root.put("widgets", encode(widgets.all))
-        root.put("prayer", encode(prayer.all))
-        root.put("feedSources", encode(feeds.all))
-        root.put("updates", encode(updates.all))
-        root.put("dockAppearance", encode(dockAppearance.all))
-        root.put("icons", encode(icons.all))
-        root.put("continueMedia", encode(continueMedia.all))
-        root.put("contentUpdates", encode(contentUpdates.all.filterKeys { it != "last_check" }))
+        if (includeWidgets) root.put("widgets", encode(widgets.all))
+        if (includePrayer) root.put("prayer", encode(prayer.all))
+        if (includeFeedSources) root.put("feedSources", encode(feeds.all))
+        if (includeUpdates) root.put("updates", encode(updates.all))
+        if (includeDockAppearance) root.put("dockAppearance", encode(dockAppearance.all))
+        if (includeIcons) root.put("icons", encode(icons.all))
+        if (includeContinueMedia) root.put("continueMedia", encode(continueMedia.all))
+        if (includeContentUpdates) root.put("contentUpdates", encode(contentUpdates.all.filterKeys { it != "last_check" }))
         val dataStoreValues = runBlocking(Dispatchers.IO) {
             HayalSettingsRepository(context).configValues().first()
         }
@@ -79,7 +89,7 @@ object HayalBackup {
             val advancedEditor = advancedPrefs.edit()
             advancedPrefs.all.keys.filterNot { it in protectedKeys }.forEach { advancedEditor.remove(it) }
             applyValues(advancedEditor, advanced.filterKeys { it !in protectedKeys })
-            val widgetEditor = widgetPrefs.edit().clear()
+            val widgetEditor = if (root.has("widgets")) widgetPrefs.edit().clear() else widgetPrefs.edit()
             applyValues(widgetEditor, widgets)
             val prayerEditor = if (root.has("prayer")) prayerPrefs.edit().clear() else prayerPrefs.edit()
             applyValues(prayerEditor, prayer)
