@@ -1,0 +1,62 @@
+{
+  "source": "Actual HayalOS debug APK installed and launched on Android emulator at 1920x1080 landscape resolution for TV layout",
+  "branch": "4.2.0",
+  "app_package": "com.hayalos.launcher.debug",
+  "resolution": "1920x1080",
+  "screenshots": [
+    {
+      "file": "01-ana-ekran.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "HayalOS debug APK Android TV emülatöründe açıldıktan sonraki gerçek ana ekran."
+    },
+    {
+      "file": "02-kontrol-merkezi.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Fiziksel MENU keyevent ile açılan gerçek Kontrol Merkezi."
+    },
+    {
+      "file": "03-ayarlar-genel.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Ayarlar ana ekranı ve kategori gezinme alanı."
+    },
+    {
+      "file": "04-gorunum.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Tema, cam yüzeyi, odak, yazı ve açılış animasyonu ayarları."
+    },
+    {
+      "file": "05-ana-ekran.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Saat biçimi, tarih ve ana ekran tercihleri."
+    },
+    {
+      "file": "07-uygulamalar.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Uygulama sıralaması, favoriler ve uygulama merkezi ayarları."
+    },
+    {
+      "file": "17-sistem.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "HOME varsayılanı, modül yönetimi, Performance Lab ve yardım."
+    },
+    {
+      "file": "35-uygulama-merkezi.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Ana gezinmedeki Uygulamalar sayfası."
+    },
+    {
+      "file": "36-favoriler.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Favoriler sayfası; temiz kurulumda boş olabilir."
+    }
+  ]
+}
