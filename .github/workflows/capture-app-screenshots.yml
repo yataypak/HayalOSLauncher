@@ -54,7 +54,13 @@ jobs:
             exit 1
           fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "APK artefaktı alınacak Actions çalıştırması: $RUN_ID"
+          RUN_NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.run_number')
+          if [ -z "$RUN_NUMBER" ] || [ "$RUN_NUMBER" = "null" ]; then
+            echo "::error::APK derleme sürüm numarası alınamadı."
+            exit 1
+          fi
+          echo "run_number=$RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "APK artefaktı alınacak Actions çalıştırması: $RUN_ID (sürüm kodu: $RUN_NUMBER)"
 
       - name: Gerçek HayalOS debug APK artefaktını indir
         uses: actions/download-artifact@v4
@@ -95,6 +101,8 @@ jobs:
 
       - name: Gerçek Android TV 1080p emülatöründe ekranları kaydet
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GITHUB_RUN_NUMBER: ${{ steps.source.outputs.run_number }}
         with:
           api-level: 30
           target: android-tv
@@ -179,6 +187,9 @@ jobs:
           if [ -n "$EVENT_RUN_ID" ]; then RUN_ID="$EVENT_RUN_ID"; elif [ -n "$INPUT_RUN_ID" ]; then RUN_ID="$INPUT_RUN_ID"; else RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=$TARGET_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].id'); fi
           test -n "$RUN_ID" && test "$RUN_ID" != "null"
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          RUN_NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.run_number')
+          if [ -z "$RUN_NUMBER" ] || [ "$RUN_NUMBER" = "null" ]; then echo "::error::APK derleme sürüm numarası alınamadı."; exit 1; fi
+          echo "run_number=$RUN_NUMBER" >> "$GITHUB_OUTPUT"
 
       - name: Gerçek HayalOS APK dosyasını indir
         uses: actions/download-artifact@v4
@@ -215,6 +226,8 @@ jobs:
 
       - name: Android telefon emülatöründe HayalOS'u aç ve doğrula
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GITHUB_RUN_NUMBER: ${{ steps.source.outputs.run_number }}
         with:
           api-level: 30
           target: google_apis
