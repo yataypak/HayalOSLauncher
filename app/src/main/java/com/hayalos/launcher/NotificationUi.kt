@@ -36,13 +36,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import com.hayalos.launcher.service.HayalNotificationListener
 
 /** Heads-up notification overlay designed for TV remote navigation and touch screens. */
 @Composable
 fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
-    val notificationPrefs = remember { LocalContext.current.getSharedPreferences("hayalos_notifications", android.content.Context.MODE_PRIVATE) }
+    val notificationContext = LocalContext.current
+    val notificationPrefs = remember(notificationContext) {
+        notificationContext.getSharedPreferences("hayalos_notifications", android.content.Context.MODE_PRIVATE)
+    }
     val headsUpEnabled = notificationPrefs.getBoolean("heads_up_enabled", true)
     val showAppIcon = notificationPrefs.getBoolean("show_app_icon", true)
     val showBodyPreview = notificationPrefs.getBoolean("show_body_preview", true)
