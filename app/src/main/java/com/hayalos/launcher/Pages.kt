@@ -1285,9 +1285,8 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "tvOS 26 Liquid Glass artık ayrı bir ana ekran kompozisyonu kullanır: diğer temaların ortak Panel, AppTile, AppRowPanel, WeatherPanel, MediaPanel ve DockBar kartları bu ekranda kullanılmaz. Kendine özgü buzlu cam yüzeyleri, geniş uygulama kutucukları, sinematik öneri alanı ve özel dock görünümü vardır.",
-            "tvOS ana ekranındaki Ara, Tüm Uygulamalar, Kontrol Merkezi, Son Uygulamalar ve Ayarlar kısayolları aynı Liquid Glass görsel diliyle tasarlanmış hızlı erişim alanlarıdır. Dock satır sayısı 1–3 arasında ayarlanabilir; uygulama kutucukları bu düzene göre yeniden dağıtılır.",
-            "tvOS kendi kart yüzeylerini, odak/hover durumlarını ve uygulama kutucuklarını kullanır. Uygulama listesi, arama, hızlı ayarlar ve kontrol ekranlarında da Liquid Glass kart ve odak stilleri uygulanır; ortak widget şeridi ve dikey genel dock bu temaya eklenmez. Diğer temaların widget yerleşim tercihleri tvOS ana ekranını etkilemez. Başka uygulamaların üzerinde sistem genelinde açılan tvOS tarzı overlay ayrı bir sonraki geliştirme aşamasıdır."
+            "Güncel ana tema kataloğunda üç seçenek bulunur: CINEMA derin gece tonları ve mavi vurgu; AURORA zümrüt/soğuk renk vurguları ve yumuşak kartlar; MOSAIC sıcak kor tonları ve keskin geometrik kartlar sunar.",
+            "Tema seçimi yalnızca arka plan rengini değil; kart köşelerini, renk vurgularını ve Dock karakterini de değiştirir. Widget ve yerleşim seçeneklerinin kapsamı seçili temaya göre farklılaşabilir."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
             "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",
