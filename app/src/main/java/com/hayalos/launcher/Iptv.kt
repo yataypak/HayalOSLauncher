@@ -253,7 +253,7 @@ private object IptvVault {
     }
 }
 
-private object IptvPreferences {
+internal object IptvPreferences {
     private const val FILE = "hayalos_iptv_preferences"
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     fun autoPlay(context: Context) = prefs(context).getBoolean("auto_play", true)
