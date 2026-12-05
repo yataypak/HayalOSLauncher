@@ -1199,29 +1199,32 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
         }
         5 -> listOf(
-            SRow("Dock görünüm stili", "Klasik, cam, neon, minimal veya macOS tarzı", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock")[ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getInt("visualStyle", 0).coerceIn(0, 4)]) {
-                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
-                p.edit().putInt("visualStyle", (p.getInt("visualStyle", 0) + 1) % 5).apply()
+            SRow("Dock görünüm stili", "Tema varsayılanı, cam, neon, minimal veya macOS görünümünü uygular", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock")[dockAppearancePrefs.getInt("visualStyle", 0).coerceIn(0, 4)]) {
+                dockAppearancePrefs.edit().putInt("visualStyle", (dockAppearancePrefs.getInt("visualStyle", 0) + 1) % 5).apply()
+                dockSettingsRevision++
             },
-            SRow("Dock yönü", "Yatay alt dock / dikey sol dock", if (ui.live.dockOrientation == DockOrientation.VERTICAL) "Dikey" else "Yatay") {
-                val next = if (ui.live.dockOrientation == DockOrientation.VERTICAL) DockOrientation.HORIZONTAL else DockOrientation.VERTICAL
-                scope.launch { settingsRepository.setDockOrientation(activeTheme.id, next); ui.live.dockOrientation = next }
+            SRow("Dock Tümü kısayolu", "Dock üzerindeki tüm uygulamalar düğmesini gösterir veya gizler", if (dockAppearancePrefs.getBoolean("showAllButton", true)) "Açık" else "Kapalı") {
+                dockAppearancePrefs.edit().putBoolean("showAllButton", !dockAppearancePrefs.getBoolean("showAllButton", true)).apply()
+                dockSettingsRevision++
             },
-            SRow("Dock satır sayısı", "Seçili tema için 1–3 satır • tvOS tarzı geniş dock", when (advanced.dockRowsFor(activeTheme.id)) { 1 -> "Tek sıra"; 2 -> "İki sıra"; else -> "Üç sıra" }) { advanced.changeDockRows(activeTheme.id, if (advanced.dockRowsFor(activeTheme.id) >= 3) 1 else advanced.dockRowsFor(activeTheme.id) + 1) },
+            SRow("Dikey dock logosu", "Dikey dock'un üst kısmındaki HayalOS logosunu gösterir veya gizler", if (dockAppearancePrefs.getBoolean("showBrandMark", true)) "Açık" else "Kapalı") {
+                dockAppearancePrefs.edit().putBoolean("showBrandMark", !dockAppearancePrefs.getBoolean("showBrandMark", true)).apply()
+                dockSettingsRevision++
+            },
             SRow("Dock simge boyutu", "Dock uygulama simgelerini büyüt veya küçült", "${(ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getFloat("iconScale", 1f) * 100).toInt()}%") {
                 val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
-                val v = p.getFloat("iconScale", 1f); p.edit().putFloat("iconScale", if (v >= 1.45f) .65f else v + .15f).apply()
+                val v = p.getFloat("iconScale", 1f); p.edit().putFloat("iconScale", if (v >= 1.45f) .65f else v + .15f).apply(); dockSettingsRevision++
             },
             SRow("Dock simge aralığı", "Uygulama simgeleri arasındaki boşluk", "${ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getInt("itemGap", 4)} dp") {
                 val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
-                val v = p.getInt("itemGap", 4); p.edit().putInt("itemGap", if (v >= 16) 0 else v + 4).apply()
+                val v = p.getInt("itemGap", 4); p.edit().putInt("itemGap", if (v >= 16) 0 else v + 4).apply(); dockSettingsRevision++
             },
             SRow("Dock uygulama adları", "Simge altında uygulama adlarını göster", if (dockAppearancePrefs.getBoolean("showLabels", false)) "Açık" else "Kapalı") {
-                dockAppearancePrefs.edit().putBoolean("showLabels", !dockAppearancePrefs.getBoolean("showLabels", false)).apply()
+                dockAppearancePrefs.edit().putBoolean("showLabels", !dockAppearancePrefs.getBoolean("showLabels", false)).apply(); dockSettingsRevision++
             },
             SRow("Dock arka plan saydamlığı", "Dock zeminini tamamen kaldırabilir veya saydamlaştırabilirsin", "${(dockAppearancePrefs.getFloat("backgroundAlpha", .72f) * 100).toInt()}%") {
                 val v = dockAppearancePrefs.getFloat("backgroundAlpha", .72f)
-                dockAppearancePrefs.edit().putFloat("backgroundAlpha", if (v >= .95f) 0f else (v + .2f).coerceAtMost(1f)).apply()
+                dockAppearancePrefs.edit().putFloat("backgroundAlpha", if (v >= .95f) 0f else (v + .2f).coerceAtMost(1f)).apply(); dockSettingsRevision++
             },
             SRow("Dock uygulama kaynağı", "Akıllı öneri, favori, son kullanılan, en çok açılan veya tüm uygulama listesini kullanır", dockSourceLabel) {
                 val modes = listOf("smart", "favorites", "recent", "popular", "all")
