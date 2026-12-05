@@ -371,7 +371,10 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
 class Store(private val p: SharedPreferences, context: Context) {
     private val db = HayalDatabase.get(context).appUsage()
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    var guestMode by mutableStateOf(false)
+    var guestMode by mutableStateOf(
+        context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+            .getString("profile", "MAIN") == "GUEST"
+    )
         private set
     fun updateGuestMode(enabled: Boolean) { guestMode = enabled }
 
@@ -497,6 +500,8 @@ class Store(private val p: SharedPreferences, context: Context) {
     }
 
     fun recordLaunch(pkg: String) {
+        // Misafir profilinde uygulama kullanım geçmişi hiçbir depoya yazılmaz.
+        if (guestMode) return
         val count = (counts[pkg] ?: 0) + 1
         val now = System.currentTimeMillis()
         counts[pkg] = count; last[pkg] = now
