@@ -974,19 +974,37 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
-    val macStyle = dockPrefs.getInt("visualStyle", 0) == 4
+    val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 4)
+    val macStyle = visualStyle == 4
+    val showAllButton = dockPrefs.getBoolean("showAllButton", true)
     val dockRows = advanced.dockRowsFor(t.id)
-    val shape = if (macStyle) RoundedCornerShape(30.dp) else when (t.dockStyle) {
-        0, 2 -> RoundedCornerShape(40.dp)
-        3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
-        else -> RoundedCornerShape(14.dp)
+    val shape = when (visualStyle) {
+        1 -> RoundedCornerShape(28.dp)
+        2 -> RoundedCornerShape(18.dp)
+        3 -> RoundedCornerShape(8.dp)
+        4 -> RoundedCornerShape(30.dp)
+        else -> when (t.dockStyle) {
+            0, 2 -> RoundedCornerShape(40.dp)
+            3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
+            else -> RoundedCornerShape(14.dp)
+        }
     }
     val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
-    val borderBrush = if (macStyle) Brush.verticalGradient(listOf(Color(0xDDF7FAFF), Color(0x88AAB8CC))) else if (t.dockStyle == 2) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c)) else Brush.horizontalGradient(listOf(t.border1, t.border2))
-    val dockBackground = if (macStyle) Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha))) else Brush.verticalGradient(listOf(fill, fill))
+    val borderBrush = when (visualStyle) {
+        1 -> Brush.verticalGradient(listOf(Color.White.copy(alpha = .55f), t.border1.copy(alpha = .35f)))
+        2 -> Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c))
+        4 -> Brush.verticalGradient(listOf(Color(0xDDF7FAFF), Color(0x88AAB8CC)))
+        else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
+    }
+    val dockBackground = when (visualStyle) {
+        2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
+        4 -> Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha)))
+        3 -> Brush.verticalGradient(listOf(fill.copy(alpha = fill.alpha * .35f), fill.copy(alpha = fill.alpha * .35f)))
+        else -> Brush.verticalGradient(listOf(fill, fill))
+    }
     Box(
         modifier.clip(shape).background(dockBackground)
-            .then(if (backgroundAlpha > 0f) Modifier.border(if (macStyle) 1.4.dp else if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
+            .then(if (backgroundAlpha > 0f && visualStyle != 3) Modifier.border(if (visualStyle == 2 || macStyle) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
             .padding(horizontal = if (macStyle) 14.dp else 10.dp, vertical = if (macStyle) 7.dp else 4.dp)
     ) {
         if (dockRows == 1) {
@@ -997,7 +1015,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
                         items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
                     }
-                    GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                    if (showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
             }
         } else {
@@ -1015,7 +1033,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                                 AppTile(it, ui, (size * (if (rows == 3) 0.48f else 0.62f) * iconScale).coerceIn(18.dp, 54.dp), label = showLabels)
                             }
                         }
-                        if (rowIndex == rows - 1) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                        if (rowIndex == rows - 1 && showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                     }
                 }
             }
@@ -1036,14 +1054,29 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
-    val shape = RoundedCornerShape(30.dp)
+    val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 4)
+    val showAllButton = dockPrefs.getBoolean("showAllButton", true)
+    val showBrandMark = dockPrefs.getBoolean("showBrandMark", true)
+    val shape = when (visualStyle) {
+        1 -> RoundedCornerShape(28.dp)
+        2 -> RoundedCornerShape(18.dp)
+        3 -> RoundedCornerShape(8.dp)
+        4 -> RoundedCornerShape(30.dp)
+        else -> RoundedCornerShape(30.dp)
+    }
+    val railBackground = when (visualStyle) {
+        2 -> Brush.verticalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .3f), t.hues.b.copy(alpha = backgroundAlpha * .4f), t.hues.c.copy(alpha = backgroundAlpha * .3f)))
+        4 -> Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha)))
+        3 -> Brush.verticalGradient(listOf(t.panelFill.copy(alpha = backgroundAlpha * .25f), t.panelFill.copy(alpha = backgroundAlpha * .25f)))
+        else -> Brush.verticalGradient(listOf(t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f)), t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))))
+    }
     Column(
-        modifier.clip(shape).background(t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f)))
-            .then(if (backgroundAlpha > 0f) Modifier.border(1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
+        modifier.clip(shape).background(railBackground)
+            .then(if (backgroundAlpha > 0f && visualStyle != 3) Modifier.border(if (visualStyle == 2 || visualStyle == 4) 1.5.dp else 1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
             .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        HLogo(34.dp)
+        if (showBrandMark) HLogo(34.dp)
         if (dockItems.isEmpty()) {
             FocusBox(Modifier.size(42.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1055,7 +1088,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                 items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels) }
             }
         }
-        FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
+        if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = if (f) t.hues.a else Ink.text, modifier = Modifier.size(20.dp)) }
         }
     }
