@@ -47,12 +47,6 @@ Kontrol Merkezi, ana ekrandan hızlı ayarlara ve uygulama ayarlarına geçiş i
 
 Ayarlar ekranı kategori gezinmesini ve ilgili seçenekleri bir arada sunar. Görünüm bölümünde tema ve arayüz tercihleri yönetilir.
 
-### Ana ekran tercihleri
-
-<img src="docs/screenshots/tv-emulator/05-ana-ekran.webp" alt="HayalOS ana ekran ayarları" width="100%">
-
-Ana ekran kategorisindeki seçenekler; saat, tarih ve ana ekran davranışları gibi tercihler içindir. Bu ekran görüntüsü, gerçek ayarlar arayüzünden alınmıştır.
-
 ### Uygulama Merkezi ve favoriler
 
 <img src="docs/screenshots/tv-emulator/35-uygulama-merkezi.webp" alt="HayalOS gerçek Uygulama Merkezi" width="100%">
