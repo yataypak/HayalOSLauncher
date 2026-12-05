@@ -866,7 +866,8 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
      )
     fun enabled(key: String): Boolean = WidgetLayoutState.isVisible(key)
     fun toggle(key: String) { WidgetLayoutState.toggleVisibility(context, themeId, key) }
-
+    val orderedCatalog = WidgetLayoutState.order.mapNotNull { savedKey -> catalog.firstOrNull { it.first == savedKey } } +
+        catalog.filter { item -> item.first !in WidgetLayoutState.order }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PageHeader("Widget Studio", "${themeId.uppercase()} • Widget ekle, kaldır, sırala ve boyutlandır", onBack) {
@@ -882,7 +883,7 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(catalog, key = { it.first }) { item ->
+            items(orderedCatalog, key = { it.first }) { item ->
                 val key = item.first
                 Panel(Modifier.fillMaxWidth(), item.second, pad = 8.dp) {
                     Text(item.third, color = Ink.muted, fontSize = 9.sp)
