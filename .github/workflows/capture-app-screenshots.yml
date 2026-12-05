@@ -126,6 +126,10 @@ jobs:
             adb uninstall com.hayalos.launcher || true
             adb uninstall com.hayalos.launcher.debug || true
             adb uninstall com.hayalos.launcher || true
+            # APK'yı az önce ekran görüntüsü için elle kurduk. Gradle test görevi
+            # kendi debug APK'sını kurarken sürüm kodu farklı olabileceğinden kaldır.
+            adb uninstall com.hayalos.launcher.debug || true
+            adb uninstall com.hayalos.launcher || true
             adb uninstall com.hayalos.launcher.test || true
             adb uninstall com.hayalos.launcher.debug.test || true
             gradle connectedDebugAndroidTest --stacktrace
