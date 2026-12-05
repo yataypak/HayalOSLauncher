@@ -924,8 +924,21 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
 private fun backupFile(ctx: Context): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
 
 fun exportBackup(ctx: Context): String? = try {
+    val options = ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE)
     val file = backupFile(ctx)
-    file.writeText(HayalBackup.create(ctx))
+    file.writeText(
+        HayalBackup.create(
+            ctx,
+            includeWidgets = options.getBoolean("include_widgets", true),
+            includePrayer = options.getBoolean("include_prayer", true),
+            includeFeedSources = options.getBoolean("include_feeds", true),
+            includeUpdates = options.getBoolean("include_updates", true),
+            includeDockAppearance = options.getBoolean("include_dock", true),
+            includeIcons = options.getBoolean("include_icons", true),
+            includeContinueMedia = options.getBoolean("include_continue", true),
+            includeContentUpdates = options.getBoolean("include_content_updates", true)
+        )
+    )
     file.absolutePath
 } catch (_: Exception) { null }
 
@@ -1076,6 +1089,20 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val notificationDuration = remember(notificationSettingsRevision) { notificationPrefs.getInt("duration_seconds", 6).coerceIn(3, 15) }
     val notificationIconVisible = remember(notificationSettingsRevision) { notificationPrefs.getBoolean("show_app_icon", true) }
     val notificationBodyVisible = remember(notificationSettingsRevision) { notificationPrefs.getBoolean("show_body_preview", true) }
+    val backupOptions = remember(ctx) { ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE) }
+    var backupSettingsRevision by remember { mutableIntStateOf(0) }
+    val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
+    val backupPrayer = remember(backupSettingsRevision) { backupOptions.getBoolean("include_prayer", true) }
+    val backupFeeds = remember(backupSettingsRevision) { backupOptions.getBoolean("include_feeds", true) }
+    val backupUpdates = remember(backupSettingsRevision) { backupOptions.getBoolean("include_updates", true) }
+    val backupDock = remember(backupSettingsRevision) { backupOptions.getBoolean("include_dock", true) }
+    val backupIcons = remember(backupSettingsRevision) { backupOptions.getBoolean("include_icons", true) }
+    val backupContinue = remember(backupSettingsRevision) { backupOptions.getBoolean("include_continue", true) }
+    val backupContentUpdates = remember(backupSettingsRevision) { backupOptions.getBoolean("include_content_updates", true) }
+    fun toggleBackupOption(key: String, current: Boolean) {
+        backupOptions.edit().putBoolean(key, !current).apply()
+        backupSettingsRevision++
+    }
     val dockAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     var dockSettingsRevision by remember { mutableIntStateOf(0) }
     val dockSource = remember(dockSettingsRevision) { dockAppearancePrefs.getString("source", "smart") ?: "smart" }
@@ -1363,8 +1390,16 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Güncellemeleri elle denetle", "Güncelleme merkezini açarak mevcut yayınları hemen kontrol et", "Kontrol et") { ui.go("update") }
         )
         13 -> listOf(
-            SRow("Ayarları dışa aktar", "Desteklenen launcher tercihlerini JSON yedeği olarak kaydeder", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
-            SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğindeki desteklenen ayarları geri yükler", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() },
+            SRow("Ayarları dışa aktar", "Aşağıda seçtiğin kategorileri JSON yedeğine kaydeder", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Seçilen ayarlarla yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
+            SRow("Widget yerleşimini yedekle", "Widget boyutu, sırası, görünürlüğü ve tema yerleşimini yedeğe ekler", onOff(backupWidgets)) { toggleBackupOption("include_widgets", backupWidgets) },
+            SRow("Namaz ve Kur'an ayarlarını yedekle", "Şehir, vakit ve ilgili tercihleri yedeğe ekler", onOff(backupPrayer)) { toggleBackupOption("include_prayer", backupPrayer) },
+            SRow("Haber ve RSS kaynaklarını yedekle", "Kullanıcının eklediği haber akışı kaynaklarını yedeğe ekler", onOff(backupFeeds)) { toggleBackupOption("include_feeds", backupFeeds) },
+            SRow("Güncelleme tercihlerini yedekle", "Otomatik kontrol ve güncelleme tercihlerini yedeğe ekler", onOff(backupUpdates)) { toggleBackupOption("include_updates", backupUpdates) },
+            SRow("Dock görünümünü yedekle", "Dock stili, logo ve kısayol tercihlerini yedeğe ekler", onOff(backupDock)) { toggleBackupOption("include_dock", backupDock) },
+            SRow("Özel simgeleri yedekle", "Icon Studio ile kaydedilen simge görsellerini ve eşleştirmelerini yedeğe ekler", onOff(backupIcons)) { toggleBackupOption("include_icons", backupIcons) },
+            SRow("Devam et medya tercihlerini yedekle", "Kaldığın yerden devam et kartının desteklenen kayıtlarını yedeğe ekler", onOff(backupContinue)) { toggleBackupOption("include_continue", backupContinue) },
+            SRow("İçerik güncelleme tercihlerini yedekle", "Akış kataloglarının yerel kontrol tercihlerini yedeğe ekler; indirilen medya dosyaları eklenmez", onOff(backupContentUpdates)) { toggleBackupOption("include_content_updates", backupContentUpdates) },
+            SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğindeki mevcut kategorileri geri yükler; yedekte bulunmayan kategorilere dokunmaz", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() },
             SRow("Android yedekleme ve gizlilik", "Cihazın Google yedekleme, gizlilik ve sistem geri yükleme seçeneklerini açar", "Android ayarları") { ui.system(Settings.ACTION_PRIVACY_SETTINGS) }
         )
         15 -> listOf(
