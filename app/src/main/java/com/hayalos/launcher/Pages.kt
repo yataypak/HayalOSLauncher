@@ -1048,9 +1048,29 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         mutableStateOf(ctx.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).getBoolean("auto_check", true))
     }
     fun widgetSetting(key: String, title: String, description: String, enabled: Boolean, update: (Boolean) -> Unit): SRow {
-        val shown = WidgetLayoutState.isVisible(key) && enabled
+        val moduleEnabled = when (key) {
+            "clock", "weather", "calendar", "world", "notes", "timer", "analog" -> c.moduleLifestyle.value
+            "prayer", "quran" -> c.modulePrayer.value
+            "news" -> c.moduleNews.value
+            "sports" -> c.moduleSports.value
+            "exchange" -> c.moduleFinance.value
+            "media", "continue" -> c.moduleMedia.value
+            else -> true
+        }
+        val shown = WidgetLayoutState.isVisible(key) && enabled && moduleEnabled
         return SRow(title, description, onOff(shown)) {
             val next = !shown
+            if (next && !moduleEnabled) {
+                when (key) {
+                    "clock", "weather", "calendar", "world", "notes", "timer", "analog" ->
+                        c.setModuleEnabled("lifestyle", c.moduleLifestyle, true)
+                    "prayer", "quran" -> c.setModuleEnabled("prayer", c.modulePrayer, true)
+                    "news" -> c.setModuleEnabled("news", c.moduleNews, true)
+                    "sports" -> c.setModuleEnabled("sports", c.moduleSports, true)
+                    "exchange" -> c.setModuleEnabled("finance", c.moduleFinance, true)
+                    "media", "continue" -> c.setModuleEnabled("media", c.moduleMedia, true)
+                }
+            }
             if (WidgetLayoutState.isVisible(key) != next) {
                 WidgetLayoutState.toggleVisibility(ctx, activeTheme.id, key)
             }
