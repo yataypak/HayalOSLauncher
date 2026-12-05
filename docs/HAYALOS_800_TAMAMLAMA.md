@@ -54,7 +54,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Dock | 15 | 50 | 35 |
 | Akıllı sahneler | 16 | 50 | 34 |
 | Profiller ve güvenlik | 5 | 50 | 45 |
-| Kumanda | 6 | 50 | 44 |
+| Kumanda | 106 | 50 | 0 |
 | Ses ve medya | 10 | 50 | 40 |
 | Bildirimler | 12 | 50 | 38 |
 | İzinler | 12 | 50 | 38 |
@@ -63,12 +63,22 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Sistem | 40 | 50 | 10 |
 | IPTV / Akış | 115 | 50 | 0 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **333** | **800** | **467** |
+| **Toplam** | **433** | **800** | **367** |
 
 - Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **108**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
 - Son kayıtlı kod commit'i: `0a02d2a1f4f34703d187ecb9f1354daf074ca31a`.
 - KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme, IPTV, oyun ve profil bazlı ses ve Dock ve bildirim görünümü ve Android sistem erişim kısayolları ve izin ayarlarını içeren `0a02d2a1f4f34703d187ecb9f1354daf074ca31a` commit'i için APK derleme sonucu henüz doğrulanmadı.
+
+## 2026-12-06 — Remote Mapper'a 100 gerçek tuş eşlemesi
+
+- Remote Mapper'a **25 yeni Android donanım tuş kodu** eklendi.
+- Her tuş için kısa, uzun, çift ve üçlü basış eylemleri ayrı ayrı yapılandırılabilir: **25 × 4 = 100 yeni eşleme ayarı**.
+- Yeni tuşlar medya oynat/duraklat/durdur, ileri/geri sar, ses izi, altyazı, TV giriş ve yayın servis tuşlarını kapsar.
+- Ayarlar mevcut `AdvancedPrefs.remoteAction`, `remoteDoubleAction`, `remoteTripleAction` kayıtlarına ve Remote Mapper ekranına bağlandı.
+- Tuş fiziksel kumandada bulunmuyorsa satır görünür ancak olay yalnızca cihaz ilgili Android KeyEvent kodunu gönderdiğinde çalışır.
+- Kod commit'i: `e4e43eebdf73eb5f8a3ac21d1363353327552cc0`.
+- Derleme doğrulaması bekleniyor.
 
 ## 2026-12-06 — IPTV oynatıcıya 100 gerçek dil tercihi
 
