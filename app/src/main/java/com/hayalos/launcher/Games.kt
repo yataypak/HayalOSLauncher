@@ -38,7 +38,26 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.Spacer
 import kotlin.random.Random
+
+internal object HayalGamePrefs {
+    private const val FILE = "hayalos_games"
+    private fun prefs(context: android.content.Context) = context.getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+    fun cardSize(context: android.content.Context) = prefs(context).getInt("card_size", 155).coerceIn(120, 220)
+    fun setCardSize(context: android.content.Context, value: Int) { prefs(context).edit().putInt("card_size", value.coerceIn(120, 220)).apply() }
+    fun showDescriptions(context: android.content.Context) = prefs(context).getBoolean("show_descriptions", true)
+    fun setShowDescriptions(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_descriptions", value).apply() }
+    fun showCategories(context: android.content.Context) = prefs(context).getBoolean("show_categories", true)
+    fun setShowCategories(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_categories", value).apply() }
+    fun showPlayerCount(context: android.content.Context) = prefs(context).getBoolean("show_player_count", true)
+    fun setShowPlayerCount(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_player_count", value).apply() }
+    fun memoryPairs(context: android.content.Context) = prefs(context).getInt("memory_pairs", 8).coerceIn(4, 8)
+    fun setMemoryPairs(context: android.content.Context, value: Int) { prefs(context).edit().putInt("memory_pairs", value.coerceIn(4, 8)).apply() }
+    fun fourTileChance(context: android.content.Context) = prefs(context).getInt("four_tile_chance", 10).coerceIn(0, 50)
+    fun setFourTileChance(context: android.content.Context, value: Int) { prefs(context).edit().putInt("four_tile_chance", value.coerceIn(0, 50)).apply() }
+}
 
 private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
 private val hayalGames = listOf(
@@ -50,6 +69,11 @@ private val hayalGames = listOf(
 
 @Composable
 fun GamesPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val cardSize = HayalGamePrefs.cardSize(context)
+    val showDescriptions = HayalGamePrefs.showDescriptions(context)
+    val showCategories = HayalGamePrefs.showCategories(context)
+    val showPlayerCount = HayalGamePrefs.showPlayerCount(context)
     var selected by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -67,7 +91,7 @@ fun GamesPage(onBack: () -> Unit) {
                 GameTag("KUMANDA + DOKUNMATİK")
             }
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 155.dp),
+                columns = GridCells.Adaptive(minSize = cardSize.dp),
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -78,8 +102,17 @@ fun GamesPage(onBack: () -> Unit) {
                             Text(game.symbol, color = LocalTheme.current.hues.a, fontSize = 29.sp, fontWeight = FontWeight.Black)
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(game.title, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text(game.category + "  •  " + game.players, color = Ink.muted, fontSize = 9.sp)
-                                Text(game.description, color = Ink.muted, fontSize = 10.sp, maxLines = 2)
+                                if (showCategories || showPlayerCount) {
+                                    Text(
+                                        listOfNotNull(
+                                            game.category.takeIf { showCategories },
+                                            game.players.takeIf { showPlayerCount }
+                                        ).joinToString("  •  "),
+                                        color = Ink.muted,
+                                        fontSize = 9.sp
+                                    )
+                                }
+                                if (showDescriptions) Text(game.description, color = Ink.muted, fontSize = 10.sp, maxLines = 2)
                             }
                         }
                     }
@@ -224,7 +257,7 @@ private fun merge2048(input: List<Int>): List<Int> {
     return (out + List(4 - out.size) { 0 }).take(4)
 }
 
-private fun move2048(board: List<Int>, direction: Int): List<Int> {
+private fun move2048(board: List<Int>, direction: Int, fourTileChance: Int = 10): List<Int> {
     val next = MutableList(16) { 0 }
     for (line in 0 until 4) {
         val indexes = when (direction) {
@@ -238,16 +271,18 @@ private fun move2048(board: List<Int>, direction: Int): List<Int> {
     }
     if (next == board) return board
     val empty = next.indices.filter { next[it] == 0 }
-    if (empty.isNotEmpty()) next[empty.random()] = if (Random.nextFloat() < 0.1f) 4 else 2
+    if (empty.isNotEmpty()) next[empty.random()] = if (Random.nextInt(100) < fourTileChance.coerceIn(0, 50)) 4 else 2
     return next
 }
 
 @Composable
 private fun Game2048(onExit: () -> Unit) {
+    val context = LocalContext.current
+    val fourTileChance = HayalGamePrefs.fourTileChance(context)
     var board by remember { mutableStateOf(List(16) { if (it == 5) 2 else 0 }) }
     var score by remember { mutableStateOf(0) }
     fun move(direction: Int) {
-        val next = move2048(board, direction)
+        val next = move2048(board, direction, fourTileChance)
         if (next != board) { score += next.sum() - board.sum(); board = next }
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,26 +330,32 @@ private fun tileColor(value: Int): Color = when (value) {
 
 @Composable
 private fun GameMemory(onExit: () -> Unit) {
-    val symbols = remember { listOf("🍒", "🍋", "🍇", "🍉", "⭐", "🚀", "🎮", "⚽").flatMap { listOf(it, it) }.shuffled() }
+    val context = LocalContext.current
+    val pairCount = HayalGamePrefs.memoryPairs(context)
+    val symbols = remember(pairCount) { listOf("🍒", "🍋", "🍇", "🍉", "⭐", "🚀", "🎮", "⚽").take(pairCount).flatMap { listOf(it, it) }.shuffled() }
     val open = remember { mutableStateListOf<Int>() }
     val matched = remember { mutableStateListOf<Int>() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GameBoardHeader("Hafıza Kartları", "Bulunan çift: ${matched.size / 2} / 8", onExit)
+        GameBoardHeader("Hafıza Kartları", "Bulunan çift: ${matched.size / 2} / $pairCount", onExit)
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            repeat(4) { row ->
+            repeat((symbols.size + 3) / 4) { row ->
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     repeat(4) { col ->
                         val index = row * 4 + col
-                        val shown = index in open || index in matched
-                        FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(14.dp), onClick = {
-                            if (!shown && open.size < 2) {
-                                open.add(index)
-                                if (open.size == 2 && symbols[open[0]] == symbols[open[1]]) { matched.addAll(open); open.clear() }
-                            } else if (open.size == 2) open.clear()
-                        }) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(if (shown) symbols[index] else "?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        if (index < symbols.size) {
+                            val shown = index in open || index in matched
+                            FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(14.dp), onClick = {
+                                if (!shown && open.size < 2) {
+                                    open.add(index)
+                                    if (open.size == 2 && symbols[open[0]] == symbols[open[1]]) { matched.addAll(open); open.clear() }
+                                } else if (open.size == 2) open.clear()
+                            }) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(if (shown) symbols[index] else "?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
+                        } else {
+                            Spacer(Modifier.weight(1f).aspectRatio(1f))
                         }
                     }
                 }
