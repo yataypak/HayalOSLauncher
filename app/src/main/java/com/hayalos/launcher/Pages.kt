@@ -1089,6 +1089,16 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Performans tasarrufu", "Animasyon ve arka plan yükünü azaltır; düşük güçlü cihazlarda akıcılığı artırmayı hedefler", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
             SRow("Widget kart renkleri ve şekilleri", "Her widget için vurgu rengi, köşe biçimi ve yüzey saydamlığını ayarlar", "Düzenle") { ui.go("widgets") },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") }
+            SRow("Android ekran ayarları", "Çözünürlük, ekran yenileme ve görüntü seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
+            SRow("Erişilebilirlik ve metin", "Sistem yazı boyutu, büyütme ve okunabilirlik seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+            SRow("Ekran koruyucu", "Desteklenen Android TV cihazlarında ekran koruyucu seçeneklerini açar", "Yönet") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
+            SRow("Renk ve görüntü kalibrasyonu", "TV üreticisinin sunduğu renk, kontrast ve görüntü ayarlarına yönlendirir", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
+            SRow("Ekran zaman aşımı", "Cihaz destekliyorsa ekranın kapanma süresini sistem ayarlarından değiştirir", "Ayarla") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
+            SRow("Ekran yakınlaştırma", "Sistem büyütme ve ekran ölçekleme seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+            SRow("Altyazı görünümü", "Android altyazı boyutu ve biçim seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+            SRow("Renk düzeltme", "Renk düzeltme ve renk filtreleri için erişilebilirlik ayarlarını açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+            SRow("Hareket azaltma", "HayalOS animasyonlarını kapatarak arayüz hareketini azaltır", onOff(!c.anim.value)) { c.setBool("anim", c.anim, !c.anim.value) },
+            SRow("Düşük görsel yük profili", "Saydamlığı ve odak büyümesini azaltıp düşük güçlü cihazlarda sade görünüm sağlar", onOff(c.lite.value)) { c.perfSaver() }
         )
         2 -> listOf(
             SRow("Saat biçimi", "Ana ekrandaki saat için 24 veya 12 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
