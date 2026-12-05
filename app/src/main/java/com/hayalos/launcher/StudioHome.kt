@@ -698,7 +698,9 @@ private fun ScaledWidgetContent(baseWidth: Float, baseHeight: Float, key: String
 private fun StudioHomeContent(ui: UiCtx) {
     val context = LocalContext.current
     val themeId = LocalTheme.current.id
-    val columns = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 218).coerceAtLeast(1)
+    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val columns = ((screenWidthDp - 28 + 8) / 218).coerceAtLeast(1)
+    val maxWidgetWidth = (screenWidthDp - 44).coerceIn(120, 640)
     var editingWidget by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
@@ -714,8 +716,8 @@ private fun StudioHomeContent(ui: UiCtx) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(visible, key = { it }, span = { key -> GridItemSpan(if (WidgetLayoutState.width(key) > 210) maxLineSpan else 1) }) { key ->
-                val customWidth = WidgetLayoutState.width(key)
+            items(visible, key = { it }, span = { key -> GridItemSpan(if (WidgetLayoutState.width(key).coerceAtMost(maxWidgetWidth) > 210) maxLineSpan else 1) }) { key ->
+                val customWidth = WidgetLayoutState.width(key).coerceIn(120, maxWidgetWidth)
                 val customHeight = WidgetLayoutState.height(key)
                 val visibleWidgetKeys = visible.toSet()
                 // Keep the grid cell capped to the saved width so the clock and other cards
@@ -763,8 +765,10 @@ private fun StudioHomeContent(ui: UiCtx) {
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                        StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.move(context, themeId, key, -1) }
-                        StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.move(context, themeId, key, 1) }
+                        StudioAction(Icons.Rounded.KeyboardArrowLeft) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, -1, 0, columns, visibleWidgetKeys) }
+                        StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, 0, -1, columns, visibleWidgetKeys) }
+                        StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, 0, 1, columns, visibleWidgetKeys) }
+                        StudioAction(Icons.Rounded.KeyboardArrowRight) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, 1, 0, columns, visibleWidgetKeys) }
                         StudioAction(Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16, height = WidgetLayoutState.height(key) - 8) }
                         StudioAction(Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16, height = WidgetLayoutState.height(key) + 8) }
                     }
