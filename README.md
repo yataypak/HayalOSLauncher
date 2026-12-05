@@ -1,343 +1,203 @@
 <div align="center">
 
 # HAYALOS
-### Android TV · Google TV · TV Box için kişiselleştirilebilir akıllı ana ekran
+### Android TV · Google TV · Android TV Box için kişiselleştirilebilir ana ekran
 
-**Televizyonunu yalnızca uygulama açan bir ekrandan, kendi kullanımına göre düzenlediğin bir kontrol merkezine dönüştür.**
+**Uygulamalarını, medya kaynaklarını, günlük araçlarını ve TV ayarlarını tek bir kumanda odaklı arayüzde topla.**
 
-[**Tam Uygulama Rehberi**](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md) ·
-[**APK ve Test Sürümleri**](https://github.com/yataypak/HayalOSLauncher/releases) ·
-[**GitHub Actions**](https://github.com/yataypak/HayalOSLauncher/actions)
+[**Tam Kullanım Rehberi**](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md) ·
+[**Sürümler ve APK**](https://github.com/yataypak/HayalOSLauncher/releases) ·
+[**Derleme ve testler**](https://github.com/yataypak/HayalOSLauncher/actions)
 
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4)
-![Branch](https://img.shields.io/badge/source-4.2.0-1F6FEB)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin)
+![Compose](https://img.shields.io/badge/Arayüz-Jetpack%20Compose-4285F4)
+![Kaynak dalı](https://img.shields.io/badge/kaynak%20dalı-4.2.0-1F6FEB)
+![Uygulama sürümü](https://img.shields.io/badge/uygulama%20sürümü-4.4.0-8A63D2)
 
 </div>
 
 ---
 
-## HayalOS'u keşfet
+## HayalOS nedir?
 
-HayalOS; Android TV, Google TV ve uyumlu Android TV Box cihazlarında ana ekranı, uygulamalarını, medya kontrollerini, günlük bilgi kartlarını ve cihaz araçlarını tek bir kumanda odaklı arayüzde bir araya getirir.
+HayalOS, Android TV, Google TV ve uyumlu TV Box cihazlarında varsayılan ana ekranın yerine kullanılabilen bir launcher'dır. Ana ekranı, uygulama listesini, favorileri, IPTV/akış kaynaklarını, widget alanlarını ve cihaz araçlarını tek arayüzde birleştirir. Tasarım büyük ekran, yatay kullanım ve uzaktan kumanda odağıyla hazırlanmıştır.
 
-Arayüz; farklı tema düzenleri, favori uygulama rafları, yatay/dikey Dock, düzenlenebilir kartlar ve TV kumandasıyla kullanılabilen menüler etrafında şekillenir. Telefon ve tablet ekranlarında da dokunmatik kullanıma uyum sağlayan yerleşimler bulunur.
+> **Görseller hakkında:** Aşağıdaki ekran görüntüleri, HayalOS'un gerçek debug APK'sının Android TV profilli 1080p emülatörde çalıştırılmasıyla alınmıştır. Başka launcher'lardan alınmış örnek veya tasarım maketi değildir. Temiz test cihazında bazı listeler boş ya da az içerikli görünebilir.
 
-## Uygulama özellikleri
+## Gerçek uygulama ekranları
 
-### 01 · Ana ekran ve tema deneyimi
+### Ana ekran
 
-HayalOS ana ekranı, televizyon mesafesinden rahat okunacak şekilde büyük içerik alanları ve kumandayla izlenebilen odak durumları etrafında tasarlanır.
+<img src="docs/screenshots/tv-emulator/05-ana-ekran.webp" alt="HayalOS gerçek ana ekran görünümü" width="100%">
 
-- 24 tema seçeneği; sinematik, OLED, neon, cam, minimalist, yaşam paneli ve yayın merkezi yaklaşımları.
-- Her temada farklı ana ekran yerleşimleri, kart görünümleri, saat sunumları ve Dock düzenleri.
-- Cosmic Infinity, Obsidian Luxury, Cyber Dimension, Quantum Glass, Nebula, Aurora, Sunset Drift, Midnight Ocean, Crimson Forge, Sakura, Horizon One, Atlas Living, Zen Sanctuary, Cinema Immersion, Vatan & Miras, Apple TV Experience, webOS Cinema, Google TV Style, Fire TV Style, Samsung Tizen Style, Nova Prime, Aether Glass ve Noir Luxe gibi tema tasarımları.
-- Odaklanan kart için büyüme ve vurgu seçenekleri.
-- Arayüz yazı ölçeği, cam/panel yoğunluğu ve animasyon tercihleri.
-- Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan akıllı sahneleri.
+Ana ekran; sol gezinme alanı, üst durum ve kısayol bölümü, seçili içerik alanı ve uygulama raflarıyla TV ekranına göre düzenlenir. Görsel, temiz test ortamındaki gerçek uygulama görünümüdür; içerik sağlayıcısı veya kullanıcı uygulamaları eklenmediği için örnek içerik sınırlıdır.
 
-**Kullanım yolu:** Ayarlar → Görünüm veya Ayarlar → Akıllı sahneler.
+### Kontrol Merkezi
 
-### 02 · Uygulama Merkezi ve kişisel Dock
+<img src="docs/screenshots/tv-emulator/02-kontrol-merkezi.webp" alt="HayalOS gerçek Kontrol Merkezi" width="100%">
 
-Kurulu uygulamalarını tek tek bulmak yerine kategorilere ayır, sık kullandıklarını öne çıkar ve ana ekranda kendi sıralamanı oluştur.
+Kontrol Merkezi, ana ekrandan hızlı ayarlara ve uygulama ayarlarına geçiş için kullanılır. Panelde görünen seçenekler cihazın Android sürümüne ve desteklediği sistem özelliklerine göre değişebilir.
 
-- Uygulama arama ve kategori filtreleri.
-- Tümü, Kullanıcı, Sistem, Oyun, Medya, Favoriler, Son kullanılanlar ve Son yüklenenler görünümleri.
-- Favoriye ekleme, gizleme, özel ad verme ve Dock'a ekleme.
-- Uygulama menüsünden Android uygulama bilgisine ve kaldırma ekranına geçiş.
-- Yatay veya dikey Dock.
-- Tek, çift veya üç satırlı Dock seçenekleri.
-- Simge boyutu, aralık, etiket görünürlüğü ve arka plan saydamlığı.
+### Ayarlar ve görünüm
 
-**Kumanda ipucu:** Uygulama kartını seç; desteklenen kumandalarda OK/Enter tuşunu basılı tutarak veya MENU tuşuyla kart seçeneklerini aç.
+<img src="docs/screenshots/tv-emulator/03-ayarlar-genel.webp" alt="HayalOS Ayarlar ekranı" width="100%">
 
+<img src="docs/screenshots/tv-emulator/04-gorunum.webp" alt="HayalOS Görünüm ayarları" width="100%">
 
-### Oyun Merkezi
+Ayarlar ekranı kategori gezinmesini ve ilgili seçenekleri bir arada sunar. Görünüm bölümünde tema ve arayüz tercihleri yönetilir.
 
-HayalOS'un yerleşik Oyun Merkezi, ek uygulama kurmadan kumandayla veya dokunmatik ekranla oynanabilen dört küçük oyunu bir araya getirir.
+### Ana ekran tercihleri
 
-- **2048:** Tek oyunculu sayı birleştirme bulmacası. Yön tuşlarıyla veya ekrandaki oklarla hamle yap; puan ve oyun alanı ekranda gösterilir.
-- **XOX Arena:** Aynı ekranda sırayla oynanan iki kişilik X-O oyunu.
-- **Dört Sırada:** İki oyuncunun taşlarını yatay, dikey veya çapraz dört sıra yapmaya çalıştığı strateji oyunu.
-- **Hafıza Kartları:** Tek oyunculu eşleşen sembol çiftlerini bulma oyunu.
+<img src="docs/screenshots/tv-emulator/05-ana-ekran.webp" alt="HayalOS ana ekran ayarları" width="100%">
 
-**Kullanım yolu:** Ana gezinme → Oyunlar veya Ayarlar → Oyunlar → Oyun Merkezi → Başlat. Oyunu seçmek için OK/Enter'a bas; oyun içindeki **Oyun seç** veya **Ana ekrana dön** düğmesiyle listeye/ana ekrana dön. Oyun Merkezi çevrim içi çok oyunculu servis değildir; iki kişilik oyunlar aynı cihazda sırayla oynanır.
+Ana ekran kategorisindeki seçenekler; saat, tarih ve ana ekran davranışları gibi tercihler içindir. Bu ekran görüntüsü, gerçek ayarlar arayüzünden alınmıştır.
 
-### 03 · Widget Studio ve ana ekran kartları
+### Uygulama Merkezi ve favoriler
 
-Ana ekrandaki desteklenen kartları ekranına ve kullanımına göre düzenle.
+<img src="docs/screenshots/tv-emulator/35-uygulama-merkezi.webp" alt="HayalOS gerçek Uygulama Merkezi" width="100%">
 
-- Widget başlığını özelleştirme.
-- Kart genişliği, yüksekliği ve içerik ölçeğini ayarlama.
-- Kart rengi, şekli, yüzey ve saydamlık seçenekleri.
-- Desteklenen kartları taşıma ve yerleşim sırasını düzenleme.
-- Saat görünümü, rengi, boyutu ve konumunu kişiselleştirme.
-- Tema bazlı widget yerleşimlerini koruma.
+Uygulama Merkezi, cihazda Android tarafından listelenebilir durumdaki uygulamaları gösterir. Temiz emülatörde az sayıda uygulama bulunması nedeniyle ekrandaki liste sınırlıdır.
 
-**Kullanım yolu:** Ayarlar → Widget'ler → Widget Studio. Ana ekranda desteklenen kartı OK/Enter ile basılı tutarak veya dokunmatik ekranda uzun dokunarak düzenleme penceresini aç.
+<img src="docs/screenshots/tv-emulator/36-favoriler.webp" alt="HayalOS Favoriler ekranı" width="100%">
 
-> Widget Studio'da listelenen kartlar ile modül tarafından ana ekrana yerleştirilen canlı bilgi kartları aynı türde değildir. Kart seçenekleri seçili tema ve ilgili modül desteğine göre değişebilir.
+Favoriler alanı, sık kullanılan uygulamalara hızlı erişim içindir. Henüz favori eklenmemiş temiz kurulumda boş görünmesi normaldir.
 
-### 04 · Saat, hava durumu ve günlük bilgi kartları
+## Öne çıkan özellikler
 
-Ana ekranda ihtiyacın olan bilgileri, gereksiz ekran geçişleri yapmadan takip et.
+### 1. TV ana ekranı ve temalar
 
-- 12/24 saat biçimi ve tarih görünürlüğü.
-- Seçilen şehir için Open-Meteo hava durumu verisi.
-- Dikey genişletilmiş hava durumu kartında beş günlük tahmin ve günlük en yüksek/en düşük sıcaklıklar.
-- Haber RSS akışı ve kaynak adresi özelleştirme.
-- Spor haberleri ve maç sonuçları akışı.
-- Döviz bilgi kartı.
-- Takvim, dünya saati, kişisel not ve zamanlayıcı gibi günlük araç modülleri.
+- TV ekranına uygun yatay yerleşim ve kumandayla odaklanma.
+- Üç ana tema: **CINEMA**, **AURORA** ve **MOSAIC**.
+- Temalara göre farklı renk vurguları, kart köşeleri ve Dock karakteri.
+- Ana ekran kartlarında desteklenen görünüm ve yerleşim tercihleri.
+- Animasyon ve odak davranışları için görünüm seçenekleri.
 
-Ağ kullanan kartlar internet bağlantısına ve ilgili modülün açık olmasına bağlıdır. Modül kapalıyken desteklenen arka plan sorguları durur.
+**Tema sayısı notu:** Kaynak kodundaki güncel ana tema kataloğu üç temadan oluşur. Eski README metinlerinde geçen 24 tema listesi güncel kaynak koduyla uyuşmadığı için kaldırılmıştır.
 
-### 05 · Namaz vakitleri, ezan ve Kur'an
+### 2. Uygulama Merkezi, favoriler ve Dock
 
-Günlük ibadet bilgilerini ana ekranda takip etmek için ayrılmış kartlar ve okuyucu ekranları.
+- Kurulu uygulamaları tek ekranda görüntüleme.
+- Uygulama kategorileri ve desteklenen filtreler.
+- Favori uygulamalara hızlı erişim.
+- Uygulama kartı menüsü ve Android uygulama bilgisi/kaldırma akışına geçiş.
+- Dock görünümü ve ana ekran kısayolları.
 
-- Şehir seçimi ve namaz vakitleri.
-- Günlük, haftalık ve aylık vakit görünümleri.
-- Sonraki namaz ve ezana kalan süre.
-- Ezan hatırlatması ve farklı müezzin sesleri.
-- İnternet verisine erişilemediğinde yerel vakit hesaplama yedeği.
-- Kur'an sûre listesi ve ayet okuyucu.
-- Arapça ayetler, Türkçe Diyanet meali ve Mishary Alafasy kıraati.
+Uygulama listesi Android'in paket görünürlüğü ve cihazda kurulu uygulamalarla sınırlıdır.
 
-**Kullanım yolu:** Ayarlar → Widget'ler içinden Namaz/Kur'an kartlarını ve ilgili ayarları aç. Bildirim ve alarm davranışı Android izinleri ile üretici pil yönetimine bağlıdır.
+### 3. Widget ve bilgi kartları
 
-### 06 · IPTV / Akış Merkezi
+- Saat ve tarih gösterimi.
+- Hava durumu ve desteklenen çevrim içi bilgi kartları.
+- Namaz vakitleri ve Kur'an modülleri.
+- Haber, spor, döviz ve diğer bilgi modülleri için desteklenen kart alanları.
+- Desteklenen kartlarda görünüm ve yerleşim düzenleme.
 
-<img src="docs/screenshots/iptv-canli-tv.webp" alt="HayalOS gerçek IPTV ve Canlı TV arayüzü" width="100%">
+Çevrim içi kartların içeriği internet bağlantısına, seçilen kaynağa ve ilgili modülün etkin olmasına bağlıdır. Her kart her cihazda varsayılan olarak etkin olmayabilir.
 
-**Ekran görüntüsü:** HayalOS'un kullanıcı tarafından sağlanan gerçek Canlı TV/akış ekranı. Görsel, bu bölümde anlatılan kaynak ve yayın yönetimine eşlik eder.
+### 4. IPTV / Akış Merkezi
 
-<details>
-  <summary><strong>Desteklenen kaynak ve liste biçimlerini gör</strong></summary>
+- Kullanıcının sağladığı M3U/M3U8 listeleri.
+- Xtream Codes bağlantı bilgileri.
+- Yerel dosyadan veya URL üzerinden kaynak ekleme seçenekleri.
+- Desteklenen kaynaklarda canlı yayın, film ve dizi grupları.
+- EPG/XMLTV verisi ve oynatıcı iz/kalite seçenekleri.
+- Media3 tabanlı oynatma altyapısı.
 
-  - M3U / M3U8 URL
-  - Android dosya seçiciden yerel playlist
-  - Desteklenen ZIP içindeki M3U, JSON veya TXT listesi
-  - Xtream Codes sunucusu ve kullanıcı bilgileri
-  - JSON URL veya yapıştırılan JSON metni
-  - TXT satır listesi
-  - XMLTV / EPG rehberi
-  - User-Agent, Referer, özel HTTP başlıkları ve bağlantı zaman aşımı
+**Önemli:** HayalOS kanal, film, dizi, abonelik veya yayın bağlantısı sağlamaz. Yalnızca erişim hakkına sahip olduğun kaynakları ekle. Yayının oynatılabilirliği kaynak biçimine, codec'e, DRM'e ve ağ koşullarına bağlıdır.
 
-</details>
+### 5. Oyun Merkezi
 
-Akış kaynağında bulunan içerikler Canlı TV, Filmler, Diziler ve Bölümler gibi görünümlerde listelenebilir. Arama, kategori/ülke filtreleri ve favorilerle içeriklerini yönetebilirsin.
+HayalOS içinde dört yerel oyun bulunur:
 
-**Oynatıcı özellikleri**
-- Media3 tabanlı akış oynatma ve HLS/DASH algılama.
-- Kanal veya içerik listesine dönme ve başka yayına geçme.
-- Ses seviyesi, sessize alma, ses dili ve altyazı izi seçenekleri.
-- Kaynağın sağladığı izlere bağlı görüntü kalitesi seçenekleri.
-- Uyku zamanlayıcısı ve favori kontrolü.
-- YouTube sayfa bağlantıları için desteklenen durumda YouTube IFrame oynatma.
+| Oyun | Oyuncu | Kısa açıklama |
+|---|---:|---|
+| 2048 | 1 | Sayıları birleştirerek hedefe ulaş |
+| XOX Arena | 2 | Aynı cihazda sırayla X-O oyna |
+| Dört Sırada | 2 | Dört taşı yatay, dikey veya çapraz sırala |
+| Hafıza Kartları | 1 | Eşleşen kart çiftlerini bul |
 
-**Güvenli kullanım:** HayalOS yayın, kanal listesi veya abonelik sağlamaz. Yalnızca kullanma hakkına sahip olduğun kaynakları ekle. Xtream kullanıcı bilgileri Android Keystore ile şifrelenerek saklanır. YouTube oynatma, YouTube API/politikaları ve videonun erişilebilirliğiyle sınırlıdır.
+Oyunlar kumanda veya dokunmatik ekranla oynanabilir. İki oyunculu oyunlar aynı cihazda sırayla oynanır; çevrim içi çok oyunculu servis değildir.
 
-**Kullanım yolu:** Ana ekran → Canlı TV veya Ayarlar → IPTV / Akış.
+### 6. Kumanda ve gezinme
 
-### 07 · Medya Merkezi ve bildirimler
-
-Destekleyen Android uygulamalarından gelen MediaSession bilgilerini ana ekranda göster.
-
-- Şu an oynatılan içerik başlığı ve sanatçı/uygulama bilgisi.
-- Desteklenen oturumlarda albüm veya kapak görseli.
-- Oynat/duraklat, önceki ve sonraki medya kontrolleri.
-- HayalOS Bildirim Merkezi üzerinden erişilebilir bildirim listesi.
-- Devam et kartları ve medya modülü.
-
-Medya bilgisi, kaynak uygulamanın Android MediaSession paylaşmasına ve gerekli bildirim erişiminin açılmasına bağlıdır. Her video uygulaması bu bilgileri sağlamaz.
-
-### 08 · Kumanda profilleri ve tuş eşleme
-
-Kumanda kullanımını cihazına göre özelleştir.
-
-- Android TV / Google TV ve desteklenen üretici kumanda profilleri.
-- Xiaomi Mi Box, Fire TV, Samsung, LG ve diğer desteklenen tuş düzenleri.
-- Kumandadan özel tuş yakalama.
-- Kısa, uzun, çift ve üç kez basma eylemleri.
-- İki tuş kombinasyonu eşleştirmeleri.
-- Tuş testi ve keycode kontrolü.
-- Desteklenen cihazlarda açık/son uygulama ekranı kısayolu.
-
-Eşleştirmeler HayalOS öndeyken uygulanır. Bazı üretici kumandaları belirli tuşları işletim sistemine ayırabilir.
-
-### 09 · Profiller, PIN ve aile kullanımı
-
-- Ana kullanıcı profili.
-- Çocuk profili ve izin verilen uygulama listesi.
-- Misafir profili ve kişisel geçmişi sınırlı kullanım.
-- 4–8 haneli ebeveyn PIN'i.
-- PIN'in PBKDF2 tabanlı özet ve salt ile saklanması.
-
-Çocuk profilinde uygulama izinlerini değiştirmek için ebeveyn doğrulaması gerekir. Android'in kendi ebeveyn denetimi veya uygulama içi satın alma güvenlik sistemlerinin yerine geçmez.
-
-### 10 · Wallpaper Center ve Icon Studio
-
-**Wallpaper Center**
-- Yerel cihaz görselini arka plan olarak seçme.
-- Wikimedia Commons görsel kataloğunu kategorilere göre inceleme.
-- Seçilen arka planı önizleme ve uygulama.
-
-**Icon Studio**
-- Uygulama listesinde arama.
-- Uygulamaya özel simge görseli seçme.
-- Özel simge eşleştirmelerini cihazda saklama.
-
-Görsel katalogları internet erişimine bağlıdır. Yerel dosya URI izinleri başka cihaza taşınırken yeniden istenebilir.
-
-### 11 · Performance Lab
-
-Cihaz ve launcher performansını gerçek çalışma zamanı ölçümleriyle izle.
-
-- Sistem RAM kullanımı ve kullanılabilir bellek.
-- Launcher heap kullanımı.
-- Süreç PSS belleği.
-- Düşük RAM cihazı bilgisi.
-- İlk uygulamalar görünene kadar geçen süre.
-- Tüm uygulamaların yüklenme süresi.
-- Ana ekranın hazır olma süresi.
-- Normal ve Performans Tasarrufu profilleri.
-- Uygulama kartı önbelleğini temizleme ve performans raporu oluşturma.
-
-Ölçümler cihaz modeline, Android sürümüne ve çalışma koşullarına göre değişir; tüm TV'lerde aynı sonuç beklenmemelidir.
-
-### 12 · Güncelleme Merkezi ve yedekleme
-
-<div align="center">
-  <img src="docs/screenshots/guncelleme-merkezi.webp" alt="HayalOS gerçek Güncelleme Merkezi ekranı" width="420">
-</div>
-
-**Ekran görüntüsü:** Kullanıcı tarafından paylaşılan gerçek Güncelleme Merkezi ekranı.
-
-**Güncelleme Merkezi**
-- GitHub Releases üzerinden sürüm kontrolü.
-- Kurulu sürüm, yayın tarihi ve değişiklik notları.
-- APK indirme ve Android paket yükleyicisine aktarma.
-- Desteklenen içerik katalogları için imza/özet doğrulamalı JSON manifest güncellemesi.
-
-APK kurulumu her zaman Android'in kullanıcı onayına tabidir. Debug ve Release APK imzaları farklıysa mevcut kurulumun üzerine yüklenemeyebilir.
-
-**JSON yedekleme**
-- Desteklenen ayar, Dock ve widget yerleşimlerini dışa aktarma.
-- Yedek dosyasını seçerek ayarları geri yükleme.
-- Bazı medya, katalog ve görsel kaynaklarının hedef cihazda yeniden yüklenmesi.
-- Ebeveyn PIN özeti ve tuzunun yedeğe eklenmemesi.
-
----
-
-## İlk kurulum
-
-1. [GitHub Releases](https://github.com/yataypak/HayalOSLauncher/releases) sayfasından uygun APK'yı indir veya [Actions](https://github.com/yataypak/HayalOSLauncher/actions/workflows/android.yml) bölümündeki başarılı derlemenin artefaktını kullan.
-2. APK'yı Android TV/Google TV cihazına aktar ve Android paket yükleyicisinden kur.
-3. İlk açılışta istenen bildirim iznini değerlendir.
-4. Ayarlar → Sistem → Varsayılan ana ekran üzerinden HayalOS'u HOME uygulaması olarak seç.
-5. Ayarlar → Görünüm bölümünden tema ve görünümünü belirle.
-6. Ayarlar → Uygulamalar ve Ayarlar → Dock üzerinden favorilerini düzenle.
-7. Kullanacağın widget ve modülleri etkinleştir.
-8. Bildirim, konum, medya veya erişilebilirlik gibi izinleri yalnızca ilgili özelliği kullanacaksan ver.
-
-[**Adım adım kurulum ve kullanım için tam el kitabını aç →**](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md)
-
-## Kumanda ile gezinme
-
-| Kumanda tuşu | İşlev |
+| Tuş | Genel davranış |
 |---|---|
-| Yön tuşları | Menü ve kartlar arasında gezinme |
-| OK / Enter | Seçili öğeyi açma veya onaylama |
-| OK / Enter uzun basma | Desteklenen uygulama/kart seçenekleri |
-| MENU | Ana ekranda Kontrol Merkezi'ni açma |
-| BACK | Açık menüyü kapatma veya önceki ekrana dönme |
+| Yön tuşları | Odak ve menüler arasında gezinme |
+| OK / Enter | Seçme ve onaylama |
+| OK / Enter uzun basma | Desteklenen kart/uygulama seçenekleri |
+| MENU | Desteklenen ekranda Kontrol Merkezi |
+| BACK | Önceki ekrana veya menüye dönme |
 | HOME | Android'de varsayılan HOME uygulaması HayalOS ise ana ekrana dönme |
 
-Tuşların üreticiye göre değişebileceğini unutma. Ayrıntılar için [Kumanda ve Tuş Eşleme](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md#25-kumanda-profilleri-ve-tuş-eşleme) bölümüne bak.
+Üretici kumandaları bazı tuşları sistem düzeyinde ayırabilir. Tuş eşleme ve erişilebilirlik özellikleri cihazın Android sürümü ve izinlerine bağlıdır.
 
+### 7. Performans ve sistem araçları
 
-## Ayarlar menüsü: kategori kategori kullanım
+- Performans bilgilerini gösteren Performance Lab alanı.
+- RAM ve uygulama süreci ölçümleri.
+- Başlangıç ve uygulama yükleme sürelerini izlemeye yönelik ölçümler.
+- Normal ve performans tasarrufu tercihleri.
+- Güncelleme ve yedekleme araçları.
 
-Ayarlar ekranında sol kategori listesinden (dar ekranda yatay kategori şeridinden) ilgili başlığı seç. TV'de yön tuşlarıyla kategoriye, ardından sağdaki ayara ilerle; OK/Enter seçer, BACK önceki ekrana döner. Desteklenen tercihler otomatik kaydedilir.
+Ölçümler cihaz donanımı, Android sürümü ve arka plan yüküne göre değişir. Android'in sistem düzeyinde koruduğu ayarlar launcher tarafından izinsiz değiştirilemez.
 
-| Ayarlar kategorisi | Burada neler yönetilir? |
-|---|---|
-| Görünüm | Tema, panel/cam yoğunluğu, odak büyümesi, yazı ölçeği, animasyon ve görünüm ayrıntıları |
-| Ana ekran | Ana ekran yerleşimi, saat/tarih ve görünürlük tercihleri |
-| Widget'ler | Widget Studio, Namaz ve Kur'an kartları ile ilgili ayarlar |
-| Uygulamalar | Uygulama Merkezi, kategori görünümü ve uygulama yönetimi |
-| Dock | Yatay/dikey Dock, 1–3 satır, simge boyutu, etiket ve arka plan |
-| Akıllı sahneler | Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan görünümler |
-| Profiller ve güvenlik | Ana kullanıcı, Çocuk/Misafir profilleri, ebeveyn PIN'i ve cihaz güvenliği |
-| Kumanda | Kumanda profili, özel tuş eşleme ve tuş test ekranı |
-| Ses ve medya | Ses profilleri, açılış sesi ve medya kontrolleri |
-| Bildirimler | HayalOS bildirim görünümü ve bildirim tercihleri |
-| İzinler | Bildirim, medya, konum, kesin alarm ve erişim izinleri için yönlendirmeler |
-| Güncellemeler | Update Center ve sürüm kontrolü |
-| Yedekleme | Desteklenen tercihleri JSON olarak dışa aktarma ve geri yükleme |
-| Sistem | Varsayılan HOME, modüller, Performance Lab, kullanım kılavuzu ve sistem bilgisi |
-| IPTV / Akış | M3U/Xtream/JSON kaynak yönetimi ve Canlı TV'ye geçiş |
-| Oyunlar | Oyun Merkezi ve uyumlu Bluetooth/USB oyun kumandası bilgisi |
+## Kurulum
 
-**İzin notu:** Bazı satırlar Android'in kendi sistem ayarlarına yönlendirir. Bildirim, erişilebilirlik, kesin alarm, varsayılan HOME ve üreticiye özel TV/HDMI özellikleri Android sürümüne ve cihaz yazılımına bağlıdır; HayalOS bu izinleri kullanıcı onayı olmadan veremez.
+1. [Releases](https://github.com/yataypak/HayalOSLauncher/releases) sayfasından uygun APK'yı indir. Test derlemeleri için [GitHub Actions](https://github.com/yataypak/HayalOSLauncher/actions) artefaktları da kullanılabilir.
+2. APK'yı TV cihazına aktar ve Android paket yükleyicisiyle kur.
+3. Ayarlar → Varsayılan uygulamalar / Ana ekran bölümünden HayalOS'u varsayılan HOME uygulaması olarak seç.
+4. Görünüm, uygulamalar, favoriler ve desteklenen widget seçeneklerini düzenle.
+5. IPTV kullanacaksan yalnızca kendi yasal yayın kaynağını ekle.
 
-## Uyumlu cihazlar ve platform sınırları
+## Cihaz ve sürüm bilgileri
 
-| Alan | Bilgi |
+| Alan | Güncel kaynak yapılandırması |
 |---|---|
 | Platform | Android TV, Google TV ve uyumlu Android TV Box |
-| Minimum Android | Android 8.0 / API 26 |
+| Minimum Android | Android 8.0 (API 26) |
 | Target SDK | API 34 |
-| Uygulama paketi | <code>com.hayalos.launcher</code> |
-| Kaynak dalı | <code>4.2.0</code> |
-| Kaynak yapılandırmasındaki sürüm | <code>4.4.0</code> |
-| Teknoloji | Kotlin, Jetpack Compose, Room, Preferences DataStore, Media3 |
+| Compile SDK | 35 |
+| Uygulama paket adı | `com.hayalos.launcher` |
+| Kaynak dalı | `4.2.0` |
+| Kaynakta tanımlı versionName | `4.4.0` |
+| UI | Kotlin + Jetpack Compose |
+| Yerel veri | Room ve Preferences DataStore; bazı eski modül ayarları ayrı saklama alanı kullanabilir |
+| Medya | AndroidX Media3 |
 
-Android bildirim erişimi, kesin alarm, erişilebilirlik, TV Input Manager/HDMI, varsayılan HOME ve Secure ADB davranışları Android sürümüne ve üretici yazılımına bağlıdır. Secure ADB için gereken sistem izni standart uygulama izni değildir; üretici güvenlik ilkeleri doğrudan değişikliği engelleyebilir.
+Kaynak dalı adı ile uygulamanın `versionName` değeri farklı kavramlardır. APK'nın gerçek sürümünü cihazdaki Uygulama Bilgisi ekranından veya APK meta verisinden kontrol et.
 
-## Belgeler ve destek
+## Belgeler
 
-| Belge | İçerik |
-|---|---|
-| [Tam Uygulama Rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md) | İlk açılıştan her menüye, IPTV kurulumundan sorun gidermeye adım adım açıklamalar |
-| [Kısa Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md) | Hızlı başvuru |
-| [Özellikler ve Modüller](docs/OZELLIKLER-VE-MODULLER.md) | Modüller, teknik kapsam ve izin sınırları |
-| [Gerçek ekran görüntüleri](docs/screenshots/) | Kullanıcının paylaştığı uygulama ekranları ve otomatik çekim galerisi |
-| [Üçüncü taraf bildirimleri](THIRD_PARTY_NOTICES.md) | Kullanılan veya uyarlanan üçüncü taraf bileşenlerin bildirimleri |
-| [GitHub Actions](https://github.com/yataypak/HayalOSLauncher/actions) | Derleme ve test kayıtları |
+- [Tam Uygulama Rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md) — kurulum, ekranlar, özellikler ve kullanım.
+- [Kısa Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md) — hızlı başvuru.
+- [Özellikler ve Modüller](docs/OZELLIKLER-VE-MODULLER.md) — modül kapsamı ve teknik notlar.
+- [Ekran görüntüsü galerisi](docs/screenshots/) — uygulamadan alınan gerçek ekran dosyaları.
+- [Üçüncü taraf bildirimleri](THIRD_PARTY_NOTICES.md) — kullanılan bileşenlerin bildirimleri.
+- [Derleme ve test kayıtları](https://github.com/yataypak/HayalOSLauncher/actions).
 
-Bir sorun bildirirken cihaz modeli, Android sürümü, HayalOS sürümü, hangi ekranda olduğunu ve ekrandaki hata mesajını paylaş. PIN, parola, Xtream bilgisi, özel playlist URL'si veya kişisel bildirim içeriğini herkese açık issue'lara ekleme.
+## Gizlilik ve izinler
 
-## Veri saklama ve gizlilik
-
-- Room; uygulama kullanım kayıtları ve akış önbelleği için kullanılır.
-- Preferences DataStore; genel ayarlar ve desteklenen tema/yerleşim tercihleri için kullanılır.
-- Bazı eski veya özel modül tercihleri için SharedPreferences erişimi sürmektedir; tüm ayarlar tek depoya taşınmış değildir.
-- Xtream kullanıcı bilgileri Android Keystore ile şifrelenerek saklanır.
-- Bildirim erişimi, erişilebilirlik ve bilinmeyen kaynaktan APK yükleme gibi özel izinler Android tarafından kullanıcı onayıyla yönetilir.
-- IPTV akışları ve medya listeleri kullanıcı tarafından eklenir; HayalOS yayın sağlayıcısı değildir.
+HayalOS'un bazı işlevleri bildirim, konum, medya, kesin alarm veya erişilebilirlik izinlerine ihtiyaç duyabilir. Bu izinler Android sistem ekranlarında kullanıcı tarafından verilir. İzin istemek, iznin otomatik verildiği anlamına gelmez. IPTV hesap bilgileri ve özel kaynak URL'leri herkese açık hata kayıtlarında paylaşılmamalıdır.
 
 ## Derleme
 
-Yerel derleme için JDK 17, Android SDK 35 ve Gradle 8.9 gerekir.
+Kaynak kodunu klonladıktan sonra JDK 17 ve Android SDK ile debug APK üretilebilir:
 
-    gradle assembleDebug
-
-GitHub Actions, <code>4.2.0</code> dalındaki güncellemelerde debug APK derlemesini çalıştırır. Kalıcı Release imzası için depo sırlarının yapılandırılmış olması gerekir. Başarılı derlemelerde ilgili APK'lar Actions artefaktı olarak saklanır.
-
-**Not:** Kaynak dalının adı <code>4.2.0</code>, uygulama içindeki <code>versionName</code> değerinin de <code>4.2.0</code> olduğu anlamına gelmez. Yukarıdaki sürüm alanları birbirinden ayrı tutulmuştur.
+```bash
+git clone https://github.com/yataypak/HayalOSLauncher.git
+cd HayalOSLauncher
+./gradlew assembleDebug
+```
 
 ---
 
 <div align="center">
 
-**HAYALOS · Televizyonunda kendi düzenin.**
+**HAYALOS · TV deneyimini kendi düzenine göre şekillendir.**
 
 [Kaynak kodu](https://github.com/yataypak/HayalOSLauncher/tree/4.2.0) ·
 [APK sürümleri](https://github.com/yataypak/HayalOSLauncher/releases) ·
-[Tam kullanım rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md)
+[Tam rehber](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md)
 
 </div>
