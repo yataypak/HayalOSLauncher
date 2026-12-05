@@ -9,6 +9,8 @@ from PIL import Image
 OUT = Path("docs/screenshots/tv-emulator")
 OUT.mkdir(parents=True, exist_ok=True)
 PKG = "com.hayalos.launcher.debug"
+ACTIVITY = "com.hayalos.launcher.MainActivity"
+COMPONENT = PKG + "/" + ACTIVITY
 records = []
 
 def adb(args, capture=False, check=True, timeout=20):
@@ -92,7 +94,7 @@ def menu():
 def foreground_component():
     # Read the actual focused/resumed component, not a package mention elsewhere.
     checks = [
-        (["shell", "dumpsys", "window"], r"mCurrentFocus=.*?\\s([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)"),
+        (["shell", "dumpsys", "window"], r"mCurrentFocus=.*?\s([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)"),
         (["shell", "dumpsys", "activity", "activities"], r"(?:mResumedActivity|topResumedActivity).*?([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)")
     ]
     for command, pattern in checks:
@@ -107,7 +109,7 @@ def foreground_component():
 
 def launch():
     # Android TV HOME role + package HOME assignment, as in proven TV launcher CI.
-    component = PKG + "/.MainActivity"
+    component = COMPONENT
     adb(["shell", "cmd", "role", "add-role-holder", "--user", "0",
          "android.app.role.HOME", PKG], check=False, timeout=30)
     adb(["shell", "cmd", "package", "set-home-activity", component],
