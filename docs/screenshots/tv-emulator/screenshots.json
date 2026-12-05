@@ -1,26 +1,20 @@
 {
-  "source": "Actual HayalOS debug APK installed and launched on Android emulator at 1920x1080 landscape resolution for TV layout",
+  "source": "Actual HayalOS debug APK installed and launched on Android TV profile emulator",
   "branch": "4.2.0",
   "app_package": "com.hayalos.launcher.debug",
   "resolution": "1920x1080",
   "screenshots": [
     {
-      "file": "01-ana-ekran.webp",
-      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
-      "resolution": "1440x810",
-      "note": "HayalOS açılış animasyonunun yıldız alanı ve merkez ışık görünümü."
-    },
-    {
       "file": "02-kontrol-merkezi.webp",
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
-      "note": "Ana ekranda MENU tuşuyla açılan gerçek Kontrol Merkezi."
+      "note": "Gerçek Kontrol Merkezi; ana ekrandan kumandanın MENU tuşuyla açıldı."
     },
     {
       "file": "03-ayarlar-genel.webp",
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
-      "note": "HayalOS Ayarlar ekranının gerçek kategori ve seçenek görünümü."
+      "note": "HayalOS Ayarlar ana ekranı ve kategori gezinme alanı."
     },
     {
       "file": "04-gorunum.webp",
@@ -32,19 +26,19 @@
       "file": "05-ana-ekran.webp",
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
-      "note": "Ana gezinme menüsü, öne çıkan uygulama alanı ve uygulama raflarıyla gerçek HayalOS ana ekranı."
+      "note": "Gerçek HayalOS ana ekranı; sol ana gezinme alanı ve uygulama rafları."
     },
     {
       "file": "35-uygulama-merkezi.webp",
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
-      "note": "Ana gezinmeden açılan gerçek Uygulama Merkezi; test cihazında kurulu uygulama sayısı sınırlıdır."
+      "note": "Ana gezinmeden açılan gerçek Uygulama Merkezi; temiz test cihazındaki kurulu uygulamalar."
     },
     {
       "file": "36-favoriler.webp",
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
-      "note": "Gerçek Favoriler ekranı; temiz test kurulumunda henüz favori eklenmediği için boş durum."
+      "note": "Gerçek Favoriler ekranı; ilk kurulumda henüz favori eklenmediyse boş görünür."
     }
   ]
 }
