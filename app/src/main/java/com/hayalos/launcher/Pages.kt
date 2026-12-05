@@ -1197,7 +1197,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
                     .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             },
-            SRow("Tüm bildirim ayarları", "Cihazdaki uygulamaların bildirim davranışlarını açar", "Android ayarları") { ui.system(Settings.ACTION_NOTIFICATION_SETTINGS) }
+            SRow("Tüm bildirim ayarları", "Cihazdaki uygulamaların bildirim davranışlarını açar", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") }
         )
         11 -> listOf(
             SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
