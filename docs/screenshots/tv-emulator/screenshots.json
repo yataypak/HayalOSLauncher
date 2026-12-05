@@ -14,13 +14,7 @@
       "file": "03-ayarlar-genel.webp",
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
-      "note": "HayalOS Ayarlar ekranının gerçek kategori ve seçenek görünümü."
-    },
-    {
-      "file": "04-gorunum.webp",
-      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
-      "resolution": "1440x810",
-      "note": "Ayarlar içindeki Görünüm kategorisinin gerçek ekranı."
+      "note": "Ayarlar ekranı; sol kategori listesi ve seçili Görünüm seçenekleri aynı görüntüde."
     },
     {
       "file": "05-ana-ekran.webp",
