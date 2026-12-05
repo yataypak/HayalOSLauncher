@@ -60,15 +60,15 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | İzinler | 12 | 50 | 38 |
 | Güncellemeler | 7 | 50 | 43 |
 | Yedekleme | 11 | 50 | 39 |
-| Sistem | 32 | 50 | 18 |
+| Sistem | 36 | 50 | 14 |
 | IPTV / Akış | 15 | 50 | 35 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **225** | **800** | **575** |
+| **Toplam** | **229** | **800** | **571** |
 
-- Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **100**.
+- Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **104**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
-- Son kayıtlı kod commit'i: `e3018e1d81f6a5ae80e39329c874903c02135ee1`.
-- KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme, IPTV, oyun ve profil bazlı ses ve Dock ve bildirim görünümü ve Android sistem erişim kısayolları ve izin ayarlarını içeren `e3018e1d81f6a5ae80e39329c874903c02135ee1` commit'i için APK derlemesi başlatıldı ve son kontrolde Build debug APK adımındaydı; sonuç henüz doğrulanmadı.
+- Son kayıtlı kod commit'i: `0a02d2a1f4f34703d187ecb9f1354daf074ca31a`.
+- KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme, IPTV, oyun ve profil bazlı ses ve Dock ve bildirim görünümü ve Android sistem erişim kısayolları ve izin ayarlarını içeren `0a02d2a1f4f34703d187ecb9f1354daf074ca31a` commit'i için APK derleme sonucu henüz doğrulanmadı.
 
 ## Önemli geliştirme ilkeleri
 
