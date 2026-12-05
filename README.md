@@ -43,8 +43,6 @@ Kontrol Merkezi, ana ekrandan hızlı ayarlara ve uygulama ayarlarına geçiş i
 
 <img src="docs/screenshots/tv-emulator/03-ayarlar-genel.webp" alt="HayalOS Ayarlar ekranı" width="100%">
 
-<img src="docs/screenshots/tv-emulator/04-gorunum.webp" alt="HayalOS Görünüm ayarları" width="100%">
-
 Ayarlar ekranı kategori gezinmesini ve ilgili seçenekleri bir arada sunar. Görünüm bölümünde tema ve arayüz tercihleri yönetilir.
 
 ### Uygulama Merkezi ve favoriler
