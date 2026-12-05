@@ -1121,6 +1121,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val gameShowPlayerCount = remember(gameSettingsRevision) { HayalGamePrefs.showPlayerCount(ctx) }
     val gameMemoryPairs = remember(gameSettingsRevision) { HayalGamePrefs.memoryPairs(ctx) }
     val gameFourTileChance = remember(gameSettingsRevision) { HayalGamePrefs.fourTileChance(ctx) }
+    var soundSettingsRevision by remember { mutableIntStateOf(0) }
+    val soundStandardLevel = remember(soundSettingsRevision) { advanced.soundLevel("standard") }
+    val soundCinemaLevel = remember(soundSettingsRevision) { advanced.soundLevel("cinema") }
+    val soundNightLevel = remember(soundSettingsRevision) { advanced.soundLevel("night") }
+    val soundDialogueLevel = remember(soundSettingsRevision) { advanced.soundLevel("dialogue") }
+    val soundMusicLevel = remember(soundSettingsRevision) { advanced.soundLevel("music") }
     val dockAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     var dockSettingsRevision by remember { mutableIntStateOf(0) }
     val dockSource = remember(dockSettingsRevision) { dockAppearancePrefs.getString("source", "smart") ?: "smart" }
@@ -1332,6 +1338,21 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         9 -> listOf(
             SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik ses seviyesini seçer", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
+            SRow("Standart profil ses seviyesi", "Standart ses profili etkin olduğunda cihaz medya sesini bu yüzdeye ayarlar", "$soundStandardLevel%") {
+                advanced.setSoundLevel(ctx, "standard", if (soundStandardLevel >= 100) 10 else soundStandardLevel + 10); soundSettingsRevision++
+            },
+            SRow("Sinema profil ses seviyesi", "Sinema profili etkin olduğunda cihaz medya sesini bu yüzdeye ayarlar", "$soundCinemaLevel%") {
+                advanced.setSoundLevel(ctx, "cinema", if (soundCinemaLevel >= 100) 10 else soundCinemaLevel + 10); soundSettingsRevision++
+            },
+            SRow("Gece profil ses seviyesi", "Gece profili için düşük ses sınırını belirler", "$soundNightLevel%") {
+                advanced.setSoundLevel(ctx, "night", if (soundNightLevel >= 100) 10 else soundNightLevel + 10); soundSettingsRevision++
+            },
+            SRow("Diyalog profil ses seviyesi", "Konuşma odaklı profil etkin olduğunda kullanılacak medya sesini ayarlar", "$soundDialogueLevel%") {
+                advanced.setSoundLevel(ctx, "dialogue", if (soundDialogueLevel >= 100) 10 else soundDialogueLevel + 10); soundSettingsRevision++
+            },
+            SRow("Müzik profil ses seviyesi", "Müzik profili etkin olduğunda kullanılacak medya sesini ayarlar", "$soundMusicLevel%") {
+                advanced.setSoundLevel(ctx, "music", if (soundMusicLevel >= 100) 10 else soundMusicLevel + 10); soundSettingsRevision++
+            },
             SRow("Açılış sesi", "HayalOS açılırken kısa ses efektini çalar veya susturur", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
             SRow("Android ses ayarları", "Sistem ses seviyesi, çıkış ve ses cihazı seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_SOUND_SETTINGS) },
             SRow("Medya bildirim erişimi", "Desteklenen uygulamaların oynatma bilgisini okuyabilmek için bildirim erişimini açar", "İzinler") { ui.go("permissions") },
