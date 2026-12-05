@@ -113,6 +113,9 @@ jobs:
             adb shell pm grant com.hayalos.launcher.debug android.permission.POST_NOTIFICATIONS || true
             python3 -m pip install --quiet Pillow
             python3 scripts/capture-app-screenshots.py
+            # Önceki CI koşusundan kalan instrumentation APK'sı sürüm düşürme hatası çıkarabilir.
+            adb uninstall com.hayalos.launcher.test || true
+            adb uninstall com.hayalos.launcher.debug.test || true
             gradle connectedDebugAndroidTest --stacktrace
 
       - name: Ekran görüntülerini Actions artefaktı olarak sakla
@@ -229,6 +232,9 @@ jobs:
             adb pull /sdcard/hayalos-mobile-home.png mobile-home.png
             # Emülatör eylemi komutları satır satır yürütür; çökme kontrolünü tek satır tut.
             ! adb logcat -d -t 500 | grep -qE 'FATAL EXCEPTION|AndroidRuntime.*Process: com.hayalos.launcher.debug'
+            # Önceki CI koşusundan kalan instrumentation APK'sı sürüm düşürme hatası çıkarabilir.
+            adb uninstall com.hayalos.launcher.test || true
+            adb uninstall com.hayalos.launcher.debug.test || true
             gradle connectedDebugAndroidTest --stacktrace
 
       - name: Telefon emülatörü ekranını sakla
