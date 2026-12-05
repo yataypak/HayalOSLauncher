@@ -280,8 +280,10 @@ internal object IptvPreferences {
         prefs(context).getString(key, "").orEmpty().split(',').map { it.trim() }.filter { it.matches(Regex("^[a-z]{2,3}(-[A-Z]{2})?$")) }.distinct()
     fun preferredAudioLanguages(context: Context): List<String> = languageList(context, "preferred_audio_languages")
     fun preferredTextLanguages(context: Context): List<String> {
-        val chosen = languageList(context, "preferred_text_languages")
-        return if (chosen.isNotEmpty()) chosen else if (preferTurkish(context)) listOf("tr", "tur") else emptyList()
+        val store = prefs(context)
+        return if (store.contains("preferred_text_languages")) {
+            languageList(context, "preferred_text_languages")
+        } else if (preferTurkish(context)) listOf("tr", "tur") else emptyList()
     }
     fun togglePreferredLanguage(context: Context, audio: Boolean, code: String, enabled: Boolean) {
         if (!code.matches(Regex("^[a-z]{2,3}(-[A-Z]{2})?$"))) return
