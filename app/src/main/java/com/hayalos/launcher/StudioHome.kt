@@ -433,7 +433,7 @@ fun WidgetEditDialog(
             Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16) }
-                Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 80f..640f, modifier = Modifier.weight(1f))
+                Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 120f..640f, modifier = Modifier.weight(1f))
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16) }
             }
             Text("İçerik ölçeği: %${(WidgetLayoutState.contentScale(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
@@ -441,7 +441,7 @@ fun WidgetEditDialog(
             Text("Yükseklik: ${WidgetLayoutState.height(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) - 12) }
-                Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 50f..360f, modifier = Modifier.weight(1f))
+                Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 72f..360f, modifier = Modifier.weight(1f))
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) + 12) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -524,9 +524,9 @@ fun WidgetAppearanceDialog(key: String, context: Context, themeId: String, onDis
             Text(widgetTitle(key), color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Kartı uzun basarak açtığın bu menüden görünümü ve ölçüyü değiştirebilirsin.", color = Ink.muted, fontSize = 10.sp)
             Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
-            Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 80f..640f)
+            Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 120f..640f)
             Text("Yükseklik: ${WidgetLayoutState.height(key)} dp", color = Ink.muted, fontSize = 10.sp)
-            Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 50f..360f)
+            Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 72f..360f)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
                 GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
