@@ -42,6 +42,10 @@ import com.hayalos.launcher.service.HayalNotificationListener
 /** Heads-up notification overlay designed for TV remote navigation and touch screens. */
 @Composable
 fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
+    val notificationPrefs = remember { LocalContext.current.getSharedPreferences("hayalos_notifications", android.content.Context.MODE_PRIVATE) }
+    val headsUpEnabled = notificationPrefs.getBoolean("heads_up_enabled", true)
+    val showAppIcon = notificationPrefs.getBoolean("show_app_icon", true)
+    val showBodyPreview = notificationPrefs.getBoolean("show_body_preview", true)
     var current by remember { mutableStateOf<HayalNotificationListener.Companion.Notice?>(null) }
     var seenKeys by remember {
         mutableStateOf(HayalNotificationListener.items.map { "${it.key}:${it.time}" }.toSet())
@@ -49,7 +53,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
 
     LaunchedEffect(visible) {
         while (true) {
-            if (visible) {
+            if (visible && notificationPrefs.getBoolean("heads_up_enabled", true)) {
                 val newest = HayalNotificationListener.items.firstOrNull()
                 if (newest != null) {
                     val eventId = "${newest.key}:${newest.time}"
@@ -65,12 +69,13 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
 
     LaunchedEffect(current?.key) {
         val shown = current ?: return@LaunchedEffect
-        delay(6_000L)
+        val durationSeconds = notificationPrefs.getInt("duration_seconds", 6).coerceIn(3, 15)
+        delay(durationSeconds * 1_000L)
         if (current?.key == shown.key) current = null
     }
 
     val notice = current
-    if (!visible || notice == null) return
+    if (!visible || !headsUpEnabled || notice == null) return
 
     val app = ui.apps.firstOrNull { it.pkg == notice.packageName }
     Box(Modifier.fillMaxSize()) {
@@ -85,19 +90,21 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (app != null) {
-                if (notice.image != null) {
-                Image(notice.image.asImageBitmap(), null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
-            } else {
-                Image(app.icon, app.label, Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
-            }
-            } else {
-                Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
-                        .background(Color(0x334D9CE8)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Notifications, null, tint = Color(0xFFB7D3FF))
+            if (showAppIcon) {
+                if (app != null) {
+                    if (notice.image != null) {
+                        Image(notice.image.asImageBitmap(), null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
+                    } else {
+                        Image(app.icon, app.label, Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
+                    }
+                } else {
+                    Box(
+                        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                            .background(Color(0x334D9CE8)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Notifications, null, tint = Color(0xFFB7D3FF))
+                    }
                 }
             }
             Column(Modifier.weight(1f)) {
@@ -117,7 +124,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (notice.body.isNotBlank()) {
+                if (showBodyPreview && notice.body.isNotBlank()) {
                     Text(
                         notice.body,
                         color = Color(0xFFD0D9E8),
