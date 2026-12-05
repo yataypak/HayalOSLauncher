@@ -32,8 +32,6 @@ Sürüm kontrolü, yayın notları ve güncelleme alanı.
 
 ![HayalOS Ayarlar kategorileri](screenshots/tv-emulator/03-ayarlar-genel.webp)
 
-![HayalOS Görünüm ayarları](screenshots/tv-emulator/04-gorunum.webp)
-
 ### Uygulama Merkezi ve favoriler
 
 ![HayalOS Uygulama Merkezi](screenshots/tv-emulator/35-uygulama-merkezi.webp)
