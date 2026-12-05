@@ -1523,25 +1523,62 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
 
 @Composable
 fun HayalAboutPage(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("HAKKIMIZDA", "HayalOS • Android TV ana ekran deneyimi", onBack)
-        Panel(Modifier.fillMaxWidth(), "HAYALOS") {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PageHeader("HAKKIMIZDA", "HayalOS Launcher • Proje bilgileri", onBack)
+
+        Panel(Modifier.fillMaxWidth(), "HAYALOS LAUNCHER") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HLogo(76.dp)
-                Column(Modifier.padding(start = 14.dp)) {
+                Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("HayalOS Launcher", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Sürüm ${BuildConfig.VERSION_NAME}", color = LocalTheme.current.hues.a, fontSize = 12.sp)
-                    Text("TV deneyimini kişiselleştir.", color = Ink.muted, fontSize = 10.sp)
+                    Text("Sürüm ${BuildConfig.VERSION_NAME}", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Android TV ve Google TV için", color = Ink.muted, fontSize = 11.sp)
                 }
             }
-            Text("HayalOS; Android TV ve Google TV cihazlarında uygulamalarını, widget'larını, medya kısayollarını ve sistem araçlarını tek bir kişiselleştirilebilir ana ekranda bir araya getirmek için geliştirilen bir launcher projesidir.", color = Ink.text, fontSize = 12.sp)
+            Text(
+                "HayalOS, televizyon kullanımını kumandayla daha kolay ve düzenli hâle getirmek için geliştirilen bir Android başlatıcı uygulamasıdır. Uygulamalarına, favorilerine ve temel sistem kontrollerine tek bir ana ekrandan ulaşmanı sağlar.",
+                color = Ink.text,
+                fontSize = 12.sp
+            )
         }
-        Panel(Modifier.fillMaxWidth(), "Öne çıkan özellikler") {
-            listOf("Üç ana tema: CINEMA, AURORA ve MOSAIC", "Widget Studio: saat, hava durumu, namaz, Kur'an, medya ve bilgi kartları", "Kumanda profilleri, kısa/uzun basma eşlemesi ve uygulama kısayolları", "Çocuk / misafir profilleri, PIN ve izin yönetimi", "Duvar kâğıdı merkezi, Icon Studio ve yedekleme", "Haber, spor ve döviz akışları ile güncelleme merkezi").forEach { item ->
-                Text("✦  $item", color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
+
+        Panel(Modifier.fillMaxWidth(), "UYGULAMADA NELER VAR?") {
+            listOf(
+                "TV kumandasıyla gezinmeye uygun ana ekran ve odak yönetimi",
+                "Yüklü uygulamaları görüntüleme ve uygulama merkezinden başlatma",
+                "Favori uygulamalara hızlı erişim",
+                "Kontrol Merkezi ve düzenlenebilir temel görünüm ayarları",
+                "CINEMA, AURORA ve MOSAIC olmak üzere üç ana görünüm teması",
+                "Desteklenen cihazlarda widget ve ana ekran kişiselleştirme seçenekleri"
+            ).forEach { item ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text("•", color = LocalTheme.current.hues.a, fontSize = 15.sp, modifier = Modifier.padding(end = 9.dp))
+                    Text(item, color = Ink.text, fontSize = 11.sp)
+                }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Açık kaynak proje") { Text("Kaynak kodu ve geliştirme geçmişi GitHub üzerinde yayımlanır. Geri bildirim ve hata bildirimi için İletişim bölümünü kullanabilirsin.", color = Ink.muted, fontSize = 10.sp) }
+
+        Panel(Modifier.fillMaxWidth(), "UYUMLULUK VE NOTLAR") {
+            Text(
+                "HayalOS, Android TV ve Google TV tabanlı cihazlar için tasarlanmıştır. Kullanılabilen işlevler cihazın Android sürümüne, üretici kısıtlamalarına ve verilen sistem izinlerine göre değişebilir. Bir özellik cihazında görünmüyorsa cihazın bu özelliği desteklememesi mümkün olabilir.",
+                color = Ink.muted,
+                fontSize = 11.sp
+            )
+        }
+
+        Panel(Modifier.fillMaxWidth(), "AÇIK KAYNAK VE KATKI") {
+            Text(
+                "Projenin kaynak kodunu, sürüm geçmişini ve geliştirme çalışmalarını GitHub deposunda inceleyebilirsin. Hata bildirimi ve geliştirme önerileri için İletişim bölümündeki bağlantıyı kullan.",
+                color = Ink.muted,
+                fontSize = 11.sp
+            )
+        }
     }
 }
 
