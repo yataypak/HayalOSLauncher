@@ -18,6 +18,7 @@ android {
         targetSdk = 34
         versionCode = 9 + (ciRunNumber?.toIntOrNull() ?: 0)
         versionName = "4.4.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -84,4 +85,6 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.9.1")
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
