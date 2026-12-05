@@ -1,0 +1,80 @@
+# HAYALOS 800 TAMAMLAMA KOMUTU
+
+Bu dosya, HayalOS Launcher 4.2.0 geliştirmesinde 800 ayar hedefinin kalıcı çalışma talimatıdır.
+
+## Çalıştırma komutu
+
+**HAYALOS 800 TAMAMLAMA**
+
+Bu komut verildiğinde aşağıdaki kurallar uygulanır. Kullanıcıdan her geliştirme partisi için ayrıca "tamam" onayı istenmez. Kullanıcı "devam et" dediğinde aynı hedef doğrultusunda sonraki partiye geçilir.
+
+> Çalışma yalnızca etkin sohbet/çalışma oturumu içinde yürütülebilir. Arka planda veya kullanıcı mesajı olmadan sürekli çalışma garantisi verilemez. Yeni oturumda bu dosya ve repo durumu okunarak kaldığı yerden sürdürülür.
+
+## Kesin hedef
+
+- Ayarlar ekranındaki 16 bölümün **her birinde en az 50 gerçek, ayrı ve çalışan ayar** olacak.
+- Toplam hedef: **16 × 50 = 800 ayar**.
+- Hedef, yalnızca metin/sahte anahtar ekleyerek tamamlanmış sayılmaz.
+- Bir ayar; kalıcı olarak saklanmalı, ilgili uygulama davranışını değiştirmeli, TV kumandası ve mobil dokunmatik kullanımında erişilebilir olmalı ve başka ayarlarla çelişmemelidir.
+- Bir seçenek Android sistem ayarlarına yönlendiriyorsa açıklaması bunu açıkça belirtmeli; launcher'ın doğrudan uygulamadığı bir işlem HayalOS tarafından uygulanıyormuş gibi gösterilmemelidir.
+- Her bölümdeki 50 ayar ayrı ve anlamlı olmalı; aynı ayarın farklı adlarla çoğaltılması yasaktır.
+
+## Her geliştirme partisinin zorunlu sırası
+
+1. Depodaki etkin dalı, son commit'i ve GitHub Actions durumunu kontrol et.
+2. Son başarısız derleme/test varsa önce hatayı logdan bul ve düzelt. Derlenmeyen yeni özellik biriktirme.
+3. Ayarları mevcut mimariye (DataStore/SharedPreferences, Compose ekranı, mevcut model ve servisler) uyumlu ekle; mümkün olduğunda tekil ayarları merkezi kalıcı ayar katmanına bağla.
+4. TV için D-pad/OK/BACK ve odak sırasını; mobil için dokunma, kaydırma, taşma ve küçük ekran yerleşimini kontrol et.
+5. Yeni ayarların varsayılanını, sınırlarını, geri yükleme/sıfırlama davranışını ve veri migrasyonunu değerlendir.
+6. Uygun birim/enstrümantasyon testlerini ekle veya güncelle. Mümkün olmayan cihaz testlerini yapılmış gibi bildirme.
+7. Kaynak kodundaki gerçek ayar satırlarını say; dinamik listeleri ve alt seçenekleri açıkça ayrıca raporla.
+8. GitHub Actions derleme sonucunu kontrol et. Hata varsa sonraki özellik partisine geçmeden önce düzelt.
+9. Güncel ilerleme tablosunu, commit SHA'yı, CI sonucunu ve kalan ayar sayısını bu dosyada güncelle.
+10. Sonraki eksik/az gelişmiş bölüme geç. Kullanıcıdan "tamam" onayı bekleme.
+
+## Tamamlanma ölçütü
+
+- Her 16 bölüm için en az 50 gerçek ayar doğrulanmış olmalı.
+- Toplam en az 800 doğrulanmış ayar olmalı.
+- Ayarlar TV ve mobil ekranlarda kullanılabilir olmalı.
+- APK derlemesi başarılı olmalı.
+- Kritik ayar saklama, profil, PIN, widget ve uygulama yönetimi akışlarında uygun testler başarılı olmalı.
+- Son raporda kaynak kodunda bulunan, uygulamada çalışan ve yalnızca sistem ayarına yönlendiren seçenekler birbirinden ayrılmalı.
+
+## Başlangıç ilerleme tablosu
+
+Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" sayısı SettingsPage içindeki sabit SRow/widgetSetting satırlarının sayımıdır; çalışma anında çoğalan dinamik uygulama/kumanda satırları dahil değildir.
+
+| Bölüm | Mevcut | Hedef | Kalan |
+|---|---:|---:|---:|
+| Görünüm | 19 | 50 | 31 |
+| Ana ekran | 8 | 50 | 42 |
+| Widget'ler | 28 | 50 | 22 |
+| Uygulamalar | 19 | 50 | 31 |
+| Dock | 11 | 50 | 39 |
+| Akıllı sahneler | 16 | 50 | 34 |
+| Profiller ve güvenlik | 5 | 50 | 45 |
+| Kumanda | 6 | 50 | 44 |
+| Ses ve medya | 5 | 50 | 45 |
+| Bildirimler | 5 | 50 | 45 |
+| İzinler | 7 | 50 | 43 |
+| Güncellemeler | 3 | 50 | 47 |
+| Yedekleme | 3 | 50 | 47 |
+| Sistem | 23 | 50 | 27 |
+| IPTV / Akış | 5 | 50 | 45 |
+| Oyunlar | 4 | 50 | 46 |
+| **Toplam** | **167** | **800** | **633** |
+
+- Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **42**.
+- Ayrı özellik grubu sayısı: **15**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
+- Son kayıtlı commit: `22410853c26d71b4953b2e1775b1a573faa15f63`.
+- Son kontrol edilen GitHub Actions: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Son kontrol anında APK derleme adımı çalışıyordu; başarılı sonuç henüz doğrulanmamıştı.
+
+## Önemli geliştirme ilkeleri
+
+- Yalnızca `yataypak/HayalOSLauncher` deposunda çalış; çalışma dalı `4.2.0`.
+- Kullanıcı istemedikçe ana arayüzün tasarımını/menü yapısını bozma.
+- Türkçe metin, açıklama, commit ve sürüm notu kullan.
+- Lisans koşullarını ihlal eden kodu kopyalama; açık kaynak projelerden yalnızca uyumlu fikir/uygulama yaklaşımı al.
+- Erişilebilir olmayan cihaz/emülatör testlerini yapılmış gibi sunma.
+- 800 hedefi tamamlanmadan "bitti" deme.
