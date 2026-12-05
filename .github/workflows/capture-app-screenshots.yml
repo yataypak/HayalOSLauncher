@@ -114,6 +114,10 @@ jobs:
             python3 -m pip install --quiet Pillow
             python3 scripts/capture-app-screenshots.py
             # Önceki CI koşusundan kalan instrumentation APK'sı sürüm düşürme hatası çıkarabilir.
+            adb uninstall com.hayalos.launcher.debug || true
+            adb uninstall com.hayalos.launcher || true
+            adb uninstall com.hayalos.launcher.debug || true
+            adb uninstall com.hayalos.launcher || true
             adb uninstall com.hayalos.launcher.test || true
             adb uninstall com.hayalos.launcher.debug.test || true
             gradle connectedDebugAndroidTest --stacktrace
