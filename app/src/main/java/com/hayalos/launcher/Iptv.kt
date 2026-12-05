@@ -276,6 +276,22 @@ internal object IptvPreferences {
     fun setRefreshMinutes(context: Context, value: Int) { prefs(context).edit().putInt("refresh_minutes", value).apply() }
     fun bufferProfile(context: Context) = prefs(context).getString("buffer_profile", "balanced").orEmpty()
     fun setBufferProfile(context: Context, value: String) { prefs(context).edit().putString("buffer_profile", value).apply() }
+    private fun languageList(context: Context, key: String): List<String> =
+        prefs(context).getString(key, "").orEmpty().split(',').map { it.trim() }.filter { it.matches(Regex("^[a-z]{2,3}(-[A-Z]{2})?$")) }.distinct()
+    fun preferredAudioLanguages(context: Context): List<String> = languageList(context, "preferred_audio_languages")
+    fun preferredTextLanguages(context: Context): List<String> {
+        val chosen = languageList(context, "preferred_text_languages")
+        return if (chosen.isNotEmpty()) chosen else if (preferTurkish(context)) listOf("tr", "tur") else emptyList()
+    }
+    fun togglePreferredLanguage(context: Context, audio: Boolean, code: String, enabled: Boolean) {
+        if (!code.matches(Regex("^[a-z]{2,3}(-[A-Z]{2})?$"))) return
+        val key = if (audio) "preferred_audio_languages" else "preferred_text_languages"
+        val current = languageList(context, key).toMutableList()
+        if (enabled && code !in current) current.add(code)
+        if (!enabled) current.remove(code)
+        prefs(context).edit().putString(key, current.joinToString(",")).apply()
+    }
+
     private fun legacyPinHash(pin: String): String = android.util.Base64.encodeToString(
         java.security.MessageDigest.getInstance("SHA-256").digest(pin.toByteArray(Charsets.UTF_8)),
         android.util.Base64.NO_WRAP
@@ -1552,6 +1568,8 @@ private fun IptvSettingsContent(
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
     var refreshMinutes by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
+    var preferredAudioLanguages by remember { mutableStateOf(IptvPreferences.preferredAudioLanguages(context)) }
+    var preferredTextLanguages by remember { mutableStateOf(IptvPreferences.preferredTextLanguages(context)) }
     var showPinDialog by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
@@ -1681,6 +1699,28 @@ private fun IptvSettingsContent(
             androidx.compose.material3.HorizontalDivider(color = Ink.line)
             IptvPreferenceSwitch("Görüntüyü ekrana yay", "Kapalı: oranı koruyarak sığdırır. Açık: ekranı doldurur, kenarlardan kırpabilir.", fillScreen) {
                 fillScreen = it; IptvPreferences.setFillScreen(context, it)
+            }
+        }
+        Text("Ses dili öncelikleri", color = Ink.text, fontSize = 16.sp)
+        Text("Seçtiğin diller yayın birden fazla ses izi içeriyorsa öncelik sırasıyla denenir.", color = Ink.muted, fontSize = 10.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            iptvLanguageChoices.forEach { (code, label) ->
+                IptvPreferenceSwitch(label, "Ses izi dili: $code", code in preferredAudioLanguages) { enabled ->
+                    IptvPreferences.togglePreferredLanguage(context, true, code, enabled)
+                    preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
+                }
+                if (code != iptvLanguageChoices.last().first) androidx.compose.material3.HorizontalDivider(color = Ink.line)
+            }
+        }
+        Text("Altyazı dili öncelikleri", color = Ink.text, fontSize = 16.sp)
+        Text("Seçtiğin diller altyazı izleri arasından otomatik seçimde kullanılır. Hiç seçim yoksa Türkçe önceliği ayarı geçerlidir.", color = Ink.muted, fontSize = 10.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            iptvLanguageChoices.forEach { (code, label) ->
+                IptvPreferenceSwitch(label, "Altyazı dili: $code", code in preferredTextLanguages) { enabled ->
+                    IptvPreferences.togglePreferredLanguage(context, false, code, enabled)
+                    preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
+                }
+                if (code != iptvLanguageChoices.last().first) androidx.compose.material3.HorizontalDivider(color = Ink.line)
             }
         }
         }
@@ -1822,6 +1862,23 @@ private fun IptvSettingsContent(
     }
 }
 
+
+private val iptvLanguageChoices = listOf(
+    "af" to "Afrikaanca", "sq" to "Arnavutça", "am" to "Amharca", "ar" to "Arapça",
+    "hy" to "Ermenice", "az" to "Azerice", "eu" to "Baskça", "be" to "Belarusça",
+    "bn" to "Bengalce", "bs" to "Boşnakça", "bg" to "Bulgarca", "my" to "Burmaca",
+    "ca" to "Katalanca", "zh" to "Çince", "hr" to "Hırvatça", "cs" to "Çekçe",
+    "da" to "Danca", "nl" to "Felemenkçe", "en" to "İngilizce", "et" to "Estonca",
+    "fi" to "Fince", "fr" to "Fransızca", "gl" to "Galiçyaca", "ka" to "Gürcüce",
+    "de" to "Almanca", "el" to "Yunanca", "gu" to "Guceratça", "he" to "İbranice",
+    "hi" to "Hintçe", "hu" to "Macarca", "is" to "İzlandaca", "id" to "Endonezce",
+    "ga" to "İrlandaca", "it" to "İtalyanca", "ja" to "Japonca", "jv" to "Cavaca",
+    "kn" to "Kannada", "kk" to "Kazakça", "km" to "Kmerce", "ko" to "Korece",
+    "lo" to "Laoca", "lv" to "Letonca", "lt" to "Litvanca", "mk" to "Makedonca",
+    "ms" to "Malayca", "ml" to "Malayalam", "mr" to "Marathice", "mn" to "Moğolca",
+    "ne" to "Nepalce", "tr" to "Türkçe"
+)
+
 @Composable
 private fun IptvPreferenceSwitch(
     title: String,
@@ -1939,7 +1996,8 @@ private fun IptvPlayerScreen(
             // Türkçe altyazıyı varsayılan tercih yap; kullanıcı oynatıcıdan başka dili seçebilir.
             setParameters(
                 buildUponParameters()
-                    .setPreferredTextLanguages(*if (IptvPreferences.preferTurkish(context)) arrayOf("tr", "tur") else emptyArray())
+                    .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
+                    .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
                     .build()
             )
         }
