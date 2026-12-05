@@ -69,6 +69,15 @@ class LauncherSettingsAndWidgetStateTest {
         prefs.edit().clear().commit()
 
         val cfg = Cfg(prefs)
+        cfg.applyPreset("work")
+        assertEquals(1, cfg.theme.intValue)
+        assertTrue(cfg.wClock.value)
+        assertTrue(cfg.wCalendar.value)
+        assertTrue(cfg.wFav.value)
+        assertTrue(cfg.wQuick.value)
+        assertTrue(cfg.wNote.value)
+        assertTrue(cfg.wTimer.value)
+
         cfg.applyPreset("news")
         assertEquals(2, cfg.theme.intValue)
         assertTrue(cfg.wNews.value)

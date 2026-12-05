@@ -182,6 +182,12 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
             "saver" -> { setBool("anim", anim, false); setBool("boot", boot, false); setInt("glass", glass, 0); setInt("focusGrow", focusGrow, 0) }
             "work" -> {
                 setInt("theme", theme, themeIdx("aurora"))
+                setBool("wClock", wClock, true)
+                setBool("wCalendar", wCalendar, true)
+                setBool("wFav", wFav, true)
+                setBool("wQuick", wQuick, true)
+                setBool("wNote", wNote, true)
+                setBool("wTimer", wTimer, true)
                 setModuleEnabled("lifestyle", moduleLifestyle, true)
                 setModuleEnabled("prayer", modulePrayer, false)
                 setModuleEnabled("news", moduleNews, false)
