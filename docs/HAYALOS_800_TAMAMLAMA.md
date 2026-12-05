@@ -49,26 +49,26 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 |---|---:|---:|---:|
 | Görünüm | 19 | 50 | 31 |
 | Ana ekran | 8 | 50 | 42 |
-| Widget'ler | 28 | 50 | 22 |
-| Uygulamalar | 19 | 50 | 31 |
+| Widget'ler | 29 | 50 | 21 |
+| Uygulamalar | 18 | 50 | 32 |
 | Dock | 15 | 50 | 35 |
 | Akıllı sahneler | 16 | 50 | 34 |
 | Profiller ve güvenlik | 5 | 50 | 45 |
 | Kumanda | 6 | 50 | 44 |
 | Ses ve medya | 10 | 50 | 40 |
 | Bildirimler | 12 | 50 | 38 |
-| İzinler | 9 | 50 | 41 |
+| İzinler | 12 | 50 | 38 |
 | Güncellemeler | 7 | 50 | 43 |
-| Yedekleme | 3 | 50 | 47 |
-| Sistem | 27 | 50 | 23 |
+| Yedekleme | 11 | 50 | 39 |
+| Sistem | 32 | 50 | 18 |
 | IPTV / Akış | 15 | 50 | 35 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **217** | **800** | **583** |
+| **Toplam** | **225** | **800** | **575** |
 
-- Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **92**.
+- Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **100**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
-- Son kayıtlı kod commit'i: `b0358813cb7fad95df96270e0e1766d62b28c373`.
-- KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme, IPTV, oyun ve profil bazlı ses ve Dock ve bildirim görünümü ve Android sistem erişim kısayolları ve izin ayarlarını içeren daha yeni APK derlemeleri son kontrol sırasında devam ediyordu.
+- Son kayıtlı kod commit'i: `e3018e1d81f6a5ae80e39329c874903c02135ee1`.
+- KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme, IPTV, oyun ve profil bazlı ses ve Dock ve bildirim görünümü ve Android sistem erişim kısayolları ve izin ayarlarını içeren `e3018e1d81f6a5ae80e39329c874903c02135ee1` commit'i için APK derlemesi başlatıldı ve son kontrolde Build debug APK adımındaydı; sonuç henüz doğrulanmadı.
 
 ## Önemli geliştirme ilkeleri
 
