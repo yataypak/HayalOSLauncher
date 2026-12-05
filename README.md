@@ -65,7 +65,6 @@ Favoriler alanı, sık kullanılan uygulamalara hızlı erişim içindir. Henüz
 - Ana ekran kartlarında desteklenen görünüm ve yerleşim tercihleri.
 - Animasyon ve odak davranışları için görünüm seçenekleri.
 
-**Tema sayısı notu:** Kaynak kodundaki güncel ana tema kataloğu üç temadan oluşur. Eski README metinlerinde geçen 24 tema listesi güncel kaynak koduyla uyuşmadığı için kaldırılmıştır.
 
 ### 2. Uygulama Merkezi, favoriler ve Dock
 
