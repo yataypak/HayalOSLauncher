@@ -62,13 +62,13 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Yedekleme | 3 | 50 | 47 |
 | Sistem | 23 | 50 | 27 |
 | IPTV / Akış | 15 | 50 | 35 |
-| Oyunlar | 4 | 50 | 46 |
-| **Toplam** | **193** | **800** | **607** |
+| Oyunlar | 10 | 50 | 40 |
+| **Toplam** | **199** | **800** | **601** |
 
-- Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **68**.
-- Ayrı özellik grubu sayısı: **19**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
-- Son kayıtlı kod commit'i: `31399af98aeafb5035e4becb7b03b24c70d2e58d`.
-- KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme ve IPTV ayarlarını içeren daha yeni APK derlemeleri son kontrol sırasında devam ediyordu.
+- Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **74**.
+- Ayrı özellik grubu sayısı: **20**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
+- Son kayıtlı kod commit'i: `1aa47278b2beedd1c77587f35cb344bc8ed24703`.
+- KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme, IPTV ve oyun ayarlarını içeren daha yeni APK derlemeleri son kontrol sırasında devam ediyordu.
 
 ## Önemli geliştirme ilkeleri
 
