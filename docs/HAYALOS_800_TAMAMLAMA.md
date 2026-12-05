@@ -61,14 +61,24 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Güncellemeler | 7 | 50 | 43 |
 | Yedekleme | 11 | 50 | 39 |
 | Sistem | 40 | 50 | 10 |
-| IPTV / Akış | 15 | 50 | 35 |
+| IPTV / Akış | 115 | 50 | 0 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **233** | **800** | **567** |
+| **Toplam** | **333** | **800** | **467** |
 
 - Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **108**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
 - Son kayıtlı kod commit'i: `0a02d2a1f4f34703d187ecb9f1354daf074ca31a`.
 - KSP çözümleme düzeltmesinin GitHub Actions sonucu başarılı: [47582591000](https://github.com/yataypak/HayalOSLauncher/actions/runs/47582591000). Güncelleme, bildirim, yedekleme, IPTV, oyun ve profil bazlı ses ve Dock ve bildirim görünümü ve Android sistem erişim kısayolları ve izin ayarlarını içeren `0a02d2a1f4f34703d187ecb9f1354daf074ca31a` commit'i için APK derleme sonucu henüz doğrulanmadı.
+
+## 2026-12-06 — IPTV oynatıcıya 100 gerçek dil tercihi
+
+- IPTV ayarlarında **50 ses dili + 50 altyazı dili** olmak üzere 100 ayrı aç/kapat tercihi eklendi.
+- Her seçim SharedPreferences içinde sıralı biçimde saklanır; kullanıcı seçim sırasını belirler.
+- ExoPlayer / Media3 TrackSelector, kayıtlı ses ve altyazı dili tercihlerini yayın izleri arasından seçim yapmak için kullanır.
+- Altyazı listesinde hiç dil seçilmemişse mevcut Türkçe önceliği davranışı korunur.
+- Bu 100 seçenek, Android ayar ekranı kısayolu değil; oynatıcı parça seçimini etkileyen gerçek uygulama ayarlarıdır.
+- Kod commit'i: `b235f4950a9d2cc52ba254f192e05ab42d842619`.
+- Derleme henüz bu commit için doğrulanmadı.
 
 ## 2026-12-06 — 100 satırlık Android yönetim kısayolu partisi
 
