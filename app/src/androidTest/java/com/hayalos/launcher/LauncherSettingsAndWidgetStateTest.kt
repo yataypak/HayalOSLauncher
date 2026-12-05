@@ -149,15 +149,24 @@ class LauncherSettingsAndWidgetStateTest {
         cfg.setInt("appGridSize", cfg.appGridSize, 2)
         cfg.setGlobalBool("appShowLabels", cfg.appShowLabels, false)
         cfg.setGlobalBool("appShowFavoriteMarks", cfg.appShowFavoriteMarks, false)
+        cfg.setGlobalBool("appHideSystemApps", cfg.appHideSystemApps, true)
+        cfg.setGlobalBool("appShowNewBadge", cfg.appShowNewBadge, false)
+        cfg.setGlobalBool("appShowUsageCount", cfg.appShowUsageCount, true)
 
         assertEquals(3, cfg.appIconSize.intValue)
         assertEquals(2, cfg.appGridSize.intValue)
         assertEquals(false, cfg.appShowLabels.value)
         assertEquals(false, cfg.appShowFavoriteMarks.value)
+        assertEquals(true, cfg.appHideSystemApps.value)
+        assertEquals(false, cfg.appShowNewBadge.value)
+        assertEquals(true, cfg.appShowUsageCount.value)
         assertEquals(3, prefs.getInt("appIconSize", -1))
         assertEquals(2, prefs.getInt("appGridSize", -1))
         assertEquals(false, prefs.getBoolean("appShowLabels", true))
         assertEquals(false, prefs.getBoolean("appShowFavoriteMarks", true))
+        assertEquals(true, prefs.getBoolean("appHideSystemApps", false))
+        assertEquals(false, prefs.getBoolean("appShowNewBadge", true))
+        assertEquals(true, prefs.getBoolean("appShowUsageCount", false))
     }
 
     @Test

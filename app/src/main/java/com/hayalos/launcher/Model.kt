@@ -68,6 +68,8 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
         bool("showDate", showDate); bool("showStats", showStats); bool("favFirst", favFirst); bool("bigText", bigText)
         bool("appShowLabels", appShowLabels); bool("appShowFavoriteMarks", appShowFavoriteMarks)
+        bool("appHideSystemApps", appHideSystemApps); bool("appShowNewBadge", appShowNewBadge)
+        bool("appShowUsageCount", appShowUsageCount)
         bool("wClock", wClock); bool("wWeather", wWeather); bool("wPrayer", wPrayer); bool("wSystem", wSystem)
         bool("wMedia", wMedia); bool("wRecent", wRecent); bool("wFav", wFav); bool("wQuick", wQuick)
         bool("wDock", wDock); bool("wAnalog", wAnalog); bool("wCalendar", wCalendar); bool("wWorld", wWorld)
@@ -101,6 +103,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val appGridSize = mutableIntStateOf(p.getInt("appGridSize", 1).coerceIn(0, 3))
     val appShowLabels = mutableStateOf(p.getBoolean("appShowLabels", true))
     val appShowFavoriteMarks = mutableStateOf(p.getBoolean("appShowFavoriteMarks", true))
+    val appHideSystemApps = mutableStateOf(p.getBoolean("appHideSystemApps", false))
+    val appShowNewBadge = mutableStateOf(p.getBoolean("appShowNewBadge", true))
+    val appShowUsageCount = mutableStateOf(p.getBoolean("appShowUsageCount", false))
     val wClock = mutableStateOf(p.getBoolean("wClock", true))
     val wWeather = mutableStateOf(p.getBoolean("wWeather", true))
     val wPrayer = mutableStateOf(p.getBoolean("wPrayer", true))
@@ -352,6 +357,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         showDate.value = true; showStats.value = true; favFirst.value = true
         theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; feedRefreshMinutes.intValue = 5; bigText.value = false
         appIconSize.intValue = 1; appGridSize.intValue = 1; appShowLabels.value = true; appShowFavoriteMarks.value = true
+        appHideSystemApps.value = false; appShowNewBadge.value = true; appShowUsageCount.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
         wMedia.value = true; wRecent.value = true; wFav.value = true; wQuick.value = true; wDock.value = true
         wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; wQuran.value = true; wContinue.value = true

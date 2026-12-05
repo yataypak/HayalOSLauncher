@@ -317,7 +317,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val appGridDp = gridSizes[cfg.appGridSize.intValue.coerceIn(0, gridSizes.lastIndex)].dp
     var tab by rememberSaveable { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
     val sortNames = listOf("A–Z", "En çok kullanılan", "Son kullanılan", "Z–A", "Yeni yüklenen", "Eski yüklenen", "En az kullanılan")
-    val visible = all.filter { it.pkg !in store.hidden }
+    val visible = all.filter { app ->
+        app.pkg !in store.hidden && !(tab == "Tümü" && cfg.appHideSystemApps.value && app.system)
+    }
     val list = when (tab) {
         "Kullanıcı" -> orderApps(visible.filter { !it.system }, cfg, store)
         "Sistem" -> orderApps(visible.filter { it.system }, cfg, store)
@@ -355,8 +357,14 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                             Spacer(Modifier.height(6.dp))
                             Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         }
+                        if (cfg.appShowUsageCount.value) {
+                            Text("Açılma: ${store.counts[app.pkg] ?: 0}", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                        }
                     }
                     if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(13.dp))
+                    if (cfg.appShowNewBadge.value && app.installed > 0L && System.currentTimeMillis() - app.installed in 0L..604_800_000L) {
+                        Text("YENİ", color = h.a, fontSize = 8.sp, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+                    }
                 }
             }
         }
@@ -1172,6 +1180,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 SRow("Uygulama kartı yoğunluğu", "Ekrana sığan kart sayısını dört kademede ayarlar", listOf("Çok sık", "Sık", "Dengeli", "Geniş")[c.appGridSize.intValue.coerceIn(0, 3)]) { c.cycle("appGridSize", c.appGridSize, 4) },
                 SRow("Uygulama adlarını göster", "Uygulama simgelerinin altında adlarını göster veya gizle", onOff(c.appShowLabels.value)) { c.setGlobalBool("appShowLabels", c.appShowLabels, !c.appShowLabels.value) },
                 SRow("Favori yıldızlarını göster", "Favori uygulama kartlarının köşesindeki yıldız işaretini yönet", onOff(c.appShowFavoriteMarks.value)) { c.setGlobalBool("appShowFavoriteMarks", c.appShowFavoriteMarks, !c.appShowFavoriteMarks.value) },
+                SRow("Sistem uygulamalarını gizle", "Yalnızca Tümü sekmesinden ön yüklü sistem uygulamalarını kaldırır; Sistem sekmesini etkilemez", onOff(c.appHideSystemApps.value)) { c.setGlobalBool("appHideSystemApps", c.appHideSystemApps, !c.appHideSystemApps.value) },
+                SRow("Yeni uygulama işareti", "Son 7 gün içinde yüklenen uygulama kartlarında YENİ etiketi gösterir", onOff(c.appShowNewBadge.value)) { c.setGlobalBool("appShowNewBadge", c.appShowNewBadge, !c.appShowNewBadge.value) },
+                SRow("Kullanım sayacını göster", "Uygulama kartında HayalOS üzerinden kaç kez açıldığını gösterir", onOff(c.appShowUsageCount.value)) { c.setGlobalBool("appShowUsageCount", c.appShowUsageCount, !c.appShowUsageCount.value) },
                 SRow("Favorileri öne al", "Uygulama listelerinde favori önceliği", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
                 SRow("Favorileri yönet", "${store.favorites.size} uygulama", "Aç") { ui.goApps("Favoriler") },
                 SRow("Açık / son uygulamaları yönet", "Son kullanılan uygulamalar ve sistemden durdurma", "Aç") { ui.go("recent") },
