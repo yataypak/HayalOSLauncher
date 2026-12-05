@@ -1070,6 +1070,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val updateWifiOnly = remember(updateSettingsRevision) { HayalUpdateNotifier.wifiOnly(ctx) }
     val updateNotifications = remember(updateSettingsRevision) { HayalUpdateNotifier.notificationsEnabled(ctx) }
     val updateCheckOnStartup = remember(updateSettingsRevision) { HayalUpdateNotifier.checkOnStartup(ctx) }
+    val notificationPrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_notifications", Context.MODE_PRIVATE) }
+    var notificationSettingsRevision by remember { mutableIntStateOf(0) }
+    val headsUpEnabled = remember(notificationSettingsRevision) { notificationPrefs.getBoolean("heads_up_enabled", true) }
+    val notificationDuration = remember(notificationSettingsRevision) { notificationPrefs.getInt("duration_seconds", 6).coerceIn(3, 15) }
+    val notificationIconVisible = remember(notificationSettingsRevision) { notificationPrefs.getBoolean("show_app_icon", true) }
+    val notificationBodyVisible = remember(notificationSettingsRevision) { notificationPrefs.getBoolean("show_body_preview", true) }
     val dockAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     var dockSettingsRevision by remember { mutableIntStateOf(0) }
     val dockSource = remember(dockSettingsRevision) { dockAppearancePrefs.getString("source", "smart") ?: "smart" }
@@ -1288,6 +1294,24 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         10 -> listOf(
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
+            SRow("Ekran üstü bildirim kartı", "Yeni bildirim geldiğinde TV ve mobil ekranda kısa önizleme gösterir", onOff(headsUpEnabled)) {
+                notificationPrefs.edit().putBoolean("heads_up_enabled", !headsUpEnabled).apply()
+                notificationSettingsRevision++
+            },
+            SRow("Bildirim kartı süresi", "Ekran üstü bildirim kartının açık kalacağı süre", "$notificationDuration saniye") {
+                val options = listOf(3, 5, 6, 8, 10, 12, 15)
+                val index = options.indexOf(notificationDuration).coerceAtLeast(0)
+                notificationPrefs.edit().putInt("duration_seconds", options[(index + 1) % options.size]).apply()
+                notificationSettingsRevision++
+            },
+            SRow("Bildirim uygulama simgesi", "Ekran üstü kartında uygulama simgesini veya bildirim görselini gösterir", onOff(notificationIconVisible)) {
+                notificationPrefs.edit().putBoolean("show_app_icon", !notificationIconVisible).apply()
+                notificationSettingsRevision++
+            },
+            SRow("Bildirim metin önizlemesi", "Ekran üstü kartında bildirim gövdesini gösterir veya gizler", onOff(notificationBodyVisible)) {
+                notificationPrefs.edit().putBoolean("show_body_preview", !notificationBodyVisible).apply()
+                notificationSettingsRevision++
+            },
             SRow("Bildirim dinleme erişimi", "Medya ve bildirim kartları için Android bildirim erişimi ekranını açar", "Yönet") { ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
             SRow("Rahatsız Etmeyin", "Sessiz mod ve öncelikli bildirim izinlerini yönetir", "Ayarlar") { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
             SRow("Uygulama bildirimleri", "HayalOS bildirim kanallarını ve izinlerini Android ekranında yönetir", "Yönet") {
