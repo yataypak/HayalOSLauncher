@@ -139,6 +139,28 @@ class LauncherSettingsAndWidgetStateTest {
     }
 
     @Test
+    fun appCenterAppearanceSettingsPersistAndControlGridDensityAndLabels() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("hayalos_android_test_app_appearance", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val cfg = Cfg(prefs)
+
+        cfg.setInt("appIconSize", cfg.appIconSize, 3)
+        cfg.setInt("appGridSize", cfg.appGridSize, 2)
+        cfg.setGlobalBool("appShowLabels", cfg.appShowLabels, false)
+        cfg.setGlobalBool("appShowFavoriteMarks", cfg.appShowFavoriteMarks, false)
+
+        assertEquals(3, cfg.appIconSize.intValue)
+        assertEquals(2, cfg.appGridSize.intValue)
+        assertEquals(false, cfg.appShowLabels.value)
+        assertEquals(false, cfg.appShowFavoriteMarks.value)
+        assertEquals(3, prefs.getInt("appIconSize", -1))
+        assertEquals(2, prefs.getInt("appGridSize", -1))
+        assertEquals(false, prefs.getBoolean("appShowLabels", true))
+        assertEquals(false, prefs.getBoolean("appShowFavoriteMarks", true))
+    }
+
+    @Test
     fun homeAndPerformanceSettingsPersistTheirValues() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("hayalos_android_test_cfg", Context.MODE_PRIVATE)

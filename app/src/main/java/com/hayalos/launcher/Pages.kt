@@ -311,6 +311,10 @@ val AppTabs = listOf("Tümü", "Kullanıcı", "Sistem", "Oyun", "Medya", "Favori
 @Composable
 fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit) {
     val cfg = ui.cfg; val store = ui.store
+    val iconSizes = listOf(36, 44, 52, 60)
+    val gridSizes = listOf(100, 116, 132, 148)
+    val appIconDp = iconSizes[cfg.appIconSize.intValue.coerceIn(0, iconSizes.lastIndex)].dp
+    val appGridDp = gridSizes[cfg.appGridSize.intValue.coerceIn(0, gridSizes.lastIndex)].dp
     var tab by rememberSaveable { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
     val sortNames = listOf("A–Z", "En çok kullanılan", "Son kullanılan", "Z–A", "Yeni yüklenen", "Eski yüklenen", "En az kullanılan")
     val visible = all.filter { it.pkg !in store.hidden }
@@ -340,17 +344,19 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             color = Ink.muted, fontSize = 12.sp
         )
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            columns = GridCells.Adaptive(appGridDp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(5.dp)
         ) {
             items(list, key = { it.pkg }) { app ->
                 FocusBox(Modifier.fillMaxWidth().aspectRatio(1.05f), LocalTheme.current.shape(-6.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { f ->
                     Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Image(app.icon, null, Modifier.size(50.dp))
-                        Spacer(Modifier.height(6.dp))
-                        Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        Image(app.icon, null, Modifier.size(appIconDp))
+                        if (cfg.appShowLabels.value) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        }
                     }
-                    if (app.pkg in store.favorites) Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(13.dp))
+                    if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(13.dp))
                 }
             }
         }
@@ -1162,6 +1168,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             listOf(
                 SRow("Uygulama merkezi", "Yüklü uygulamalar ve kategoriler", "Aç") { ui.goApps("Tümü") },
                 SRow("Uygulama sıralaması", "A–Z, Z–A, en çok/az kullanılan, son kullanılan veya yüklenme tarihine göre sırala", listOf("A–Z", "En çok kullanılan", "Son kullanılan", "Z–A", "Yeni yüklenen", "Eski yüklenen", "En az kullanılan")[c.sort.intValue.coerceIn(0, 6)]) { c.cycle("sort", c.sort, 7) },
+                SRow("Uygulama simge boyutu", "Uygulama Merkezi kartlarındaki simgeyi küçükten büyüğe değiştir", listOf("36 dp", "44 dp", "52 dp", "60 dp")[c.appIconSize.intValue.coerceIn(0, 3)]) { c.cycle("appIconSize", c.appIconSize, 4) },
+                SRow("Uygulama kartı yoğunluğu", "Ekrana sığan kart sayısını dört kademede ayarlar", listOf("Çok sık", "Sık", "Dengeli", "Geniş")[c.appGridSize.intValue.coerceIn(0, 3)]) { c.cycle("appGridSize", c.appGridSize, 4) },
+                SRow("Uygulama adlarını göster", "Uygulama simgelerinin altında adlarını göster veya gizle", onOff(c.appShowLabels.value)) { c.setGlobalBool("appShowLabels", c.appShowLabels, !c.appShowLabels.value) },
+                SRow("Favori yıldızlarını göster", "Favori uygulama kartlarının köşesindeki yıldız işaretini yönet", onOff(c.appShowFavoriteMarks.value)) { c.setGlobalBool("appShowFavoriteMarks", c.appShowFavoriteMarks, !c.appShowFavoriteMarks.value) },
                 SRow("Favorileri öne al", "Uygulama listelerinde favori önceliği", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
                 SRow("Favorileri yönet", "${store.favorites.size} uygulama", "Aç") { ui.goApps("Favoriler") },
                 SRow("Açık / son uygulamaları yönet", "Son kullanılan uygulamalar ve sistemden durdurma", "Aç") { ui.go("recent") },
