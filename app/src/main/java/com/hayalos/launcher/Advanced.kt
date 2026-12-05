@@ -466,10 +466,14 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                     mode == advanced.profile -> Unit
                     !advanced.hasPin && mode != HayalProfile.MAIN -> { pendingProfile = mode; pinDialog = true }
                     advanced.hasPin -> profileDialog = mode
-                    else -> advanced.changeProfile(mode)
+                    else -> {
+                        advanced.changeProfile(mode)
+                        ui.store.updateGuestMode(mode == HayalProfile.GUEST)
+                    }
                 }
             })
         }
+        add(SRow("Misafir gizlilik koruması", "Misafir profili etkin olduğunda uygulama açılış sayaçları ve son kullanım zamanları kaydedilmez", if (advanced.profile == HayalProfile.GUEST) "Etkin" else "Profil seçilince etkinleşir") {})
         add(SRow("Ebeveyn PIN'i", "4–8 haneli PIN; PBKDF2 ile özetlenerek saklanır", if (advanced.hasPin) "Değiştir" else "Oluştur") { pinDialog = true })
         add(SRow("Çocuk profili izin listesi", "İzin verilen uygulamalar: ${advanced.allowedPackages().size}", "Aşağıda") {})
         all.forEach { app ->
@@ -655,7 +659,10 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 if (advanced.hasPin && !advanced.verifyPin(currentPin)) pinError = "Mevcut PIN yanlış."
                 else if (!advanced.setPin(newPin)) pinError = "PIN 4–8 rakam olmalıdır."
                 else {
-                    pendingProfile?.let { advanced.changeProfile(it) }
+                    pendingProfile?.let {
+                        advanced.changeProfile(it)
+                        ui.store.updateGuestMode(it == HayalProfile.GUEST)
+                    }
                     pendingProfile = null
                     pinDialog = false; currentPin = ""; newPin = ""; pinError = ""
                 }
@@ -676,7 +683,11 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 }
             },
             confirmButton = { TextButton(onClick = {
-                if (advanced.verifyPin(currentPin)) { advanced.changeProfile(target); profileDialog = null; currentPin = ""; pinError = "" }
+                if (advanced.verifyPin(currentPin)) {
+                    advanced.changeProfile(target)
+                    ui.store.updateGuestMode(target == HayalProfile.GUEST)
+                    profileDialog = null; currentPin = ""; pinError = ""
+                }
                 else pinError = advanced.pinFailureMessage()
             }) { Text("Onayla") } },
             dismissButton = { TextButton(onClick = { profileDialog = null; currentPin = ""; pinError = "" }) { Text("İptal") } }
