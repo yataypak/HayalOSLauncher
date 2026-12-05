@@ -90,6 +90,24 @@ class AdvancedPrefs(context: Context) {
         private set
     var dockRows by mutableStateOf(p.getInt("dock_rows", 1).coerceIn(1, 3))
         private set
+    private var pinPolicyRevision by mutableStateOf(0)
+
+    fun pinMaxAttempts(): Int {
+        pinPolicyRevision
+        return (dataStoreValues["pin_max_attempts"] as? Int ?: p.getInt("pin_max_attempts", 5)).coerceIn(3, 10)
+    }
+    fun pinLockSeconds(): Int {
+        pinPolicyRevision
+        return (dataStoreValues["pin_lock_seconds"] as? Int ?: p.getInt("pin_lock_seconds", 30)).coerceIn(15, 120)
+    }
+    fun changePinPolicy(maxAttempts: Int = pinMaxAttempts(), lockSeconds: Int = pinLockSeconds()) {
+        val attempts = maxAttempts.coerceIn(3, 10)
+        val seconds = lockSeconds.coerceIn(15, 120)
+        dataStoreValues = dataStoreValues + mapOf("pin_max_attempts" to attempts, "pin_lock_seconds" to seconds)
+        saveValue("pin_max_attempts", attempts)
+        saveValue("pin_lock_seconds", seconds)
+        pinPolicyRevision++
+    }
 
     init {
         io.launch {
@@ -115,6 +133,7 @@ class AdvancedPrefs(context: Context) {
                 repository.removeConfigValues(setOf("pin_hash", "pin_salt", "wallpaper_uri"))
             }
             dataStoreValues = repository.configValues().first()
+            pinPolicyRevision++
             dataStoreValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
             (dataStoreValues["boot_sound"] as? Boolean)?.let { bootSound = it }
             (dataStoreValues["sound_profile"] as? String)?.let { soundProfile = it }
@@ -193,9 +212,9 @@ class AdvancedPrefs(context: Context) {
                 p.edit().remove("pin_failed_attempts").remove("pin_lock_until").apply()
             } else {
                 val attempts = p.getInt("pin_failed_attempts", 0) + 1
-                if (attempts >= 5) {
+                if (attempts >= pinMaxAttempts()) {
                     p.edit().putInt("pin_failed_attempts", 0)
-                        .putLong("pin_lock_until", now + 30_000L).apply()
+                        .putLong("pin_lock_until", now + pinLockSeconds() * 1_000L).apply()
                 } else p.edit().putInt("pin_failed_attempts", attempts).apply()
             }
             valid
@@ -475,6 +494,16 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         }
         add(SRow("Misafir gizlilik koruması", "Misafir profili etkin olduğunda uygulama açılış sayaçları ve son kullanım zamanları kaydedilmez", if (advanced.profile == HayalProfile.GUEST) "Etkin" else "Profil seçilince etkinleşir") {})
         add(SRow("Ebeveyn PIN'i", "4–8 haneli PIN; PBKDF2 ile özetlenerek saklanır", if (advanced.hasPin) "Değiştir" else "Oluştur") { pinDialog = true })
+        add(SRow("PIN hatalı deneme sınırı", "Kilitlenmeden önce izin verilen hatalı PIN sayısı", "${advanced.pinMaxAttempts()} deneme") {
+            val options = listOf(3, 5, 7, 10)
+            val current = advanced.pinMaxAttempts()
+            advanced.changePinPolicy(maxAttempts = options[(options.indexOf(current).coerceAtLeast(0) + 1) % options.size])
+        })
+        add(SRow("PIN bekleme süresi", "Hatalı deneme sınırı aşılınca tekrar denemeden önce beklenecek süre", "${advanced.pinLockSeconds()} saniye") {
+            val options = listOf(15, 30, 60, 120)
+            val current = advanced.pinLockSeconds()
+            advanced.changePinPolicy(lockSeconds = options[(options.indexOf(current).coerceAtLeast(0) + 1) % options.size])
+        })
         add(SRow("Çocuk profili izin listesi", "İzin verilen uygulamalar: ${advanced.allowedPackages().size}", "Aşağıda") {})
         all.forEach { app ->
             val allowed = app.pkg in advanced.allowedPackages()
@@ -541,7 +570,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         when (section) {
-            0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "Çocuk profili izin listesi", "Misafir gizlilik koruması") || all.any { it.label == row.title }
+            0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "PIN hatalı deneme sınırı", "PIN bekleme süresi", "Çocuk profili izin listesi", "Misafir gizlilik koruması") || all.any { it.label == row.title }
             1 -> row.title in remoteNames
             else -> row.title in securityNames || row.title.contains("HDMI")
         }
