@@ -1257,7 +1257,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 Triple("Önemli bildirim görünümü", "Destekleyen sürümlerde öne çıkarılmış bildirim izinlerini açar", "pkg:android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS"),
                 Triple("Bildirim gönderen uygulama listesi", "Bildirimleri olan uygulamaların sistem listesini gösterir", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS"),
                 Triple("Rahatsız Etmeyin öncelik listesi", "Öncelikli bildirim ve arama kurallarını düzenler", "android.settings.ZEN_MODE_PRIORITY_SETTINGS"),
-                Triple("Bildirim yönetimi", "Android'in genel bildirim yönetimi ekranını açar", "android.settings.NOTIFICATION_SETTINGS")
+                Triple("Bildirim yönetimi", "Android'in genel bildirim yönetimi ekranını açar", "android.settings.ALL_APPS_NOTIFICATION_SETTINGS")
             ),
             11 to listOf(
                 Triple("Bilinmeyen kaynaklardan kurulum", "HayalOS için harici APK yükleme iznini kullanıcı onayına açar", "pkg:android.settings.MANAGE_UNKNOWN_APP_SOURCES"),
@@ -1277,10 +1277,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 Triple("Güncelleme güvenlik tercihleri", "Android sistem güvenliği ayarlarına yönlendirir", "android.settings.SECURITY_SETTINGS")
             ),
             13 to listOf(
-                Triple("Yeni hesap ekle", "Desteklenen hesap sağlayıcılarını Android'e ekleme ekranını açar", "android.settings.ADD_ACCOUNT"),
+                Triple("Yeni hesap ekle", "Desteklenen hesap sağlayıcılarını Android'e ekleme ekranını açar", "android.settings.ADD_ACCOUNT_SETTINGS"),
                 Triple("Hesap ve eşitleme seçenekleri", "Cihaz hesaplarının eşitleme ayarlarını açar", "android.settings.SYNC_SETTINGS"),
                 Triple("Yedekleme ve gizlilik merkezi", "Google/Android yedekleme ve gizlilik ayarlarına yönlendirir", "android.settings.PRIVACY_SETTINGS"),
-                Triple("Hesap eşitleme yönetimi", "Sistem hesaplarının senkronizasyon sayfasını açar", "android.settings.ACCOUNT_SYNC_SETTINGS")
+                Triple("Hesap eşitleme yönetimi", "Sistem hesaplarının senkronizasyon sayfasını açar", "android.settings.SYNC_SETTINGS")
             ),
             14 to listOf(
                 Triple("Uçak modu", "Destekleyen cihazlarda uçak modu sistem ayarlarını açar", "android.settings.AIRPLANE_MODE_SETTINGS"),
