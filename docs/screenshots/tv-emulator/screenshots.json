@@ -17,12 +17,6 @@
       "note": "HayalOS Ayarlar ana ekranı ve kategori gezinme alanı."
     },
     {
-      "file": "04-gorunum.webp",
-      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
-      "resolution": "1440x810",
-      "note": "Ayarlar içindeki Görünüm kategorisinin gerçek ekranı."
-    },
-    {
       "file": "05-ana-ekran.webp",
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
@@ -39,6 +33,24 @@
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
       "note": "Gerçek Favoriler ekranı; ilk kurulumda henüz favori eklenmediyse boş görünür."
+    },
+    {
+      "file": "37-oyun-merkezi.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "HayalOS yerleşik Oyun Merkezi; dört yerel oyunun gerçek seçim ekranı."
+    },
+    {
+      "file": "38-canli-tv.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Canlı TV / IPTV ekranı; test ortamında kişisel yayın kaynağı eklenmemiştir."
+    },
+    {
+      "file": "39-medya-kutuphanesi.webp",
+      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
+      "resolution": "1440x810",
+      "note": "Medya Merkezi / Kütüphane ekranı; test ortamında medya oturumu bulunmayabilir."
     }
   ]
 }
