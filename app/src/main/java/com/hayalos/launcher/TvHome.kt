@@ -97,9 +97,9 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     MobileMediaContentRepository.refresh(context)
                 }
                 mobileMediaAccess = snapshot.listenerAccess
-                mobileItems = snapshot.items.filter { item ->
-                    ui.apps.any { it.pkg == item.packageName }
-                }
+                // Medya uygulaması launcher kataloğunda görünmese bile (profil/üretici
+                // filtreleri veya paket görünürlüğü) Android'in yayınladığı gerçek oturumu göster.
+                mobileItems = snapshot.items
                 programs = emptyList()
                 permissionGranted = false
             } else {
