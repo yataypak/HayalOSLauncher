@@ -541,7 +541,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         when (section) {
-            0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "Çocuk profili izin listesi") || all.any { it.label == row.title }
+            0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "Çocuk profili izin listesi", "Misafir gizlilik koruması") || all.any { it.label == row.title }
             1 -> row.title in remoteNames
             else -> row.title in securityNames || row.title.contains("HDMI")
         }
