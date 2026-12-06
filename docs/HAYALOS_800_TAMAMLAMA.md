@@ -48,3 +48,10 @@ Bir ayar yalnızca şu koşulları karşılıyorsa tutulur:
 6. Özellikleri sayıyla değil, işlev ve test sonucu ile raporla.
 
 **Önemli:** 800 ayar hedefi iptal edilmiştir. Gereksiz ayar eklemek yerine az sayıda, anlaşılır, çalışan ve güvenilir ayar tercih edilir.
+
+
+## 2026-12-06 — İkinci tekrar denetimi
+
+- İzinler bölümünde zaten bulunan "Uygulama kullanım erişimi" ve "Diğer uygulamaların üzerinde gösterme" seçeneklerinin sistem bölümündeki tekrarları kaldırıldı.
+- Oyun bölümündeki aynı Android Bluetooth ekranını açan ikinci oyun kolu kısayolu kaldırıldı; genel Bluetooth klavye/kumanda bağlantı seçeneği korundu.
+- Kaynak commit: `b47b653a68752276291566554cd69fc0eda9df78`.
