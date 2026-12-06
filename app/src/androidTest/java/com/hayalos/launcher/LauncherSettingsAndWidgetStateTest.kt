@@ -200,6 +200,25 @@ class LauncherSettingsAndWidgetStateTest {
     }
 
     @Test
+    fun interfaceDensityPersistsAndResetsToBalanced() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("hayalos_android_test_interface_scale", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val cfg = Cfg(prefs)
+
+        cfg.setInt("interfaceScale", cfg.interfaceScale, 0)
+        assertEquals(0, cfg.interfaceScale.intValue)
+        assertEquals(0, prefs.getInt("interfaceScale", -1))
+
+        val recreated = Cfg(prefs)
+        assertEquals(0, recreated.interfaceScale.intValue)
+        recreated.setInt("interfaceScale", recreated.interfaceScale, 2)
+        assertEquals(2, recreated.interfaceScale.intValue)
+        recreated.reset()
+        assertEquals(1, recreated.interfaceScale.intValue)
+    }
+
+    @Test
     fun homeAndPerformanceSettingsPersistTheirValues() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("hayalos_android_test_cfg", Context.MODE_PRIVATE)
