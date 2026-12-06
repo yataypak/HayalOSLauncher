@@ -1526,7 +1526,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Sunum sahnesi", "Büyük yazı, yüksek kontrastlı panel ve temiz ana ekran düzeni uygular", "Uygula") { c.applyPreset("presentation") },
             SRow("Sahne bileşenleri", "Haber, spor, finans ve yaşam modüllerini ayrı ayrı düzenle", "Modüller") { ui.go("modules") }
         )
-        7 -> listOf(
+        7 -> (listOf(
             SRow("Profiller ve ebeveyn PIN'i", "Ana kullanıcı, çocuk, misafir ve izinli uygulamalar", "Yönet") { ui.go("advanced") },
             SRow("Çocuk profili izin listesi", "Çocuk hesabında açılmasına izin verilen uygulamaları seç", "Uygulamaları seç") { ui.go("advanced") },
             SRow("Misafir profili", "Kişisel kullanım geçmişini göstermeyen geçici profil seçeneklerini yönet", "Profiller") { ui.go("advanced") },
@@ -1565,7 +1565,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 SRow("Çocuk: $appName uygulamasını engelle", "Paket: $packageName. Yalnızca çocuk profilinde açılmasını engeller", onOff(advanced.childAppBlocked(packageName))) {
                     advanced.toggleChildApp(packageName)
                 }
-            }
+            })
+        )
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Kumanda profilleri", "Android TV ve tanımlı kumanda profilleri arasından uygun olanı seç", "Profiller") { ui.go("advanced_remote") },
