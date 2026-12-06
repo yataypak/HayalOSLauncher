@@ -1069,6 +1069,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
     var tab by rememberSaveable { mutableIntStateOf(1) }
+    var settingQuery by rememberSaveable { mutableStateOf("") }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
@@ -1178,6 +1179,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
             SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
+            SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
             SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
@@ -1651,8 +1653,35 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 620.dp
+        val filteredRows = remember(rows, settingQuery) {
+            val query = settingQuery.trim()
+            if (query.isEmpty()) rows else rows.filter {
+                it.title.contains(query, ignoreCase = true) || it.desc.contains(query, ignoreCase = true) || it.value.contains(query, ignoreCase = true)
+            }
+        }
         val pageContent: @Composable () -> Unit = {
-            SettingsList(rows, Modifier.fillMaxSize())
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = settingQuery,
+                    onValueChange = { settingQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Bu kategoride ayar ara…", color = Ink.muted) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Ayar ara", tint = LocalTheme.current.hues.a) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Ink.text,
+                        unfocusedTextColor = Ink.text,
+                        focusedBorderColor = LocalTheme.current.hues.a,
+                        unfocusedBorderColor = Ink.line,
+                        cursorColor = LocalTheme.current.hues.a
+                    )
+                )
+                if (filteredRows.isEmpty()) {
+                    Text("Bu aramayla eşleşen ayar bulunamadı.", color = Ink.muted, fontSize = 11.sp, modifier = Modifier.padding(12.dp))
+                } else {
+                    SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth())
+                }
+            }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
             PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
