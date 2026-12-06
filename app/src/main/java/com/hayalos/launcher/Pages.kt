@@ -1562,6 +1562,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 advanced.toggleChildCategory(key)
             }
         }
+            ) + advanced.childAppCatalog.map { (appName, packageName) ->
+                SRow("Çocuk: $appName uygulamasını engelle", "Paket: $packageName. Yalnızca çocuk profilinde açılmasını engeller", onOff(advanced.childAppBlocked(packageName))) {
+                    advanced.toggleChildApp(packageName)
+                }
+            }
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Kumanda profilleri", "Android TV ve tanımlı kumanda profilleri arasından uygun olanı seç", "Profiller") { ui.go("advanced_remote") },
