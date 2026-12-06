@@ -1540,7 +1540,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             Triple("settings", "Çocuk: sistem ayarlarını engelle", "Android ve Android TV sistem ayarları uygulamalarını çocuk profilinde kapatır"),
             Triple("messaging", "Çocuk: mesajlaşma uygulamalarını engelle", "Bilinen mesajlaşma uygulamalarını çocuk profilinde kapatır"),
             Triple("files", "Çocuk: dosya yöneticilerini engelle", "Bilinen dosya yöneticilerinin çocuk profilinde açılmasını engeller"),
-            Triple("vpn", "Çocuk: VPN uygulamalarını engelle", "Bilinen VPN uygulamalarının çocuk profilinde açılmasını engeller")
+            Triple("vpn", "Çocuk: VPN uygulamalarını engelle", "Bilinen VPN uygulamalarının çocuk profilinde açılmasını engeller"),
+            Triple("shopping", "Çocuk: alışveriş uygulamalarını engelle", "Bilinen alışveriş ve pazar yeri uygulamalarının açılmasını engeller"),
+            Triple("games", "Çocuk: oyun uygulamalarını engelle", "Bilinen mobil oyunların çocuk profilinde açılmasını engeller"),
+            Triple("music", "Çocuk: müzik uygulamalarını engelle", "Bilinen müzik ve ses akışı uygulamalarını kapatır"),
+            Triple("finance", "Çocuk: finans uygulamalarını engelle", "Bilinen ödeme, yatırım ve kripto uygulamalarını kapatır"),
+            Triple("remote", "Çocuk: uzaktan erişim uygulamalarını engelle", "Bilinen uzaktan masaüstü ve destek uygulamalarını kapatır"),
+            Triple("casting", "Çocuk: yayın ve ekran aktarma uygulamalarını engelle", "Bilinen yayın ve ekran aktarma uygulamalarını kapatır"),
+            Triple("email", "Çocuk: e-posta uygulamalarını engelle", "Bilinen e-posta uygulamalarını çocuk profilinde kapatır"),
+            Triple("education", "Çocuk: eğitim uygulamalarını engelle", "Bilinen eğitim uygulamalarını çocuk profilinde kapatır")
         ).map { (key, title, description) ->
             SRow(title, description, onOff(advanced.childCategoryBlocked(key))) {
                 advanced.toggleChildCategory(key)
