@@ -253,7 +253,37 @@ class AdvancedPrefs(context: Context) {
         saveValue("child_allowed", set)
     }
 
-    fun canLaunch(pkg: String): Boolean = profile != HayalProfile.CHILD || pkg in allowedPackages()
+    private val childBlockedPackageGroups = mapOf(
+        "video" to setOf("com.google.android.youtube", "com.google.android.youtube.tv", "com.netflix.mediaclient", "com.amazon.amazonvideo.livingroom", "com.disney.disneyplus", "org.videolan.vlc", "com.google.android.videos"),
+        "browser" to setOf("com.android.chrome", "org.mozilla.firefox", "com.brave.browser", "com.opera.browser", "com.microsoft.emmx", "com.duckduckgo.mobile.android"),
+        "social" to setOf("com.facebook.katana", "com.instagram.android", "com.zhiliaoapp.musically", "com.snapchat.android", "com.twitter.android", "com.reddit.frontpage", "com.pinterest"),
+        "stores" to setOf("com.android.vending", "com.amazon.venezia", "com.sec.android.app.samsungapps", "com.huawei.appmarket"),
+        "settings" to setOf("com.android.settings", "com.google.android.tv.settings", "com.android.tv.settings"),
+        "messaging" to setOf("com.whatsapp", "org.telegram.messenger", "com.facebook.orca", "com.discord", "com.google.android.apps.messaging"),
+        "files" to setOf("com.google.android.documentsui", "com.google.android.apps.nbu.files", "com.sec.android.app.myfiles", "com.lonelycatgames.Xplore", "com.mixplorer"),
+        "vpn" to setOf("com.nordvpn.android", "com.expressvpn.vpn", "com.privateinternetaccess.android", "com.protonvpn.android")
+    )
+
+    fun childCategoryBlocked(category: String): Boolean {
+        if (category !in childBlockedPackageGroups) return false
+        return dataStoreValues["child_block_$category"] as? Boolean
+            ?: p.getBoolean("child_block_$category", false)
+    }
+
+    fun toggleChildCategory(category: String) {
+        if (category !in childBlockedPackageGroups) return
+        val next = !childCategoryBlocked(category)
+        dataStoreValues = dataStoreValues + ("child_block_$category" to next)
+        saveValue("child_block_$category", next)
+    }
+
+    fun canLaunch(pkg: String): Boolean {
+        if (profile != HayalProfile.CHILD) return true
+        if (pkg !in allowedPackages()) return false
+        return childBlockedPackageGroups.none { (category, packages) ->
+            childCategoryBlocked(category) && pkg in packages
+        }
+    }
 
     fun remoteAction(keyCode: Int, longPress: Boolean = false): String {
         val key = "remote_${keyCode}_${if (longPress) "long" else "short"}"
