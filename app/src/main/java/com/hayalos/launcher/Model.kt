@@ -63,7 +63,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         fun int(key: String, state: MutableIntState) { (values[key] as? Int)?.let { state.intValue = it } }
         fun bool(key: String, state: MutableState<Boolean>) { (values[key] as? Boolean)?.let { state.value = it } }
         int("palette", palette); int("bg", bg); int("sort", sort); int("theme", theme); theme.intValue = theme.intValue.coerceIn(0, Themes.lastIndex); int("city", city)
-        int("glass", glass); int("focusGrow", focusGrow); int("feedRefreshMinutes", feedRefreshMinutes)
+        int("glass", glass); int("focusGrow", focusGrow); int("interfaceScale", interfaceScale); int("feedRefreshMinutes", feedRefreshMinutes)
         int("appIconSize", appIconSize); int("appGridSize", appGridSize)
         bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
         bool("showDate", showDate); bool("showStats", showStats); bool("favFirst", favFirst); bool("bigText", bigText)
@@ -97,6 +97,8 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val city = mutableIntStateOf(p.getInt("city", 0))
     val glass = mutableIntStateOf(p.getInt("glass", 1))
     val focusGrow = mutableIntStateOf(p.getInt("focusGrow", 1))
+    /** Tüm arayüzün DP ölçeği: kompakt, dengeli veya geniş. */
+    val interfaceScale = mutableIntStateOf(p.getInt("interfaceScale", 1).coerceIn(0, 2))
     val feedRefreshMinutes = mutableIntStateOf(p.getInt("feedRefreshMinutes", 5).coerceIn(5, 60))
     val bigText = mutableStateOf(p.getBoolean("bigText", false))
     val appIconSize = mutableIntStateOf(p.getInt("appIconSize", 1).coerceIn(0, 3))
@@ -355,7 +357,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         palette.intValue = 0; bg.intValue = 0; sort.intValue = 0
         anim.value = true; boot.value = true; clock24.value = true
         showDate.value = true; showStats.value = true; favFirst.value = true
-        theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; feedRefreshMinutes.intValue = 5; bigText.value = false
+        theme.intValue = 0; city.intValue = 0; glass.intValue = 1; focusGrow.intValue = 1; interfaceScale.intValue = 1; feedRefreshMinutes.intValue = 5; bigText.value = false
         appIconSize.intValue = 1; appGridSize.intValue = 1; appShowLabels.value = true; appShowFavoriteMarks.value = true
         appHideSystemApps.value = false; appShowNewBadge.value = true; appShowUsageCount.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
