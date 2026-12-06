@@ -60,7 +60,6 @@ class HayalNotificationListener : NotificationListenerService() {
     }
 
     private fun add(sbn: StatusBarNotification) {
-        if (isPackageMuted(applicationContext, sbn.packageName)) return
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
         val title = (
@@ -117,38 +116,7 @@ class HayalNotificationListener : NotificationListenerService() {
 
         private const val PREFS = "hayalos_notifications"
         private const val KEY_ITEMS = "active_items"
-        private const val KEY_MUTED_PACKAGES = "muted_packages"
         private const val MAX_ITEMS = 60
-
-        fun isPackageMuted(context: Context, packageName: String): Boolean =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getStringSet(KEY_MUTED_PACKAGES, emptySet())?.contains(packageName) == true
-
-        /** Bildirimi susturur ve geçmişteki kartlarını da kaldırır; açılırsa yeni bildirimler yeniden görünür. */
-        fun togglePackageMuted(context: Context, packageName: String): Boolean {
-            if (!Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) return false
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val muted = prefs.getStringSet(KEY_MUTED_PACKAGES, emptySet())?.toMutableSet() ?: mutableSetOf()
-            val nowMuted = if (muted.contains(packageName)) {
-                muted.remove(packageName)
-                false
-            } else {
-                muted.add(packageName)
-                true
-            }
-            prefs.edit().putStringSet(KEY_MUTED_PACKAGES, muted.toSet()).apply()
-            if (nowMuted) {
-                items.removeAll { it.packageName == packageName }
-                persist(context)
-            } else {
-                instance?.let { service ->
-                    runCatching {
-                        service.activeNotifications?.filter { it.packageName == packageName }?.forEach { service.add(it) }
-                    }
-                }
-            }
-            return nowMuted
-        }
 
         val items = CopyOnWriteArrayList<Notice>()
         @Volatile var instance: HayalNotificationListener? = null
