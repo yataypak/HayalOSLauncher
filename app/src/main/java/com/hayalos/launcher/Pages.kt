@@ -1788,7 +1788,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 HayalGamePrefs.setFourTileChance(ctx, options[(index + 1) % options.size])
                 gameSettingsRevision++
             },
-            SRow("Bluetooth oyun kumandası", "Bluetooth oyun kolu ve kumanda eşleştirme ekranını açar", "Bağla") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
             SRow("Bluetooth klavye ve kumanda", "Bluetooth klavye, oyun kolu veya kumanda eşleştirme ekranını açar", "Bağla") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
             SRow("Oyun görüntü ayarları", "Cihazın ekran ve görüntü çıkış seçeneklerini açar", "Görüntü") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) }
         )
@@ -1822,12 +1821,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Güvenlik ve ekran kilidi", "Cihaz güvenliği, kilit ve güvenilirlik ayarlarını Android'de açar", "Aç") { ui.system(Settings.ACTION_SECURITY_SETTINGS) },
             SRow("Depolama yönetimi", "Dahili depolama alanı ve kullanılan alan ayrıntılarını gösterir", "Aç") { ui.system(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
             SRow("Geliştirici seçenekleri", "Yalnızca geliştirici araçlarını destekleyen cihazlarda açılır", "Aç") { ui.system(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) },
-            SRow("Uygulama kullanım erişimi", "Desteklenen cihazlarda uygulamaların kullanım erişimi iznini yönet", "Android ayarları") { ui.system(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
             SRow("Pil optimizasyonu istisnaları", "Android'in pil optimizasyonu dışında tutulabilecek uygulamaları yönet", "Android ayarları") { ui.system(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
-            SRow("Diğer uygulamaların üzerinde gösterme", "Yüzen pencere ve ekran üstü izinlerini uygulama bazında yönet", "İzinler") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
             SRow("VPN ve özel ağ bağlantıları", "Cihazdaki VPN profillerini ve özel ağ bağlantılarını yönet", "Ağ ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) },
             SRow("Cihaz hakkında", "Android sürümü, model ve cihaz yazılımı bilgilerini açar", "Aç") { ui.system(Settings.ACTION_DEVICE_INFO_SETTINGS) },
             SRow("Varsayılan uygulamalar", "Varsayılan açıcı, tarayıcı ve desteklenen sistem uygulamalarını yönetir", "Aç") { ui.system(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) },
