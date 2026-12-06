@@ -1561,8 +1561,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow(title, description, onOff(advanced.childCategoryBlocked(key))) {
                 advanced.toggleChildCategory(key)
             }
-        }
-            ) + advanced.childAppCatalog.map { (appName, packageName) ->
+        } + advanced.childAppCatalog.map { (appName, packageName) ->
                 SRow("Çocuk: $appName uygulamasını engelle", "Paket: $packageName. Yalnızca çocuk profilinde açılmasını engeller", onOff(advanced.childAppBlocked(packageName))) {
                     advanced.toggleChildApp(packageName)
                 }
