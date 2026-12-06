@@ -78,7 +78,9 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 - Ayarlar mevcut `AdvancedPrefs.remoteAction`, `remoteDoubleAction`, `remoteTripleAction` kayıtlarına ve Remote Mapper ekranına bağlandı.
 - Tuş fiziksel kumandada bulunmuyorsa satır görünür ancak olay yalnızca cihaz ilgili Android KeyEvent kodunu gönderdiğinde çalışır.
 - Kod commit'i: `e4e43eebdf73eb5f8a3ac21d1363353327552cc0`.
-- Derleme doğrulaması bekleniyor.
+- İlk deneme `47585314813` derlemesinde `KEYCODE_SUBTITLE` sabiti bulunamadığı için başarısız oldu. Sabit kaldırıldı ve liste türü açıkça tanımlandı.
+- Düzeltme commit'i: `8de6e9d013567282784c8f1d5b22e411b50b753e`.
+- Son doğrulama: [GitHub Actions 47617178452](https://github.com/yataypak/HayalOSLauncher/actions/runs/47617178452) — Debug APK ve imzalı Release APK adımları başarılı; iki APK artifact'i oluşturuldu.
 
 ## 2026-12-06 — IPTV oynatıcıya 100 gerçek dil tercihi
 
@@ -88,7 +90,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 - Altyazı listesinde hiç dil seçilmemişse mevcut Türkçe önceliği davranışı korunur.
 - Bu 100 seçenek, Android ayar ekranı kısayolu değil; oynatıcı parça seçimini etkileyen gerçek uygulama ayarlarıdır.
 - Kod commit'i: `b235f4950a9d2cc52ba254f192e05ab42d842619`.
-- Derleme henüz bu commit için doğrulanmadı.
+- Bu değişiklikten sonraki Remote Mapper düzeltme derlemesi `47617178452` başarılıdır; Actions akışında Debug ve imzalı Release APK adımları tamamlanmıştır.
 
 ## 2026-12-06 — 100 satırlık Android yönetim kısayolu partisi
 
@@ -133,3 +135,12 @@ Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayo
 - Lisans koşullarını ihlal eden kodu kopyalama; açık kaynak projelerden yalnızca uyumlu fikir/uygulama yaklaşımı al.
 - Erişilebilir olmayan cihaz/emülatör testlerini yapılmış gibi sunma.
 - 800 hedefi tamamlanmadan "bitti" deme.
+
+
+## 2026-12-06 — Son derleme doğrulaması
+
+- Etkin dal: `4.2.0`.
+- Kod commit'i: `8de6e9d013567282784c8f1d5b22e411b50b753e`.
+- GitHub Actions: `47617178452` — başarılı.
+- Üretilen artifact'ler: `HayalOS-debug-APK` ve `HayalOS-signed-release-APK` (ikisi de süresi dolmamış olarak listelendi).
+- Bu doğrulama 433 / 800 sayımını değiştirmez. Android sistem kısayolları ve var olan kontroller yeni gerçek ayar olarak tekrar sayılmadı.
