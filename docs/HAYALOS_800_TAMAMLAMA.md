@@ -53,7 +53,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Uygulamalar | 18 | 50 | 32 |
 | Dock | 15 | 50 | 35 |
 | Akıllı sahneler | 16 | 50 | 34 |
-| Profiller ve güvenlik | 30 | 50 | 20 |
+| Profiller ve güvenlik | 130 | 50 | 0 |
 | Kumanda | 106 | 50 | 0 |
 | Ses ve medya | 10 | 50 | 40 |
 | Bildirimler | 12 | 50 | 38 |
@@ -63,7 +63,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Sistem | 40 | 50 | 10 |
 | IPTV / Akış | 115 | 50 | 0 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **479** | **800** | **321** |
+| **Toplam** | **579** | **800** | **221** |
 
 - Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **108**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
@@ -185,3 +185,13 @@ Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayo
 - Kod commit'leri: `d3457d1929164d95bed040ccc872f3656186c65c`, `28e35e0a7c2ba82ee2536257a4ec19460226e8ea`.
 - Profiller ve güvenlik: **30 / 50**. Toplam: **479 / 800**, kalan **321**.
 - Yeni kaynak commit'lerinin derleme sonucu henüz doğrulanmadı.
+
+
+## 2026-12-06 — Tek partide 100 uygulama bazlı çocuk profili ayarı
+
+- Çocuk profiline 100 ayrı uygulama engelleme anahtarı eklendi. Her satır bilinen bir uygulamanın paket kimliğini hedefler.
+- Her tercih `child_blocked_apps` içinde kalıcı saklanır; `canLaunch` kontrolü çocuk profilinde engellenen paketi reddeder. Ana kullanıcı ve misafir profilleri etkilenmez.
+- 100 kayıt tekil uygulama ayarıdır; uygulama paket adları üretici/sürüm farklılıkları nedeniyle tüm cihazlarda bulunmayabilir. Listede olmayan uygulamalar bu 100 anahtarla kontrol edilmez.
+- Kod commit'leri: `8ab01e676163e2df502c86b50395a70aae0085af`, `8f82d36eab4bf660cb44d31759b847c1f1772383`, `959e40504daac0122226a7ddf732e0460d884184`.
+- Profiller ve güvenlik bölümünde toplam **130** ayar satırı bulunur (hedef 50 aşılmıştır). Genel ilerleme: **579 / 800**, kalan **221**.
+- Bu partinin derlemesi henüz doğrulanmadı.
