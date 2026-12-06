@@ -141,7 +141,11 @@ class HayalNotificationListener : NotificationListenerService() {
                 items.removeAll { it.packageName == packageName }
                 persist(context)
             } else {
-                instance?.runCatching { activeNotifications?.filter { it.packageName == packageName }?.forEach { add(it) } }
+                instance?.let { service ->
+                    runCatching {
+                        service.activeNotifications?.filter { it.packageName == packageName }?.forEach { service.add(it) }
+                    }
+                }
             }
             return nowMuted
         }
