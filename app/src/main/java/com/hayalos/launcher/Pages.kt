@@ -1334,25 +1334,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Performans tasarrufu", "Animasyon ve arka plan yükünü azaltır; düşük güçlü cihazlarda akıcılığı artırmayı hedefler", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
             SRow("Widget kart renkleri ve şekilleri", "Her widget için vurgu rengi, köşe biçimi ve yüzey saydamlığını ayarlar", "Düzenle") { ui.go("widgets") },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") },
-            SRow("Android ekran ayarları", "Çözünürlük, ekran yenileme ve görüntü seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
             SRow("Erişilebilirlik ve metin", "Sistem yazı boyutu, büyütme ve okunabilirlik seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            SRow("Ekran koruyucu", "Desteklenen Android TV cihazlarında ekran koruyucu seçeneklerini açar", "Yönet") { ui.system(Settings.ACTION_DREAM_SETTINGS) },
-            SRow("Renk ve görüntü kalibrasyonu", "TV üreticisinin sunduğu renk, kontrast ve görüntü ayarlarına yönlendirir", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
-            SRow("Ekran zaman aşımı", "Cihaz destekliyorsa ekranın kapanma süresini sistem ayarlarından değiştirir", "Ayarla") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
-            SRow("Ekran yakınlaştırma", "Sistem büyütme ve ekran ölçekleme seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            SRow("Altyazı görünümü", "Android altyazı boyutu ve biçim seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            SRow("Renk düzeltme", "Renk düzeltme ve renk filtreleri için erişilebilirlik ayarlarını açar", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            SRow("Hareket azaltma", "HayalOS animasyonlarını kapatarak arayüz hareketini azaltır", onOff(!c.anim.value)) { c.setBool("anim", c.anim, !c.anim.value) },
-            SRow("Düşük görsel yük profili", "Saydamlığı ve odak büyümesini azaltıp düşük güçlü cihazlarda sade görünüm sağlar", onOff(c.lite.value)) { c.perfSaver() }
         )
         2 -> listOf(
             SRow("Saat biçimi", "Ana ekrandaki saat için 24 veya 12 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
             SRow("Tarih gösterimi", "Ana ekrandaki saat alanında tarihi göster veya gizle", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
-            SRow("Widget görünürlüğü ve yerleşimi", "Ana ekrana hangi kartların ekleneceğini, boyutunu ve sırasını düzenler", "Düzenle") { ui.go("widgets") },
-            SRow("Favori uygulama önceliği", "Uygulama rafı ve listelerinde favorileri üst sıralara alır", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
             SRow("Hava durumu şehri", "Hava durumu widget'ının veri aldığı şehri sırayla değiştirir", ui.city.name) { c.cycle("city", c.city, Cities.size) },
             SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() },
-            SRow("Varsayılan ana ekran olarak ayarla", "Android HOME rolü için sistem onay ekranını açar; seçim kullanıcı onayıyla yapılır", "Ayarla") { requestHayalOsHomeRole(ctx) },
             SRow("Ana ekranı yeniden yükle", "Uygulama simgesi önbelleğini temizler ve uygulama listesini yeniden tarar", "Yenile") { ui.reload() }
         )
         3 -> listOf(
@@ -1425,12 +1413,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 SRow("Favorileri temizle", "Favori listesini sıfırlar", "Temizle") { store.clearFavorites() },
                 SRow("Özel adları sıfırla", "${store.names.size} özel ad", "Sıfırla") { store.names.keys.toList().forEach { store.rename(it, "") } },
                 SRow("Icon Studio", "Uygulama simgelerine özel görsel ata", "Aç") { ui.go("icons") },
-                SRow("Android uygulama yöneticisi", "Sistem uygulamaları, depolama ve uygulama izinlerini Android ayarlarında yönet", "Aç") { ui.system(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS) },
-                SRow("HayalOS uygulama bildirimleri", "Bu uygulamanın Android bildirim kanal ve izinlerini aç", "Yönet") {
-                    runCatching {
-                        ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
-                    }.onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-                }
             ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
         }
         5 -> listOf(
@@ -1524,13 +1506,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Odak sahnesi", "Hareketi ve dikkat dağıtan kartları azaltır; sade ana ekran bırakır", "Uygula") { c.applyPreset("focus") },
             SRow("Okuma sahnesi", "Kur’an, kişisel not, takvim ve saat kartlarını birlikte gösterir", "Uygula") { c.applyPreset("reading") },
             SRow("Sunum sahnesi", "Büyük yazı, yüksek kontrastlı panel ve temiz ana ekran düzeni uygular", "Uygula") { c.applyPreset("presentation") },
-            SRow("Sahne bileşenleri", "Haber, spor, finans ve yaşam modüllerini ayrı ayrı düzenle", "Modüller") { ui.go("modules") }
         )
         7 -> (listOf(
             SRow("Profiller ve ebeveyn PIN'i", "Ana kullanıcı, çocuk, misafir ve izinli uygulamalar", "Yönet") { ui.go("advanced") },
-            SRow("Çocuk profili izin listesi", "Çocuk hesabında açılmasına izin verilen uygulamaları seç", "Uygulamaları seç") { ui.go("advanced") },
-            SRow("Misafir profili", "Kişisel kullanım geçmişini göstermeyen geçici profil seçeneklerini yönet", "Profiller") { ui.go("advanced") },
-            SRow("PIN ve kilit güvenliği", "Ebeveyn PIN'i ve hatalı deneme korumasını düzenle", "Güvenlik") { ui.go("advanced") },
             SRow("Cihaz güvenliği", "Secure ADB ve HDMI/TV girişlerini cihaz desteğine göre yönet", "Yönet") { ui.go("advanced_security") }
         ) + listOf(
             Triple("video", "Çocuk: video ve yayın uygulamalarını engelle", "YouTube, Netflix ve bilinen video oynatıcı paketlerini çocuk profilinde kapatır"),
@@ -1552,11 +1530,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         })
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
-            SRow("Kumanda profilleri", "Android TV ve tanımlı kumanda profilleri arasından uygun olanı seç", "Profiller") { ui.go("advanced_remote") },
-            SRow("İki tuş kombinasyonları", "İki fiziksel tuşa birlikte basıldığında çalışacak eylemleri tanımla", "Kombinasyonlar") { ui.go("advanced_remote") },
-            SRow("Sistem açık uygulama pencereleri", "Atadığın tuşla Android TV'nin gerçek uygulama değiştiricisini açmak için erişilebilirlik izni", "İzin ver") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüleyerek kumanda tuşlarını sınar", "Test et") { ui.go("keytest") },
-            SRow("Bluetooth giriş aygıtları", "Bluetooth kumanda, klavye ve oyun kolu eşleştirme ekranını açar", "Aygıtları yönet") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) }
         )
         9 -> listOf(
             SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik ses seviyesini seçer", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
@@ -1576,7 +1550,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 advanced.setSoundLevel(ctx, "music", if (soundMusicLevel >= 100) 10 else soundMusicLevel + 10); soundSettingsRevision++
             },
             SRow("Açılış sesi", "HayalOS açılırken kısa ses efektini çalar veya susturur", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
-            SRow("Android ses ayarları", "Sistem ses seviyesi, çıkış ve ses cihazı seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_SOUND_SETTINGS) },
             SRow("Medya bildirim erişimi", "Desteklenen uygulamaların oynatma bilgisini okuyabilmek için bildirim erişimini açar", "İzinler") { ui.go("permissions") },
             SRow("Medya merkezi", "Aktif MediaSession ve oynatma kontrollerini gösterir", "Aç") { ui.go("nowplaying") }
         )
@@ -1622,7 +1595,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 notificationPrefs.edit().putInt("body_max_lines", next).apply()
                 notificationSettingsRevision++
             },
-            SRow("Bildirim dinleme erişimi", "Medya ve bildirim kartları için Android bildirim erişimi ekranını açar", "Yönet") { ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
             SRow("Rahatsız Etmeyin", "Sessiz mod ve öncelikli bildirim izinlerini yönetir", "Ayarlar") { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
             SRow("Uygulama bildirimleri", "HayalOS bildirim kanallarını ve izinlerini Android ekranında yönetir", "Yönet") {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
@@ -1636,7 +1608,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 if (activity != null) activity.requestPermissions(arrayOf("android.permission.READ_TV_LISTINGS"), 4310)
                 else Toast.makeText(ctx, "İzin isteği açılamadı. TV ayarlarından HayalOS izinlerini kontrol et.", Toast.LENGTH_LONG).show()
             },
-            SRow("Bildirim dinleme izni", "Medya oturumu başlıkları ve bildirim kartları için erişimi yönetir", "Aç") { ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
             SRow("Erişilebilirlik izni", "Sistem uygulama değiştirici ve desteklenen TV kısayolları için erişimi yönetir", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
             SRow("Konum ayarları", "Hava durumu ve konum kullanan hizmetler için cihaz konumunu yönetir", "Aç") { ui.system(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
             SRow("Pil optimizasyonu", "Android'in arka plan kısıtlamalarını ve pil optimizasyonu istisnalarını görüntüler", "Aç") { ui.system(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
@@ -1687,7 +1658,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 HayalUpdateNotifier.setCheckOnStartup(ctx, !updateCheckOnStartup)
                 updateSettingsRevision++
             },
-            SRow("Güncellemeleri elle denetle", "Güncelleme merkezini açarak mevcut yayınları hemen kontrol et", "Kontrol et") { ui.go("update") }
         )
         13 -> listOf(
             SRow("Ayarları dışa aktar", "Aşağıda seçtiğin kategorileri JSON yedeğine kaydeder", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Seçilen ayarlarla yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
@@ -1750,9 +1720,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 IptvPreferences.setRefreshMinutes(ctx, intervals[(index + 1) % intervals.size])
                 iptvSettingsRevision++
             },
-            SRow("Ağ bağlantısını kontrol et", "Yayın listesi ve EPG yüklenmiyorsa cihaz ağ ayarlarını aç", "Ağ ayarları") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
             SRow("Uygulama izinleri", "Yerel M3U dosyası veya medya kaynağı erişiminde Android izinlerini kontrol et", "İzinler") { ui.go("permissions") },
-            SRow("Oynatıcı ve kaynak ayarları", "M3U, M3U8, Xtream, EPG ve oynatıcı tercihlerini düzenle", "Yönet") { ui.go("iptv_settings") }
         )
         16 -> listOf(
             SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları açar", "Başlat") { ui.go("games") },
@@ -1788,7 +1756,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 HayalGamePrefs.setFourTileChance(ctx, options[(index + 1) % options.size])
                 gameSettingsRevision++
             },
-            SRow("Bluetooth klavye ve kumanda", "Bluetooth klavye, oyun kolu veya kumanda eşleştirme ekranını açar", "Bağla") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
             SRow("Oyun görüntü ayarları", "Cihazın ekran ve görüntü çıkış seçeneklerini açar", "Görüntü") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) }
         )
         14 -> listOf(
@@ -1811,7 +1778,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 val index = steps.indexOf(c.feedRefreshMinutes.intValue).coerceAtLeast(0)
                 c.setInt("feedRefreshMinutes", c.feedRefreshMinutes, steps[(index + 1) % steps.size])
             },
-            SRow("Düşük bellek modu", "Widget ve akış arka plan işlerinin kaynak kullanımını azaltır", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
             SRow("Android görüntü ayarları", "Ekran çözünürlüğü, yazı ölçeği ve görüntü davranışını açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
             SRow("Android ağ ayarları", "Wi‑Fi, Ethernet ve bağlantı durumunu Android ayarlarında yönetir", "Aç") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
             SRow("Tarih ve saat", "Sistem saati, tarih, saat dilimi ve otomatik zaman ayarlarını açar", "Aç") { ui.system(Settings.ACTION_DATE_SETTINGS) },
@@ -1821,21 +1787,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Güvenlik ve ekran kilidi", "Cihaz güvenliği, kilit ve güvenilirlik ayarlarını Android'de açar", "Aç") { ui.system(Settings.ACTION_SECURITY_SETTINGS) },
             SRow("Depolama yönetimi", "Dahili depolama alanı ve kullanılan alan ayrıntılarını gösterir", "Aç") { ui.system(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
             SRow("Geliştirici seçenekleri", "Yalnızca geliştirici araçlarını destekleyen cihazlarda açılır", "Aç") { ui.system(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) },
-            SRow("Pil optimizasyonu istisnaları", "Android'in pil optimizasyonu dışında tutulabilecek uygulamaları yönet", "Android ayarları") { ui.system(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
             SRow("VPN ve özel ağ bağlantıları", "Cihazdaki VPN profillerini ve özel ağ bağlantılarını yönet", "Ağ ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) },
             SRow("Cihaz hakkında", "Android sürümü, model ve cihaz yazılımı bilgilerini açar", "Aç") { ui.system(Settings.ACTION_DEVICE_INFO_SETTINGS) },
             SRow("Varsayılan uygulamalar", "Varsayılan açıcı, tarayıcı ve desteklenen sistem uygulamalarını yönetir", "Aç") { ui.system(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) },
             SRow("Hesap eşitleme", "Cihazda kayıtlı hesapların senkronizasyon ayarlarını açar", "Aç") { ui.system(Settings.ACTION_SYNC_SETTINGS) },
-            SRow("Ses çıkışı ve efekt ayarları", "Cihazın ses seviyesi, çıkış ve ses efektleri için Android ses ayarlarını açar", "Ses ayarları") { ui.system(Settings.ACTION_SOUND_SETTINGS) },
             SRow("Kablosuz ekran ve yayın", "Desteklenen Android cihazlarda kablosuz ekran ve yayın bağlantılarını yönetir", "Yayın ayarları") { ui.system(Settings.ACTION_CAST_SETTINGS) },
             SRow("Yazdırma hizmetleri", "Android cihazdaki yazdırma servislerini ve yazıcı bağlantılarını yönetir", "Yazdırma") { ui.system(Settings.ACTION_PRINT_SETTINGS) },
             SRow("Gizlilik ve izin denetimi", "Android gizlilik paneli ve uygulama veri erişimi kontrollerini açar", "Gizlilik") { ui.system(Settings.ACTION_PRIVACY_SETTINGS) },
-            SRow("Bluetooth cihazları", "Bluetooth kulaklık, hoparlör, klavye ve kumanda eşleştirme ayarlarını açar", "Bluetooth") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
-            SRow("Konum hizmetleri", "Android cihazın konum servislerini ve uygulama konum erişimlerini yönetir", "Konum") { ui.system(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
-            SRow("Yüklü uygulamaları yönet", "Uygulama bilgileri, depolama ve sistem uygulaması yönetim ekranını açar", "Uygulamalar") { ui.system(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS) },
             SRow("Veri kullanımı", "Desteklenen cihazlarda mobil ağ ve veri kullanım ayrıntılarını görüntüler", "Veri kullanımı") { ui.system(Settings.ACTION_DATA_USAGE_SETTINGS) },
             SRow("Ekran koruyucu ayarları", "Android TV'nin uyku ve ekran koruyucu seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DREAM_SETTINGS) },
-            SRow("Performance Lab", "RAM, açılış süresi ve performans profilini ölçer", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
