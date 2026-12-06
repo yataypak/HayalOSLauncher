@@ -254,7 +254,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
 
     val apps = rawApps.map { a -> store.names[a.pkg]?.let { a.copy(label = it) } ?: a }
-    val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden && (advanced.profile != HayalProfile.CHILD || it.pkg in advanced.allowedPackages()) }, cfg, store)
+    val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden && advanced.canLaunch(it.pkg) }, cfg, store)
 
     val open: (TvApp) -> Unit = { a ->
         if (!advanced.canLaunch(a.pkg)) {
