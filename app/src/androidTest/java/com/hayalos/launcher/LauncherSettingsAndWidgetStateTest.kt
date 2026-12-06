@@ -214,8 +214,13 @@ class LauncherSettingsAndWidgetStateTest {
         assertEquals(0, recreated.interfaceScale.intValue)
         recreated.setInt("interfaceScale", recreated.interfaceScale, 2)
         assertEquals(2, recreated.interfaceScale.intValue)
-        recreated.reset()
-        assertEquals(1, recreated.interfaceScale.intValue)
+        recreated.setInt("motionSpeed", recreated.motionSpeed, 2)
+        assertEquals(2, recreated.motionSpeed.intValue)
+        val restored = Cfg(prefs)
+        assertEquals(2, restored.motionSpeed.intValue)
+        restored.reset()
+        assertEquals(1, restored.interfaceScale.intValue)
+        assertEquals(1, restored.motionSpeed.intValue)
     }
 
     @Test
