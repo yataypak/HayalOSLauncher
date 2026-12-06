@@ -136,7 +136,10 @@ class AdvancedPrefs(context: Context) {
             pinPolicyRevision++
             dataStoreValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
             (dataStoreValues["boot_sound"] as? Boolean)?.let { bootSound = it }
-            (dataStoreValues["sound_profile"] as? String)?.let { soundProfile = it }
+            (dataStoreValues["sound_profile"] as? String)?.let { raw ->
+                soundProfile = safeSoundProfile(raw)
+                if (raw != soundProfile) saveValue("sound_profile", soundProfile)
+            }
             (dataStoreValues["dock_rows"] as? Int)?.let { dockRows = it.coerceIn(1, 3) }
             Themes.forEach { theme ->
                 (dataStoreValues["dock_rows.${theme.id}"] as? Int)?.let { themeDockRows[theme.id] = it.coerceIn(1, 3) }
@@ -164,7 +167,12 @@ class AdvancedPrefs(context: Context) {
     fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { (dataStoreValues["dock_rows." + themeId] as? Int ?: p.getInt("dock_rows." + themeId, dockRows )).coerceIn(1, 3) }
     fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 3); themeDockRows[themeId] = next; saveValue("dock_rows." + themeId, next) }
 
-    private fun defaultSoundLevel(profile: String): Int = when (profile) {
+    private val supportedSoundProfiles = setOf("standard", "cinema", "night", "dialogue", "music")
+
+    private fun safeSoundProfile(profile: String): String =
+        profile.takeIf { it in supportedSoundProfiles } ?: "standard"
+
+    private fun defaultSoundLevel(profile: String): Int = when (safeSoundProfile(profile)) {
         "cinema" -> 85
         "night" -> 30
         "dialogue" -> 60
@@ -172,11 +180,13 @@ class AdvancedPrefs(context: Context) {
         else -> 70
     }
 
-    fun soundLevel(profile: String): Int =
-        (p.getInt("sound_level_$profile", defaultSoundLevel(profile))).coerceIn(0, 100)
+    fun soundLevel(profile: String): Int {
+        val safeProfile = safeSoundProfile(profile)
+        return p.getInt("sound_level_$safeProfile", defaultSoundLevel(safeProfile)).coerceIn(0, 100)
+    }
 
     fun setSoundLevel(context: Context, profile: String, percent: Int) {
-        val safeProfile = profile.takeIf { it in setOf("standard", "cinema", "night", "dialogue", "music") } ?: "standard"
+        val safeProfile = safeSoundProfile(profile)
         val safePercent = percent.coerceIn(0, 100)
         saveValue("sound_level_$safeProfile", safePercent)
         if (soundProfile == safeProfile) {
@@ -187,12 +197,13 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun setSoundProfile(context: Context, value: String) {
+        val safeProfile = safeSoundProfile(value)
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val pct = soundLevel(value)
+        val pct = soundLevel(safeProfile)
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (max * pct / 100).coerceIn(0, max), 0) }
-        soundProfile = value
-        saveValue("sound_profile", value)
+        soundProfile = safeProfile
+        saveValue("sound_profile", safeProfile)
     }
 
     fun setPin(pin: String): Boolean {
