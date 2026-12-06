@@ -438,7 +438,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 } else false
             }
         ) {
-            ThemeBackground(theme, cfg.anim.value)
+            ThemeBackground(theme, cfg.anim.value, cfg.motionSpeed.intValue)
             WallpaperLayer()
             if (booting) BootScreen() else pageStateHolder.SaveableStateProvider(page) {
                 when (page) {
