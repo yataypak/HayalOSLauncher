@@ -269,7 +269,15 @@ class AdvancedPrefs(context: Context) {
         "remote" to setOf("com.teamviewer.remotecontrol", "com.anydesk.anydeskandroid", "com.microsoft.rdc.androidx"),
         "casting" to setOf("com.google.android.apps.chromecast.app", "com.samsung.android.oneconnect", "com.google.android.videos"),
         "email" to setOf("com.google.android.gm", "com.microsoft.office.outlook", "com.yahoo.mobile.client.android.mail"),
-        "education" to setOf("org.khanacademy.android", "com.duolingo", "com.google.android.apps.classroom", "com.quizlet.quizletandroid")
+        "education" to setOf("org.khanacademy.android", "com.duolingo", "com.google.android.apps.classroom", "com.quizlet.quizletandroid"),
+        "news" to setOf("com.google.android.apps.magazines", "com.microsoft.amp.apps.bingnews", "com.guardian", "com.cnn.mobile.android.phone"),
+        "cloud" to setOf("com.google.android.apps.docs", "com.dropbox.android", "com.microsoft.skydrive", "com.box.android"),
+        "photos" to setOf("com.google.android.apps.photos", "com.instagram.android", "com.adobe.lrmobile", "com.canva.editor"),
+        "travel" to setOf("com.google.android.apps.maps", "com.ubercab", "com.booking", "com.tripadvisor.tripadvisor"),
+        "health" to setOf("com.google.android.apps.fitness", "com.fitbit.FitbitMobile", "com.samsung.android.app.health"),
+        "productivity" to setOf("com.microsoft.office.officehubrow", "com.notion.id", "com.todoist", "com.slack"),
+        "voice" to setOf("com.google.android.googlequicksearchbox", "com.amazon.dee.app", "com.samsung.android.bixby.agent"),
+        "shopping_media" to setOf("com.google.android.apps.youtube.music", "com.podcastaddict", "au.com.shiftyjelly.pocketcasts")
     )
 
     fun childCategoryBlocked(category: String): Boolean {
