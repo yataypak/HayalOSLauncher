@@ -179,11 +179,11 @@ Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayo
 
 ## 2026-12-06 — Çocuk profiline 9 ek uygulama kategorisi
 
-- Çocuk profili kategori filtresine haber, bulut depolama, fotoğraf/tasarım, seyahat, sağlık/fitness, üretkenlik, sesli asistan ve podcast/müzik servisleri dahil dokuz ayrı kategori tercihi eklendi.
+- Çocuk profili kategori filtresine haber, bulut depolama, fotoğraf/tasarım, seyahat, sağlık/fitness, üretkenlik, sesli asistan ve podcast/müzik servisleri dahil sekiz ayrı kategori tercihi eklendi.
 - Tercihler mevcut kategori anahtar/değer kayıt sistemine bağlandı; `canLaunch` kontrolü bu paketleri çocuk profili için reddeder, uygulama listesi de aynı kontrolü kullanır.
 - Paket kapsamı tanımlı uygulamalarla sınırlıdır; paket adı değişen veya listede olmayan uygulamalar otomatik kapsanmaz.
 - Kod commit'leri: `d3457d1929164d95bed040ccc872f3656186c65c`, `28e35e0a7c2ba82ee2536257a4ec19460226e8ea`.
-- Profiller ve güvenlik: **30 / 50**. Toplam: **479 / 800**, kalan **321**.
+- Profiller ve güvenlik: **29 / 50**. Toplam: **478 / 800**, kalan **322**.
 - Yeni kaynak commit'lerinin derleme sonucu henüz doğrulanmadı.
 
 
@@ -193,5 +193,15 @@ Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayo
 - Her tercih `child_blocked_apps` içinde kalıcı saklanır; `canLaunch` kontrolü çocuk profilinde engellenen paketi reddeder. Ana kullanıcı ve misafir profilleri etkilenmez.
 - 100 kayıt tekil uygulama ayarıdır; uygulama paket adları üretici/sürüm farklılıkları nedeniyle tüm cihazlarda bulunmayabilir. Listede olmayan uygulamalar bu 100 anahtarla kontrol edilmez.
 - Kod commit'leri: `8ab01e676163e2df502c86b50395a70aae0085af`, `8f82d36eab4bf660cb44d31759b847c1f1772383`, `959e40504daac0122226a7ddf732e0460d884184`.
-- Profiller ve güvenlik bölümünde toplam **130** ayar satırı bulunur (hedef 50 aşılmıştır). Genel ilerleme: **579 / 800**, kalan **221**.
+- Profiller ve güvenlik bölümünde toplam **129** ayar satırı bulunur (hedef 50 aşılmıştır). Genel ilerleme, sonraki 100 ayar eklenmeden önce **578 / 800** idi.
+- Bu partinin derlemesi henüz doğrulanmadı.
+
+
+## 2026-12-06 — 100 uygulama için ayrı bildirim susturma ayarı
+
+- Bildirimler bölümüne aynı 100 uygulama kataloğundan her biri için ayrı susturma anahtarı eklendi.
+- Susturulan paketin yeni bildirimleri HayalOS bildirim listesine ve ekran üstü kartına eklenmez; mevcut HayalOS geçmiş kartları da temizlenir. Susturma kaldırılınca uygulamanın halen aktif bildirimleri yeniden alınır.
+- Bu kontrol yalnızca HayalOS bildirim merkezi ve HayalOS ekran üstü kartlarını etkiler; Android'in kendi bildirim çekmecesini veya uygulamanın bildirim üretmesini kapatmaz.
+- Kod commit'leri: `5219d21cc9f493ddfed12aad205a53b6d21d46c9`, `c62517f897f66174c592271a50587a6df2f31ca3`.
+- Bildirimler bölümüne 100 yeni gerçek tercih eklendi. Bölüm toplamı **112**; genel ilerleme **678 / 800**, kalan **122**.
 - Bu partinin derlemesi henüz doğrulanmadı.
