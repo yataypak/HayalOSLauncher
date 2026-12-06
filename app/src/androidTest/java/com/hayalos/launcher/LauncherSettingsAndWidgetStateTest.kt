@@ -170,6 +170,36 @@ class LauncherSettingsAndWidgetStateTest {
     }
 
     @Test
+    fun settingsSurviveCfgRecreationAndRestoreThemeScopedWidgets() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("hayalos_android_test_recreation", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val first = Cfg(prefs)
+        first.setInt("theme", first.theme, 1)
+        first.setGlobalBool("appShowLabels", first.appShowLabels, false)
+        first.setBool("wClock", first.wClock, false)
+        first.setModuleEnabled("news", first.moduleNews, false)
+        first.saveNote("Kalıcı not")
+
+        val recreated = Cfg(prefs)
+        assertEquals(1, recreated.theme.intValue)
+        assertEquals(false, recreated.appShowLabels.value)
+        assertEquals(false, recreated.moduleNews.value)
+        assertEquals("Kalıcı not", recreated.note.value)
+
+        // Tema kapsamındaki widget görünürlüğü DataStore'dan geri yüklenir.
+        recreated.restoreFromDataStore(
+            mapOf(
+                "theme.aurora.wClock" to false,
+                "theme.aurora.wWeather" to true
+            )
+        )
+        assertEquals(false, recreated.wClock.value)
+        assertEquals(true, recreated.wWeather.value)
+    }
+
+    @Test
     fun homeAndPerformanceSettingsPersistTheirValues() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("hayalos_android_test_cfg", Context.MODE_PRIVATE)
