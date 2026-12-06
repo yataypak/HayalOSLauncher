@@ -1386,6 +1386,25 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Finans modülü", "Döviz ve finans widget'larının ana ekranda gösterilmesini yönetir", onOff(c.moduleFinance.value)) { c.setModuleEnabled("finance", c.moduleFinance, !c.moduleFinance.value) },
             SRow("Medya modülü", "Şu an çalıyor ve kaldığın yerden devam widget'larının görünürlüğünü yönetir", onOff(c.moduleMedia.value)) { c.setModuleEnabled("media", c.moduleMedia, !c.moduleMedia.value) },
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
+        ) + listOf(
+            "clock" to "Saat ve tarih", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri",
+            "quran" to "Kur’an-ı Kerim", "system" to "Sistem durumu", "media" to "Şu an çalıyor",
+            "continue" to "Kaldığın yerden devam", "recent" to "Son uygulamalar", "favorites" to "Favoriler",
+            "quick" to "Hızlı erişim", "analog" to "Analog saat", "calendar" to "Takvim",
+            "world" to "Dünya saati", "notes" to "Kişisel not", "timer" to "Zamanlayıcı",
+            "news" to "Haberler", "sports" to "Spor sonuçları", "exchange" to "Döviz kurları",
+            "appcards" to "Uygulama kartları"
+        ).map { (key, label) ->
+            SRow("$label kart saydamlığı", "Yalnızca $label widget kartının arka plan ve kenarlık saydamlığını değiştirir", "%${(WidgetLayoutState.alpha(key) * 100).toInt()}") {
+                WidgetLayoutState.cycleSurfaceAlpha(ctx, activeTheme.id, key)
+            }
+        } + listOf(
+            SRow("Tüm widget içeriklerini büyüt", "19 widget'ın içerik ölçeğini birlikte %10 artırır; her kartın sınırları korunur", "Büyüt") {
+                WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, 0.1f)
+            },
+            SRow("Tüm widget içeriklerini küçült", "19 widget'ın içerik ölçeğini birlikte %10 azaltır; alt sınır %70'tir", "Küçült") {
+                WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, -0.1f)
+            }
         )
         4 -> {
             val hidden = all.filter { it.pkg in store.hidden }
