@@ -1566,7 +1566,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     advanced.toggleChildApp(packageName)
                 }
             })
-        )
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Kumanda profilleri", "Android TV ve tanımlı kumanda profilleri arasından uygun olanı seç", "Profiller") { ui.go("advanced_remote") },
