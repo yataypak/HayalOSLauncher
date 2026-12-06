@@ -86,7 +86,7 @@ class AdvancedPrefs(context: Context) {
         private set
     var bootSound by mutableStateOf(p.getBoolean("boot_sound", false))
         private set
-    var soundProfile by mutableStateOf(p.getString("sound_profile", "standard") ?: "standard")
+    var soundProfile by mutableStateOf(safeSoundProfile(p.getString("sound_profile", "standard") ?: "standard"))
         private set
     var dockRows by mutableStateOf(p.getInt("dock_rows", 1).coerceIn(1, 3))
         private set
