@@ -53,7 +53,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Uygulamalar | 18 | 50 | 32 |
 | Dock | 15 | 50 | 35 |
 | Akıllı sahneler | 16 | 50 | 34 |
-| Profiller ve güvenlik | 13 | 50 | 37 |
+| Profiller ve güvenlik | 21 | 50 | 29 |
 | Kumanda | 106 | 50 | 0 |
 | Ses ve medya | 10 | 50 | 40 |
 | Bildirimler | 12 | 50 | 38 |
@@ -63,7 +63,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Sistem | 40 | 50 | 10 |
 | IPTV / Akış | 115 | 50 | 0 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **462** | **800** | **338** |
+| **Toplam** | **470** | **800** | **330** |
 
 - Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **108**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
@@ -165,3 +165,13 @@ Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayo
 - Kod commit'leri: `3648fed83873c9685bcb0ff629956dbdb6bb8dd8`, `4e8b402bcbcb8adf30f6ab18bbf12ad35db0ebf5`, `8415e9a8129110f8a74274bae797b3c0dd9d6093`.
 - GitHub Actions derlemeleri: [47638144811](https://github.com/yataypak/HayalOSLauncher/actions/runs/47638144811), [47638150775](https://github.com/yataypak/HayalOSLauncher/actions/runs/47638150775), [47638153781](https://github.com/yataypak/HayalOSLauncher/actions/runs/47638153781) — kontrol sırasında ilk iki iş çalışıyor, son iş kuyruğa alınmıştı; başarılı APK sonucu henüz doğrulanmadı.
 - Güncel sayım: **462 / 800**; kalan **338**. Android sistem ayarlarına yönlendiren kısayollar ve çalışma anında çoğalan dinamik eşlemeler toplamdan hariç tutulur.
+
+
+## 2026-12-06 — Çocuk profiline 8 ek kategori engeli
+
+- Çocuk profili için alışveriş, oyun, müzik, finans/ödeme, uzaktan erişim, ekran aktarma, e-posta ve eğitim uygulamalarını kapsayan 8 ayrı kategori tercihi eklendi.
+- Her kategori mevcut `childCategoryBlocked` / `canLaunch` kontrol zincirine bağlıdır; çocuk profilinde kategori açıkken listede gizleme ve uygulama başlatma engeli uygulanır.
+- Paket kapsamı bilinen uygulama kimlikleriyle sınırlıdır. Üreticiye özgü tüm paketlerin kapsandığı iddia edilmez.
+- Kaynak commit'leri: `81c31ccf5b0ffb1190b3194935146a3d3f31a514`, `c2548fddc8e6d4de25b8567f49668f558ab5d944`, `4adc401c2a75ff936cd735b609be098066c22d8c`.
+- Profiller ve güvenlik: **21 / 50**. Toplam: **470 / 800**, kalan **330**.
+- Bu yeni kod değişikliklerinin GitHub Actions derlemesi henüz sonuçlanmadı.
