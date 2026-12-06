@@ -49,7 +49,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 |---|---:|---:|---:|
 | Görünüm | 19 | 50 | 31 |
 | Ana ekran | 8 | 50 | 42 |
-| Widget'ler | 29 | 50 | 21 |
+| Widget'ler | 50 | 50 | 0 |
 | Uygulamalar | 18 | 50 | 32 |
 | Dock | 15 | 50 | 35 |
 | Akıllı sahneler | 16 | 50 | 34 |
@@ -63,7 +63,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Sistem | 40 | 50 | 10 |
 | IPTV / Akış | 115 | 50 | 0 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **433** | **800** | **367** |
+| **Toplam** | **454** | **800** | **346** |
 
 - Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **108**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
@@ -144,3 +144,13 @@ Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayo
 - GitHub Actions: `47617178452` — başarılı.
 - Üretilen artifact'ler: `HayalOS-debug-APK` ve `HayalOS-signed-release-APK` (ikisi de süresi dolmamış olarak listelendi).
 - Bu doğrulama 433 / 800 sayımını değiştirmez. Android sistem kısayolları ve var olan kontroller yeni gerçek ayar olarak tekrar sayılmadı.
+
+ 
+## 2026-12-06 — Widget Studio için 21 çalışan görünüm ayarı
+
+- Widget bölümündeki 19 kartın her biri için ayrı arka plan/kenarlık saydamlığı ayarı eklendi. Her kartın tercihi tema bazında kalıcı saklanır; saydamlık doğrudan kartın tema yüzeyine ve kenarlıklarına uygulanır.
+- Tüm widget içeriklerini birlikte %10 büyütme ve %10 küçültme kontrolleri eklendi. Ölçekler 70–150% aralığında sınırlandırılır ve her widget için ayrı saklanan değerler üzerinden uygulanır.
+- Yeni ayarlar Android sistem kısayolu değildir; HayalOS widget çizimini ve içerik ölçeğini doğrudan değiştirir.
+- Kaynak commit'leri: `d2eb3c657d0db46f41569f2d54ceab3bcddbf88e` ve `c6ed54c8e6d2accc3e85cb3dee8f1f65a32060a7`.
+- Widget bölümü: **50 / 50**. Toplam: **454 / 800**, kalan **346**.
+- GitHub Actions derleme doğrulaması: `47636634619` — son belge güncellemesinde derleme sürüyordu; başarı/başarısızlık sonucu henüz kaydedilmedi.
