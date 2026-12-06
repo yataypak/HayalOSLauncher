@@ -280,6 +280,127 @@ class AdvancedPrefs(context: Context) {
         "shopping_media" to setOf("com.google.android.apps.youtube.music", "com.podcastaddict", "au.com.shiftyjelly.pocketcasts")
     )
 
+    /** Tek tek uygulama engelleri: paket kimliği üzerinden kalıcı olarak saklanır. */
+    val childAppCatalog: List<Pair<String, String>> = listOf(
+        "YouTube" to "com.google.android.youtube",
+        "YouTube TV" to "com.google.android.youtube.tv",
+        "Netflix" to "com.netflix.mediaclient",
+        "Prime Video" to "com.amazon.avod.thirdpartyclient",
+        "Disney+" to "com.disney.disneyplus",
+        "Max" to "com.hbo.hbonow",
+        "Twitch" to "tv.twitch.android.app",
+        "VLC" to "org.videolan.vlc",
+        "Plex" to "com.plexapp.android",
+        "Kodi" to "org.xbmc.kodi",
+        "Chrome" to "com.android.chrome",
+        "Firefox" to "org.mozilla.firefox",
+        "Brave" to "com.brave.browser",
+        "Opera" to "com.opera.browser",
+        "Edge" to "com.microsoft.emmx",
+        "DuckDuckGo" to "com.duckduckgo.mobile.android",
+        "Samsung Internet" to "com.sec.android.app.sbrowser",
+        "Kiwi Browser" to "com.kiwibrowser.browser",
+        "Vivaldi" to "com.vivaldi.browser",
+        "Tor Browser" to "org.torproject.torbrowser",
+        "Instagram" to "com.instagram.android",
+        "Facebook" to "com.facebook.katana",
+        "TikTok" to "com.zhiliaoapp.musically",
+        "Snapchat" to "com.snapchat.android",
+        "X" to "com.twitter.android",
+        "Reddit" to "com.reddit.frontpage",
+        "Pinterest" to "com.pinterest",
+        "Threads" to "com.instagram.barcelona",
+        "LinkedIn" to "com.linkedin.android",
+        "Tumblr" to "com.tumblr",
+        "WhatsApp" to "com.whatsapp",
+        "Telegram" to "org.telegram.messenger",
+        "Discord" to "com.discord",
+        "Messenger" to "com.facebook.orca",
+        "Signal" to "org.thoughtcrime.securesms",
+        "Viber" to "com.viber.voip",
+        "Skype" to "com.skype.raider",
+        "LINE" to "jp.naver.line.android",
+        "WeChat" to "com.tencent.mm",
+        "Google Messages" to "com.google.android.apps.messaging",
+        "Play Store" to "com.android.vending",
+        "Galaxy Store" to "com.sec.android.app.samsungapps",
+        "Amazon Shopping" to "com.amazon.mShop.android.shopping",
+        "eBay" to "com.ebay.mobile",
+        "AliExpress" to "com.alibaba.aliexpresshd",
+        "Trendyol" to "tr.com.trendyol",
+        "Hepsiburada" to "com.pozitron.hepsiburada",
+        "n11" to "com.dmall.mfajar.n11",
+        "Dolap" to "com.dolap.android",
+        "Sahibinden" to "com.sahibinden",
+        "Spotify" to "com.spotify.music",
+        "YouTube Music" to "com.google.android.apps.youtube.music",
+        "Deezer" to "deezer.android.app",
+        "SoundCloud" to "com.soundcloud.android",
+        "Amazon Music" to "com.amazon.mp3",
+        "Apple Music" to "com.apple.android.music",
+        "TuneIn" to "tunein.player",
+        "Podcast Addict" to "com.bambuna.podcastaddict",
+        "Pocket Casts" to "au.com.shiftyjelly.pocketcasts",
+        "Audible" to "com.audible.application",
+        "Roblox" to "com.roblox.client",
+        "Minecraft" to "com.mojang.minecraftpe",
+        "PUBG Mobile" to "com.tencent.ig",
+        "Clash of Clans" to "com.supercell.clashofclans",
+        "Clash Royale" to "com.supercell.clashroyale",
+        "Brawl Stars" to "com.supercell.brawlstars",
+        "Candy Crush" to "com.king.candycrushsaga",
+        "Among Us" to "com.innersloth.spacemafia",
+        "Subway Surfers" to "com.kiloo.subwaysurf",
+        "Asphalt 9" to "com.gameloft.android.ANMP.GloftA9HM",
+        "Gmail" to "com.google.android.gm",
+        "Outlook" to "com.microsoft.office.outlook",
+        "Yahoo Mail" to "com.yahoo.mobile.client.android.mail",
+        "Google Drive" to "com.google.android.apps.docs",
+        "Dropbox" to "com.dropbox.android",
+        "OneDrive" to "com.microsoft.skydrive",
+        "Box" to "com.box.android",
+        "Google Photos" to "com.google.android.apps.photos",
+        "Adobe Lightroom" to "com.adobe.lrmobile",
+        "Canva" to "com.canva.editor",
+        "Google Maps" to "com.google.android.apps.maps",
+        "Uber" to "com.ubercab",
+        "Booking.com" to "com.booking",
+        "Tripadvisor" to "com.tripadvisor.tripadvisor",
+        "Airbnb" to "com.airbnb.android",
+        "Waze" to "com.waze",
+        "Yandex Maps" to "ru.yandex.yandexmaps",
+        "Google Fit" to "com.google.android.apps.fitness",
+        "Fitbit" to "com.fitbit.FitbitMobile",
+        "Samsung Health" to "com.sec.android.app.shealth",
+        "PayPal" to "com.paypal.android.p2pmobile",
+        "Binance" to "com.binance.dev",
+        "Coinbase" to "com.coinbase.android",
+        "TradingView" to "com.tradingview.tradingviewapp",
+        "TeamViewer" to "com.teamviewer.remotecontrol",
+        "AnyDesk" to "com.anydesk.anydeskandroid",
+        "Notion" to "notion.id",
+        "Todoist" to "com.todoist",
+        "Slack" to "com.Slack",
+        "Duolingo" to "com.duolingo"
+    )
+
+    fun childAppBlocked(packageName: String): Boolean {
+        val blocked = dataStoreValues["child_blocked_apps"] as? Set<*>
+        return (blocked?.filterIsInstance<String>()?.toSet()
+            ?: p.getStringSet("child_blocked_apps", emptySet())?.toSet().orEmpty()).contains(packageName)
+    }
+
+    fun toggleChildApp(packageName: String) {
+        if (childAppCatalog.none { it.second == packageName }) return
+        val blocked = (dataStoreValues["child_blocked_apps"] as? Set<*>)?.filterIsInstance<String>()?.toMutableSet()
+            ?: p.getStringSet("child_blocked_apps", emptySet())?.toMutableSet()
+            ?: mutableSetOf()
+        if (!blocked.add(packageName)) blocked.remove(packageName)
+        val saved = blocked.toSet()
+        dataStoreValues = dataStoreValues + ("child_blocked_apps" to saved)
+        saveValue("child_blocked_apps", saved)
+    }
+
     fun childCategoryBlocked(category: String): Boolean {
         if (category !in childBlockedPackageGroups) return false
         return dataStoreValues["child_block_$category"] as? Boolean
@@ -296,6 +417,7 @@ class AdvancedPrefs(context: Context) {
     fun canLaunch(pkg: String): Boolean {
         if (profile != HayalProfile.CHILD) return true
         if (pkg !in allowedPackages()) return false
+        if (childAppBlocked(pkg)) return false
         return childBlockedPackageGroups.none { (category, packages) ->
             childCategoryBlocked(category) && pkg in packages
         }
