@@ -1519,7 +1519,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Devam et medya tercihlerini yedekle", "Kaldığın yerden devam et kartının desteklenen kayıtlarını yedeğe ekler", onOff(backupContinue)) { toggleBackupOption("include_continue", backupContinue) },
             SRow("İçerik güncelleme tercihlerini yedekle", "Akış kataloglarının yerel kontrol tercihlerini yedeğe ekler; indirilen medya dosyaları eklenmez", onOff(backupContentUpdates)) { toggleBackupOption("include_content_updates", backupContentUpdates) },
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğindeki mevcut kategorileri geri yükler; yedekte bulunmayan kategorilere dokunmaz", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() },
-            SRow("Android yedekleme ve gizlilik", "Cihazın Google yedekleme, gizlilik ve sistem geri yükleme seçeneklerini açar", "Android ayarları") { ui.system(Settings.ACTION_PRIVACY_SETTINGS) }
         )
         15 -> listOf(
             SRow("IPTV / Akış Merkezi", "M3U, M3U8 bağlantısı, yerel liste dosyası ve Xtream hesabı yönetimini açar", "Aç") { ui.go("iptv_settings") },
