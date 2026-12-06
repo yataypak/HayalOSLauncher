@@ -1645,7 +1645,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             },
             SRow("Tüm bildirim ayarları", "Cihazdaki uygulamaların bildirim davranışlarını açar", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") }
-        )
+        ) + advanced.childAppCatalog.map { (appName, packageName) ->
+            SRow("$appName bildirimlerini sustur", "Yalnızca bu uygulamanın HayalOS bildirim kartlarını ve geçmişini gizler", onOff(com.hayalos.launcher.service.HayalNotificationListener.isPackageMuted(ctx, packageName))) {
+                com.hayalos.launcher.service.HayalNotificationListener.togglePackageMuted(ctx, packageName)
+                notificationSettingsRevision++
+            }
+        }
         11 -> listOf(
             SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
                 val activity = ctx.findActivity()
