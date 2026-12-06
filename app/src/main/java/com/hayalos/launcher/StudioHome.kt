@@ -343,6 +343,20 @@ object WidgetLayoutState {
             .putFloat("surfaceAlpha.$themeId.$key", alpha.coerceIn(0f, 1f)).apply()
     }
 
+    fun cycleSurfaceAlpha(context: Context, themeId: String, key: String) {
+        if (key !in defaults) return
+        val levels = listOf(0f, 0.15f, 0.30f, 0.50f, 0.75f, 1f)
+        val current = if (surfaceEnabled[key] == false) 0f else rawAlpha(key)
+        val next = levels.firstOrNull { it > current + 0.02f } ?: 0f
+        setSurface(context, themeId, key, next > 0f, next)
+    }
+
+    fun adjustAllContentScales(context: Context, themeId: String, delta: Float) {
+        defaults.forEach { key ->
+            setContentScale(context, themeId, key, (contentScale(key) + delta).coerceIn(0.7f, 1.5f))
+        }
+    }
+
     fun cycleAccent(context: Context, themeId: String, key: String) {
         val current = accents[key] ?: -1
         val next = if (current >= Palettes.lastIndex) -1 else current + 1
@@ -617,14 +631,21 @@ fun WidgetLongPressHost(
     val shapeCorner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
     val shape = if (shapeIndex == 1) CutCornerShape(shapeCorner) else RoundedCornerShape(shapeCorner)
     val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val surfaceAlpha = WidgetLayoutState.alpha(key)
     val widgetTheme = if (palette != null) baseTheme.copy(
         hues = palette,
-        panelFill = palette.a.copy(alpha = 0.18f),
-        border1 = palette.a.copy(alpha = 0.72f),
-        border2 = palette.b.copy(alpha = 0.48f),
+        panelFill = palette.a.copy(alpha = surfaceAlpha),
+        border1 = palette.a.copy(alpha = (surfaceAlpha * 0.9f).coerceIn(0f, 1f)),
+        border2 = palette.b.copy(alpha = (surfaceAlpha * 0.6f).coerceIn(0f, 1f)),
         corner = shapeCorner,
         cut = shapeIndex == 1
-    ) else baseTheme.copy(corner = shapeCorner, cut = shapeIndex == 1)
+    ) else baseTheme.copy(
+        panelFill = baseTheme.panelFill.copy(alpha = surfaceAlpha),
+        border1 = baseTheme.border1.copy(alpha = surfaceAlpha),
+        border2 = baseTheme.border2.copy(alpha = (surfaceAlpha * 0.65f).coerceIn(0f, 1f)),
+        corner = shapeCorner,
+        cut = shapeIndex == 1
+    )
     val baseHeight = if (themeId == "studio") 145f else 86f
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
         FocusBox(if (key == "clock") modifier.wrapContentWidth() else modifier, shape, onLongClick = { editing = true }, onClick = { /* Tek OK seçimi düzenleme menüsünü açmaz; widget içi kontroller kullanılabilir. */ }) {
@@ -643,14 +664,21 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     val shapeCorner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
     val cardShape = if (shapeIndex == 1) CutCornerShape(shapeCorner) else RoundedCornerShape(shapeCorner)
     val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val surfaceAlpha = WidgetLayoutState.alpha(key)
     val widgetTheme = if (palette != null) baseTheme.copy(
         hues = palette,
-        panelFill = palette.a.copy(alpha = 0.18f),
-        border1 = palette.a.copy(alpha = 0.72f),
-        border2 = palette.b.copy(alpha = 0.48f),
+        panelFill = palette.a.copy(alpha = surfaceAlpha),
+        border1 = palette.a.copy(alpha = (surfaceAlpha * 0.9f).coerceIn(0f, 1f)),
+        border2 = palette.b.copy(alpha = (surfaceAlpha * 0.6f).coerceIn(0f, 1f)),
         corner = shapeCorner,
         cut = shapeIndex == 1
-    ) else baseTheme.copy(corner = shapeCorner, cut = shapeIndex == 1)
+    ) else baseTheme.copy(
+        panelFill = baseTheme.panelFill.copy(alpha = surfaceAlpha),
+        border1 = baseTheme.border1.copy(alpha = surfaceAlpha),
+        border2 = baseTheme.border2.copy(alpha = (surfaceAlpha * 0.65f).coerceIn(0f, 1f)),
+        corner = shapeCorner,
+        cut = shapeIndex == 1
+    )
     val widgetModifier = modifier.clip(cardShape)
     CompositionLocalProvider(LocalTheme provides widgetTheme) {
         ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat(), key) {
