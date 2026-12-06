@@ -256,22 +256,22 @@ private fun DrawScope.blob(c: Color, cx: Float, cy: Float, r: Float, a: Float) {
 
 /** Tema değişiminde odak ve ana ekran ağacını yeniden kurmadan arka planı yumuşakça geçir. */
 @Composable
-fun ThemeBackground(theme: AppTheme, animate: Boolean) {
+fun ThemeBackground(theme: AppTheme, animate: Boolean, motionSpeed: Int = 1) {
     Crossfade(targetState = theme.id, animationSpec = tween(durationMillis = 420), label = "themeBackground") { targetId ->
         val targetTheme = remember(targetId) { Themes.firstOrNull { it.id == targetId } ?: theme }
-        ThemeBackgroundCanvas(targetTheme, animate)
+        ThemeBackgroundCanvas(targetTheme, animate, motionSpeed)
     }
 }
 
 /** Temaya özel canlı arka plan çizimi. */
 @Composable
-private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean) {
+private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed: Int) {
     val transition = rememberInfiniteTransition(label = "tvThemeGlow")
     val animated = if (animate) {
         transition.animateFloat(
             initialValue = 0f,
             targetValue = (2 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(70000, easing = LinearEasing)),
+            animationSpec = infiniteRepeatable(tween(intArrayOf(110000, 70000, 42000)[motionSpeed.coerceIn(0, 2)], easing = LinearEasing)),
             label = "tvThemeDrift"
         )
     } else null
