@@ -262,12 +262,12 @@ class AdvancedPrefs(context: Context) {
         "messaging" to setOf("com.whatsapp", "org.telegram.messenger", "com.facebook.orca", "com.discord", "com.google.android.apps.messaging"),
         "files" to setOf("com.google.android.documentsui", "com.google.android.apps.nbu.files", "com.sec.android.app.myfiles", "com.lonelycatgames.Xplore", "com.mixplorer"),
         "vpn" to setOf("com.nordvpn.android", "com.expressvpn.vpn", "com.privateinternetaccess.android", "com.protonvpn.android"),
-        "shopping" to setOf("com.amazon.mShop.android.shopping", "com.ebay.mobile", "com.alibaba.aliexpresshd", "com.trendyol aplicación", "com.dolap.android"),
+        "shopping" to setOf("com.amazon.mShop.android.shopping", "com.ebay.mobile", "com.alibaba.aliexpresshd", "trendyol.com", "com.dolap.android"),
         "games" to setOf("com.roblox.client", "com.mojang.minecraftpe", "com.supercell.clashofclans", "com.king.candycrushsaga", "com.tencent.ig"),
         "music" to setOf("com.spotify.music", "com.google.android.music", "com.apple.android.music", "com.amazon.mp3"),
         "finance" to setOf("com.paypal.android.p2pmobile", "com.binance.dev", "com.coinbase.android", "com.tradingview.tradingviewapp"),
         "remote" to setOf("com.teamviewer.remotecontrol", "com.anydesk.anydeskandroid", "com.microsoft.rdc.androidx"),
-        "casting" to setOf("com.google.android.apps.chromecast.app", "com.samsung.android.smart mirroring", "com.google.android.videos"),
+        "casting" to setOf("com.google.android.apps.chromecast.app", "com.samsung.android.oneconnect", "com.google.android.videos"),
         "email" to setOf("com.google.android.gm", "com.microsoft.office.outlook", "com.yahoo.mobile.client.android.mail"),
         "education" to setOf("org.khanacademy.android", "com.duolingo", "com.google.android.apps.classroom", "com.quizlet.quizletandroid")
     )
