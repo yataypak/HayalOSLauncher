@@ -53,7 +53,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Uygulamalar | 18 | 50 | 32 |
 | Dock | 15 | 50 | 35 |
 | Akıllı sahneler | 16 | 50 | 34 |
-| Profiller ve güvenlik | 21 | 50 | 29 |
+| Profiller ve güvenlik | 30 | 50 | 20 |
 | Kumanda | 106 | 50 | 0 |
 | Ses ve medya | 10 | 50 | 40 |
 | Bildirimler | 12 | 50 | 38 |
@@ -63,7 +63,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Sistem | 40 | 50 | 10 |
 | IPTV / Akış | 115 | 50 | 0 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **470** | **800** | **330** |
+| **Toplam** | **479** | **800** | **321** |
 
 - Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **108**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
@@ -175,3 +175,13 @@ Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayo
 - Kaynak commit'leri: `81c31ccf5b0ffb1190b3194935146a3d3f31a514`, `c2548fddc8e6d4de25b8567f49668f558ab5d944`, `4adc401c2a75ff936cd735b609be098066c22d8c`.
 - Profiller ve güvenlik: **21 / 50**. Toplam: **470 / 800**, kalan **330**.
 - Bu yeni kod değişikliklerinin GitHub Actions derlemesi henüz sonuçlanmadı.
+
+
+## 2026-12-06 — Çocuk profiline 9 ek uygulama kategorisi
+
+- Çocuk profili kategori filtresine haber, bulut depolama, fotoğraf/tasarım, seyahat, sağlık/fitness, üretkenlik, sesli asistan ve podcast/müzik servisleri dahil dokuz ayrı kategori tercihi eklendi.
+- Tercihler mevcut kategori anahtar/değer kayıt sistemine bağlandı; `canLaunch` kontrolü bu paketleri çocuk profili için reddeder, uygulama listesi de aynı kontrolü kullanır.
+- Paket kapsamı tanımlı uygulamalarla sınırlıdır; paket adı değişen veya listede olmayan uygulamalar otomatik kapsanmaz.
+- Kod commit'leri: `d3457d1929164d95bed040ccc872f3656186c65c`, `28e35e0a7c2ba82ee2536257a4ec19460226e8ea`.
+- Profiller ve güvenlik: **30 / 50**. Toplam: **479 / 800**, kalan **321**.
+- Yeni kaynak commit'lerinin derleme sonucu henüz doğrulanmadı.
