@@ -308,7 +308,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 
 
     val dens = LocalDensity.current
-    val density = if (cfg.bigText.value) Density(dens.density, dens.fontScale * 1.2f) else dens
+    val densityFactors = floatArrayOf(0.92f, 1f, 1.08f)
+    val density = Density(
+        dens.density * densityFactors[cfg.interfaceScale.intValue.coerceIn(0, 2)],
+        dens.fontScale * if (cfg.bigText.value) 1.2f else 1f
+    )
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
     val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
 
