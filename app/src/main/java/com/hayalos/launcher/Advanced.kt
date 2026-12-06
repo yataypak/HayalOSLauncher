@@ -381,7 +381,7 @@ fun playHayalBootSound() {
     }
 }
 
-private val remoteKeys = listOf(
+private val remoteKeys: List<Pair<Int, String>> = listOf(
     KeyEvent.KEYCODE_DPAD_CENTER to "OK / D-Pad Center",
     KeyEvent.KEYCODE_ENTER to "Enter", KeyEvent.KEYCODE_BUTTON_A to "A",
     KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "F2",
@@ -408,7 +408,6 @@ private val remoteKeys = listOf(
     KeyEvent.KEYCODE_MEDIA_STEP_FORWARD to "İleri adım",
     KeyEvent.KEYCODE_MEDIA_STEP_BACKWARD to "Geri adım",
     KeyEvent.KEYCODE_CAPTIONS to "Altyazı",
-    KeyEvent.KEYCODE_SUBTITLE to "Altyazı seç",
     KeyEvent.KEYCODE_TV_INPUT to "TV giriş seç",
     KeyEvent.KEYCODE_TV_POWER to "TV güç",
     KeyEvent.KEYCODE_TV_RADIO_SERVICE to "Radyo servisi",
