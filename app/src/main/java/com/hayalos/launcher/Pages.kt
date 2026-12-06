@@ -1544,28 +1544,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             Triple("shopping", "Çocuk: alışveriş uygulamalarını engelle", "Bilinen alışveriş ve pazar yeri uygulamalarının açılmasını engeller"),
             Triple("games", "Çocuk: oyun uygulamalarını engelle", "Bilinen mobil oyunların çocuk profilinde açılmasını engeller"),
             Triple("music", "Çocuk: müzik uygulamalarını engelle", "Bilinen müzik ve ses akışı uygulamalarını kapatır"),
-            Triple("finance", "Çocuk: finans uygulamalarını engelle", "Bilinen ödeme, yatırım ve kripto uygulamalarını kapatır"),
-            Triple("remote", "Çocuk: uzaktan erişim uygulamalarını engelle", "Bilinen uzaktan masaüstü ve destek uygulamalarını kapatır"),
-            Triple("casting", "Çocuk: yayın ve ekran aktarma uygulamalarını engelle", "Bilinen yayın ve ekran aktarma uygulamalarını kapatır"),
-            Triple("email", "Çocuk: e-posta uygulamalarını engelle", "Bilinen e-posta uygulamalarını çocuk profilinde kapatır"),
-            Triple("education", "Çocuk: eğitim uygulamalarını engelle", "Bilinen eğitim uygulamalarını çocuk profilinde kapatır"),
-            Triple("news", "Çocuk: haber uygulamalarını engelle", "Bilinen haber ve gündem uygulamalarını kapatır"),
-            Triple("cloud", "Çocuk: bulut depolama uygulamalarını engelle", "Bilinen bulut dosya ve yedekleme uygulamalarını kapatır"),
-            Triple("photos", "Çocuk: fotoğraf düzenleme uygulamalarını engelle", "Bilinen fotoğraf, video düzenleme ve tasarım uygulamalarını kapatır"),
-            Triple("travel", "Çocuk: seyahat uygulamalarını engelle", "Bilinen harita, ulaşım ve konaklama uygulamalarını kapatır"),
-            Triple("health", "Çocuk: sağlık ve fitness uygulamalarını engelle", "Bilinen sağlık ve aktivite takip uygulamalarını kapatır"),
-            Triple("productivity", "Çocuk: üretkenlik uygulamalarını engelle", "Bilinen ofis, görev ve ekip çalışma uygulamalarını kapatır"),
-            Triple("voice", "Çocuk: sesli asistanları engelle", "Bilinen sesli asistan uygulamalarını kapatır"),
-            Triple("shopping_media", "Çocuk: podcast ve müzik servislerini engelle", "Bilinen podcast ve müzik servislerini kapatır")
+            Triple("finance", "Çocuk: finans uygulamalarını engelle", "Bilinen ödeme, yatırım ve kripto uygulamalarını kapatır")
         ).map { (key, title, description) ->
             SRow(title, description, onOff(advanced.childCategoryBlocked(key))) {
                 advanced.toggleChildCategory(key)
             }
-        } + advanced.childAppCatalog.map { (appName, packageName) ->
-                SRow("Çocuk: $appName uygulamasını engelle", "Paket: $packageName. Yalnızca çocuk profilinde açılmasını engeller", onOff(advanced.childAppBlocked(packageName))) {
-                    advanced.toggleChildApp(packageName)
-                }
-            })
+        })
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Kumanda profilleri", "Android TV ve tanımlı kumanda profilleri arasından uygun olanı seç", "Profiller") { ui.go("advanced_remote") },
@@ -1645,12 +1629,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             },
             SRow("Tüm bildirim ayarları", "Cihazdaki uygulamaların bildirim davranışlarını açar", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") }
-        ) + advanced.childAppCatalog.map { (appName, packageName) ->
-            SRow("$appName bildirimlerini sustur", "Yalnızca bu uygulamanın HayalOS bildirim kartlarını ve geçmişini gizler", onOff(com.hayalos.launcher.service.HayalNotificationListener.isPackageMuted(ctx, packageName))) {
-                com.hayalos.launcher.service.HayalNotificationListener.togglePackageMuted(ctx, packageName)
-                notificationSettingsRevision++
-            }
-        }
+        )
         11 -> listOf(
             SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
                 val activity = ctx.findActivity()
