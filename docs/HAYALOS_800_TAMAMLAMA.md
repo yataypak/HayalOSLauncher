@@ -53,7 +53,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Uygulamalar | 18 | 50 | 32 |
 | Dock | 15 | 50 | 35 |
 | Akıllı sahneler | 16 | 50 | 34 |
-| Profiller ve güvenlik | 5 | 50 | 45 |
+| Profiller ve güvenlik | 13 | 50 | 37 |
 | Kumanda | 106 | 50 | 0 |
 | Ses ve medya | 10 | 50 | 40 |
 | Bildirimler | 12 | 50 | 38 |
@@ -63,7 +63,7 @@ Bu tablo 2026-12-06 oturumundaki kaynak kodu sayımını gösterir. "Mevcut" say
 | Sistem | 40 | 50 | 10 |
 | IPTV / Akış | 115 | 50 | 0 |
 | Oyunlar | 10 | 50 | 40 |
-| **Toplam** | **454** | **800** | **346** |
+| **Toplam** | **462** | **800** | **338** |
 
 - Başlangıç karşılaştırma koduna göre bu çalışma serisinde eklenen sabit ayar satırı: **108**.
 - Ayrı özellik grubu sayısı: **23**. Bu sayı 15 ayrı ayar demek değildir; ayarlar ve altyapı geliştirmeleri birden çok satırı/akışı etkileyebilir.
@@ -154,3 +154,14 @@ Bu görünür satır toplamı, 233 uygulama tercihi ile 100 yeni Android kısayo
 - Kaynak commit'leri: `d2eb3c657d0db46f41569f2d54ceab3bcddbf88e` ve `c6ed54c8e6d2accc3e85cb3dee8f1f65a32060a7`.
 - Widget bölümü: **50 / 50**. Toplam: **454 / 800**, kalan **346**.
 - GitHub Actions derleme doğrulaması: `47636634619` — son belge güncellemesinde derleme sürüyordu; başarı/başarısızlık sonucu henüz kaydedilmedi.
+
+
+## 2026-12-06 — Çocuk profiline 8 uygulama kategori engeli
+
+- Profiller ve güvenlik bölümüne **8 yeni kategori engeli** eklendi: video/yayın, web tarayıcısı, sosyal ağ, uygulama mağazası, sistem ayarları, mesajlaşma, dosya yöneticisi ve VPN.
+- Her seçenek ayrı bir Boolean tercih olarak SharedPreferences ve mevcut HayalSettingsRepository yapılandırma deposuna kaydedilir.
+- Çocuk profilinde kategori engeli açık olan paketler hem uygulama listesinden gizlenir hem de doğrudan uygulama açma kontrolünde reddedilir. Ana kullanıcı ve misafir profilleri etkilenmez.
+- Kapsam, kaynak kodunda tanımlı bilinen paket kimlikleriyle sınırlıdır; her üreticinin özel uygulama paketini otomatik tanıdığı iddia edilmez.
+- Kod commit'leri: `3648fed83873c9685bcb0ff629956dbdb6bb8dd8`, `4e8b402bcbcb8adf30f6ab18bbf12ad35db0ebf5`, `8415e9a8129110f8a74274bae797b3c0dd9d6093`.
+- GitHub Actions derlemeleri: [47638144811](https://github.com/yataypak/HayalOSLauncher/actions/runs/47638144811), [47638150775](https://github.com/yataypak/HayalOSLauncher/actions/runs/47638150775), [47638153781](https://github.com/yataypak/HayalOSLauncher/actions/runs/47638153781) — kontrol sırasında ilk iki iş çalışıyor, son iş kuyruğa alınmıştı; başarılı APK sonucu henüz doğrulanmadı.
+- Güncel sayım: **462 / 800**; kalan **338**. Android sistem ayarlarına yönlendiren kısayollar ve çalışma anında çoğalan dinamik eşlemeler toplamdan hariç tutulur.
