@@ -1532,7 +1532,20 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Misafir profili", "Kişisel kullanım geçmişini göstermeyen geçici profil seçeneklerini yönet", "Profiller") { ui.go("advanced") },
             SRow("PIN ve kilit güvenliği", "Ebeveyn PIN'i ve hatalı deneme korumasını düzenle", "Güvenlik") { ui.go("advanced") },
             SRow("Cihaz güvenliği", "Secure ADB ve HDMI/TV girişlerini cihaz desteğine göre yönet", "Yönet") { ui.go("advanced_security") }
-        )
+        ) + listOf(
+            Triple("video", "Çocuk: video ve yayın uygulamalarını engelle", "YouTube, Netflix ve bilinen video oynatıcı paketlerini çocuk profilinde kapatır"),
+            Triple("browser", "Çocuk: web tarayıcılarını engelle", "Chrome, Firefox, Brave ve bilinen tarayıcı paketlerini çocuk profilinde kapatır"),
+            Triple("social", "Çocuk: sosyal ağları engelle", "Bilinen sosyal ağ uygulamalarının çocuk profilinde açılmasını engeller"),
+            Triple("stores", "Çocuk: uygulama mağazalarını engelle", "Play Store ve bilinen üretici mağazalarını çocuk profilinde kapatır"),
+            Triple("settings", "Çocuk: sistem ayarlarını engelle", "Android ve Android TV sistem ayarları uygulamalarını çocuk profilinde kapatır"),
+            Triple("messaging", "Çocuk: mesajlaşma uygulamalarını engelle", "Bilinen mesajlaşma uygulamalarını çocuk profilinde kapatır"),
+            Triple("files", "Çocuk: dosya yöneticilerini engelle", "Bilinen dosya yöneticilerinin çocuk profilinde açılmasını engeller"),
+            Triple("vpn", "Çocuk: VPN uygulamalarını engelle", "Bilinen VPN uygulamalarının çocuk profilinde açılmasını engeller")
+        ).map { (key, title, description) ->
+            SRow(title, description, onOff(advanced.childCategoryBlocked(key))) {
+                advanced.toggleChildCategory(key)
+            }
+        }
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Kumanda profilleri", "Android TV ve tanımlı kumanda profilleri arasından uygun olanı seç", "Profiller") { ui.go("advanced_remote") },
