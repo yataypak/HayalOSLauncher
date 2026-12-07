@@ -757,9 +757,11 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
 
     LaunchedEffect(refreshKey) {
         while (true) {
-            val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
+            val latest = runCatching {
+                withTimeout(12_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
+            }.getOrNull()
             if (latest != null) { snapshot = latest; failed = false }
-            else if (snapshot == null) failed = true
+            else failed = true
             delay(60_000L)
         }
     }
