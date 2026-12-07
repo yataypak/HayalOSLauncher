@@ -1119,7 +1119,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             activeGroup = "Tümü"
             if (loaded.isEmpty()) error = "Kaynaklar yüklenemedi: " + failed.joinToString(", ")
             else if (entries.isEmpty()) error = "Kaynaklar açıldı ancak oynatılabilir içerik bulunamadı."
-            else if (failed.isNotEmpty()) error = "Bazı kaynaklar yüklenemedi: " + failed.joinToString(", ")
+            // Kısmen yüklenen kaynakların içeriklerini gizleme; başarısız olanlar listeyi engellemez.
             val epgSource = if (sourceDisplayMode == "active") targets.firstOrNull() else currentSource
             if (epgSource?.epgUrl?.isNotBlank() == true) {
                 epgStatus = "EPG rehberi yükleniyor…"
