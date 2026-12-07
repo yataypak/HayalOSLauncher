@@ -873,78 +873,6 @@ private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifie
 }
 
 
-// ───────────────────────── Widget Studio ─────────────────────────
-@Composable
-fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
-    val c = ui.cfg
-    val context = LocalContext.current
-    val themeId = LocalTheme.current.id
-    LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId, defaultWidgetsForTheme(themeId)) }
-
-    val catalog = listOf(
-        Triple("clock", "Saat ve tarih", "Cihaz saati ve tarih bilgisi"),
-        Triple("weather", "Hava durumu", "Open-Meteo • şehir: ${ui.city.name}"),
-        Triple("prayer", "Namaz vakitleri", "Diyanet yöntemi • şehir: ${Cities[PrayerPrefs.city(context)].name} • günlük/haftalık/aylık"),
-        Triple("quran", "Kur’an-ı Kerim", "114 sûre • Arapça metin • Türkçe meal • sesli okuma"),
-        Triple("system", "Sistem durumu", "RAM, depolama, pil ve ağ"),
-        Triple("media", "Şu an çalıyor", "MediaSession ve bildirim erişimi"),
-        Triple("continue", "Kaldığın yerden devam et", "Son medya oturumundan devam et"),
-        Triple("recent", "Son uygulamalar", "Son açılan uygulamalar"),
-        Triple("favorites", "Favoriler", "Favori uygulamalar"),
-        Triple("quick", "Hızlı erişim", "Wi‑Fi, Bluetooth, ekran ve ses"),
-        Triple("analog", "Analog saat", "Canlı analog saat"),
-        Triple("calendar", "Takvim", "Aylık takvim"),
-        Triple("world", "Dünya saati", "İstanbul, Londra, New York, Tokyo ve Dubai"),
-        Triple("notes", "Kişisel not", "Ana ekranda düzenlenebilir not"),
-        Triple("timer", "Zamanlayıcı", "5 / 10 / 15 / 30 dakika"),
-        Triple("news", "Haberler / RSS", "BBC Türkçe akışı ve çevrimdışı önbellek"),
-        Triple("sports", "Spor sonuçları", "ESPN futbol skorları ve fikstür"),
-        Triple("exchange", "Döviz kurları", "EUR bazlı USD, TRY ve GBP"),
-        Triple("appcards", "Uygulama özellik kartları", "Uygulamalar bölümünden kişisel uygulama kartı oluştur"),
-     )
-    var editingKey by remember { mutableStateOf<String?>(null) }
-    fun enabled(key: String): Boolean = WidgetLayoutState.isVisible(key) && widgetEnabled(c, key)
-    fun toggle(key: String) {
-        val next = !enabled(key)
-        if (WidgetLayoutState.isVisible(key) != next) {
-            WidgetLayoutState.toggleVisibility(context, themeId, key)
-        }
-        c.setWidgetEnabled(key, next)
-    }
-    val orderedCatalog = WidgetLayoutState.order.mapNotNull { savedKey -> catalog.firstOrNull { it.first == savedKey } } +
-        catalog.filter { item -> item.first !in WidgetLayoutState.order }
-
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PageHeader("Widget Studio", "${themeId.uppercase()} • Widget ekle, kaldır, sırala ve boyutlandır", onBack)
-        Panel(Modifier.fillMaxWidth(), "Aktif tema") {
-            Text("Yaptığın değişiklikler yalnızca $themeId teması için kaydedilir. Bir widget'ı kapatmak kaldırır; yeniden açmak tekrar ekler.", color = Ink.muted, fontSize = 10.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassButton("Varsayılan düzene dön", Icons.Rounded.Tune) { WidgetLayoutState.reset(context, themeId, defaultWidgetsForTheme(themeId)) }
-                GlassButton("Tüm widget'ları aç", Icons.Rounded.Apps) { catalog.forEach { if (!enabled(it.first)) toggle(it.first) } }
-            }
-        }
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(orderedCatalog, key = { it.first }) { item ->
-                val key = item.first
-                Panel(Modifier.fillMaxWidth(), item.second, pad = 8.dp) {
-                    Text(item.third, color = Ink.muted, fontSize = 9.sp)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(if (enabled(key)) "Ana ekranda" else "Kitaplıkta", color = if (enabled(key)) LocalTheme.current.hues.a else Ink.muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
-                        GlassButton(if (enabled(key)) "Kaldır" else "Ekle", if (enabled(key)) Icons.Rounded.Delete else Icons.Rounded.Apps) { toggle(key) }
-                        GlassButton("↑", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, -1) }
-                        GlassButton("↓", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, 1) }
-                        GlassButton("Düzenle", Icons.Rounded.Tune) { editingKey = key }
-                    }
-                }
-            }
-        }
-        Text("Dock görünürlüğü ve yönü de aktif tema ayarlarından bağımsız yönetilir.", color = Ink.muted, fontSize = 9.sp)
-    }
-    editingKey?.let { key ->
-        WidgetEditDialog(key, ui, context, themeId) { editingKey = null }
-    }
-}
-
 // ───────────────────────── Yedekleme ─────────────────────────
 private fun backupFile(ctx: Context): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
 
@@ -1200,7 +1128,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Ana ekranı yeniden yükle", "Uygulama simgesi önbelleğini temizler ve uygulama listesini yeniden tarar", "Yenile") { ui.reload() }
         )
         3 -> listOf(
-            SRow("Widget Studio", "Widget ekle/kaldır, konumlandır, genişlik ve yüksekliği ayarla", "Düzenle") { ui.go("widgets") },
             SRow("Sistem durumu ayrıntıları", "Sistem Durumu kartında RAM, depolama ve pil göstergelerini göster veya sade ağ görünümüne geç", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
         ) + listOf(
@@ -1735,7 +1662,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Ayarlar ekranında TV kumandasıyla kategori listesine ilerle; OK/Enter seçer, BACK önceki ekrana döner. Dar ekranda kategori başlıkları yatay kaydırma şeridinde görünür.",
             "Görünüm: tema, panel/cam yoğunluğu, odak büyümesi, yazı ölçeği ve animasyon tercihlerini değiştir.",
             "Ana ekran: saat, tarih ve ana ekran görünümüne ait seçenekleri yönet.",
-            "Widget'ler: Widget Studio, Namaz ve Kur'an kartları ile ilgili ayarları aç.",
+            "Widget'ler: Ana ekrandaki widget kartları, Namaz ve Kur'an kartları ile ilgili ayarları aç.",
             "Uygulamalar: Uygulama Merkezi'ne, kategori filtrelerine ve uygulama yönetimine geç.",
             "Dock: yatay/dikey yön, 1–3 satır, simge boyutu, etiket ve arka plan görünümünü ayarla.",
             "Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf, Çalışma, Aile, Haber ve finans, Spor, Müzik, Seyahat, Odak, Okuma, Sunum veya Varsayılan düzenlerinden birini uygula.",
@@ -1773,8 +1700,8 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Hafıza Kartları tek oyunculudur: kartları açıp sekiz sembol çiftini bul. Yeni oyun kartları yeniden karıştırır.",
             "Oyunlar çevrim dışı çalışır. İki kişilik oyunlar aynı cihazda sırayla oynanır; çevrim içi çok oyunculu eşleştirme yoktur. Oyun ekranındaki Oyun seç veya BACK ile oyun listesine dön."
         ),
-        "Widget Studio ve ana ekran kartları" to listOf(
-            "Ayarlar → Widget'ler → Widget Studio bölümünden kullanılabilir kartları etkinleştir veya kaldır.",
+        "Widget ve ana ekran kartları" to listOf(
+            "Ana ekrandaki widget kartına dokun veya kumandada basılı tut; açılan pencereden görünüm, ölçü ve içerik ayarlarını düzenle.",
             "Saat, hava durumu, namaz, Kur'an, medya, devam, haber, spor ve döviz gibi kartlar cihazda ve sürümde desteklenen içerikleri gösterir.",
             "Kart üzerinde uzun basarak sunulan düzenleme seçeneklerini aç. Desteklenen kartlarda boyut, görünüm ve yerleşim ayarlarını kullan; sürükleme davranışı kart ve cihaz arayüzüne göre değişebilir.",
             "Bir kartın gösterdiği içerik ilgili uygulamanın paylaştığı veriye, internet bağlantısına ve Android izinlerine bağlı olabilir."
