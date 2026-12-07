@@ -103,11 +103,17 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                 programs = emptyList()
                 permissionGranted = false
             } else {
+                // TV Provider erişimi çoğu üretici cihazında sistem-imzalı izin gerektirir.
+                // Bu nedenle aktif medya oturumlarını da oku.
                 permissionGranted = context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED
+                val snapshot = withContext(Dispatchers.IO) {
+                    MobileMediaContentRepository.refresh(context)
+                }
+                mobileMediaAccess = snapshot.listenerAccess
+                mobileItems = snapshot.items
                 programs = if (permissionGranted) withContext(Dispatchers.IO) {
                     TvContentRepository.readPublishedPrograms(context)
                 } else emptyList()
-                mobileItems = emptyList()
             }
             delay(if (mobile) 6_000L else 20_000L)
         }
@@ -145,23 +151,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
             )
         }
 
-        if (!mobile && !permissionGranted) {
-            Column(
-                Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    "Destekleyen Android TV uygulamalarının posterlerini ve içerik önerilerini okuyabilmek için TV içerik iznini onayla.",
-                    color = Color(0xFF9EACC0),
-                    fontSize = 9.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                GlassButton("TV içerik iznini ver", Icons.Rounded.Apps) {
-                    tvListingsPermissionLauncher.launch("android.permission.READ_TV_LISTINGS")
-                }
-            }
-        } else if (mobile) {
+        if (mobile || (ranked.isEmpty() && recentMobile.isNotEmpty())) {
             if (recentMobile.isEmpty()) {
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 5.dp),
@@ -169,9 +159,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                 ) {
                     Text(
                         if (mobileMediaAccess) {
-                            "Bir video veya müzik uygulamasında içerik oynat. Uygulama Android medya oturumu ya da medya bildirimi yayınladığında son içerik burada görünür."
+                            if (mobile) "Bir video veya müzik uygulamasında içerik oynat. Uygulama Android medya oturumu ya da medya bildirimi yayınladığında son içerik burada görünür."
+                            else "Bir TV uygulamasında video oynat. Uygulama Android medya oturumu veya medya bildirimi yayınladığında içerik burada görünür."
                         } else {
-                            "Telefon uygulamalarının oynatma başlıklarını ve kapaklarını göstermek için bildirim dinleme erişimini aç."
+                            "İzlenen içerikleri ve uygulamaların paylaştığı kapakları göstermek için HayalOS Bildirim Köprüsü erişimini aç."
                         },
                         color = Color(0xFF9EACC0),
                         fontSize = 9.sp,
@@ -280,8 +271,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
             }
         } else if (ranked.isEmpty()) {
             Text(
-                if (permissionGranted) "Kurulu uygulamalar henüz TV ana ekranına içerik kartı yayınlamadı. Destekleyen uygulamalar içerik paylaştıkça burada otomatik görünür."
-                else "TV uygulamalarının posterlerini göstermek için TV içerik iznini aç.",
+                if (mobileMediaAccess) "Henüz içerik oynatılmadı. Bir TV uygulamasında video başlat; desteklenen medya oturumları burada görünecek."
+                else "TV uygulamalarının tüm katalogları Android tarafından üçüncü taraf başlatıcılara açılmaz. Oynatma bilgileri için Bildirim Köprüsü erişimini etkinleştir.",
                 color = Color(0xFF9EACC0),
                 fontSize = 9.sp,
                 maxLines = 2,
