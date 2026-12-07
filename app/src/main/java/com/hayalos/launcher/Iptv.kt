@@ -119,7 +119,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
-private data class IptvSource(
+internal data class IptvSource(
     val id: String,
     val name: String,
     val type: String,
