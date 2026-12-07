@@ -1171,36 +1171,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         "all" -> "Tüm uygulamalar"
         else -> "Akıllı öneriler"
     }
-    fun widgetSetting(key: String, title: String, description: String, enabled: Boolean, update: (Boolean) -> Unit): SRow {
-        val moduleEnabled = when (key) {
-            "clock", "weather", "calendar", "world", "notes", "timer", "analog" -> c.moduleLifestyle.value
-            "prayer", "quran" -> c.modulePrayer.value
-            "news" -> c.moduleNews.value
-            "sports" -> c.moduleSports.value
-            "exchange" -> c.moduleFinance.value
-            "media", "continue" -> c.moduleMedia.value
-            else -> true
-        }
-        val shown = WidgetLayoutState.isVisible(key) && enabled && moduleEnabled
-        return SRow(title, description, onOff(shown)) {
-            val next = !shown
-            if (next && !moduleEnabled) {
-                when (key) {
-                    "clock", "weather", "calendar", "world", "notes", "timer", "analog" ->
-                        c.setModuleEnabled("lifestyle", c.moduleLifestyle, true)
-                    "prayer", "quran" -> c.setModuleEnabled("prayer", c.modulePrayer, true)
-                    "news" -> c.setModuleEnabled("news", c.moduleNews, true)
-                    "sports" -> c.setModuleEnabled("sports", c.moduleSports, true)
-                    "exchange" -> c.setModuleEnabled("finance", c.moduleFinance, true)
-                    "media", "continue" -> c.setModuleEnabled("media", c.moduleMedia, true)
-                }
-            }
-            if (WidgetLayoutState.isVisible(key) != next) {
-                WidgetLayoutState.toggleVisibility(ctx, activeTheme.id, key)
-            }
-            update(next)
-        }
-    }
     // Android'in resmi Settings intent'leri: üretici/Android sürümünde bulunmayanlar güvenli uyarı verir.
     val rows = when (tab) {
         0 -> emptyList()
@@ -1215,7 +1185,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
             SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
-            SRow("Widget kart renkleri ve şekilleri", "Her widget için vurgu rengi, köşe biçimi ve yüzey saydamlığını ayarlar", "Düzenle") { ui.go("widgets") },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") },
         )
         2 -> listOf(
@@ -1228,41 +1197,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         3 -> listOf(
             SRow("Widget Studio", "Widget ekle/kaldır, konumlandır, genişlik ve yüksekliği ayarla", "Düzenle") { ui.go("widgets") },
             SRow("Sistem durumu ayrıntıları", "Sistem Durumu kartında RAM, depolama ve pil göstergelerini göster veya sade ağ görünümüne geç", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
-            widgetSetting("clock", "Saat ve tarih", "Dijital/analog saati ana ekrana ekler veya kaldırır", c.wClock.value) { c.setBool("wClock", c.wClock, it) },
-            widgetSetting("weather", "Hava durumu", "Seçili şehre ait sıcaklık ve hava koşullarını gösterir", c.wWeather.value) { c.setBool("wWeather", c.wWeather, it) },
-            widgetSetting("prayer", "Namaz vakitleri", "Günlük vakitleri ve sonraki vakti gösterir", c.wPrayer.value) { c.setBool("wPrayer", c.wPrayer, it) },
-            widgetSetting("quran", "Kur’an-ı Kerim", "Ayet, sure ve Türkçe meal kartını gösterir", c.wQuran.value) { c.setBool("wQuran", c.wQuran, it) },
-            widgetSetting("system", "Sistem durumu", "RAM, depolama, pil ve ağ özetini gösterir", c.wSystem.value) { c.setBool("wSystem", c.wSystem, it) },
-            widgetSetting("media", "Şu an çalıyor", "Android medya oturumundan oynatma bilgilerini gösterir", c.wMedia.value) { c.setBool("wMedia", c.wMedia, it) },
-            widgetSetting("continue", "Kaldığın yerden devam et", "Desteklenen medya oturumlarının son içeriğine dönüş sağlar", c.wContinue.value) { c.setBool("wContinue", c.wContinue, it) },
-            widgetSetting("recent", "Son uygulamalar", "Son açılan uygulamalara hızlı erişim sağlar", c.wRecent.value) { c.setBool("wRecent", c.wRecent, it) },
-            widgetSetting("favorites", "Favoriler", "Favori uygulamaları yatay kart olarak gösterir", c.wFav.value) { c.setBool("wFav", c.wFav, it) },
-            widgetSetting("quick", "Hızlı erişim", "Wi‑Fi, Bluetooth, ekran ve ses ayarlarına kısayol verir", c.wQuick.value) { c.setBool("wQuick", c.wQuick, it) },
-            widgetSetting("analog", "Analog saat", "Ana ekrana analog saat kartı ekler", c.wAnalog.value) { c.setBool("wAnalog", c.wAnalog, it) },
-            widgetSetting("calendar", "Takvim", "Aylık takvim görünümünü ekler", c.wCalendar.value) { c.setBool("wCalendar", c.wCalendar, it) },
-            widgetSetting("world", "Dünya saati", "İstanbul, Londra, New York, Tokyo ve Dubai saatlerini gösterir", c.wWorld.value) { c.setBool("wWorld", c.wWorld, it) },
-            widgetSetting("notes", "Kişisel not", "Düzenlenebilir kısa not kartını gösterir", c.wNote.value) { c.setBool("wNote", c.wNote, it) },
-            widgetSetting("timer", "Zamanlayıcı", "Kısa süreli geri sayım kartını ekler", c.wTimer.value) { c.setBool("wTimer", c.wTimer, it) },
-            widgetSetting("news", "Haberler / RSS", "Etkin RSS kaynaklarından haber başlıklarını gösterir", c.wNews.value) { c.setBool("wNews", c.wNews, it) },
-            widgetSetting("sports", "Spor sonuçları", "Etkin spor akışından skor ve fikstür başlıklarını gösterir", c.wSports.value) { c.setBool("wSports", c.wSports, it) },
-            widgetSetting("exchange", "Döviz kurları", "Desteklenen para birimlerinin güncel kur özetini gösterir", c.wExchange.value) { c.setBool("wExchange", c.wExchange, it) },
-            SRow("Uygulama özellik kartları", "Uygulama merkezinde seçtiğin uygulama kartlarını ana ekrana ekler", onOff(WidgetLayoutState.isVisible("appcards"))) {
-                WidgetLayoutState.toggleVisibility(ctx, activeTheme.id, "appcards")
-            },
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
         ) + listOf(
-            "clock" to "Saat ve tarih", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri",
-            "quran" to "Kur’an-ı Kerim", "system" to "Sistem durumu", "media" to "Şu an çalıyor",
-            "continue" to "Kaldığın yerden devam", "recent" to "Son uygulamalar", "favorites" to "Favoriler",
-            "quick" to "Hızlı erişim", "analog" to "Analog saat", "calendar" to "Takvim",
-            "world" to "Dünya saati", "notes" to "Kişisel not", "timer" to "Zamanlayıcı",
-            "news" to "Haberler", "sports" to "Spor sonuçları", "exchange" to "Döviz kurları",
-            "appcards" to "Uygulama kartları"
-        ).map { (key, label) ->
-            SRow("$label kart saydamlığı", "Yalnızca $label widget kartının arka plan ve kenarlık saydamlığını değiştirir", "%${(WidgetLayoutState.alpha(key) * 100).toInt()}") {
-                WidgetLayoutState.cycleSurfaceAlpha(ctx, activeTheme.id, key)
-            }
-        } + listOf(
             SRow("Tüm widget içeriklerini büyüt", "19 widget'ın içerik ölçeğini birlikte %10 artırır; her kartın sınırları korunur", "Büyüt") {
                 WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, 0.1f)
             },
