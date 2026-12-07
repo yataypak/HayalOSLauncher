@@ -902,8 +902,15 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
         Triple("exchange", "Döviz kurları", "EUR bazlı USD, TRY ve GBP"),
         Triple("appcards", "Uygulama özellik kartları", "Uygulamalar bölümünden kişisel uygulama kartı oluştur"),
      )
-    fun enabled(key: String): Boolean = WidgetLayoutState.isVisible(key)
-    fun toggle(key: String) { WidgetLayoutState.toggleVisibility(context, themeId, key) }
+    var editingKey by remember { mutableStateOf<String?>(null) }
+    fun enabled(key: String): Boolean = WidgetLayoutState.isVisible(key) && widgetEnabled(c, key)
+    fun toggle(key: String) {
+        val next = !enabled(key)
+        if (WidgetLayoutState.isVisible(key) != next) {
+            WidgetLayoutState.toggleVisibility(context, themeId, key)
+        }
+        c.setWidgetEnabled(key, next)
+    }
     val orderedCatalog = WidgetLayoutState.order.mapNotNull { savedKey -> catalog.firstOrNull { it.first == savedKey } } +
         catalog.filter { item -> item.first !in WidgetLayoutState.order }
 
@@ -930,13 +937,15 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
                         GlassButton(if (enabled(key)) "Kaldır" else "Ekle", if (enabled(key)) Icons.Rounded.Delete else Icons.Rounded.Apps) { toggle(key) }
                         GlassButton("↑", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, -1) }
                         GlassButton("↓", Icons.Rounded.Tune) { WidgetLayoutState.move(context, themeId, key, 1) }
-                        GlassButton(if ((WidgetLayoutState.sizes[key] ?: 1) == 1) "Büyüt" else "Küçült", Icons.Rounded.Tune) { WidgetLayoutState.cycleSize(context, themeId, key) }
-                        GlassButton("Renk", Icons.Rounded.Tune) { WidgetLayoutState.cycleAccent(context, themeId, key) }
+                        GlassButton("Düzenle", Icons.Rounded.Tune) { editingKey = key }
                     }
                 }
             }
         }
         Text("Dock görünürlüğü ve yönü de aktif tema ayarlarından bağımsız yönetilir.", color = Ink.muted, fontSize = 9.sp)
+    }
+    editingKey?.let { key ->
+        WidgetEditDialog(key, ui, context, themeId) { editingKey = null }
     }
 }
 
