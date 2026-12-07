@@ -76,6 +76,12 @@ class MainActivity : ComponentActivity() {
         setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Android TV / Mi Box bazı üretici ROM'larında bildirim dinleyicisini uyku sonrası ayırabiliyor.
+        runCatching { HayalNotificationListener.rebindIfAllowed(applicationContext) }
+    }
+
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
