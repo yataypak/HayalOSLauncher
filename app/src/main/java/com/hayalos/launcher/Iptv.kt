@@ -153,6 +153,100 @@ private data class IptvEntry(
     val epgId: String = ""
 )
 
+/** Ana ekran rafı için güvenli katalog özeti; yayın URL'leri ve hesap bilgileri burada tutulmaz. */
+data class IptvHomeItem(
+    val id: String,
+    val sourceId: String,
+    val sourceName: String,
+    val title: String,
+    val group: String,
+    val logo: String,
+    val kind: String,
+    val description: String
+)
+
+object IptvHomeContentRepository {
+    private const val PREFS = "hayalos_iptv_home_cache"
+    private const val KEY_ITEMS = "catalog_items"
+
+    fun read(context: Context): List<IptvHomeItem> = runCatching {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ITEMS, "[]") ?: "[]"
+        val json = JSONArray(raw)
+        buildList {
+            for (i in 0 until json.length()) {
+                val item = json.optJSONObject(i) ?: continue
+                val id = item.optString("id")
+                val title = item.optString("title")
+                if (id.isBlank() || title.isBlank()) continue
+                add(IptvHomeItem(
+                    id = id,
+                    sourceId = item.optString("sourceId"),
+                    sourceName = item.optString("sourceName"),
+                    title = title,
+                    group = item.optString("group"),
+                    logo = item.optString("logo"),
+                    kind = item.optString("kind", "live"),
+                    description = item.optString("description")
+                ))
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
+        runCatching {
+            val merged = read(context).filterNot { it.sourceId == source.id }.toMutableList()
+            entries.asSequence()
+                .filter { it.kind in setOf("live", "movie", "series") }
+                .forEach { entry ->
+                    merged.add(IptvHomeItem(
+                        id = entry.id,
+                        sourceId = source.id,
+                        sourceName = source.name,
+                        title = entry.name,
+                        group = entry.group,
+                        logo = entry.logo,
+                        kind = entry.kind,
+                        description = entry.description
+                    ))
+                }
+            val json = JSONArray()
+            merged.takeLast(800).forEach { item ->
+                json.put(JSONObject()
+                    .put("id", item.id)
+                    .put("sourceId", item.sourceId)
+                    .put("sourceName", item.sourceName)
+                    .put("title", item.title)
+                    .put("group", item.group)
+                    .put("logo", item.logo)
+                    .put("kind", item.kind)
+                    .put("description", item.description))
+            }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_ITEMS, json.toString()).apply()
+        }
+    }
+
+    fun removeSource(context: Context, sourceId: String) {
+        runCatching {
+            val json = JSONArray()
+            read(context).filterNot { it.sourceId == sourceId }.forEach { item ->
+                json.put(JSONObject()
+                    .put("id", item.id)
+                    .put("sourceId", item.sourceId)
+                    .put("sourceName", item.sourceName)
+                    .put("title", item.title)
+                    .put("group", item.group)
+                    .put("logo", item.logo)
+                    .put("kind", item.kind)
+                    .put("description", item.description))
+            }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_ITEMS, json.toString()).apply()
+        }
+    }
+}
+
 private object IptvVault {
     private const val PREFS = "hayalos_iptv_secure"
     private const val DATA = "sources_enc"
@@ -969,6 +1063,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             val result = runCatching { IptvRepository.load(context, source) }
             result.onSuccess {
                 entries = it
+                IptvHomeContentRepository.save(context, source, it)
                 activeGroup = "Tümü"
                 if (it.isEmpty()) error = "Kaynak açıldı ancak oynatılabilir içerik bulunamadı."
                 if (source.epgUrl.isNotBlank()) {
