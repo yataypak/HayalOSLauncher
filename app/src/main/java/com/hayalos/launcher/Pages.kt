@@ -214,6 +214,28 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
 
 data class SRow(val title: String, val desc: String, val value: String, val onClick: () -> Unit)
 
+object SettingsPresentationPrefs {
+    private const val FILE_NAME = "hayalos_settings_ui"
+
+    fun compactCards(context: Context): Boolean =
+        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).getBoolean("compact_cards", false)
+
+    fun showDescriptions(context: Context): Boolean =
+        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).getBoolean("show_descriptions", true)
+
+    fun setCompactCards(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).edit().putBoolean("compact_cards", enabled).apply()
+    }
+
+    fun setShowDescriptions(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).edit().putBoolean("show_descriptions", enabled).apply()
+    }
+
+    fun reset(context: Context) {
+        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+}
+
 @Composable
 fun SettingsList(
     rows: List<SRow>,
@@ -1088,12 +1110,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
-    val settingsUiPrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_settings_ui", Context.MODE_PRIVATE) }
+    val settingsUiContext = ctx
     var settingsUiRevision by remember { mutableIntStateOf(0) }
-    val compactSettingCards = remember(settingsUiRevision) { settingsUiPrefs.getBoolean("compact_cards", false) }
-    val showSettingDescriptions = remember(settingsUiRevision) { settingsUiPrefs.getBoolean("show_descriptions", true) }
+    val compactSettingCards = remember(settingsUiRevision) { SettingsPresentationPrefs.compactCards(settingsUiContext) }
+    val showSettingDescriptions = remember(settingsUiRevision) { SettingsPresentationPrefs.showDescriptions(settingsUiContext) }
     fun toggleSettingsUi(key: String, current: Boolean) {
-        settingsUiPrefs.edit().putBoolean(key, !current).apply()
+        if (key == "compact_cards") SettingsPresentationPrefs.setCompactCards(settingsUiContext, !current)
+        else SettingsPresentationPrefs.setShowDescriptions(settingsUiContext, !current)
         settingsUiRevision++
     }
     LaunchedEffect(activeTheme.id) {
