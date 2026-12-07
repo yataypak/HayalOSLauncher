@@ -1341,7 +1341,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     Column(Modifier.width(156.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         GlassButton("Ana ekran", Icons.Rounded.Home, Modifier.fillMaxWidth()) { onBack() }
                         GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth(), selected = tab == "live") { tab = "live" }
-                        GlassButton("Uygulamalar", Icons.Rounded.Add, Modifier.fillMaxWidth()) { ui.goApps("Tümü") }
+                        GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.goApps("Tümü") }
                         GlassButton("Filmler", Icons.Rounded.Movie, Modifier.fillMaxWidth(), selected = tab == "movie") { tab = "movie" }
                         GlassButton("Diziler", Icons.Rounded.Movie, Modifier.fillMaxWidth(), selected = tab == "series") { tab = "series" }
                         GlassButton("Favoriler", Icons.Rounded.Favorite, Modifier.fillMaxWidth(), selected = tab == "favorites") { tab = "favorites" }
