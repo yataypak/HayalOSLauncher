@@ -198,6 +198,7 @@ object IptvHomeContentRepository {
             val merged = read(context).filterNot { it.sourceId == source.id }.toMutableList()
             entries.asSequence()
                 .filter { it.kind in setOf("live", "movie", "series") }
+                .distinctBy { it.id }
                 .forEach { entry ->
                     merged.add(IptvHomeItem(
                         id = entry.id,
