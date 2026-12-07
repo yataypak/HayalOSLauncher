@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
@@ -122,6 +124,9 @@ fun Panel(
     val isTvOs = baseTheme.id == "tvos26"
     val context = LocalContext.current
     val widgetKey = widgetKeyForPanelTitle(title)
+    val displayTitle = widgetKey?.let { key ->
+        WidgetLayoutState.title(key).ifBlank { title.orEmpty() }
+    } ?: title.orEmpty()
     val accentIndex = widgetKey?.let { WidgetLayoutState.accent(it) } ?: -1
     val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
     val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
@@ -154,9 +159,16 @@ fun Panel(
     var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
     // Kart, bir üst widget tarafından zaten yönetiliyorsa ikinci bir düzenleme katmanı ekleme.
     val hasOuterEditor = LocalWidgetEditorHost.current != null
+    val screen = LocalConfiguration.current
     val sizedModifier = if (widgetKey != null) modifier
-        .then(if (WidgetLayoutState.customWidths[widgetKey] == true) Modifier.widthIn(max = WidgetLayoutState.width(widgetKey).dp) else Modifier)
-        .then(if (WidgetLayoutState.customHeights[widgetKey] == true) Modifier.heightIn(max = WidgetLayoutState.height(widgetKey).dp) else Modifier)
+        .then(if (WidgetLayoutState.customWidths[widgetKey] == true) {
+            val maxWidth = (screen.screenWidthDp - 28).coerceAtLeast(120).coerceAtMost(640)
+            Modifier.requiredWidth(WidgetLayoutState.width(widgetKey).coerceAtMost(maxWidth).dp)
+        } else Modifier)
+        .then(if (WidgetLayoutState.customHeights[widgetKey] == true) {
+            val maxHeight = (screen.screenHeightDp - 180).coerceAtLeast(72).coerceAtMost(360)
+            Modifier.requiredHeight(WidgetLayoutState.height(widgetKey).coerceAtMost(maxHeight).dp)
+        } else Modifier)
         else modifier
     val panelInputModifier = if (widgetKey != null && !hasOuterEditor) {
         sizedModifier.combinedClickable(onClick = { editing = true }, onLongClick = { editing = true })
@@ -213,7 +225,7 @@ fun Panel(
         Column(cardModifier.padding(pad)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(displayTitle, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
                     if (actionText != null && onAction != null) {
                         FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { focused ->
                             Text(actionText + " →", color = if (focused) Ink.text else panelTheme.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
