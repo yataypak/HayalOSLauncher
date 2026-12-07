@@ -83,6 +83,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.Abs
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -1176,7 +1177,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             addError = if (sourceType == "json") "JSON URL veya içeriğini gir." else "Sunucu veya M3U adresini gir."
             return
         }
-        val resolvedAddress = if (sourceType == "m3u") normalizeCommunityPlaylistAddress(sourceAddress) else sourceAddress.trim()
+        val resolvedAddress = if (sourceType == "m3u") IptvRepository.normalizeCommunityPlaylistAddress(sourceAddress) else sourceAddress.trim()
         if (sourceType == "m3u" && !(resolvedAddress.startsWith("http://", true) || resolvedAddress.startsWith("https://", true))) {
             addError = "M3U için geçerli bir https:// bağlantısı, GitHub dosya bağlantısı veya sahip/depo@dal/dosya.m3u kısa kodu gir."
             return
@@ -1555,7 +1556,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     val selected = pendingCommunitySource
                     pendingCommunitySource = null
                     if (selected != null) {
-                        val address = normalizeCommunityPlaylistAddress(selected.second)
+                        val address = IptvRepository.normalizeCommunityPlaylistAddress(selected.second)
                         val existing = sources.firstOrNull { it.type == "m3u" && it.address == address }
                         if (existing != null) {
                             activeSourceId = existing.id
