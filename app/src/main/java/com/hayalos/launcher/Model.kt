@@ -185,6 +185,43 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         persist("module.$key", enabled)
     }
 
+    /** Widget Studio ve ayarlar aynı tema kapsamlı widget tercihini kullanır. */
+    fun setWidgetEnabled(key: String, enabled: Boolean) {
+        if (enabled) {
+            when (key) {
+                "clock", "weather", "calendar", "world", "notes", "timer", "analog" ->
+                    if (!moduleLifestyle.value) setModuleEnabled("lifestyle", moduleLifestyle, true)
+                "prayer", "quran" ->
+                    if (!modulePrayer.value) setModuleEnabled("prayer", modulePrayer, true)
+                "news" -> if (!moduleNews.value) setModuleEnabled("news", moduleNews, true)
+                "sports" -> if (!moduleSports.value) setModuleEnabled("sports", moduleSports, true)
+                "exchange" -> if (!moduleFinance.value) setModuleEnabled("finance", moduleFinance, true)
+                "media", "continue" ->
+                    if (!moduleMedia.value) setModuleEnabled("media", moduleMedia, true)
+            }
+        }
+        when (key) {
+            "clock" -> setBool("wClock", wClock, enabled)
+            "weather" -> setBool("wWeather", wWeather, enabled)
+            "prayer" -> setBool("wPrayer", wPrayer, enabled)
+            "quran" -> setBool("wQuran", wQuran, enabled)
+            "system" -> setBool("wSystem", wSystem, enabled)
+            "media" -> setBool("wMedia", wMedia, enabled)
+            "continue" -> setBool("wContinue", wContinue, enabled)
+            "recent" -> setBool("wRecent", wRecent, enabled)
+            "favorites" -> setBool("wFav", wFav, enabled)
+            "quick" -> setBool("wQuick", wQuick, enabled)
+            "analog" -> setBool("wAnalog", wAnalog, enabled)
+            "calendar" -> setBool("wCalendar", wCalendar, enabled)
+            "world" -> setBool("wWorld", wWorld, enabled)
+            "notes" -> setBool("wNote", wNote, enabled)
+            "timer" -> setBool("wTimer", wTimer, enabled)
+            "news" -> setBool("wNews", wNews, enabled)
+            "sports" -> setBool("wSports", wSports, enabled)
+            "exchange" -> setBool("wExchange", wExchange, enabled)
+        }
+    }
+
     private fun themeIdx(id: String) = Themes.indexOfFirst { it.id == id }.coerceAtLeast(0)
 
     /** Akıllı sahne: tema, animasyon ve widget görünürlüğünü birlikte ayarlar. */
