@@ -115,6 +115,7 @@ import com.hayalos.launcher.service.HayalNotificationListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -656,9 +657,11 @@ private fun MarketPulsePanel() {
     var refreshKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(refreshKey) {
         while (true) {
-            val latest = withContext(Dispatchers.IO) { fetchMarketSnapshot() }
+            val latest = runCatching {
+                withTimeout(12_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
+            }.getOrNull()
             if (latest != null) { snapshot = latest; loadFailed = false }
-            else if (snapshot == null) loadFailed = true
+            else loadFailed = true
             delay(120_000L)
         }
     }
