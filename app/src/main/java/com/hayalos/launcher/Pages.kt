@@ -1183,10 +1183,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
         }
         5 -> listOf(
-            SRow("Dock görünüm stili", "Tema varsayılanı, cam, neon, minimal veya macOS görünümünü uygular", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock")[dockAppearancePrefs.getInt("visualStyle", 0).coerceIn(0, 4)]) {
-                dockAppearancePrefs.edit().putInt("visualStyle", (dockAppearancePrefs.getInt("visualStyle", 0) + 1) % 5).apply()
+            SRow("Dock görünüm stili", "Tema, cam, neon, minimal, macOS, Aurora, Gece ve Kontur görünümleri arasında geçiş yapar", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock", "Aurora", "Gece", "Kontur")[dockAppearancePrefs.getInt("visualStyle", 0).coerceIn(0, 7)]) {
+                dockAppearancePrefs.edit().putInt("visualStyle", (dockAppearancePrefs.getInt("visualStyle", 0) + 1) % 8).apply()
                 dockSettingsRevision++
-            },
+            }
             SRow("Dock Tümü kısayolu", "Dock üzerindeki tüm uygulamalar düğmesini gösterir veya gizler", if (dockAppearancePrefs.getBoolean("showAllButton", true)) "Açık" else "Kapalı") {
                 dockAppearancePrefs.edit().putBoolean("showAllButton", !dockAppearancePrefs.getBoolean("showAllButton", true)).apply()
                 dockSettingsRevision++
