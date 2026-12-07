@@ -241,14 +241,17 @@ private fun widgetKeyForPanelTitle(title: String?): String? {
         "takvim" in value || "calendar" in value -> "calendar"
         "dünya saati" in value -> "world"
         "analog" in value -> "analog"
-        "saat" in value || "clock" in value -> "clock"
+        "bugün" in value || "günün" in value || "saat" in value || "clock" in value -> "clock"
         "hava" in value -> "weather"
         "not" in value -> "notes"
         "zamanlayıcı" in value || "timer" in value -> "timer"
         "favori" in value -> "favorites"
         "son uygulama" in value -> "recent"
+        "kaldığın yerden" in value || "devam et" in value -> "continue"
+        "şu an çalıyor" in value || "oynatılıyor" in value || "medya" in value -> "media"
+        "hızlı erişim" in value -> "quick"
+        "hızlı uygulamalar" in value || "uygulama akışı" in value || "uygulama kart" in value || "uygulamaların" in value || value == "uygulamalar" -> "appcards"
         "sistem" in value -> "system"
-        "medya" in value -> "media"
         else -> null
     }
 }
