@@ -88,6 +88,8 @@ class AdvancedPrefs(context: Context) {
         }
     }
 
+    private val supportedSoundProfiles = setOf("standard", "cinema", "night", "dialogue", "music")
+
     var profile by mutableStateOf(
         runCatching { HayalProfile.valueOf(p.getString("profile", "MAIN") ?: "MAIN") }.getOrDefault(HayalProfile.MAIN)
     )
@@ -180,8 +182,6 @@ class AdvancedPrefs(context: Context) {
 
     fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { (dataStoreValues["dock_rows." + themeId] as? Int ?: p.getInt("dock_rows." + themeId, dockRows )).coerceIn(1, 3) }
     fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 3); themeDockRows[themeId] = next; saveValue("dock_rows." + themeId, next) }
-
-    private val supportedSoundProfiles = setOf("standard", "cinema", "night", "dialogue", "music")
 
     private fun safeSoundProfile(profile: String): String =
         profile.takeIf { it in supportedSoundProfiles } ?: "standard"
