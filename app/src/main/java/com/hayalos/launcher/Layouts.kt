@@ -98,7 +98,7 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme, compact: Boolean = false) {
                             }
                         },
                     onLongClick = { editingWidget = key },
-                    onClick = { editingWidget = key }
+                    onClick = null
                 ) {
                     StudioWidget(key, ui, Modifier.fillMaxSize())
                 }
