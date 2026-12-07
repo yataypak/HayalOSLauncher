@@ -114,6 +114,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import java.net.URL
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
