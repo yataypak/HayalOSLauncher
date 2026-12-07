@@ -1095,7 +1095,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     }
     Column(
         modifier.clip(shape).background(railBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3) Modifier.border(if (visualStyle == 2 || visualStyle == 4) 1.5.dp else 1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3) Modifier.border(if (visualStyle == 2 || visualStyle == 4 || visualStyle == 5) 1.5.dp else 1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
             .padding(vertical = railPadding.dp, horizontal = (railPadding / 2).dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -1108,7 +1108,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(22.dp, 64.dp), label = showLabels, focusScaleFactor = focusScaleFactor) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 72.dp), label = showLabels, focusScaleFactor = focusScaleFactor) }
             }
         }
         if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
