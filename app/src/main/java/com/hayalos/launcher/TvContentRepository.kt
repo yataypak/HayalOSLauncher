@@ -86,6 +86,65 @@ object TvContentRepository {
 }
 
 /**
+ * Uygulamaların paylaşmadığı afişler için herkese açık iTunes katalog araması.
+ * API anahtarı istemez; bulunan görseller 14 gün yerel olarak saklanır.
+ */
+object HayalPosterRepository {
+    private const val PREFS = "hayalos_poster_cache"
+    private const val CACHE_MS = 14L * 24L * 60L * 60L * 1000L
+
+    fun findPoster(context: Context, title: String): String? {
+        val cleanTitle = title.trim().take(120)
+        if (cleanTitle.length < 2) return null
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = "poster_${cleanTitle.lowercase(java.util.Locale.ROOT).hashCode()}"
+        val now = System.currentTimeMillis()
+        val savedAt = prefs.getLong("${key}_at", 0L)
+        if (now - savedAt in 0 until CACHE_MS) {
+            return prefs.getString(key, null)?.takeUnless { it == "!" }
+        }
+
+        val poster = runCatching {
+            val term = java.net.URLEncoder.encode(cleanTitle, Charsets.UTF_8.name())
+            listOf("movie", "tvSeason", "tvEpisode").firstNotNullOfOrNull { entity ->
+                var connection: java.net.HttpURLConnection? = null
+                try {
+                    connection = (java.net.URL("https://itunes.apple.com/search?term=$term&entity=$entity&limit=8&country=tr").openConnection()
+                        as java.net.HttpURLConnection).apply {
+                        connectTimeout = 4500
+                        readTimeout = 4500
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "HayalOS/4.4")
+                        setRequestProperty("Accept", "application/json")
+                    }
+                    if (connection.responseCode !in 200..299) return@firstNotNullOfOrNull null
+                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                    val results = json.optJSONArray("results") ?: return@firstNotNullOfOrNull null
+                    val normalized = cleanTitle.lowercase(java.util.Locale.ROOT)
+                        .replace(Regex("[^\\p{L}\\p{N}]"), "")
+                    val candidates = (0 until results.length()).mapNotNull { results.optJSONObject(it) }
+                    val match = candidates.firstOrNull { item ->
+                        val candidate = item.optString("trackName").ifBlank { item.optString("collectionName") }
+                            .lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
+                        candidate == normalized || candidate.contains(normalized) || normalized.contains(candidate)
+                    } ?: candidates.firstOrNull()
+                    match?.optString("artworkUrl600").orEmpty()
+                        .ifBlank { match?.optString("artworkUrl100").orEmpty() }
+                        .takeIf { it.startsWith("https://") }
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+        }.getOrNull()
+
+        runCatching {
+            prefs.edit().putString(key, poster ?: "!").putLong("${key}_at", now).apply()
+        }
+        return poster
+    }
+}
+
+/**
  * Telefonlarda TV Provider bulunmadığı için destekleyen uygulamaların aktif MediaSession
  * ve MediaStyle bildirimlerinden gerçek oynatılan başlıkları toplar. Bu, uygulamanın tüm
  * kataloğu değildir; uygulamanın Android'e açtığı medya bilgisidir.
