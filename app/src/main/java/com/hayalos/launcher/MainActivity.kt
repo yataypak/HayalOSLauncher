@@ -169,11 +169,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
     LaunchedEffect(
         feedRepository, cfg.feedRefreshMinutes.intValue,
-        cfg.moduleNews.value, cfg.moduleSports.value, cfg.moduleFinance.value
+        cfg.moduleNews.value, cfg.moduleSports.value
     ) {
-        // Her içerik modülü yalnızca etkin olduğunda ağ isteği yapar.
+        // Haber ve spor akışları döviz verisinin ilk yüklenmesini geciktirmesin.
         delay(1800)
-        while (cfg.moduleNews.value || cfg.moduleSports.value || cfg.moduleFinance.value) {
+        while (cfg.moduleNews.value || cfg.moduleSports.value) {
             try {
                 if (cfg.moduleNews.value) {
                     live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
@@ -181,15 +181,29 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 if (cfg.moduleSports.value) {
                     live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
                 }
-                if (cfg.moduleFinance.value) {
-                    live.exchangeFeed = withContext(Dispatchers.IO) { feedRepository.exchange(cfg.feedRefreshMinutes.intValue) }
-                }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                // Ağ/RSS hataları yalnızca ilgili yenilemeyi atlar; ana ekran açık kalır.
+                // Ağ/RSS hataları ana ekranı etkilemez.
             }
             delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
+        }
+    }
+    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue, cfg.moduleFinance.value) {
+        if (cfg.moduleFinance.value) {
+            delay(900)
+            while (cfg.moduleFinance.value) {
+                try {
+                    live.exchangeFeed = withContext(Dispatchers.IO) {
+                        feedRepository.exchange(cfg.feedRefreshMinutes.intValue)
+                    }
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    live.exchangeFeed = FeedSnapshot(error = "Döviz verisi alınamadı; yeniden denenecek.")
+                }
+                delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
+            }
         }
     }
 
