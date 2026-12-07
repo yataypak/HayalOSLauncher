@@ -73,11 +73,14 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
 @Composable
 private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, compact: Boolean) {
     val context = LocalContext.current
-    if (mediaItems.isEmpty()) return
+    // Farklı medya uygulamaları aynı içerik kimliğini kullanabilir.
+    // Kart kimliğini paket + içerik kimliğiyle oluştur ve listeyi tekilleştir.
+    val uniqueMediaItems = mediaItems.distinctBy { it.packageName + "|" + it.id }
+    if (uniqueMediaItems.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("ŞU AN İZLENENLER VE SON OYNATILANLAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(mediaItems, key = { "active-" + it.id }) { item ->
+            items(uniqueMediaItems, key = { "active-${it.packageName}-${it.id}" }) { item ->
                 val app = ui.apps.firstOrNull { it.pkg == item.packageName }
                 FocusBox(
                     Modifier.width(if (compact) 104.dp else 124.dp).height(if (compact) 132.dp else 150.dp),
