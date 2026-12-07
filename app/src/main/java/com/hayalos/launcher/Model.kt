@@ -669,7 +669,7 @@ private fun discoverKnownMediaApps(ctx: Context, alreadyLoaded: Set<String>): Li
             TvApp(
                 label,
                 pkg,
-                pm.getApplicationIcon(ai).toBitmap(128, 128).asImageBitmap(),
+                pm.getApplicationIcon(ai).toBitmap(96, 96).asImageBitmap(),
                 kindOf(ai, label),
                 (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                 try { pm.getPackageInfo(pkg, 0).firstInstallTime } catch (_: Exception) { 0L }
@@ -696,6 +696,8 @@ object AppCache {
  */
 @Suppress("DEPRECATION")
 fun loadAppsFlow(ctx: Context, progressive: Boolean): Flow<List<TvApp>> = flow {
+    // Önce boş kabuk yayınlanır; launcher ilk kareyi paket/ikon taramasını beklemeden çizer.
+    if (progressive) emit(emptyList())
     val pm = ctx.packageManager
     val resolved = try {
         val tv = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
@@ -714,7 +716,7 @@ fun loadAppsFlow(ctx: Context, progressive: Boolean): Flow<List<TvApp>> = flow {
             val label = ri.loadLabel(pm).toString()
             TvApp(
                 label, pkg,
-                ri.loadIcon(pm).toBitmap(128, 128).asImageBitmap(),
+                ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap(),
                 kindOf(ri.activityInfo.applicationInfo, label),
                 (ri.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                 try { pm.getPackageInfo(pkg, 0).firstInstallTime } catch (_: Exception) { 0L }
