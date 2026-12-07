@@ -103,10 +103,6 @@ private fun ActiveMediaRail(ui: UiCtx, items: List<MobileMediaContent>, compact:
                 }
             }
         }
-        // TV Provider rafından bağımsız olarak gerçek medya oturumlarını da göster.
-        if (!mobile && recentMobile.isNotEmpty()) {
-            ActiveMediaRail(ui, recentMobile, compact)
-        }
     }
 }
 
@@ -360,6 +356,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     }
                 }
             }
+        }
+        // TV Provider rafından bağımsız olarak gerçek medya oturumlarını da göster.
+        if (!mobile && recentMobile.isNotEmpty()) {
+            ActiveMediaRail(ui, recentMobile, compact)
         }
     }
 }
