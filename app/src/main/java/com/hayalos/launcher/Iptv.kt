@@ -72,6 +72,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -151,7 +153,8 @@ internal data class IptvEntry(
     val seriesId: String = "",
     val description: String = "",
     val versionLabel: String = "",
-    val epgId: String = ""
+    val epgId: String = "",
+    val sourceId: String = ""
 )
 
 /** Ana ekran rafı için güvenli katalog özeti; yayın URL'leri ve hesap bilgileri burada tutulmaz. */
@@ -313,6 +316,13 @@ private object IptvVault {
             }
         }
     }.getOrDefault(emptyList())
+
+    fun add(context: Context, current: List<IptvSource>, source: IptvSource): List<IptvSource> {
+        val persisted = load(context)
+        val merged = (persisted + current + source).distinctBy { it.id }
+        save(context, merged)
+        return merged
+    }
 
     fun save(context: Context, sources: List<IptvSource>) {
         val array = JSONArray()
@@ -1047,7 +1057,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var addError by remember { mutableStateOf("") }
     var pendingCommunitySource by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    val displayPrefs = remember(context) { context.getSharedPreferences("hayalos_iptv_display", Context.MODE_PRIVATE) }
+    var sourceDisplayMode by remember { mutableStateOf(displayPrefs.getString("mode", "active") ?: "active") }
+    var selectedSourceIds by remember {
+        mutableStateOf(displayPrefs.getStringSet("selected_sources", emptySet()).orEmpty().toSet())
+    }
     val currentSource = sources.firstOrNull { it.id == activeSourceId }
+    val playerSource = sources.firstOrNull { it.id == playerEntry?.sourceId } ?: currentSource
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1066,8 +1082,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 referer = sourceReferer.trim(),
                 timeoutSeconds = sourceTimeout.toIntOrNull()?.coerceIn(5, 60) ?: 20
             )
-            sources = sources + source
-            IptvVault.save(context, sources)
+            sources = IptvVault.add(context, sources, source)
             activeSourceId = source.id
             tab = "live"
             showAddDialog = false
@@ -1075,46 +1090,61 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     }
 
     fun refresh() {
-        val source = sources.firstOrNull { it.id == activeSourceId } ?: run {
-            error = "Önce bir M3U bağlantısı, dosyası veya Xtream hesabı ekle."
+        val targets = when (sourceDisplayMode) {
+            "all" -> sources
+            "selected" -> sources.filter { it.id in selectedSourceIds }
+            else -> sources.firstOrNull { it.id == activeSourceId }?.let { listOf(it) }.orEmpty()
+        }
+        if (targets.isEmpty()) {
+            entries = emptyList()
+            loading = false
+            error = if (sourceDisplayMode == "selected") "Önce Kaynak gösterimi bölümünden en az bir kaynak seç."
+                else "Önce bir M3U bağlantısı, dosyası veya Xtream hesabı ekle."
             return
         }
         scope.launch {
             loading = true
             error = ""
-            val result = runCatching { IptvRepository.load(context, source) }
-            result.onSuccess {
-                entries = it
-                IptvHomeContentRepository.save(context, source, it)
-                activeGroup = "Tümü"
-                if (it.isEmpty()) error = "Kaynak açıldı ancak oynatılabilir içerik bulunamadı."
-                if (source.epgUrl.isNotBlank()) {
-                    epgStatus = "EPG rehberi yükleniyor…"
-                    runCatching { IptvRepository.loadEpg(source) }
-                        .onSuccess { programs ->
-                            epgPrograms = programs
-                            epgStatus = if (programs.isEmpty()) "EPG verisi bulunamadı" else "${programs.size} program rehbere yüklendi"
-                        }
-                        .onFailure {
-                            epgPrograms = emptyList()
-                            epgStatus = it.message ?: "EPG yüklenemedi"
-                        }
-                } else {
-                    epgPrograms = emptyList()
-                    epgStatus = "Bu kaynak için XMLTV / EPG adresi eklenmedi"
-                }
-            }.onFailure {
-                error = it.message ?: "IPTV kaynağı yüklenemedi."
+            val loaded = mutableListOf<Pair<IptvSource, List<IptvEntry>>>()
+            val failed = mutableListOf<String>()
+            for (target in targets) {
+                val result = runCatching { IptvRepository.load(context, target) }
+                result.onSuccess { items ->
+                    loaded += target to items
+                    IptvHomeContentRepository.save(context, target, items)
+                }.onFailure { failed += target.name }
+            }
+            entries = loaded.flatMap { (target, items) -> items.map { it.copy(sourceId = target.id) } }
+            activeGroup = "Tümü"
+            if (loaded.isEmpty()) error = "Kaynaklar yüklenemedi: " + failed.joinToString(", ")
+            else if (entries.isEmpty()) error = "Kaynaklar açıldı ancak oynatılabilir içerik bulunamadı."
+            else if (failed.isNotEmpty()) error = "Bazı kaynaklar yüklenemedi: " + failed.joinToString(", ")
+            val epgSource = if (sourceDisplayMode == "active") targets.firstOrNull() else currentSource
+            if (epgSource?.epgUrl?.isNotBlank() == true) {
+                epgStatus = "EPG rehberi yükleniyor…"
+                runCatching { IptvRepository.loadEpg(epgSource) }
+                    .onSuccess { programs ->
+                        epgPrograms = programs
+                        epgStatus = if (programs.isEmpty()) "EPG verisi bulunamadı" else "${programs.size} program rehbere yüklendi"
+                    }
+                    .onFailure {
+                        epgPrograms = emptyList()
+                        epgStatus = it.message ?: "EPG yüklenemedi"
+                    }
+            } else {
+                epgPrograms = emptyList()
+                epgStatus = if (sourceDisplayMode == "active") "Bu kaynak için XMLTV / EPG adresi eklenmedi"
+                    else "Birden fazla kaynak görünümünde EPG bilgisi kaynak bazında gösterilir."
             }
             loading = false
         }
     }
 
-    LaunchedEffect(activeSourceId, sources) {
-        if (activeSourceId.isNotBlank()) refresh() else entries = emptyList()
+    LaunchedEffect(activeSourceId, sources, sourceDisplayMode, selectedSourceIds) {
+        if (sources.isNotEmpty()) refresh() else entries = emptyList()
     }
 
-    LaunchedEffect(activeSourceId, playerEntry, refreshInterval) {
+    LaunchedEffect(activeSourceId, playerEntry, refreshInterval, sourceDisplayMode, selectedSourceIds) {
         val minutes = refreshInterval
         if (minutes > 0 && activeSourceId.isNotBlank() && playerEntry == null) {
             while (true) {
