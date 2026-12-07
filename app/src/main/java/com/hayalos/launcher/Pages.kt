@@ -1232,7 +1232,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
             SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
-            SRow("Performans tasarrufu", "Animasyon ve arka plan yükünü azaltır; düşük güçlü cihazlarda akıcılığı artırmayı hedefler", onOff(c.lite.value)) { c.setBool("lite", c.lite, !c.lite.value) },
             SRow("Widget kart renkleri ve şekilleri", "Her widget için vurgu rengi, köşe biçimi ve yüzey saydamlığını ayarlar", "Düzenle") { ui.go("widgets") },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") },
         )
@@ -1267,12 +1266,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Uygulama özellik kartları", "Uygulama merkezinde seçtiğin uygulama kartlarını ana ekrana ekler", onOff(WidgetLayoutState.isVisible("appcards"))) {
                 WidgetLayoutState.toggleVisibility(ctx, activeTheme.id, "appcards")
             },
-            SRow("Yaşam modülü", "Saat, hava, takvim, not ve dünya saati widget'larını birlikte yönetir", onOff(c.moduleLifestyle.value)) { c.setModuleEnabled("lifestyle", c.moduleLifestyle, !c.moduleLifestyle.value) },
-            SRow("Namaz ve Kur’an modülü", "Namaz vakitleri ve Kur’an widget'larını birlikte etkinleştirir", onOff(c.modulePrayer.value)) { c.setModuleEnabled("prayer", c.modulePrayer, !c.modulePrayer.value) },
-            SRow("Haber akışı modülü", "Haber RSS widget'larının ana ekranda gösterilmesini yönetir", onOff(c.moduleNews.value)) { c.setModuleEnabled("news", c.moduleNews, !c.moduleNews.value) },
-            SRow("Spor akışı modülü", "Spor sonuçları widget'larının ana ekranda gösterilmesini yönetir", onOff(c.moduleSports.value)) { c.setModuleEnabled("sports", c.moduleSports, !c.moduleSports.value) },
-            SRow("Finans modülü", "Döviz ve finans widget'larının ana ekranda gösterilmesini yönetir", onOff(c.moduleFinance.value)) { c.setModuleEnabled("finance", c.moduleFinance, !c.moduleFinance.value) },
-            SRow("Medya modülü", "Şu an çalıyor ve kaldığın yerden devam widget'larının görünürlüğünü yönetir", onOff(c.moduleMedia.value)) { c.setModuleEnabled("media", c.moduleMedia, !c.moduleMedia.value) },
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
         ) + listOf(
             "clock" to "Saat ve tarih", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri",
@@ -1693,7 +1686,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
         )
         else -> listOf(
-            SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
             SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
             SRow("HayalOS ayarlarını sıfırla", "Launcher ve ayar ekranı tercihlerini varsayılana döndür", "Sıfırla") {
                 c.reset()
