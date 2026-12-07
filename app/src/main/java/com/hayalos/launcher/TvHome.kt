@@ -447,7 +447,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     var permissionGranted by remember { mutableStateOf(false) }
     var mobileMediaAccess by remember { mutableStateOf(false) }
     LaunchedEffect(context, mobile, ui.apps) {
+        // Ana ekranın ilk karesi çizildikten sonra içerik kaynaklarını tara.
+        delay(650L)
         while (true) {
+            try {
             if (mobile) {
                 runCatching {
                     withContext(Dispatchers.IO) { MobileMediaContentRepository.refresh(context) }
@@ -478,6 +481,11 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
             iptvCatalog = runCatching {
                 withContext(Dispatchers.IO) { IptvHomeContentRepository.read(context) }
             }.getOrDefault(emptyList())
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Bir üretici medya servisi veya bozuk kaynak kaydı ana ekranı çökertmesin.
+            }
             delay(if (mobile) 6_000L else 20_000L)
         }
     }
@@ -502,18 +510,25 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
         ranked.map { "${it.id}|${it.title}|${it.posterUri}" },
         recentMobile.map { "${it.id}|${it.title}|${it.artUri}" }
     ) {
-        val requests = buildList {
-            ranked.filter { it.posterUri.isBlank() }.forEach { add("tv:${it.id}" to it.title) }
-            recentMobile.filter { item ->
-                item.artUri.isBlank() && ui.apps.any { it.pkg == item.packageName && it.kind == Kind.VIDEO }
-            }.forEach { add("media:${it.id}" to it.title) }
-        }.distinctBy { it.second.trim().lowercase(Locale.ROOT) }.take(8)
-        val resolved = withContext(Dispatchers.IO) {
-            requests.mapNotNull { (key, title) ->
-                HayalPosterRepository.findPoster(context, title)?.let { key to it }
-            }.toMap()
+        try {
+            val requests = buildList {
+                ranked.filter { it.posterUri.isBlank() }.forEach { add("tv:${it.id}" to it.title) }
+                recentMobile.filter { item ->
+                    item.artUri.isBlank() && ui.apps.any { it.pkg == item.packageName && it.kind == Kind.VIDEO }
+                }.forEach { add("media:${it.id}" to it.title) }
+            }.distinctBy { it.second.trim().lowercase(Locale.ROOT) }.take(4)
+            val resolved = withContext(Dispatchers.IO) {
+                requests.mapNotNull { (key, title) ->
+                    runCatching { HayalPosterRepository.findPoster(context, title) }
+                        .getOrNull()?.let { key to it }
+                }.toMap()
+            }
+            if (resolved.isNotEmpty()) posterOverrides = posterOverrides + resolved
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // Poster servisi erişilemezse mevcut gerçek medya kartları gösterilmeye devam eder.
         }
-        if (resolved.isNotEmpty()) posterOverrides = posterOverrides + resolved
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1216,6 +1231,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(if (continueItems.isNotEmpty()) "İZLEMEYE DEVAM ET" else "KÜTÜPHANEDEN İÇERİKLER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            if (visibleRight.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("Gerçek içerik kartları için IPTV kaynağı ekle veya desteklenen bir uygulamada video oynat.",
+                        color = Color(0xFF9EACC0), fontSize = 9.sp, maxLines = 3)
+                }
+            } else {
             repeat(2) { row ->
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     repeat(2) { column ->
@@ -1253,6 +1274,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         }
                     }
                 }
+            }
             }
         }
     }
