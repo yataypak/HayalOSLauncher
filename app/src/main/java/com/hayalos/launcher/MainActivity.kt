@@ -52,8 +52,10 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302)
         }
-        PrayerReminderScheduler.scheduleNext(this)
-        HayalUpdateNotifier.schedule(this)
+        // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
+        // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
+        runCatching { PrayerReminderScheduler.scheduleNext(this) }
+        runCatching { HayalUpdateNotifier.schedule(this) }
         lifecycleScope.launch(Dispatchers.IO) {
             val lastContentCheck = RemoteContentUpdates.lastCheck(applicationContext)
             if (System.currentTimeMillis() - lastContentCheck >= 6L * 60L * 60L * 1000L) {
@@ -116,12 +118,19 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }
-        ctx.registerReceiver(receiver, f)
-        onDispose { try { ctx.unregisterReceiver(receiver) } catch (_: Exception) {} }
+        // Paket yayıncısı kaydı başarısız olsa bile ana ekran çalışmaya devam etsin.
+        val registered = runCatching { ctx.registerReceiver(receiver, f); true }.getOrDefault(false)
+        onDispose { if (registered) runCatching { ctx.unregisterReceiver(receiver) } }
     }
 
     LaunchedEffect(settingsRepository, cfg) {
-        settingsRepository.configValues().collect { values -> cfg.restoreFromDataStore(values) }
+        try {
+            settingsRepository.configValues().collect { values -> cfg.restoreFromDataStore(values) }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // Bozuk/erişilemeyen ayar deposu ana ekranı çökertmemeli; yerel ayarlar kullanılmaya devam eder.
+        }
     }
     LaunchedEffect(settingsRepository, theme.id) {
         settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }

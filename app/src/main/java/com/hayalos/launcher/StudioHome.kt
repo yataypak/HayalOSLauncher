@@ -175,7 +175,14 @@ object WidgetLayoutState {
         defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1); shapes[it] = prefs.getInt("shape.$themeId.$it", 0).coerceIn(0, 3); surfaceAlpha[it] = prefs.getFloat("surfaceAlpha.$themeId.$it", 0.16f).coerceIn(0f, 1f); surfaceEnabled[it] = prefs.getBoolean("surfaceEnabled.$themeId.$it", true); customTitles[it] = prefs.getString("title.$themeId.$it", "") ?: ""; contentScales[it] = prefs.getFloat("contentScale.$themeId.$it", 1f).coerceIn(0.7f, 1.5f) }
         loadedTheme = themeId
         io.launch {
-            val values = HayalSettingsRepository(context).configValues().first()
+            val values = try {
+                HayalSettingsRepository(context).configValues().first()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // DataStore okunamazsa SharedPreferences'tan yüklenen güvenli varsayılanlarla devam et.
+                emptyMap()
+            }
             if (loadedTheme != themeId) return@launch
             val storedOrder = if (prefs.contains("order.$themeId")) null else
                 (values["order.$themeId"] as? String ?: values["widget_order_$themeId"] as? String)
