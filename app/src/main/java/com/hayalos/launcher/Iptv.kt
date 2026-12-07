@@ -1175,8 +1175,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             addError = if (sourceType == "json") "JSON URL veya içeriğini gir." else "Sunucu veya M3U adresini gir."
             return
         }
-        if (sourceType == "m3u" && !(sourceAddress.trim().startsWith("http://", true) || sourceAddress.trim().startsWith("https://", true))) {
-            addError = "Bağlantı http:// veya https:// ile başlamalı."
+        val resolvedAddress = if (sourceType == "m3u") normalizeCommunityPlaylistAddress(sourceAddress) else sourceAddress.trim()
+        if (sourceType == "m3u" && !(resolvedAddress.startsWith("http://", true) || resolvedAddress.startsWith("https://", true))) {
+            addError = "M3U için geçerli bir https:// bağlantısı, GitHub dosya bağlantısı veya sahip/depo@dal/dosya.m3u kısa kodu gir."
             return
         }
         if (sourceType == "json") {
@@ -1194,7 +1195,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             addError = "Geçerli bir JSON URL'si veya JSON nesnesi/dizisi gir."
             return
         }
-        var normalizedAddress = sourceAddress.trim()
+        var normalizedAddress = resolvedAddress
         var normalizedUser = sourceUser.trim()
         var normalizedPassword = sourcePassword
         if (sourceType == "xtream") {
@@ -1526,6 +1527,34 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         Text("Xtream")
                         RadioButton(selected = sourceType == "json", onClick = { sourceType = "json"; addError = "" })
                         Text("JSON")
+                    }
+                    if (sourceType == "m3u") {
+                        Text("Hazır açık kaynak kısa yolları", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            TextButton(onClick = {
+                                sourceName = "IPTV-ORG • Açık Kanallar"
+                                sourceAddress = "https://iptv-org.github.io/iptv/index.m3u"
+                                sourceEpgUrl = "https://iptv-org.github.io/epg/guides/tr.xml"
+                            }) { Text("IPTV-ORG") }
+                            TextButton(onClick = {
+                                sourceName = "IPTV Nexus • Türkiye"
+                                sourceAddress = "https://dearbulut.github.io/iptv/playlists/country/tr.m3u"
+                                sourceEpgUrl = "https://dearbulut.github.io/iptv/epg/guide.xml.gz"
+                            }) { Text("Türkiye TV") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            TextButton(onClick = {
+                                sourceName = "IPTV Nexus • Açık Filmler"
+                                sourceAddress = "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u"
+                                sourceEpgUrl = ""
+                            }) { Text("Açık Filmler") }
+                            TextButton(onClick = {
+                                sourceName = "IPTV Nexus • Açık Diziler"
+                                sourceAddress = "https://dearbulut.github.io/iptv/playlists/vod/series.m3u"
+                                sourceEpgUrl = ""
+                            }) { Text("Açık Diziler") }
+                        }
+                        Text("GitHub dosya sayfası (github.com/.../blob/...) veya sahip/depo@dal/yol/liste.m3u kısa kodu da yapıştırabilirsin.", color = Ink.muted, fontSize = 9.sp)
                     }
                     OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, label = { Text("Kaynak adı") }, singleLine = true)
                     OutlinedTextField(
