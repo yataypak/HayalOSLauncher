@@ -120,7 +120,13 @@ private fun IptvCatalogRail(
     heading: String,
     compact: Boolean
 ) {
-    val entries = catalog.filter { it.kind == kind }.take(40)
+    // Bazı IPTV listeleri aynı kanal/film kimliğini birden fazla kez yayınlayabilir.
+    // LazyRow anahtarları benzersiz olmalı; aksi halde Compose çalışma anında çöker.
+    val entries = catalog.asSequence()
+        .filter { it.kind == kind }
+        .distinctBy { it.sourceId + "|" + it.id }
+        .take(40)
+        .toList()
     if (entries.isEmpty()) return
     val poster = kind == "movie" || kind == "series"
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -171,27 +177,30 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     LaunchedEffect(context, mobile, ui.apps) {
         while (true) {
             if (mobile) {
-                val snapshot = withContext(Dispatchers.IO) {
-                    MobileMediaContentRepository.refresh(context)
+                runCatching {
+                    withContext(Dispatchers.IO) { MobileMediaContentRepository.refresh(context) }
+                }.getOrNull()?.let { snapshot ->
+                    mobileMediaAccess = snapshot.listenerAccess
+                    // Medya uygulaması launcher kataloğunda görünmese bile Android'in yayınladığı oturumu göster.
+                    mobileItems = snapshot.items
                 }
-                mobileMediaAccess = snapshot.listenerAccess
-                // Medya uygulaması launcher kataloğunda görünmese bile (profil/üretici
-                // filtreleri veya paket görünürlüğü) Android'in yayınladığı gerçek oturumu göster.
-                mobileItems = snapshot.items
                 programs = emptyList()
                 permissionGranted = false
             } else {
                 // TV Provider erişimi çoğu üretici cihazında sistem-imzalı izin gerektirir.
                 // Bu nedenle aktif medya oturumlarını da oku.
-                permissionGranted = context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED
-                val snapshot = withContext(Dispatchers.IO) {
-                    MobileMediaContentRepository.refresh(context)
+                permissionGranted = runCatching {
+                    context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED
+                }.getOrDefault(false)
+                runCatching {
+                    withContext(Dispatchers.IO) { MobileMediaContentRepository.refresh(context) }
+                }.getOrNull()?.let { snapshot ->
+                    mobileMediaAccess = snapshot.listenerAccess
+                    mobileItems = snapshot.items
                 }
-                mobileMediaAccess = snapshot.listenerAccess
-                mobileItems = snapshot.items
-                programs = if (permissionGranted) withContext(Dispatchers.IO) {
-                    TvContentRepository.readPublishedPrograms(context)
-                } else emptyList()
+                programs = if (permissionGranted) runCatching {
+                    withContext(Dispatchers.IO) { TvContentRepository.readPublishedPrograms(context) }
+                }.getOrDefault(emptyList()) else emptyList()
             }
             iptvCatalog = withContext(Dispatchers.IO) { IptvHomeContentRepository.read(context) }
             delay(if (mobile) 6_000L else 20_000L)
