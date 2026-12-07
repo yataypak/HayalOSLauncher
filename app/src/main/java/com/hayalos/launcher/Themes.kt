@@ -85,21 +85,21 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// Üç ana TV teması: her biri ayrı kart, köşe ve dock karakteri taşır.
-// Tema kimlikleri eski kullanıcı ayarlarıyla uyumluluk için korunmuştur.
+// Üç ana TV teması: aynı Mosaic gezinme düzeni, üç net görünüm.
+ // Eski kimlikler korunur; kayıtlı kullanıcı tema tercihleri bozulmaz.
 val Themes = listOf(
-    AppTheme("midnight", "CINEMA", "Sinematik • derin gece, mavi vurgu ve geniş afiş yüzeyleri",
-        Hues("Cinema", Color(0xFF9ABEFF), Color(0xFF5478C7), Color(0xFFC2D7FF)),
-        Color(0xCC111925), Color(0x665C83C8), Color(0x333B568A), 26.dp, false, FontWeight.SemiBold, true,
-        light = false, tile = 0, dockStyle = 0),
-    AppTheme("aurora", "AURORA", "Modern • zümrüt ışık, yumuşak kartlar ve dengeli cam yüzeyler",
-        Hues("Aurora", Color(0xFF78E2C1), Color(0xFF8D7BDF), Color(0xFF65BBD0)),
-        Color(0xCC102322), Color(0x6678E2C1), Color(0x338D7BDF), 30.dp, false, FontWeight.Medium, true,
-        light = false, tile = 1, dockStyle = 1),
-    AppTheme("ember", "MOSAIC", "Canlı • sıcak kor, keskin geometriler ve belirgin odak alanları",
+    AppTheme("midnight", "MOSAIC", "Koyu Mosaic • büyük kütüphane kartı ve dengeli içerik rafları",
         Hues("Mosaic", Color(0xFFFFAD7A), Color(0xFFC75B45), Color(0xFFFFD18A)),
         Color(0xCC211713), Color(0x66FFAD7A), Color(0x33C75B45), 12.dp, true, FontWeight.Bold, false,
-        light = false, tile = 2, dockStyle = 2)
+        light = false, tile = 2, dockStyle = 2),
+    AppTheme("aurora", "MOSAIC AÇIK", "Açık Mosaic • aynı yerleşim, aydınlık yüzeyler",
+        Hues("Mosaic Light", Color(0xFF287A70), Color(0xFF4779B8), Color(0xFFB47A36)),
+        Color(0xF2F4F7FA), Color(0x663A8B82), Color(0x333B6C9A), 12.dp, true, FontWeight.Bold, false,
+        light = true, tile = 2, dockStyle = 2),
+    AppTheme("ember", "ÇOKLU KART", "Çoklu kart • Filmler, diziler, canlı TV ve uygulamalar ayrı raflarda",
+        Hues("Multi Card", Color(0xFF82B7FF), Color(0xFF597ACB), Color(0xFFFFC477)),
+        Color(0xCC111B2A), Color(0x6682B7FF), Color(0x33597ACB), 18.dp, false, FontWeight.Bold, true,
+        light = false, tile = 1, dockStyle = 1)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
