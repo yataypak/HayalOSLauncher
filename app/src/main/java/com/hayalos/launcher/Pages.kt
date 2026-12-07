@@ -215,16 +215,31 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
 data class SRow(val title: String, val desc: String, val value: String, val onClick: () -> Unit)
 
 @Composable
-fun SettingsList(rows: List<SRow>, modifier: Modifier = Modifier) {
+fun SettingsList(
+    rows: List<SRow>,
+    modifier: Modifier = Modifier,
+    compactCards: Boolean = false,
+    showDescriptions: Boolean = true
+) {
     val h = LocalTheme.current.hues
-    LazyColumn(modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+    LazyColumn(
+        modifier.focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
+        contentPadding = PaddingValues(vertical = 4.dp)
+    ) {
         items(rows) { r ->
-            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), onClick = r.onClick) { f ->
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(r.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(r.desc, color = Ink.muted, fontSize = 10.sp)
+            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(if (compactCards) 10.dp else 14.dp), onClick = r.onClick) { f ->
+                Row(
+                    Modifier.padding(horizontal = if (compactCards) 12.dp else 14.dp, vertical = if (compactCards) 6.dp else 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(r.title, color = Ink.text, fontSize = if (compactCards) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold)
+                        if (showDescriptions && r.desc.isNotBlank()) {
+                            Text(r.desc, color = Ink.muted, fontSize = 10.sp, maxLines = if (compactCards) 1 else 2, overflow = TextOverflow.Ellipsis)
+                        }
                     }
+                    Spacer(Modifier.width(10.dp))
                     if (r.value == "Açık" || r.value == "Kapalı") {
                         val enabled = r.value == "Açık"
                         Box(
@@ -1073,6 +1088,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
+    val settingsUiPrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_settings_ui", Context.MODE_PRIVATE) }
+    var settingsUiRevision by remember { mutableIntStateOf(0) }
+    val compactSettingCards = remember(settingsUiRevision) { settingsUiPrefs.getBoolean("compact_cards", false) }
+    val showSettingDescriptions = remember(settingsUiRevision) { settingsUiPrefs.getBoolean("show_descriptions", true) }
+    fun toggleSettingsUi(key: String, current: Boolean) {
+        settingsUiPrefs.edit().putBoolean(key, !current).apply()
+        settingsUiRevision++
+    }
     LaunchedEffect(activeTheme.id) {
         WidgetLayoutState.load(ctx, activeTheme.id, defaultWidgetsForTheme(activeTheme.id))
     }
@@ -1180,6 +1203,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
             SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
             SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
+            SRow("Kompakt ayar kartları", "Ayar satırlarının yüksekliğini ve aralıklarını azaltır", onOff(compactSettingCards)) { toggleSettingsUi("compact_cards", compactSettingCards) },
+            SRow("Ayar açıklamalarını göster", "Ayar satırlarının altındaki açıklamaları gösterir veya gizler", onOff(showSettingDescriptions)) { toggleSettingsUi("show_descriptions", showSettingDescriptions) },
             SRow("Arka plan hareket hızı", "Canlı tema ışıklarının hareket temposunu ayarlar", listOf("Yavaş", "Dengeli", "Canlı")[c.motionSpeed.intValue.coerceIn(0, 2)]) { c.cycle("motionSpeed", c.motionSpeed, 3) },
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
@@ -1680,7 +1705,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 if (filteredRows.isEmpty()) {
                     Text("Bu aramayla eşleşen ayar bulunamadı.", color = Ink.muted, fontSize = 11.sp, modifier = Modifier.padding(12.dp))
                 } else {
-                    SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth())
+                    SettingsList(
+                        filteredRows,
+                        Modifier.weight(1f).fillMaxWidth(),
+                        compactCards = compactSettingCards,
+                        showDescriptions = showSettingDescriptions
+                    )
                 }
             }
         }
