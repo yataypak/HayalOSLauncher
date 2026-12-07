@@ -605,7 +605,26 @@ private object IptvRepository {
         return parsePlaylist(text)
     }
 
-    private fun parsePlaylist(text: String): List<IptvEntry> {
+    /** GitHub web/blob bağlantılarını doğrudan indirilebilir raw dosya adresine dönüştürür. */
+internal fun normalizeCommunityPlaylistAddress(input: String): String {
+    val value = input.trim()
+    if (value.isBlank()) return value
+    val web = Regex("""^https?://github\\.com/([^/]+)/([^/]+)/(?:blob|raw)/([^/]+)/(.+?)(?:\\?.*)?$""", RegexOption.IGNORE_CASE).matchEntire(value)
+    if (web != null) {
+        val (owner, repo, branch, path) = web.destructured
+        return "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + branch + "/" + path
+    }
+    // Kısa biçim: sahip/depo@dal/liste.m3u veya sahip/depo/liste.m3u (varsayılan dal: main).
+    val shorthand = Regex("""^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(?:@([A-Za-z0-9_.-]+))?/(.+)$""").matchEntire(value)
+    if (shorthand != null) {
+        val (owner, repo, branch, path) = shorthand.destructured
+        if (path.substringAfterLast('/').contains('.')) {
+            return "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + branch.ifBlank { "main" } + "/" + path
+        }
+    }
+    return value
+}
+private fun parsePlaylist(text: String): List<IptvEntry> {
         val normalized = text.trim().removePrefix("\uFEFF")
         val preview = normalized.take(240).lowercase(Locale.ROOT)
         if (preview.startsWith("<!doctype html") || preview.startsWith("<html") || preview.startsWith("<head")) {
