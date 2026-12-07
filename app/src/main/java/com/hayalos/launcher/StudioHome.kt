@@ -520,35 +520,6 @@ fun WidgetEditDialog(
 }
 
 @Composable
-fun WidgetAppearanceDialog(key: String, context: Context, themeId: String, onDismiss: () -> Unit) {
-    val baseDensity = LocalDensity.current
-    val compactMobile = LocalConfiguration.current.screenWidthDp < 600
-    val menuDensity = if (compactMobile) Density(baseDensity.density * 0.62f, baseDensity.fontScale / 0.62f) else baseDensity
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalDensity provides menuDensity) {
-        Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 330.dp).background(Color(0xF2101828), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(widgetTitle(key), color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("Kartı uzun basarak açtığın bu menüden görünümü ve ölçüyü değiştirebilirsin.", color = Ink.muted, fontSize = 10.sp)
-            Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
-            Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 120f..640f)
-            Text("Yükseklik: ${WidgetLayoutState.height(key)} dp", color = Ink.muted, fontSize = 10.sp)
-            Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 72f..360f)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
-                GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
-            }
-            GlassButton(if (WidgetLayoutState.alpha(key) > 0f) "Arka planı kapat" else "Arka planı aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
-                WidgetLayoutState.setSurface(context, themeId, key, WidgetLayoutState.alpha(key) <= 0f, WidgetLayoutState.rawAlpha(key).takeIf { it > 0f } ?: 0.16f)
-            }
-            Text("Arka plan saydamlığı: %${(WidgetLayoutState.rawAlpha(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
-            Slider(value = WidgetLayoutState.rawAlpha(key), onValueChange = { WidgetLayoutState.setSurface(context, themeId, key, true, it) }, valueRange = 0f..1f)
-            GlassButton("Kapat", Icons.Rounded.Stop, Modifier.fillMaxWidth(), onClick = onDismiss)
-        }
-        }
-    }
-}
-
-@Composable
 private fun StudioAction(icon: ImageVector, onClick: () -> Unit) {
     val hues = LocalTheme.current.hues
     FocusBox(Modifier.size(28.dp), CircleShape, onClick = onClick) { focused ->
@@ -796,10 +767,8 @@ private fun StudioHomeContent(ui: UiCtx) {
             }
         }
         if (visible.isEmpty()) {
-            FocusBox(Modifier.fillMaxWidth().height(64.dp), onLongClick = { ui.go("widgets") }, onClick = { ui.go("widgets") }) { focused ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("＋  Widget eklemek için dokun veya kumandada basılı tut", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 11.sp)
-                }
+            Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+                Text("Widget'ları Ayarlar bölümündeki ilgili özellikleri etkinleştirerek ana ekrana ekleyebilirsin.", color = Ink.muted, fontSize = 11.sp)
             }
         }
         if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 38.dp)
