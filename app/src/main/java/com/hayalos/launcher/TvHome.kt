@@ -1136,7 +1136,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color) {
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
-    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(8)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val narrow = maxWidth < 620.dp
         val compact = maxHeight < 760.dp || narrow
