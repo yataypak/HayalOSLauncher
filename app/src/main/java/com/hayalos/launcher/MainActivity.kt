@@ -48,9 +48,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        // TV cihazlarında açılış sırasında izin penceresi bazı üretici arayüzlerinde
+        // HOME başlatmasını kesebiliyor. Bildirim izni TV'de İzinler ekranından açılır.
+        val isTvDevice = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+        if (!isTvDevice && android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302)
+            runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302) }
         }
         // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
         // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
@@ -253,7 +256,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             }
         }
         while (cfg.moduleMedia.value && (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying")) {
-            val r = withContext(Dispatchers.Default) { readMedia(ctx) }
+            val r = try {
+                withContext(Dispatchers.Default) { readMedia(ctx) }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // TV üreticilerinin MediaSession servisleri hata verse bile ana ekran açık kalır.
+                false to null
+            }
             live.mediaPermission = r.first
             live.media = r.second
             if (!guestSession) {
