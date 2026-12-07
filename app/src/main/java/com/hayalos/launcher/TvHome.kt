@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
@@ -112,11 +113,59 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
  * sağ hızlı erişim paneli ve altta uygulama rafı.
  */
 @Composable
+private fun IptvCatalogRail(
+    ui: UiCtx,
+    catalog: List<IptvHomeItem>,
+    kind: String,
+    heading: String,
+    compact: Boolean
+) {
+    val entries = catalog.filter { it.kind == kind }.take(40)
+    if (entries.isEmpty()) return
+    val poster = kind == "movie" || kind == "series"
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(heading, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(entries, key = { "iptv-${it.sourceId}-${it.id}" }) { entry ->
+                FocusBox(
+                    Modifier.width(if (poster) if (compact) 88.dp else 104.dp else if (compact) 118.dp else 138.dp)
+                        .height(if (poster) if (compact) 122.dp else 142.dp else if (compact) 82.dp else 94.dp),
+                    RoundedCornerShape(11.dp),
+                    onClick = { ui.go("iptv") }
+                ) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                        .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
+                        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(11.dp))) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(if (kind == "live") "CANLI TV" else "HAYALOS", color = Color(0xFF9EACC0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (entry.logo.isNotBlank()) {
+                            AsyncImage(
+                                model = entry.logo,
+                                contentDescription = entry.title,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                        }
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(entry.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(entry.group.ifBlank { entry.sourceName }, color = Color(0xFFCAD6E8), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     val context = LocalContext.current
     val mobile = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     var programs by remember { mutableStateOf(emptyList<TvContentItem>()) }
     var mobileItems by remember { mutableStateOf(emptyList<MobileMediaContent>()) }
+    var iptvCatalog by remember { mutableStateOf(emptyList<IptvHomeItem>()) }
     var permissionGranted by remember { mutableStateOf(false) }
     var mobileMediaAccess by remember { mutableStateOf(false) }
     LaunchedEffect(context, mobile, ui.apps) {
@@ -144,6 +193,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     TvContentRepository.readPublishedPrograms(context)
                 } else emptyList()
             }
+            iptvCatalog = withContext(Dispatchers.IO) { IptvHomeContentRepository.read(context) }
             delay(if (mobile) 6_000L else 20_000L)
         }
     }
@@ -363,6 +413,9 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
         if (!mobile && recentMobile.isNotEmpty()) {
             ActiveMediaRail(ui, recentMobile, compact)
         }
+        IptvCatalogRail(ui, iptvCatalog, "movie", "FİLM KÜTÜPHANESİ", compact)
+        IptvCatalogRail(ui, iptvCatalog, "series", "DİZİ KÜTÜPHANESİ", compact)
+        IptvCatalogRail(ui, iptvCatalog, "live", "CANLI TV KANALLARI", compact)
     }
 }
 
