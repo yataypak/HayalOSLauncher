@@ -947,6 +947,192 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
     }
 }
 
+
+private data class MosaicMediaEntry(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val artwork: String,
+    val packageName: String,
+    val kind: String,
+    val timestamp: Long
+)
+
+@Composable
+private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color) {
+    val context = LocalContext.current
+    var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var libraryItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+
+    LaunchedEffect(context, ui.apps) {
+        while (true) {
+            val snapshot = withContext(Dispatchers.IO) {
+                val mobile = runCatching { MobileMediaContentRepository.refresh(context) }.getOrNull()
+                val tv = runCatching {
+                    if (context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED) {
+                        TvContentRepository.readPublishedPrograms(context)
+                    } else emptyList()
+                }.getOrDefault(emptyList())
+                val iptv = runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
+                Triple(mobile?.items.orEmpty(), tv, iptv)
+            }
+
+            val recent = buildList {
+                snapshot.first.forEach { item ->
+                    add(MosaicMediaEntry(
+                        id = "media:${item.packageName}:${item.id}",
+                        title = item.title,
+                        subtitle = item.appName,
+                        artwork = item.artUri,
+                        packageName = item.packageName,
+                        kind = "media",
+                        timestamp = item.lastPlayedAt
+                    ))
+                }
+                snapshot.second.forEach { item ->
+                    add(MosaicMediaEntry(
+                        id = "tv:${item.id}",
+                        title = item.title,
+                        subtitle = item.description.ifBlank { item.packageName.substringAfterLast('.') },
+                        artwork = item.posterUri,
+                        packageName = item.packageName,
+                        kind = "tv",
+                        timestamp = item.lastEngagement
+                    ))
+                }
+            }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(4)
+
+            val catalog = snapshot.third.asSequence()
+                .filter { it.kind in setOf("movie", "series", "live") }
+                .distinctBy { it.sourceId + "|" + it.id }
+                .sortedByDescending { it.kind == "movie" || it.kind == "series" }
+                .take(16)
+                .map {
+                    MosaicMediaEntry(
+                        id = "iptv:${it.sourceId}:${it.id}",
+                        title = it.title,
+                        subtitle = it.group.ifBlank { it.sourceName },
+                        artwork = it.logo,
+                        packageName = "",
+                        kind = it.kind,
+                        timestamp = 0L
+                    )
+                }.toList()
+
+            continueItems = recent
+            libraryItems = (recent + catalog).distinctBy { it.id }.take(12)
+
+            val missing = (recent + catalog).filter { it.artwork.isBlank() }.take(6)
+            val posters = withContext(Dispatchers.IO) {
+                missing.mapNotNull { item ->
+                    HayalPosterRepository.findPoster(context, item.title)?.let { item.id to it }
+                }.toMap()
+            }
+            if (posters.isNotEmpty()) {
+                continueItems = continueItems.map { item -> item.copy(artwork = item.artwork.ifBlank { posters[item.id].orEmpty() }) }
+                libraryItems = libraryItems.map { item -> item.copy(artwork = item.artwork.ifBlank { posters[item.id].orEmpty() }) }
+            }
+            delay(20_000L)
+        }
+    }
+
+    val visibleContinue = continueItems.take(4)
+    val libraryPosters = libraryItems.take(6)
+
+    Row(
+        Modifier.fillMaxWidth().weight(1f),
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        FocusBox(
+            Modifier.weight(1.15f).fillMaxHeight(),
+            RoundedCornerShape(10.dp),
+            onClick = { ui.go("nowplaying") }
+        ) { focused ->
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .34f else .20f), Color(0xFF211A16), Color(0xFF100E0D))))
+                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
+            ) {
+                if (libraryPosters.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxSize().padding(9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        libraryPosters.take(4).forEach { item ->
+                            Box(Modifier.weight(1f).fillMaxHeight(.76f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF182333))) {
+                                if (item.artwork.isNotBlank()) {
+                                    AsyncImage(model = item.artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                } else {
+                                    Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = .45f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+                                }
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000)))))
+                                Text(item.title, Modifier.align(Alignment.BottomStart).padding(4.dp), color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD08090D)))))
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("KÜTÜPHANE", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Film • Dizi • Canlı TV", color = Color.White, fontSize = if (compact) 18.sp else 24.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                    Text("Uygulamalarından gelen afişler ve içerikler", color = Color(0xFFE5D5CA), fontSize = 8.sp, maxLines = 2)
+                    Text("OK  •  Kütüphaneyi Aç", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            repeat(2) { row ->
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    repeat(2) { column ->
+                        val index = row * 2 + column
+                        val item = visibleContinue.getOrNull(index)
+                        if (item != null) {
+                            FocusBox(
+                                Modifier.weight(1f).fillMaxHeight(),
+                                RoundedCornerShape(9.dp),
+                                onClick = {
+                                    runCatching {
+                                        context.packageManager.getLaunchIntentForPackage(item.packageName)?.let { context.startActivity(it) }
+                                            ?: if (item.kind == "tv") ui.go("nowplaying") else ui.go("iptv")
+                                    }
+                                }
+                            ) { focused ->
+                                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                                    .background(if (focused) accent.copy(alpha = .22f) else Color(0xAA211A16))
+                                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(9.dp))) {
+                                    if (item.artwork.isNotBlank()) {
+                                        AsyncImage(model = item.artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    } else {
+                                        Icon(if (item.kind == "tv") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.align(Alignment.Center).size(30.dp))
+                                    }
+                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000)))))
+                                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(item.subtitle, color = Color(0xFFCAD6E8), fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        } else {
+                            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp))
+                                .background(Color(0x66211A16)).border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(9.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .35f), modifier = Modifier.size(22.dp))
+                                    Text("İçerik bekleniyor", color = Color(0xFF9EACC0), fontSize = 7.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
@@ -972,35 +1158,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactStatusStrip(ui, compact = true, narrow = true)
                 }
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    FocusBox(Modifier.weight(1.15f).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) { focused ->
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                            .background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) .42f else .25f), Color(0xFF251914), Color(0xFF100E0D))))) {
-                            Column(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("KÜTÜPHANE", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("Tüm uygulamalar", color = Color.White, fontSize = if (compact) 21.sp else 28.sp, fontWeight = FontWeight.Black)
-                                Text("${ui.apps.size} uygulama • Keşfet ve düzenle", color = Color(0xFFE5D5CA), fontSize = 9.sp)
-                                Text("OK  •  Aç", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        apps.take(4).chunked(2).forEach { pair ->
-                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                pair.forEach { app ->
-                                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(9.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
-                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                                            .background(if (focused) theme.hues.a.copy(alpha = .25f) else Color(0xAA211A16))
-                                            .border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .08f), RoundedCornerShape(9.dp)).padding(8.dp)) {
-                                            Image(app.icon, app.label, Modifier.align(Alignment.Center).size(if (compact) 34.dp else 48.dp))
-                                            Text(app.label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                MosaicMediaPanels(ui, compact, theme.hues.a)
                 PublishedContentRail(ui, compact)
                 ThemeExtraWidgets(ui, theme, compact)
                 if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
