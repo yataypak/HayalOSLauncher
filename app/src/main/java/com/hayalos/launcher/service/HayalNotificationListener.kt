@@ -134,7 +134,7 @@ class HayalNotificationListener : NotificationListenerService() {
             val component = ComponentName(context, HayalNotificationListener::class.java)
             val enabled = Settings.Secure.getString(
                 context.contentResolver,
-                Settings.Secure.ENABLED_NOTIFICATION_LISTENERS
+                "enabled_notification_listeners"
             ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
             if (enabled) runCatching { NotificationListenerService.requestRebind(component) }
         }
