@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,8 +32,10 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -59,6 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.hayalos.launcher.service.HayalNotificationListener
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * One consistent 16:9 TV home, replacing the old collection of phone-like theme layouts.
@@ -66,7 +72,164 @@ import com.hayalos.launcher.service.HayalNotificationListener
  */
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
-    HayalTvHome(ui, theme)
+    when (theme.id) {
+        "midnight" -> CinemaTvHome(ui, theme)
+        "aurora" -> AuroraTvHome(ui, theme)
+        "ember" -> MosaicTvHome(ui, theme)
+        else -> HayalTvHome(ui, theme)
+    }
+}
+
+@Composable
+private fun CompactStatusChip(
+    label: String,
+    value: String,
+    width: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit,
+    leading: @Composable (Boolean) -> Unit
+) {
+    val hues = LocalTheme.current.hues
+    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(12.dp), onClick = onClick) { focused ->
+        Row(
+            Modifier.fillMaxSize()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (focused) hues.a.copy(alpha = 0.18f) else Color(0x99131F30))
+                .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            leading(focused)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                Text(label, color = if (focused) hues.a else Color(0xFF90A2B9), fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(value, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactStatusStrip(ui: UiCtx, compact: Boolean) {
+    val hues = LocalTheme.current.hues
+    val now = rememberNow(1000L)
+    val weather = ui.live.weather
+    val fx = ui.live.exchangeFeed.items.firstOrNull()
+    val nextPrayer = remember(now, ui.city) { Prayer.next(ui.city, now) }
+    val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)) }
+    val dateText = remember(now) { SimpleDateFormat("dd MMM", Locale("tr")).format(Date(now)) }
+    val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
+    val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(13)
+        ?: fx?.title?.takeIf { it.isNotBlank() }?.take(13)
+        ?: if (ui.cfg.wExchange.value) "Yükleniyor" else "Kapalı"
+    val prayerValue = nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "Vakit bilgisi yok"
+    val widths = if (compact) listOf(62.dp, 66.dp, 82.dp, 66.dp) else listOf(76.dp, 82.dp, 98.dp, 78.dp)
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        CompactStatusChip("HAVA", weatherValue, widths[0], onClick = { ui.go("settings") }) { focused ->
+            if (weather != null) Icon(wxIcon(weather.code), null, tint = if (focused) hues.a else Color(0xFF8CD8FF), modifier = Modifier.size(16.dp))
+            else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = 19.sp, fontWeight = FontWeight.Light)
+        }
+        CompactStatusChip("DÖVİZ", fxValue, widths[1], onClick = { ui.go("control") }) { focused ->
+            Text("₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        CompactStatusChip("NAMAZ", prayerValue, widths[2], onClick = { ui.go("prayer_settings") }) { focused ->
+            Text("☪", color = if (focused) hues.a else Color(0xFFFFD58A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        CompactStatusChip("SAAT", dateText, widths[3], onClick = { ui.go("settings") }) { focused ->
+            Text(timeText, color = if (focused) hues.a else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        FocusBox(Modifier.size(38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                    .background(if (focused) hues.a.copy(alpha = 0.18f) else Color(0x99131F30))
+                    .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(17.dp))
+                if (ui.live.notifCount > 0) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(11.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF5268)), contentAlignment = Alignment.Center) {
+                        Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UbuntuDockAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    val hues = LocalTheme.current.hues
+    FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(13.dp), onClick = onClick) { focused ->
+        val active = selected || focused
+        Row(
+            Modifier.fillMaxSize()
+                .clip(RoundedCornerShape(13.dp))
+                .background(if (active) hues.a.copy(alpha = 0.17f) else Color.Transparent)
+                .border(1.dp, if (active) hues.a.copy(alpha = 0.48f) else Color.Transparent, RoundedCornerShape(13.dp)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                .background(if (active) hues.a else Color.Transparent))
+            Column(
+                Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(icon, null, tint = if (active) hues.a else Color(0xFFD5DFEC), modifier = Modifier.size(17.dp))
+                Text(label, color = if (active) Color.White else Color(0xFF9EACC0), fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
+    val hues = LocalTheme.current.hues
+    val pinned = ui.dock.distinctBy { it.pkg }.take(3)
+    Column(
+        modifier.width(82.dp).fillMaxHeight()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xEE202D40), Color(0xE9111C2B), Color(0xD908111E))))
+            .border(1.dp, hues.a.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 6.dp, vertical = 9.dp)
+            .focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.06f)),
+            contentAlignment = Alignment.Center
+        ) { HLogo(34.dp) }
+        UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
+        UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
+        UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
+        UbuntuDockAction("UYGULAMA", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+        UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
+        UbuntuDockAction("ARA", Icons.Rounded.Search) { ui.go("search") }
+        Spacer(Modifier.weight(1f))
+        if (pinned.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).padding(horizontal = 8.dp).background(Color.White.copy(alpha = 0.12f)))
+            pinned.forEach { app ->
+                FocusBox(Modifier.size(38.dp), RoundedCornerShape(11.dp), onClick = { ui.open(app) }, onLongClick = { ui.sheet(app) }) { focused ->
+                    Box(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                            .background(if (focused) hues.a.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.05f))
+                            .border(1.dp, if (focused) hues.a else Color.White.copy(alpha = 0.08f), RoundedCornerShape(11.dp)),
+                        contentAlignment = Alignment.Center
+                    ) { Image(app.icon, app.label, Modifier.size(27.dp)) }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).padding(horizontal = 8.dp).background(Color.White.copy(alpha = 0.12f)))
+        UbuntuDockAction("FAVORİ", Icons.Rounded.Star) { ui.goApps("Favoriler") }
+        UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
+    }
 }
 
 
@@ -672,157 +835,89 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
-
-    // 720p TV panellerinde alt dock ve widget satırı kesilmesin; yüksek çözünürlükte
-    // mevcut ferah yerleşim korunsun.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 760.dp
-        Column(
-            Modifier.fillMaxSize().padding(horizontal = if (compact) 22.dp else 30.dp, vertical = if (compact) 8.dp else 16.dp).focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
-        ) {
-        Row(
-            Modifier.fillMaxWidth().height(if (compact) 36.dp else 42.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HLogo(34.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("HAYALOS TV", color = theme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text(greeting() + " • Akıllı TV ana ekranı", color = Ink.muted, fontSize = 9.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            if (widgetEnabled(c, "clock")) ClockBlock(ui, 25.sp, dateSize = 8.sp)
-            Spacer(Modifier.width(14.dp))
-            StatusIcons(ui)
-            Spacer(Modifier.width(8.dp))
-            ThemeChip(ui)
-        }
-
-        Row(
-            Modifier.fillMaxWidth().height(if (compact) 30.dp else 34.dp).focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GlassButton("Keşfet", Icons.Rounded.Home, Modifier.height(32.dp), selected = true) { ui.goApps("Tümü") }
-            GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.height(32.dp)) { ui.goApps("Tümü") }
-            GlassButton("Favoriler", Icons.Rounded.Star, Modifier.height(32.dp)) { ui.goApps("Favoriler") }
-            GlassButton("Medya", Icons.Rounded.PlayArrow, Modifier.height(32.dp)) { ui.go("nowplaying") }
-            GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.height(32.dp)) { ui.go("settings") }
-        }
-
-        FocusBox(
-            Modifier.fillMaxWidth().height(if (compact) 132.dp else 166.dp),
-            RoundedCornerShape(24.dp),
-            onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }
-        ) { focused ->
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.linearGradient(
-                        listOf(
-                            theme.hues.a.copy(alpha = if (focused) 0.34f else 0.22f),
-                            theme.hues.b.copy(alpha = 0.18f),
-                            Color(0xFF101722)
-                        )
-                    )
-                )
-            ) {
-                Column(
-                    Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f).padding(start = 22.dp, top = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Text("ÖNE ÇIKAN UYGULAMA", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text(
-                        featured?.label ?: "Uygulamalarını keşfet",
-                        color = Color.White,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        if (featured != null) "Kaldığın yerden devam et • hızlı erişim" else "Yüklü uygulamalarını tek ekranda yönet",
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 11.sp,
-                        maxLines = 2
-                    )
-                    Text("OK  •  Aç", color = theme.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            UbuntuSideDock(ui)
+            Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
+                Row(Modifier.fillMaxWidth().height(if (compact) 42.dp else 50.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("HAYALOS CINEMA", color = theme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(greeting() + " • Sinematik ana ekran", color = Ink.muted, fontSize = 8.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    CompactStatusStrip(ui, compact)
+                    Spacer(Modifier.width(5.dp))
+                    ThemeChip(ui)
                 }
-                if (featured != null) {
-                    Image(
-                        featured.icon,
-                        contentDescription = featured.label,
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 34.dp).size(104.dp)
-                    )
+                FocusBox(Modifier.fillMaxWidth().height(if (compact) 164.dp else 214.dp), RoundedCornerShape(24.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))
+                        .background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) 0.42f else 0.28f), Color(0xFF172338), Color(0xFF080D17))))) {
+                        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f).padding(start = 22.dp, top = 15.dp, bottom = 15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("SİNEMA • ÖNE ÇIKAN", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                            Text(featured?.label ?: "İzleme dünyanı keşfet", color = Color.White, fontSize = if (compact) 24.sp else 32.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(ui.live.media?.title ?: "Uygulamalarına ve içeriklerine tek ekrandan ulaş.", color = Color(0xFFD5DFEC), fontSize = 10.sp, maxLines = 2)
+                            Text("OK  •  Başlat", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (featured != null) {
+                            Box(Modifier.align(Alignment.CenterEnd).padding(end = 28.dp).size(if (compact) 82.dp else 116.dp)
+                                .clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+                                Image(featured.icon, featured.label, Modifier.size(if (compact) 64.dp else 92.dp))
+                            }
+                        }
+                    }
+                }
+                PublishedContentRail(ui, compact)
+                AppRowPanel(ui, "UYGULAMALARIN", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 92.dp else 116.dp),
+                    size = if (compact) 48.dp else 60.dp, action = "Tümünü gör", onAction = { ui.goApps("Tümü") })
+                ThemeExtraWidgets(ui, theme, compact)
+                if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
+                    DockBar(ui, Modifier.fillMaxWidth().height(if (compact) 42.dp else 50.dp), if (compact) 30.dp else 36.dp)
                 }
             }
-        }
-
-        PublishedContentRail(ui, compact)
-
-        AppRowPanel(
-            ui,
-            "Uygulamalar",
-            apps,
-            "Yüklü uygulama bulunamadı.",
-            Modifier.fillMaxWidth().height(if (compact) 100.dp else 126.dp),
-            size = 58.dp,
-            action = "Tümünü gör",
-            onAction = { ui.goApps("Tümü") }
-        )
-
-        ThemeExtraWidgets(ui, theme, compact)
-
-        if (c.wDock.value && !LocalHideDock.current) {
-            DockBar(ui, Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp), if (compact) 34.dp else 40.dp)
-        }
         }
     }
 }
 
 @Composable
 private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
+    val c = ui.cfg
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 760.dp
-        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.width(132.dp).fillMaxHeight().background(Color(0xAA0B1D1B), RoundedCornerShape(22.dp)).padding(10.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HLogo(40.dp, Modifier.align(Alignment.CenterHorizontally))
-                Text("AURORA", color = theme.hues.a, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                GlassButton("Ana sayfa", Icons.Rounded.Home, Modifier.fillMaxWidth()) { ui.go("home") }
-                GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.goApps("Tümü") }
-                GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth()) { ui.goApps("Favoriler") }
-                GlassButton("Medya", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth()) { ui.go("nowplaying") }
-                Spacer(Modifier.weight(1f))
-                GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { ui.go("settings") }
-            }
+        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            UbuntuSideDock(ui)
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(if (compact) 40.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column {
-                        Text("KEŞFET", color = theme.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text(greeting(), color = Ink.muted, fontSize = 9.sp)
+                        Text("AURORA • KEŞFET", color = theme.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(greeting() + " • Sana özel akış", color = Ink.muted, fontSize = 8.sp)
                     }
                     Spacer(Modifier.weight(1f))
-                    if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 22.sp, dateSize = 8.sp)
-                    StatusIcons(ui)
+                    CompactStatusStrip(ui, compact)
+                    Spacer(Modifier.width(5.dp))
                     ThemeChip(ui)
                 }
-                FocusBox(Modifier.fillMaxWidth().height(if (compact) 132.dp else 174.dp), RoundedCornerShape(26.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
-                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (focused) .34f else .2f), Color(0xFF102622), Color(0xFF0A1418))))) {
-                        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.72f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FocusBox(Modifier.fillMaxWidth().height(if (compact) 154.dp else 196.dp), RoundedCornerShape(26.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp))
+                        .background(Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (focused) 0.38f else 0.24f), Color(0xFF102622), Color(0xFF0A1418))))) {
+                        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("SANA ÖZEL", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text(featured?.label ?: "Uygulamalarını keşfet", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Favorilerin ve son kullandıkların tek yerde", color = Color(0xFFCBD5D1), fontSize = 11.sp)
-                            Text("OK  •  Başlat", color = theme.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(featured?.label ?: "Uygulamalarını keşfet", color = Color.White, fontSize = if (compact) 23.sp else 29.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(ui.live.media?.title ?: "Favorilerin, son açtıkların ve yayınların bir arada.", color = Color(0xFFCBD5D1), fontSize = 10.sp, maxLines = 2)
+                            Text("OK  •  Başlat", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
-                        if (featured != null) Image(featured.icon, featured.label, Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).size(96.dp))
+                        if (featured != null) Image(featured.icon, featured.label, Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).size(if (compact) 78.dp else 104.dp))
                     }
                 }
                 PublishedContentRail(ui, compact)
-                AppRowPanel(ui, "Hızlı erişim", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 90.dp else 116.dp), size = 54.dp, action = "Tümü", onAction = { ui.goApps("Tümü") })
+                AppRowPanel(ui, "HIZLI ERİŞİM", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 86.dp else 108.dp),
+                    size = if (compact) 46.dp else 54.dp, action = "Tümü", onAction = { ui.goApps("Tümü") })
                 ThemeExtraWidgets(ui, theme, compact)
-                if (ui.cfg.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL) DockBar(ui, Modifier.fillMaxWidth().height(48.dp), 34.dp)
+                if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
+                    DockBar(ui, Modifier.fillMaxWidth().height(44.dp), 32.dp)
+                }
             }
         }
     }
@@ -830,55 +925,60 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
 
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
+    val c = ui.cfg
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(8)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 760.dp
-        Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 10.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                HLogo(34.dp)
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text("MOSAIC", color = theme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text("Uygulama panon", color = Ink.muted, fontSize = 9.sp)
+        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            UbuntuSideDock(ui)
+            Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.fillMaxWidth().height(if (compact) 40.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HLogo(34.dp)
+                    Spacer(Modifier.width(9.dp))
+                    Column {
+                        Text("MOSAIC", color = theme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                        Text("Akıllı uygulama panon", color = Ink.muted, fontSize = 8.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    CompactStatusStrip(ui, compact)
+                    Spacer(Modifier.width(5.dp))
+                    ThemeChip(ui)
                 }
-                Spacer(Modifier.weight(1f))
-                if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, 22.sp, dateSize = 8.sp)
-                StatusIcons(ui)
-                ThemeChip(ui)
-            }
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FocusBox(Modifier.weight(1.1f).fillMaxHeight(), RoundedCornerShape(8.dp), onClick = { ui.goApps("Tümü") }) { focused ->
-                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) .36f else .22f), Color(0xFF251914), Color(0xFF100E0D))))) {
-                        Column(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("KÜTÜPHANE", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("Tüm uygulamalar", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                            Text("${ui.apps.size} uygulama • OK ile göz at", color = Color(0xFFE5D5CA), fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    FocusBox(Modifier.weight(1.15f).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                            .background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) .42f else .25f), Color(0xFF251914), Color(0xFF100E0D))))) {
+                            Column(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("KÜTÜPHANE", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Tüm uygulamalar", color = Color.White, fontSize = if (compact) 21.sp else 28.sp, fontWeight = FontWeight.Black)
+                                Text("${ui.apps.size} uygulama • Keşfet ve düzenle", color = Color(0xFFE5D5CA), fontSize = 9.sp)
+                                Text("OK  •  Aç", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
-                }
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    apps.take(4).chunked(2).forEach { pair ->
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pair.forEach { app ->
-                                FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(8.dp), onClick = { ui.open(app) }) { focused ->
-                                    Box(Modifier.fillMaxSize().background(if (focused) theme.hues.a.copy(alpha = .25f) else Color(0xAA211A16)).padding(10.dp)) {
-                                        Image(app.icon, app.label, Modifier.align(Alignment.Center).size(if (compact) 36.dp else 48.dp))
-                                        Text(app.label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart))
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        apps.take(4).chunked(2).forEach { pair ->
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                pair.forEach { app ->
+                                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(9.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                                            .background(if (focused) theme.hues.a.copy(alpha = .25f) else Color(0xAA211A16))
+                                            .border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .08f), RoundedCornerShape(9.dp)).padding(8.dp)) {
+                                            Image(app.icon, app.label, Modifier.align(Alignment.Center).size(if (compact) 34.dp else 48.dp))
+                                            Text(app.label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+                PublishedContentRail(ui, compact)
+                ThemeExtraWidgets(ui, theme, compact)
+                if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
+                    DockBar(ui, Modifier.fillMaxWidth().height(42.dp), 30.dp)
+                }
             }
-            Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.weight(1f)) { ui.goApps("Tümü") }
-                GlassButton("Favoriler", Icons.Rounded.Star, Modifier.weight(1f)) { ui.goApps("Favoriler") }
-                GlassButton("Medya", Icons.Rounded.PlayArrow, Modifier.weight(1f)) { ui.go("nowplaying") }
-                GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f)) { ui.go("settings") }
-            }
-            ThemeExtraWidgets(ui, theme, compact)
-            if (ui.cfg.wDock.value && !LocalHideDock.current) DockBar(ui, Modifier.fillMaxWidth().height(46.dp), 32.dp)
         }
     }
 }
