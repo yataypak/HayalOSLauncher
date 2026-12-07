@@ -353,7 +353,7 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed
         }
         drawRect(
             Brush.verticalGradient(
-                colors = listOf(Color.Transparent, Color(0xB804070D)),
+                colors = listOf(Color.Transparent, if (theme.light) Color(0x223A5068) else Color(0xB804070D)),
                 startY = size.height * 0.52f,
                 endY = size.height
             )
