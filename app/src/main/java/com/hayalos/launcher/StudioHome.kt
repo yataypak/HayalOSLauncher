@@ -519,7 +519,8 @@ fun WidgetEditDialog(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Kaldır", Icons.Rounded.Delete, Modifier.weight(1f)) {
-                    WidgetLayoutState.toggleVisibility(context, themeId, key)
+                    ui.cfg.setWidgetEnabled(key, false)
+                    WidgetLayoutState.setVisibility(context, themeId, key, false)
                     onDismiss()
                 }
                 GlassButton("Tamam", Icons.Rounded.Stop, Modifier.weight(1f), onClick = onDismiss)

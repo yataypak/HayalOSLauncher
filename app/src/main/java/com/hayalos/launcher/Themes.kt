@@ -162,34 +162,53 @@ fun Panel(
         sizedModifier.combinedClickable(onClick = { editing = true }, onLongClick = { editing = true })
     } else sizedModifier
     CompositionLocalProvider(LocalTheme provides panelTheme) {
-        val cardModifier = if (isTvOs) {
-            panelInputModifier.clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xAA34465F), Color(0x66304058), Color(0x553D5270))))
-                .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x228CCBFF))), RoundedCornerShape(24.dp))
-        } else {
+        val cardModifier = run {
             val surfaceShape = panelTheme.shape()
             val surfaceAlpha = chosenAlpha.coerceIn(0f, 1f)
-            panelInputModifier.clip(surfaceShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            panelTheme.hues.a.copy(alpha = 0.13f * surfaceAlpha),
-                            Color(0xCC1D2939).copy(alpha = surfaceAlpha),
-                            Color(0xAA121B28).copy(alpha = surfaceAlpha)
+            if (isTvOs) {
+                panelInputModifier.clip(surfaceShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                panelTheme.hues.a.copy(alpha = 0.55f * surfaceAlpha),
+                                Color(0x66304058).copy(alpha = surfaceAlpha),
+                                panelTheme.hues.b.copy(alpha = 0.38f * surfaceAlpha)
+                            )
                         )
                     )
-                )
-                .border(
-                    1.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            panelTheme.hues.a.copy(alpha = 0.38f),
-                            Color.White.copy(alpha = 0.12f),
-                            panelTheme.hues.b.copy(alpha = 0.22f)
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                panelTheme.hues.a.copy(alpha = 0.60f * surfaceAlpha),
+                                Color.White.copy(alpha = 0.14f * surfaceAlpha)
+                            )
+                        ),
+                        surfaceShape
+                    )
+            } else {
+                panelInputModifier.clip(surfaceShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                panelTheme.hues.a.copy(alpha = 0.13f * surfaceAlpha),
+                                Color(0xCC1D2939).copy(alpha = surfaceAlpha),
+                                Color(0xAA121B28).copy(alpha = surfaceAlpha)
+                            )
                         )
-                    ),
-                    surfaceShape
-                )
+                    )
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                panelTheme.hues.a.copy(alpha = 0.38f * surfaceAlpha),
+                                Color.White.copy(alpha = 0.12f * surfaceAlpha),
+                                panelTheme.hues.b.copy(alpha = 0.22f * surfaceAlpha)
+                            )
+                        ),
+                        surfaceShape
+                    )
+            }
         }
         Column(cardModifier.padding(pad)) {
             if (title != null) {
