@@ -609,7 +609,7 @@ private object IptvRepository {
 internal fun normalizeCommunityPlaylistAddress(input: String): String {
     val value = input.trim()
     if (value.isBlank()) return value
-    val web = Regex("""^https?://github\\.com/([^/]+)/([^/]+)/(?:blob|raw)/([^/]+)/(.+?)(?:\\?.*)?$""", RegexOption.IGNORE_CASE).matchEntire(value)
+    val web = Regex("""^https?://github\.com/([^/]+)/([^/]+)/(?:blob|raw)/([^/]+)/(.+?)(?:\?.*)?$""", RegexOption.IGNORE_CASE).matchEntire(value)
     if (web != null) {
         val (owner, repo, branch, path) = web.destructured
         return "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + branch + "/" + path
