@@ -273,13 +273,27 @@ class HayalFeedRepository(context: Context) {
     }
 
     suspend fun exchange(refreshMinutes: Int = 5): FeedSnapshot = cached("fx_try", refreshMinutes) {
-        val json = JSONObject(request("https://api.frankfurter.app/latest?from=TRY&to=USD,EUR,GBP"))
-        val rates = json.optJSONObject("rates") ?: JSONObject()
+        val primaryRates = runCatching {
+            JSONObject(request("https://api.frankfurter.dev/v1/latest?base=TRY&symbols=USD,EUR,GBP"))
+                .optJSONObject("rates")
+        }.getOrNull()
+        val rates = primaryRates ?: runCatching {
+            val usdRates = JSONObject(request("https://open.er-api.com/v6/latest/USD"))
+                .optJSONObject("rates") ?: JSONObject()
+            val usdTry = usdRates.optDouble("TRY", 0.0)
+            if (usdTry <= 0.0) JSONObject() else JSONObject().apply {
+                put("USD", 1.0 / usdTry)
+                listOf("EUR", "GBP").forEach { code ->
+                    val perUsd = usdRates.optDouble(code, 0.0)
+                    if (perUsd > 0.0) put(code, perUsd / usdTry)
+                }
+            }
+        }.getOrDefault(JSONObject())
         listOf("USD", "EUR", "GBP").mapNotNull { code ->
             val foreignPerTry = rates.optDouble(code, 0.0)
             if (foreignPerTry <= 0.0) null else {
                 val tryPerForeign = 1.0 / foreignPerTry
-                FeedItem("1 $code", String.format(java.util.Locale.US, "%.4f TRY", tryPerForeign), "https://www.frankfurter.app/")
+                FeedItem("1 $code", String.format(java.util.Locale.US, "%.4f TRY", tryPerForeign), "https://frankfurter.dev/")
             }
         }
     }
@@ -323,7 +337,7 @@ class HayalFeedRepository(context: Context) {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8000
             readTimeout = 8000
-            instanceFollowRedirects = false
+            instanceFollowRedirects = true
             setRequestProperty("User-Agent", "HayalOS/4.3")
             setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/json, application/xml, text/xml")
             setRequestProperty("Accept-Encoding", "identity")
