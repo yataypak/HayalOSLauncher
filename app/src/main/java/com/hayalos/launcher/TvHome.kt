@@ -109,43 +109,50 @@ private fun CompactStatusChip(
 }
 
 @Composable
-private fun CompactStatusStrip(ui: UiCtx, compact: Boolean) {
+private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false) {
     val hues = LocalTheme.current.hues
+    val context = LocalContext.current
     val now = rememberNow(1000L)
     val weather = ui.live.weather
     val fx = ui.live.exchangeFeed.items.firstOrNull()
-    val nextPrayer = remember(now, ui.city) { Prayer.next(ui.city, now) }
+    val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
+    val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
     val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)) }
     val dateText = remember(now) { SimpleDateFormat("dd MMM", Locale("tr")).format(Date(now)) }
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
-    val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(13)
-        ?: fx?.title?.takeIf { it.isNotBlank() }?.take(13)
+    val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
+        ?: fx?.title?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
         ?: if (ui.cfg.wExchange.value) "Yükleniyor" else "Kapalı"
-    val prayerValue = nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "Vakit bilgisi yok"
-    val widths = if (compact) listOf(62.dp, 66.dp, 82.dp, 66.dp) else listOf(76.dp, 82.dp, 98.dp, 78.dp)
-
+    val prayerValue = nextPrayer?.let {
+        if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
+    } ?: "Vakit bilgisi yok"
+    val widths = when {
+        narrow -> listOf(42.dp, 44.dp, 56.dp, 46.dp)
+        compact -> listOf(62.dp, 66.dp, 82.dp, 66.dp)
+        else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         CompactStatusChip("HAVA", weatherValue, widths[0], onClick = { ui.go("settings") }) { focused ->
-            if (weather != null) Icon(wxIcon(weather.code), null, tint = if (focused) hues.a else Color(0xFF8CD8FF), modifier = Modifier.size(16.dp))
-            else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = 19.sp, fontWeight = FontWeight.Light)
+            if (weather != null) Icon(wxIcon(weather.code), null, tint = if (focused) hues.a else Color(0xFF8CD8FF), modifier = Modifier.size(if (narrow) 12.dp else 16.dp))
+            else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = if (narrow) 15.sp else 19.sp, fontWeight = FontWeight.Light)
         }
         CompactStatusChip("DÖVİZ", fxValue, widths[1], onClick = { ui.go("control") }) { focused ->
-            Text("₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("NAMAZ", prayerValue, widths[2], onClick = { ui.go("prayer_settings") }) { focused ->
-            Text("☪", color = if (focused) hues.a else Color(0xFFFFD58A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("☪", color = if (focused) hues.a else Color(0xFFFFD58A), fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("SAAT", dateText, widths[3], onClick = { ui.go("settings") }) { focused ->
-            Text(timeText, color = if (focused) hues.a else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(timeText, color = if (focused) hues.a else Color.White, fontSize = if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
         }
-        FocusBox(Modifier.size(38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
+        FocusBox(Modifier.size(if (narrow) 32.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
             Box(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                     .background(if (focused) hues.a.copy(alpha = 0.18f) else Color(0x99131F30))
                     .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(17.dp))
+                Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (narrow) 14.dp else 17.dp))
                 if (ui.live.notifCount > 0) {
                     Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(11.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF5268)), contentAlignment = Alignment.Center) {
                         Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
@@ -154,9 +161,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean) {
             }
         }
     }
-}
-
-@Composable
+}@Composable
 private fun UbuntuDockAction(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -836,7 +841,8 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 760.dp
+        val narrow = maxWidth < 620.dp
+        val compact = maxHeight < 760.dp || narrow
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             UbuntuSideDock(ui)
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
@@ -846,9 +852,12 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
                         Text(greeting() + " • Sinematik ana ekran", color = Ink.muted, fontSize = 8.sp)
                     }
                     Spacer(Modifier.weight(1f))
-                    CompactStatusStrip(ui, compact)
+                    if (!narrow) CompactStatusStrip(ui, compact)
                     Spacer(Modifier.width(5.dp))
                     ThemeChip(ui)
+                }
+                if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CompactStatusStrip(ui, compact = true, narrow = true)
                 }
                 FocusBox(Modifier.fillMaxWidth().height(if (compact) 164.dp else 214.dp), RoundedCornerShape(24.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))
@@ -885,7 +894,8 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 760.dp
+        val narrow = maxWidth < 620.dp
+        val compact = maxHeight < 760.dp || narrow
         Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             UbuntuSideDock(ui)
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -895,9 +905,12 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
                         Text(greeting() + " • Sana özel akış", color = Ink.muted, fontSize = 8.sp)
                     }
                     Spacer(Modifier.weight(1f))
-                    CompactStatusStrip(ui, compact)
+                    if (!narrow) CompactStatusStrip(ui, compact)
                     Spacer(Modifier.width(5.dp))
                     ThemeChip(ui)
+                }
+                if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CompactStatusStrip(ui, compact = true, narrow = true)
                 }
                 FocusBox(Modifier.fillMaxWidth().height(if (compact) 154.dp else 196.dp), RoundedCornerShape(26.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp))
@@ -928,7 +941,8 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(8)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 760.dp
+        val narrow = maxWidth < 620.dp
+        val compact = maxHeight < 760.dp || narrow
         Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             UbuntuSideDock(ui)
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -940,9 +954,12 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                         Text("Akıllı uygulama panon", color = Ink.muted, fontSize = 8.sp)
                     }
                     Spacer(Modifier.weight(1f))
-                    CompactStatusStrip(ui, compact)
+                    if (!narrow) CompactStatusStrip(ui, compact)
                     Spacer(Modifier.width(5.dp))
                     ThemeChip(ui)
+                }
+                if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CompactStatusStrip(ui, compact = true, narrow = true)
                 }
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     FocusBox(Modifier.weight(1.15f).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) { focused ->
