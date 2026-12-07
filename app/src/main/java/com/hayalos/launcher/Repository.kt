@@ -314,7 +314,7 @@ class HayalFeedRepository(context: Context) {
                         return FeedSnapshot(previous, old?.fetchedAt ?: now, "Güncelleme alınamadı • kayıtlı içerik gösteriliyor")
                     }
                     // Boş yanıtı başarılı önbellek sayma; sonraki yenilemede yeniden dene.
-                    return FeedSnapshot(error = "Döviz verisi şu anda alınamadı; yeniden denenecek.")
+                    return FeedSnapshot(error = "Veri şu anda alınamadı; yeniden denenecek.")
                 }
                 dao.put(FeedCacheEntity(key, key, "", encode(items), now))
                 dao.prune(now - 30L * 24 * 60 * 60 * 1000)
