@@ -539,11 +539,17 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
         PageHeader("Bildirim merkezi", "${list.size} bildirim • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack) {
             GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList() }
             Spacer(Modifier.width(8.dp))
-            GlassButton("Erişim izni", Icons.Rounded.Notifications) { ui.go("permissions") }
+            GlassButton("Erişim izni", Icons.Rounded.Notifications) {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    .onFailure { ui.go("permissions") }
+            }
         }
         if (!listenerConnected) Panel(Modifier.fillMaxWidth()) {
             Text("Canlı bildirim bağlantısı kapalı. İzin ve Erişim Merkezi'nden 'HayalOS Bildirim Köprüsü' erişimini etkinleştir; ardından bu ekrana dönüp Yenile'ye bas.", color = Ink.muted, fontSize = 11.sp)
-            GlassButton("Bildirim erişimini ayarla", Icons.Rounded.Notifications) { ui.go("permissions") }
+            GlassButton("Bildirim erişimini ayarla", Icons.Rounded.Notifications) {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    .onFailure { ui.go("permissions") }
+            }
         }
         if (list.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = Ink.muted, fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1183,8 +1189,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
         }
         5 -> listOf(
-            SRow("Dock görünüm stili", "Tema, cam, neon, minimal, macOS, Aurora, Gece ve Kontur görünümleri arasında geçiş yapar", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock", "Aurora", "Gece", "Kontur")[dockAppearancePrefs.getInt("visualStyle", 0).coerceIn(0, 7)]) {
-                dockAppearancePrefs.edit().putInt("visualStyle", (dockAppearancePrefs.getInt("visualStyle", 0) + 1) % 8).apply()
+            SRow("Dock görünüm stili", "Tema, cam, neon, minimal, macOS, Aurora, Gece ve Kontur görünümleri arasında geçiş yapar", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock", "Aurora", "Gece", "Kontur", "Prizma", "Gece Camı", "Titanyum")[dockAppearancePrefs.getInt("visualStyle", 0).coerceIn(0, 10)]) {
+                dockAppearancePrefs.edit().putInt("visualStyle", (dockAppearancePrefs.getInt("visualStyle", 0) + 1) % 11).apply()
                 dockSettingsRevision++
             },
             SRow("Dock Tümü kısayolu", "Dock üzerindeki tüm uygulamalar düğmesini gösterir veya gizler", if (dockAppearancePrefs.getBoolean("showAllButton", true)) "Açık" else "Kapalı") {
@@ -1195,9 +1201,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 dockAppearancePrefs.edit().putBoolean("showBrandMark", !dockAppearancePrefs.getBoolean("showBrandMark", true)).apply()
                 dockSettingsRevision++
             },
+            SRow("Dock uygulama simge şekli", "Dock içindeki uygulama simgelerini yuvarlak, kare, kesik köşe veya yumuşak köşeli yap", listOf("Varsayılan", "Daire", "Kesik köşe", "Kare", "Yumuşak kare")[dockAppearancePrefs.getInt("iconShape", 0).coerceIn(0, 4)]) {
+                val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
+                p.edit().putInt("iconShape", (p.getInt("iconShape", 0) + 1) % 5).apply(); dockSettingsRevision++
+            },
             SRow("Dock simge boyutu", "Dock uygulama simgelerini büyüt veya küçült", "${(ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getFloat("iconScale", 1f) * 100).toInt()}%") {
                 val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
-                val v = p.getFloat("iconScale", 1f); p.edit().putFloat("iconScale", if (v >= 1.45f) .65f else v + .15f).apply(); dockSettingsRevision++
+                val v = p.getFloat("iconScale", 1f); p.edit().putFloat("iconScale", if (v >= 1.95f) .65f else (v + .15f).coerceAtMost(2f)).apply(); dockSettingsRevision++
             },
             SRow("Dock simge aralığı", "Uygulama simgeleri arasındaki boşluk", "${ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE).getInt("itemGap", 4)} dp") {
                 val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
@@ -1317,7 +1327,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 advanced.setSoundLevel(ctx, "music", if (soundMusicLevel >= 100) 10 else soundMusicLevel + 10); soundSettingsRevision++
             },
             SRow("Açılış sesi", "HayalOS açılırken kısa ses efektini çalar veya susturur", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
-            SRow("Medya bildirim erişimi", "Desteklenen uygulamaların oynatma bilgisini okuyabilmek için bildirim erişimini açar", "İzinler") { ui.go("permissions") },
+            SRow("Medya ve bildirim erişimi", "TV ve Mi Box bildirimlerini okuyabilmek için Android bildirim erişimi ekranını açar", "Erişimi aç") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    .onFailure { ui.go("permissions") }
+            },
             SRow("Medya merkezi", "Aktif MediaSession ve oynatma kontrollerini gösterir", "Aç") { ui.go("nowplaying") }
         )
         10 -> listOf(
