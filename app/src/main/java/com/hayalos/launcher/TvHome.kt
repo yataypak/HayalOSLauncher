@@ -207,11 +207,15 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
         }
     }
 
-    val ranked = programs.sortedWith(
+    // Bazı TV Provider uygulamaları farklı satırlara aynı içerik kimliğini verebilir.
+    // LazyRow için kimlikleri tekilleştir; yinelenen anahtar Compose çökmesine yol açabilir.
+    val ranked = programs.distinctBy { it.id }.sortedWith(
         compareByDescending<TvContentItem> { ui.store.counts[it.packageName] ?: 0 }
             .thenByDescending { it.lastEngagement }
     ).take(36)
-    val recentMobile = mobileItems.sortedWith(
+    // Medya sağlayıcıları aynı kimliği birden fazla kez döndürebilir.
+    // LazyRow anahtar çakışmasını önlemek için sıralamadan önce tekilleştir.
+    val recentMobile = mobileItems.distinctBy { it.id }.sortedWith(
         compareByDescending<MobileMediaContent> { it.playing }
             .thenByDescending { it.lastPlayedAt }
     ).take(24)
