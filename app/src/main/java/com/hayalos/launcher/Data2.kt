@@ -255,7 +255,7 @@ fun fetchWeather(city: City): Weather? {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
             "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6"
-        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 6000; instanceFollowRedirects = false; setRequestProperty("Accept", "application/json") }
+        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 6000; instanceFollowRedirects = true; setRequestProperty("Accept", "application/json") }
         if (conn.responseCode != 200) return null
         val j = JSONObject(readBoundedResponse(conn, 512 * 1024))
         val cur = j.getJSONObject("current")
@@ -400,7 +400,11 @@ private fun marketChange(j: JSONObject?): Double? {
 
 /** Veriler halka açık servislerden alınır; erişilemeyen semboller sahte fiyatla doldurulmaz. */
 fun fetchMarketSnapshot(): MarketSnapshot? {
-    val fx = marketJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=TRY,EUR,GBP,CHF")
+    val primaryFx = marketJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=TRY,EUR,GBP,CHF")
+    // Frankfurter yanıt vermezse ücretsiz yedek döviz servisini kullan.
+    val fallbackFx = if (primaryFx?.optJSONObject("rates")?.has("TRY") == true) null
+        else marketJson("https://open.er-api.com/v6/latest/USD")
+    val fx = primaryFx ?: fallbackFx
     val rates = fx?.optJSONObject("rates")
     val usdTry = rates?.optDouble("TRY", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
     val eurUsd = rates?.optDouble("EUR", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
