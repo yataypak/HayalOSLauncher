@@ -642,7 +642,7 @@ fun WidgetLongPressHost(
     )
     val baseHeight = if (themeId == "studio") 145f else 86f
     CompositionLocalProvider(LocalWidgetEditorHost provides key, LocalTheme provides widgetTheme) {
-        FocusBox(if (key == "clock") modifier.wrapContentWidth() else modifier, shape, onLongClick = { editing = true }, onClick = { editing = true }) {
+        FocusBox(if (key == "clock") modifier.wrapContentWidth() else modifier, shape, onLongClick = { editing = true }, onClick = null) {
             if (key == "clock") Box(Modifier.wrapContentWidth()) { content() }
             else ScaledWidgetContent(218f, baseHeight, key, content)
         }
@@ -780,8 +780,8 @@ private fun StudioHomeContent(ui: UiCtx) {
                                     }
                                 }
                             },
-                        onLongClick = null,
-                        onClick = { editingWidget = key }
+                        onLongClick = { editingWidget = key },
+                        onClick = null
                     ) { _ ->
                         StudioWidget(key, ui, Modifier.fillMaxSize())
                     }
