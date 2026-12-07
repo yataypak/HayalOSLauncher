@@ -1193,7 +1193,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         FocusBox(
             Modifier.weight(1.35f).fillMaxHeight(),
             RoundedCornerShape(10.dp),
-            onClick = { ui.go("nowplaying") }
+            onClick = { ui.go(if (continueItems.isNotEmpty()) "nowplaying" else "iptv") }
         ) { focused ->
             Box(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
