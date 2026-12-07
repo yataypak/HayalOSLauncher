@@ -24,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Home
@@ -36,6 +39,9 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -145,6 +151,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip("SAAT", dateText, widths[3], onClick = { ui.go("settings") }) { focused ->
             Text(timeText, color = if (focused) hues.a else Color.White, fontSize = if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
         }
+        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi") { openDevicePanel(context, Settings.Panel.ACTION_WIFI) }
+        DeviceQuickChip(Icons.Rounded.Bluetooth, "Bluetooth") { openDevicePanel(context, Settings.ACTION_BLUETOOTH_SETTINGS) }
+        DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses") { openDevicePanel(context, Settings.ACTION_SOUND_SETTINGS) }
         FocusBox(Modifier.size(if (narrow) 32.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
             Box(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
@@ -161,7 +170,24 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             }
         }
     }
-}@Composable
+}
+
+private fun openDevicePanel(context: android.content.Context, action: String) {
+    runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .recoverCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+@Composable
+private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val hues = LocalTheme.current.hues
+    FocusBox(Modifier.size(32.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color(0x99131F30)).border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
 private fun UbuntuDockAction(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
