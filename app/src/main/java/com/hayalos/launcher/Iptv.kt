@@ -1329,6 +1329,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     item { GlassButton("Filmler", Icons.Rounded.Movie, selected = tab == "movie") { tab = "movie" } }
                     item { GlassButton("Diziler", Icons.Rounded.Movie, selected = tab == "series") { tab = "series" } }
                     item { GlassButton("Favoriler", Icons.Rounded.Favorite, selected = tab == "favorites") { tab = "favorites" } }
+                    item { GlassButton("Kaynak gösterimi", Icons.Rounded.FolderOpen, selected = tab == "sources") { tab = "sources" } }
                     item { GlassButton("Ayarlar", Icons.Rounded.Settings, selected = tab == "settings") { tab = "settings" } }
                 }
             }
@@ -1341,6 +1342,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         GlassButton("Filmler", Icons.Rounded.Movie, Modifier.fillMaxWidth(), selected = tab == "movie") { tab = "movie" }
                         GlassButton("Diziler", Icons.Rounded.Movie, Modifier.fillMaxWidth(), selected = tab == "series") { tab = "series" }
                         GlassButton("Favoriler", Icons.Rounded.Favorite, Modifier.fillMaxWidth(), selected = tab == "favorites") { tab = "favorites" }
+                        GlassButton("Kaynak gösterimi", Icons.Rounded.FolderOpen, Modifier.fillMaxWidth(), selected = tab == "sources") { tab = "sources" }
                         Spacer(Modifier.weight(1f))
                         GlassButton("IPTV Ayarları", Icons.Rounded.Settings, Modifier.fillMaxWidth(), selected = tab == "settings") { tab = "settings" }
                     }
@@ -1373,6 +1375,60 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             },
                             onRefresh = { refresh() }
                         )
+                    } else if (tab == "sources") {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("İçeriklerin hangi kaynaklardan gösterileceğini seç.", color = Ink.muted, fontSize = 11.sp)
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("Kaynak görünümü", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                GlassButton("Yalnızca etkin kaynak", Icons.Rounded.LiveTv, selected = sourceDisplayMode == "active") {
+                                    sourceDisplayMode = "active"
+                                    displayPrefs.edit().putString("mode", "active").apply()
+                                }
+                                GlassButton("Tüm kaynaklar", Icons.Rounded.FolderOpen, selected = sourceDisplayMode == "all") {
+                                    sourceDisplayMode = "all"
+                                    displayPrefs.edit().putString("mode", "all").apply()
+                                }
+                                GlassButton("Seçtiğim kaynaklar", Icons.Rounded.FolderOpen, selected = sourceDisplayMode == "selected") {
+                                    sourceDisplayMode = "selected"
+                                    displayPrefs.edit().putString("mode", "selected").apply()
+                                }
+                                Text(
+                                    when (sourceDisplayMode) {
+                                        "all" -> "Canlı TV, film ve dizi listeleri eklediğin tüm kaynaklardan birleştirilir."
+                                        "selected" -> "Yalnızca aşağıda işaretlediğin kaynakların içerikleri listelenir."
+                                        else -> "Listelerde yalnızca üstte seçili olan kaynak gösterilir."
+                                    },
+                                    color = Ink.muted, fontSize = 10.sp
+                                )
+                            }
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("Kaynak listesi", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                if (sources.isEmpty()) Text("Henüz kaynak eklenmedi.", color = Ink.muted, fontSize = 11.sp)
+                                sources.forEach { source ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        androidx.compose.material3.Checkbox(
+                                            checked = source.id in selectedSourceIds,
+                                            onCheckedChange = { checked ->
+                                                val updated = selectedSourceIds.toMutableSet().apply {
+                                                    if (checked) add(source.id) else remove(source.id)
+                                                }
+                                                selectedSourceIds = updated
+                                                displayPrefs.edit().putStringSet("selected_sources", updated).apply()
+                                            }
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(source.name, color = Ink.text, fontSize = 12.sp)
+                                            Text(source.type.uppercase(), color = Ink.muted, fontSize = 9.sp)
+                                        }
+                                        if (source.id == activeSourceId) Text("Etkin", color = LocalTheme.current.hues.a, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                            GlassButton("İçeriklere dön", Icons.Rounded.LiveTv) { tab = "live" }
+                        }
                     } else {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -1380,7 +1436,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Column(Modifier.widthIn(min = 72.dp, max = 118.dp)) {
-                                Text(currentSource?.name ?: "Kaynak seçilmedi", color = Ink.text, fontSize = 12.sp, maxLines = 1)
+                                Text(
+                                    when (sourceDisplayMode) { "all" -> "Tüm kaynaklar"; "selected" -> "Seçili kaynaklar"; else -> currentSource?.name ?: "Kaynak seçilmedi" },
+                                    color = Ink.text, fontSize = 12.sp, maxLines = 1
+                                )
                                 Text(entries.size.toString() + " içerik", color = Ink.muted, fontSize = 9.sp)
                             }
                             LazyRow(
@@ -1388,7 +1447,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                listOf("live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler").forEach { pair ->
+                                listOf("live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "sources" to "Kaynaklar").forEach { pair ->
                                     item {
                                         GlassButton(pair.second, Icons.Rounded.LiveTv, selected = tab == pair.first) {
                                             tab = pair.first
@@ -1400,7 +1459,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             GlassButton("Kaynak ekle", Icons.Rounded.Add) { showAddDialog = true }
                             GlassButton("Yenile", Icons.Rounded.Refresh) { refresh() }
                         }
-                        if (currentSource == null) {
+                        if (sources.isEmpty()) {
                             Panel(Modifier.fillMaxWidth().weight(1f)) {
                                 Text("İzlemeye başlamak için bir kaynak ekle.", color = Ink.text, fontSize = 18.sp)
                                 Text("M3U / M3U8 bağlantısı, cihazdan .m3u dosyası veya Xtream Codes bilgileri ekleyebilirsin.", color = Ink.muted, fontSize = 12.sp)
