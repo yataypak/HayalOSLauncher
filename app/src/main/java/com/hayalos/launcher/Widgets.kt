@@ -163,7 +163,7 @@ fun tileShape(kind: Int, r: Dp): androidx.compose.ui.graphics.Shape = when (kind
 
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
-fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f) {
+fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0) {
     FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
             targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
@@ -175,7 +175,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-lift"
         )
-        val tileShape = RoundedCornerShape(20.dp)
+        val tileShape = tileShape(shapeKind, 20.dp)
         val tileFill = if (focused) {
             Brush.linearGradient(listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232)))
         } else {
@@ -199,7 +199,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             Image(
                 rememberAppIcon(app),
                 app.label,
-                Modifier.size(size).clip(RoundedCornerShape(14.dp))
+                Modifier.size(size).clip(tileShape(shapeKind, 14.dp))
             )
             if (label) Text(
                 app.label,
@@ -974,15 +974,16 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val advanced = remember(context) { AdvancedPrefs(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
-    val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
+    val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
-    val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 7)
+    val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
     val macStyle = visualStyle == 4 || visualStyle == 5
     val showAllButton = dockPrefs.getBoolean("showAllButton", true)
     val showBorder = dockPrefs.getBoolean("showBorder", true)
     val focusScaleFactor = dockPrefs.getFloat("focusScale", 1.10f).coerceIn(1f, 1.3f)
+    val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val roundness = dockPrefs.getInt("roundness", -1).coerceIn(-1, 44)
     val dockPadding = dockPrefs.getInt("dockPadding", -1).coerceIn(-1, 32)
     val dockRows = advanced.dockRowsFor(t.id)
@@ -1007,6 +1008,9 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         5 -> Brush.horizontalGradient(listOf(Color(0xFF66E6C2), Color(0xFF6B8DFF), Color(0xFFB67BFF)))
         6 -> Brush.horizontalGradient(listOf(Color(0xAA0A101A), Color(0xDD26364D)))
         7 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = .8f), t.hues.b.copy(alpha = .65f)))
+        8 -> Brush.horizontalGradient(listOf(Color(0xFF00D1FF), Color(0xFF7B61FF), Color(0xFFFF4D9D)))
+        9 -> Brush.verticalGradient(listOf(Color(0xFF18243B), Color(0xFF080D18)))
+        10 -> Brush.horizontalGradient(listOf(Color(0xFFB7C6D8), Color(0xFF64748B)))
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
     val dockBackground = when (visualStyle) {
@@ -1016,6 +1020,9 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         6 -> Brush.verticalGradient(listOf(Color(0xEE0A101A).copy(alpha = backgroundAlpha), Color(0xEE26364D).copy(alpha = backgroundAlpha)))
         7 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .24f), t.hues.b.copy(alpha = backgroundAlpha * .28f)))
         3 -> Brush.verticalGradient(listOf(fill.copy(alpha = fill.alpha * .35f), fill.copy(alpha = fill.alpha * .35f)))
+        8 -> Brush.linearGradient(listOf(Color(0x3323CFFF), Color(0x443D2BFF), Color(0x33FF4D9D)))
+        9 -> Brush.verticalGradient(listOf(Color(0xEE101827), Color(0xEE050914)))
+        10 -> Brush.verticalGradient(listOf(Color(0xDDE6EDF5), Color(0xAAC5D0DF)))
         else -> Brush.verticalGradient(listOf(fill, fill))
     }
     Box(
@@ -1032,7 +1039,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
-                        items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 72.dp), label = showLabels, focusScaleFactor = focusScaleFactor) }
+                        items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind) }
                     }
                     if (showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
@@ -1049,7 +1056,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             items(dockItems.drop(rowIndex * perRow).take(perRow), key = { it.pkg }) {
-                                AppTile(it, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 62.dp), label = showLabels, focusScaleFactor = focusScaleFactor)
+                                AppTile(it, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind)
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
@@ -1073,7 +1080,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
-    val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 7)
+    val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
     val showAllButton = dockPrefs.getBoolean("showAllButton", true)
     val showBrandMark = dockPrefs.getBoolean("showBrandMark", true)
     val showBorder = dockPrefs.getBoolean("showBorder", true)
@@ -1108,7 +1115,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 72.dp), label = showLabels, focusScaleFactor = focusScaleFactor) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind) }
             }
         }
         if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
