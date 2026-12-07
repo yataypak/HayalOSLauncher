@@ -348,7 +348,6 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var release by remember { mutableStateOf<HayalRelease?>(null) }
     var message by remember { mutableStateOf("GitHub yayınları kontrol ediliyor…") }
-    var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
     var lastCheck by remember { mutableLongStateOf(maxOf(prefs.getLong("last_check_time", 0L), prefs.getLong("last_auto_check", 0L))) }
     var contentChecking by remember { mutableStateOf(false) }
     var contentMessage by remember { mutableStateOf("İçerik katalogları kontrol edilmeyi bekliyor.") }
@@ -442,15 +441,6 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         Text(line, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     }
                 }
-            }
-        }
-
-        Panel(Modifier.fillMaxWidth(), "Otomatik güncelleme") {
-            Text(if (autoCheck) "Açık • İnternet varken arka planda düzenli kontrol yapılır." else "Kapalı • Güncellemeleri elle kontrol edebilirsin.", color = Ink.text, fontSize = 11.sp)
-            Text("Son kontrol: $checkedText", color = Ink.muted, fontSize = 10.sp)
-            GlassButton(if (autoCheck) "Otomatik kontrolü kapat" else "Otomatik kontrolü aç", Icons.Rounded.Refresh) {
-                autoCheck = !autoCheck; HayalUpdateNotifier.setAutomaticCheck(ctx, autoCheck)
-                Toast.makeText(ctx, if (autoCheck) "Otomatik kontrol açıldı" else "Otomatik kontrol kapatıldı", Toast.LENGTH_SHORT).show()
             }
         }
 
