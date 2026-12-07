@@ -38,6 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -123,7 +124,7 @@ class AdvancedPrefs(context: Context) {
         io.launch {
             try {
             val initialValues = repository.configValues().first()
-            dataStoreValues = initialValues
+            withContext(Dispatchers.Main.immediate) { dataStoreValues = initialValues }
             val migratedHash = initialValues["pin_hash"] as? String
             val migratedSalt = initialValues["pin_salt"] as? String
             val migratedWallpaper = initialValues["wallpaper_uri"] as? String
@@ -143,17 +144,20 @@ class AdvancedPrefs(context: Context) {
             if (hasRecovery && securityEditor.commit()) {
                 repository.removeConfigValues(setOf("pin_hash", "pin_salt", "wallpaper_uri"))
             }
-            dataStoreValues = repository.configValues().first()
-            pinPolicyRevision++
-            dataStoreValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
-            (dataStoreValues["boot_sound"] as? Boolean)?.let { bootSound = it }
-            (dataStoreValues["sound_profile"] as? String)?.let { raw ->
-                soundProfile = safeSoundProfile(raw)
-                if (raw != soundProfile) saveValue("sound_profile", soundProfile)
-            }
-            (dataStoreValues["dock_rows"] as? Int)?.let { dockRows = it.coerceIn(1, 3) }
-            Themes.forEach { theme ->
-                (dataStoreValues["dock_rows.${theme.id}"] as? Int)?.let { themeDockRows[theme.id] = it.coerceIn(1, 3) }
+            val restoredValues = repository.configValues().first()
+            withContext(Dispatchers.Main.immediate) {
+                dataStoreValues = restoredValues
+                pinPolicyRevision++
+                restoredValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
+                (restoredValues["boot_sound"] as? Boolean)?.let { bootSound = it }
+                (restoredValues["sound_profile"] as? String)?.let { raw ->
+                    soundProfile = safeSoundProfile(raw)
+                    if (raw != soundProfile) saveValue("sound_profile", soundProfile)
+                }
+                (restoredValues["dock_rows"] as? Int)?.let { dockRows = it.coerceIn(1, 3) }
+                Themes.forEach { theme ->
+                    (restoredValues["dock_rows.${theme.id}"] as? Int)?.let { themeDockRows[theme.id] = it.coerceIn(1, 3) }
+                }
             }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
