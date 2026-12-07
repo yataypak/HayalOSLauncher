@@ -56,9 +56,10 @@ Kurulu sürümü, yayın bilgisini ve mevcut değişiklik notlarını görüntü
 
 HayalOS ana ekranı, televizyon mesafesinden rahat okunacak şekilde büyük içerik alanları ve kumandayla izlenebilen odak durumları etrafında tasarlanır.
 
-- 24 tema seçeneği; sinematik, OLED, neon, cam, minimalist, yaşam paneli ve yayın merkezi yaklaşımları.
-- Her temada farklı ana ekran yerleşimleri, kart görünümleri, saat sunumları ve Dock düzenleri.
-- Cosmic Infinity, Obsidian Luxury, Cyber Dimension, Quantum Glass, Nebula, Aurora, Sunset Drift, Midnight Ocean, Crimson Forge, Sakura, Horizon One, Atlas Living, Zen Sanctuary, Cinema Immersion, Vatan & Miras, Apple TV Experience, webOS Cinema, Google TV Style, Fire TV Style, Samsung Tizen Style, Nova Prime, Aether Glass ve Noir Luxe gibi tema tasarımları.
+- Üç ayrı ana tema karakteri: CINEMA (geniş afiş ve poster rafları), AURORA (sol Dock ve kişisel içerik akışı), MOSAIC (büyük kütüphane panosu ve uygulama ızgarası).
+- Tema değiştirildiğinde ilgili ana ekran düzeni, kart ölçüleri, görünürlük ve kişiselleştirme tercihleri ayrı korunur.
+- Ubuntu esintili sol Dock menüsü: Ana ekran, Canlı TV, Oyunlar, Uygulamalar, Medya, Arama, Favoriler ve Ayarlar kısayolları; sabitlenmiş uygulama simgeleri.
+- Üst hızlı durum şeridi: hava durumu, döviz, sıradaki namaz vakti, saat ve okunmamış bildirim sayacı.
 - Odaklanan kart için büyüme ve vurgu seçenekleri.
 - Arayüz yazı ölçeği, cam/panel yoğunluğu ve animasyon tercihleri.
 - Sinema, Oyun, Gece, Minimal, Tasarruf ve Varsayılan akıllı sahneleri.
