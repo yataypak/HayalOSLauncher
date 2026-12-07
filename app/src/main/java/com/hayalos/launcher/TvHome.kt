@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -1075,7 +1074,7 @@ private data class MosaicMediaEntry(
 )
 
 @Composable
-private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color) {
+private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var libraryItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -1157,7 +1156,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color) {
     val libraryPosters = libraryItems.take(6)
 
     Row(
-        Modifier.fillMaxWidth().weight(1f),
+        modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         FocusBox(
@@ -1274,7 +1273,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactStatusStrip(ui, compact = true, narrow = true)
                 }
-                MosaicMediaPanels(ui, compact, theme.hues.a)
+                MosaicMediaPanels(ui, compact, theme.hues.a, Modifier.weight(1f))
                 PublishedContentRail(ui, compact)
                 ThemeExtraWidgets(ui, theme, compact)
                 if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
