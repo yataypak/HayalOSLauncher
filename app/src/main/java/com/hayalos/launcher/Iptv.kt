@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -1326,7 +1327,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     item { GlassButton("Ana ekran", Icons.Rounded.Home) { onBack() } }
                     item { GlassButton("Canlı TV", Icons.Rounded.LiveTv, selected = tab == "live") { tab = "live" } }
-                    item { GlassButton("Uygulamalar", Icons.Rounded.Add) { ui.goApps("Tümü") } }
+                    item { GlassButton("Uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") } }
                     item { GlassButton("Filmler", Icons.Rounded.Movie, selected = tab == "movie") { tab = "movie" } }
                     item { GlassButton("Diziler", Icons.Rounded.Movie, selected = tab == "series") { tab = "series" } }
                     item { GlassButton("Favoriler", Icons.Rounded.Favorite, selected = tab == "favorites") { tab = "favorites" } }
