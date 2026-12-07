@@ -168,11 +168,12 @@ object MobileMediaContentRepository {
                     MediaMetadata.METADATA_KEY_ART_URI
                 ).firstNotNullOfOrNull { key ->
                     metadata.getString(key)?.takeIf { it.isNotBlank() }
-                }.orEmpty()
+                } ?: description?.iconUri?.toString()?.takeIf { it.isNotBlank() }.orEmpty()
                 val bitmap = runCatching {
                     metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
                         ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                         ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                        ?: description?.iconBitmap
                 }.getOrNull()
                 val state = playback?.state ?: 0
                 val position = playback?.position?.coerceAtLeast(0L) ?: 0L
