@@ -994,6 +994,9 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         4, 5 -> RoundedCornerShape(30.dp)
         6 -> RoundedCornerShape(8.dp)
         7 -> RoundedCornerShape(22.dp)
+        8 -> RoundedCornerShape(26.dp)
+        9 -> RoundedCornerShape(12.dp)
+        10 -> RoundedCornerShape(6.dp)
         else -> when (t.dockStyle) {
             0, 2 -> RoundedCornerShape(40.dp)
             3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
@@ -1091,12 +1094,17 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         1 -> RoundedCornerShape(28.dp)
         2 -> RoundedCornerShape(18.dp)
         3 -> RoundedCornerShape(8.dp)
-        4 -> RoundedCornerShape(30.dp)
+        4, 8 -> RoundedCornerShape(30.dp)
+        9 -> RoundedCornerShape(12.dp)
+        10 -> RoundedCornerShape(6.dp)
         else -> RoundedCornerShape(30.dp)
     }
     val railBackground = when (visualStyle) {
         2 -> Brush.verticalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .3f), t.hues.b.copy(alpha = backgroundAlpha * .4f), t.hues.c.copy(alpha = backgroundAlpha * .3f)))
         4 -> Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha)))
+        8 -> Brush.verticalGradient(listOf(Color(0x3323CFFF), Color(0x443D2BFF), Color(0x33FF4D9D)))
+        9 -> Brush.verticalGradient(listOf(Color(0xEE101827), Color(0xEE050914)))
+        10 -> Brush.verticalGradient(listOf(Color(0xDDE6EDF5), Color(0xAAC5D0DF)))
         3 -> Brush.verticalGradient(listOf(t.panelFill.copy(alpha = backgroundAlpha * .25f), t.panelFill.copy(alpha = backgroundAlpha * .25f)))
         else -> Brush.verticalGradient(listOf(t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f)), t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))))
     }
