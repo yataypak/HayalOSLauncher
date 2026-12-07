@@ -185,7 +185,6 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         persist("module.$key", enabled)
     }
 
-    /** Widget Studio ve ayarlar aynı tema kapsamlı widget tercihini kullanır. */
     fun setWidgetEnabled(key: String, enabled: Boolean) {
         if (enabled) {
             when (key) {
