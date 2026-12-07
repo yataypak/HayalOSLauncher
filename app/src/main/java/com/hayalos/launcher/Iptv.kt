@@ -1360,8 +1360,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 label = { Text("Kanal, film veya dizi ara") },
                                 leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
                             )
-                            val adultTerms = listOf("xxx", "adult", "18+", "porn", "porno", "erotik", "sex", "hot")
-                            val catalogEntries = entries.filterNot { item ->
+                            val catalogEntries = entries.distinctBy { it.id }.filterNot { item ->
                                 IptvPreferences.hideAdult(context) &&
                                     (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
                             }
@@ -2203,7 +2202,7 @@ private fun IptvPlayerScreen(
     val availableKinds = listOf("live", "movie", "series", "episode")
         .filter { kind -> entries.any { it.kind == kind } }
     val availableSeasons = entries.filter { it.kind == "episode" }.map { it.group }.distinct().sorted()
-    val visibleItems = entries.filter {
+    val visibleItems = entries.distinctBy { it.id }.filter {
         it.kind == selectedKind && (selectedKind != "episode" || selectedSeason == "Tümü" || it.group == selectedSeason)
     }.filterNot { item ->
         IptvPreferences.hideAdult(context) &&
