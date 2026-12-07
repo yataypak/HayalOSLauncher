@@ -263,7 +263,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     val prefs = remember(context) { context.getSharedPreferences("hayalos_side_dock", android.content.Context.MODE_PRIVATE) }
     var hidden by rememberSaveable { mutableStateOf(false) }
     var showTimer by rememberSaveable { mutableStateOf(false) }
-    val autoHideSeconds = remember { prefs.getInt("autoHideSeconds", 0).coerceIn(0, 300) }
+    var autoHideSeconds by remember { mutableIntStateOf(prefs.getInt("autoHideSeconds", 0).coerceIn(0, 300)) }
 
     LaunchedEffect(hidden, autoHideSeconds) {
         if (!hidden && autoHideSeconds > 0) {
@@ -282,6 +282,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
                 listOf(0 to "Kapalı • Elle gizle", 15 to "15 saniye", 30 to "30 saniye", 60 to "1 dakika", 300 to "5 dakika").forEach { (seconds, label) ->
                     FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(10.dp), onClick = {
                         prefs.edit().putInt("autoHideSeconds", seconds).apply()
+                        autoHideSeconds = seconds
                         showTimer = false
                     }) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
