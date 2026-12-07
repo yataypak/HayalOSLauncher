@@ -232,7 +232,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var page by remember { mutableStateOf("home") }
     var perfReturnPage by remember { mutableStateOf("settings") }
     var appsTab by remember { mutableStateOf("Tümü") }
-    var booting by remember { mutableStateOf(cfg.boot.value) }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
     var renaming by remember { mutableStateOf<TvApp?>(null) }
     var quick by remember { mutableStateOf(false) }
@@ -283,15 +282,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         }
     }
 
-    LaunchedEffect(booting) {
-        if (booting) {
-            if (advanced.bootSound) playHayalBootSound()
-            // Ana ekranı uygulama taramasına bağlama: ikonlar arka planda yüklenirken
-            // launcher kabuğu kısa animasyondan hemen sonra kullanılabilir olsun.
-            delay(650)
-            booting = false
-        }
-        if (!booting && Perf.homeMs < 0) Perf.homeMs = Perf.since()
+    LaunchedEffect(Unit) {
+        // Açılış animasyonu kaldırıldı: ilk karede doğrudan ana ekranı göster.
+        if (Perf.homeMs < 0) Perf.homeMs = Perf.since()
     }
     LaunchedEffect(page) {
         // Ekran değiştiğinde yarım kalan çoklu basış zamanlayıcılarını ve tuş durumlarını sıfırla.
@@ -506,7 +499,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         ) {
             ThemeBackground(theme, cfg.anim.value, cfg.motionSpeed.intValue)
             WallpaperLayer()
-            if (booting) BootScreen() else pageStateHolder.SaveableStateProvider(page) {
+            pageStateHolder.SaveableStateProvider(page) {
                 when (page) {
                 "apps" -> AppsPage(ui, visibleApps, appsTab) { page = "home" }
                 "recent" -> RecentAppsPage(ui) { page = "home" }
@@ -547,7 +540,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             }
             if (quick) QuickSettingsDialog(ui) { quick = false }
             if (noteEdit) NoteDialog(cfg.note.value, { cfg.saveNote(it) }) { noteEdit = false }
-            NotificationHeadsUp(ui, visible = !booting && page != "notif")
+            NotificationHeadsUp(ui, visible = page != "notif")
             renaming?.let { app ->
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }
