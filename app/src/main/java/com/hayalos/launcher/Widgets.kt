@@ -1074,6 +1074,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
 /** Dikey dock (Midnight Ocean). */
 @Composable
 fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+    val iconShapeKind = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE).getInt("iconShape", 0).coerceIn(0, 4) }
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
