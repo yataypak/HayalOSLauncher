@@ -70,13 +70,13 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
 
 
 @Composable
-private fun ActiveMediaRail(ui: UiCtx, items: List<MobileMediaContent>, compact: Boolean) {
+private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, compact: Boolean) {
     val context = LocalContext.current
-    if (items.isEmpty()) return
+    if (mediaItems.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("ŞU AN İZLENENLER VE SON OYNATILANLAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(items, key = { "active-" + it.id }) { item ->
+            items(mediaItems, key = { "active-" + it.id }) { item ->
                 val app = ui.apps.firstOrNull { it.pkg == item.packageName }
                 FocusBox(
                     Modifier.width(if (compact) 104.dp else 124.dp).height(if (compact) 132.dp else 150.dp),
@@ -173,7 +173,9 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     mobile && mobileMediaAccess -> "Oynatma bekleniyor"
                     mobile -> "Medya erişimi gerekli"
                     permissionGranted -> "${ranked.size} içerik"
-                    else -> "TV içerik izni gerekli"
+                    recentMobile.isNotEmpty() -> "${recentMobile.size} oynatma"
+                    mobileMediaAccess -> "Oynatma bekleniyor"
+                    else -> "Medya erişimi gerekli"
                 },
                 color = Color(0xFF9EACC0),
                 fontSize = 8.sp
