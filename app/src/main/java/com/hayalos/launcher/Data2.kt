@@ -404,7 +404,7 @@ fun fetchMarketSnapshot(): MarketSnapshot? {
     // Frankfurter yanıt vermezse ücretsiz yedek döviz servisini kullan.
     val fallbackFx = if (primaryFx?.optJSONObject("rates")?.has("TRY") == true) null
         else marketJson("https://open.er-api.com/v6/latest/USD")
-    val fx = primaryFx ?: fallbackFx
+    val fx = if (primaryFx?.optJSONObject("rates")?.has("TRY") == true) primaryFx else fallbackFx
     val rates = fx?.optJSONObject("rates")
     val usdTry = rates?.optDouble("TRY", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
     val eurUsd = rates?.optDouble("EUR", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
