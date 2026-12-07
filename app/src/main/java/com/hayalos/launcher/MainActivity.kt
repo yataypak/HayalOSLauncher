@@ -106,7 +106,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     val live = remember { Live() }
     val feedRepository = remember { HayalFeedRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
-    LaunchedEffect(theme.id) { WidgetLayoutState.load(ctx, theme.id, defaultWidgetsForTheme(theme.id)) }
+    LaunchedEffect(theme.id) {
+        // Bozuk/uyumsuz bir widget tercihi uygulamanın açılışını durdurmasın.
+        runCatching { WidgetLayoutState.load(ctx, theme.id, defaultWidgetsForTheme(theme.id)) }
+    }
     // Keep each destination composition state while navigating between launcher pages.
     val pageStateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
