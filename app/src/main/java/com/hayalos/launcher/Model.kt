@@ -27,6 +27,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
@@ -502,20 +503,22 @@ class Store(private val p: SharedPreferences, context: Context) {
                 key in setOf("fav", "hidden", "dock", "app_widgets") ||
                     key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
             }
-            if (legacyKeys.isNotEmpty() && restoreLegacyPreferences(legacyKeys)) {
+            if (legacyKeys.isNotEmpty() && withContext(Dispatchers.Main.immediate) { restoreLegacyPreferences(legacyKeys) }) {
                 repository.removeConfigValues(legacyKeys.keys)
             }
             val rows = db.all()
             if (rows.isEmpty()) {
-                val legacy = snapshotRows()
+                val legacy = withContext(Dispatchers.Main.immediate) { snapshotRows() }
                 if (legacy.isNotEmpty()) db.upsertAll(legacy)
             } else {
-                favorites = rows.filter { it.favorite }.map { it.packageName }.toSet()
-                hidden = rows.filter { it.hidden }.map { it.packageName }.toSet()
-                counts.clear(); rows.filter { it.launchCount > 0 }.forEach { counts[it.packageName] = it.launchCount }
-                last.clear(); rows.filter { it.lastLaunched > 0 }.forEach { last[it.packageName] = it.lastLaunched }
-                names.clear(); rows.filter { it.customName.isNotBlank() }.forEach { names[it.packageName] = it.customName }
-                dock = rows.filter { it.dockPosition >= 0 }.sortedBy { it.dockPosition }.map { it.packageName }
+                withContext(Dispatchers.Main.immediate) {
+                    favorites = rows.filter { it.favorite }.map { it.packageName }.toSet()
+                    hidden = rows.filter { it.hidden }.map { it.packageName }.toSet()
+                    counts.clear(); rows.filter { it.launchCount > 0 }.forEach { counts[it.packageName] = it.launchCount }
+                    last.clear(); rows.filter { it.lastLaunched > 0 }.forEach { last[it.packageName] = it.lastLaunched }
+                    names.clear(); rows.filter { it.customName.isNotBlank() }.forEach { names[it.packageName] = it.customName }
+                    dock = rows.filter { it.dockPosition >= 0 }.sortedBy { it.dockPosition }.map { it.packageName }
+                }
             }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
