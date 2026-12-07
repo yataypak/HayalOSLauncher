@@ -247,7 +247,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             noteEdit -> noteEdit = false
             quick -> quick = false
             sheet != null -> sheet = null
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings") -> page = "settings"
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings", "perf") -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
