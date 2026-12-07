@@ -1045,6 +1045,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var addError by remember { mutableStateOf("") }
+    var pendingCommunitySource by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val currentSource = sources.firstOrNull { it.id == activeSourceId }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1321,23 +1322,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             activeSourceId = activeSourceId,
                             onAdd = { showAddDialog = true },
                             onAddCommunity = { name, address, epg ->
-                                val existing = sources.firstOrNull { it.type == "m3u" && it.address == address }
-                                if (existing != null) {
-                                    activeSourceId = existing.id
-                                    tab = "live"
-                                } else {
-                                    val communitySource = IptvSource(
-                                        id = UUID.randomUUID().toString(),
-                                        name = name,
-                                        type = "m3u",
-                                        address = normalizeCommunityPlaylistAddress(address),
-                                        epgUrl = epg
-                                    )
-                                    sources = sources + communitySource
-                                    IptvVault.save(context, sources)
-                                    activeSourceId = communitySource.id
-                                    tab = "live"
-                                }
+                                pendingCommunitySource = Triple(name, address, epg)
                             },
                             onSelect = { activeSourceId = it },
                             onEdit = { beginEditSource(it) },
@@ -1527,6 +1512,73 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             },
             confirmButton = { TextButton(onClick = { saveEditedSource() }) { Text("Kaydet") } },
             dismissButton = { TextButton(onClick = { editingSource = null }) { Text("Vazgeç") } }
+        )
+    }
+
+    pendingCommunitySource?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { pendingCommunitySource = null },
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Topluluk kaynağı ekleme uyarısı", color = Ink.text)
+                    Text(pending.first, color = LocalTheme.current.hues.a, fontSize = 12.sp)
+                }
+            },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 360.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Bu liste, HayalOS tarafından işletilmeyen üçüncü taraf bir GitHub projesinden alınır. HayalOS yalnızca bağlantıyı ekler; listedeki yayınları barındırmaz, doğrulamaz veya kontrol etmez.",
+                        color = Ink.text,
+                        fontSize = 12.sp
+                    )
+                    Panel(Modifier.fillMaxWidth()) {
+                        Text("ÖNEMLİ BİLGİLENDİRME", color = Color(0xFFFFC36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Kaynağın güvenilirliğini, yayınların çalışırlığını, içeriklerin doğruluğunu ve bulunduğun ülkedeki yasal uygunluğunu kontrol etmek tamamen kullanıcının sorumluluğundadır. Yalnızca izleme ve erişim hakkına sahip olduğun içerikleri kullanmalısın.",
+                            color = Ink.text,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Text(
+                        "Üçüncü taraf bağlantılar değişebilir, kapanabilir veya istenmeyen içerik barındırabilir. Kaynağı ekleyerek bu riskleri kabul etmiş olursun. HayalOS, üçüncü taraf yayınların içeriği veya kullanımından sorumlu değildir.",
+                        color = Ink.muted,
+                        fontSize = 10.sp
+                    )
+                    Text("Kaynak: ${pending.second}", color = Ink.muted, fontSize = 9.sp, maxLines = 3)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val selected = pendingCommunitySource
+                    pendingCommunitySource = null
+                    if (selected != null) {
+                        val address = normalizeCommunityPlaylistAddress(selected.second)
+                        val existing = sources.firstOrNull { it.type == "m3u" && it.address == address }
+                        if (existing != null) {
+                            activeSourceId = existing.id
+                            tab = "live"
+                        } else {
+                            val communitySource = IptvSource(
+                                id = UUID.randomUUID().toString(),
+                                name = selected.first,
+                                type = "m3u",
+                                address = address,
+                                epgUrl = selected.third
+                            )
+                            sources = sources + communitySource
+                            IptvVault.save(context, sources)
+                            activeSourceId = communitySource.id
+                            tab = "live"
+                        }
+                    }
+                }) { Text("Kabul et ve kaynağı ekle") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCommunitySource = null }) { Text("Vazgeç") }
+            }
         )
     }
 
