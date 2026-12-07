@@ -560,7 +560,7 @@ fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     else -> false
 }
 
-private fun widgetTitle(key: String): String = when (key) {
+fun widgetTitle(key: String): String = when (key) {
     "clock" -> "Saat ve tarih"
     "weather" -> "Hava durumu"
     "prayer" -> "Namaz vakitleri"
