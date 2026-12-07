@@ -974,6 +974,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val context = LocalContext.current
     val advanced = remember(context) { AdvancedPrefs(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
@@ -1074,7 +1075,6 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
 /** Dikey dock (Midnight Ocean). */
 @Composable
 fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
-    val iconShapeKind = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE).getInt("iconShape", 0).coerceIn(0, 4) }
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
