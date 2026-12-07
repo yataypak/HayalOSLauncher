@@ -1128,7 +1128,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Arka plan hareket hızı", "Canlı tema ışıklarının hareket temposunu ayarlar", listOf("Yavaş", "Dengeli", "Canlı")[c.motionSpeed.intValue.coerceIn(0, 2)]) { c.cycle("motionSpeed", c.motionSpeed, 3) },
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
-            SRow("Açılış animasyonu", "Logo, ışık halkası ve parçacık girişi", onOff(c.boot.value)) { c.flip("boot", c.boot) },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") },
         )
         2 -> listOf(
