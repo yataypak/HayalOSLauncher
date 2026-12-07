@@ -438,7 +438,10 @@ fun WidgetEditDialog(
             .getString(if (key == "sports") "sports" else "news", "") ?: "")
     }
     val baseDensity = LocalDensity.current
-    val compactMobile = LocalConfiguration.current.screenWidthDp < 600
+    val screenConfig = LocalConfiguration.current
+    val compactMobile = screenConfig.screenWidthDp < 600
+    val maxWidgetHeight = if (screenConfig.screenHeightDp < 760) 150f else 260f
+    val currentWidgetHeight = WidgetLayoutState.height(key).coerceIn(72, maxWidgetHeight.toInt())
     val menuDensity = if (compactMobile) Density(baseDensity.density * 0.62f, baseDensity.fontScale / 0.62f) else baseDensity
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalDensity provides menuDensity) {
@@ -459,11 +462,11 @@ fun WidgetEditDialog(
             }
             Text("İçerik ölçeği: %${(WidgetLayoutState.contentScale(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
             Slider(value = WidgetLayoutState.contentScale(key), onValueChange = { WidgetLayoutState.setContentScale(context, themeId, key, it) }, valueRange = 0.7f..1.5f)
-            Text("Yükseklik: ${WidgetLayoutState.height(key)} dp", color = Ink.muted, fontSize = 10.sp)
+            Text("Yükseklik: ${currentWidgetHeight} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) - 12) }
-                Slider(value = WidgetLayoutState.height(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 72f..360f, modifier = Modifier.weight(1f))
-                GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, height = WidgetLayoutState.height(key) + 12) }
+                GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, height = (currentWidgetHeight - 12).coerceAtLeast(72)) }
+                Slider(value = currentWidgetHeight.toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 72f..maxWidgetHeight, modifier = Modifier.weight(1f))
+                GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, height = (currentWidgetHeight + 12).coerceAtMost(maxWidgetHeight.toInt())) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }

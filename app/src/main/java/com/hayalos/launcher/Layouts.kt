@@ -70,7 +70,7 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme, compact: Boolean = false) {
         ) {
             items(visible, key = { it }) { key ->
                 val customWidth = WidgetLayoutState.width(key)
-                val customHeight = WidgetLayoutState.height(key)
+                val customHeight = WidgetLayoutState.height(key).coerceAtMost(if (compact) 150 else 260)
                 val visibleWidgetKeys = visible.toSet()
                 FocusBox(
                     Modifier.width(customWidth.coerceIn(120, 640).dp).height(customHeight.coerceIn(72, 360).dp)

@@ -656,6 +656,8 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                 }
             }
 
+            ThemeExtraWidgets(ui, theme, compact)
+
             if (ui.cfg.wDock.value && !LocalHideDock.current) {
                 Box(Modifier.fillMaxWidth().height(if (compact) 42.dp else 50.dp), contentAlignment = Alignment.Center) {
                     DockBar(ui, Modifier.fillMaxWidth(.52f).height(if (compact) 40.dp else 48.dp), if (compact) 28.dp else 34.dp)
