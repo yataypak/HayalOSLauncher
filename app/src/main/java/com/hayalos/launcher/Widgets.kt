@@ -985,7 +985,6 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val showAllButton = dockPrefs.getBoolean("showAllButton", true)
     val showBorder = dockPrefs.getBoolean("showBorder", true)
     val focusScaleFactor = dockPrefs.getFloat("focusScale", 1.10f).coerceIn(1f, 1.3f)
-    val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val roundness = dockPrefs.getInt("roundness", -1).coerceIn(-1, 44)
     val dockPadding = dockPrefs.getInt("dockPadding", -1).coerceIn(-1, 32)
     val dockRows = advanced.dockRowsFor(t.id)
@@ -1080,6 +1079,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val g = LocalGlass.current
     val context = LocalContext.current
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
