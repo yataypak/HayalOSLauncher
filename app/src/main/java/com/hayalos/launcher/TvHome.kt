@@ -1002,25 +1002,26 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color) {
                 }
             }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(4)
 
-            val catalog = snapshot.third.asSequence()
-                .filter { it.kind in setOf("movie", "series", "live") }
-                .distinctBy { it.sourceId + "|" + it.id }
-                .sortedByDescending { it.kind == "movie" || it.kind == "series" }
-                .take(16)
-                .map {
-                    MosaicMediaEntry(
-                        id = "iptv:${it.sourceId}:${it.id}",
-                        title = it.title,
-                        subtitle = it.group.ifBlank { it.sourceName },
-                        artwork = it.logo,
-                        packageName = "",
-                        kind = it.kind,
-                        timestamp = 0L
-                    )
-                }.toList()
+            val catalog = listOf("movie", "series", "live").flatMap { kind ->
+                snapshot.third.asSequence()
+                    .filter { it.kind == kind }
+                    .distinctBy { it.sourceId + "|" + it.id }
+                    .take(4)
+                    .map {
+                        MosaicMediaEntry(
+                            id = "iptv:${it.sourceId}:${it.id}",
+                            title = it.title,
+                            subtitle = it.group.ifBlank { it.sourceName },
+                            artwork = it.logo,
+                            packageName = "",
+                            kind = it.kind,
+                            timestamp = 0L
+                        )
+                    }.toList()
+            }
 
             continueItems = recent
-            libraryItems = (recent + catalog).distinctBy { it.id }.take(12)
+            libraryItems = (catalog + recent).distinctBy { it.id }.take(12)
 
             val missing = (recent + catalog).filter { it.artwork.isBlank() }.take(6)
             val posters = withContext(Dispatchers.IO) {
