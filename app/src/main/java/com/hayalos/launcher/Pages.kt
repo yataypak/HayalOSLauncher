@@ -1186,7 +1186,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Dock görünüm stili", "Tema, cam, neon, minimal, macOS, Aurora, Gece ve Kontur görünümleri arasında geçiş yapar", listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock", "Aurora", "Gece", "Kontur")[dockAppearancePrefs.getInt("visualStyle", 0).coerceIn(0, 7)]) {
                 dockAppearancePrefs.edit().putInt("visualStyle", (dockAppearancePrefs.getInt("visualStyle", 0) + 1) % 8).apply()
                 dockSettingsRevision++
-            }
+            },
             SRow("Dock Tümü kısayolu", "Dock üzerindeki tüm uygulamalar düğmesini gösterir veya gizler", if (dockAppearancePrefs.getBoolean("showAllButton", true)) "Açık" else "Kapalı") {
                 dockAppearancePrefs.edit().putBoolean("showAllButton", !dockAppearancePrefs.getBoolean("showAllButton", true)).apply()
                 dockSettingsRevision++
