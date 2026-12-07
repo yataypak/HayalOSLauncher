@@ -140,7 +140,7 @@ private data class IptvProgram(
     val endMillis: Long
 )
 
-private data class IptvEntry(
+internal data class IptvEntry(
     val id: String,
     val name: String,
     val streamUrl: String,
@@ -193,7 +193,7 @@ object IptvHomeContentRepository {
         }
     }.getOrDefault(emptyList())
 
-    private fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
+    internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
         runCatching {
             val merged = read(context).filterNot { it.sourceId == source.id }.toMutableList()
             entries.asSequence()
