@@ -75,7 +75,7 @@ private fun compareVersionLabels(a: String, b: String): Int {
     return 0
 }
 
-private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): HayalRelease? {
+private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
     val channel = if (debugBuild) "debug" else "ci"
     val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-$channel\\.(\\d+)$", RegexOption.IGNORE_CASE)
     val expectedAsset = if (debugBuild) "app-debug.apk" else "app-release.apk"
@@ -123,7 +123,7 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): Haya
                 asset.optLong("size", 0L) <= 0L) continue
             val candidateUrl = asset.optString("browser_download_url")
             val uri = runCatching { Uri.parse(candidateUrl) }.getOrNull()
-            if (uri?.scheme == "https" &&
+            if (uri != null && uri.scheme == "https" &&
                 uri.host.equals("github.com", ignoreCase = true) &&
                 uri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/download/")) {
                 apkUrl = candidateUrl
@@ -134,7 +134,7 @@ private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): Haya
 
         val pageUrl = item.optString("html_url")
         val pageUri = runCatching { Uri.parse(pageUrl) }.getOrNull()
-        if (pageUri?.scheme != "https" || !pageUri.host.equals("github.com", ignoreCase = true) ||
+        if (pageUri == null || pageUri.scheme != "https" || !pageUri.host.equals("github.com", ignoreCase = true) ||
             !pageUri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/tag/")) continue
 
         val found = HayalRelease(
@@ -335,7 +335,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     LaunchedEffect(refresh) {
         loading = true
-        val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug"), ctx) } }
+        val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) } }
         release = check.getOrNull()
         message = when {
             check.isFailure -> "Güncelleme kontrolü başarısız: ${check.exceptionOrNull()?.message ?: "bağlantı hatası"}"
