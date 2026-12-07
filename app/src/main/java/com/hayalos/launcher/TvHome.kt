@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -248,8 +249,8 @@ private fun UbuntuDockAction(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(icon, null, tint = if (active) hues.a else Color(0xFFD5DFEC), modifier = Modifier.size(17.dp))
-                Text(label, color = if (active) Color.White else Color(0xFF9EACC0), fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                Icon(icon, null, tint = if (active) hues.a else if (LocalTheme.current.light) Color(0xFF455468) else Color(0xFFD5DFEC), modifier = Modifier.size(17.dp))
+                Text(label, color = if (active) (if (LocalTheme.current.light) Color(0xFF1C2938) else Color.White) else if (LocalTheme.current.light) Color(0xFF526174) else Color(0xFF9EACC0), fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -308,8 +309,8 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     } else {
         Column(modifier.width(82.dp).fillMaxHeight()
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xEE202D40), Color(0xE9111C2B), Color(0xD908111E))))
-            .border(1.dp, hues.a.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
+            .background(if (LocalTheme.current.light) Color(0xF2E8EEF3) else Brush.verticalGradient(listOf(Color(0xEE202D40), Color(0xE9111C2B), Color(0xD908111E))))
+            .border(1.dp, hues.a.copy(alpha = 0.32f), RoundedCornerShape(22.dp))
             .padding(horizontal = 6.dp, vertical = 9.dp).focusGroup(),
             verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically,
