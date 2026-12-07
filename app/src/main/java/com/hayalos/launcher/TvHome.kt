@@ -259,30 +259,80 @@ private fun UbuntuDockAction(
 @Composable
 private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     val hues = LocalTheme.current.hues
-    Column(
-        modifier.width(82.dp).fillMaxHeight()
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("hayalos_side_dock", android.content.Context.MODE_PRIVATE) }
+    var hidden by rememberSaveable { mutableStateOf(false) }
+    var showTimer by rememberSaveable { mutableStateOf(false) }
+    val autoHideSeconds = remember { prefs.getInt("autoHideSeconds", 0).coerceIn(0, 300) }
+
+    LaunchedEffect(hidden, autoHideSeconds) {
+        if (!hidden && autoHideSeconds > 0) {
+            delay(autoHideSeconds * 1000L)
+            hidden = true
+        }
+    }
+
+    if (showTimer) {
+        Dialog(onDismissRequest = { showTimer = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.width(310.dp).clip(RoundedCornerShape(20.dp))
+                .background(Color(0xFF172438)).border(1.dp, hues.a.copy(alpha = .5f), RoundedCornerShape(20.dp))
+                .padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Yan menü otomatik gizleme", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Menü açıldıktan sonra ne zaman gizlensin?", color = Color(0xFFB9C7DA), fontSize = 10.sp)
+                listOf(0 to "Kapalı • Elle gizle", 15 to "15 saniye", 30 to "30 saniye", 60 to "1 dakika", 300 to "5 dakika").forEach { (seconds, label) ->
+                    FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(10.dp), onClick = {
+                        prefs.edit().putInt("autoHideSeconds", seconds).apply()
+                        showTimer = false
+                    }) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                            .background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .05f))
+                            .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                            Text(label, color = Color.White, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (hidden) {
+        FocusBox(Modifier.padding(start = 3.dp).width(22.dp).height(64.dp),
+            RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp), onClick = { hidden = false }) { focused ->
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp))
+                .background(if (focused) hues.a.copy(alpha = .35f) else Color(0xCC111C2B))
+                .border(1.dp, hues.a.copy(alpha = .5f), RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Menu, "Yan menüyü göster", tint = Color.White, modifier = Modifier.size(14.dp))
+            }
+        }
+    } else {
+        Column(modifier.width(82.dp).fillMaxHeight()
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.verticalGradient(listOf(Color(0xEE202D40), Color(0xE9111C2B), Color(0xD908111E))))
             .border(1.dp, hues.a.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 6.dp, vertical = 9.dp)
-            .focusGroup(),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.06f)),
-            contentAlignment = Alignment.Center
-        ) { HLogo(34.dp) }
-        UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
-        UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
-        UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
-        UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
-        UbuntuDockAction("ARA", Icons.Rounded.Search) { ui.go("search") }
-        Spacer(Modifier.weight(1f))
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.fillMaxWidth().height(1.dp).padding(horizontal = 8.dp).background(Color.White.copy(alpha = 0.12f)))
-        UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
+            .padding(horizontal = 6.dp, vertical = 9.dp).focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center) {
+                HLogo(30.dp)
+                FocusBox(Modifier.size(22.dp), RoundedCornerShape(7.dp), onClick = { hidden = true },
+                    onLongClick = { showTimer = true }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                        .background(if (focused) hues.a.copy(alpha = .25f) else Color.White.copy(alpha = .06f)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, "Yan menüyü gizle • Uzun bas: süre ayarı",
+                            tint = Color.White, modifier = Modifier.size(13.dp))
+                    }
+                }
+            }
+            UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
+            UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
+            UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
+            UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
+            UbuntuDockAction("ARA", Icons.Rounded.Search) { ui.go("search") }
+            Spacer(Modifier.weight(1f))
+            UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
+        }
     }
 }
 
