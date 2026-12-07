@@ -1695,7 +1695,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         else -> listOf(
             SRow("Performance Lab", "RAM, açılış süresi ve performans profili", "Aç") { ui.go("perf") },
             SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
-            SRow("HayalOS ayarlarını sıfırla", "Launcher tercihlerini varsayılana döndür", "Sıfırla") { c.reset(); store.resetAll() },
+            SRow("HayalOS ayarlarını sıfırla", "Launcher ve ayar ekranı tercihlerini varsayılana döndür", "Sıfırla") {
+                c.reset()
+                store.resetAll()
+                SettingsPresentationPrefs.reset(ctx)
+                settingsUiRevision++
+            },
             SRow("Sürüm ve cihaz", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
         )
     }
