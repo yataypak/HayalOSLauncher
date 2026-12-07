@@ -302,19 +302,23 @@ class HayalFeedRepository(context: Context) {
         val now = System.currentTimeMillis()
         return try {
             val old = dao.get(key)
-            if (old != null && now - old.fetchedAt < refreshMinutes.coerceIn(1, 60) * 60_000L) {
-                FeedSnapshot(decode(old.payload), old.fetchedAt)
+            val previous = old?.let { decode(it.payload) }.orEmpty()
+            if (old != null && previous.isNotEmpty() &&
+                now - old.fetchedAt < refreshMinutes.coerceIn(1, 60) * 60_000L
+            ) {
+                FeedSnapshot(previous, old.fetchedAt)
             } else {
                 val items = loader()
-                if (items.isEmpty() && old != null) {
-                    val previous = decode(old.payload)
+                if (items.isEmpty()) {
                     if (previous.isNotEmpty()) {
-                        return FeedSnapshot(previous, old.fetchedAt, "Güncelleme alınamadı • kayıtlı içerik gösteriliyor")
+                        return FeedSnapshot(previous, old?.fetchedAt ?: now, "Güncelleme alınamadı • kayıtlı içerik gösteriliyor")
                     }
+                    // Boş yanıtı başarılı önbellek sayma; sonraki yenilemede yeniden dene.
+                    return FeedSnapshot(error = "Döviz verisi şu anda alınamadı; yeniden denenecek.")
                 }
                 dao.put(FeedCacheEntity(key, key, "", encode(items), now))
                 dao.prune(now - 30L * 24 * 60 * 60 * 1000)
-                FeedSnapshot(items, now, if (items.isEmpty()) "Henüz içerik alınamadı" else null)
+                FeedSnapshot(items, now)
             }
         } catch (e: Exception) {
             val old = runCatching { dao.get(key) }.getOrNull()
