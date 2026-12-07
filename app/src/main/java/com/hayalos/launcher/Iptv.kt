@@ -1366,6 +1366,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             onRefreshIntervalChanged = { refreshInterval = it },
                             onRemove = { id ->
                                 sources = sources.filterNot { it.id == id }
+                                selectedSourceIds = selectedSourceIds - id
+                                displayPrefs.edit().putStringSet("selected_sources", selectedSourceIds).apply()
                                 IptvVault.save(context, sources)
                                 IptvHomeContentRepository.removeSource(context, id)
                                 if (activeSourceId == id) {
@@ -2371,6 +2373,13 @@ private fun IptvPlayerScreen(
     var youtubePlayer by remember(entry.id) { mutableStateOf<YouTubePlayer?>(null) }
     var youtubePlaybackError by remember(entry.id) { mutableStateOf("") }
     var overlayVisible by remember { mutableStateOf(false) }
+    val controlsFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(overlayVisible) {
+        if (overlayVisible) {
+            delay(100)
+            runCatching { controlsFocusRequester.requestFocus() }
+        }
+    }
     var zapInfoVisible by remember { mutableStateOf(false) }
     LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
     var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
@@ -2441,13 +2450,13 @@ private fun IptvPlayerScreen(
     val availableKinds = listOf("live", "movie", "series", "episode")
         .filter { kind -> entries.any { it.kind == kind } }
     val availableSeasons = entries.filter { it.kind == "episode" }.map { it.group }.distinct().sorted()
-    val visibleItems = entries.distinctBy { it.id }.filter {
+    val visibleItems = entries.distinctBy { it.sourceId + "|" + it.id }.filter {
         it.kind == selectedKind && (selectedKind != "episode" || selectedSeason == "Tümü" || it.group == selectedSeason)
     }.filterNot { item ->
         IptvPreferences.hideAdult(context) &&
             (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
     }
-    val currentIndex = visibleItems.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
+    val currentIndex = visibleItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
     var retryCount by remember(entry.streamUrl) { mutableStateOf(0) }
     DisposableEffect(exoPlayer, entry.id, visibleItems) {
         val listener = object : androidx.media3.common.Player.Listener {
@@ -2514,21 +2523,30 @@ private fun IptvPlayerScreen(
                         }
                         androidx.compose.ui.input.key.Key.DirectionUp,
                         androidx.compose.ui.input.key.Key.DirectionDown -> {
-                            overlayVisible = true
-                            true
+                            if (overlayVisible) false else {
+                                overlayVisible = true
+                                true
+                            }
                         }
                         androidx.compose.ui.input.key.Key.DirectionLeft,
                         androidx.compose.ui.input.key.Key.DirectionRight -> {
-                            if (overlayVisible && visibleItems.isNotEmpty()) {
-                                val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionRight) 1 else -1
-                                visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let { onSelect(it); zapInfoVisible = IptvPreferences.zapInfo(context) }
-                            } else overlayVisible = true
-                            true
+                            if (overlayVisible) false else {
+                                if (visibleItems.isNotEmpty()) {
+                                    val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionRight) 1 else -1
+                                    visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let {
+                                        onSelect(it)
+                                        zapInfoVisible = IptvPreferences.zapInfo(context)
+                                    }
+                                } else overlayVisible = true
+                                true
+                            }
                         }
                         androidx.compose.ui.input.key.Key.Enter,
                         androidx.compose.ui.input.key.Key.DirectionCenter -> {
-                            overlayVisible = !overlayVisible
-                            true
+                            if (overlayVisible) false else {
+                                overlayVisible = true
+                                true
+                            }
                         }
                         else -> false
                     }
@@ -2657,7 +2675,10 @@ private fun IptvPlayerScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = { onFavorite(entry.id) }) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { onFavorite(entry.id) },
+                        modifier = Modifier.focusRequester(controlsFocusRequester)
+                    ) {
                         androidx.compose.material3.Icon(Icons.Rounded.Favorite, contentDescription = "Favoriye ekle",
                             tint = if (entry.id in favorites) Color(0xFFFF6688) else Color.White, modifier = Modifier.size(16.dp))
                     }
