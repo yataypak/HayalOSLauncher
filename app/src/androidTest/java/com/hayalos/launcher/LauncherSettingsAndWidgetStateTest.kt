@@ -170,6 +170,24 @@ class LauncherSettingsAndWidgetStateTest {
     }
 
     @Test
+    fun settingsPresentationOptionsPersistAcrossPageRecreation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        SettingsPresentationPrefs.reset(context)
+
+        assertEquals(false, SettingsPresentationPrefs.compactCards(context))
+        assertEquals(true, SettingsPresentationPrefs.showDescriptions(context))
+
+        SettingsPresentationPrefs.setCompactCards(context, true)
+        SettingsPresentationPrefs.setShowDescriptions(context, false)
+
+        // Yeni bir okuma, ayar ekranı yeniden açıldığında alınacak değerleri temsil eder.
+        assertEquals(true, SettingsPresentationPrefs.compactCards(context))
+        assertEquals(false, SettingsPresentationPrefs.showDescriptions(context))
+
+        SettingsPresentationPrefs.reset(context)
+    }
+
+    @Test
     fun settingsSurviveCfgRecreationAndRestoreThemeScopedWidgets() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("hayalos_android_test_recreation", Context.MODE_PRIVATE)
