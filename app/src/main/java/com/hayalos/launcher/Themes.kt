@@ -172,7 +172,7 @@ fun Panel(
         } else Modifier)
         else modifier
     val panelInputModifier = if (widgetKey != null && !hasOuterEditor) {
-        sizedModifier.combinedClickable(onClick = { editing = true }, onLongClick = { editing = true })
+        sizedModifier.combinedClickable(onClick = {}, onLongClick = { editing = true })
     } else sizedModifier
     CompositionLocalProvider(LocalTheme provides panelTheme) {
         val cardModifier = run {
