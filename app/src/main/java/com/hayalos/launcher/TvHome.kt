@@ -204,18 +204,20 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             ) {
                                 val artwork: Any? = item.artBitmap
                                     ?: item.artUri.takeIf { it.isNotBlank() }
+                                // Uzak kapak adresi açılamazsa uygulama simgesi altta kalır.
+                                if (app != null) {
+                                    Image(
+                                        app.icon,
+                                        app.label,
+                                        Modifier.align(Alignment.Center).size(38.dp)
+                                    )
+                                }
                                 if (artwork != null) {
                                     AsyncImage(
                                         model = artwork,
                                         contentDescription = item.title,
                                         modifier = Modifier.fillMaxSize(),
                                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                    )
-                                } else if (app != null) {
-                                    Image(
-                                        app.icon,
-                                        app.label,
-                                        Modifier.align(Alignment.Center).size(38.dp)
                                     )
                                 }
                                 Box(
@@ -304,6 +306,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                             .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
                             .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))) {
+                            // Poster yüklenemezse boş kart yerine uygulama simgesi görünür.
+                            if (app != null) {
+                                Image(app.icon, app.label, Modifier.align(Alignment.Center).size(34.dp))
+                            }
                             if (program.posterUri.isNotBlank()) {
                                 AsyncImage(
                                     model = program.posterUri,
@@ -311,8 +317,6 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                 )
-                            } else if (app != null) {
-                                Image(app.icon, app.label, Modifier.align(Alignment.Center).size(34.dp))
                             }
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
