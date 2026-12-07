@@ -57,9 +57,15 @@ class MainActivity : ComponentActivity() {
         runCatching { PrayerReminderScheduler.scheduleNext(this) }
         runCatching { HayalUpdateNotifier.schedule(this) }
         lifecycleScope.launch(Dispatchers.IO) {
-            val lastContentCheck = RemoteContentUpdates.lastCheck(applicationContext)
-            if (System.currentTimeMillis() - lastContentCheck >= 6L * 60L * 60L * 1000L) {
-                runCatching { RemoteContentUpdates.checkAndInstall(applicationContext) }
+            try {
+                val lastContentCheck = RemoteContentUpdates.lastCheck(applicationContext)
+                if (System.currentTimeMillis() - lastContentCheck >= 6L * 60L * 60L * 1000L) {
+                    runCatching { RemoteContentUpdates.checkAndInstall(applicationContext) }
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Uzak içerik denetimi başarısız olsa da uygulama açılışı etkilenmez.
             }
         }
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
@@ -156,14 +162,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         // Her içerik modülü yalnızca etkin olduğunda ağ isteği yapar.
         delay(1800)
         while (cfg.moduleNews.value || cfg.moduleSports.value || cfg.moduleFinance.value) {
-            if (cfg.moduleNews.value) {
-                live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
-            }
-            if (cfg.moduleSports.value) {
-                live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
-            }
-            if (cfg.moduleFinance.value) {
-                live.exchangeFeed = withContext(Dispatchers.IO) { feedRepository.exchange(cfg.feedRefreshMinutes.intValue) }
+            try {
+                if (cfg.moduleNews.value) {
+                    live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
+                }
+                if (cfg.moduleSports.value) {
+                    live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
+                }
+                if (cfg.moduleFinance.value) {
+                    live.exchangeFeed = withContext(Dispatchers.IO) { feedRepository.exchange(cfg.feedRefreshMinutes.intValue) }
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Ağ/RSS hataları yalnızca ilgili yenilemeyi atlar; ana ekran açık kalır.
             }
             delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
         }
@@ -174,11 +186,17 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         // İlk açılışta sistem servislerini sorgulamak yerine önce launcher arayüzünü göster.
         delay(1200)
         while (true) {
-            live.stats = withContext(Dispatchers.Default) { readStats(ctx) }
-            val b = readBattery(ctx); live.battery = b.first; live.charging = b.second
-            live.usb = readUsb(ctx); live.bluetooth = readBluetooth(ctx)
-            readVolume(ctx).let { live.volumePct = it.first; live.muted = it.second }
-            live.notifCount = HayalNotificationListener.items.size
+            try {
+                live.stats = withContext(Dispatchers.Default) { readStats(ctx) }
+                val b = readBattery(ctx); live.battery = b.first; live.charging = b.second
+                live.usb = readUsb(ctx); live.bluetooth = readBluetooth(ctx)
+                readVolume(ctx).let { live.volumePct = it.first; live.muted = it.second }
+                live.notifCount = HayalNotificationListener.items.size
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Üreticiye özel sistem API hataları bir sonraki ölçümde yeniden denenir.
+            }
             delay(if (cfg.lite.value) 15_000L else 5000L)
         }
     }
@@ -188,7 +206,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         if (cfg.moduleLifestyle.value && cfg.wWeather.value) {
             delay(2200)
             while (cfg.moduleLifestyle.value && cfg.wWeather.value) {
-                val w = withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
+                val w = try {
+                    withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    null
+                }
                 if (w != null) { live.weather = w; live.weatherFailed = false } else live.weatherFailed = true
                 delay(if (w == null) 60_000L else 1_800_000L)
             }
