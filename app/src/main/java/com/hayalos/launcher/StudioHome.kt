@@ -244,7 +244,15 @@ object WidgetLayoutState {
         }
         editor.apply()
         val snapshot = defaults.associateWith { sizes[it] ?: 1 }
-        io.launch { HayalSettingsRepository(context).setWidgetLayout(themeId, order.joinToString(","), snapshot) }
+        io.launch {
+            try {
+                HayalSettingsRepository(context).setWidgetLayout(themeId, order.joinToString(","), snapshot)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // SharedPreferences kaydı zaten tamamlandı; DataStore hatası uygulamayı düşürmemeli.
+            }
+        }
     }
 
     fun move(context: Context, themeId: String, key: String, delta: Int) {
