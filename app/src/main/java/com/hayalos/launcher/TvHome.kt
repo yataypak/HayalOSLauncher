@@ -1,7 +1,5 @@
 package com.hayalos.launcher
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,6 +69,47 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
 }
 
 
+@Composable
+private fun ActiveMediaRail(ui: UiCtx, items: List<MobileMediaContent>, compact: Boolean) {
+    val context = LocalContext.current
+    if (items.isEmpty()) return
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("ŞU AN İZLENENLER VE SON OYNATILANLAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(items, key = { "active-" + it.id }) { item ->
+                val app = ui.apps.firstOrNull { it.pkg == item.packageName }
+                FocusBox(
+                    Modifier.width(if (compact) 104.dp else 124.dp).height(if (compact) 132.dp else 150.dp),
+                    RoundedCornerShape(12.dp),
+                    onClick = {
+                        if (app != null) ui.open(app) else runCatching {
+                            context.packageManager.getLaunchIntentForPackage(item.packageName)?.let { context.startActivity(it) }
+                        }
+                    }
+                ) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                        .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
+                        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))) {
+                        if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
+                        val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
+                        if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (item.playing) Text("ŞİMDİ OYNATIYOR", color = Color(0xFFFFD36F), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                            Text(item.title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(item.appName, color = Color(0xFFCAD6E8), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+        // TV Provider rafından bağımsız olarak gerçek medya oturumlarını da göster.
+        if (!mobile && recentMobile.isNotEmpty()) {
+            ActiveMediaRail(ui, recentMobile, compact)
+        }
+    }
+}
+
 /**
  * HayalOS TV — tek, kumanda odaklı ana ekran mimarisi.
  * Eski tema ekranlarından bağımsız yeni yerleşim: geniş spotlight,
@@ -84,12 +123,6 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     var mobileItems by remember { mutableStateOf(emptyList<MobileMediaContent>()) }
     var permissionGranted by remember { mutableStateOf(false) }
     var mobileMediaAccess by remember { mutableStateOf(false) }
-    val tvListingsPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        permissionGranted = granted
-    }
-
     LaunchedEffect(context, mobile, ui.apps) {
         while (true) {
             if (mobile) {
@@ -171,7 +204,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     )
                     if (!mobileMediaAccess) {
                         GlassButton("Medya erişimini aç", Icons.Rounded.Notifications) {
-                            ui.go("permissions")
+                            ui.go("notif")
                         }
                     }
                 }
