@@ -55,7 +55,17 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
             is Boolean -> p.edit().putBoolean(key, value).apply()
             is String -> p.edit().putString(key, value).apply()
         }
-        settings?.let { repository -> io.launch { repository.setConfigValue(key, value, scopedKey) } }
+        settings?.let { repository ->
+            io.launch {
+                try {
+                    repository.setConfigValue(key, value, scopedKey)
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    // SharedPreferences yerel kopyası kullanılmaya devam eder.
+                }
+            }
+        }
     }
 
     fun restoreFromDataStore(values: Map<String, Any>) {
@@ -442,7 +452,15 @@ class Store(private val p: SharedPreferences, context: Context) {
 
     private fun persistRoom() {
         val rows = snapshotRows()
-        io.launch { if (rows.isEmpty()) db.clear() else db.upsertAll(rows) }
+        io.launch {
+            try {
+                if (rows.isEmpty()) db.clear() else db.upsertAll(rows)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Yerel tercih dosyası ana kaynak olarak kalır; Room yazma hatası süreci düşürmez.
+            }
+        }
     }
 
     private fun restoreLegacyPreferences(values: Map<String, Any>): Boolean {

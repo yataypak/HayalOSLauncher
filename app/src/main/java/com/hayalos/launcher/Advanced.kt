@@ -77,7 +77,15 @@ class AdvancedPrefs(context: Context) {
             is Int -> p.edit().putInt(key, value).apply()
             is Set<*> -> p.edit().putStringSet(key, value.filterIsInstance<String>().toSet()).apply()
         }
-        io.launch { repository.setConfigValue(key, value) }
+        io.launch {
+            try {
+                repository.setConfigValue(key, value)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // DataStore yazma hatası yerel tercihin ve uygulamanın çalışmasını etkilemesin.
+            }
+        }
     }
 
     var profile by mutableStateOf(
