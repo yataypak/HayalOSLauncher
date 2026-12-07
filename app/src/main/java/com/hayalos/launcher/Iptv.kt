@@ -193,7 +193,7 @@ object IptvHomeContentRepository {
         }
     }.getOrDefault(emptyList())
 
-    fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
+    private fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
         runCatching {
             val merged = read(context).filterNot { it.sourceId == source.id }.toMutableList()
             entries.asSequence()
@@ -1309,6 +1309,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             onRemove = { id ->
                                 sources = sources.filterNot { it.id == id }
                                 IptvVault.save(context, sources)
+                                IptvHomeContentRepository.removeSource(context, id)
                                 if (activeSourceId == id) {
                                     activeSourceId = sources.firstOrNull()?.id.orEmpty()
                                     entries = emptyList()
