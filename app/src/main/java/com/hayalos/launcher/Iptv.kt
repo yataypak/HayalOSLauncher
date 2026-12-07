@@ -1320,6 +1320,25 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             sources = sources,
                             activeSourceId = activeSourceId,
                             onAdd = { showAddDialog = true },
+                            onAddCommunity = { name, address, epg ->
+                                val existing = sources.firstOrNull { it.type == "m3u" && it.address == address }
+                                if (existing != null) {
+                                    activeSourceId = existing.id
+                                    tab = "live"
+                                } else {
+                                    val communitySource = IptvSource(
+                                        id = UUID.randomUUID().toString(),
+                                        name = name,
+                                        type = "m3u",
+                                        address = normalizeCommunityPlaylistAddress(address),
+                                        epgUrl = epg
+                                    )
+                                    sources = sources + communitySource
+                                    IptvVault.save(context, sources)
+                                    activeSourceId = communitySource.id
+                                    tab = "live"
+                                }
+                            },
                             onSelect = { activeSourceId = it },
                             onEdit = { beginEditSource(it) },
                             onTest = { testSource(it) },
@@ -1694,6 +1713,7 @@ private fun IptvSettingsContent(
     sources: List<IptvSource>,
     activeSourceId: String,
     onAdd: () -> Unit,
+    onAddCommunity: (String, String, String) -> Unit,
     onSelect: (String) -> Unit,
     onEdit: (IptvSource) -> Unit,
     onTest: (IptvSource) -> Unit,
@@ -1746,6 +1766,35 @@ private fun IptvSettingsContent(
                 Text("M3U URL, yerel liste dosyası ve Xtream hesabını yönet.", color = Ink.muted, fontSize = 11.sp)
             }
             GlassButton("Kaynak ekle", Icons.Rounded.Add, onClick = onAdd)
+        }
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Hazır GitHub topluluk kaynakları", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Bir kaynağa dokun; bağlantı mevcut kaynaklarına eklenir ve içerikler otomatik yüklenir. Kaynaklar herkese açık listelerdir; yayınların çalışması ve kullanım hakkı kaynağa bağlıdır.", color = Ink.muted, fontSize = 10.sp)
+            val communitySources = listOf(
+                Triple("IPTV-ORG • Dünya", "https://iptv-org.github.io/iptv/index.m3u", ""),
+                Triple("IPTV-ORG • Türkiye", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
+                Triple("IPTV-ORG • Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
+                Triple("IPTV Nexus • Türkiye", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u", ""),
+                Triple("IPTV Nexus • Filmler", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u", ""),
+                Triple("IPTV Nexus • Diziler", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u", "")
+            )
+            communitySources.forEach { source ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x182F9D91))
+                        .clickable { onAddCommunity(source.first, source.second, source.third) }
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    androidx.compose.material3.Icon(Icons.Rounded.LiveTv, contentDescription = null, tint = LocalTheme.current.hues.a)
+                    Column(Modifier.weight(1f)) {
+                        Text(source.first, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(source.second, color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                    }
+                    Text("Ekle ve yükle", color = LocalTheme.current.hues.a, fontSize = 9.sp)
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Panel(Modifier.weight(1f)) {
