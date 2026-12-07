@@ -129,7 +129,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
     val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
         ?: fx?.title?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
-        ?: if (ui.cfg.wExchange.value) "Yükleniyor" else "Kapalı"
+        ?: if (!ui.cfg.moduleFinance.value || !ui.cfg.wExchange.value) "Kapalı"
+        else if (ui.live.exchangeFeed.error != null) "Veri yok" else "Yükleniyor"
     val prayerValue = nextPrayer?.let {
         if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
     } ?: "Vakit bilgisi yok"
