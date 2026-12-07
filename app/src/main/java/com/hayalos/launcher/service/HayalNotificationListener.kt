@@ -3,6 +3,7 @@ package com.hayalos.launcher.service
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.app.Notification
@@ -126,6 +127,17 @@ class HayalNotificationListener : NotificationListenerService() {
         @Volatile var lastError: String = ""
             private set
         @Volatile private var appContext: Context? = null
+
+        /** Kullanıcı erişimi daha önce açtıysa TV/Mi Box üretici yazılımı servisi ayırdığında yeniden bağlanmayı ister. */
+        fun rebindIfAllowed(context: Context) {
+            if (Build.VERSION.SDK_INT < 24) return
+            val component = ComponentName(context, HayalNotificationListener::class.java)
+            val enabled = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_NOTIFICATION_LISTENERS
+            ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+            if (enabled) runCatching { NotificationListenerService.requestRebind(component) }
+        }
 
         fun restore(context: Context) {
             appContext = context.applicationContext
