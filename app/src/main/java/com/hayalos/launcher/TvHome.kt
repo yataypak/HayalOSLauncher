@@ -1137,22 +1137,33 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     }
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(4)
 
+                // Tek bir IPTV listesi tüm kartları doldurmasın: kaynaklar arasında
+                // dönüşümlü dağıtım yap, her kaynak için az sayıda güncel kayıt göster.
                 val catalog = listOf("movie", "series", "live").flatMap { kind ->
-                    snapshot.third.asSequence()
+                    val bySource = snapshot.third.asSequence()
                         .filter { it.kind == kind && it.title.isNotBlank() }
                         .distinctBy { it.sourceId + "|" + it.id }
-                        .take(4)
-                        .map {
-                            MosaicMediaEntry(
-                                id = "iptv:" + it.sourceId + ":" + it.id,
-                                title = it.title,
-                                subtitle = it.group.ifBlank { it.sourceName },
-                                artwork = it.logo,
-                                packageName = "",
-                                kind = it.kind,
-                                timestamp = 0L
-                            )
-                        }.toList()
+                        .groupBy { it.sourceId.ifBlank { it.sourceName } }
+                        .toSortedMap()
+                    val queues = bySource.mapValues { (_, items) -> items.takeLast(12).asReversed() }
+                    buildList {
+                        val maxRounds = queues.values.maxOfOrNull { it.size } ?: 0
+                        for (round in 0 until maxRounds) {
+                            queues.values.forEach { sourceItems ->
+                                sourceItems.getOrNull(round)?.let { item ->
+                                    add(MosaicMediaEntry(
+                                        id = "iptv:" + item.sourceId + ":" + item.id,
+                                        title = item.title,
+                                        subtitle = item.group.ifBlank { item.sourceName },
+                                        artwork = item.logo,
+                                        packageName = "",
+                                        kind = item.kind,
+                                        timestamp = 0L
+                                    ))
+                                }
+                            }
+                        }
+                    }.take(12)
                 }
 
                 continueItems = recent
@@ -1303,11 +1314,11 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactStatusStrip(ui, compact = true, narrow = true)
                 }
-                MosaicMediaPanels(ui, compact, theme.hues.a, Modifier.weight(1f).heightIn(min = 190.dp))
-                PublishedContentRail(ui, compact)
-                ThemeExtraWidgets(ui, theme, compact)
-                if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
-                    DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 44.dp)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    MosaicMediaPanels(ui, compact, theme.hues.a, Modifier.fillMaxSize().padding(bottom = if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) 64.dp else 0.dp))
+                    if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
+                        DockBar(ui, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp), 44.dp)
+                    }
                 }
             }
         }
