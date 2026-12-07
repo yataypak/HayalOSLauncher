@@ -1264,8 +1264,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             customHeaders = sourceCustomHeaders.trim(),
             timeoutSeconds = sourceTimeout.toIntOrNull()?.coerceIn(5, 60) ?: 20
         )
-        sources = sources + source
-        IptvVault.save(context, sources)
+        sources = IptvVault.add(context, sources, source)
         activeSourceId = source.id
         tab = "live"
         sourceName = ""
@@ -1287,17 +1286,18 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         IptvPlayerScreen(
             entry = playerEntry!!,
             entries = entries,
-            source = currentSource,
+            source = playerSource,
             epgPrograms = epgPrograms,
             favorites = favorites,
             onFavorite = { favorites = IptvVault.toggleFavorite(context, it) },
             onSelect = { item ->
-                if (item.kind == "series" && item.seriesId.isNotBlank() && currentSource?.type == "xtream") {
+                val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
+                if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
                     scope.launch {
                         loading = true
-                        runCatching { IptvRepository.loadEpisodes(currentSource, item.seriesId) }
+                        runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
                             .onSuccess { episodes ->
-                                entries = entries.filterNot { it.kind == "episode" } + episodes
+                                entries = entries.filterNot { it.kind == "episode" } + episodes.map { it.copy(sourceId = item.sourceId) }
                                 playerEntry = null
                                 tab = "episode"
                                 activeGroup = "Tümü"
@@ -1415,7 +1415,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 label = { Text("Kanal, film veya dizi ara") },
                                 leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
                             )
-                            val catalogEntries = entries.distinctBy { it.id }.filterNot { item ->
+                            val catalogEntries = entries.distinctBy { it.sourceId + "|" + it.id }.filterNot { item ->
                                 IptvPreferences.hideAdult(context) &&
                                     (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
                             }
@@ -1480,23 +1480,24 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 }
                             } else {
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    items(matching, key = { it.id }) { item ->
+                                    items(matching, key = { it.sourceId + "|" + it.id }) { item ->
                                         IptvEntryRow(
                                             item = item,
                                             epgLine = iptvEpgLine(item, epgPrograms),
                                             favorite = item.id in favorites,
                                             onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id) },
                                             onClick = {
+                                                val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
                                                 if (item.kind == "series" && item.seriesId.isNotBlank() &&
-                                                    currentSource?.type == "xtream"
+                                                    itemSource?.type == "xtream"
                                                 ) {
                                                     scope.launch {
                                                         loading = true
                                                         error = ""
                                                         runCatching {
-                                                            IptvRepository.loadEpisodes(currentSource, item.seriesId)
+                                                            IptvRepository.loadEpisodes(itemSource, item.seriesId)
                                                         }.onSuccess { episodes ->
-                                                            entries = entries.filterNot { it.kind == "episode" } + episodes
+                                                            entries = entries.filterNot { it.kind == "episode" } + episodes.map { it.copy(sourceId = item.sourceId) }
                                                             tab = "episode"
                                                             activeGroup = "Tümü"
                                                         }.onFailure {
@@ -1599,8 +1600,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 address = address,
                                 epgUrl = selected.third
                             )
-                            sources = sources + communitySource
-                            IptvVault.save(context, sources)
+                            sources = IptvVault.add(context, sources, communitySource)
                             activeSourceId = communitySource.id
                             tab = "live"
                         }
