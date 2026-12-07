@@ -82,6 +82,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object ClockAppearancePrefs {
     val style = mutableIntStateOf(0) // 0 klasik, 1 aralıklı, 2 minimal
@@ -183,42 +184,45 @@ object WidgetLayoutState {
                 // DataStore okunamazsa SharedPreferences'tan yüklenen güvenli varsayılanlarla devam et.
                 emptyMap()
             }
-            if (loadedTheme != themeId) return@launch
-            val storedOrder = if (prefs.contains("order.$themeId")) null else
-                (values["order.$themeId"] as? String ?: values["widget_order_$themeId"] as? String)
-            if (!storedOrder.isNullOrBlank()) {
-                order.clear()
-                order.addAll((storedOrder.split(",").filter { it in defaults } + defaults).distinct())
-            }
-            val visibleKey = "visible.$themeId"
-            if (!prefs.contains(visibleKey)) {
-                val storedVisible = values[visibleKey] as? String
-                if (storedVisible != null) defaults.forEach { visibility[it] = it in storedVisible.split(",").toSet() }
-            }
-            defaults.forEach { key ->
-                val sizeKey = "size.$themeId.$key"
-                val storedSize = if (prefs.contains(sizeKey)) null else
-                    (values[sizeKey] as? Int ?: values["widget_size_${themeId}_$key"] as? Int)
-                if (storedSize != null) sizes[key] = storedSize.coerceIn(1, 2)
+            // Compose durumları yalnızca ana iş parçacığında güncellenir.
+            withContext(Dispatchers.Main.immediate) {
+                if (loadedTheme != themeId) return@withContext
+                val storedOrder = if (prefs.contains("order.$themeId")) null else
+                    (values["order.$themeId"] as? String ?: values["widget_order_$themeId"] as? String)
+                if (!storedOrder.isNullOrBlank()) {
+                    order.clear()
+                    order.addAll((storedOrder.split(",").filter { it in defaults } + defaults).distinct())
+                }
+                val visibleKey = "visible.$themeId"
+                if (!prefs.contains(visibleKey)) {
+                    val storedVisible = values[visibleKey] as? String
+                    if (storedVisible != null) defaults.forEach { visibility[it] = it in storedVisible.split(",").toSet() }
+                }
+                defaults.forEach { key ->
+                    val sizeKey = "size.$themeId.$key"
+                    val storedSize = if (prefs.contains(sizeKey)) null else
+                        (values[sizeKey] as? Int ?: values["widget_size_${themeId}_$key"] as? Int)
+                    if (storedSize != null) sizes[key] = storedSize.coerceIn(1, 2)
 
-                val widthKey = "width.$themeId.$key"
-                if (!prefs.contains(widthKey)) (values[widthKey] as? Int)?.let {
-                    customWidths[key] = true
-                    widths[key] = (if (key in setOf("news", "sports", "exchange") && it == 218) 520 else if (key in setOf("prayer", "quran") && it == 218) 360 else if (key == "continue" && it == 218) 340 else it).coerceIn(80, 640)
+                    val widthKey = "width.$themeId.$key"
+                    if (!prefs.contains(widthKey)) (values[widthKey] as? Int)?.let {
+                        customWidths[key] = true
+                        widths[key] = (if (key in setOf("news", "sports", "exchange") && it == 218) 520 else if (key in setOf("prayer", "quran") && it == 218) 360 else if (key == "continue" && it == 218) 340 else it).coerceIn(80, 640)
+                    }
+                    val heightKey = "height.$themeId.$key"
+                    if (!prefs.contains(heightKey)) (values[heightKey] as? Int)?.let {
+                        customHeights[key] = true
+                        heights[key] = (if (key in setOf("news", "sports", "exchange") && it == 86) 54 else if (key in setOf("prayer", "quran") && it == 86) 160 else if (key == "continue" && it == 86) 116 else if (key == "appcards" && it == 86) 132 else it).coerceIn(50, 360)
+                    }
+                    val accentKey = "accent.$themeId.$key"
+                    if (!prefs.contains(accentKey)) (values[accentKey] as? Int)?.let { accents[key] = it }
+                    val shapeKey = "shape.$themeId.$key"
+                    if (!prefs.contains(shapeKey)) (values[shapeKey] as? Int)?.let { shapes[key] = it.coerceIn(0, 3) }
+                    val alphaKey = "surfaceAlpha.$themeId.$key"
+                    if (!prefs.contains(alphaKey)) (values[alphaKey] as? Float)?.let { surfaceAlpha[key] = it.coerceIn(0f, 1f) }
+                    val enabledKey = "surfaceEnabled.$themeId.$key"
+                    if (!prefs.contains(enabledKey)) (values[enabledKey] as? Boolean)?.let { surfaceEnabled[key] = it }
                 }
-                val heightKey = "height.$themeId.$key"
-                if (!prefs.contains(heightKey)) (values[heightKey] as? Int)?.let {
-                    customHeights[key] = true
-                    heights[key] = (if (key in setOf("news", "sports", "exchange") && it == 86) 54 else if (key in setOf("prayer", "quran") && it == 86) 160 else if (key == "continue" && it == 86) 116 else if (key == "appcards" && it == 86) 132 else it).coerceIn(50, 360)
-                }
-                val accentKey = "accent.$themeId.$key"
-                if (!prefs.contains(accentKey)) (values[accentKey] as? Int)?.let { accents[key] = it }
-                val shapeKey = "shape.$themeId.$key"
-                if (!prefs.contains(shapeKey)) (values[shapeKey] as? Int)?.let { shapes[key] = it.coerceIn(0, 3) }
-                val alphaKey = "surfaceAlpha.$themeId.$key"
-                if (!prefs.contains(alphaKey)) (values[alphaKey] as? Float)?.let { surfaceAlpha[key] = it.coerceIn(0f, 1f) }
-                val enabledKey = "surfaceEnabled.$themeId.$key"
-                if (!prefs.contains(enabledKey)) (values[enabledKey] as? Boolean)?.let { surfaceEnabled[key] = it }
             }
         }
     }
@@ -251,8 +255,9 @@ object WidgetLayoutState {
     fun moveVisible(context: Context, themeId: String, key: String, delta: Int, visibleKeys: Set<String>) {
         val visibleOrder = order.filter { it in visibleKeys }
         val fromVisible = visibleOrder.indexOf(key)
+        if (fromVisible < 0 || visibleOrder.isEmpty()) return
         val toVisible = (fromVisible + delta).coerceIn(0, visibleOrder.lastIndex)
-        if (fromVisible < 0 || fromVisible == toVisible) return
+        if (fromVisible == toVisible) return
         val targetKey = visibleOrder[toVisible]
         val from = order.indexOf(key)
         val target = order.indexOf(targetKey)
