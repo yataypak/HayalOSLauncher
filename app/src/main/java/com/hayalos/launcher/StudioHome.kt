@@ -467,12 +467,6 @@ fun WidgetEditDialog(
             }
             Text("Arka plan saydamlığı: %${(WidgetLayoutState.rawAlpha(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
             Slider(value = WidgetLayoutState.rawAlpha(key), onValueChange = { WidgetLayoutState.setSurface(context, themeId, key, true, it) }, valueRange = 0f..1f)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                GlassButton("←", Icons.Rounded.KeyboardArrowLeft, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
-                GlassButton("↑", Icons.Rounded.KeyboardArrowUp, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, -1) }
-                GlassButton("↓", Icons.Rounded.KeyboardArrowDown, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
-                GlassButton("→", Icons.Rounded.KeyboardArrowRight, Modifier.weight(1f)) { WidgetLayoutState.move(context, themeId, key, 1) }
-            }
             if (key == "clock") {
                 ClockAppearancePrefs.load(context)
                 val styles = listOf("Dijital • Klasik", "Dijital • Aralıklı", "Dijital • Minimal", "Dijital • Neon", "Dijital • Çerçeveli", "Dijital • Bölmeli", "Dijital • Noktalı", "Dijital • Kompakt", "Dijital • Retro", "Dijital • İnce", "Analog • Klasik", "Analog • Roma", "Analog • Minimal", "Analog • Neon", "Analog • Modern", "Analog • Altın", "Analog • Teknik", "Analog • Çift halka", "Analog • Beyaz", "Analog • Renkli")
@@ -496,12 +490,10 @@ fun WidgetEditDialog(
             when (key) {
                 "notes" -> GlassButton("Not içeriğini düzenle", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { onDismiss(); ui.editNote() }
                 "appcards" -> GlassButton("Uygulama kartlarını yönet", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { onDismiss(); ui.goApps("Tümü") }
-                "prayer" -> PrayerSettingsContent()
+                "prayer" -> Text("Namaz şehri, müezzin sesi ve vakit bildirimleri Ayarlar bölümündeki Namaz ve ezan ayarlarından yönetilir.", color = Ink.muted, fontSize = 9.sp)
                 "quran" -> GlassButton("Kur’an okuyucuyu aç", Icons.Rounded.MenuBook, Modifier.fillMaxWidth()) { onDismiss(); ui.go("quran") }
                 "quick" -> GlassButton("Hızlı ayarları aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { onDismiss(); ui.quick() }
-                "weather" -> GlassButton("Hava durumu şehri: ${ui.city.name}", Icons.Rounded.Public, Modifier.fillMaxWidth()) {
-                    ui.cfg.cycle("city", ui.cfg.city, Cities.size)
-                }
+                "weather" -> Text("Hava durumu şehri Ayarlar > Ana ekran bölümünden yönetilir.", color = Ink.muted, fontSize = 9.sp)
                 "news", "sports", "exchange" -> {
                     if (key == "news" || key == "sports") {
                         Text(if (key == "news") "Haber RSS kaynakları (her satıra bir RSS/Atom adresi). Boş bırakırsan Türkiye haber kaynakları otomatik kullanılır." else "Spor RSS/Atom kaynakları (her satıra bir adres). Boş bırakırsan otomatik futbol skorları kullanılır.", color = Ink.muted, fontSize = 9.sp)
