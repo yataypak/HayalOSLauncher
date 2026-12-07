@@ -309,7 +309,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     } else {
         Column(modifier.width(82.dp).fillMaxHeight()
             .clip(RoundedCornerShape(22.dp))
-            .background(if (LocalTheme.current.light) Color(0xF2E8EEF3) else Brush.verticalGradient(listOf(Color(0xEE202D40), Color(0xE9111C2B), Color(0xD908111E))))
+            .background(if (LocalTheme.current.light) Brush.verticalGradient(listOf(Color(0xFFF5F7FA), Color(0xFFE7EDF3))) else Brush.verticalGradient(listOf(Color(0xEE202D40), Color(0xE9111C2B), Color(0xD908111E))))
             .border(1.dp, hues.a.copy(alpha = 0.32f), RoundedCornerShape(22.dp))
             .padding(horizontal = 6.dp, vertical = 9.dp).focusGroup(),
             verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
