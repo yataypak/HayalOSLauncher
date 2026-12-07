@@ -116,6 +116,7 @@ private fun CompactStatusChip(
 
 @Composable
 private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false) {
+    var showDevicePanel by remember { mutableStateOf(false) }
     val hues = LocalTheme.current.hues
     val context = LocalContext.current
     val now = rememberNow(1000L)
@@ -137,6 +138,43 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         compact -> listOf(62.dp, 66.dp, 82.dp, 66.dp)
         else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
     }
+    if (showDevicePanel) {
+        Dialog(onDismissRequest = { showDevicePanel = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.width(340.dp).clip(RoundedCornerShape(22.dp))
+                .background(Color(0xF0182639)).border(1.dp, hues.a.copy(alpha = .5f), RoundedCornerShape(22.dp))
+                .padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("HIZLI CİHAZ KONTROLLERİ", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    FocusBox(Modifier.size(28.dp), RoundedCornerShape(8.dp), onClick = { showDevicePanel = false }) { focused ->
+                        Box(Modifier.fillMaxSize().background(if (focused) hues.a.copy(alpha = .25f) else Color.White.copy(alpha = .06f)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Close, "Kapat", tint = Color.White, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
+                Text("Bağlantı ve ses ayarlarını hızlıca aç", color = Color(0xFFB7C5D9), fontSize = 9.sp)
+                listOf(
+                    Triple(Icons.Rounded.Wifi, "Wi-Fi / İnternet", Settings.Panel.ACTION_WIFI),
+                    Triple(Icons.Rounded.Bluetooth, "Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS),
+                    Triple(Icons.Rounded.VolumeUp, "Ses ve ses düzeyi", Settings.ACTION_SOUND_SETTINGS)
+                ).forEach { (icon, label, action) ->
+                    FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(12.dp), onClick = {
+                        showDevicePanel = false
+                        openDevicePanel(context, action)
+                    }) { focused ->
+                        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                            .background(if (focused) hues.a.copy(alpha = .2f) else Color.White.copy(alpha = .055f))
+                            .border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(icon, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         CompactStatusChip("HAVA", weatherValue, widths[0], onClick = { ui.go("settings") }) { focused ->
             if (weather != null) Icon(wxIcon(weather.code), null, tint = if (focused) hues.a else Color(0xFF8CD8FF), modifier = Modifier.size(if (narrow) 12.dp else 16.dp))
@@ -151,9 +189,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip("SAAT", dateText, widths[3], onClick = { ui.go("settings") }) { focused ->
             Text(timeText, color = if (focused) hues.a else Color.White, fontSize = if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
         }
-        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi") { openDevicePanel(context, Settings.Panel.ACTION_WIFI) }
-        DeviceQuickChip(Icons.Rounded.Bluetooth, "Bluetooth") { openDevicePanel(context, Settings.ACTION_BLUETOOTH_SETTINGS) }
-        DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses") { openDevicePanel(context, Settings.ACTION_SOUND_SETTINGS) }
+        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi") { showDevicePanel = true }
+        DeviceQuickChip(Icons.Rounded.Bluetooth, "Bluetooth") { showDevicePanel = true }
+        DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses") { showDevicePanel = true }
         FocusBox(Modifier.size(if (narrow) 32.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
             Box(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
