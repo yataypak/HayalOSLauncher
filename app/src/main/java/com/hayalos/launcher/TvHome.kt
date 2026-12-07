@@ -1006,7 +1006,7 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
                     size = if (compact) 48.dp else 60.dp, action = "Tümünü gör", onAction = { ui.goApps("Tümü") })
                 ThemeExtraWidgets(ui, theme, compact)
                 if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
-                    DockBar(ui, Modifier.fillMaxWidth().height(if (compact) 42.dp else 50.dp), if (compact) 30.dp else 36.dp)
+                    DockBar(ui, Modifier.fillMaxWidth().height(if (compact) 54.dp else 60.dp), if (compact) 42.dp else 48.dp)
                 }
             }
         }
@@ -1054,7 +1054,7 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
                     size = if (compact) 46.dp else 54.dp, action = "Tümü", onAction = { ui.goApps("Tümü") })
                 ThemeExtraWidgets(ui, theme, compact)
                 if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
-                    DockBar(ui, Modifier.fillMaxWidth().height(44.dp), 32.dp)
+                    DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 46.dp)
                 }
             }
         }
@@ -1276,7 +1276,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 PublishedContentRail(ui, compact)
                 ThemeExtraWidgets(ui, theme, compact)
                 if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
-                    DockBar(ui, Modifier.fillMaxWidth().height(42.dp), 30.dp)
+                    DockBar(ui, Modifier.fillMaxWidth().height(56.dp), 44.dp)
                 }
             }
         }
