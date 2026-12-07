@@ -446,7 +446,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     var posterOverrides by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var permissionGranted by remember { mutableStateOf(false) }
     var mobileMediaAccess by remember { mutableStateOf(false) }
-    LaunchedEffect(context, mobile, ui.apps) {
+    LaunchedEffect(context, mobile) {
         // Ana ekranın ilk karesi çizildikten sonra içerik kaynaklarını tara.
         delay(650L)
         while (true) {
@@ -1095,7 +1095,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var rightItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var libraryItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
 
-    LaunchedEffect(context, ui.apps) {
+    LaunchedEffect(context) {
         // Önce ana ekran çizilsin; medya ve katalog taraması ilk kareden sonra başlasın.
         delay(650L)
         while (true) {
