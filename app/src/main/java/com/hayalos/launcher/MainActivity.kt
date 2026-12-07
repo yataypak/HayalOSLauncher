@@ -173,6 +173,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 
     // Gezinme durumu
     var page by remember { mutableStateOf("home") }
+    var perfReturnPage by remember { mutableStateOf("settings") }
     var appsTab by remember { mutableStateOf("Tümü") }
     var booting by remember { mutableStateOf(cfg.boot.value) }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
@@ -247,7 +248,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             noteEdit -> noteEdit = false
             quick -> quick = false
             sheet != null -> sheet = null
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings", "perf") -> page = "settings"
+            page == "perf" -> page = perfReturnPage
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings") -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
@@ -265,7 +267,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
-        { p -> page = p }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
+        { p -> if (p == "perf") perfReturnPage = page; page = p }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
         { AppCache.clear(); tick++ }
     )
@@ -463,7 +465,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "about" -> HayalAboutPage { page = "settings" }
                 "contact" -> HayalContactPage { page = "settings" }
                 "icons" -> IconStudioPage(ui, apps) { page = "settings" }
-                "perf" -> PerfLabPage(ui) { page = "settings" }
+                "perf" -> PerfLabPage(ui) { page = perfReturnPage }
                 "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
                 "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
