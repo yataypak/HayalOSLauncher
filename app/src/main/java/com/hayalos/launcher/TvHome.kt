@@ -195,7 +195,6 @@ private fun UbuntuDockAction(
 @Composable
 private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     val hues = LocalTheme.current.hues
-    val pinned = ui.dock.distinctBy { it.pkg }.take(3)
     Column(
         modifier.width(82.dp).fillMaxHeight()
             .clip(RoundedCornerShape(22.dp))
@@ -214,25 +213,11 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
         UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
         UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
         UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
-        UbuntuDockAction("UYGULAMA", Icons.Rounded.Apps) { ui.goApps("Tümü") }
         UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
         UbuntuDockAction("ARA", Icons.Rounded.Search) { ui.go("search") }
         Spacer(Modifier.weight(1f))
-        if (pinned.isNotEmpty()) {
-            Box(Modifier.fillMaxWidth().height(1.dp).padding(horizontal = 8.dp).background(Color.White.copy(alpha = 0.12f)))
-            pinned.forEach { app ->
-                FocusBox(Modifier.size(38.dp), RoundedCornerShape(11.dp), onClick = { ui.open(app) }, onLongClick = { ui.sheet(app) }) { focused ->
-                    Box(
-                        Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
-                            .background(if (focused) hues.a.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.05f))
-                            .border(1.dp, if (focused) hues.a else Color.White.copy(alpha = 0.08f), RoundedCornerShape(11.dp)),
-                        contentAlignment = Alignment.Center
-                    ) { Image(app.icon, app.label, Modifier.size(27.dp)) }
-                }
-            }
-        }
+        Spacer(Modifier.weight(1f))
         Box(Modifier.fillMaxWidth().height(1.dp).padding(horizontal = 8.dp).background(Color.White.copy(alpha = 0.12f)))
-        UbuntuDockAction("FAVORİ", Icons.Rounded.Star) { ui.goApps("Favoriler") }
         UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
     }
 }
@@ -343,6 +328,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     var programs by remember { mutableStateOf(emptyList<TvContentItem>()) }
     var mobileItems by remember { mutableStateOf(emptyList<MobileMediaContent>()) }
     var iptvCatalog by remember { mutableStateOf(emptyList<IptvHomeItem>()) }
+    var posterOverrides by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var permissionGranted by remember { mutableStateOf(false) }
     var mobileMediaAccess by remember { mutableStateOf(false) }
     LaunchedEffect(context, mobile, ui.apps) {
@@ -373,7 +359,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     withContext(Dispatchers.IO) { TvContentRepository.readPublishedPrograms(context) }
                 }.getOrDefault(emptyList()) else emptyList()
             }
-            iptvCatalog = withContext(Dispatchers.IO) { IptvHomeContentRepository.read(context) }
+            // Bozuk/erişilemeyen IPTV önbelleği ana ekranın Compose görevini düşürmemeli.
+            iptvCatalog = runCatching {
+                withContext(Dispatchers.IO) { IptvHomeContentRepository.read(context) }
+            }.getOrDefault(emptyList())
             delay(if (mobile) 6_000L else 20_000L)
         }
     }
@@ -390,6 +379,27 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
         compareByDescending<MobileMediaContent> { it.playing }
             .thenByDescending { it.lastPlayedAt }
     ).take(24)
+
+    // TV uygulamaları poster paylaşmadığında oynatılan başlık için herkese açık mağaza
+    // görseli ara. Sonuçlar yerel önbelleğe alınır; ana ekran çizimini bekletmez.
+    LaunchedEffect(
+        context,
+        ranked.map { "${it.id}|${it.title}|${it.posterUri}" },
+        recentMobile.map { "${it.id}|${it.title}|${it.artUri}" }
+    ) {
+        val requests = buildList {
+            ranked.filter { it.posterUri.isBlank() }.forEach { add("tv:${it.id}" to it.title) }
+            recentMobile.filter { item ->
+                item.artUri.isBlank() && ui.apps.any { it.pkg == item.packageName && it.kind == Kind.VIDEO }
+            }.forEach { add("media:${it.id}" to it.title) }
+        }.distinctBy { it.second.trim().lowercase(Locale.ROOT) }.take(8)
+        val resolved = withContext(Dispatchers.IO) {
+            requests.mapNotNull { (key, title) ->
+                HayalPosterRepository.findPoster(context, title)?.let { key to it }
+            }.toMap()
+        }
+        if (resolved.isNotEmpty()) posterOverrides = posterOverrides + resolved
+    }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -468,6 +478,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                     )
                             ) {
                                 val artwork: Any? = item.artBitmap
+                                    ?: posterOverrides["media:${item.id}"]
                                     ?: item.artUri.takeIf { it.isNotBlank() }
                                 // Uzak kapak adresi açılamazsa uygulama simgesi altta kalır.
                                 if (app != null) {
@@ -577,7 +588,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             }
                             if (program.posterUri.isNotBlank()) {
                                 AsyncImage(
-                                    model = program.posterUri,
+                                    model = posterOverrides["tv:${program.id}"] ?: program.posterUri,
                                     contentDescription = program.title,
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
