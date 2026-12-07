@@ -915,11 +915,7 @@ fun WidgetStudioPage(ui: UiCtx, onBack: () -> Unit) {
         catalog.filter { item -> item.first !in WidgetLayoutState.order }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PageHeader("Widget Studio", "${themeId.uppercase()} • Widget ekle, kaldır, sırala ve boyutlandır", onBack) {
-            GlassButton("Studio teması", Icons.Rounded.Dashboard) {
-                c.setInt("theme", c.theme, Themes.indexOfFirst { it.id == "studio" }.coerceAtLeast(0))
-            }
-        }
+        PageHeader("Widget Studio", "${themeId.uppercase()} • Widget ekle, kaldır, sırala ve boyutlandır", onBack)
         Panel(Modifier.fillMaxWidth(), "Aktif tema") {
             Text("Yaptığın değişiklikler yalnızca $themeId teması için kaydedilir. Bir widget'ı kapatmak kaldırır; yeniden açmak tekrar ekler.", color = Ink.muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
