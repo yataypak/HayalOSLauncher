@@ -79,20 +79,20 @@ Kurulu uygulamalarını tek tek bulmak yerine kategorilere ayır, sık kullandı
 
 **Kumanda ipucu:** Uygulama kartını seç; desteklenen kumandalarda OK/Enter tuşunu basılı tutarak veya MENU tuşuyla kart seçeneklerini aç.
 
-### 03 · Widget Studio ve ana ekran kartları
+### 03 · Widget kartları ve tema bazlı düzenleme
 
-Ana ekrandaki desteklenen kartları ekranına ve kullanımına göre düzenle.
+HayalOS'ta 19 widget türü tek bir kart düzenleme akışını kullanır. Widget Studio yönetim ekranı kaldırıldı; ayarlar doğrudan kartın üzerinden açılır.
 
-- Widget başlığını özelleştirme.
-- Kart genişliği, yüksekliği ve içerik ölçeğini ayarlama.
-- Kart rengi, şekli, yüzey ve saydamlık seçenekleri.
-- Desteklenen kartları taşıma ve yerleşim sırasını düzenleme.
-- Saat görünümü, rengi, boyutu ve konumunu kişiselleştirme.
-- Tema bazlı widget yerleşimlerini koruma.
+- Saat, hava durumu, namaz vakitleri, Kur'an, sistem durumu ve medya kartları.
+- Favoriler, son uygulamalar, hızlı erişim ve uygulama özellik kartları.
+- Analog saat, takvim, dünya saati, kişisel not ve zamanlayıcı.
+- Haber/RSS, spor sonuçları, döviz kurları ve kaldığın yerden devam kartı.
+- Her kartta başlık, genişlik, yükseklik, içerik ölçeği, renk, köşe biçimi, arka plan ve saydamlık düzenleme.
+- Widget'ları temaya göre ekleme/kaldırma, görünürlük ve yerleşim sırası yönetimi.
 
-**Kullanım yolu:** Ayarlar → Widget'ler → Widget Studio. Ana ekranda desteklenen kartı OK/Enter ile basılı tutarak veya dokunmatik ekranda uzun dokunarak düzenleme penceresini aç.
+**Kullanım yolu:** Ayarlar → Widget'ler bölümünden kartı aç veya yerleşime ekle. Ana ekranda kartın üzerine dokun ya da kumandada OK tuşuyla seç; düzenleme penceresi açılır. Desteklenen odak alanlarında uzun basma da aynı pencereyi açar.
 
-> Widget Studio'da listelenen kartlar ile modül tarafından ana ekrana yerleştirilen canlı bilgi kartları aynı türde değildir. Kart seçenekleri seçili tema ve ilgili modül desteğine göre değişebilir.
+> Her tema kendi widget görünürlüğünü, boyutunu ve görünümünü ayrı saklar. Tema değiştirmek diğer temaların yerleşimlerini ezmez.
 
 ### 04 · Saat, hava durumu ve günlük bilgi kartları
 
