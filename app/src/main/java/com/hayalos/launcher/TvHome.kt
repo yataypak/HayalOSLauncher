@@ -79,10 +79,9 @@ import java.util.Locale
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
     when (theme.id) {
-        "midnight" -> CinemaTvHome(ui, theme)
-        "aurora" -> AuroraTvHome(ui, theme)
-        "ember" -> MosaicTvHome(ui, theme)
-        else -> HayalTvHome(ui, theme)
+        "ember" -> CinemaTvHome(ui, theme)
+        "midnight", "aurora" -> MosaicTvHome(ui, theme)
+        else -> MosaicTvHome(ui, theme)
     }
 }
 
@@ -396,7 +395,7 @@ private fun IptvCatalogRail(
     val entries = catalog.asSequence()
         .filter { it.kind == kind }
         .distinctBy { it.sourceId + "|" + it.id }
-        .take(40)
+        .take(8)
         .toList()
     if (entries.isEmpty()) return
     val poster = kind == "movie" || kind == "series"
@@ -405,8 +404,8 @@ private fun IptvCatalogRail(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             items(entries, key = { "iptv-${it.sourceId}-${it.id}" }) { entry ->
                 FocusBox(
-                    Modifier.width(if (poster) if (compact) 88.dp else 104.dp else if (compact) 118.dp else 138.dp)
-                        .height(if (poster) if (compact) 122.dp else 142.dp else if (compact) 82.dp else 94.dp),
+                    Modifier.width(if (poster) if (compact) 76.dp else 88.dp else if (compact) 94.dp else 108.dp)
+                        .height(if (poster) if (compact) 92.dp else 106.dp else if (compact) 66.dp else 76.dp),
                     RoundedCornerShape(11.dp),
                     onClick = { ui.go("iptv") }
                 ) { focused ->
@@ -495,13 +494,13 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     val ranked = programs.distinctBy { it.id }.sortedWith(
         compareByDescending<TvContentItem> { ui.store.counts[it.packageName] ?: 0 }
             .thenByDescending { it.lastEngagement }
-    ).take(36)
+    ).take(8)
     // Medya sağlayıcıları aynı kimliği birden fazla kez döndürebilir.
     // LazyRow anahtar çakışmasını önlemek için sıralamadan önce tekilleştir.
     val recentMobile = mobileItems.distinctBy { it.id }.sortedWith(
         compareByDescending<MobileMediaContent> { it.playing }
             .thenByDescending { it.lastPlayedAt }
-    ).take(24)
+    ).take(8)
 
     // TV uygulamaları poster paylaşmadığında oynatılan başlık için herkese açık mağaza
     // görseli ara. Sonuçlar yerel önbelleğe alınır; ana ekran çizimini bekletmez.
@@ -1302,7 +1301,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactStatusStrip(ui, compact = true, narrow = true)
                 }
-                MosaicMediaPanels(ui, compact, theme.hues.a, Modifier.weight(1f))
+                MosaicMediaPanels(ui, compact, theme.hues.a, Modifier.weight(1f).heightIn(min = 190.dp))
                 PublishedContentRail(ui, compact)
                 ThemeExtraWidgets(ui, theme, compact)
                 if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
