@@ -88,9 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -320,14 +318,12 @@ fun AppSheet(
 fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Unit) {
     val h = LocalTheme.current.hues
     var text by remember { mutableStateOf(store.names[app.pkg] ?: original) }
-    val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(120); try { fr.requestFocus() } catch (_: Exception) {} }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 360.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Uygulama adı", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Yalnızca HayalOS içinde görünür. Orijinal uygulama değişmez.", color = Ink.muted, fontSize = 10.sp)
             OutlinedTextField(
-                value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(fr),
+                value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink.text, unfocusedTextColor = Ink.text, focusedBorderColor = h.a, unfocusedBorderColor = Ink.line, cursorColor = h.a)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -469,8 +465,6 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
 fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
     var q by rememberSaveable { mutableStateOf("") }
-    val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(150); try { fr.requestFocus() } catch (_: Exception) {} }
     val normalizedQuery = q.trim()
     val results = remember(apps, normalizedQuery) {
         if (normalizedQuery.isBlank()) apps.distinctBy { it.pkg }
@@ -482,7 +476,7 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
         PageHeader("Ara", "Uygulama adını yaz", onBack)
         OutlinedTextField(
             value = q, onValueChange = { q = it }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(0.6f).focusRequester(fr),
+            modifier = Modifier.fillMaxWidth(0.6f),
             placeholder = { Text("Uygulama ara…") },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             colors = OutlinedTextFieldDefaults.colors(
