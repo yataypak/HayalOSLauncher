@@ -1137,7 +1137,30 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Tüm widget içeriklerini küçült", "19 widget'ın içerik ölçeğini birlikte %10 azaltır; alt sınır %70'tir", "Küçült") {
                 WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, -0.1f)
             }
-        )
+        ) + HayalWidgetKeys.map { key ->
+            val enabled = widgetEnabled(c, key)
+            val placed = WidgetLayoutState.isVisible(key)
+            val status = when {
+                !enabled -> "Kapalı"
+                placed -> "Ana ekranda"
+                else -> "Yerleşime ekle"
+            }
+            SRow(
+                widgetTitle(key),
+                "Seçili tema için bu widget kartını yönet; kartı dokunarak veya kumandada OK ile düzenle.",
+                status
+            ) {
+                if (!enabled) {
+                    c.setWidgetEnabled(key, true)
+                    WidgetLayoutState.setVisibility(ctx, activeTheme.id, key, true)
+                } else if (placed) {
+                    c.setWidgetEnabled(key, false)
+                    WidgetLayoutState.setVisibility(ctx, activeTheme.id, key, false)
+                } else {
+                    WidgetLayoutState.setVisibility(ctx, activeTheme.id, key, true)
+                }
+            }
+        }
         4 -> {
             val hidden = all.filter { it.pkg in store.hidden }
             listOf(

@@ -77,6 +77,7 @@ import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -141,6 +142,9 @@ class UiCtx(
     val dock: List<TvApp> = if (store.dock.isNotEmpty()) store.dock.mapNotNull { p -> apps.firstOrNull { it.pkg == p } }
     else (favorites + top + apps).distinctBy { it.pkg }.take(9)
 }
+
+val LocalUiCtx = compositionLocalOf<UiCtx?> { null }
+val LocalWidgetEditorHost = compositionLocalOf<String?> { null }
 
 @Composable
 fun rememberNow(periodMs: Long): Long {

@@ -305,6 +305,13 @@ object WidgetLayoutState {
         save(context, themeId)
     }
 
+    fun setVisibility(context: Context, themeId: String, key: String, visible: Boolean) {
+        if (key !in defaults) return
+        if (key !in order) order.add(key)
+        visibility[key] = visible
+        save(context, themeId)
+    }
+
     fun isVisible(key: String): Boolean = visibility[key] == true
 
     fun width(key: String): Int = widths[key] ?: 218
@@ -549,7 +556,7 @@ fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     "recent" -> cfg.wRecent.value
     "quick" -> cfg.wQuick.value
     "analog" -> cfg.moduleLifestyle.value && cfg.wAnalog.value
-    "appcards" -> true
+    "appcards" -> cfg.wAppCards.value
     else -> false
 }
 
@@ -584,7 +591,7 @@ fun WidgetLongPressHost(
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    if (!enabled) { content(); return }
+    if (!enabled || LocalWidgetEditorHost.current != null) { content(); return }
     val context = LocalContext.current
     val themeId = LocalTheme.current.id
     var editing by remember(key, themeId) { mutableStateOf(false) }
@@ -610,7 +617,7 @@ fun WidgetLongPressHost(
         cut = shapeIndex == 1
     )
     val baseHeight = if (themeId == "studio") 145f else 86f
-    CompositionLocalProvider(LocalTheme provides widgetTheme) {
+    CompositionLocalProvider(LocalWidgetEditorHost provides key, LocalTheme provides widgetTheme) {
         FocusBox(if (key == "clock") modifier.wrapContentWidth() else modifier, shape, onLongClick = { editing = true }, onClick = { editing = true }) {
             if (key == "clock") Box(Modifier.wrapContentWidth()) { content() }
             else ScaledWidgetContent(218f, baseHeight, key, content)
@@ -643,7 +650,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         cut = shapeIndex == 1
     )
     val widgetModifier = modifier.clip(cardShape)
-    CompositionLocalProvider(LocalTheme provides widgetTheme) {
+    CompositionLocalProvider(LocalWidgetEditorHost provides key, LocalTheme provides widgetTheme) {
         ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat(), key) {
             when (key) {
         "clock" -> Panel(widgetModifier, WidgetLayoutState.title(key).ifBlank { "Saat ve tarih" }) { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }

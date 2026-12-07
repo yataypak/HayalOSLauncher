@@ -89,6 +89,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     val live = remember { Live() }
     val feedRepository = remember { HayalFeedRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
+    LaunchedEffect(theme.id) { WidgetLayoutState.load(ctx, theme.id, defaultWidgetsForTheme(theme.id)) }
     // Keep each destination composition state while navigating between launcher pages.
     val pageStateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
@@ -322,7 +323,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         LocalDensity provides density, LocalTheme provides theme, LocalHues provides theme.hues,
         LocalGlass provides glass, LocalFocusGrow provides grow,
         LocalBrandName provides cfg.brandName.value, LocalBrandMark provides cfg.brandMark.value,
-        LocalBrandTagline provides cfg.brandTagline.value
+        LocalBrandTagline provides cfg.brandTagline.value, LocalUiCtx provides ui
     ) {
         Box(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->

@@ -1,6 +1,8 @@
 package com.hayalos.launcher
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -105,6 +107,7 @@ val LocalBrandMark = compositionLocalOf { "H" }
 val LocalBrandTagline = compositionLocalOf { "BEYOND THE SCREEN" }
 
 /** Temaya ait cam yüzey. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
@@ -118,39 +121,55 @@ fun Panel(
     val baseTheme = LocalTheme.current
     val isTvOs = baseTheme.id == "tvos26"
     val context = LocalContext.current
-    val widgetKey = if (isTvOs) null else widgetKeyForPanelTitle(title)
+    val widgetKey = widgetKeyForPanelTitle(title)
     val accentIndex = widgetKey?.let { WidgetLayoutState.accent(it) } ?: -1
     val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
     val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
     val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
     val chosenAlpha = if (widgetKey != null) WidgetLayoutState.alpha(widgetKey) else baseTheme.panelFill.alpha.coerceIn(0f, 1f)
-    val panelTheme = if (isTvOs) baseTheme.copy(
-        panelFill = Color(0x553B4B62), border1 = Color(0x77FFFFFF),
-        border2 = Color(0x448CCBFF), corner = 24.dp, cut = false
-    ) else if (palette != null) baseTheme.copy(hues = palette,
-        panelFill = palette.a.copy(alpha = chosenAlpha), border1 = palette.a.copy(alpha = 0f),
-        border2 = palette.b.copy(alpha = 0f), corner = corner, cut = shapeIndex == 1)
-        else baseTheme.copy(panelFill = baseTheme.panelFill.copy(alpha = chosenAlpha),
-            border1 = baseTheme.border1.copy(alpha = 0f), border2 = baseTheme.border2.copy(alpha = 0f),
-            corner = corner, cut = shapeIndex == 1)
+    val panelTheme = when {
+        palette != null -> baseTheme.copy(
+            hues = palette,
+            panelFill = palette.a.copy(alpha = chosenAlpha),
+            border1 = palette.a.copy(alpha = 0f),
+            border2 = palette.b.copy(alpha = 0f),
+            corner = corner,
+            cut = shapeIndex == 1
+        )
+        isTvOs -> baseTheme.copy(
+            panelFill = Color(0x553B4B62).copy(alpha = chosenAlpha),
+            border1 = Color(0x77FFFFFF).copy(alpha = chosenAlpha),
+            border2 = Color(0x448CCBFF).copy(alpha = chosenAlpha),
+            corner = corner,
+            cut = shapeIndex == 1
+        )
+        else -> baseTheme.copy(
+            panelFill = baseTheme.panelFill.copy(alpha = chosenAlpha),
+            border1 = baseTheme.border1.copy(alpha = 0f),
+            border2 = baseTheme.border2.copy(alpha = 0f),
+            corner = corner,
+            cut = shapeIndex == 1
+        )
+    }
     var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
-    // Widget/card surfaces are intentionally clean: no card fill, frame, shadow or glass blur.
+    // Kart, bir üst widget tarafından zaten yönetiliyorsa ikinci bir düzenleme katmanı ekleme.
+    val hasOuterEditor = LocalWidgetEditorHost.current != null
     val sizedModifier = if (widgetKey != null) modifier
         .then(if (WidgetLayoutState.customWidths[widgetKey] == true) Modifier.widthIn(max = WidgetLayoutState.width(widgetKey).dp) else Modifier)
         .then(if (WidgetLayoutState.customHeights[widgetKey] == true) Modifier.heightIn(max = WidgetLayoutState.height(widgetKey).dp) else Modifier)
         else modifier
-    val longPressModifier = if (widgetKey != null) sizedModifier.pointerInput(widgetKey, baseTheme.id) {
-        detectTapGestures(onLongPress = { editing = true })
+    val panelInputModifier = if (widgetKey != null && !hasOuterEditor) {
+        sizedModifier.combinedClickable(onClick = { editing = true }, onLongClick = { editing = true })
     } else sizedModifier
     CompositionLocalProvider(LocalTheme provides panelTheme) {
         val cardModifier = if (isTvOs) {
-            longPressModifier.clip(RoundedCornerShape(24.dp))
+            panelInputModifier.clip(RoundedCornerShape(24.dp))
                 .background(Brush.linearGradient(listOf(Color(0xAA34465F), Color(0x66304058), Color(0x553D5270))))
                 .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x228CCBFF))), RoundedCornerShape(24.dp))
         } else {
             val surfaceShape = panelTheme.shape()
-            val surfaceAlpha = chosenAlpha.coerceIn(0.25f, 1f)
-            longPressModifier.clip(surfaceShape)
+            val surfaceAlpha = chosenAlpha.coerceIn(0f, 1f)
+            panelInputModifier.clip(surfaceShape)
                 .background(
                     Brush.linearGradient(
                         listOf(
@@ -188,7 +207,7 @@ fun Panel(
         }
     }
     if (editing && widgetKey != null) {
-        WidgetAppearanceDialog(widgetKey, context, baseTheme.id) { editing = false }
+        LocalUiCtx.current?.let { ui -> WidgetEditDialog(widgetKey, ui, context, baseTheme.id) { editing = false } }
     }
 }
 

@@ -74,7 +74,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         bool("wMedia", wMedia); bool("wRecent", wRecent); bool("wFav", wFav); bool("wQuick", wQuick)
         bool("wDock", wDock); bool("wAnalog", wAnalog); bool("wCalendar", wCalendar); bool("wWorld", wWorld)
         bool("wNote", wNote); bool("wTimer", wTimer); bool("wNews", wNews); bool("wSports", wSports)
-        bool("wExchange", wExchange); bool("wQuran", wQuran); bool("wContinue", wContinue); bool("lite", lite)
+        bool("wExchange", wExchange); bool("wQuran", wQuran); bool("wContinue", wContinue); bool("wAppCards", wAppCards); bool("lite", lite)
         bool("module.lifestyle", moduleLifestyle); bool("module.prayer", modulePrayer)
         bool("module.news", moduleNews); bool("module.sports", moduleSports)
         bool("module.finance", moduleFinance); bool("module.media", moduleMedia)
@@ -129,6 +129,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val wExchange = mutableStateOf(p.getBoolean("wExchange", true))
     val wQuran = mutableStateOf(p.getBoolean("wQuran", true))
     val wContinue = mutableStateOf(p.getBoolean("wContinue", true))
+    val wAppCards = mutableStateOf(p.getBoolean("wAppCards", true))
     val note = mutableStateOf(p.getString("note", "") ?: "")
     val brandName = mutableStateOf(p.getString("brand_name", "HAYALOS") ?: "HAYALOS")
     val brandMark = mutableStateOf(p.getString("brand_mark", "H") ?: "H")
@@ -151,7 +152,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         "wClock" to wClock, "wWeather" to wWeather, "wPrayer" to wPrayer, "wSystem" to wSystem,
         "wMedia" to wMedia, "wRecent" to wRecent, "wFav" to wFav, "wQuick" to wQuick,
         "wDock" to wDock, "wAnalog" to wAnalog, "wCalendar" to wCalendar, "wWorld" to wWorld,
-        "wNote" to wNote, "wTimer" to wTimer, "wNews" to wNews, "wSports" to wSports, "wExchange" to wExchange, "wQuran" to wQuran, "wContinue" to wContinue
+        "wNote" to wNote, "wTimer" to wTimer, "wNews" to wNews, "wSports" to wSports, "wExchange" to wExchange, "wQuran" to wQuran, "wContinue" to wContinue, "wAppCards" to wAppCards
     )
     private fun themeKey(key: String) = "theme.${Themes[theme.intValue.coerceIn(0, Themes.size - 1)].id}.$key"
     private fun restoreThemeWidgets() {
@@ -218,6 +219,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
             "news" -> setBool("wNews", wNews, enabled)
             "sports" -> setBool("wSports", wSports, enabled)
             "exchange" -> setBool("wExchange", wExchange, enabled)
+            "appcards" -> setBool("wAppCards", wAppCards, enabled)
         }
     }
 
@@ -400,7 +402,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         appHideSystemApps.value = false; appShowNewBadge.value = true; appShowUsageCount.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
         wMedia.value = true; wRecent.value = true; wFav.value = true; wQuick.value = true; wDock.value = true
-        wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; wQuran.value = true; wContinue.value = true
+        wAnalog.value = true; wCalendar.value = true; wWorld.value = true; wNote.value = true; wTimer.value = true; wNews.value = true; wSports.value = true; wExchange.value = true; wQuran.value = true; wContinue.value = true; wAppCards.value = true
         moduleLifestyle.value = true; modulePrayer.value = true; moduleNews.value = true
         moduleSports.value = true; moduleFinance.value = true; moduleMedia.value = true
         note.value = ""; brandName.value = "HAYALOS"; brandMark.value = "H"; brandTagline.value = "BEYOND THE SCREEN"; lite.value = false
