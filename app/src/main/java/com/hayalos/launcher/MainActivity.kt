@@ -99,13 +99,21 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var tick by remember { mutableIntStateOf(0) }
     val rawApps by produceState(initialValue = emptyList<TvApp>(), tick) {
         val t0 = SystemClock.elapsedRealtime()
-        loadAppsFlow(ctx, value.isEmpty()).collect { part ->
-            if (Perf.firstAppsMs < 0) Perf.firstAppsMs = Perf.since()
-            value = part
+        try {
+            loadAppsFlow(ctx, value.isEmpty()).collect { part ->
+                if (Perf.firstAppsMs < 0) Perf.firstAppsMs = Perf.since()
+                value = part
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // Paket/ikon taraması başarısız olsa da boş uygulama listesiyle ana ekran açılır.
+            value = emptyList()
+        } finally {
+            Perf.lastLoadMs = SystemClock.elapsedRealtime() - t0
+            if (Perf.allAppsMs < 0) Perf.allAppsMs = Perf.since()
+            Perf.appCount = value.size
         }
-        Perf.lastLoadMs = SystemClock.elapsedRealtime() - t0
-        if (Perf.allAppsMs < 0) Perf.allAppsMs = Perf.since()
-        Perf.appCount = value.size
     }
     DisposableEffect(Unit) {
         val receiver = object : BroadcastReceiver() {
@@ -133,7 +141,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         }
     }
     LaunchedEffect(settingsRepository, theme.id) {
-        settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }
+        try {
+            settingsRepository.dockOrientation(theme.id).collect { live.dockOrientation = it }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            live.dockOrientation = DockOrientation.HORIZONTAL
+        }
     }
     LaunchedEffect(
         feedRepository, cfg.feedRefreshMinutes.intValue,

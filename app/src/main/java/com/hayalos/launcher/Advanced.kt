@@ -111,6 +111,7 @@ class AdvancedPrefs(context: Context) {
 
     init {
         io.launch {
+            try {
             val initialValues = repository.configValues().first()
             dataStoreValues = initialValues
             val migratedHash = initialValues["pin_hash"] as? String
@@ -143,6 +144,11 @@ class AdvancedPrefs(context: Context) {
             (dataStoreValues["dock_rows"] as? Int)?.let { dockRows = it.coerceIn(1, 3) }
             Themes.forEach { theme ->
                 (dataStoreValues["dock_rows.${theme.id}"] as? Int)?.let { themeDockRows[theme.id] = it.coerceIn(1, 3) }
+            }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Yerel SharedPreferences değerleriyle açılışa devam et; bozuk DataStore uygulamayı kapatmamalı.
             }
         }
     }

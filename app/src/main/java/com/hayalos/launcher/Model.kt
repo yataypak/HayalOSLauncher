@@ -478,6 +478,7 @@ class Store(private val p: SharedPreferences, context: Context) {
             if (k.startsWith("name.") && v is String) names[k.removePrefix("name.")] = v
         }
         io.launch {
+            try {
             val repository = HayalSettingsRepository(context)
             val legacyKeys = repository.configValues().first().filterKeys { key ->
                 key in setOf("fav", "hidden", "dock", "app_widgets") ||
@@ -497,6 +498,11 @@ class Store(private val p: SharedPreferences, context: Context) {
                 last.clear(); rows.filter { it.lastLaunched > 0 }.forEach { last[it.packageName] = it.lastLaunched }
                 names.clear(); rows.filter { it.customName.isNotBlank() }.forEach { names[it.packageName] = it.customName }
                 dock = rows.filter { it.dockPosition >= 0 }.sortedBy { it.dockPosition }.map { it.packageName }
+            }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Room veya DataStore açılamazsa SharedPreferences'tan okunan yerel veriler korunur.
             }
         }
     }
