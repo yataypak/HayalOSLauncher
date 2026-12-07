@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -263,11 +265,17 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hayalos_side_dock", android.content.Context.MODE_PRIVATE) }
     var hidden by rememberSaveable { mutableStateOf(false) }
+    val reopenMenuFocus = remember { FocusRequester() }
     var showTimer by rememberSaveable { mutableStateOf(false) }
     var autoHideSeconds by remember { mutableIntStateOf(prefs.getInt("autoHideSeconds", 0).coerceIn(0, 300)) }
 
     LaunchedEffect(hidden, autoHideSeconds) {
-        if (!hidden && autoHideSeconds > 0) {
+        if (hidden) {
+            // Menü kapatıldığında odak kaybolmasın; kumanda ile tekrar açılacak
+            // dar menü düğmesine otomatik odaklan.
+            delay(80L)
+            runCatching { reopenMenuFocus.requestFocus() }
+        } else if (autoHideSeconds > 0) {
             delay(autoHideSeconds * 1000L)
             hidden = true
         }
@@ -298,13 +306,23 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     }
 
     if (hidden) {
-        FocusBox(Modifier.padding(start = 3.dp).width(22.dp).height(64.dp),
-            RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp), onClick = { hidden = false }) { focused ->
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp))
-                .background(if (focused) hues.a.copy(alpha = .35f) else Color(0xCC111C2B))
-                .border(1.dp, hues.a.copy(alpha = .5f), RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)),
-                contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Menu, "Yan menüyü göster", tint = Color.White, modifier = Modifier.size(14.dp))
+        // 22 dp'lik küçük tutamak TV'de odağa tekrar ulaşmayı zorlaştırıyordu.
+        // Tam boy, geniş ve otomatik odaklanan açma alanı kumanda erişimini korur.
+        FocusBox(
+            Modifier.padding(start = 2.dp).width(42.dp).fillMaxHeight()
+                .focusRequester(reopenMenuFocus),
+            RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp),
+            onClick = { hidden = false }
+        ) { focused ->
+            Column(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
+                    .background(if (focused) hues.a.copy(alpha = .30f) else Color(0xCC111C2B))
+                    .border(1.dp, if (focused) hues.a else hues.a.copy(alpha = .38f), RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.Menu, "Yan menüyü göster", tint = Color.White, modifier = Modifier.size(19.dp))
+                Text("MENÜ", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
             }
         }
     } else {
@@ -329,6 +347,20 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
             }
             UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
             UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
+            UbuntuDockAction("UYGULAMALAR", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+            // HayApp Center menüde hazırlanmış bir yer tutucudur; henüz etkin değildir.
+            Box(
+                Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(13.dp))
+                    .background(Color.White.copy(alpha = .035f))
+                    .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Icon(Icons.Rounded.Apps, null, tint = Color(0xFF7F8DA1).copy(alpha = .75f), modifier = Modifier.size(16.dp))
+                    Text("HAYAPP CENTER", color = Color(0xFF8997AA), fontSize = 5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("YAKINDA", color = Color(0xFF68778B), fontSize = 5.sp, maxLines = 1)
+                }
+            }
             UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
             UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
             UbuntuDockAction("ARA", Icons.Rounded.Search) { ui.go("search") }
