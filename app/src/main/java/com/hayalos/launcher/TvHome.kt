@@ -228,7 +228,6 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
     val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)) }
-    val dateText = remember(now) { SimpleDateFormat("dd MMM", Locale("tr")).format(Date(now)) }
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
     val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
         ?: fx?.title?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
@@ -301,10 +300,19 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
             Text("☪", color = hues.a, fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
-        CompactStatusChip("SAAT", dateText, widths[3], iconOnly = ultraCompact, onClick = { ui.go("settings") }) { focused ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(Icons.Rounded.AccessTime, null, tint = hues.a, modifier = Modifier.size(if (ultraCompact) 11.dp else if (narrow) 13.dp else 16.dp))
-                Text(if (ultraCompact) timeText.take(2) else timeText, color = hues.a, fontSize = if (ultraCompact) 7.sp else if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
+        FocusBox(Modifier.width(widths[3]).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp),
+            onClick = { ui.go("settings") }) { focused ->
+            Column(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                    .background(if (focused) Color(0x334FC7D8) else Color(0xAA22252A))
+                    .border(1.dp, if (focused) Color(0xFFFFD36F) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(timeText, color = if (focused) Color(0xFFFFE39A) else Color.White,
+                    fontSize = if (ultraCompact) 7.sp else if (narrow) 9.sp else 12.sp,
+                    fontWeight = FontWeight.Black, maxLines = 1)
+                if (!ultraCompact) Text("SAAT", color = Color(0xFFBFC8D4), fontSize = 6.sp, fontWeight = FontWeight.Bold)
             }
         }
         DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
@@ -1768,7 +1776,7 @@ private fun MosaicContentShelf(
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.width(if (compact) 34.dp else 38.dp).height(shelfContentHeight)
+            Modifier.width(if (compact) 28.dp else 30.dp).height(shelfContentHeight)
                 .clip(RoundedCornerShape(8.dp))
                 .background(shelfAccent.copy(alpha = .075f))
                 .border(1.dp, shelfAccent.copy(alpha = .42f), RoundedCornerShape(8.dp)),
