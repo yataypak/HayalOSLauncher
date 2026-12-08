@@ -1143,6 +1143,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Sistem durumu ayrıntıları", "Sistem Durumu kartında RAM, depolama ve pil göstergelerini göster veya sade ağ görünümüne geç", onOff(c.showStats.value)) { c.flip("showStats", c.showStats) },
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
         ) + listOf(
+            SRow("Widget Stüdyosu", "Widget ekle, gizle, boyutlandır, sırala ve görünümünü düzenle", "Aç") { ui.go("studio") },
             SRow("Tüm widget içeriklerini büyüt", "19 widget'ın içerik ölçeğini birlikte %10 artırır; her kartın sınırları korunur", "Büyüt") {
                 WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, 0.1f)
             },
