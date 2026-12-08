@@ -198,7 +198,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     val hues = LocalTheme.current.hues
     FocusBox(Modifier.size(if (compact) 27.dp else 32.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color(0x99131F30)).border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = label, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (compact) 13.dp else 16.dp))
         }
     }
 }
