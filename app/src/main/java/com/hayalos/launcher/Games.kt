@@ -133,8 +133,8 @@ fun GamesPage(onBack: () -> Unit) {
 
 @Composable
 private fun GameTag(label: String) {
-    Box(Modifier.background(Color(0x332D9CDB), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-        Text(label, color = Color(0xFFB9D8F7), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    Box(Modifier.background(themeColor(Color(0x332D9CDB), LocalTheme.current), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Text(label, color = themeColor(Color(0xFFB9D8F7), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -170,7 +170,7 @@ private fun GameTicTacToe(onExit: () -> Unit) {
                             }
                         }) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(cells[index], color = if (cells[index] == "X") Color(0xFF65D7FF) else Color(0xFFFF9DCE), fontSize = 42.sp, fontWeight = FontWeight.Black)
+                                Text(cells[index], color = if (cells[index] == "X") themeColor(Color(0xFF65D7FF), LocalTheme.current) else themeColor(Color(0xFFFF9DCE), LocalTheme.current), fontSize = 42.sp, fontWeight = FontWeight.Black)
                             }
                         }
                     }
@@ -203,7 +203,7 @@ private fun GameConnectFour(onExit: () -> Unit) {
     var result by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("Dört Sırada", if (result.isNotBlank()) result else "Sıra: $turn  •  İki oyuncu", onExit)
-        Column(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF173B72), RoundedCornerShape(18.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().background(themeColor(Color(0xFF173B72), LocalTheme.current), RoundedCornerShape(18.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             repeat(6) { row ->
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     repeat(7) { col ->
@@ -219,7 +219,7 @@ private fun GameConnectFour(onExit: () -> Unit) {
                                 }
                             }
                         }) {
-                            Box(Modifier.fillMaxSize().background(Color(0xFF0B1930), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF0B1930), LocalTheme.current), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                                 Text(cells[index], fontSize = 18.sp)
                             }
                         }
@@ -288,7 +288,7 @@ private fun Game2048(onExit: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("2048", "Puan: $score  •  Ok tuşları veya ekrandaki yönler", onExit)
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF182334), RoundedCornerShape(18.dp)).padding(8.dp)
+            Box(Modifier.fillMaxWidth().weight(1f).background(themeColor(Color(0xFF182334), LocalTheme.current), RoundedCornerShape(18.dp)).padding(8.dp)
                 .onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown) when (e.key) {
                         Key.DirectionUp -> { move(0); true }
@@ -304,7 +304,7 @@ private fun Game2048(onExit: () -> Unit) {
                             repeat(4) { c ->
                                 val value = board[r * 4 + c]
                                 Box(Modifier.weight(1f).aspectRatio(1f).background(tileColor(value), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                                    Text(if (value == 0) "" else value.toString(), color = if (value >= 8) Color.White else Color(0xFF182334), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                    Text(if (value == 0) "" else value.toString(), color = if (value >= 8) Color.White else themeColor(Color(0xFF182334), LocalTheme.current), fontSize = 20.sp, fontWeight = FontWeight.Black)
                                 }
                             }
                         }
@@ -323,9 +323,9 @@ private fun Game2048(onExit: () -> Unit) {
 }
 
 private fun tileColor(value: Int): Color = when (value) {
-    0 -> Color(0xFF29384B); 2 -> Color(0xFFE8E4DA); 4 -> Color(0xFFE7D8B8)
-    8 -> Color(0xFFF2B46C); 16 -> Color(0xFFF18B58); 32 -> Color(0xFFED704F)
-    64 -> Color(0xFFE84C3D); else -> Color(0xFF8B6CE8)
+    0 -> themeColor(Color(0xFF29384B), LocalTheme.current); 2 -> themeColor(Color(0xFFE8E4DA), LocalTheme.current); 4 -> themeColor(Color(0xFFE7D8B8), LocalTheme.current)
+    8 -> themeColor(Color(0xFFF2B46C), LocalTheme.current); 16 -> themeColor(Color(0xFFF18B58), LocalTheme.current); 32 -> themeColor(Color(0xFFED704F), LocalTheme.current)
+    64 -> themeColor(Color(0xFFE84C3D), LocalTheme.current); else -> themeColor(Color(0xFF8B6CE8), LocalTheme.current)
 }
 
 @Composable
