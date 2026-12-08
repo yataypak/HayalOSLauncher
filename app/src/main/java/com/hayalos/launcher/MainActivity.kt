@@ -637,7 +637,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 private fun HayalBootScreenOverlay() {
     Box(
         modifier = Modifier.fillMaxSize().background(
-            Brush.linearGradient(listOf(Color(0xFF05070B), Color(0xFF102820), Color(0xFF080D16)))
+            Brush.linearGradient(listOf(themeColor(Color(0xFF05070B), LocalTheme.current), themeColor(Color(0xFF102820), LocalTheme.current), themeColor(Color(0xFF080D16), LocalTheme.current)))
         ),
         contentAlignment = Alignment.Center
     ) {
@@ -648,7 +648,7 @@ private fun HayalBootScreenOverlay() {
         ) {
             Box(
                 modifier = Modifier.size(124.dp).clip(RoundedCornerShape(34.dp)).background(
-                    Brush.linearGradient(listOf(Color(0xFF1D9A69), Color(0xFF1767A5)))
+                    Brush.linearGradient(listOf(themeColor(Color(0xFF1D9A69), LocalTheme.current), themeColor(Color(0xFF1767A5), LocalTheme.current)))
                 ),
                 contentAlignment = Alignment.Center
             ) {
@@ -657,7 +657,7 @@ private fun HayalBootScreenOverlay() {
             Spacer(Modifier.height(26.dp))
             Text("HAYALOS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
             Spacer(Modifier.height(8.dp))
-            Text("AKILLI TV DENEYİMİ", color = Color(0xFFB7D8CA), fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+            Text("AKILLI TV DENEYİMİ", color = themeColor(Color(0xFFB7D8CA), LocalTheme.current), fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
         }
     }
 }
