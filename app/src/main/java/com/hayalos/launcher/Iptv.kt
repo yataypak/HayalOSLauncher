@@ -2645,6 +2645,7 @@ private fun IptvSettingsContent(
                 }
             }
         }
+        }
         if (settingsSection == "all" || settingsSection == "catalog") {
         Text("İçerik ve liste yönetimi", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
