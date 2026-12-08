@@ -160,7 +160,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 Text("Bağlantı ve ses ayarlarını hızlıca aç", color = Color(0xFFB7C5D9), fontSize = 9.sp)
                 listOf(
                     Triple(Icons.Rounded.Wifi, "Wi-Fi / İnternet", Settings.Panel.ACTION_WIFI),
-                    Triple(Icons.Rounded.Bluetooth, "Bluetooth", "android.settings.panel.action.BLUETOOTH"),
+                    Triple(Icons.Rounded.Bluetooth, "Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS),
                     Triple(Icons.Rounded.VolumeUp, "Ses ve ses düzeyi", "android.settings.panel.action.VOLUME")
                 ).forEach { (icon, label, action) ->
                     FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(12.dp), onClick = {
