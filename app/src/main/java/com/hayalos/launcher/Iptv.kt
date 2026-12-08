@@ -75,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -1313,8 +1314,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
                             .onSuccess { episodes ->
                                 entries = entries.filterNot { it.kind == "episode" } + episodes.map { it.copy(sourceId = item.sourceId) }
-                                playerEntry = null
-                                tab = "episode"
+                                playerEntry = episodes.firstOrNull()?.copy(sourceId = item.sourceId)
                                 activeGroup = "Tümü"
                             }
                             .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
@@ -1485,10 +1485,32 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 GlassButton("İlk kaynağı ekle", Icons.Rounded.Add) { showAddDialog = true }
                             }
                         } else {
+                            var queryEditing by remember { mutableStateOf(false) }
+                            val searchKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                             OutlinedTextField(
                                 value = query,
                                 onValueChange = { query = it },
-                                modifier = Modifier.fillMaxWidth(),
+                                readOnly = !queryEditing,
+                                modifier = Modifier.fillMaxWidth()
+                                    .onFocusChanged { state ->
+                                        if (!state.isFocused) {
+                                            queryEditing = false
+                                            searchKeyboard?.hide()
+                                        }
+                                    }
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                                            (event.key == androidx.compose.ui.input.key.Key.Enter ||
+                                                event.key == androidx.compose.ui.input.key.Key.DirectionCenter)) {
+                                            queryEditing = true
+                                            searchKeyboard?.show()
+                                            true
+                                        } else false
+                                    }
+                                    .clickable {
+                                        queryEditing = true
+                                        searchKeyboard?.show()
+                                    },
                                 singleLine = true,
                                 label = { Text("Kanal, film veya dizi ara") },
                                 leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
@@ -2331,6 +2353,27 @@ private fun YouTubeStreamSurface(
     }
 }
 
+
+@Composable
+private fun IptvPlayerAction(
+    label: String,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val accent = LocalTheme.current.hues.a
+    FocusBox(modifier.height(38.dp), RoundedCornerShape(10.dp), selected = selected, onClick = onClick) { focused ->
+        Box(
+            Modifier.fillMaxSize()
+                .background(if (focused || selected) accent.copy(alpha = if (focused) .34f else .18f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 7.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        }
+    }
+}
+
 @Composable
 private fun IptvPlayerScreen(
     entry: IptvEntry,
@@ -2681,150 +2724,145 @@ private fun IptvPlayerScreen(
             }
         }
         if (overlayVisible) {
+            // Sol içerik gezgini: kanallar, filmler, diziler ve sezon/bölüm seçimi.
             Column(
-                Modifier.align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xC9101724))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                Modifier.align(Alignment.CenterStart)
+                    .padding(start = 18.dp, top = 18.dp, bottom = 84.dp)
+                    .width(292.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xF0182435))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("İÇERİK LİSTESİ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text(entry.name, color = Color(0xFFB8C4D3), fontSize = 9.sp, maxLines = 1)
+                if (selectedKind == "episode" && availableSeasons.isNotEmpty()) {
+                    Text("SEZON SEÇ", color = Color(0xFF8DE1D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        item {
+                            IptvPlayerAction("Tüm sezonlar", selectedSeason == "Tümü") { selectedSeason = "Tümü" }
+                        }
+                        items(availableSeasons) { season ->
+                            IptvPlayerAction(season, selectedSeason == season) { selectedSeason = season }
+                        }
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(visibleItems, key = { it.sourceId + "|" + it.id }) { item ->
+                        val selected = item.id == entry.id && item.sourceId == entry.sourceId
+                        FocusBox(
+                            Modifier.fillMaxWidth().height(if (item.kind == "movie" || item.kind == "series") 72.dp else 58.dp),
+                            RoundedCornerShape(10.dp),
+                            selected = selected,
+                            onClick = { onSelect(item) }
+                        ) { focused ->
+                            Row(
+                                Modifier.fillMaxSize().padding(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (item.logo.isNotBlank()) {
+                                    AsyncImage(
+                                        model = item.logo,
+                                        contentDescription = item.name,
+                                        modifier = Modifier.size(
+                                            width = if (item.kind == "movie" || item.kind == "series") 42.dp else 36.dp,
+                                            height = if (item.kind == "movie" || item.kind == "series") 60.dp else 36.dp
+                                        ).clip(RoundedCornerShape(6.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364A)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        androidx.compose.material3.Icon(
+                                            if (item.kind == "movie" || item.kind == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
+                                            null, tint = Color.White
+                                        )
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(item.name, color = Color.White, fontSize = 10.sp, fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
+                                    if (item.versionLabel.isNotBlank()) Text(item.versionLabel, color = Color(0xFF8DE1D2), fontSize = 8.sp, maxLines = 1)
+                                    if (selectedKind == "episode" && item.group.isNotBlank()) Text(item.group, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
+                                }
+                                if (selected) Text("ŞİMDİ", color = Color(0xFF8DE1D2), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (entries.any { it.kind == "live" }) {
+                        IptvPlayerAction("Kanallar", selectedKind == "live", Modifier.weight(1f).focusRequester(controlsFocusRequester)) {
+                            selectedKind = "live"; selectedSeason = "Tümü"
+                        }
+                    }
+                    if (entries.any { it.kind == "movie" }) {
+                        IptvPlayerAction("Filmler", selectedKind == "movie", Modifier.weight(1f)) {
+                            selectedKind = "movie"; selectedSeason = "Tümü"
+                        }
+                    }
+                    if (entries.any { it.kind == "series" || it.kind == "episode" }) {
+                        IptvPlayerAction("Diziler", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f)) {
+                            selectedKind = if (entries.any { it.kind == "episode" }) "episode" else "series"
+                            selectedSeason = "Tümü"
+                        }
+                    }
+                }
+            }
+
+            Column(
+                Modifier.align(Alignment.BottomEnd)
+                    .padding(end = 18.dp, bottom = 18.dp)
+                    .widthIn(max = 650.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xE916202D))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(
-                        onClick = { onFavorite(entry.id) },
-                        modifier = Modifier.focusRequester(controlsFocusRequester)
-                    ) {
-                        androidx.compose.material3.Icon(Icons.Rounded.Favorite, contentDescription = "Favoriye ekle",
-                            tint = if (entry.id in favorites) Color(0xFFFF6688) else Color.White, modifier = Modifier.size(16.dp))
-                    }
-                    androidx.compose.material3.TextButton(onClick = { overlayVisible = false }) {
-                        androidx.compose.material3.Icon(Icons.Rounded.Close, "Kapat", tint = Color.White, modifier = Modifier.size(16.dp))
-                    }
+                    IptvPlayerAction(if (entry.id in favorites) "Favoride" else "Favori", entry.id in favorites) { onFavorite(entry.id) }
+                    IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.TextButton(onClick = { adjustVolume(-1) }) {
-                        androidx.compose.material3.Icon(Icons.Rounded.VolumeDown, "Ses azalt", tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text("Ses −", color = Color.White, fontSize = 9.sp)
-                    }
-                    androidx.compose.material3.TextButton(onClick = { adjustVolume(1) }) {
-                        androidx.compose.material3.Icon(Icons.Rounded.VolumeUp, "Ses artır", tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text("Ses +", color = Color.White, fontSize = 9.sp)
-                    }
-                    androidx.compose.material3.TextButton(onClick = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    IptvPlayerAction("Ses −", false, Modifier.weight(1f)) { adjustVolume(-1) }
+                    IptvPlayerAction("Ses +", false, Modifier.weight(1f)) { adjustVolume(1) }
+                    IptvPlayerAction(if (muted) "Sesi aç" else "Sessiz", muted, Modifier.weight(1f)) {
                         muted = !muted
-                        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                        audio.adjustStreamVolume(
+                            android.media.AudioManager.STREAM_MUSIC,
                             if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
-                            android.media.AudioManager.FLAG_SHOW_UI)
+                            android.media.AudioManager.FLAG_SHOW_UI
+                        )
                         volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
                         volumeVisible = true
-                    }) {
-                        androidx.compose.material3.Icon(Icons.Rounded.VolumeOff, if (muted) "Sesi aç" else "Sessiz", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
-                    Spacer(Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = { showSleepDialog = true }) {
-                        androidx.compose.material3.Icon(Icons.Rounded.Timer, "Uyku zamanlayıcısı", tint = if (sleepMinutes > 0) Color(0xFF8DE1D2) else Color.White, modifier = Modifier.size(18.dp))
-                    }
-                    androidx.compose.material3.TextButton(onClick = {
+                    IptvPlayerAction("Uyku", sleepMinutes > 0, Modifier.weight(1f)) { showSleepDialog = true }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    IptvPlayerAction("Altyazı", false, Modifier.weight(1f)) {
                         TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
                             .setShowDisableOption(true).build().show()
-                    }) { Text("Altyazı", color = Color.White, fontSize = 10.sp) }
-                    androidx.compose.material3.TextButton(onClick = {
+                    }
+                    IptvPlayerAction("Ses dili", false, Modifier.weight(1f)) {
                         TrackSelectionDialogBuilder(context, "Ses dili", exoPlayer, C.TRACK_TYPE_AUDIO)
                             .setShowDisableOption(false).build().show()
-                    }) { Text("Ses dili", color = Color.White, fontSize = 10.sp) }
-                    androidx.compose.material3.TextButton(onClick = {
+                    }
+                    IptvPlayerAction("Kalite", false, Modifier.weight(1f)) {
                         val videoGroups = trackSelector.currentMappedTrackInfo?.getTrackGroups(C.TRACK_TYPE_VIDEO)
                         if (videoGroups == null || videoGroups.length == 0) showQualityInfo = true
                         else TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
                             .setShowDisableOption(false).build().show()
-                    }) {
-                        androidx.compose.material3.Icon(Icons.Rounded.HighQuality, "Görüntü kalitesi", tint = Color(0xFF8DE1D2), modifier = Modifier.size(20.dp))
                     }
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(availableKinds) { kind ->
-                        val label = when (kind) {
-                            "live" -> "Canlı TV"
-                            "movie" -> "Filmler"
-                            "series" -> "Diziler"
-                            else -> "Bölümler"
-                        }
-                        TextButton(onClick = { selectedKind = kind }) {
-                            Text(label, color = if (selectedKind == kind) Color(0xFF8DE1D2) else Color.White, fontSize = 11.sp)
-                        }
-                    }
-                }
-                if (selectedKind == "episode" && availableSeasons.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        item {
-                            TextButton(onClick = { selectedSeason = "Tümü" }) {
-                                Text("Tüm sezonlar", color = if (selectedSeason == "Tümü") Color(0xFF8DE1D2) else Color.White, fontSize = 10.sp)
-                            }
-                        }
-                        items(availableSeasons) { season ->
-                            TextButton(onClick = { selectedSeason = season }) {
-                                Text(season, color = if (selectedSeason == season) Color(0xFF8DE1D2) else Color.White, fontSize = 10.sp)
-                            }
-                        }
-                    }
-                }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier.fillMaxWidth().height(if (selectedKind == "movie" || selectedKind == "series") 88.dp else 62.dp)
-                ) {
-                    items(visibleItems, key = { it.id }) { item ->
-                        val isSelected = item.id == entry.id
-                        Row(
-                            Modifier.width(if (selectedKind == "movie" || selectedKind == "series") 132.dp else 148.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) Color(0xAA246B68) else Color(0x553D4A5D))
-                                .clickable { onSelect(item) }
-                                .padding(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            if (item.logo.isNotBlank()) {
-                                AsyncImage(
-                                    model = item.logo,
-                                    contentDescription = item.name,
-                                    modifier = Modifier.size(
-                                        width = if (selectedKind == "movie" || selectedKind == "series") 43.dp else 34.dp,
-                                        height = if (selectedKind == "movie" || selectedKind == "series") 64.dp else 34.dp
-                                    ).clip(RoundedCornerShape(6.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Box(
-                                    Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364A)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        if (selectedKind == "movie" || selectedKind == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
-                                        contentDescription = null,
-                                        tint = Color.White
-                                    )
-                                }
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(item.name, color = Color.White, fontSize = 10.sp, maxLines = 2)
-                                if (item.versionLabel.isNotBlank()) {
-                                    Text(item.versionLabel, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
-                                }
-                                if (selectedKind == "episode") {
-                                    Text(item.group, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
-                Text(
-                    "Kaydır: içerik değiştir  •  Kumanda: yön tuşları  •  Geri: listeyi kapat",
-                    color = Color(0xFFB8C4D3),
-                    fontSize = 9.sp
-                )
             }
         }
     }
+}
 }
