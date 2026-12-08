@@ -44,44 +44,15 @@ data class TvStoreSourcePreset(
     val catalogJson: Boolean
 )
 
-/** Yalnızca uygulama geliştiricilerinin yayınladığı APK'lara yönlendiren, açık katalog kaynakları. */
+/** HayStore içinde görüntülenen, doğrudan JSON uygulama kataloğu kaynakları. */
 val TvStoreSourcePresets = listOf(
     TvStoreSourcePreset(
         "openshelf",
         "Open Shelf • Android TV",
-        "TV desteği doğrulanmış açık kaynak uygulamalar; APK'lar proje GitHub sürümlerinden gelir.",
+        "Android TV uyumlu uygulamalar HayStore içinde listelenir ve mağaza ekranından indirilir.",
         "https://raw.githubusercontent.com/wingedpanther/openshelf/main/app/src/main/assets/catalog.json",
         true
-    ),
-    TvStoreSourcePreset(
-        "openapk",
-        "OpenAPK TV",
-        "TV uygulamalarını GitHub sürümlerinden listeler; kaynak imzası kontrolü uygular.",
-        "https://openapktv.com/en/apps",
-        false
-    ),
-    TvStoreSourcePreset(
-        "fdroid",
-        "F-Droid",
-        "Özgür ve açık kaynak Android uygulamaları için resmî depo.",
-        "https://f-droid.org/repo/",
-        false
-    ),
-    TvStoreSourcePreset(
-        "izzy",
-        "IzzyOnDroid",
-        "Geliştirici kaynaklarından derlenen, imzalı F-Droid uyumlu açık kaynak depo kataloğu.",
-        "https://apt.izzysoft.de/fdroid/repo/",
-        false
-    ),
-    TvStoreSourcePreset(
-        "foss-tv",
-        "FOSS TV • Android TV deposu",
-        "Android TV için özel olarak seçilmiş 56 özgür uygulamayı ve F-Droid depo projesini incele.",
-        "https://github.com/Digitalito/foss-tv",
-        false
-    ),
-
+    )
 )
 
 object TvStoreCatalog {
