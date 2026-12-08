@@ -156,6 +156,12 @@ internal data class IptvEntry(
     val seriesId: String = "",
     val description: String = "",
     val versionLabel: String = "",
+    val imdbRating: String = "",
+    val releaseYear: String = "",
+    val cast: String = "",
+    val director: String = "",
+    val genre: String = "",
+    val imdbId: String = "",
     val epgId: String = "",
     val sourceId: String = ""
 )
@@ -978,6 +984,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
             val id = item.optString("stream_id")
             if (id.isBlank()) continue
             val extension = item.optString("container_extension").ifBlank { "mp4" }
+            val info = item.optJSONObject("info") ?: JSONObject()
             result.add(
                 IptvEntry(
                     id = "movie-" + id,
@@ -988,12 +995,20 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     group = item.optString("category_name", "Filmler"),
                     logo = item.optString("stream_icon"),
                     kind = "movie",
-                    description = item.optString("plot"),
+                    description = info.optString("plot").ifBlank { item.optString("plot") },
                     versionLabel = listOf(
                         extension.uppercase(),
-                        item.optJSONObject("info")?.optString("video").orEmpty(),
-                        item.optJSONObject("info")?.optString("audio").orEmpty()
-                    ).filter { it.isNotBlank() && it != "null" }.distinct().joinToString(" · ")
+                        info.optString("video"),
+                        info.optString("audio")
+                    ).filter { it.isNotBlank() && it != "null" }.distinct().joinToString(" · "),
+                    imdbRating = info.optString("rating").ifBlank { info.optString("imdb_rating") }
+                        .ifBlank { item.optString("rating") },
+                    releaseYear = (info.optString("releasedate").ifBlank { item.optString("releaseDate") })
+                        .take(4).filter { it.isDigit() },
+                    cast = info.optString("cast").ifBlank { item.optString("cast") },
+                    director = info.optString("director").ifBlank { item.optString("director") },
+                    genre = info.optString("genre").ifBlank { item.optString("genre") },
+                    imdbId = info.optString("imdb_id").ifBlank { item.optString("imdb_id") }
                 )
             )
         }
@@ -1001,6 +1016,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
             val item = series.optJSONObject(i) ?: continue
             val id = item.optString("series_id")
             if (id.isBlank()) continue
+            val info = item.optJSONObject("info") ?: JSONObject()
             result.add(
                 IptvEntry(
                     id = "series-" + id,
@@ -1010,7 +1026,15 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     logo = item.optString("cover"),
                     kind = "series",
                     seriesId = id,
-                    description = item.optString("plot")
+                    description = info.optString("plot").ifBlank { item.optString("plot") },
+                    imdbRating = info.optString("rating").ifBlank { info.optString("imdb_rating") }
+                        .ifBlank { item.optString("rating") },
+                    releaseYear = (info.optString("releaseDate").ifBlank { item.optString("releaseDate") })
+                        .take(4).filter { it.isDigit() },
+                    cast = info.optString("cast").ifBlank { item.optString("cast") },
+                    director = info.optString("director").ifBlank { item.optString("director") },
+                    genre = info.optString("genre").ifBlank { item.optString("genre") },
+                    imdbId = info.optString("imdb_id").ifBlank { item.optString("imdb_id") }
                 )
             )
         }
@@ -2995,16 +3019,27 @@ private fun IptvPlayerScreen(
                             .background(Color.White.copy(alpha = .055f)).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        val genre = entry.group.ifBlank { "Tür bilgisi kaynakta yok" }
-                        Text(genre, color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
-                            fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        if (entry.versionLabel.isNotBlank()) {
-                            Text(entry.versionLabel, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
+                        val genre = entry.genre.ifBlank { entry.group }.ifBlank { "Tür bilgisi kaynakta yok" }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(genre, color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
+                                fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                            if (entry.imdbRating.isNotBlank()) {
+                                Text("IMDb ★ ${entry.imdbRating}", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                                    fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (entry.releaseYear.isNotBlank() || entry.versionLabel.isNotBlank()) {
+                            Text(listOf(entry.releaseYear, entry.versionLabel).filter { it.isNotBlank() }.joinToString(" · "),
+                                color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
                         }
                         Text(entry.description.ifBlank { "İçerik konusu kaynak tarafından sağlanmamış." },
                             color = Color.White.copy(alpha = .9f), fontSize = 8.sp, maxLines = 5)
-                        Text("IMDb puanı ve oyuncu bilgisi: kaynakta mevcut değil",
-                            color = themeColor(Color(0xFF9AA9BC), LocalTheme.current), fontSize = 6.sp, maxLines = 2)
+                        if (entry.director.isNotBlank()) Text("Yönetmen: ${entry.director}",
+                            color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp, maxLines = 1)
+                        if (entry.cast.isNotBlank()) Text("Oyuncular: ${entry.cast}",
+                            color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp, maxLines = 2)
+                        if (entry.imdbId.isNotBlank()) Text("IMDb: ${entry.imdbId}",
+                            color = themeColor(Color(0xFF9AA9BC), LocalTheme.current), fontSize = 6.sp, maxLines = 1)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
