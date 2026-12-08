@@ -115,6 +115,36 @@ fun SuAssistantPage(
             return
         }
 
+        val publishedTvMatch = if (asksForContent) {
+            runCatching { TvContentRepository.readPublishedPrograms(context) }
+                .getOrDefault(emptyList())
+                .map { it to suMatchScore(target, it.title) }
+                .filter { it.second >= 45 }
+                .maxByOrNull { it.second }
+                ?.first
+        } else null
+
+        if (publishedTvMatch != null) {
+            val deepLink = runCatching {
+                publishedTvMatch.intentUri.takeIf { it.isNotBlank() }?.let {
+                    Intent.parseUri(it, Intent.URI_INTENT_SCHEME)
+                }
+            }.getOrNull()
+            val opened = deepLink?.let {
+                runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+            } == true
+            if (opened) {
+                answer = "${publishedTvMatch.title} açılıyor."
+                return
+            }
+            val providerApp = apps.firstOrNull { it.pkg == publishedTvMatch.packageName }
+            if (providerApp != null) {
+                answer = "${publishedTvMatch.title} için ${providerApp.label} açılıyor."
+                onOpenApp(providerApp)
+                return
+            }
+        }
+
         val appMatch = apps
             .map { it to suMatchScore(target, it.label) }
             .filter { it.second >= 45 }
