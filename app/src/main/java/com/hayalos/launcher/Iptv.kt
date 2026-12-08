@@ -1640,6 +1640,62 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             }
                             val matching = if (IptvPreferences.sortAz(context)) matchingUnsorted.sortedBy { it.name.lowercase() } else matchingUnsorted
                             if (tab == "live") {
+                                val favoriteLiveItems = liveItems.filter { it.id in favorites }.distinctBy { it.sourceId + "|" + it.id }
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                        .background(Color(0x331B2B40))
+                                        .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("CANLI YAYINLAR", color = Ink.text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                                        Text("${liveItems.size} kanal • ${matching.size} sonuç", color = Ink.muted, fontSize = 9.sp)
+                                    }
+                                    Text(
+                                        if (epgPrograms.isNotEmpty()) "EPG • ${epgPrograms.size} program" else "EPG • ${epgStatus.take(24)}",
+                                        color = if (epgPrograms.isNotEmpty()) LocalTheme.current.hues.a else Ink.muted,
+                                        fontSize = 8.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                                if (favoriteLiveItems.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("FAVORİ KANALLAR", color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            items(favoriteLiveItems, key = { "favorite-live-${it.sourceId}-${it.id}" }) { favoriteItem ->
+                                                FocusBox(
+                                                    Modifier.width(104.dp).height(64.dp),
+                                                    RoundedCornerShape(11.dp),
+                                                    onClick = { playerEntry = favoriteItem }
+                                                ) { focused ->
+                                                    Box(
+                                                        Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                                                            .background(if (focused) Color(0xFF263E58) else Color(0xFF142235))
+                                                            .border(if (focused) 2.dp else 1.dp,
+                                                                if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = 0.10f),
+                                                                RoundedCornerShape(11.dp)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (favoriteItem.logo.isNotBlank()) {
+                                                            AsyncImage(
+                                                                model = favoriteItem.logo,
+                                                                contentDescription = favoriteItem.name,
+                                                                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.62f).padding(horizontal = 9.dp, vertical = 4.dp),
+                                                                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                                            )
+                                                        } else {
+                                                            Text(favoriteItem.name.take(1).uppercase(), color = LocalTheme.current.hues.a, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                                                        }
+                                                        Text(favoriteItem.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 5.dp, vertical = 4.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 // Tür ve ülke filtreleri tek satırlı yatay şeritte kalır.
                                 LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
