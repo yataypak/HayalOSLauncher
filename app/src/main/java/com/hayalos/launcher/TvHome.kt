@@ -1861,6 +1861,7 @@ private fun HayalTopNavItem(
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
+    val homeContext = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().background(
         Brush.linearGradient(
             listOf(
@@ -1891,7 +1892,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 ) {
                     HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 40.dp)
                     FocusBox(Modifier.size(if (ultraTiny) 20.dp else 25.dp), RoundedCornerShape(50),
-                        onClick = { (LocalContext.current as? android.app.Activity)?.finish() }) { focused ->
+                        onClick = { (homeContext as? android.app.Activity)?.finish() }) { focused ->
                         Icon(Icons.Rounded.Close, "Launcher'ı kapat",
                             tint = if (focused) Color(0xFFFFD65A) else Color.White.copy(alpha = .82f),
                             modifier = Modifier.size(if (ultraTiny) 12.dp else 15.dp))
