@@ -653,6 +653,13 @@ private fun WidgetAddDialog(
     hiddenKeys: List<String>,
     onDismiss: () -> Unit
 ) {
+    // TV'de pencere açıldığında odak arka ekranda kalırsa ilk seçim kumandayla
+    // yapılamıyor. İlk ekleme düğmesine, liste boşsa kapatma düğmesine odak ver.
+    val firstActionFocus = remember(themeId, hiddenKeys.firstOrNull()) { FocusRequester() }
+    LaunchedEffect(themeId, hiddenKeys.firstOrNull()) {
+        kotlinx.coroutines.delay(120)
+        runCatching { firstActionFocus.requestFocus() }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth(0.88f).widthIn(max = 420.dp).heightIn(max = 420.dp)
@@ -678,14 +685,22 @@ private fun WidgetAddDialog(
                             Text(widgetTitle(key), color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             Text(if (enabled) "Etkin • Ana ekranda gizli" else "Özellik kapalı • Ekleme sırasında etkinleştirilecek", color = Ink.muted, fontSize = 8.sp)
                         }
-                        GlassButton(if (enabled) "Ekle" else "Etkinleştir", Icons.Rounded.Add) {
+                        GlassButton(
+                            if (enabled) "Ekle" else "Etkinleştir",
+                            Icons.Rounded.Add,
+                            modifier = if (key == hiddenKeys.firstOrNull()) Modifier.focusRequester(firstActionFocus) else Modifier
+                        ) {
                             ui.cfg.setWidgetEnabled(key, true)
                             WidgetLayoutState.setVisibility(context, themeId, key, true)
                         }
                     }
                 }
             }
-            GlassButton("Tamam", Icons.Rounded.Stop, Modifier.fillMaxWidth(), onClick = onDismiss)
+            GlassButton(
+                "Tamam", Icons.Rounded.Stop,
+                Modifier.fillMaxWidth().then(if (hiddenKeys.isEmpty()) Modifier.focusRequester(firstActionFocus) else Modifier),
+                onClick = onDismiss
+            )
         }
     }
 }
