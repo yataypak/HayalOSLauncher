@@ -386,15 +386,17 @@ Saatin görsel stili, rengi, boyutu ve konumu bazı widget düzenleme ekranları
 
 ## 14. Widget Studio ve widget düzenleme
 
-Ayarlar → Widget'ler kategorisinde Widget Studio, Namaz widget'ı, Kur'an widget'ı ve Namaz/Ezan ayarlarına ulaşılır.
+Ayarlar → Widget'ler kategorisinden Widget Stüdyosu'na, Namaz widget'ına, Kur'an widget'ına ve Namaz/Ezan ayarlarına ulaşılır.
 
 ### Widget Studio'yu açma
 
 1. Ayarlar'ı aç.
 2. Widget'ler kategorisine gir.
-3. Widget Studio satırını seç.
-4. Görünen Namaz ve Kur'an kartlarını etkinleştir veya kaldır.
-5. Değişiklikten sonra ana ekrana dön.
+3. Widget Stüdyosu satırını seç.
+4. Tümü, Bilgi, Medya veya Araçlar kategorisini kullan.
+5. Widget ekle düğmesiyle gizli bir kartı yerleşime ekle.
+6. Standart, Sinema veya Minimal yerleşim profilini seç.
+7. Değişiklikten sonra ana ekrana dön.
 
 ### Ana ekranda widget düzenleme
 
@@ -417,8 +419,8 @@ Boyut aralıkları widget kodunda tanımlanır; her kart aynı aralıkta değiş
 2. TV'de OK uzun bas davranışını kullan.
 3. Yeni yerleşimi ana ekranda kontrol et.
 
-### Widget listesinin değişmemesi
-Widget'ler kategorisi şu an doğrudan Namaz ve Kur'an kartı yönetimi sunar. Haber, spor, döviz, hava, medya gibi diğer kartlar kendi modülleri ve seçili tema düzeni üzerinden görünür; bunların tamamı Widget Studio listesine eklenecek bağımsız Android widget'ları değildir.
+### Widget listesi ve görünürlük
+Stüdyo, HayalOS'un desteklediği widget anahtarlarını listeler. Bir kartın eklenebilmesi için ilgili modülün etkin olması gerekebilir; ekleme sırasında desteklenen modül otomatik etkinleştirilir. Kaynak uygulamaya veya internet bağlantısına bağlı kartlar, veri gelmediğinde boş ya da son önbellek görünümü gösterebilir.
 
 ## 15. Dock ayarları
 
