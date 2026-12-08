@@ -1489,35 +1489,12 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 GlassButton("İlk kaynağı ekle", Icons.Rounded.Add) { showAddDialog = true }
                             }
                         } else {
-                            var queryEditing by remember { mutableStateOf(false) }
-                            val searchKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-                            LaunchedEffect(queryEditing) {
-                                if (queryEditing) { delay(80); searchKeyboard?.show() } else searchKeyboard?.hide()
-                            }
+                            val (queryEditing, queryKeyboardGate) = rememberTvKeyboardGate()
                             OutlinedTextField(
                                 value = query,
                                 onValueChange = { query = it },
                                 readOnly = !queryEditing,
-                                modifier = Modifier.fillMaxWidth()
-                                    .onFocusChanged { state ->
-                                        if (!state.isFocused) {
-                                            queryEditing = false
-                                            searchKeyboard?.hide()
-                                        }
-                                    }
-                                    .onPreviewKeyEvent { event ->
-                                        if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
-                                            (event.key == androidx.compose.ui.input.key.Key.Enter ||
-                                                event.key == androidx.compose.ui.input.key.Key.DirectionCenter)) {
-                                            queryEditing = true
-                                            searchKeyboard?.show()
-                                            true
-                                        } else false
-                                    }
-                                    .clickable {
-                                        queryEditing = true
-                                        searchKeyboard?.show()
-                                    },
+                                modifier = Modifier.fillMaxWidth().then(queryKeyboardGate),
                                 singleLine = true,
                                 label = { Text("Kanal, film veya dizi ara") },
                                 leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
