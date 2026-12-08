@@ -36,7 +36,10 @@ class HayalInstallStatusReceiver : BroadcastReceiver() {
                     Toast.makeText(context, "Kurulum onayı açılamadı. Güncelleme Merkezi'nden yeniden dene.", Toast.LENGTH_LONG).show()
                     return
                 }
-                saveState(prefs, "awaiting_confirmation", "Android kurulum onayı bekleniyor. Ekran açılmazsa bildirim panelindeki HayalOS kurulum bildirimine dokun.")
+                // Onay Intent'ini sakla; TV'de bildirim gölgesi kullanılamadığında
+                // Güncelleme Merkezi bu Intent'i kullanıcı etkileşimiyle açabilir.
+                prefs.edit().putString("install_confirmation_intent", confirmation.toUri(Intent.URI_INTENT_SCHEME)).apply()
+                saveState(prefs, "awaiting_confirmation", "Android kurulum onayı bekleniyor. Ekran açılmazsa Güncelleme Merkezi'ndeki kurulum düğmesine veya HayalOS bildirimine dokun.")
                 confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
                 // Android arka plandan etkinlik açılışını engelleyebilir. Doğrudan açmayı
@@ -81,6 +84,7 @@ class HayalInstallStatusReceiver : BroadcastReceiver() {
                         info.versionCode.toString()
                     }
                 }.getOrDefault("bilinmiyor")
+                prefs.edit().remove("install_confirmation_intent").apply()
                 saveState(prefs, "completed", "HayalOS güncellemesi başarıyla kuruldu. Yüklü sürüm kodu: $installedVersion")
                 Toast.makeText(context, "HayalOS güncellemesi kuruldu. Uygulama yeniden açılıyor.", Toast.LENGTH_LONG).show()
 
@@ -108,6 +112,7 @@ class HayalInstallStatusReceiver : BroadcastReceiver() {
                     else -> "Android kurulumu başarısız oldu (kod: $status)."
                 }
                 val message = reason + if (detail.isNotBlank()) " Ayrıntı: $detail" else ""
+                prefs.edit().remove("install_confirmation_intent").apply()
                 saveState(prefs, "failed", message)
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
