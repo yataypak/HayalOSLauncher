@@ -32,8 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
@@ -162,6 +161,7 @@ private fun CompactStatusChip(
 @Composable
 private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false, ultraCompact: Boolean = false) {
     var showQuickSettings by remember { mutableStateOf(false) }
+    var showMarketDialog by remember { mutableStateOf(false) }
     val hues = LocalTheme.current.hues
     val context = LocalContext.current
     val now = rememberNow(1000L)
@@ -200,6 +200,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
     }
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
+    if (showMarketDialog) MarketPulseDialog { showMarketDialog = false }
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
@@ -248,17 +249,18 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 Modifier.size(if (ultraCompact) 16.dp else if (narrow) 19.dp else 22.dp), windy = weather.wind >= 25)
             else Text("°", color = if (focused) hues.a else themeColor(Color(0xFF8CD8FF), LocalTheme.current), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 21.sp, fontWeight = FontWeight.Light)
         }
-        CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { ui.go("control") }) { focused ->
-            Text(fx?.title?.take(1) ?: "₺", color = if (focused) hues.a else themeColor(Color(0xFF8CE0B5), LocalTheme.current), fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+        CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
+            Text(fx?.title?.take(1) ?: "₺", color = hues.a, fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
             Text("☪", color = if (focused) hues.a else themeColor(Color(0xFFFFD58A), LocalTheme.current), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("SAAT", dateText, widths[3], iconOnly = ultraCompact, onClick = { ui.go("settings") }) { focused ->
-            Text(if (ultraCompact) timeText.take(2) else timeText, color = if (focused) hues.a else Color.White, fontSize = if (ultraCompact) 7.sp else if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(Icons.Rounded.AccessTime, null, tint = hues.a, modifier = Modifier.size(if (ultraCompact) 11.dp else if (narrow) 13.dp else 16.dp))
+                Text(if (ultraCompact) timeText.take(2) else timeText, color = hues.a, fontSize = if (ultraCompact) 7.sp else if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
+            }
         }
-        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
-        DeviceQuickChip(Icons.Rounded.Bluetooth, "Bluetooth", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
         DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
         FocusBox(Modifier.size(if (ultraCompact) 23.dp else if (narrow) 27.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
             Box(
@@ -267,7 +269,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (ultraCompact) 14.dp else if (narrow) 17.dp else 20.dp))
+                Icon(Icons.Rounded.Notifications, null, tint = hues.a, modifier = Modifier.size(if (ultraCompact) 14.dp else if (narrow) 17.dp else 20.dp))
                 if (ui.live.notifCount > 0) {
                     Box(Modifier.align(Alignment.TopEnd).padding(if (ultraCompact) 1.dp else 3.dp).size(if (ultraCompact) 5.dp else 11.dp).clip(RoundedCornerShape(6.dp)).background(themeColor(Color(0xFFFF5268), LocalTheme.current)), contentAlignment = Alignment.Center) {
                         if (!ultraCompact) Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
@@ -283,7 +285,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     val hues = LocalTheme.current.hues
     FocusBox(Modifier.size(if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if (focused) hues.a.copy(alpha = .22f) else themeColor(Color(0x99131F30), LocalTheme.current)).border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (ultraCompact) 14.dp else if (compact) 16.dp else 19.dp))
+            Icon(icon, contentDescription = label, tint = hues.a, modifier = Modifier.size(if (ultraCompact) 14.dp else if (compact) 16.dp else 19.dp))
         }
     }
 }
