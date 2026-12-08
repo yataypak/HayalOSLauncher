@@ -198,6 +198,20 @@ fun SuAssistantPage(
                         "store" -> onNavigate("store")
                         else -> answer = "Bu sayfaya geçiş desteklenmiyor."
                     }
+                    "open_app_settings" -> {
+                        val app = apps.firstOrNull { it.pkg == decision.target }
+                        if (app == null) {
+                            answer = "Bu uygulama cihazda yüklü değil veya paket bilgisi bulunamadı."
+                        } else {
+                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${app.pkg}"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            val opened = runCatching {
+                                if (intent.resolveActivity(context.packageManager) == null) false
+                                else { context.startActivity(intent); true }
+                            }.getOrDefault(false)
+                            answer = if (opened) "${app.label} uygulama bilgileri açılıyor." else "Uygulama bilgileri açılamadı."
+                        }
+                    }
                     "open_system_settings" -> {
                         val action = when (decision.target) {
                             "wifi" -> Settings.ACTION_WIFI_SETTINGS
