@@ -557,7 +557,8 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val scope = rememberCoroutineScope()
     var pinDialog by remember { mutableStateOf(false) }
     var captureRemoteKey by remember { mutableStateOf(false) }
-    var remoteActionTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var removeRemoteKeyTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var remoteActionTarget by remember { mutableStateOf<Pair<Int, String>?>(null)}
     var remoteComboDialog by remember { mutableStateOf(false) }
     var remoteComboActionTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var remoteProfileDialog by remember { mutableStateOf(false) }
@@ -663,6 +664,11 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 })
             }
         }
+        advanced.customRemoteKeys().forEach { (key, label) ->
+            add(SRow("Özel tuşu kaldır • $label", "Tuş kodu: $key • Eşlemeleri de temizlenir", "Kaldır") {
+                removeRemoteKeyTarget = key to label
+            })
+        }
         add(SRow("Secure ADB", if (advanced.adbEnabled(ctx)) "ADB açık" else "ADB kapalı", if (advanced.canManageAdb(ctx)) "Aç / Kapat" else "Yetki gerekli") {
             if (advanced.canManageAdb(ctx)) {
                 val ok = advanced.setAdbEnabled(ctx, !advanced.adbEnabled(ctx))
@@ -686,7 +692,9 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() + setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu")
+    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
+        advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
+        setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         when (section) {
@@ -709,6 +717,20 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     if (captureRemoteKey) RemoteKeyCaptureDialog(advanced) { captureRemoteKey = false }
+    removeRemoteKeyTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { removeRemoteKeyTarget = null },
+            title = { Text("Özel kumanda tuşunu kaldır") },
+            text = { Text("${target.second} (kod: ${target.first}) ve bu tuşa bağlı kısa, uzun, çift, üçlü ve kombinasyon eşlemeleri kaldırılacak.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    advanced.removeCustomRemoteKey(target.first)
+                    removeRemoteKeyTarget = null
+                }) { Text("Kaldır") }
+            },
+            dismissButton = { TextButton(onClick = { removeRemoteKeyTarget = null }) { Text("Vazgeç") } }
+        )
+    }
     if (remoteComboDialog) {
         val comboPairs = configuredRemoteKeys.flatMapIndexed { index, first ->
             configuredRemoteKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
