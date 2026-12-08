@@ -547,7 +547,7 @@ fun WidgetEditDialog(
             Text("Basılı tutup sürükle: taşı • Kumandada OK uzun bas: düzenle", color = Ink.muted, fontSize = 9.sp)
             Text("Genişlik: ${WidgetLayoutState.width(key)} dp", color = Ink.muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16) }
+                GlassButton("−", Icons.Rounded.Remove, Modifier.focusRequester(dialogInitialFocus)) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16) }
                 Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 120f..640f, modifier = Modifier.weight(1f))
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16) }
             }
@@ -628,7 +628,7 @@ fun WidgetEditDialog(
                     WidgetLayoutState.setVisibility(context, themeId, key, false)
                     onDismiss()
                 }
-                GlassButton("Tamam", Icons.Rounded.Stop, Modifier.weight(1f).focusRequester(dialogInitialFocus), onClick = onDismiss)
+                GlassButton("Tamam", Icons.Rounded.Stop, Modifier.weight(1f), onClick = onDismiss)
             }
         }
         }
