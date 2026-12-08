@@ -2,7 +2,11 @@ package com.hayalos.launcher
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.Build
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,7 +69,7 @@ object IconOverrides {
 }
 
 @Composable
-fun rememberAppIcon(app: TvApp): ImageBitmap {
+fun rememberAppIcon(app: TvApp, foregroundOnly: Boolean = false): ImageBitmap {
     val context = LocalContext.current
     LaunchedEffect(Unit) { IconOverrides.load(context) }
     val uri = IconOverrides.uris[app.pkg]
@@ -76,7 +80,20 @@ fun rememberAppIcon(app: TvApp): ImageBitmap {
             }.getOrNull()
         }
     }
-    return custom ?: app.icon
+    val foreground by produceState<ImageBitmap?>(null, app.pkg, foregroundOnly) {
+        value = if (!foregroundOnly || Build.VERSION.SDK_INT < 26) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val adaptive = context.packageManager.getApplicationIcon(app.pkg) as? AdaptiveIconDrawable
+                val drawable = adaptive?.foreground ?: return@runCatching null
+                val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, 128, 128)
+                drawable.draw(canvas)
+                bitmap.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    return custom ?: foreground ?: app.icon
 }
 
 @Composable
