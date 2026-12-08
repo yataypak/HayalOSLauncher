@@ -1081,17 +1081,12 @@ private fun ReferenceDockTile(
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(shape)
                 .background(
-                    if (activeTheme.id == "midnight") {
-                        Brush.verticalGradient(
-                            if (focused) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
-                            else listOf(Color(0xEE211B10), Color(0xEE090909))
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            if (focused) listOf(accent, secondary.copy(alpha = .96f))
-                            else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .94f))
-                        )
-                    }
+                    Brush.verticalGradient(
+                        if (focused) listOf(accent.copy(red = (accent.red * 1.12f).coerceAtMost(1f),
+                            green = (accent.green * 1.12f).coerceAtMost(1f),
+                            blue = (accent.blue * 1.12f).coerceAtMost(1f)), secondary)
+                        else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .96f))
+                    )
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
