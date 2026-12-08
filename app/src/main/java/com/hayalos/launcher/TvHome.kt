@@ -1336,7 +1336,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 108.dp else 154.dp),
+            Modifier.fillMaxWidth().height(if (compact) 100.dp else 154.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val featured = movieItems.firstOrNull()
@@ -1635,7 +1635,7 @@ private fun MosaicContentShelf(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.width(34.dp).height(if (compact) 91.dp else 129.dp)
+            Modifier.width(34.dp).height(if (compact) 97.dp else 129.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .background(themeColor(Color(0xFF101827), LocalTheme.current))
                 .border(1.dp, themeColor(Color(0x66FFC400), LocalTheme.current), RoundedCornerShape(6.dp)),
@@ -1706,7 +1706,7 @@ private fun MosaicContentShelf(
         } else {
             LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 150.dp else 178.dp } else { if (compact) 190.dp else 210.dp }).height(if (compact) 70.dp else 100.dp),
+                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 150.dp else 210.dp }).height(if (compact) 78.dp else 100.dp),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
