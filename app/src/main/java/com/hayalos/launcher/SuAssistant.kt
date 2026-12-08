@@ -300,6 +300,38 @@ fun SuAssistantPage(
             return
         }
 
+        val volumePercent = Regex("(?:ses|volume).*?(\\d{1,3})").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        if (volumePercent != null && (normalized.contains("ses") || normalized.contains("volume"))) {
+            val percent = volumePercent.coerceIn(0, 100)
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (maxVolume * percent / 100f).toInt().coerceIn(0, maxVolume), 0)
+            answer = "Medya ses düzeyi yüzde $percent olarak ayarlandı."
+            return
+        }
+
+        val systemAction = when {
+            normalized.contains("wifi") || normalized.contains("wi fi") -> Settings.ACTION_WIFI_SETTINGS
+            normalized.contains("bluetooth") -> Settings.ACTION_BLUETOOTH_SETTINGS
+            normalized.contains("ekran ayar") || normalized.contains("goruntu ayar") -> Settings.ACTION_DISPLAY_SETTINGS
+            normalized.contains("ses ayar") || normalized.contains("ses cikis") -> Settings.ACTION_SOUND_SETTINGS
+            normalized.contains("bildirim ayar") -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
+            normalized.contains("rahatsiz etme") -> Settings.ACTION_ZEN_MODE_SETTINGS
+            else -> null
+        }
+        if (systemAction != null) {
+            val intent = Intent(systemAction).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (systemAction == Settings.ACTION_APP_NOTIFICATION_SETTINGS) {
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+            val opened = runCatching {
+                if (intent.resolveActivity(context.packageManager) == null) false
+                else { context.startActivity(intent); true }
+            }.getOrDefault(false)
+            answer = if (opened) "İlgili Android ayar ekranı açılıyor." else "Bu cihaz ilgili ayar ekranını sunmuyor."
+            return
+        }
+
         val asksForContent = listOf("kanal", "film", "dizi", "bolum", "episode", "movie", "series")
             .any { normalized.contains(it) }
         val cachedContent = runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
@@ -574,11 +606,11 @@ fun SuAssistantPage(
             placeholder = { Text("Örn. YouTube, TRT 1, film adı…") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { searchEverything(command) }),
+            keyboardActions = KeyboardActions(onSearch = { runCommand(command) }),
             colors = suFieldColors()
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton("Ara / Aç", Icons.Rounded.Search, onClick = { searchEverything(command) })
+            GlassButton("Ara / Aç", Icons.Rounded.Search, onClick = { runCommand(command) })
             GlassButton("SU'ya sor", Icons.Rounded.SmartToy, onClick = {
                 if (command.isNotBlank()) runAiCommand(command)
                 else answer = "SU'ya sormak istediğin şeyi yaz."
