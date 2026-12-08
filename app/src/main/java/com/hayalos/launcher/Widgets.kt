@@ -383,7 +383,7 @@ private fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Mo
 }
 
 @Composable
-fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, editable: Boolean = true, title: String? = null) {
+fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, forecastDays: Int = 5, editable: Boolean = true, title: String? = null) {
     WidgetLongPressHost("weather", ui, modifier, editable) {
         val h = LocalTheme.current.hues
         val w = ui.live.weather
@@ -417,13 +417,21 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                     color = Ink.muted, fontSize = 7.sp, maxLines = 1
                 )
                 if (forecast && w.days.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        w.days.take(5).forEach { d ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                                Text(d.label, color = Ink.muted, fontSize = 8.sp)
-                                AnimatedWeatherGlyph(d.code, h.a, Modifier.size(23.dp), windy = w.wind >= 25)
-                                Text(d.max.toString() + "° / " + d.min.toString() + "°", color = Ink.text, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(w.days.take(forecastDays.coerceIn(1, 15))) { d ->
+                            Column(
+                                Modifier.width(if (forecastDays <= 5) 62.dp else 48.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(Color.White.copy(alpha = .045f))
+                                    .padding(vertical = 7.dp, horizontal = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(d.label.replaceFirstChar { it.uppercase(Locale("tr")) }, color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                                AnimatedWeatherGlyph(d.code, h.a, Modifier.size(if (forecastDays <= 5) 25.dp else 20.dp), windy = w.wind >= 25)
+                                Text(d.max.toString() + "°", color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(d.min.toString() + "°", color = Ink.muted, fontSize = 8.sp)
                             }
                         }
                     }
