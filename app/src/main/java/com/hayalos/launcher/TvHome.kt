@@ -1237,12 +1237,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 146.dp else 164.dp),
+            Modifier.fillMaxWidth().height(if (compact) 158.dp else 190.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val featured = movieItems.firstOrNull()
             FocusBox(
-                Modifier.weight(.82f).fillMaxHeight(),
+                Modifier.weight(1f).fillMaxHeight(),
                 RoundedCornerShape(13.dp),
                 onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
@@ -1258,22 +1258,22 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     }
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080D16)))))
                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("YENİ EKLENEN FİLMLER", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text("TÜM FİLMLER  •  KEŞFET", color = Color(0xFFFFD52E), fontSize = 8.sp, fontWeight = FontWeight.Black)
                         Text(featured?.title ?: "Filmleri keşfet", color = Color.White,
                             fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("Tüm filmler  •  Aç", color = Color(0xFFD5DFEC), fontSize = 8.sp)
+                        Row(Modifier.padding(top = 3.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFC400)).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {\n                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(13.dp))\n                            Text("İzle", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)\n                        }
                     }
                 }
             }
 
-            Column(Modifier.weight(1.18f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 repeat(2) { row ->
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        repeat(4) { col ->
-                            val item = continueItems.getOrNull(row * 4 + col)
+                        repeat(3) { col ->
+                            val item = continueItems.getOrNull(row * 3 + col)
                             if (item != null) {
                                 FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(7.dp),
                                     onClick = {
@@ -1608,42 +1608,67 @@ private fun MosaicContentShelf(
 }
 
 @Composable
+private fun HayalTopNavItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    FocusBox(Modifier.widthIn(min = 54.dp, max = 86.dp).height(48.dp), RoundedCornerShape(8.dp), onClick = onClick) { focused ->
+        val active = selected || focused
+        Column(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                .background(if (active) Brush.verticalGradient(listOf(Color(0x66FFC400), Color(0x221A1200))) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)))
+                .border(if (active) 1.dp else .5.dp, if (active) Color(0xFFFFC400) else Color.White.copy(alpha = .07f), RoundedCornerShape(8.dp))
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, null, tint = if (active) Color(0xFFFFD52E) else Color(0xFFE5E8ED), modifier = Modifier.size(17.dp))
+            Text(label, color = if (active) Color(0xFFFFD52E) else Color.White, fontSize = 6.sp,
+                fontWeight = if (active) FontWeight.Black else FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val narrow = maxWidth < 620.dp
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080706))) {
+        val narrow = maxWidth < 760.dp
         val compact = maxHeight < 760.dp || narrow
-        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            UbuntuSideDock(ui)
-            Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row(Modifier.fillMaxWidth().height(if (compact) 40.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FocusBox(
-                        Modifier.weight(1f).height(32.dp).widthIn(min = 140.dp, max = 280.dp),
-                        RoundedCornerShape(11.dp),
-                        onClick = { ui.go("search") }
-                    ) { focused ->
-                        Row(
-                            Modifier.fillMaxSize().padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else Color(0xFF9EACC0), modifier = Modifier.size(16.dp))
-                            Text("Film, dizi, kanal veya uygulama ara", color = if (focused) Color.White else Color(0xFF9EACC0),
-                                fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp).focusGroup(),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                HLogo(if (compact) 34.dp else 40.dp)
+                Spacer(Modifier.width(5.dp))
+                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
+                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
+                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star) { ui.go("apps") }
+                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
+                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings) { ui.go("settings") }
+                Spacer(Modifier.weight(1f))
+                FocusBox(Modifier.widthIn(min = 108.dp, max = 172.dp).height(34.dp), RoundedCornerShape(18.dp),
+                    onClick = { ui.go("search") }) { focused ->
+                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xFF171513)).border(1.dp, if (focused) Color(0xFFFFC400) else Color(0xFF665A46), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Search, null, tint = if (focused) Color(0xFFFFD52E) else Color(0xFFE6E0D5), modifier = Modifier.size(15.dp))
+                        Text("Arama...", color = Color(0xFFE6E0D5), fontSize = 8.sp, maxLines = 1)
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (!narrow) CompactStatusStrip(ui, compact)
-                    Spacer(Modifier.width(5.dp))
-                    }
-                if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CompactStatusStrip(ui, compact = true, narrow = true)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    MosaicMediaPanels(ui, compact, Color(0xFFFFC400), Modifier.fillMaxSize().padding(bottom = if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) 64.dp else 0.dp))
-                    if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
-                        DockBar(ui, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp), 44.dp)
-                    }
+                if (!narrow) CompactStatusStrip(ui, compact)
+            }
+            if (narrow) Row(Modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.End) {
+                CompactStatusStrip(ui, compact = true, narrow = true)
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                MosaicMediaPanels(ui, compact, Color(0xFFFFC400),
+                    Modifier.fillMaxSize().padding(bottom = if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) 62.dp else 0.dp))
+                if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
+                    DockBar(ui, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp), 44.dp)
                 }
             }
         }
