@@ -1547,7 +1547,7 @@ private class HayalCategoryRibbonShape : androidx.compose.ui.graphics.Shape {
         layoutDirection: androidx.compose.ui.unit.LayoutDirection,
         density: androidx.compose.ui.unit.Density
     ): androidx.compose.ui.graphics.Outline {
-        val slant = size.width * 0.14f
+        val slant = size.width * 0.18f
         val path = androidx.compose.ui.graphics.Path().apply {
             moveTo(slant, 0f)
             lineTo(size.width, 0f)
@@ -1559,11 +1559,21 @@ private class HayalCategoryRibbonShape : androidx.compose.ui.graphics.Shape {
     }
 }
 
-private val HayalCategoryPalette = listOf(
-    Color(0xFFFFC400), Color(0xFF0879E8), Color(0xFF39A935), Color(0xFFF07816),
-    Color(0xFF8128C8), Color(0xFFE52E70), Color(0xFF0B9BAA), Color(0xFFD51F25),
-    Color(0xFF5D36C8), Color(0xFF268E48), Color(0xFF1668B7), Color(0xFF7C249F),
-    Color(0xFFE46B12), Color(0xFFB58B19), Color(0xFF198C80), Color(0xFFBD3159)
+private val HayalMovieCategoryPalette = listOf(
+    Color(0xFFE5C34D), Color(0xFF167FC0), Color(0xFF168DB5), Color(0xFF8736B5),
+    Color(0xFFD83D52), Color(0xFFD94A8C), Color(0xFF148D83), Color(0xFFE27625),
+    Color(0xFF354E9C), Color(0xFFC13A87), Color(0xFF244C83), Color(0xFFB62F48),
+    Color(0xFF85733A), Color(0xFF398D83), Color(0xFF8A6A2A), Color(0xFFB45A35)
+)
+private val HayalSeriesCategoryPalette = listOf(
+    Color(0xFFE5C34D), Color(0xFF167FC0), Color(0xFFD83D52), Color(0xFF8736B5),
+    Color(0xFFD94A8C), Color(0xFFB62F48), Color(0xFF244C83), Color(0xFF148D83),
+    Color(0xFFE27625), Color(0xFF354E9C), Color(0xFFC13A87), Color(0xFF398D83)
+)
+private val HayalChannelCategoryPalette = listOf(
+    Color(0xFFE5C34D), Color(0xFF167FC0), Color(0xFFD83D52), Color(0xFF268E48),
+    Color(0xFF168D83), Color(0xFF244C83), Color(0xFF8736B5), Color(0xFFE0A52E),
+    Color(0xFFC13A87), Color(0xFFE27625), Color(0xFF6E4C9C), Color(0xFF398D83)
 )
 
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
@@ -1702,8 +1712,16 @@ private fun MosaicContentShelf(
                 ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
-                val categoryColor = themeColor(HayalCategoryPalette[index % HayalCategoryPalette.size], LocalTheme.current)
-                FocusBox(Modifier.height(if (compact) 16.dp else 24.dp).widthIn(min = 46.dp, max = 108.dp),
+                val palette = when (categoryType) {
+                    "movie" -> HayalMovieCategoryPalette
+                    "series" -> HayalSeriesCategoryPalette
+                    "live" -> HayalChannelCategoryPalette
+                    else -> HayalMovieCategoryPalette
+                }
+                val categoryColor = themeColor(palette[index % palette.size], LocalTheme.current)
+                val categoryWidth = (category.length * (if (compact) 5.2f else 6.8f) +
+                    (if (compact) 18f else 24f)).coerceIn(if (compact) 46f else 54f, if (compact) 108f else 132f)
+                FocusBox(Modifier.height(if (compact) 16.dp else 24.dp).width(categoryWidth.dp),
                     HayalCategoryRibbonShape(),
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
