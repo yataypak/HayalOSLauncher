@@ -174,6 +174,20 @@ object IptvHomeContentRepository {
     private const val PREFS = "hayalos_iptv_home_cache"
     private const val KEY_ITEMS = "catalog_items"
 
+    private const val KEY_HOME_LIVE_CHANNELS = "home_live_channel_ids"
+
+    /** null: kullanıcı henüz seçim yapmadı ve tüm kanallar gösterilir. */
+    fun selectedHomeLiveChannels(context: Context): Set<String>? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_HOME_LIVE_CHANNELS)) return null
+        return prefs.getStringSet(KEY_HOME_LIVE_CHANNELS, emptySet()).orEmpty().toSet()
+    }
+
+    fun saveHomeLiveChannels(context: Context, ids: Set<String>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putStringSet(KEY_HOME_LIVE_CHANNELS, ids.toSet()).apply()
+    }
+
     fun read(context: Context): List<IptvHomeItem> = runCatching {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_ITEMS, "[]") ?: "[]"
