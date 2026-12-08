@@ -2826,17 +2826,17 @@ private fun IptvPlayerScreen(
                 Text(entry.name, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (entries.any { it.kind == "live" }) {
-                        IptvPlayerAction("Canlı", selectedKind == "live", Modifier.weight(1f)) {
+                        IptvPlayerAction("Canlı", selectedKind == "live", Modifier.weight(1f).then(if (initialCategory == "live") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
                             selectedKind = "live"; selectedSeason = "Tümü"; selectedSeriesId = ""
                         }
                     }
                     if (entries.any { it.kind == "movie" }) {
-                        IptvPlayerAction("Film", selectedKind == "movie", Modifier.weight(1f)) {
+                        IptvPlayerAction("Film", selectedKind == "movie", Modifier.weight(1f).then(if (initialCategory == "movie") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
                             selectedKind = "movie"; selectedSeason = "Tümü"; selectedSeriesId = ""
                         }
                     }
                     if (entries.any { it.kind == "series" || it.kind == "episode" }) {
-                        IptvPlayerAction("Dizi", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f)) {
+                        IptvPlayerAction("Dizi", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f).then(if (initialCategory == "series") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
                             selectedKind = "series"; selectedSeason = "Tümü"; selectedSeriesId = ""
                         }
                     }
