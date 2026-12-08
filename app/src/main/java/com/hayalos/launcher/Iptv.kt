@@ -2434,14 +2434,10 @@ private fun IptvSettingsContent(
         if (settingsSection == "all" || settingsSection == "sources") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Kaynak yönetimi", color = Ink.text, fontSize = 18.sp)
-                Text("Birden fazla M3U, JSON ve Xtream hesabını ekle; açık yayın listelerini tek dokunuşla içe aktar.", color = Ink.muted, fontSize = 11.sp)
+                Text("Kayıtlı kaynaklar", color = Ink.text, fontSize = 18.sp)
+                Text("Eklediğin yayın listelerini ve hesapları buradan yönet. Hazır depo bağlantıları yalnızca Kaynak ekle penceresindedir.", color = Ink.muted, fontSize = 11.sp)
             }
             GlassButton("Kaynak ekle", Icons.Rounded.Add, onClick = onAdd)
-        }
-        Panel(Modifier.fillMaxWidth()) {
-            Text("Harici eklenti depoları hakkında", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text("Stremio manifest.json katalogları desteklenir. CloudStream .cs3 uzantıları ve Nuvio JavaScript sağlayıcıları çalıştırılabilir eklenti kodudur; güvenlik nedeniyle dış depolardan gelen kodu HayalOS içinde otomatik çalıştırmıyoruz. Bu depolardan M3U / JSON yayın listesi veya doğrudan HTTP(S) akış adresi sağlanıyorsa yukarıdan içe aktarabilirsin.", color = Ink.muted, fontSize = 10.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Panel(Modifier.weight(1f)) {
