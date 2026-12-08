@@ -1242,6 +1242,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 dockAppearancePrefs.edit().putInt("maxItems", limits[(index + 1) % limits.size]).apply()
                 dockSettingsRevision++
             },
+            SRow("Seçili tema Dock satır sayısı", "Şu anki temanın yatay Dock alanını 1, 2 veya 3 satır olarak düzenler", "${advanced.dockRowsFor(activeTheme.id)} satır") {
+                val nextRows = advanced.dockRowsFor(activeTheme.id) % 3 + 1
+                advanced.changeDockRows(activeTheme.id, nextRows)
+                dockSettingsRevision++
+            },
             SRow("tvOS 26 Dock satır sayısı", "tvOS 26 temasındaki kişisel uygulama rafını 1, 2 veya 3 satır olarak düzenler", "${advanced.dockRowsFor("tvos26")} satır") {
                 val nextRows = advanced.dockRowsFor("tvos26") % 3 + 1
                 advanced.changeDockRows("tvos26", nextRows)
