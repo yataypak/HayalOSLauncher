@@ -99,6 +99,7 @@ fun SuAssistantPage(
     var command by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("Merhaba, ben SU. Ne açmamı istersin?") }
     var listening by remember { mutableStateOf(false) }
+    var wakeListening by remember { mutableStateOf(false) }
     var aiBusy by remember { mutableStateOf(false) }
     var aiStatus by remember { mutableStateOf("Yerel yapay zekâ henüz bağlanmadı.") }
     var ollamaUrl by remember { mutableStateOf(prefs.getString("ollama_url", "").orEmpty()) }
@@ -277,6 +278,7 @@ fun SuAssistantPage(
 
     fun startOfflineListening() {
         if (listening) return
+        wakeListening = false
         listening = true
         hasUserCommand = false
         answer = "Türkçe çevrimdışı ses modeli hazırlanıyor…"
@@ -311,13 +313,69 @@ fun SuAssistantPage(
         }
     }
 
+    fun startWakeWordListening() {
+        if (wakeListening || listening) return
+        wakeListening = true
+        listening = true
+        hasUserCommand = false
+        answer = "SU çağrı sözcüğünü bekliyor…"
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    offlineSpeech.prepare(context) { percent ->
+                        voiceModelStatus = if (percent in 1..99) "Türkçe ses modeli indiriliyor: %$percent" else "Türkçe ses modeli hazırlanıyor…"
+                    }
+                }
+                voiceModelStatus = "Türkçe çevrimdışı ses tanıma hazır."
+                offlineSpeech.startWakeWord(
+                    onStatus = { message -> hasUserCommand = false; answer = message },
+                    onCommand = { spoken -> command = spoken; hasUserCommand = true; runCommand(spoken) },
+                    onFailure = { message ->
+                        wakeListening = false
+                        listening = false
+                        hasUserCommand = true
+                        answer = message
+                    }
+                )
+                answer = "SU dinlemede. “SU” diye seslenebilirsin."
+            } catch (e: Exception) {
+                wakeListening = false
+                listening = false
+                hasUserCommand = true
+                answer = "SU dinleme başlatılamadı: ${e.message ?: "Türkçe model yüklenemedi."}"
+            }
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startOfflineListening()
-        else {
+        if (granted) {
+            if (voiceAllowed) startWakeWordListening() else startOfflineListening()
+        } else {
             listening = false
-            answer = "Sesli komut için mikrofon izni gerekli. İzni Android ayarlarından açabilirsin."
+            wakeListening = false
+            voiceAllowed = false
+            prefs.edit().putBoolean("voice_allowed", false).apply()
+            answer = "SU'yu dinlemeye almak için mikrofon izni gerekli."
+        }
+    }
+
+    fun enableWakeWordListening() {
+        if (!voiceAllowed || wakeListening || listening) return
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startWakeWordListening()
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    LaunchedEffect(voiceAllowed) {
+        if (voiceAllowed) enableWakeWordListening()
+        else {
+            offlineSpeech.stopListeningOnly()
+            wakeListening = false
+            listening = false
         }
     }
 
@@ -367,16 +425,18 @@ fun SuAssistantPage(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Sesli komutlara izin ver", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Türkçe ses tanıma cihazda çevrimdışı çalışır; ilk kullanımda yaklaşık 37 MB model indirilir.", color = Color(0xFF9DADBF), fontSize = 10.sp)
+                    Text("SU çağrı sözcüğünü dinlesin", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Açıkken bu sayfada “SU” sözünü bekler; sayfadan çıkınca mikrofon kapanır. İlk kullanımda yaklaşık 37 MB Türkçe model indirilir.", color = Color(0xFF9DADBF), fontSize = 10.sp)
                 }
                 Switch(checked = voiceAllowed, onCheckedChange = {
                     voiceAllowed = it
                     prefs.edit().putBoolean("voice_allowed", it).apply()
                     if (!it) {
+                        offlineSpeech.stopListeningOnly()
                         listening = false
-                        answer = "Sesli komut izni kapatıldı. Yazılı komutlar çalışmaya devam eder."
-                    } else answer = "Sesli komut izni etkin. İlk kullanımda Android mikrofon iznini de onaylaman gerekir."
+                        wakeListening = false
+                        answer = "SU dinlemesi kapatıldı. Yazılı komutlar çalışmaya devam eder."
+                    } else answer = "SU çağrı sözcüğünü dinlemeye hazırlanıyor. İlk kullanımda Android mikrofon iznini onayla."
                 })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -401,7 +461,14 @@ fun SuAssistantPage(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassButton("Komutu gönder", Icons.Rounded.Send, onClick = { runCommand(command) })
-            GlassButton(if (listening) "Dinleniyor…" else "Sesli komut", Icons.Rounded.Mic, onClick = { startVoiceCommand() })
+            GlassButton(if (wakeListening) "SU dinliyor" else if (listening) "Dinleniyor…" else "Sesli komut", Icons.Rounded.Mic, onClick = {
+                if (wakeListening) {
+                    offlineSpeech.stopListeningOnly()
+                    wakeListening = false
+                    listening = false
+                    answer = "SU çağrı sözcüğü dinlemesi durduruldu."
+                } else startVoiceCommand()
+            })
         }
         Text(voiceModelStatus, color = Color(0xFF9DADBF), fontSize = 10.sp)
         Column(
