@@ -55,7 +55,9 @@ object RemoteContentUpdates {
         context.getSharedPreferences("hayalos_content_updates", Context.MODE_PRIVATE)
             .getLong("last_check_time", 0L)
 
-    fun checkAndInstall(context: Context): Result<RemoteContentUpdateResult> = runCatching {
-        RemoteContentUpdateResult("İçerik kataloğu sunucusu henüz yapılandırılmadı; mevcut içerikler değiştirilmedi.")
+    fun checkAndInstall(context: Context): RemoteContentUpdateResult {
+        context.getSharedPreferences("hayalos_content_updates", Context.MODE_PRIVATE)
+            .edit().putLong("last_check_time", System.currentTimeMillis()).apply()
+        return RemoteContentUpdateResult("İçerik kataloğu sunucusu henüz yapılandırılmadı; mevcut içerikler değiştirilmedi.")
     }
 }
