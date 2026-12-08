@@ -1590,20 +1590,6 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 )
                                 Text(entries.size.toString() + " içerik", color = Ink.muted, fontSize = 9.sp)
                             }
-                            LazyRow(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                listOf("live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "sources" to "Kaynaklar").forEach { pair ->
-                                    item {
-                                        GlassButton(pair.second, Icons.Rounded.LiveTv, selected = tab == pair.first) {
-                                            tab = pair.first
-                                            activeGroup = "Tümü"
-                                        }
-                                    }
-                                }
-                            }
                             GlassButton("Kaynak ekle", Icons.Rounded.Add) { showAddDialog = true }
                             GlassButton("Yenile", Icons.Rounded.Refresh) { refresh() }
                         }
@@ -2015,7 +2001,7 @@ private fun IptvEntryRow(
         calendar.set(Calendar.SECOND, 0); calendar.set(Calendar.MILLISECOND, 0)
         val dayStart = calendar.timeInMillis
         val dayEnd = dayStart + 24L * 60L * 60L * 1000L
-        epgPrograms.filter { it.channelId == item.epgId && it.startMillis < dayEnd && it.endMillis > dayStart }
+        epgPrograms.filter { item.epgId.isNotBlank() && it.channelId == item.epgId && it.startMillis < dayEnd && it.endMillis > dayStart }
             .sortedBy { it.startMillis }
     }
     val seriesEpisodes = allEntries.filter { it.kind == "episode" && it.seriesId == item.seriesId }
