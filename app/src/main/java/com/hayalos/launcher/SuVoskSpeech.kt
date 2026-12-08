@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.os.SystemClock
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
@@ -162,11 +163,18 @@ internal class SuVoskSpeech {
         recognizer = activeRecognizer
         speechService = activeService
         var awaitingCommand = false
+        var lastHandledSegment = ""
+        var lastHandledAt = 0L
 
         fun handleSegment(raw: String) {
             val normalized = raw.lowercase(java.util.Locale("tr", "TR"))
                 .replace(Regex("[^a-z0-9çğıöşü ]"), " ")
                 .replace(Regex("\\s+"), " ").trim()
+            val now = SystemClock.elapsedRealtime()
+            if (normalized.isBlank()) return
+            if (normalized == lastHandledSegment && now - lastHandledAt < 1500L) return
+            lastHandledSegment = normalized
+            lastHandledAt = now
             if (awaitingCommand) {
                 awaitingCommand = false
                 if (normalized.isNotBlank()) onCommand(raw)
@@ -188,8 +196,9 @@ internal class SuVoskSpeech {
         activeService.startListening(object : RecognitionListener {
             override fun onPartialResult(hypothesis: String) {
                 val text = runCatching { JSONObject(hypothesis).optString("partial") }.getOrDefault("")
-                if (text.isNotBlank() && text.lowercase(java.util.Locale("tr", "TR")).contains("su")) {
-                    onStatus("SU çağrı sözcüğünü algılıyor…")
+                val partial = text.lowercase(java.util.Locale("tr", "TR"))
+                if (partial.contains("su") || partial.contains("hey")) {
+                    onStatus("“Hey SU” çağrı sözcüğünü algılıyor…")
                 }
             }
 
