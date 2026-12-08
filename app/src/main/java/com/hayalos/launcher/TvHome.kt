@@ -118,8 +118,8 @@ private fun CompactStatusChip(
         ) {
             leading(focused)
             if (!iconOnly) Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text(label, color = if (focused) hues.a else Color(0xFF90A2B9), fontSize = if (narrow) 7.sp else 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(value, color = Color.White, fontSize = if (narrow) 8.sp else 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, color = if (focused) hues.a else Color(0xFF90A2B9), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(value, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
