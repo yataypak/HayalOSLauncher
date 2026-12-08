@@ -220,7 +220,7 @@ fun SuAssistantPage(
                             "display" -> Settings.ACTION_DISPLAY_SETTINGS
                             "apps" -> Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS
                             "notifications" -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
-                            "do_not_disturb" -> Settings.ACTION_ZEN_MODE_SETTINGS
+                            "do_not_disturb" -> "android.settings.ZEN_MODE_SETTINGS"
                             else -> Settings.ACTION_SETTINGS
                         }
                         val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -330,7 +330,7 @@ fun SuAssistantPage(
             normalized.contains("ekran ayar") || normalized.contains("goruntu ayar") -> Settings.ACTION_DISPLAY_SETTINGS
             normalized.contains("ses ayar") || normalized.contains("ses cikis") -> Settings.ACTION_SOUND_SETTINGS
             normalized.contains("bildirim ayar") -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
-            normalized.contains("rahatsiz etme") -> Settings.ACTION_ZEN_MODE_SETTINGS
+            normalized.contains("rahatsiz etme") -> "android.settings.ZEN_MODE_SETTINGS"
             else -> null
         }
         if (systemAction != null) {
