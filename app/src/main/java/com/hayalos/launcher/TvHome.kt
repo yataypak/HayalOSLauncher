@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1508,7 +1509,7 @@ private fun MosaicContentShelf(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.width(28.dp).height(if (compact) 190.dp else 224.dp)
+            Modifier.width(28.dp).height(if (categoryType == "live") { if (compact) 112.dp else 126.dp } else { if (compact) 166.dp else 190.dp })
                 .clip(RoundedCornerShape(6.dp))
                 .background(Color(0xFF101827))
                 .border(1.dp, Color(0x66FFC400), RoundedCornerShape(6.dp)),
