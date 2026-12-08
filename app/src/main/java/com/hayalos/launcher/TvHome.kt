@@ -1336,12 +1336,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 129.dp else 157.dp),
+            Modifier.fillMaxWidth().height(if (compact) 124.dp else 154.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val featured = movieItems.firstOrNull()
             FocusBox(
-                Modifier.weight(1f).fillMaxHeight(),
+                Modifier.weight(.92f).fillMaxHeight(),
                 RoundedCornerShape(15.dp),
                 onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
@@ -1369,7 +1369,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 }
             }
 
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(2.08f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFFC400)))
                     Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
@@ -1633,7 +1633,7 @@ private fun MosaicContentShelf(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.width(22.dp).height(if (compact) 87.dp else 97.dp)
+            Modifier.width(34.dp).height(if (compact) 112.dp else 129.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .background(themeColor(Color(0xFF101827), LocalTheme.current))
                 .border(1.dp, themeColor(Color(0x66FFC400), LocalTheme.current), RoundedCornerShape(6.dp)),
@@ -1704,7 +1704,7 @@ private fun MosaicContentShelf(
         } else {
             LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 132.dp else 158.dp } else { if (compact) 176.dp else 208.dp }).height(if (item.kind == "live") { if (compact) 65.dp else 77.dp } else { if (compact) 58.dp else 68.dp }),
+                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 150.dp else 178.dp } else { if (compact) 190.dp else 210.dp }).height(if (compact) 78.dp else 100.dp),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
@@ -1789,7 +1789,11 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp).focusGroup(),
+            Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .background(Color(0xCC171A19))
+                .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(30.dp))
+                .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 40.dp)
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
@@ -1798,7 +1802,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
-                HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, suStyle = true, modifier = Modifier.weight(.9f)) { ui.go("su") }
+                HayalTopNavItem("SU ASİSTAN", Icons.Rounded.WaterDrop, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, suStyle = true, modifier = Modifier.weight(1.05f)) { ui.go("su") }
                 FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 42.dp else 76.dp)
                     .height(if (ultraTiny) 34.dp else 40.dp),
                     androidx.compose.foundation.shape.CutCornerShape(8.dp), onClick = { ui.go("search") }) { focused ->
