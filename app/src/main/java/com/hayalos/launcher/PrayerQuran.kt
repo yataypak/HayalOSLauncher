@@ -366,8 +366,8 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val millisLeft = (next?.millis ?: now) - now
     val warningMinute = if (adhanEnabled && millisLeft in 1..300_000L) ((millisLeft + 59_999L) / 60_000L).toInt().coerceIn(1, 5) else 0
     val warningColor = when (warningMinute) {
-        5 -> Color(0xFF62C9E8); 4 -> Color(0xFF7ED6B0); 3 -> Color(0xFFFFD166)
-        2 -> Color(0xFFFFA45B); 1 -> Color(0xFFFF6B7A); else -> Color(0xFF77D9A8)
+        5 -> themeColor(Color(0xFF62C9E8), LocalTheme.current); 4 -> themeColor(Color(0xFF7ED6B0), LocalTheme.current); 3 -> themeColor(Color(0xFFFFD166), LocalTheme.current)
+        2 -> themeColor(Color(0xFFFFA45B), LocalTheme.current); 1 -> themeColor(Color(0xFFFF6B7A), LocalTheme.current); else -> themeColor(Color(0xFF77D9A8), LocalTheme.current)
     }
     val pulse = rememberInfiniteTransition(label = "adhan-warning-pulse").animateFloat(
         initialValue = 0.42f, targetValue = 1f,
@@ -415,7 +415,7 @@ private fun PrayerAdhanToggle(context: Context) {
             delay(500L)
         }
     }
-    val tone = if (enabled) Color(0xFF35C982) else Color(0xFFFF5968)
+    val tone = if (enabled) themeColor(Color(0xFF35C982), LocalTheme.current) else themeColor(Color(0xFFFF5968), LocalTheme.current)
     Row(
         Modifier.padding(start = 6.dp).clip(RoundedCornerShape(9.dp))
             .background(tone.copy(alpha = 0.12f))
@@ -465,8 +465,8 @@ private fun PrayerAdhanControls(context: Context, next: PrayerTime?, now: Long) 
     val remaining = (next?.millis ?: now) - now
     val minute = if (enabled && remaining in 1..300_000L) ((remaining + 59_999L) / 60_000L).toInt().coerceIn(1, 5) else 0
     val tone = when (minute) {
-        5 -> Color(0xFF62C9E8); 4 -> Color(0xFF7ED6B0); 3 -> Color(0xFFFFD166)
-        2 -> Color(0xFFFFA45B); 1 -> Color(0xFFFF6B7A); else -> Color(0xFF35C982)
+        5 -> themeColor(Color(0xFF62C9E8), LocalTheme.current); 4 -> themeColor(Color(0xFF7ED6B0), LocalTheme.current); 3 -> themeColor(Color(0xFFFFD166), LocalTheme.current)
+        2 -> themeColor(Color(0xFFFFA45B), LocalTheme.current); 1 -> themeColor(Color(0xFFFF6B7A), LocalTheme.current); else -> themeColor(Color(0xFF35C982), LocalTheme.current)
     }
     val pulse = rememberInfiniteTransition(label = "dashboard-adhan-pulse").animateFloat(
         initialValue = 0.42f, targetValue = 1f,
@@ -789,7 +789,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
         if (loading) Text("Sûre ve meal yükleniyor…", color = Ink.muted, fontSize = 11.sp)
         else LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             itemsIndexed(verses) { i, v ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (i == index) LocalTheme.current.hues.a.copy(alpha = .12f) else Color(0x221D2A3A)).clickable {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (i == index) LocalTheme.current.hues.a.copy(alpha = .12f) else themeColor(Color(0x221D2A3A), LocalTheme.current)).clickable {
                     index = i
                     playing = true
                 }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
