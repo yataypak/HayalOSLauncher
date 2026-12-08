@@ -276,12 +276,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             delay(if (cfg.lite.value) 15_000L else 5000L)
         }
     }
-    LaunchedEffect(cfg.city.intValue, cfg.wWeather.value, cfg.moduleLifestyle.value) {
-        live.weather = null; live.weatherFailed = false
-        // Hava durumu ağı yalnızca Yaşam modülü ve widget etkinse çalışır.
-        if (cfg.moduleLifestyle.value && cfg.wWeather.value) {
-            delay(2200)
-            while (cfg.moduleLifestyle.value && cfg.wWeather.value) {
+    LaunchedEffect(cfg.city.intValue, cfg.wWeather.value) {
+        live.weather = null
+        live.weatherFailed = false
+        // Ana ekrandaki hava durumu göstergesi Yaşam modülünden bağımsız güncel kalır.
+        if (cfg.wWeather.value) {
+            delay(900)
+            while (cfg.wWeather.value) {
                 val w = try {
                     withContext(Dispatchers.IO) { fetchWeather(Cities[cfg.city.intValue.coerceIn(0, Cities.size - 1)]) }
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
@@ -289,8 +290,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 } catch (_: Exception) {
                     null
                 }
-                if (w != null) { live.weather = w; live.weatherFailed = false } else live.weatherFailed = true
-                delay(if (w == null) 60_000L else 1_800_000L)
+                if (w != null) {
+                    live.weather = w
+                    live.weatherFailed = false
+                } else {
+                    live.weatherFailed = true
+                }
+                delay(if (w == null) 45_000L else 1_800_000L)
             }
         }
     }
