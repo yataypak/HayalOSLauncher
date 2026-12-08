@@ -358,7 +358,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             .padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("HAYALOS UPDATE", color = Color(0xFF8BDFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("HAYALOS GÜNCELLEME", color = Color(0xFF8BDFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text("Her zaman güncel.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                     Text("Yüklü sürüm  $current", color = Color(0xFFCBD7E8), fontSize = 12.sp)
                 }
