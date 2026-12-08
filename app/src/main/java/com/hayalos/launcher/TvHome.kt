@@ -1748,7 +1748,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("iptv") }
                 HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
-                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.goApps("Tümü") }
+                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
                 HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, suStyle = true, modifier = Modifier.weight(.9f)) { ui.go("su") }
