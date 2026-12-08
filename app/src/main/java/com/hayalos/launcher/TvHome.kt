@@ -158,6 +158,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
     } ?: "Vakit bilgisi yok"
     var showWeatherForecast by remember { mutableStateOf(false) }
+    var selectedWeatherDays by rememberSaveable { mutableIntStateOf(5) }
     val widths = when {
         ultraCompact -> listOf(23.dp, 23.dp, 25.dp, 24.dp)
         narrow -> listOf(43.dp, 45.dp, 54.dp, 43.dp)
@@ -168,25 +169,49 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
-                Modifier.fillMaxWidth(.82f).clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF111B2A)).border(1.dp, Color(0x66FFC857), RoundedCornerShape(20.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth(.90f).widthIn(max = 980.dp).clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF17283B), Color(0xFF101824), Color(0xFF172235))))
+                    .border(1.dp, Color(0x66FFC857), RoundedCornerShape(22.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("5 GÜNLÜK HAVA DURUMU", color = Color(0xFFFFD36F), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    Column {
+                        Text("HAVA DURUMU", color = Color(0xFFFFD36F), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text("${ui.city.name} • Günlük tahmin", color = Color(0xFF9FB0C5), fontSize = 9.sp)
+                    }
                     Spacer(Modifier.weight(1f))
-                    FocusBox(Modifier.size(32.dp), RoundedCornerShape(8.dp), onClick = { showWeatherForecast = false }) { focused ->
+                    FocusBox(Modifier.size(34.dp), RoundedCornerShape(10.dp), onClick = { showWeatherForecast = false }) { focused ->
                         Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color(0xFFFFD36F) else Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
-                WeatherPanel(ui, Modifier.fillMaxWidth().height(178.dp), forecast = true, editable = false)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf(5, 15, 30).forEach { days ->
+                        FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(10.dp),
+                            selected = selectedWeatherDays == days,
+                            onClick = { selectedWeatherDays = days }) { focused ->
+                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                                .background(if (selectedWeatherDays == days) Color(0x334FC7D8) else Color.White.copy(alpha = .045f)),
+                                contentAlignment = Alignment.Center) {
+                                Text("$days GÜN", color = if (focused || selectedWeatherDays == days) Color(0xFFFFD36F) else Color(0xFFD5E0ED),
+                                    fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                WeatherPanel(ui, Modifier.fillMaxWidth().height(if (selectedWeatherDays == 5) 188.dp else 218.dp),
+                    forecast = true, forecastDays = selectedWeatherDays.coerceAtMost(15), editable = false)
+                if (selectedWeatherDays == 30) {
+                    Text("Bilgi: Ücretsiz hava durumu kaynağı günlük tahmini en fazla 15 gün için sağlıyor. 30 günlük görünümde yalnızca mevcut 15 günlük tahmin gösterilir; kalan günler için kesin veri üretilmez.",
+                        color = Color(0xFF9FB0C5), fontSize = 9.sp)
+                }
             }
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)) {
         CompactStatusChip("HAVA", weatherValue, widths[0], iconOnly = ultraCompact, onClick = { showWeatherForecast = true }) { focused ->
-            if (weather != null) Icon(wxIcon(weather.code), null, tint = if (focused) hues.a else Color(0xFF8CD8FF), modifier = Modifier.size(if (ultraCompact) 14.dp else if (narrow) 17.dp else 20.dp))
+            if (weather != null) AnimatedWeatherGlyph(weather.code, if (focused) hues.a else Color(0xFF8CD8FF),
+                Modifier.size(if (ultraCompact) 16.dp else if (narrow) 19.dp else 22.dp), windy = weather.wind >= 25)
             else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 21.sp, fontWeight = FontWeight.Light)
         }
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { ui.go("control") }) { focused ->
