@@ -152,12 +152,28 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     DisposableEffect(Unit) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
-                i?.data?.schemeSpecificPart?.let { AppCache.remove(it) }
-                tick++
+                val intent = i ?: return
+                val pkg = intent.data?.schemeSpecificPart ?: return
+                val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+                // Uygulama güncellemesinde REMOVED ve ADDED yayınları geçicidir.
+                // Listeyi yalnızca son REPLACED yayınında yenile; normal kurma/kaldırmada
+                // ise ilgili tek yayın yeterlidir.
+                val shouldRefresh = when (intent.action) {
+                    Intent.ACTION_PACKAGE_ADDED -> !replacing
+                    Intent.ACTION_PACKAGE_REMOVED -> !replacing
+                    Intent.ACTION_PACKAGE_REPLACED -> true
+                    else -> false
+                }
+                if (shouldRefresh) {
+                    AppCache.remove(pkg)
+                    tick++
+                }
             }
         }
         val f = IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }
         // Paket yayıncısı kaydı başarısız olsa bile ana ekran çalışmaya devam etsin.
