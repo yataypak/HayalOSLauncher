@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -402,7 +403,7 @@ private fun HayalMediaHome(ui: UiCtx) {
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         userScrollEnabled = false
                     ) {
-                        items(continueApps.size) { index ->
+                        gridItems(continueApps.size) { index ->
                             AppTile(continueApps[index], ui, 34.dp)
                         }
                     }
