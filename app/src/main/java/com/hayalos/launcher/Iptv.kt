@@ -2411,7 +2411,18 @@ private fun IptvSettingsContent(
             val communitySources = listOf(
                 Triple("IPTV-ORG • Dünya", "https://iptv-org.github.io/iptv/index.m3u", ""),
                 Triple("IPTV-ORG • Türkiye", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
+                Triple("IPTV-ORG • ABD", "https://iptv-org.github.io/iptv/countries/us.m3u", ""),
+                Triple("IPTV-ORG • Birleşik Krallık", "https://iptv-org.github.io/iptv/countries/uk.m3u", ""),
+                Triple("IPTV-ORG • Almanya", "https://iptv-org.github.io/iptv/countries/de.m3u", ""),
+                Triple("IPTV-ORG • Fransa", "https://iptv-org.github.io/iptv/countries/fr.m3u", ""),
+                Triple("IPTV-ORG • İtalya", "https://iptv-org.github.io/iptv/countries/it.m3u", ""),
+                Triple("IPTV-ORG • İspanya", "https://iptv-org.github.io/iptv/countries/es.m3u", ""),
                 Triple("IPTV-ORG • Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
+                Triple("IPTV-ORG • Haber", "https://iptv-org.github.io/iptv/categories/news.m3u", ""),
+                Triple("IPTV-ORG • Çocuk", "https://iptv-org.github.io/iptv/categories/kids.m3u", ""),
+                Triple("IPTV-ORG • Belgesel", "https://iptv-org.github.io/iptv/categories/documentary.m3u", ""),
+                Triple("IPTV-ORG • Müzik", "https://iptv-org.github.io/iptv/categories/music.m3u", ""),
+                Triple("IPTV-ORG • Dil listesi", "https://iptv-org.github.io/iptv/index.language.m3u", ""),
                 Triple("IPTV Nexus • Türkiye", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u", ""),
                 Triple("IPTV Nexus • Filmler", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u", ""),
                 Triple("IPTV Nexus • Diziler", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u", "")
@@ -2603,6 +2614,30 @@ private fun IptvSettingsContent(
                     GlassButton(option.second, Icons.Rounded.Settings, selected = bufferProfile == option.first) {
                         bufferProfile = option.first
                         IptvPreferences.setBufferProfile(context, option.first)
+                    }
+                }
+            }
+        }
+        Text("DNS ve VPN bağlantı araçları", color = Ink.text, fontSize = 16.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Ağ erişim sorunlarını gider", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Özel DNS yalnızca alan adı çözümlemesini etkiler. Çalışmayan, süresi dolmuş veya yetkisiz yayın adreslerini düzeltmez. VPN kullanımı cihazın tüm ağ bağlantılarını etkileyebilir; yalnızca güvendiğin sağlayıcıyı seç.", color = Ink.muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                GlassButton("Özel DNS ayarları", Icons.Rounded.Settings) {
+                    runCatching {
+                        val action = if (android.os.Build.VERSION.SDK_INT >= 28)
+                            android.provider.Settings.ACTION_PRIVATE_DNS_SETTINGS
+                        else android.provider.Settings.ACTION_WIRELESS_SETTINGS
+                        context.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+                GlassButton("VPN ayarları", Icons.Rounded.Settings) {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_VPN_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                 }
             }
