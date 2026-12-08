@@ -1206,6 +1206,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var liveChannels by remember { mutableStateOf(emptyList<IptvHomeItem>()) }
     var selectedLiveIds by remember { mutableStateOf<Set<String>?>(null) }
     var showLiveEditor by remember { mutableStateOf(false) }
+    var featuredIndex by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(context) {
         delay(500L)
@@ -1339,7 +1340,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             Modifier.fillMaxWidth().height(if (compact) 100.dp else 154.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            val featured = movieItems.firstOrNull()
+            val featured = movieItems.getOrNull(
+                if (movieItems.isEmpty()) 0 else featuredIndex.coerceIn(0, movieItems.lastIndex)
+            )
             FocusBox(
                 Modifier.weight(.92f).fillMaxHeight(),
                 RoundedCornerShape(15.dp),
@@ -1356,14 +1359,41 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             modifier = Modifier.align(Alignment.Center).size(58.dp))
                     }
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080D16)))))
-                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("TÜM FİLMLER  •  KEŞFET", color = Color(0xFFFFD52E), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.70f).padding(start = 12.dp, top = 7.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("TÜM FİLMLER  •  AĞ", color = Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium)
                         Text(featured?.title ?: "Filmleri keşfet", color = Color.White,
-                            fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.Black,
+                            fontSize = if (compact) 13.sp else 17.sp, fontWeight = FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.padding(top = 3.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFC400)).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(13.dp))
-                            Text("İzle", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
+                            .background(Color(0xFF222633).copy(alpha = .92f))
+                            .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                            Text("İzle", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Row(Modifier.align(Alignment.BottomEnd).padding(start = 4.dp, end = 8.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
+                            onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + movieItems.size) % movieItems.size }) { focusedArrow ->
+                            Icon(Icons.Rounded.ChevronLeft, null,
+                                tint = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
+                                modifier = Modifier.fillMaxSize().padding(2.dp))
+                        }
+                        repeat(minOf(movieItems.size.coerceAtLeast(1), 8)) { dot ->
+                            Box(Modifier.width(if (dot == featuredIndex % 8) 13.dp else 4.dp)
+                                .height(4.dp).clip(RoundedCornerShape(4.dp))
+                                .background(if (dot == featuredIndex % 8) Color.White else Color.White.copy(alpha = .42f)))
+                        }
+                        Text("${if (movieItems.isEmpty()) 1 else featuredIndex % movieItems.size + 1} / ${movieItems.size.coerceAtLeast(1)}",
+                            color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Medium)
+                        FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
+                            onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % movieItems.size }) { focusedArrow ->
+                            Icon(Icons.Rounded.ChevronRight, null,
+                                tint = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
+                                modifier = Modifier.fillMaxSize().padding(2.dp))
                         }
                     }
                 }
