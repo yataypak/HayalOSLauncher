@@ -997,7 +997,7 @@ private class ReferenceDockTileShape : androidx.compose.ui.graphics.Shape {
         layoutDirection: androidx.compose.ui.unit.LayoutDirection,
         density: androidx.compose.ui.unit.Density
     ): androidx.compose.ui.graphics.Outline {
-        val slant = size.width * .13f
+        val slant = size.width * .18f
         val path = androidx.compose.ui.graphics.Path().apply {
             moveTo(slant, 0f)
             lineTo(size.width, 0f)
@@ -1061,7 +1061,7 @@ private fun ReferenceDockTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(rememberAppIcon(app, foregroundOnly = true), app.label, Modifier.size(iconSize.coerceAtMost(26.dp)))
+            Image(rememberAppIcon(app, foregroundOnly = true), app.label, Modifier.size(iconSize.coerceIn(30.dp, 38.dp)))
             if (label) {
                 Text(
                     app.label,
@@ -1152,7 +1152,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
         val tilesPerRow = if (dockRows == 1) uniqueDockItems.size else
             (uniqueDockItems.size + dockRows.coerceIn(2, 3) - 1) / dockRows.coerceIn(2, 3)
-        val overlapRatio = .13f
+        val overlapRatio = .18f
         val availableTileWidth = maxWidth - (if (showAllButton) 62.dp else 0.dp) - 2.dp
         val referenceTileWidth = if (tilesPerRow <= 0) 72.dp else
             (availableTileWidth / (tilesPerRow - overlapRatio * (tilesPerRow - 1).coerceAtLeast(0))).coerceIn(48.dp, 140.dp)
