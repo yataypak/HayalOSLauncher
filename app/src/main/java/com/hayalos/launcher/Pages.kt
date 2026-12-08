@@ -1036,6 +1036,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
     var tab by rememberSaveable { mutableIntStateOf(1) }
     var settingQuery by rememberSaveable { mutableStateOf("") }
+    var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
+    val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
+    var mediaFeedSelection by remember { mutableStateOf<Set<String>?>(MediaCardFeedPreferences.selectedPackages(ctx)) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
@@ -1137,6 +1140,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Tarih gösterimi", "Ana ekrandaki saat alanında tarihi göster veya gizle", onOff(c.showDate.value)) { c.flip("showDate", c.showDate) },
             SRow("Hava durumu şehri", "Hava durumu widget'ının veri aldığı şehri sırayla değiştirir", ui.city.name) { c.cycle("city", c.city, Cities.size) },
             SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() },
+            SRow("Kart içerik akışı", "Yüklü ve Android medya bilgisi paylaşan uygulamalardan ana ekran içerik kartlarını otomatik toplar", if (mediaFeedSelection == null) "Tüm uyumlu uygulamalar" else "${mediaFeedSelection!!.size} uygulama seçili") { showMediaFeedAppPicker = true },
             SRow("Ana ekranı yeniden yükle", "Uygulama simgesi önbelleğini temizler ve uygulama listesini yeniden tarar", "Yenile") { ui.reload() }
         )
         3 -> listOf(
@@ -1669,6 +1673,69 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         }
     }
+    if (showMediaFeedAppPicker) {
+        Dialog(onDismissRequest = { showMediaFeedAppPicker = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val hues = LocalTheme.current.hues
+            Column(
+                Modifier.fillMaxWidth(.78f).heightIn(max = 620.dp).clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF111D2D)).border(1.dp, hues.a.copy(alpha = .55f), RoundedCornerShape(18.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text("Kart içerik akışı", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Varsayılan olarak tüm uyumlu uygulamalar taranır. Seçim yaptığında yalnızca işaretlediğin uygulamaların Android'e yayınladığı medya bilgileri ana ekrana alınır.", color = Color(0xFFB9C7DA), fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FocusBox(Modifier.weight(1f).height(36.dp), RoundedCornerShape(9.dp), onClick = {
+                        mediaFeedSelection = null; MediaCardFeedPreferences.useAllApps(ctx)
+                    }) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .06f)), contentAlignment = Alignment.Center) {
+                            Text("Tüm uygulamalar", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    FocusBox(Modifier.weight(1f).height(36.dp), RoundedCornerShape(9.dp), onClick = {
+                        val all = mediaFeedApps.map { it.packageName }.toSet()
+                        mediaFeedSelection = all; MediaCardFeedPreferences.setSelectedPackages(ctx, all)
+                    }) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .06f)), contentAlignment = Alignment.Center) {
+                            Text("Hepsini seç", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Text(if (mediaFeedSelection == null) "Otomatik seçim: tüm uygulamalar" else "${mediaFeedSelection!!.size} uygulama seçildi", color = hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                if (mediaFeedApps.isEmpty()) {
+                    Text("Başlatılabilir uygulama bulunamadı.", color = Color(0xFFB9C7DA), fontSize = 10.sp)
+                } else {
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(mediaFeedApps, key = { it.packageName }) { app ->
+                            val checked = mediaFeedSelection == null || app.packageName in mediaFeedSelection.orEmpty()
+                            FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(9.dp), onClick = {
+                                val current = mediaFeedSelection ?: mediaFeedApps.map { it.packageName }.toSet()
+                                val next = if (app.packageName in current) current - app.packageName else current + app.packageName
+                                mediaFeedSelection = next; MediaCardFeedPreferences.setSelectedPackages(ctx, next)
+                            }) { focused ->
+                                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                                    .background(if (focused) hues.a.copy(alpha = .16f) else Color.White.copy(alpha = .035f))
+                                    .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, tint = if (checked) hues.a else Color(0xFF718096), modifier = Modifier.size(17.dp))
+                                    Column(Modifier.weight(1f).padding(start = 9.dp)) {
+                                        Text(app.label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(app.packageName, color = Color(0xFF8798AE), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text(if (checked) "Dahil" else "Hariç", color = if (checked) hues.a else Color(0xFF8798AE), fontSize = 8.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Not: Uygulama katalog veya izleme bilgisini Android'e paylaşmıyorsa o uygulama için içerik kartı üretilemez.", color = Color(0xFF8798AE), fontSize = 8.sp)
+                FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(9.dp), onClick = { showMediaFeedAppPicker = false }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+                        Text("Tamam", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
 }
 
 
