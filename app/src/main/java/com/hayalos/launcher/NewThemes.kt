@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: Modifier, ui: UiCtx) {
+    val context = LocalContext.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title.uppercase(), color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
@@ -84,7 +85,7 @@ private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: 
                             .background(if (focused) Color(0xCC314C68) else Color(0x99131E2D))
                             .border(if (focused) 2.dp else 1.dp, if (focused) LocalTheme.current.hues.a else Color(0x334FFFFFFF), RoundedCornerShape(13.dp))
                             .clickable {
-                                IptvHomeContentRepository.requestOpen(LocalContext.current, item.sourceId, item.id)
+                                IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
                                 ui.go("iptv")
                             }.focusable()
                             .padding(6.dp),
