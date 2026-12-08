@@ -1341,7 +1341,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                     .onFailure { ui.go("permissions") }
             },
-            SRow("Medya merkezi", "Aktif MediaSession ve oynatma kontrollerini gösterir", "Aç") { ui.go("nowplaying") }
         )
         10 -> listOf(
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
@@ -1776,8 +1775,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "PIN korumasını etkinleştir. Art arda hatalı PIN denemelerinde güvenlik için geçici bekleme uygulanabilir.",
             "Misafir profilinde kişisel medya geçmişi yüklenmez ve misafir oturumu medya geçmişini kalıcı olarak kaydetmez. Profil değiştirirken kişisel içeriklerin gizliliği için oturumu kapat."
         ),
-        "Medya merkezi ve ses profilleri" to listOf(
-            "Medya merkezi, Android'in desteklediği aktif MediaSession oturumlarından oynatma bilgisi ve kontrol seçenekleri sunar.",
+        "Ses profilleri" to listOf(
             "Ses profillerinden Standart, Sinema, Gece, Diyalog veya Müzik seçeneklerini cihazının desteklediği biçimde kullan.",
             "Açılış sesi seçeneği kısa açılış efektini kontrol eder. Ses ve medya davranışı TV üreticisinin ses altyapısına bağlı olabilir."
         ),
