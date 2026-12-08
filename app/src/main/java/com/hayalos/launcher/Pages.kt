@@ -578,11 +578,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         1 -> listOf(
             SRow("Sinema modu", "Bordo palet, sade widget'lar", "Uygula") { c.applyPreset("cinema") },
-            SRow("Oyun modu", "Okyanus mavisi palet, büyük odak", "Uygula") { c.applyPreset("game") },
-            SRow("Gece modu", "Monokrom palet, animasyonsuz", "Uygula") { c.applyPreset("night") },
-            SRow("Minimal mod", "Monokrom palet, yalnızca saat ve dock", "Uygula") { c.applyPreset("minimal") },
+            SRow("Oyun modu", "Cyber Dimension neon paleti, büyük odak", "Uygula") { c.applyPreset("game") },
+            SRow("Gece modu", "Obsidian Luxury paleti, animasyonsuz", "Uygula") { c.applyPreset("night") },
+            SRow("Minimal mod", "Obsidian Luxury paleti, yalnızca saat ve dock", "Uygula") { c.applyPreset("minimal") },
             SRow("Tasarruf modu", "Animasyon ve cam efekti kapalı, hızlı başlatma", "Uygula") { c.applyPreset("saver") },
-            SRow("Varsayılan görünüm", "Renkli varsayılan tema ve tüm widget'lar açık", "Uygula") { c.applyPreset("default") }
+            SRow("Varsayılan görünüm", "Cosmic Infinity teması ve tüm widget'lar açık", "Uygula") { c.applyPreset("default") }
         )
         2 -> listOf(
             SRow("Tema", Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)].tagline, Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)].title) { c.cycle("theme", c.theme, Themes.size) },
