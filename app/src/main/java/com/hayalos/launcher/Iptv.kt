@@ -2380,7 +2380,7 @@ private fun IptvPlayerAction(
     FocusBox(modifier.height(38.dp), RoundedCornerShape(10.dp), selected = selected, onClick = onClick) { focused ->
         Box(
             Modifier.fillMaxSize()
-                .background(if (focused || selected) accent.copy(alpha = if (focused) .34f else .18f), RoundedCornerShape(10.dp))
+                .background(if (focused || selected) accent.copy(alpha = if (focused) .34f else .18f) else Color.Transparent, RoundedCornerShape(10.dp))
                 .padding(horizontal = 7.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center
         ) {
