@@ -150,6 +150,74 @@ internal class SuVoskSpeech {
         }, 18000)
     }
 
+    fun startWakeWord(
+        onStatus: (String) -> Unit,
+        onCommand: (String) -> Unit,
+        onFailure: (String) -> Unit
+    ) {
+        stopListening()
+        val activeModel = model ?: error("Türkçe ses modeli henüz yüklenmedi.")
+        val activeRecognizer = Recognizer(activeModel, 16000.0f)
+        val activeService = SpeechService(activeRecognizer, 16000.0f)
+        recognizer = activeRecognizer
+        speechService = activeService
+        var awaitingCommand = false
+
+        fun handleSegment(raw: String) {
+            val normalized = raw.lowercase(java.util.Locale("tr", "TR"))
+                .replace('ı', 'i').replace('ş', 's').replace('ü', 'u')
+                .replace('ö', 'o').replace('ç', 'c')
+                .replace(Regex("[^a-z0-9 ]"), " ")
+                .replace(Regex("\\s+"), " ").trim()
+            if (awaitingCommand) {
+                awaitingCommand = false
+                if (normalized.isNotBlank()) onCommand(raw)
+                else onStatus("SU dinlemede. Komutunu söyle.")
+                return
+            }
+            val words = normalized.split(' ').filter { it.isNotBlank() }
+            val wakeAt = words.indexOfFirst { it == "su" || it == "suu" }
+            if (wakeAt < 0) return
+            val command = words.drop(wakeAt + 1).joinToString(" ")
+            if (command.isBlank()) {
+                awaitingCommand = true
+                onStatus("SU seni dinliyor. Komutunu söyle.")
+            } else {
+                onCommand(command)
+            }
+        }
+
+        activeService.startListening(object : RecognitionListener {
+            override fun onPartialResult(hypothesis: String) {
+                val text = runCatching { JSONObject(hypothesis).optString("partial") }.getOrDefault("")
+                if (text.isNotBlank() && text.lowercase(java.util.Locale("tr", "TR")).contains("su")) {
+                    onStatus("SU çağrı sözcüğünü algılıyor…")
+                }
+            }
+
+            override fun onResult(hypothesis: String) {
+                val text = runCatching { JSONObject(hypothesis).optString("text") }.getOrDefault("")
+                if (text.isNotBlank()) handleSegment(text)
+            }
+
+            override fun onFinalResult(hypothesis: String) {
+                val text = runCatching { JSONObject(hypothesis).optString("text") }.getOrDefault("")
+                if (text.isNotBlank()) handleSegment(text)
+            }
+
+            override fun onError(exception: Exception) {
+                stopListening()
+                onFailure(exception.message ?: "SU mikrofon dinlemesini sürdüremedi.")
+            }
+
+            override fun onTimeout() {
+                onStatus("SU dinlemede.")
+            }
+        })
+    }
+
+    fun stopListeningOnly() = stopListening()
+
     fun stop() {
         stopListening()
         runCatching { model?.close() }
