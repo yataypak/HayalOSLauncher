@@ -138,8 +138,9 @@ object HayalPosterRepository {
                     val match = candidates.firstOrNull { item ->
                         val candidate = item.optString("trackName").ifBlank { item.optString("collectionName") }
                             .lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
-                        candidate == normalized || candidate.contains(normalized) || normalized.contains(candidate)
-                    } ?: candidates.firstOrNull()
+                        candidate.isNotBlank() &&
+                            (candidate == normalized || candidate.contains(normalized) || normalized.contains(candidate))
+                    }
                     match?.optString("artworkUrl600").orEmpty()
                         .ifBlank { match?.optString("artworkUrl100").orEmpty() }
                         .takeIf { it.startsWith("https://") }
