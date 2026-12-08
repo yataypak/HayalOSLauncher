@@ -3,6 +3,10 @@ package com.hayalos.launcher
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import android.widget.Toast
@@ -32,11 +36,40 @@ class HayalInstallStatusReceiver : BroadcastReceiver() {
                     Toast.makeText(context, "Kurulum onayı açılamadı. Güncelleme Merkezi'nden yeniden dene.", Toast.LENGTH_LONG).show()
                     return
                 }
-                saveState(prefs, "awaiting_confirmation", "Android kurulum onayı bekleniyor.")
+                saveState(prefs, "awaiting_confirmation", "Android kurulum onayı bekleniyor. Ekran açılmazsa bildirim panelindeki HayalOS kurulum bildirimine dokun.")
                 confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+                // Android arka plandan etkinlik açılışını engelleyebilir. Doğrudan açmayı
+                // dene ve her durumda bildirimi sunarak güvenli bir onay yolu sağla.
                 runCatching { context.startActivity(confirmation) }.onFailure {
-                    saveState(prefs, "confirmation_blocked", "Android kurulum ekranı açılamadı. HayalOS'a dönüp yeniden dene.")
-                    Toast.makeText(context, "Android kurulum ekranı açılamadı. HayalOS'a dönüp yeniden dene.", Toast.LENGTH_LONG).show()
+                    saveState(prefs, "confirmation_blocked", "Android kurulum ekranı arka plandan açılamadı. Bildirim panelindeki HayalOS kurulum bildirimine dokun.")
+                }
+                runCatching {
+                    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    val channelId = "hayalos_install_confirmation"
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        manager.createNotificationChannel(NotificationChannel(channelId, "HayalOS kurulum onayı", NotificationManager.IMPORTANCE_HIGH).apply {
+                            description = "Android uygulama güncellemesi için kurulum onayını açar."
+                        })
+                    }
+                    val openConfirmation = PendingIntent.getActivity(context, 7300, confirmation, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channelId) else {
+                        @Suppress("DEPRECATION")
+                        Notification.Builder(context)
+                    }
+                    val notification = builder
+                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setContentTitle("HayalOS güncellemesi hazır")
+                        .setContentText("Kurulumu tamamlamak için Android onayına dokun.")
+                        .setStyle(Notification.BigTextStyle().bigText("HayalOS güncellemesi indirildi. Bu bildirime dokunarak Android kurulum onayını aç ve Güncelle'yi seç."))
+                        .setContentIntent(openConfirmation)
+                        .setAutoCancel(true)
+                        .setCategory(Notification.CATEGORY_PROGRESS)
+                        .setPriority(Notification.PRIORITY_HIGH)
+                        .build()
+                    manager.notify(7300, notification)
+                }.onFailure { error ->
+                    saveState(prefs, "confirmation_blocked", "Kurulum bildirimi oluşturulamadı: " + (error.message ?: "bilinmeyen hata"))
                 }
             }
 
