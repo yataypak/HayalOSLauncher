@@ -1117,6 +1117,48 @@ private fun ReferenceDockTile(
 }
 
 @Composable
+private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
+    val shape = remember { ReferenceDockTileShape() }
+    FocusBox(
+        Modifier.width(tileWidth).height(34.dp),
+        shape,
+        onClick = { ui.goApps("Tümü") }
+    ) { focused ->
+        Column(
+            Modifier.fillMaxSize().clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        if (focused) listOf(Color(0xFFFFE7A0), Color(0xFFD9A52D))
+                        else listOf(Color(0xFFE4B93F), Color(0xFF8D6418))
+                    )
+                )
+                .border(
+                    if (focused) 2.dp else 1.2.dp,
+                    Color(0xFFFFE9A6).copy(alpha = if (focused) 1f else .82f),
+                    shape
+                )
+                .padding(vertical = 1.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                Icons.Rounded.Apps,
+                contentDescription = "Tüm uygulamalar",
+                tint = Color(0xFF211B0D),
+                modifier = Modifier.size(iconSize.coerceIn(18.dp, 22.dp))
+            )
+            Text(
+                "TÜMÜ",
+                color = Color(0xFF211B0D),
+                fontSize = 6.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false) {
     if (LocalHideDock.current) return
     val t = LocalTheme.current
@@ -1204,7 +1246,10 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
                         itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
                     }
-                    if (showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                    if (showAllButton) {
+                        if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size)
+                        else GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                    }
                 }
             }
         } else {
@@ -1222,7 +1267,10 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                                 if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing)
                             }
                         }
-                        if (rowIndex == rows - 1 && showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                        if (rowIndex == rows - 1 && showAllButton) {
+                            if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size)
+                            else GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                        }
                     }
                 }
             }
