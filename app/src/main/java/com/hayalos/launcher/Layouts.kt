@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -393,8 +395,16 @@ private fun HayalMediaHome(ui: UiCtx) {
                 if (continueApps.isEmpty()) {
                     Text("Son kullandığın uygulamalar burada görünecek.", color = Ink.muted, fontSize = 10.sp)
                 } else {
-                    LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(continueApps, key = { it.pkg }) { app -> AppTile(app, ui, 58.dp) }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        userScrollEnabled = false
+                    ) {
+                        items(continueApps.size) { index ->
+                            AppTile(continueApps[index], ui, 34.dp)
+                        }
                     }
                 }
             }
