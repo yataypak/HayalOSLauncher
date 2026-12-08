@@ -2631,6 +2631,20 @@ private fun IptvSettingsContent(
                 )
             }
         }
+        Text("Altyazı dili öncelikleri", color = Ink.text, fontSize = 16.sp)
+        Text("Altyazı tercihlerini ses dillerinden bağımsız seçebilirsin.", color = Ink.muted, fontSize = 10.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Seçili altyazı dilleri", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(preferredTextLanguages.mapNotNull { code -> iptvLanguageChoices.firstOrNull { it.first == code }?.second }.ifEmpty { listOf("Otomatik / Türkçe") }.joinToString(" • "), color = Ink.muted, fontSize = 9.sp, maxLines = 2)
+                }
+                GlassButton(if (languageMenuType == "text") "Kapat" else "Dil seç", Icons.Rounded.Info) {
+                    languageSearch = ""
+                    languageMenuType = if (languageMenuType == "text") "" else "text"
+                }
+            }
+        }
         if (settingsSection == "all" || settingsSection == "catalog") {
         Text("İçerik ve liste yönetimi", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
