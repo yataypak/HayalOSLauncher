@@ -2481,6 +2481,7 @@ private fun IptvPlayerScreen(
     }
     val youtubeVideoId = remember(entry.streamUrl) { extractYouTubeVideoId(entry.streamUrl) }
     var youtubePlayer by remember(entry.id) { mutableStateOf<YouTubePlayer?>(null) }
+    var youtubeCurrentSecond by remember(entry.id) { mutableStateOf(0f) }
     var youtubePlaybackError by remember(entry.id) { mutableStateOf("") }
     var overlayVisible by remember { mutableStateOf(false) }
     val controlsFocusRequester = remember { FocusRequester() }
@@ -2556,6 +2557,16 @@ private fun IptvPlayerScreen(
     }
     DisposableEffect(exoPlayer) {
         onDispose { exoPlayer.release() }
+    }
+    DisposableEffect(youtubePlayer) {
+        val activePlayer = youtubePlayer
+        val listener = object : AbstractYouTubePlayerListener() {
+            override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                youtubeCurrentSecond = second
+            }
+        }
+        activePlayer?.addListener(listener)
+        onDispose { activePlayer?.removeListener(listener) }
     }
     BackHandler {
         if (overlayVisible) overlayVisible = false else onBack()
@@ -2928,7 +2939,7 @@ private fun IptvPlayerScreen(
                     }
                     IptvPlayerAction("−10 sn", false, Modifier.weight(1f)) {
                         if (youtubeVideoId != null) youtubePlayer?.let { player ->
-                            player.seekTo((player.getCurrentTime() - 10f).coerceAtLeast(0f))
+                            player.seekTo((youtubeCurrentSecond - 10f).coerceAtLeast(0f))
                         } else exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
                     }
                     IptvPlayerAction("Oynat", false, Modifier.weight(1f)) {
@@ -2939,7 +2950,7 @@ private fun IptvPlayerScreen(
                     }
                     IptvPlayerAction("+10 sn", false, Modifier.weight(1f)) {
                         if (youtubeVideoId != null) youtubePlayer?.let { player ->
-                            player.seekTo(player.getCurrentTime() + 10f)
+                            player.seekTo(youtubeCurrentSecond + 10f)
                         } else exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
                     }
                     IptvPlayerAction("Sonraki", false, Modifier.weight(1f)) {
