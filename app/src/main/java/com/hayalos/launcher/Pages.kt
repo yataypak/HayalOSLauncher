@@ -1207,7 +1207,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 dockAppearancePrefs.edit().putBoolean("showBrandMark", !dockAppearancePrefs.getBoolean("showBrandMark", true)).apply()
                 dockSettingsRevision++
             },
-            SRow("Dock uygulama halkası", "Dock uygulama simgelerinin çevresindeki çerçeve halkasını göster veya kaldır", if (dockAppearancePrefs.getBoolean("showIconRing", true)) "Açık" else "Kapalı") {
+            SRow("Dock ikon çerçevesi ve zemini", "Açıkken simge çevresinde dekoratif halka ve kart zemini gösterilir; kapalıyken ikonu sade, çerçevesiz biçimde gösterir", if (dockAppearancePrefs.getBoolean("showIconRing", true)) "Açık" else "Kapalı") {
                 dockAppearancePrefs.edit().putBoolean("showIconRing", !dockAppearancePrefs.getBoolean("showIconRing", true)).apply()
                 dockSettingsRevision++
             },
