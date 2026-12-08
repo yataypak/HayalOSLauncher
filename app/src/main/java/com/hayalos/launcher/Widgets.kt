@@ -195,14 +195,28 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         )
         val tileShape = tileShape(shapeKind, 20.dp)
         val angledDockTile = shapeKind == 2
-        val tileFill = if (focused) {
-            Brush.linearGradient(if (angledDockTile) listOf(themeColor(Color(0xFFFFD978), LocalTheme.current), themeColor(Color(0xFF8E6414), LocalTheme.current)) else listOf(themeColor(Color(0xDD3B526D), LocalTheme.current), themeColor(Color(0xCC202D40), LocalTheme.current), themeColor(Color(0xAA172232), LocalTheme.current)))
+        val activeTheme = LocalTheme.current
+        // Ana Mosaic görünümü korunur; diğer temalarda ikonun çevresindeki kartın içi de
+        // seçili temanın ana/ikincil renginden türetilir.
+        val tileFill = if (activeTheme.id == "midnight") {
+            if (focused) Brush.linearGradient(
+                if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
+                else listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232))
+            ) else Brush.linearGradient(
+                if (angledDockTile) listOf(Color(0xEE211B10), Color(0xEE090909))
+                else listOf(Color(0x66405269), Color(0x44303D52), Color(0x33202B3B))
+            )
         } else {
-            Brush.linearGradient(if (angledDockTile) listOf(themeColor(Color(0xEE211B10), LocalTheme.current), themeColor(Color(0xEE090909), LocalTheme.current)) else listOf(themeColor(Color(0x66405269), LocalTheme.current), themeColor(Color(0x44303D52), LocalTheme.current), themeColor(Color(0x33202B3B), LocalTheme.current)))
+            val primary = activeTheme.hues.a
+            val secondary = activeTheme.hues.b
+            if (focused) Brush.linearGradient(
+                listOf(primary.copy(alpha = .88f), secondary.copy(alpha = .78f), primary.copy(alpha = .62f))
+            ) else Brush.linearGradient(
+                listOf(secondary.copy(alpha = .48f), primary.copy(alpha = .24f), secondary.copy(alpha = .34f))
+            )
         }
-        val tileBorder = if (angledDockTile) themeColor(Color(0xFFFFC94A), LocalTheme.current).copy(alpha = if (focused) 1f else .72f)
-            else if (focused) LocalTheme.current.hues.a.copy(alpha = 0.92f)
-            else Color.White.copy(alpha = 0.14f)
+        val tileBorder = if (focused) activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight" && angledDockTile) 1f else .96f)
+            else activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight") .18f else .46f)
         Column(
             Modifier.width(if (angledDockTile) size + 14.dp else size + 26.dp)
                 .graphicsLayer {
