@@ -1,0 +1,163 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+
+/**
+ * SU local-model bridge.
+ *
+ * The interaction pattern is adapted from the open-source Jarvis Android assistant:
+ * a provider-neutral conversation, explicit tool descriptions, and local execution of
+ * model-requested actions. This implementation speaks Ollama's native /api/chat protocol
+ * and deliberately accepts only private-network HTTP endpoints; no paid API key is used.
+ */
+internal object SuLocalAi {
+    data class Decision(
+        val reply: String,
+        val action: String = "",
+        val target: String = ""
+    )
+
+    fun isPrivateEndpoint(raw: String): Boolean = runCatching {
+        val uri = URL(raw.trim().trimEnd('/'))
+        if (uri.protocol != "http") return@runCatching false
+        val host = uri.host.lowercase(Locale.ROOT)
+        host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" ||
+            host.startsWith("10.") || host.startsWith("192.168.") ||
+            Regex("""^172\.(1[6-9]|2[0-9]|3[01])\.""").containsMatchIn(host)
+    }.getOrDefault(false)
+
+    fun testConnection(baseUrl: String, model: String): String {
+        require(isPrivateEndpoint(baseUrl)) {
+            "Güvenlik için yalnızca ev/yerel ağdaki Ollama adresi kullanılabilir (ör. http://192.168.1.20:11434)."
+        }
+        val root = baseUrl.trim().trimEnd('/')
+        val connection = (URL("$root/api/tags").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 7000
+            readTimeout = 10000
+        }
+        try {
+            val code = connection.responseCode
+            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) error("Ollama bağlantısı başarısız (HTTP $code).")
+            val models = JSONObject(body).optJSONArray("models") ?: JSONArray()
+            val found = (0 until models.length()).any { i ->
+                val name = models.optJSONObject(i)?.optString("name").orEmpty()
+                name == model || name.substringBefore(':') == model.substringBefore(':')
+            }
+            if (!found) error("Ollama'ya ulaşıldı ancak '$model' modeli kurulu değil. Önce Ollama'da modeli indirin.")
+            return "Ollama bağlantısı başarılı. $model hazır."
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun decide(
+        baseUrl: String,
+        model: String,
+        prompt: String,
+        appNames: List<String>,
+        contentNames: List<String>
+    ): Decision {
+        require(isPrivateEndpoint(baseUrl)) {
+            "SU için yerel Ollama adresini gir. Örnek: http://192.168.1.20:11434"
+        }
+        require(model.isNotBlank()) { "Ollama model adını gir." }
+
+        val apps = appNames.distinct().take(100).joinToString(" • ")
+        val contents = contentNames.distinct().take(100).joinToString(" • ")
+        val system = """
+            Sen HayalOS TV arayüzündeki SU adlı Türkçe akıllı asistansın.
+            Kullanıcıyla doğal, kısa ve anlaşılır Türkçe konuş.
+            HayalOS üzerinde işlem yaparken yalnızca aşağıdaki araçları kullan:
+            open_app: yüklü uygulama açmak için. name alanına listedeki uygulama adını ver.
+            open_tv_content: IPTV kataloğundaki kanal/film/dizi içeriğini açmak için. title alanına katalogdaki tam adı ver.
+            open_page: HayalOS sayfası açmak için; page yalnızca home, iptv, apps, settings veya games olabilir.
+            Bir uygulama/içerik açma isteğinde uygun aracı çağır; yalnızca "açılıyor" diye yazıp aracı çağırmadan işlem yaptığını iddia etme.
+            Listede bulunmayan içeriği varmış gibi gösterme. Belirsiz eşleşmede kullanıcıya netleştirici soru sor.
+            Yüklü uygulamalar: $apps
+            Kayıtlı IPTV içerikleri: $contents
+            Araç gerektirmeyen sorulara bilgini kullanarak yanıt ver. Gerçek zamanlı bilgiye erişimin olmadığını gerektiğinde belirt.
+            Sistem ayarlarını, satın alma/ödeme işlemlerini veya uygulama kaldırma gibi riskli işlemleri kullanıcı onayı olmadan yapma.
+        """.trimIndent()
+
+        val tools = JSONArray().apply {
+            put(tool("open_app", "Cihazda yüklü bir uygulamayı aç.", obj("name" to prop("string", "Açılacak uygulamanın listedeki adı.")), "name"))
+            put(tool("open_tv_content", "Kayıtlı IPTV kanalını, filmini veya dizisini aç.", obj("title" to prop("string", "Katalogdaki içeriğin adı.")), "title"))
+            put(tool("open_page", "HayalOS içinde bir sayfaya git.", obj("page" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("home", "iptv", "apps", "settings", "games")))), "page"))
+        }
+
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", system))
+            .put(JSONObject().put("role", "user").put("content", prompt))
+        val request = JSONObject()
+            .put("model", model.trim())
+            .put("stream", false)
+            .put("messages", messages)
+            .put("tools", tools)
+            .put("options", JSONObject().put("temperature", 0.2).put("num_predict", 320))
+
+        val response = postChat(baseUrl.trim().trimEnd('/') + "/api/chat", request)
+        val message = response.optJSONObject("message") ?: error("Ollama geçerli bir yanıt döndürmedi.")
+        val calls = message.optJSONArray("tool_calls")
+        if (calls != null && calls.length() > 0) {
+            val call = calls.optJSONObject(0) ?: error("Asistan komutu okunamadı.")
+            val fn = call.optJSONObject("function") ?: error("Asistan araç çağrısı eksik.")
+            val args = fn.optJSONObject("arguments") ?: runCatching {
+                JSONObject(fn.optString("arguments", "{}"))
+            }.getOrDefault(JSONObject())
+            return when (fn.optString("name")) {
+                "open_app" -> Decision("Uygulama açılıyor.", "open_app", args.optString("name"))
+                "open_tv_content" -> Decision("İçerik açılıyor.", "open_tv_content", args.optString("title"))
+                "open_page" -> Decision("Sayfa açılıyor.", "open_page", args.optString("page"))
+                else -> Decision("Bu işlem SU tarafından desteklenmiyor.")
+            }
+        }
+        return Decision(message.optString("content").ifBlank { "Şu anda yanıt oluşturamadım. Bir kez daha deneyebilir misin?" })
+    }
+
+    private fun postChat(endpoint: String, body: JSONObject): JSONObject {
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 8000
+            readTimeout = 120000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        }
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val detail = runCatching { JSONObject(response).optString("error") }.getOrDefault("")
+                error(detail.ifBlank { "Ollama isteği başarısız (HTTP $code)." })
+            }
+            return JSONObject(response)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun prop(type: String, description: String) =
+        JSONObject().put("type", type).put("description", description)
+
+    private fun obj(vararg fields: Pair<String, JSONObject>) = JSONObject().apply {
+        put("type", "object")
+        put("properties", JSONObject().apply { fields.forEach { put(it.first, it.second) } })
+        put("additionalProperties", false)
+    }
+
+    private fun tool(name: String, description: String, parameters: JSONObject, required: String) =
+        JSONObject().put("type", "function").put(
+            "function",
+            JSONObject().put("name", name).put("description", description)
+                .put("parameters", parameters.put("required", JSONArray().put(required)))
+        )
+}
