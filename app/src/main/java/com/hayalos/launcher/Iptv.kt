@@ -1644,6 +1644,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     }
 
     if (editingSource != null) {
+        val (editInputEnabled, editInputGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = { editingSource = null },
             title = { Text("Kaynak ayarları") },
@@ -1652,13 +1653,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Kaynak adı") }, singleLine = true)
+                    OutlinedTextField(value = editName, onValueChange = { editName = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("Kaynak adı") }, singleLine = true)
                     Text("EPG ve yayın sunucusu seçenekleri", color = Ink.text, fontSize = 12.sp)
-                    OutlinedTextField(value = editEpgUrl, onValueChange = { editEpgUrl = it }, label = { Text("XMLTV / EPG URL") }, singleLine = true)
-                    OutlinedTextField(value = editUserAgent, onValueChange = { editUserAgent = it }, label = { Text("User-Agent") }, singleLine = true)
-                    OutlinedTextField(value = editReferer, onValueChange = { editReferer = it }, label = { Text("Referer") }, singleLine = true)
-                    OutlinedTextField(value = editCustomHeaders, onValueChange = { editCustomHeaders = it }, label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
-                    OutlinedTextField(value = editTimeout, onValueChange = { editTimeout = it.filter(Char::isDigit).take(2) }, label = { Text("Zaman aşımı (5–60 saniye)") }, singleLine = true)
+                    OutlinedTextField(value = editEpgUrl, onValueChange = { editEpgUrl = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("XMLTV / EPG URL") }, singleLine = true)
+                    OutlinedTextField(value = editUserAgent, onValueChange = { editUserAgent = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("User-Agent") }, singleLine = true)
+                    OutlinedTextField(value = editReferer, onValueChange = { editReferer = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("Referer") }, singleLine = true)
+                    OutlinedTextField(value = editCustomHeaders, onValueChange = { editCustomHeaders = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
+                    OutlinedTextField(value = editTimeout, onValueChange = { editTimeout = it.filter(Char::isDigit).take(2) }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("Zaman aşımı (5–60 saniye)") }, singleLine = true)
                     Text("Bu başlıklar liste indirme, Xtream API istekleri ve oynatıcı yayın bağlantılarında kullanılır.", color = Ink.muted, fontSize = 10.sp)
                 }
             },
