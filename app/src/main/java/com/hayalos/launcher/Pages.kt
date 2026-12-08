@@ -1242,6 +1242,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 dockAppearancePrefs.edit().putInt("maxItems", limits[(index + 1) % limits.size]).apply()
                 dockSettingsRevision++
             },
+            SRow("tvOS 26 Dock satır sayısı", "tvOS 26 temasındaki kişisel uygulama rafını 1, 2 veya 3 satır olarak düzenler", "${advanced.dockRowsFor("tvos26")} satır") {
+                val nextRows = advanced.dockRowsFor("tvos26") % 3 + 1
+                advanced.changeDockRows("tvos26", nextRows)
+                dockSettingsRevision++
+            },
             SRow("Dock odak büyümesi", "Kumandayla seçilen simgenin büyüme oranını yatay ve dikey dock'ta ayarlar", "${(dockAppearancePrefs.getFloat("focusScale", 1.10f) * 100).toInt()}%") {
                 val options = listOf(1.00f, 1.05f, 1.10f, 1.15f, 1.20f, 1.25f, 1.30f)
                 val current = dockAppearancePrefs.getFloat("focusScale", 1.10f)
