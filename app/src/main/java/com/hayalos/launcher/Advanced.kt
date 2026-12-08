@@ -445,6 +445,20 @@ class AdvancedPrefs(context: Context) {
         defaults.forEach { (key, action) -> setRemoteAction(key, action) }
     }
 
+    /** Tüm özel tuş ve kombinasyon komutlarını temizler; seçili cihaz profilinin varsayılanlarını geri yükler. */
+    fun resetRemoteMappings() {
+        val keyCodes = (remoteKeyCodes + customRemoteKeys().map { it.first }).filterNot { it in reservedRemoteNavigationKeys }.toSet()
+        val comboKeys = p.all.keys.filter { it.startsWith("remote_combo_") }
+        val actionKeys = keyCodes.flatMap { code ->
+            listOf("remote_$code", "remote_${code}_short", "remote_${code}_long", "remote_${code}_double", "remote_${code}_triple")
+        } + comboKeys
+        actionKeys.distinct().forEach { key ->
+            dataStoreValues = dataStoreValues + (key to "none")
+            saveValue(key, "none")
+        }
+        setRemoteProfile(remoteProfile())
+    }
+
     fun adbEnabled(context: Context): Boolean = runCatching {
         Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
     }.getOrDefault(false)
@@ -567,6 +581,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var remoteComboDialog by remember { mutableStateOf(false) }
     var remoteComboActionTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var remoteProfileDialog by remember { mutableStateOf(false) }
+    var resetRemoteMappingsDialog by remember { mutableStateOf(false) }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingAllowedPackage by remember { mutableStateOf<String?>(null) }
@@ -649,6 +664,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
         add(SRow("Tuş eşleştirme", "Her tuşa kısa, uzun, çift veya üç kez basma işlemi ata", "Aşağıda") {})
+        add(SRow("Eşlemeleri varsayılana döndür", "Özel komutları ve kombinasyonları temizler; seçili kumandanın varsayılanlarını yükler", "Sıfırla") { resetRemoteMappingsDialog = true })
         configuredRemoteKeys.forEach { (key, label) ->
             listOf("short", "long", "double", "triple").forEach { pressType ->
                 val action = when (pressType) {
@@ -700,7 +716,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val profileNames = HayalProfile.values().map { it.title }.toSet()
     val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
         advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
-        setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu")
+        setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         val inSection = when (section) {
@@ -749,6 +765,21 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 }) { Text("Kaldır") }
             },
             dismissButton = { TextButton(onClick = { removeRemoteKeyTarget = null }) { Text("Vazgeç") } }
+        )
+    }
+    if (resetRemoteMappingsDialog) {
+        AlertDialog(
+            onDismissRequest = { resetRemoteMappingsDialog = false },
+            title = { Text("Kumanda eşlemelerini sıfırla") },
+            text = { Text("Özel tuşlara ve iki tuş kombinasyonlarına atanmış komutlar temizlenecek. Seçili kumanda modelinin varsayılan eşlemeleri yeniden yüklenecek. Özel tuş adları korunacak.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    advanced.resetRemoteMappings()
+                    resetRemoteMappingsDialog = false
+                    Toast.makeText(ctx, "Kumanda eşlemeleri varsayılana döndürüldü.", Toast.LENGTH_LONG).show()
+                }) { Text("Sıfırla") }
+            },
+            dismissButton = { TextButton(onClick = { resetRemoteMappingsDialog = false }) { Text("Vazgeç") } }
         )
     }
     if (remoteComboDialog) {
