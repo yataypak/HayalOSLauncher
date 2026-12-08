@@ -1066,7 +1066,7 @@ private fun ReferenceDockTile(
         alpha = 1f
     )
     FocusBox(
-        Modifier.width(tileWidth).height(39.dp),
+        Modifier.width(tileWidth).height(34.dp),
         shape,
         onLongClick = { ui.sheet(app) },
         onClick = { ui.open(app) }
@@ -1100,7 +1100,7 @@ private fun ReferenceDockTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceIn(28.dp, 34.dp)).clip(RoundedCornerShape(8.dp)))
+            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceIn(22.dp, 26.dp)).clip(RoundedCornerShape(8.dp)))
             if (label) {
                 Text(
                     app.label,
