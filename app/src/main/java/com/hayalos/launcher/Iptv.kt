@@ -2011,7 +2011,11 @@ private fun IptvEntryRow(
         calendar.set(Calendar.SECOND, 0); calendar.set(Calendar.MILLISECOND, 0)
         val dayStart = calendar.timeInMillis
         val dayEnd = dayStart + 24L * 60L * 60L * 1000L
-        epgPrograms.filter { item.epgId.isNotBlank() && it.channelId == item.epgId && it.startMillis < dayEnd && it.endMillis > dayStart }
+        epgPrograms.filter {
+            ((item.epgId.isNotBlank() && it.channelId.equals(item.epgId, true)) ||
+                (item.epgId.isBlank() && it.channelId.equals(item.name.trim(), true))) &&
+                it.startMillis < dayEnd && it.endMillis > dayStart
+        }
             .sortedBy { it.startMillis }
     }
     val seriesEpisodes = allEntries.filter { it.kind == "episode" && it.seriesId == item.seriesId }
