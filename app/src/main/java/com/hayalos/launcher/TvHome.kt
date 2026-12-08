@@ -1520,9 +1520,9 @@ private fun MosaicContentShelf(
         if (selectedCategory == "Tümü") entries
         else entries.filter { mediaShelfMatches(it, categoryType, selectedCategory) }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.width(25.dp).height(if (compact) 102.dp else 114.dp)
+            Modifier.width(22.dp).height(if (compact) 87.dp else 97.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .background(Color(0xFF101827))
                 .border(1.dp, Color(0x66FFC400), RoundedCornerShape(6.dp)),
@@ -1549,7 +1549,7 @@ private fun MosaicContentShelf(
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val categoryColor = HayalCategoryPalette[index % HayalCategoryPalette.size]
-                FocusBox(Modifier.height(17.dp).widthIn(min = 40.dp, max = 92.dp),
+                FocusBox(Modifier.height(19.dp).widthIn(min = 45.dp, max = 100.dp),
                     HayalCategoryRibbonShape(),
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
@@ -1563,11 +1563,11 @@ private fun MosaicContentShelf(
                                 if (focused) Color.White else Color.White.copy(alpha = .24f),
                                 HayalCategoryRibbonShape()
                             )
-                            .padding(start = 7.dp, end = 9.dp),
+                            .padding(start = 6.dp, end = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(category, color = Color.White,
-                            fontSize = 6.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
+                            fontSize = 8.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
                             maxLines = 1)
                     }
                 }
@@ -1575,7 +1575,7 @@ private fun MosaicContentShelf(
         }
             }
             if (actionLabel != null) {
-                FocusBox(Modifier.height(22.dp).widthIn(min = 58.dp),
+                FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
                     RoundedCornerShape(6.dp), onClick = onAction) { focused ->
                     Box(Modifier.fillMaxSize().background(Color(0xFF171D28), RoundedCornerShape(6.dp))
                         .border(1.dp, if (focused) Color(0xFFFFC400) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
@@ -1593,7 +1593,7 @@ private fun MosaicContentShelf(
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredEntries, key = { it.id }) { item ->
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 132.dp else 158.dp } else { if (compact) 176.dp else 208.dp }).height(if (item.kind == "live") { if (compact) 76.dp else 90.dp } else { if (compact) 68.dp else 80.dp }),
+                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 132.dp else 158.dp } else { if (compact) 176.dp else 208.dp }).height(if (item.kind == "live") { if (compact) 65.dp else 77.dp } else { if (compact) 58.dp else 68.dp }),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                             .background(
@@ -1655,34 +1655,61 @@ private fun HayalTopNavItem(
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080706))) {
-        val narrow = maxWidth < 760.dp
+        val narrow = maxWidth < 1180.dp
         val compact = maxHeight < 760.dp || narrow
-        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().height(if (narrow) 40.dp else if (compact) 48.dp else 56.dp).focusGroup(),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                HLogo(if (narrow) 27.dp else if (compact) 34.dp else 40.dp)
-                Spacer(Modifier.width(if (narrow) 1.dp else 5.dp))
-                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = narrow) { ui.go("home") }
-                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = narrow) { ui.go("iptv") }
-                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = narrow) { ui.goApps("Tümü") }
-                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = narrow) { ui.goApps("Tümü") }
-                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = narrow) { ui.go("games") }
-                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = narrow) { ui.go("settings") }
-                Spacer(Modifier.weight(1f))
-                FocusBox(Modifier.widthIn(min = if (narrow) 68.dp else 108.dp, max = if (narrow) 92.dp else 172.dp).height(if (narrow) 30.dp else 34.dp), androidx.compose.foundation.shape.CutCornerShape(9.dp),
-                    onClick = { ui.go("search") }) { focused ->
-                    Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(9.dp))
-                        .background(Color(0xFF171513)).border(1.dp, if (focused) Color(0xFFFFC400) else Color(0xFF665A46), androidx.compose.foundation.shape.CutCornerShape(9.dp))
-                        .padding(horizontal = if (narrow) 5.dp else 9.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.Search, null, tint = if (focused) Color(0xFFFFD52E) else Color(0xFFE6E0D5), modifier = Modifier.size(15.dp))
-                        Text("Arama...", color = Color(0xFFE6E0D5), fontSize = 8.sp, maxLines = 1)
+        Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 7.dp else 12.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (narrow) {
+                Row(Modifier.fillMaxWidth().height(36.dp).focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    HLogo(25.dp)
+                    HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = true) { ui.go("home") }
+                    HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = true) { ui.go("iptv") }
+                    HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = true) { ui.goApps("Tümü") }
+                    Spacer(Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth().height(34.dp).focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = true) { ui.goApps("Tümü") }
+                    HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = true) { ui.go("games") }
+                    HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = true) { ui.go("settings") }
+                    Spacer(Modifier.weight(1f))
+                    FocusBox(Modifier.widthIn(min = 68.dp, max = 92.dp).height(28.dp), androidx.compose.foundation.shape.CutCornerShape(8.dp),
+                        onClick = { ui.go("search") }) { focused ->
+                        Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(8.dp))
+                            .background(Color(0xFF171513)).border(1.dp, if (focused) Color(0xFFFFC400) else Color(0xFF665A46), androidx.compose.foundation.shape.CutCornerShape(8.dp))
+                            .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.Search, null, tint = if (focused) Color(0xFFFFD52E) else Color(0xFFE6E0D5), modifier = Modifier.size(13.dp))
+                            Text("Arama", color = Color(0xFFE6E0D5), fontSize = 7.sp, maxLines = 1)
+                        }
                     }
                 }
-                if (!narrow) CompactStatusStrip(ui, compact)
-            }
-            if (narrow) Row(Modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.End) {
-                CompactStatusStrip(ui, compact = true, narrow = true)
+                Row(Modifier.fillMaxWidth().height(31.dp), horizontalArrangement = Arrangement.End) {
+                    CompactStatusStrip(ui, compact = true, narrow = true)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().height(if (compact) 46.dp else 54.dp).focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HLogo(if (compact) 32.dp else 40.dp)
+                    HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact) { ui.go("home") }
+                    HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact) { ui.go("iptv") }
+                    HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact) { ui.goApps("Tümü") }
+                    HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact) { ui.goApps("Tümü") }
+                    HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact) { ui.go("games") }
+                    HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact) { ui.go("settings") }
+                    Spacer(Modifier.weight(1f))
+                    FocusBox(Modifier.widthIn(min = 92.dp, max = 150.dp).height(32.dp), androidx.compose.foundation.shape.CutCornerShape(8.dp),
+                        onClick = { ui.go("search") }) { focused ->
+                        Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(8.dp))
+                            .background(Color(0xFF171513)).border(1.dp, if (focused) Color(0xFFFFC400) else Color(0xFF665A46), androidx.compose.foundation.shape.CutCornerShape(8.dp))
+                            .padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Rounded.Search, null, tint = if (focused) Color(0xFFFFD52E) else Color(0xFFE6E0D5), modifier = Modifier.size(14.dp))
+                            Text("Arama...", color = Color(0xFFE6E0D5), fontSize = 7.sp, maxLines = 1)
+                        }
+                    }
+                    CompactStatusStrip(ui, compact)
+                }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = c.wDock.value && !LocalHideDock.current
