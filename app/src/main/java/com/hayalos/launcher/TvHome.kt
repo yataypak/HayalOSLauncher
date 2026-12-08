@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -1125,12 +1127,15 @@ private data class MosaicMediaEntry(
 private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
-    var rightItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
-    var libraryItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var liveChannels by remember { mutableStateOf(emptyList<IptvHomeItem>()) }
+    var selectedLiveIds by remember { mutableStateOf<Set<String>?>(null) }
+    var showLiveEditor by remember { mutableStateOf(false) }
 
     LaunchedEffect(context) {
-        // Önce ana ekran çizilsin; medya ve katalog taraması ilk kareden sonra başlasın.
-        delay(650L)
+        delay(500L)
         while (true) {
             try {
                 val snapshot = withContext(Dispatchers.IO) {
@@ -1143,48 +1148,32 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     val iptv = runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
                     Triple(mobile?.items.orEmpty(), tv, iptv)
                 }
-
                 val recent = buildList {
                     snapshot.first.forEach { item ->
-                        add(MosaicMediaEntry(
-                            id = "media:" + item.packageName + ":" + item.id,
-                            title = item.title,
-                            subtitle = item.appName,
-                            artwork = item.artUri,
-                            packageName = item.packageName,
-                            kind = "media",
-                            timestamp = item.lastPlayedAt
-                        ))
+                        add(MosaicMediaEntry("media:${item.packageName}:${item.id}", item.title, item.appName,
+                            item.artUri, item.packageName, "media", item.lastPlayedAt))
                     }
                     snapshot.second.forEach { item ->
-                        add(MosaicMediaEntry(
-                            id = "tv:" + item.id,
-                            title = item.title,
-                            subtitle = item.description.ifBlank { item.packageName.substringAfterLast('.') },
-                            artwork = item.posterUri,
-                            packageName = item.packageName,
-                            kind = "tv",
-                            timestamp = item.lastEngagement
-                        ))
+                        add(MosaicMediaEntry("tv:${item.id}", item.title,
+                            item.description.ifBlank { item.packageName.substringAfterLast('.') },
+                            item.posterUri, item.packageName, "tv", item.lastEngagement))
                     }
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(4)
 
-                // Tek bir IPTV listesi tüm kartları doldurmasın: kaynaklar arasında
-                // dönüşümlü dağıtım yap, her kaynak için az sayıda güncel kayıt göster.
-                val catalog = listOf("movie", "series", "live").flatMap { kind ->
+                fun catalog(kind: String): List<MosaicMediaEntry> {
                     val bySource = snapshot.third.asSequence()
                         .filter { it.kind == kind && it.title.isNotBlank() }
                         .distinctBy { it.sourceId + "|" + it.id }
                         .groupBy { it.sourceId.ifBlank { it.sourceName } }
                         .toSortedMap()
-                    val queues = bySource.mapValues { (_, items) -> items.takeLast(12).asReversed() }
-                    buildList {
-                        val maxRounds = queues.values.maxOfOrNull { it.size } ?: 0
-                        for (round in 0 until maxRounds) {
-                            queues.values.forEach { sourceItems ->
-                                sourceItems.getOrNull(round)?.let { item ->
+                    val queues = bySource.mapValues { (_, entries) -> entries.takeLast(16).asReversed() }
+                    return buildList {
+                        val rounds = queues.values.maxOfOrNull { it.size } ?: 0
+                        for (round in 0 until rounds) {
+                            queues.values.forEach { entries ->
+                                entries.getOrNull(round)?.let { item ->
                                     add(MosaicMediaEntry(
-                                        id = "iptv:" + item.sourceId + ":" + item.id,
+                                        id = "iptv:${item.sourceId}:${item.id}",
                                         title = item.title,
                                         subtitle = item.group.ifBlank { item.sourceName },
                                         artwork = item.logo,
@@ -1195,18 +1184,28 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 }
                             }
                         }
-                    }.take(12)
+                    }.take(24)
                 }
 
+                val movies = catalog("movie")
+                val series = catalog("series")
+                val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
+                    .distinctBy { it.sourceId + "|" + it.id }
+                val chosen = IptvHomeContentRepository.selectedHomeLiveChannels(context)
+                val shownLive = if (chosen == null) allLive else allLive.filter { it.id in chosen }
                 continueItems = recent
-                // İzleme geçmişi varsa devam kartları; yoksa gerçek kaynak kataloğundan içerik.
-                rightItems = (if (recent.isNotEmpty()) recent else catalog).distinctBy { it.id }.take(4)
-                libraryItems = (catalog + recent).distinctBy { it.id }.take(12)
+                movieItems = movies
+                seriesItems = series
+                liveChannels = allLive
+                selectedLiveIds = chosen
+                liveItems = shownLive.map { item ->
+                    MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
+                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L)
+                }
 
-                // Canlı kanal logolarını film posteri aramasıyla değiştirme; yalnızca VOD afişi ara.
-                val missing = (recent + catalog)
+                val missing = (recent + movies.take(3) + series.take(3))
                     .filter { it.artwork.isBlank() && it.kind in setOf("movie", "series", "media", "tv") }
-                    .distinctBy { it.id }.take(3)
+                    .distinctBy { it.id }.take(4)
                 val posters = withContext(Dispatchers.IO) {
                     missing.mapNotNull { item ->
                         runCatching { HayalPosterRepository.findPoster(context, item.title) }
@@ -1214,111 +1213,215 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     }.toMap()
                 }
                 if (posters.isNotEmpty()) {
-                    continueItems = continueItems.map { item -> item.copy(artwork = item.artwork.ifBlank { posters[item.id].orEmpty() }) }
-                    rightItems = rightItems.map { item -> item.copy(artwork = item.artwork.ifBlank { posters[item.id].orEmpty() }) }
-                    libraryItems = libraryItems.map { item -> item.copy(artwork = item.artwork.ifBlank { posters[item.id].orEmpty() }) }
+                    continueItems = continueItems.map { it.copy(artwork = it.artwork.ifBlank { posters[it.id].orEmpty() }) }
+                    movieItems = movieItems.map { it.copy(artwork = it.artwork.ifBlank { posters[it.id].orEmpty() }) }
+                    seriesItems = seriesItems.map { it.copy(artwork = it.artwork.ifBlank { posters[it.id].orEmpty() }) }
                 }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                // Kaynak, cihaz veya afiş hatası ana ekranı kapatmasın; sonraki tur yeniden dener.
+                // Kaynak güncellemesi başarısız olsa da ana ekran çalışmaya devam eder.
             }
-            delay(20_000L)
+            delay(30_000L)
         }
     }
 
-    val visibleRight = rightItems.take(4)
-    val libraryPosters = libraryItems.take(6)
-
-    Row(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        FocusBox(
-            Modifier.weight(1.35f).fillMaxHeight(),
-            RoundedCornerShape(10.dp),
-            onClick = { ui.go(if (continueItems.isNotEmpty()) "nowplaying" else "iptv") }
-        ) { focused ->
-            Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                    .background(Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .34f else .20f), Color(0xFF211A16), Color(0xFF100E0D))))
-                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
-            ) {
-                if (libraryPosters.isNotEmpty()) {
-                    Row(
-                        Modifier.fillMaxSize().padding(9.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        libraryPosters.take(4).forEach { item ->
-                            Box(Modifier.weight(1f).fillMaxHeight(.76f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF182333))) {
-                                if (item.artwork.isNotBlank()) {
-                                    AsyncImage(model = item.artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                } else {
-                                    Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = .45f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+        Row(
+            Modifier.fillMaxWidth().height(if (compact) 146.dp else 164.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            val featured = movieItems.firstOrNull()
+            FocusBox(
+                Modifier.weight(1f).fillMaxHeight(),
+                RoundedCornerShape(13.dp),
+                onClick = { ui.go("iptv") }
+            ) { focused ->
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
+                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))) {
+                    if (featured?.artwork?.isNotBlank() == true) {
+                        AsyncImage(model = featured.artwork, contentDescription = featured.title,
+                            modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    } else {
+                        Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = .16f),
+                            modifier = Modifier.align(Alignment.Center).size(58.dp))
+                    }
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080D16)))))
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("YENİ EKLENEN FİLMLER", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text(featured?.title ?: "Film rafını keşfet", color = Color.White,
+                            fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.Black,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("Tüm filmler  •  Aç", color = Color(0xFFD5DFEC), fontSize = 8.sp)
+                    }
+                }
+            }
+
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                repeat(2) { row ->
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(2) { col ->
+                            val item = continueItems.getOrNull(row * 2 + col)
+                            if (item != null) {
+                                FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(8.dp),
+                                    onClick = {
+                                        val intent = item.packageName.takeIf { it.isNotBlank() }
+                                            ?.let { context.packageManager.getLaunchIntentForPackage(it) }
+                                        if (intent != null) runCatching { context.startActivity(intent) }
+                                        else ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
+                                    }) { focused ->
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                        .background(if (focused) accent.copy(alpha = .24f) else Color(0xAA1B2738))
+                                        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))) {
+                                        if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
+                                            modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                        else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .6f),
+                                            modifier = Modifier.align(Alignment.Center).size(22.dp))
+                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+                                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(5.dp)) {
+                                            Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text("Devam et", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
-                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000)))))
-                                Text(item.title, Modifier.align(Alignment.BottomStart).padding(4.dp), color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            } else {
+                                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0x551B2738)), contentAlignment = Alignment.Center) {
+                                    Text("Son izlenen içerik", color = Color(0xFF8190A4), fontSize = 7.sp)
+                                }
                             }
                         }
                     }
-                }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD08090D)))))
-                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("KÜTÜPHANE", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Film • Dizi • Canlı TV", color = Color.White, fontSize = if (compact) 18.sp else 24.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                    Text("Bağlı kaynaklarından gelen gerçek film, dizi ve kanal kayıtları", color = Color(0xFFE5D5CA), fontSize = 10.sp, maxLines = 2)
-                    Text("OK  •  Kütüphaneyi Aç", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(if (continueItems.isNotEmpty()) "İZLEMEYE DEVAM ET" else "KÜTÜPHANEDEN İÇERİKLER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            if (visibleRight.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("Gerçek içerik kartları için IPTV kaynağı ekle veya desteklenen bir uygulamada video oynat.",
-                        color = Color(0xFF9EACC0), fontSize = 9.sp, maxLines = 3)
-                }
-            } else {
-            repeat(2) { row ->
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    repeat(2) { column ->
-                        val index = row * 2 + column
-                        val item = visibleRight.getOrNull(index)
-                        if (item != null) {
-                            FocusBox(
-                                Modifier.weight(1f).fillMaxHeight(),
-                                RoundedCornerShape(9.dp),
-                                onClick = {
-                                    val launchIntent = item.packageName.takeIf { it.isNotBlank() }
-                                        ?.let { context.packageManager.getLaunchIntentForPackage(it) }
-                                    if (launchIntent != null) {
-                                        runCatching { context.startActivity(launchIntent) }.onFailure { ui.go("iptv") }
-                                    } else {
-                                        ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
-                                    }
+        MosaicContentShelf("FİLM RAFI", movieItems, compact, accent) { ui.go("iptv") }
+        MosaicContentShelf("DİZİ RAFI", seriesItems, compact, accent) { ui.go("iptv") }
+        MosaicContentShelf("CANLI KANALLAR RAFI", liveItems, compact, accent, actionLabel = "KANALLARI DÜZENLE") {
+            showLiveEditor = true
+        }
+    }
+
+    if (showLiveEditor) {
+        Dialog(onDismissRequest = { showLiveEditor = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(
+                Modifier.fillMaxWidth(.78f).heightIn(max = 520.dp).clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF111D2D)).border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(18.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("ANA SAYFA KANALLARINI DÜZENLE", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                Text("Seçtiğin kanallar Canlı Kanallar Rafı'nda gösterilir. İlk kullanımda tüm kanallar açıktır.",
+                    color = Color(0xFFAFBDD0), fontSize = 9.sp)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    liveChannels.forEach { channel ->
+                        val current = selectedLiveIds ?: liveChannels.map { it.id }.toSet()
+                        val checked = channel.id in current
+                        FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(8.dp),
+                            onClick = {
+                                val updated = current.toMutableSet().apply {
+                                    if (checked) remove(channel.id) else add(channel.id)
                                 }
-                            ) { focused ->
-                                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                                    .background(if (focused) accent.copy(alpha = .22f) else Color(0xAA211A16))
-                                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(9.dp))) {
-                                    if (item.artwork.isNotBlank()) {
-                                        AsyncImage(model = item.artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                    } else {
-                                        Icon(if (item.kind == "tv") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.align(Alignment.Center).size(30.dp))
-                                    }
-                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000)))))
-                                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(item.title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text(item.subtitle, color = Color(0xFFCAD6E8), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
+                                selectedLiveIds = updated
+                                IptvHomeContentRepository.saveHomeLiveChannels(context, updated)
+                                liveItems = liveChannels.filter { it.id in updated }.map {
+                                    MosaicMediaEntry("iptv:${it.sourceId}:${it.id}", it.title,
+                                        it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L)
                                 }
+                            }) { focused ->
+                            Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (checked) "✓" else "○", color = if (checked || focused) accent else Color(0xFF9AA9BC), fontSize = 14.sp)
+                                Text(channel.title, Modifier.weight(1f).padding(start = 9.dp), color = Color.White,
+                                    fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(channel.sourceName, color = Color(0xFF8797AC), fontSize = 7.sp, maxLines = 1)
                             }
                         }
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(9.dp),
+                        onClick = {
+                            val all = liveChannels.map { it.id }.toSet()
+                            selectedLiveIds = all
+                            IptvHomeContentRepository.saveHomeLiveChannels(context, all)
+                            liveItems = liveChannels.map { MosaicMediaEntry("iptv:${it.sourceId}:${it.id}", it.title,
+                                it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L) }
+                        }) { focused ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("TÜMÜNÜ EKLE", color = if (focused) accent else Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(9.dp), onClick = { showLiveEditor = false }) { focused ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("BİTTİ", color = if (focused) accent else Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun MosaicContentShelf(
+    title: String,
+    entries: List<MosaicMediaEntry>,
+    compact: Boolean,
+    accent: Color,
+    actionLabel: String? = null,
+    onAction: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
+            Spacer(Modifier.weight(1f))
+            if (actionLabel != null) {
+                FocusBox(Modifier.height(22.dp).widthIn(min = 104.dp), RoundedCornerShape(7.dp), onClick = onAction) { focused ->
+                    Box(Modifier.fillMaxSize().padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                        Text(actionLabel, color = if (focused) accent else Color(0xFFB9C7D9), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Text("Tümünü gör  ›", color = accent, fontSize = 7.sp)
+            }
+        }
+        if (entries.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
+                .background(Color(0x441B2738)), contentAlignment = Alignment.CenterStart) {
+                Text("Bu rafta henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek.",
+                    Modifier.padding(horizontal = 12.dp), color = Color(0xFF8F9DB0), fontSize = 8.sp, maxLines = 2)
+            }
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(entries, key = { it.id }) { item ->
+                    FocusBox(Modifier.width(if (compact) 108.dp else 132.dp).height(if (compact) 70.dp else 82.dp),
+                        RoundedCornerShape(9.dp), onClick = onAction) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                            .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
+                            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(9.dp))) {
+                            if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
+                                modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
+                                tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000)))))
+                            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp)) {
+                                Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(item.subtitle, color = Color(0xFFCBD6E5), fontSize = 6.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
