@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -1388,6 +1389,31 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     }
 }
 
+private class HayalCategoryRibbonShape : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density
+    ): androidx.compose.ui.graphics.Outline {
+        val slant = size.width * 0.14f
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(slant, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width - slant, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+}
+
+private val HayalCategoryPalette = listOf(
+    Color(0xFFFFC400), Color(0xFF0879E8), Color(0xFF39A935), Color(0xFFF07816),
+    Color(0xFF8128C8), Color(0xFFE52E70), Color(0xFF0B9BAA), Color(0xFFD51F25),
+    Color(0xFF5D36C8), Color(0xFF268E48), Color(0xFF1668B7), Color(0xFF7C249F),
+    Color(0xFFE46B12), Color(0xFFB58B19), Color(0xFF198C80), Color(0xFFBD3159)
+)
+
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
     "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime")
     "series" -> listOf("Tümü", "Aksiyon", "Dram", "Komedi", "Romantik", "Suç", "Polisiye", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Macera", "Tarih", "Belgesel", "Animasyon", "Anime")
@@ -1502,24 +1528,31 @@ private fun MosaicContentShelf(
             }
         }
         LazyRow(
-            modifier = Modifier.fillMaxWidth().height(23.dp).focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            modifier = Modifier.fillMaxWidth().height(25.dp).focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            items(categories, key = { "cat-$categoryType-$it" }) { category ->
+            itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
-                FocusBox(Modifier.height(22.dp).widthIn(min = 42.dp), RoundedCornerShape(7.dp),
+                val categoryColor = HayalCategoryPalette[index % HayalCategoryPalette.size]
+                FocusBox(Modifier.height(24.dp).widthIn(min = 48.dp, max = 104.dp),
+                    HayalCategoryRibbonShape(),
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
-                        Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                            .background(if (selected) accent.copy(alpha = .22f) else if (focused) Color.White.copy(alpha = .10f) else Color(0x551B2738))
-                            .border(if (focused || selected) 1.dp else .5.dp,
-                                if (selected || focused) accent.copy(alpha = .85f) else Color.White.copy(alpha = .10f),
-                                RoundedCornerShape(7.dp))
-                            .padding(horizontal = 8.dp),
+                        Modifier.fillMaxSize().clip(HayalCategoryRibbonShape())
+                            .background(
+                                if (selected || focused) categoryColor
+                                else categoryColor.copy(alpha = .86f)
+                            )
+                            .border(
+                                if (focused) 2.dp else if (selected) 1.5.dp else .5.dp,
+                                if (focused) Color.White else Color.White.copy(alpha = .24f),
+                                HayalCategoryRibbonShape()
+                            )
+                            .padding(start = 10.dp, end = 13.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(category, color = if (selected || focused) Color.White else Color(0xFFB8C6D8),
-                            fontSize = 7.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        Text(category, color = Color.White,
+                            fontSize = 7.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
                             maxLines = 1)
                     }
                 }
