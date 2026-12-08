@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
+import android.widget.Toast
 import android.text.format.Formatter
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
@@ -811,8 +812,13 @@ fun appInfo(ctx: Context, pkg: String) {
 
 fun uninstall(ctx: Context, pkg: String) {
     try {
-        ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) { appInfo(ctx, pkg) }
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(intent)
+    } catch (_: Exception) {
+        Toast.makeText(ctx, "Uygulama kaldırma ekranı açılamadı. Uygulama bilgileri açılıyor.", Toast.LENGTH_LONG).show()
+        appInfo(ctx, pkg)
+    }
 }
 
 fun deviceName(): String = (Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + Build.MODEL).trim()
