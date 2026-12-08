@@ -20,7 +20,9 @@ data class TvContentItem(
     val posterUri: String,
     val intentUri: String,
     val lastEngagement: Long,
-    val watchNext: Boolean
+    val watchNext: Boolean,
+    val contentType: String = "",
+    val genres: String = ""
 )
 
 /**
@@ -58,6 +60,8 @@ object TvContentRepository {
                 val thumbnailIndex = cursor.getColumnIndex("thumbnail_uri")
                 val intentIndex = cursor.getColumnIndex("intent_uri")
                 val engagementIndex = cursor.getColumnIndex("last_engagement_time_utc_millis")
+                val typeIndex = cursor.getColumnIndex("type")
+                val genreIndex = cursor.getColumnIndex("canonical_genre")
                 while (cursor.moveToNext()) {
                     val pkg = if (packageIndex >= 0) cursor.getString(packageIndex).orEmpty() else ""
                     val title = if (titleIndex >= 0) cursor.getString(titleIndex).orEmpty() else ""
@@ -69,8 +73,16 @@ object TvContentRepository {
                         .takeIf { it.isNotBlank() }
                         ?: (if (thumbnailIndex >= 0) cursor.getString(thumbnailIndex).orEmpty() else "")
                     val engagement = if (engagementIndex >= 0 && !cursor.isNull(engagementIndex)) cursor.getLong(engagementIndex) else 0L
+                    val contentType = if (typeIndex >= 0 && !cursor.isNull(typeIndex)) when (cursor.getInt(typeIndex)) {
+                        TvContract.PreviewPrograms.TYPE_MOVIE -> "movie"
+                        TvContract.PreviewPrograms.TYPE_TV_SERIES,
+                        TvContract.PreviewPrograms.TYPE_TV_SEASON,
+                        TvContract.PreviewPrograms.TYPE_TV_EPISODE -> "series"
+                        else -> ""
+                    } else ""
+                    val genres = if (genreIndex >= 0) cursor.getString(genreIndex).orEmpty() else ""
                     val key = "$pkg|$title|$intent"
-                    val item = TvContentItem("$pkg:$id:$watchNext", pkg, title, description, poster, intent, engagement, watchNext)
+                    val item = TvContentItem("$pkg:$id:$watchNext", pkg, title, description, poster, intent, engagement, watchNext, contentType, genres)
                     val old = output[key]
                     if (old == null || (item.posterUri.isNotBlank() && old.posterUri.isBlank()) || (item.watchNext && !old.watchNext)) output[key] = item
                 }
