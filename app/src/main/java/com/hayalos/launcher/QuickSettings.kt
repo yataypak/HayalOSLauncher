@@ -155,6 +155,19 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                     QTile("Wi‑Fi", if (s.netOn) s.net else "Çevrimdışı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, s.netOn, Modifier.weight(1f).fillMaxSize(), fr) { expandedQuickTile = if (expandedQuickTile == "wifi") null else "wifi" }
                     QTile("Bluetooth", when (btOn) { true -> "Açık"; false -> "Kapalı"; null -> "Yok" }, if (btOn == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, btOn == true, Modifier.weight(1f).fillMaxSize()) { expandedQuickTile = if (expandedQuickTile == "bluetooth") null else "bluetooth" }
                 }
+                if (expandedQuickTile != null) {
+                    val wifi = expandedQuickTile == "wifi"
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF1A263B)).border(1.dp, h.a.copy(alpha = 0.35f), RoundedCornerShape(20.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(if (wifi) "Wi-Fi bağlantısı" else "Bluetooth bağlantısı", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(if (wifi) { if (s.netOn) "Bağlı ağ: " + s.net else "Etkin Wi-Fi bağlantısı görünmüyor." } else { when (btOn) { true -> "Bluetooth açık."; false -> "Bluetooth kapalı."; null -> "Bluetooth durumu alınamıyor." } }, color = Ink.muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            IconBtn(Icons.Rounded.Close) { expandedQuickTile = null }
+                        }
+                        GlassButton(if (wifi) "Ağları yönet" else "Bluetooth cihazlarını yönet", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { go { ui.system(if (wifi) Settings.ACTION_WIFI_SETTINGS else Settings.ACTION_BLUETOOTH_SETTINGS) } }
+                    }
+                }
                 if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(82.dp), forecast = true, editable = false)
                 // Ses kaydırıcısı: Sol/Sağ ile ayarlanır, OK ile sessize alır
                 Box(Modifier.onKeyEvent { e ->
