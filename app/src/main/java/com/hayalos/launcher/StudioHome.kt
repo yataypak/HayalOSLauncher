@@ -66,6 +66,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -463,6 +465,12 @@ fun WidgetEditDialog(
     val maxWidgetHeight = if (screenConfig.screenHeightDp < 760) 150f else 260f
     val currentWidgetHeight = WidgetLayoutState.height(key).coerceIn(72, maxWidgetHeight.toInt())
     val menuDensity = if (compactMobile) Density(baseDensity.density * 0.62f, baseDensity.fontScale / 0.62f) else baseDensity
+    // TV kumandasında düzenleme penceresi açıldığında odak, alttaki ekranda kalmasın.
+    val dialogInitialFocus = remember(key, themeId) { FocusRequester() }
+    LaunchedEffect(key, themeId) {
+        kotlinx.coroutines.delay(120)
+        runCatching { dialogInitialFocus.requestFocus() }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalDensity provides menuDensity) {
         Column(
@@ -543,7 +551,7 @@ fun WidgetEditDialog(
                     WidgetLayoutState.setVisibility(context, themeId, key, false)
                     onDismiss()
                 }
-                GlassButton("Tamam", Icons.Rounded.Stop, Modifier.weight(1f), onClick = onDismiss)
+                GlassButton("Tamam", Icons.Rounded.Stop, Modifier.weight(1f).focusRequester(dialogInitialFocus), onClick = onDismiss)
             }
         }
         }
