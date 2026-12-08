@@ -1124,7 +1124,8 @@ private data class MosaicMediaEntry(
     val kind: String,
     val timestamp: Long,
     val positionMs: Long = 0L,
-    val durationMs: Long = 0L
+    val durationMs: Long = 0L,
+    val intentUri: String = ""
 )
 
 @Composable
@@ -1160,7 +1161,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     snapshot.second.forEach { item ->
                         add(MosaicMediaEntry("tv:${item.id}", item.title,
                             item.description.ifBlank { item.packageName.substringAfterLast('.') },
-                            item.posterUri, item.packageName, "tv", item.lastEngagement))
+                            item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri))
                     }
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(8)
 
@@ -1191,8 +1192,22 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     }.take(24)
                 }
 
-                val movies = catalog("movie")
-                val series = catalog("series")
+                val publishedMovies = snapshot.second.filter { it.contentType == "movie" }.map { item ->
+                    MosaicMediaEntry("tv:${item.id}", item.title,
+                        item.genres.ifBlank { item.packageName.substringAfterLast('.') },
+                        item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri)
+                }
+                val publishedSeries = snapshot.second.filter { it.contentType == "series" }.map { item ->
+                    MosaicMediaEntry("tv:${item.id}", item.title,
+                        item.genres.ifBlank { item.packageName.substringAfterLast('.') },
+                        item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri)
+                }
+                val movies = (catalog("movie") + publishedMovies)
+                    .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
+                    .sortedByDescending { it.timestamp }.take(36)
+                val series = (catalog("series") + publishedSeries)
+                    .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
+                    .sortedByDescending { it.timestamp }.take(36)
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
                 val chosen = IptvHomeContentRepository.selectedHomeLiveChannels(context)
@@ -1320,8 +1335,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
-        MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie") { ui.go("iptv") }
-        MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series") { ui.go("iptv") }
+        MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
+            onEntryClick = { openMosaicContent(context, it) }) { ui.go("iptv") }
+        MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
+            onEntryClick = { openMosaicContent(context, it) }) { ui.go("iptv") }
         MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", actionLabel = "DÜZENLE") {
             showLiveEditor = true
         }
@@ -1442,6 +1459,23 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         (type == "live" && category == "Ulusal" && (metadata == "tv" || metadata == "general"))
 }
 
+
+private fun openMosaicContent(context: Context, item: MosaicMediaEntry) {
+    val intent = runCatching {
+        item.intentUri.takeIf { it.isNotBlank() }?.let {
+            android.content.Intent.parseUri(it, android.content.Intent.URI_INTENT_SCHEME)
+        }
+    }.getOrNull()
+    if (intent != null) {
+        val launched = runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (launched) return
+    }
+    if (item.packageName.isNotBlank()) {
+        val launch = runCatching { context.packageManager.getLaunchIntentForPackage(item.packageName) }.getOrNull()
+        if (launch != null) runCatching { context.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}
+
 @Composable
 private fun MosaicContentShelf(
     title: String,
@@ -1450,6 +1484,7 @@ private fun MosaicContentShelf(
     accent: Color,
     categoryType: String,
     actionLabel: String? = null,
+    onEntryClick: ((MosaicMediaEntry) -> Unit)? = null,
     onAction: () -> Unit
 ) {
     val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
@@ -1505,7 +1540,7 @@ private fun MosaicContentShelf(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredEntries, key = { it.id }) { item ->
                     FocusBox(Modifier.width(if (compact) 108.dp else 132.dp).height(if (compact) 70.dp else 82.dp),
-                        RoundedCornerShape(9.dp), onClick = onAction) { focused ->
+                        RoundedCornerShape(9.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                             .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
                             .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(9.dp))) {
