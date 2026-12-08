@@ -99,9 +99,22 @@ object TvStoreCatalog {
         try {
             val code = connection.responseCode
             if (code !in 200..299) error("Katalog sunucusu HTTP $code yanıtı verdi.")
-            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            if (!connection.url.protocol.equals("https", true)) error("Katalog yönlendirmesi güvenli HTTPS dışına çıktı.")
+            if (connection.contentLengthLong > 10L * 1024L * 1024L) error("Katalog dosyası 10 MB sınırını aşıyor.")
+            val body = connection.inputStream.bufferedReader().use { reader ->
+                val output = StringBuilder()
+                val buffer = CharArray(8192)
+                while (true) {
+                    val count = reader.read(buffer)
+                    if (count < 0) break
+                    if (output.length + count > 10 * 1024 * 1024) error("Katalog dosyası 10 MB sınırını aşıyor.")
+                    output.append(buffer, 0, count)
+                }
+                output.toString()
+            }
+            val json = runCatching { JSONObject(body) }.getOrElse { error("Bu adres geçerli bir JSON katalog değil. Doğrudan catalog.json adresi kullan.") }
             val apps = json.optJSONArray("apps") ?: error("Bu adres desteklenen uygulama kataloğu biçiminde değil.")
-            return (0 until apps.length()).mapNotNull { index ->
+            val parsedApps = (0 until apps.length()).mapNotNull { index ->
                 val item = apps.optJSONObject(index) ?: return@mapNotNull null
                 val apkArray = item.optJSONArray("apks") ?: return@mapNotNull null
                 val apks = (0 until apkArray.length()).mapNotNull { apkIndex ->
@@ -131,7 +144,9 @@ object TvStoreCatalog {
                     certificateSha256 = item.optString("certSha256").lowercase(),
                     apks = apks
                 )
-            }
+            }.distinctBy { it.packageName.ifBlank { it.id }.lowercase() }
+            if (parsedApps.isEmpty()) error("Bu katalogda desteklenen ve indirilebilir uygulama bulunamadı.")
+            return parsedApps
         } finally {
             connection.disconnect()
         }
