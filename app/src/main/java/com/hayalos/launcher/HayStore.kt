@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -600,8 +599,8 @@ fun HayStorePage(onBack: () -> Unit) {
                     }
                 }
                 "Kaynaklar" -> {
-                    Text("Hazır uygulama katalogları", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Open Shelf doğrudan HayalOS içinde listelenir. Diğer kaynaklar kendi resmî kataloglarında açılır; her kaynak farklı katalog biçimi kullanabilir.", color = Color(0xFF9DAFC4), fontSize = 9.sp)
+                    Text("HayStore katalog kaynakları", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Kaynaklar HayStore içinde görüntülenir. Harici mağaza veya tarayıcı açılmaz; uygulamaları bu ekrandan indirirsin.", color = Color(0xFF9DAFC4), fontSize = 9.sp)
                     TvStoreSourcePresets.forEach { source ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
                             .background(Color(0xFF141E2B)).border(1.dp, Color(0xFF26384A), RoundedCornerShape(13.dp))
@@ -609,21 +608,11 @@ fun HayStorePage(onBack: () -> Unit) {
                             Text(source.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text(source.description, color = Color(0xFFA7B7C9), fontSize = 9.sp)
                             Text(source.url, color = Color(0xFF72D6B1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            GlassButton(if (source.catalogJson) "HayStore kataloğunda kullan" else "Resmî kataloğu aç",
-                                if (source.catalogJson) Icons.Rounded.Verified else Icons.Rounded.OpenInNew,
-                                onClick = {
-                                    if (source.catalogJson) {
-                                        catalogSourceUrl = source.url
-                                        tab = "TV Kataloğu"
-                                        loadTvCatalog(source.url)
-                                    } else runCatching {
-                                        val link = Uri.parse(source.url)
-                                        require(link.scheme == "https" && !link.host.isNullOrBlank()) { "Kaynak adresi geçersiz." }
-                                        val intent = Intent(Intent.ACTION_VIEW, link).addCategory(Intent.CATEGORY_BROWSABLE)
-                                        require(intent.resolveActivity(context.packageManager) != null) { "Bu cihazda bağlantıyı açacak tarayıcı bulunamadı." }
-                                        context.startActivity(intent)
-                                    }.onFailure { catalogMessage = it.message ?: "Katalog açılamadı." }
-                                })
+                            GlassButton("HayStore içinde görüntüle", Icons.Rounded.Verified, onClick = {
+                                catalogSourceUrl = source.url
+                                tab = "TV Kataloğu"
+                                loadTvCatalog(source.url)
+                            })
                         }
                     }
                     if (savedCatalogSources.isNotEmpty()) {
@@ -650,7 +639,7 @@ fun HayStorePage(onBack: () -> Unit) {
                         }
                     }
                     Text("Yeni katalog kaynağı", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Yalnızca doğrudan uygulama listesi içeren JSON katalog adresleri eklenebilir. Web mağazaları bu bölümde açılır.", color = Color(0xFF9DAFC4), fontSize = 9.sp)
+                    Text("Yalnızca desteklenen JSON uygulama katalogları eklenir. Kaynak doğrulanınca uygulamalar HayStore listesinde görünür; dış siteye yönlendirme yapılmaz.", color = Color(0xFF9DAFC4), fontSize = 9.sp)
                     OutlinedTextField(value = customCatalogUrl, onValueChange = { customCatalogUrl = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text("HTTPS katalog JSON adresi") },
