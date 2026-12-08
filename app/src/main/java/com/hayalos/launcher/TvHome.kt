@@ -1506,42 +1506,32 @@ private fun MosaicContentShelf(
         if (selectedCategory == "Tümü") entries
         else entries.filter { mediaShelfMatches(it, categoryType, selectedCategory) }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
-                drawLine(
-                    color = Color(0xFFFFC400).copy(alpha = .48f),
-                    start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
-                    end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
-            Row(
-                Modifier.align(Alignment.Center).clip(RoundedCornerShape(5.dp))
-                    .background(Color(0xFF101827)).border(1.dp, Color(0x66FFC400), RoundedCornerShape(5.dp))
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.size(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFFFC400)))
-                Text(title, Modifier.padding(start = 6.dp), color = Color.White,
-                    fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("  ${filteredEntries.size}", color = Color(0xFFFFD65C), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-            }
-            if (actionLabel != null) {
-                FocusBox(Modifier.align(Alignment.CenterEnd).height(18.dp).widthIn(min = 58.dp),
-                    RoundedCornerShape(6.dp), onClick = onAction) { focused ->
-                    Box(Modifier.fillMaxSize().background(Color(0xFF171D28), RoundedCornerShape(6.dp))
-                        .border(1.dp, if (focused) Color(0xFFFFC400) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) Color(0xFFFFC400) else Color(0xFFB9C7D9), fontSize = 6.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().height(28.dp).focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(0.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.width(28.dp).height(if (compact) 190.dp else 224.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xFF101827))
+                .border(1.dp, Color(0x66FFC400), RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center
         ) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxHeight().width(1.dp)) {
+                drawLine(Color(0xFFFFC400).copy(alpha = .48f),
+                    androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
+                    androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
+                    1.dp.toPx())
+            }
+            Text(title, modifier = Modifier.graphicsLayer { rotationZ = -90f },
+                color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                letterSpacing = 1.2.sp, maxLines = 1)
+            Text("${filteredEntries.size}", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
+                color = Color(0xFFFFD65C), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(
+                    modifier = Modifier.weight(1f).fillMaxHeight().focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val categoryColor = HayalCategoryPalette[index % HayalCategoryPalette.size]
@@ -1565,6 +1555,18 @@ private fun MosaicContentShelf(
                         Text(category, color = Color.White,
                             fontSize = 7.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
                             maxLines = 1)
+                    }
+                }
+            }
+        }
+            }
+            if (actionLabel != null) {
+                FocusBox(Modifier.height(22.dp).widthIn(min = 58.dp),
+                    RoundedCornerShape(6.dp), onClick = onAction) { focused ->
+                    Box(Modifier.fillMaxSize().background(Color(0xFF171D28), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (focused) Color(0xFFFFC400) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                        Text(actionLabel, color = if (focused) Color(0xFFFFC400) else Color(0xFFB9C7D9), fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1606,6 +1608,7 @@ private fun MosaicContentShelf(
                     }
                 }
             }
+        }
         }
     }
 }
