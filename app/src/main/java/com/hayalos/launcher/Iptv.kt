@@ -1591,8 +1591,6 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         }
                                         Text("Ekle", color = LocalTheme.current.hues.a, fontSize = 10.sp)
                                     }
-                                        }
-                                    }
                                 }
                             }
                             GlassButton("İçeriklere dön", Icons.Rounded.LiveTv) { tab = "live" }
