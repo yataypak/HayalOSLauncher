@@ -172,17 +172,17 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip("SAAT", dateText, widths[3], onClick = { ui.go("settings") }) { focused ->
             Text(timeText, color = if (focused) hues.a else Color.White, fontSize = if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
         }
-        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi") { showQuickSettings = true }
-        DeviceQuickChip(Icons.Rounded.Bluetooth, "Bluetooth") { showQuickSettings = true }
-        DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses") { showQuickSettings = true }
-        FocusBox(Modifier.size(if (narrow) 32.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
+        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow) { showQuickSettings = true }
+        DeviceQuickChip(Icons.Rounded.Bluetooth, "Bluetooth", compact = narrow) { showQuickSettings = true }
+        DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow) { showQuickSettings = true }
+        FocusBox(Modifier.size(if (narrow) 27.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
             Box(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                     .background(if (focused) hues.a.copy(alpha = 0.18f) else Color(0x99131F30))
                     .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (narrow) 14.dp else 17.dp))
+                Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (narrow) 13.dp else 17.dp))
                 if (ui.live.notifCount > 0) {
                     Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(11.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF5268)), contentAlignment = Alignment.Center) {
                         Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
@@ -194,9 +194,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 }
 
 @Composable
-private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, compact: Boolean = false, onClick: () -> Unit) {
     val hues = LocalTheme.current.hues
-    FocusBox(Modifier.size(32.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.size(if (compact) 27.dp else 32.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color(0x99131F30)).border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(16.dp))
         }
