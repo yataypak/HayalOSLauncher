@@ -24,11 +24,15 @@ internal object SuLocalAi {
 
     fun isPrivateEndpoint(raw: String): Boolean = runCatching {
         val uri = URL(raw.trim().trimEnd('/'))
-        if (uri.protocol != "http") return@runCatching false
+        if (uri.protocol != "http" || uri.userInfo != null || uri.query != null || uri.ref != null) return@runCatching false
         val host = uri.host.lowercase(Locale.ROOT)
-        host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" ||
-            host.startsWith("10.") || host.startsWith("192.168.") ||
-            Regex("""^172\.(1[6-9]|2[0-9]|3[01])\.""").containsMatchIn(host)
+        if (host == "localhost") return@runCatching true
+        val octets = host.split('.').map { it.toIntOrNull() ?: return@runCatching false }
+        if (octets.size != 4 || octets.any { it !in 0..255 }) return@runCatching false
+        val a = octets[0]
+        val b = octets[1]
+        (a == 10) || (a == 127) || (a == 192 && b == 168) ||
+            (a == 172 && b in 16..31)
     }.getOrDefault(false)
 
     fun testConnection(baseUrl: String, model: String): String {
