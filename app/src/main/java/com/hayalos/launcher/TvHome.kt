@@ -1244,7 +1244,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         ) {
             val featured = movieItems.firstOrNull()
             FocusBox(
-                Modifier.weight(1f).fillMaxHeight(),
+                Modifier.weight(.82f).fillMaxHeight(),
                 RoundedCornerShape(13.dp),
                 onClick = { ui.go("iptv") }
             ) { focused ->
@@ -1261,7 +1261,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080D16)))))
                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("YENİ EKLENEN FİLMLER", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        Text(featured?.title ?: "Film rafını keşfet", color = Color.White,
+                        Text(featured?.title ?: "Filmleri keşfet", color = Color.White,
                             fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("Tüm filmler  •  Aç", color = Color(0xFFD5DFEC), fontSize = 8.sp)
@@ -1269,22 +1269,22 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 }
             }
 
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1.18f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 repeat(2) { row ->
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(2) { col ->
-                            val item = continueItems.getOrNull(row * 2 + col)
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        repeat(4) { col ->
+                            val item = continueItems.getOrNull(row * 4 + col)
                             if (item != null) {
-                                FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(8.dp),
+                                FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(7.dp),
                                     onClick = {
                                         val intent = item.packageName.takeIf { it.isNotBlank() }
                                             ?.let { context.packageManager.getLaunchIntentForPackage(it) }
                                         if (intent != null) runCatching { context.startActivity(intent) }
                                         else ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
                                     }) { focused ->
-                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                                         .background(if (focused) accent.copy(alpha = .24f) else Color(0xAA1B2738))
                                         .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))) {
                                         if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
@@ -1293,7 +1293,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             modifier = Modifier.align(Alignment.Center).size(22.dp))
                                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
                                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(5.dp)) {
-                                            Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                            Text(item.title, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                                             val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                                             if (progress > 0f) {
@@ -1301,7 +1301,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                                     Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
                                                 }
                                             }
-                                            Text(if (progress > 0f) "Kaldığın yerden devam et" else "Devam et", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                            Text(if (progress > 0f) "Kaldığın yerden devam et" else "Devam et", color = accent, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
                                 }
@@ -1317,9 +1317,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
-        MosaicContentShelf("FİLM RAFI", movieItems, compact, accent) { ui.go("iptv") }
-        MosaicContentShelf("DİZİ RAFI", seriesItems, compact, accent) { ui.go("iptv") }
-        MosaicContentShelf("CANLI KANALLAR RAFI", liveItems, compact, accent, actionLabel = "KANALLARI DÜZENLE") {
+        MosaicContentShelf("FİLMLER", movieItems, compact, accent) { ui.go("iptv") }
+        MosaicContentShelf("DİZİLER", seriesItems, compact, accent) { ui.go("iptv") }
+        MosaicContentShelf("KANALLAR", liveItems, compact, accent, actionLabel = "KANALLARI DÜZENLE") {
             showLiveEditor = true
         }
     }
@@ -1412,7 +1412,7 @@ private fun MosaicContentShelf(
         if (entries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
                 .background(Color(0x441B2738)), contentAlignment = Alignment.CenterStart) {
-                Text("Bu rafta henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek.",
+                Text("Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek.",
                     Modifier.padding(horizontal = 12.dp), color = Color(0xFF8F9DB0), fontSize = 8.sp, maxLines = 2)
             }
         } else {
