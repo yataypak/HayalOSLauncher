@@ -1669,6 +1669,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         }
         val pageContent: @Composable () -> Unit = {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tabs.getOrNull(tab - 1) ?: "Ayarlar", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("${filteredRows.size} seçenek • Değişiklikler otomatik kaydedilir", color = Ink.muted, fontSize = 9.sp)
+                    }
+                    Box(Modifier.width(46.dp).height(3.dp).clip(RoundedCornerShape(3.dp))
+                        .background(Brush.horizontalGradient(listOf(LocalTheme.current.hues.a, LocalTheme.current.hues.b))))
+                }
                 val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
                 OutlinedTextField(
                     value = settingQuery,
@@ -1705,7 +1713,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     items(tabs.size) { index ->
                         val targetTab = index + 1
                         SettingsCategoryItem(tabs[index], tab == targetTab,
-                            Modifier.widthIn(min = 126.dp).height(40.dp)) { tab = targetTab }
+                            Modifier.width(136.dp).height(40.dp)) { tab = targetTab }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
