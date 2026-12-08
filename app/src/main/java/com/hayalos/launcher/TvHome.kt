@@ -400,7 +400,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     RoundedCornerShape(12.dp),
                     onClick = {
                         if (app != null) ui.open(app) else runCatching {
-                            context.packageManager.getLaunchIntentForPackage(item.packageName)?.let { context.startActivity(it) }
+                            launchPkg(context, item.packageName)
                         }
                     }
                 ) { focused ->
@@ -636,8 +636,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             onClick = {
                                 if (app != null) ui.open(app) else {
                                     runCatching {
-                                        context.packageManager.getLaunchIntentForPackage(item.packageName)
-                                            ?.let { context.startActivity(it) }
+                                        launchPkg(context, item.packageName)
                                     }
                                 }
                             }
@@ -748,8 +747,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             if (!launched) {
                                 if (app != null) ui.open(app)
                                 else runCatching {
-                                    context.packageManager.getLaunchIntentForPackage(program.packageName)
-                                        ?.let { context.startActivity(it) }
+                                    launchPkg(context, program.packageName)
                                 }
                             }
                         }
@@ -1297,10 +1295,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             if (item != null) {
                                 FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(7.dp),
                                     onClick = {
-                                        val intent = item.packageName.takeIf { it.isNotBlank() }
-                                            ?.let { context.packageManager.getLaunchIntentForPackage(it) }
-                                        if (intent != null) runCatching { context.startActivity(intent) }
-                                        else ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
+                                        val launched = item.packageName.isNotBlank() && launchPkg(context, item.packageName)
+                                        if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
                                     }) { focused ->
                                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                                         .background(if (focused) accent.copy(alpha = .24f) else Color(0xAA1B2738))
@@ -1471,8 +1467,7 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
         if (launched) return
     }
     if (item.packageName.isNotBlank()) {
-        val launch = runCatching { context.packageManager.getLaunchIntentForPackage(item.packageName) }.getOrNull()
-        if (launch != null) runCatching { context.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        launchPkg(context, item.packageName)
     }
 }
 
