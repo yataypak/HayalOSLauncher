@@ -1015,6 +1015,11 @@ private fun StudioHomeContent(ui: UiCtx, onBack: () -> Unit) {
         WidgetAddDialog(ui, context, layoutId, hiddenWidgetKeys) { showWidgetPicker = false }
     }
     if (showResetLayout) {
+        val resetDialogFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            delay(120)
+            runCatching { resetDialogFocus.requestFocus() }
+        }
         Dialog(onDismissRequest = { showResetLayout = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
                 Modifier.fillMaxWidth(0.82f).widthIn(max = 340.dp).clip(RoundedCornerShape(18.dp))
@@ -1024,7 +1029,7 @@ private fun StudioHomeContent(ui: UiCtx, onBack: () -> Unit) {
                 Text("Widget düzenini sıfırla?", color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text("Widget sırası, boyutları, renkleri ve görünürlükleri bu tema için varsayılan hâline döner. Uygulama özelliklerinin açık/kapalı durumu değişmez.", color = Ink.muted, fontSize = 10.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton("Vazgeç", Icons.Rounded.Stop, Modifier.weight(1f)) { showResetLayout = false }
+                    GlassButton("Vazgeç", Icons.Rounded.Stop, Modifier.weight(1f).focusRequester(resetDialogFocus)) { showResetLayout = false }
                     GlassButton("Sıfırla", Icons.Rounded.Tune, Modifier.weight(1f)) {
                         WidgetLayoutState.reset(context, layoutId)
                         showResetLayout = false
