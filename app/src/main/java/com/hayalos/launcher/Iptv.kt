@@ -46,10 +46,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.DataObject
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -1435,7 +1431,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         }
                         Text("ÜLKELER", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.padding(top = 7.dp))
                         iptvCountries.filter { country -> entries.any { it.kind == "live" && iptvMatchesCountry(it, country) } }.forEach { country ->
-                            GlassButton(country.flag + "  " + country.title, Icons.Rounded.Public, Modifier.fillMaxWidth(), selected = activeGroup == "country:" + country.id) {
+                            GlassButton(country.flag + "  " + country.title, Icons.Rounded.LiveTv, Modifier.fillMaxWidth(), selected = activeGroup == "country:" + country.id) {
                                 activeGroup = "country:" + country.id
                             }
                         }
@@ -1955,11 +1951,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
-                        item { GlassButton("M3U / URL", Icons.Rounded.Link, selected = sourceType == "m3u") { sourceType = "m3u"; addError = "" } }
+                        item { GlassButton("M3U / URL", Icons.Rounded.FolderOpen, selected = sourceType == "m3u") { sourceType = "m3u"; addError = "" } }
                         item { GlassButton("Xtream", Icons.Rounded.LiveTv, selected = sourceType == "xtream") { sourceType = "xtream"; addError = "" } }
-                        item { GlassButton("JSON", Icons.Rounded.DataObject, selected = sourceType == "json") { sourceType = "json"; addError = "" } }
-                        item { GlassButton("GitHub", Icons.Rounded.Code) { sourceType = "m3u"; addError = ""; if (sourceAddress.contains("gitlab.com")) sourceAddress = sourceAddress.replace("gitlab.com", "github.com") } }
-                        item { GlassButton("GitLab", Icons.Rounded.Code) { sourceType = "m3u"; addError = ""; if (sourceAddress.contains("github.com")) sourceAddress = sourceAddress.replace("github.com", "gitlab.com") } }
+                        item { GlassButton("JSON", Icons.Rounded.Settings, selected = sourceType == "json") { sourceType = "json"; addError = "" } }
+                        item { GlassButton("GitHub", Icons.Rounded.FolderOpen) { sourceType = "m3u"; addError = ""; if (sourceAddress.contains("gitlab.com")) sourceAddress = sourceAddress.replace("gitlab.com", "github.com") } }
+                        item { GlassButton("GitLab", Icons.Rounded.FolderOpen) { sourceType = "m3u"; addError = ""; if (sourceAddress.contains("github.com")) sourceAddress = sourceAddress.replace("github.com", "gitlab.com") } }
                     }
                     if (sourceType == "m3u") {
                         Text("Hazır açık kaynak kısa yolları", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
