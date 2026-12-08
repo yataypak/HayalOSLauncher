@@ -1116,11 +1116,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     Triple(mobile?.items.orEmpty(), tv, iptv)
                 }
                 val recent = buildList {
-                    snapshot.first.forEach { item ->
+                    snapshot.first.filter { MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
                         add(MosaicMediaEntry("media:${item.packageName}:${item.id}", item.title, item.appName,
                             item.artUri, item.packageName, "media", item.lastPlayedAt, item.positionMs, item.durationMs))
                     }
-                    snapshot.second.forEach { item ->
+                    snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
                         add(MosaicMediaEntry("tv:${item.id}", item.title,
                             item.description.ifBlank { item.packageName.substringAfterLast('.') },
                             item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri))
@@ -1156,12 +1156,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     }.take(24)
                 }
 
-                val publishedMovies = snapshot.second.filter { it.contentType == "movie" }.map { item ->
+                val publishedMovies = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "movie" }.map { item ->
                     MosaicMediaEntry("tv:${item.id}", item.title,
                         item.genres.ifBlank { item.packageName.substringAfterLast('.') },
                         item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri)
                 }
-                val publishedSeries = snapshot.second.filter { it.contentType == "series" }.map { item ->
+                val publishedSeries = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "series" }.map { item ->
                     MosaicMediaEntry("tv:${item.id}", item.title,
                         item.genres.ifBlank { item.packageName.substringAfterLast('.') },
                         item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri)
