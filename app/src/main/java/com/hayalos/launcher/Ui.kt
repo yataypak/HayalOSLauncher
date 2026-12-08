@@ -134,9 +134,9 @@ fun FocusBox(
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 170 else 120), label = "focusScale")
     val fill = when {
         focused && isTvOs -> themeColor(Color(0xCC6685A8), LocalTheme.current)
-        focused -> h.a.copy(alpha = 0.30f)
+        focused -> h.a.copy(alpha = if (LocalTheme.current.hues.name == "Mono") 0.48f else 0.42f)
         selected && isTvOs -> themeColor(Color(0x664D9CE8), LocalTheme.current)
-        selected -> h.a.copy(alpha = 0.16f)
+        selected -> h.a.copy(alpha = 0.24f)
         isTvOs -> themeColor(Color(0x553B4B62), LocalTheme.current)
         else -> if (LocalTheme.current.id == "midnight") Ink.glass else themeColor(Ink.glass, LocalTheme.current)
     }
@@ -146,8 +146,8 @@ fun FocusBox(
             .clip(surfaceShape)
             .background(fill)
             .border(
-                if (focused) 3.dp else 1.dp,
-                if (focused) (if (LocalTheme.current.id == "midnight") Color.White else h.a) else if (selected) h.a.copy(alpha = 0.65f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.id == "midnight") Ink.line else themeColor(Ink.line, LocalTheme.current),
+                if (focused) 3.5.dp else 1.dp,
+                if (focused) (if (LocalTheme.current.id == "midnight") Color.White else h.a.copy(alpha = 1f)) else if (selected) h.a.copy(alpha = 0.88f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.id == "midnight") Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
             .onPreviewKeyEvent { e ->
