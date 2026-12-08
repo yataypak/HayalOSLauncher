@@ -2117,34 +2117,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     }
                     if (sourceType == "m3u") {
                         Text("HAZIR KAYNAK KÜTÜPHANESİ", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-                        Text("Açık yayın listelerini kategoriye göre seç. Seçtiğin kaynak, eklemeden önce kontrol ve onay ekranında gösterilir.", color = Ink.muted, fontSize = 9.sp)
+                        Text("Canlı TV ayarlarında bulunan hazır kaynak adresleri burada toplandı. Birini seçtiğinde bağlantı kontrol ve onay ekranına geçilir.", color = Ink.muted, fontSize = 9.sp)
                         val communitySources = listOf(
-                            Triple("Dünya", "https://iptv-org.github.io/iptv/index.m3u", ""),
-                            Triple("Türkiye", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
-                            Triple("ABD", "https://iptv-org.github.io/iptv/countries/us.m3u", ""),
-                            Triple("İngiltere", "https://iptv-org.github.io/iptv/countries/uk.m3u", ""),
-                            Triple("Almanya", "https://iptv-org.github.io/iptv/countries/de.m3u", ""),
-                            Triple("Fransa", "https://iptv-org.github.io/iptv/countries/fr.m3u", ""),
-                            Triple("İtalya", "https://iptv-org.github.io/iptv/countries/it.m3u", ""),
-                            Triple("İspanya", "https://iptv-org.github.io/iptv/countries/es.m3u", ""),
-                            Triple("Kanada", "https://iptv-org.github.io/iptv/countries/ca.m3u", ""),
-                            Triple("Avustralya", "https://iptv-org.github.io/iptv/countries/au.m3u", ""),
-                            Triple("Brezilya", "https://iptv-org.github.io/iptv/countries/br.m3u", ""),
-                            Triple("Japonya", "https://iptv-org.github.io/iptv/countries/jp.m3u", ""),
-                            Triple("Güney Kore", "https://iptv-org.github.io/iptv/countries/kr.m3u", ""),
-                            Triple("Hindistan", "https://iptv-org.github.io/iptv/countries/in.m3u", ""),
-                            Triple("Portekiz", "https://iptv-org.github.io/iptv/countries/pt.m3u", ""),
-                            Triple("İsveç", "https://iptv-org.github.io/iptv/countries/se.m3u", ""),
-                            Triple("İsviçre", "https://iptv-org.github.io/iptv/countries/ch.m3u", ""),
-                            Triple("Belçika", "https://iptv-org.github.io/iptv/countries/be.m3u", ""),
-                            Triple("Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
-                            Triple("Eğlence", "https://iptv-org.github.io/iptv/categories/entertainment.m3u", ""),
-                            Triple("Haber", "https://iptv-org.github.io/iptv/categories/news.m3u", ""),
-                            Triple("Çocuk", "https://iptv-org.github.io/iptv/categories/kids.m3u", ""),
-                            Triple("Belgesel", "https://iptv-org.github.io/iptv/categories/documentary.m3u", ""),
-                            Triple("Eğitim", "https://iptv-org.github.io/iptv/categories/education.m3u", ""),
-                            Triple("Müzik", "https://iptv-org.github.io/iptv/categories/music.m3u", ""),
-                            Triple("Bilim", "https://iptv-org.github.io/iptv/categories/science.m3u", ""),
+                            Triple("IPTV-ORG • Dünya kanalları", "https://iptv-org.github.io/iptv/index.m3u", ""),
+                            Triple("IPTV-ORG • Türkiye kanalları", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
+                            Triple("IPTV-ORG • Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
                             Triple("IPTV Nexus • Türkiye", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u", ""),
                             Triple("IPTV Nexus • Filmler", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u", ""),
                             Triple("IPTV Nexus • Diziler", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u", "")
