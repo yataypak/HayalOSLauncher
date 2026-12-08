@@ -1673,6 +1673,7 @@ private fun HayalTopNavItem(
     selected: Boolean = false,
     compact: Boolean = false,
     ultraCompact: Boolean = false,
+    shortLabels: Boolean = false,
     suStyle: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
@@ -1694,7 +1695,7 @@ private fun HayalTopNavItem(
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFD66B),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
-            val displayLabel = if (ultraCompact) when (label) {
+            val displayLabel = if (shortLabels) when (label) {
                 "UYGULAMALAR" -> "UYG."
                 "HAYSTORE" -> "MAĞAZA"
                 "AYARLAR" -> "AYAR"
@@ -1719,13 +1720,13 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
             Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 40.dp)
-                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, modifier = Modifier.weight(1f)) { ui.go("home") }
-                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, modifier = Modifier.weight(1.15f)) { ui.go("iptv") }
-                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
-                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny, modifier = Modifier.weight(1.15f)) { ui.goApps("Tümü") }
-                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
-                HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, ultraCompact = ultraTiny, suStyle = true, modifier = Modifier.weight(.9f)) { ui.go("su") }
+                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
+                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("iptv") }
+                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
+                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.goApps("Tümü") }
+                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
+                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
+                HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, suStyle = true, modifier = Modifier.weight(.9f)) { ui.go("su") }
                 FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 42.dp else 76.dp)
                     .height(if (ultraTiny) 34.dp else 40.dp),
                     androidx.compose.foundation.shape.CutCornerShape(8.dp), onClick = { ui.go("search") }) { focused ->
