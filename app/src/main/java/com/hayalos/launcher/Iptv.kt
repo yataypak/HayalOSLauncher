@@ -1313,9 +1313,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         loading = true
                         runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
                             .onSuccess { episodes ->
-                                entries = entries.filterNot { it.kind == "episode" } + episodes.map { it.copy(sourceId = item.sourceId) }
-                                playerEntry = episodes.firstOrNull()?.copy(sourceId = item.sourceId)
-                                activeGroup = "Tümü"
+                                if (episodes.isEmpty()) {
+                                    error = "Bu dizi için kaynakta sezon veya bölüm bulunamadı."
+                                } else {
+                                    entries = entries.filterNot { it.kind == "episode" } + episodes.map { it.copy(sourceId = item.sourceId) }
+                                    playerEntry = episodes.first().copy(sourceId = item.sourceId)
+                                    activeGroup = "Tümü"
+                                }
                             }
                             .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
                         loading = false
