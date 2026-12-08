@@ -411,7 +411,7 @@ private fun HayalMediaHome(ui: UiCtx) {
                 loading = feed.loading,
                 configured = feed.configured,
                 modifier = Modifier.weight(1.55f).fillMaxHeight(),
-                onOpen = { ui.go("iptv_movie") },
+                onOpen = { if (featured != null) ui.go("iptv_resume:movie:" + featured.id) else ui.go("iptv_movie") },
                 onAddSource = { ui.go("iptv_settings") }
             )
             ContinuePanel(
@@ -425,7 +425,7 @@ private fun HayalMediaHome(ui: UiCtx) {
         Column(Modifier.fillMaxWidth().weight(1.65f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MediaShelf("FİLMLER", "SİNEMA", feed.movies, feed.loading, feed.configured,
                 feed.error.ifBlank { "Film kataloğu için IPTV kaynağı ekleyin." },
-                Modifier.weight(1f), { ui.go("iptv_movie") }, { ui.go("iptv_movie") }, { ui.go("iptv_settings") })
+                Modifier.weight(1f), { ui.go("iptv_movie") }, { item -> ui.go("iptv_resume:movie:" + item.id) }, { ui.go("iptv_settings") })
             MediaShelf("DİZİLER", "DİZİ", feed.series, feed.loading, feed.configured,
                 feed.error.ifBlank { "Dizi kataloğu için IPTV kaynağı ekleyin." },
                 Modifier.weight(1f), { ui.go("iptv_series") }, { ui.go("iptv_series") }, { ui.go("iptv_settings") })
