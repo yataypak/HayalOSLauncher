@@ -301,6 +301,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
 
     LaunchedEffect(Unit) {
+        // Ana ekran hazır olma süresini görsel animasyondan ayrı ölç.
+        if (Perf.homeMs < 0) Perf.homeMs = Perf.since()
         // Animasyon isteğe bağlıdır; kapalıyken ilk karede doğrudan ana ekran gösterilir.
         if (advanced.bootSound) runCatching { playHayalBootSound() }
         if (advanced.bootAnimation) {
@@ -308,7 +310,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             delay(1850L)
             showBootAnimation = false
         }
-        if (Perf.homeMs < 0) Perf.homeMs = Perf.since()
     }
     LaunchedEffect(page) {
         // Ekran değiştiğinde yarım kalan çoklu basış zamanlayıcılarını ve tuş durumlarını sıfırla.
