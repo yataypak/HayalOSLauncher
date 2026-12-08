@@ -245,15 +245,15 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)) {
         CompactStatusChip("HAVA", weatherValue, widths[0], iconOnly = ultraCompact, onClick = { showWeatherForecast = true }) { focused ->
-            if (weather != null) AnimatedWeatherGlyph(weather.code, if (focused) hues.a else themeColor(Color(0xFF8CD8FF), LocalTheme.current),
+            if (weather != null) AnimatedWeatherGlyph(weather.code, hues.a,
                 Modifier.size(if (ultraCompact) 16.dp else if (narrow) 19.dp else 22.dp), windy = weather.wind >= 25)
-            else Text("°", color = if (focused) hues.a else themeColor(Color(0xFF8CD8FF), LocalTheme.current), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 21.sp, fontWeight = FontWeight.Light)
+            else Text("°", color = hues.a, fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 21.sp, fontWeight = FontWeight.Light)
         }
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
             Text(fx?.title?.take(1) ?: "₺", color = hues.a, fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
-            Text("☪", color = if (focused) hues.a else themeColor(Color(0xFFFFD58A), LocalTheme.current), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text("☪", color = hues.a, fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("SAAT", dateText, widths[3], iconOnly = ultraCompact, onClick = { ui.go("settings") }) { focused ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
