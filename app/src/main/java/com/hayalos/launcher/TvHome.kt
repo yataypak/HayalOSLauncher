@@ -494,6 +494,9 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     LaunchedEffect(context, mobile) {
         // Ana ekranın ilk karesi çizildikten sonra içerik kaynaklarını tara.
         delay(650L)
+        // Üretici TV yazılımı bildirim köprüsünü ayırmış olabilir.
+        // Kullanıcı erişimi önceden verdiyse medya oturumlarını okumadan önce yeniden bağlanmayı iste.
+        HayalNotificationListener.rebindIfAllowed(context)
         while (true) {
             try {
             if (mobile) {
