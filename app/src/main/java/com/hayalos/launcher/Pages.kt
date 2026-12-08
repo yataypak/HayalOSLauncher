@@ -154,7 +154,7 @@ fun BootScreen() {
     val h = LocalTheme.current.hues
     val p = remember { Animatable(0f) }
     LaunchedEffect(Unit) { p.animateTo(1f, tween(1800, easing = LinearEasing)) }
-    Box(Modifier.fillMaxSize().background(Color(0xFF050609))) {
+    Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF050609), LocalTheme.current))) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val hh = size.height
             val cx = w / 2; val cy = hh / 2
@@ -319,7 +319,7 @@ fun AppSheet(
     val hidden = app.pkg in store.hidden
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxWidth(0.92f).widthIn(max = 330.dp).heightIn(max = 470.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828))
+            Modifier.fillMaxWidth(0.92f).widthIn(max = 330.dp).heightIn(max = 470.dp).clip(RoundedCornerShape(22.dp)).background(themeColor(Color(0xF2101828), LocalTheme.current))
                 .padding(18.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -347,7 +347,7 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
     val h = LocalTheme.current.hues
     var text by remember { mutableStateOf(store.names[app.pkg] ?: original) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 360.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 360.dp).clip(RoundedCornerShape(22.dp)).background(themeColor(Color(0xF2101828), LocalTheme.current)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Uygulama adı", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Yalnızca HayalOS içinde görünür. Orijinal uygulama değişmez.", color = Ink.muted, fontSize = 10.sp)
             val (editing, keyboardGate) = rememberTvKeyboardGate()
@@ -697,11 +697,11 @@ private fun MarketPulsePanel() {
     val titles = listOf("ALTIN PİYASASI", "KRİPTO PİYASASI", "BORSA İSTANBUL")
     val subtitles = listOf("Değerli metaller • TL bazında", "Önde gelen coinler • TL", "BIST şirketleri • son işlem fiyatı")
     val accent = when (groupIndex) {
-        0 -> Color(0xFFFFD36A); 1 -> Color(0xFFB99BFF); else -> Color(0xFF79B8FF)
+        0 -> themeColor(Color(0xFFFFD36A), LocalTheme.current); 1 -> themeColor(Color(0xFFB99BFF), LocalTheme.current); else -> themeColor(Color(0xFF79B8FF), LocalTheme.current)
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(Color(0xF014202E), Color(0xF00B1522), Color(0xF01A1B2C))))
+            .background(Brush.linearGradient(listOf(themeColor(Color(0xF014202E), LocalTheme.current), themeColor(Color(0xF00B1522), LocalTheme.current), themeColor(Color(0xF01A1B2C), LocalTheme.current))))
             .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
@@ -712,7 +712,7 @@ private fun MarketPulsePanel() {
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(if (snapshot != null) "GÜNCEL VERİ" else if (loadFailed) "BAĞLANTI BEKLENİYOR" else "VERİ ALINIYOR",
-                    color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    color = if (snapshot != null) themeColor(Color(0xFF80E0B1), LocalTheme.current) else themeColor(Color(0xFFFFC66D), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 FocusBox(Modifier.height(22.dp).width(66.dp), RoundedCornerShape(7.dp), onClick = { refreshKey++ }) { focused ->
                     Row(Modifier.fillMaxSize().background(if (focused) Color.White.copy(alpha = .12f) else Color.Transparent),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -724,21 +724,21 @@ private fun MarketPulsePanel() {
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("DÖVİZ KURLARI", color = Color(0xFF74D6C5), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Text("DÖVİZ KURLARI", color = themeColor(Color(0xFF74D6C5), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
             Spacer(Modifier.width(7.dp))
-            Text("USD • EUR • GBP • CHF / TL", color = Color(0xFF9BAABD), fontSize = 7.sp)
+            Text("USD • EUR • GBP • CHF / TL", color = themeColor(Color(0xFF9BAABD), LocalTheme.current), fontSize = 7.sp)
         }
         Spacer(Modifier.height(6.dp))
         val forexEntries = snapshot?.forex.orEmpty()
         if (forexEntries.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x221D2A3A)),
+            Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0x221D2A3A), LocalTheme.current)),
                 contentAlignment = Alignment.Center) {
                 Text(if (loadFailed) "Döviz verisi alınamadı • bağlantı yeniden denenecek" else "Döviz kurları yükleniyor…",
-                    color = Color(0xFFB9C5D4), fontSize = 9.sp)
+                    color = themeColor(Color(0xFFB9C5D4), LocalTheme.current), fontSize = 9.sp)
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                forexEntries.take(4).forEach { quote -> MarketQuoteTile(quote, Color(0xFF74D6C5), Modifier.weight(1f)) }
+                forexEntries.take(4).forEach { quote -> MarketQuoteTile(quote, themeColor(Color(0xFF74D6C5), LocalTheme.current), Modifier.weight(1f)) }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -751,7 +751,7 @@ private fun MarketPulsePanel() {
             if (activeEntries.isEmpty()) {
                 Box(Modifier.fillMaxWidth().height(66.dp), contentAlignment = Alignment.Center) {
                     Text(if (loadFailed) "Piyasa verisine şu anda ulaşılamıyor. Yeniden denenecek." else "Güncel piyasa verileri yükleniyor…",
-                        color = Color(0xFFB9C5D4), fontSize = 10.sp, textAlign = TextAlign.Center)
+                        color = themeColor(Color(0xFFB9C5D4), LocalTheme.current), fontSize = 10.sp, textAlign = TextAlign.Center)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -769,7 +769,7 @@ private fun MarketPulsePanel() {
             }
             Spacer(Modifier.weight(1f))
             Text(snapshot?.let { "Son kontrol: " + SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) } ?: "İnternet bağlantısı gerekir",
-                color = Color(0xFF8998AA), fontSize = 7.sp)
+                color = themeColor(Color(0xFF8998AA), LocalTheme.current), fontSize = 7.sp)
         }
     }
 }
@@ -807,16 +807,16 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
         else -> snapshot?.stocks.orEmpty()
     }
     val accent = when (marketIndex) {
-        0 -> Color(0xFF74D6C5)
-        1 -> Color(0xFFFFD36A)
-        2 -> Color(0xFFB99BFF)
-        else -> Color(0xFF79B8FF)
+        0 -> themeColor(Color(0xFF74D6C5), LocalTheme.current)
+        1 -> themeColor(Color(0xFFFFD36A), LocalTheme.current)
+        2 -> themeColor(Color(0xFFB99BFF), LocalTheme.current)
+        else -> themeColor(Color(0xFF79B8FF), LocalTheme.current)
     }
 
     Column(
         modifier.fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier)
             .clip(RoundedCornerShape(if (compact) 13.dp else 16.dp))
-            .background(Brush.linearGradient(listOf(Color(0xF0182D3B), Color(0xF0101D2B))))
+            .background(Brush.linearGradient(listOf(themeColor(Color(0xF0182D3B), LocalTheme.current), themeColor(Color(0xF0101D2B), LocalTheme.current))))
             .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(if (compact) 13.dp else 16.dp))
             .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = if (compact) 9.dp else 8.dp),
         verticalArrangement = if (compact) Arrangement.SpaceEvenly else Arrangement.spacedBy(6.dp)
@@ -826,7 +826,7 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (snapshot != null) "● CANLI" else if (failed) "ÇEVRİMDIŞI" else "…",
-                    color = if (snapshot != null) Color(0xFF80E0B1) else Color(0xFFFFC66D), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    color = if (snapshot != null) themeColor(Color(0xFF80E0B1), LocalTheme.current) else themeColor(Color(0xFFFFC66D), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                 FocusBox(Modifier.size(22.dp), CircleShape, onClick = { refreshKey++ }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) Color.White.copy(alpha = .16f) else Color.Transparent), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Refresh, "Piyasayı yenile", tint = accent, modifier = Modifier.size(13.dp))
@@ -834,7 +834,7 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
                 }
             }
         }
-        Text(subtitles[marketIndex], color = Color(0xFF8FA6B8), fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitles[marketIndex], color = themeColor(Color(0xFF8FA6B8), LocalTheme.current), fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Crossfade(targetState = marketIndex, animationSpec = tween(380), label = "forex-market-rotation") { active ->
             val activeEntries = when (active) {
                 0 -> snapshot?.forex.orEmpty()
@@ -845,21 +845,21 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
             if (activeEntries.isEmpty()) {
                 Box(Modifier.fillMaxWidth().height(if (compact) 60.dp else 48.dp), contentAlignment = Alignment.Center) {
                     Text(if (failed) "Piyasa verisi alınamadı; yeniden denenecek" else "Veriler yükleniyor…",
-                        color = Color(0xFFB9C5D4), fontSize = 8.sp, textAlign = TextAlign.Center)
+                        color = themeColor(Color(0xFFB9C5D4), LocalTheme.current), fontSize = 8.sp, textAlign = TextAlign.Center)
                 }
             } else if (compact) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     activeEntries.take(4).forEach { quote ->
                         Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(7.dp))
-                            .background(Color(0x33263849)).padding(horizontal = 6.dp),
+                            .background(themeColor(Color(0x33263849), LocalTheme.current)).padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text(quote.symbol.ifBlank { quote.name }, color = Color(0xFF9EB6C8), fontSize = 7.sp,
+                            Text(quote.symbol.ifBlank { quote.name }, color = themeColor(Color(0xFF9EB6C8), LocalTheme.current), fontSize = 7.sp,
                                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = Color.White, fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             Spacer(Modifier.width(4.dp))
                             Text(quote.changePct?.let { String.format(Locale("tr", "TR"), "%+.1f%%", it) } ?: "—",
-                                color = when { quote.changePct == null -> Color(0xFFB5C0CF); quote.changePct >= 0 -> Color(0xFF73D9A5); else -> Color(0xFFFF8585) },
+                                color = when { quote.changePct == null -> themeColor(Color(0xFFB5C0CF), LocalTheme.current); quote.changePct >= 0 -> themeColor(Color(0xFF73D9A5), LocalTheme.current); else -> themeColor(Color(0xFFFF8585), LocalTheme.current) },
                                 fontSize = 6.sp, maxLines = 1)
                         }
                     }
@@ -877,7 +877,7 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
             }
             Spacer(Modifier.width(6.dp))
             Text(snapshot?.let { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) + " • 6 sn" } ?: "Veri bekleniyor",
-                color = Color(0xFF8FA6B8), fontSize = 6.sp, maxLines = 1)
+                color = themeColor(Color(0xFF8FA6B8), LocalTheme.current), fontSize = 6.sp, maxLines = 1)
         }
     }
 }
@@ -885,12 +885,12 @@ fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
 @Composable
 private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifier = Modifier) {
     val changeColor = when {
-        quote.changePct == null -> Color(0xFFB5C0CF)
-        quote.changePct >= 0.0 -> Color(0xFF73D9A5)
-        else -> Color(0xFFFF8585)
+        quote.changePct == null -> themeColor(Color(0xFFB5C0CF), LocalTheme.current)
+        quote.changePct >= 0.0 -> themeColor(Color(0xFF73D9A5), LocalTheme.current)
+        else -> themeColor(Color(0xFFFF8585), LocalTheme.current)
     }
     Column(modifier.height(72.dp).clip(RoundedCornerShape(13.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF243448), Color(0xFF172334))))
+        .background(Brush.linearGradient(listOf(themeColor(Color(0xFF243448), LocalTheme.current), themeColor(Color(0xFF172334), LocalTheme.current))))
         .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(13.dp))
         .padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -900,7 +900,7 @@ private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifie
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
                 Text(quote.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(quote.symbol, color = Color(0xFF9BAABD), fontSize = 7.sp, maxLines = 1)
+                Text(quote.symbol, color = themeColor(Color(0xFF9BAABD), LocalTheme.current), fontSize = 7.sp, maxLines = 1)
             }
         }
         Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
@@ -1763,11 +1763,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             val hues = LocalTheme.current.hues
             Column(
                 Modifier.fillMaxWidth(.78f).heightIn(max = 620.dp).clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFF111D2D)).border(1.dp, hues.a.copy(alpha = .55f), RoundedCornerShape(18.dp)).padding(16.dp),
+                    .background(themeColor(Color(0xFF111D2D), LocalTheme.current)).border(1.dp, hues.a.copy(alpha = .55f), RoundedCornerShape(18.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text("Kart içerik akışı", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Varsayılan olarak tüm uyumlu uygulamalar taranır. Seçim yaptığında yalnızca işaretlediğin uygulamaların Android'e yayınladığı medya bilgileri ana ekrana alınır.", color = Color(0xFFB9C7DA), fontSize = 10.sp)
+                Text("Varsayılan olarak tüm uyumlu uygulamalar taranır. Seçim yaptığında yalnızca işaretlediğin uygulamaların Android'e yayınladığı medya bilgileri ana ekrana alınır.", color = themeColor(Color(0xFFB9C7DA), LocalTheme.current), fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FocusBox(Modifier.weight(1f).height(36.dp), RoundedCornerShape(9.dp), onClick = {
                         mediaFeedSelection = null; MediaCardFeedPreferences.useAllApps(ctx)
@@ -1787,7 +1787,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
                 Text(if (mediaFeedSelection == null) "Otomatik seçim: tüm uygulamalar" else "${mediaFeedSelection!!.size} uygulama seçildi", color = hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 if (mediaFeedApps.isEmpty()) {
-                    Text("Başlatılabilir uygulama bulunamadı.", color = Color(0xFFB9C7DA), fontSize = 10.sp)
+                    Text("Başlatılabilir uygulama bulunamadı.", color = themeColor(Color(0xFFB9C7DA), LocalTheme.current), fontSize = 10.sp)
                 } else {
                     LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(mediaFeedApps, key = { it.packageName }) { app ->
@@ -1800,18 +1800,18 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                                 Row(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                                     .background(if (focused) hues.a.copy(alpha = .16f) else Color.White.copy(alpha = .035f))
                                     .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, tint = if (checked) hues.a else Color(0xFF718096), modifier = Modifier.size(17.dp))
+                                    Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, tint = if (checked) hues.a else themeColor(Color(0xFF718096), LocalTheme.current), modifier = Modifier.size(17.dp))
                                     Column(Modifier.weight(1f).padding(start = 9.dp)) {
                                         Text(app.label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(app.packageName, color = Color(0xFF8798AE), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(app.packageName, color = themeColor(Color(0xFF8798AE), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text(if (checked) "Dahil" else "Hariç", color = if (checked) hues.a else Color(0xFF8798AE), fontSize = 8.sp)
+                                    Text(if (checked) "Dahil" else "Hariç", color = if (checked) hues.a else themeColor(Color(0xFF8798AE), LocalTheme.current), fontSize = 8.sp)
                                 }
                             }
                         }
                     }
                 }
-                Text("Not: Uygulama katalog veya izleme bilgisini Android'e paylaşmıyorsa o uygulama için içerik kartı üretilemez.", color = Color(0xFF8798AE), fontSize = 8.sp)
+                Text("Not: Uygulama katalog veya izleme bilgisini Android'e paylaşmıyorsa o uygulama için içerik kartı üretilemez.", color = themeColor(Color(0xFF8798AE), LocalTheme.current), fontSize = 8.sp)
                 FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(9.dp), onClick = { showMediaFeedAppPicker = false }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
                         Text("Tamam", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -1849,7 +1849,7 @@ private fun GuideScreenshotCard(
                 modifier = Modifier.fillMaxWidth()
                     .height(imageHeight)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF0C1420)),
+                    .background(themeColor(Color(0xFF0C1420), LocalTheme.current)),
                 contentScale = ContentScale.Fit
             )
         } else {
