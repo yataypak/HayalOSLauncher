@@ -304,7 +304,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         // Ana ekran hazır olma süresini görsel animasyondan ayrı ölç.
         if (Perf.homeMs < 0) Perf.homeMs = Perf.since()
         // Animasyon isteğe bağlıdır; kapalıyken ilk karede doğrudan ana ekran gösterilir.
-        if (advanced.bootSound) runCatching { playHayalBootSound() }
+        if (advanced.bootSound) {
+            runCatching {
+                val bootTone = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 55)
+                bootTone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 160)
+                delay(180L)
+                bootTone.release()
+            }
+        }
         if (advanced.bootAnimation) {
             showBootAnimation = true
             delay(1850L)
