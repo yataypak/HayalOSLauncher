@@ -432,7 +432,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         Text("%$installProgress • Uygulamanın özel alanına aktarılıyor", color = Ink.muted, fontSize = 10.sp)
                     }
                     if (installMessage.isNotBlank()) Text(installMessage, color = LocalTheme.current.hues.a, fontSize = 11.sp)
-
+                }
             }
         }
 
