@@ -341,7 +341,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
 
 // ───────────────────────── Hava durumu ─────────────────────────
 @Composable
-private fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, windy: Boolean = false) {
+fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, windy: Boolean = false) {
     val transition = rememberInfiniteTransition(label = "weather-motion")
     val phase by transition.animateFloat(0f, 1f, animationSpec = infiniteRepeatable(tween(1400), repeatMode = RepeatMode.Restart), label = "weather-phase")
     val isSnow = code in setOf(71, 73, 75, 77, 85, 86)
