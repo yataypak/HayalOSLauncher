@@ -1358,13 +1358,18 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = .16f),
                             modifier = Modifier.align(Alignment.Center).size(58.dp))
                     }
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080D16)))))
+                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                        listOf(Color(0xF0080D16), Color(0xA8080D16), Color.Transparent)
+                    )))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xAA080D16), Color(0xEE080D16))
+                    )))
                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.70f).padding(start = 12.dp, top = 7.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("TÜM FİLMLER  •  AĞ", color = Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium)
                         Text(featured?.title ?: "Filmleri keşfet", color = Color.White,
                             fontSize = if (compact) 13.sp else 17.sp, fontWeight = FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("Tüm filmler  •  Ağ", color = Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium)
                         Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
                             .background(Color(0xFF222633).copy(alpha = .92f))
                             .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
