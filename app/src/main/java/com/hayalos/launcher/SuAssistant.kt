@@ -343,7 +343,7 @@ fun SuAssistantPage(
                         answer = message
                     }
                 )
-                answer = "SU dinlemede. “SU” diye seslenebilirsin."
+                answer = "SU dinlemede. “Hey SU” diye seslenebilirsin."
             } catch (e: Exception) {
                 wakeListening = false
                 listening = false
@@ -431,8 +431,8 @@ fun SuAssistantPage(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("SU çağrı sözcüğünü dinlesin", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Açıkken bu sayfada “SU” sözünü bekler; sayfadan çıkınca mikrofon kapanır. İlk kullanımda yaklaşık 37 MB Türkçe model indirilir.", color = Color(0xFF9DADBF), fontSize = 10.sp)
+                    Text("“Hey SU” seslenmesini dinlesin", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Açıkken bu sayfada “Hey SU” veya “SU” seslenmesini bekler; sayfadan çıkınca mikrofon kapanır. İlk kullanımda yaklaşık 37 MB Türkçe model indirilir.", color = Color(0xFF9DADBF), fontSize = 10.sp)
                 }
                 Switch(checked = voiceAllowed, onCheckedChange = {
                     voiceAllowed = it
@@ -442,7 +442,7 @@ fun SuAssistantPage(
                         listening = false
                         wakeListening = false
                         answer = "SU dinlemesi kapatıldı. Yazılı komutlar çalışmaya devam eder."
-                    } else answer = "SU çağrı sözcüğünü dinlemeye hazırlanıyor. İlk kullanımda Android mikrofon iznini onayla."
+                    } else answer = "“Hey SU” seslenmesini dinlemeye hazırlanıyor. İlk kullanımda Android mikrofon iznini onayla."
                 })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
