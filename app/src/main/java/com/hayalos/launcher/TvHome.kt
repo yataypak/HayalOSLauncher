@@ -1085,7 +1085,9 @@ private data class MosaicMediaEntry(
     val timestamp: Long,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
-    val intentUri: String = ""
+    val intentUri: String = "",
+    val sourceId: String = "",
+    val sourceItemId: String = ""
 )
 
 @Composable
@@ -1144,7 +1146,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         artwork = item.logo,
                                         packageName = "",
                                         kind = item.kind,
-                                        timestamp = 0L
+                                        timestamp = 0L,
+                                        sourceId = item.sourceId,
+                                        sourceItemId = item.id
                                     ))
                                 }
                             }
@@ -1294,9 +1298,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         }
 
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
-            onEntryClick = { openMosaicContent(context, it) }) { ui.go("iptv") }
+            onEntryClick = { item ->
+                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("iptv")
+                } else openMosaicContent(context, item)
+            }) { ui.go("iptv") }
         MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
-            onEntryClick = { openMosaicContent(context, it) }) { ui.go("iptv") }
+            onEntryClick = { item ->
+                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("iptv")
+                } else openMosaicContent(context, item)
+            }) { ui.go("iptv") }
         MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", actionLabel = "DÜZENLE") {
             showLiveEditor = true
         }
