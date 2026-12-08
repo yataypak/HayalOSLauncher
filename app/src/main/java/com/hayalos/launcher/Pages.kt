@@ -1083,7 +1083,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirimler", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
+    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
     var tab by rememberSaveable { mutableIntStateOf(1) }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
@@ -1302,11 +1303,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 advanced.changeDockRows(activeTheme.id, nextRows)
                 dockSettingsRevision++
             },
-            SRow("tvOS 26 Dock satır sayısı", "tvOS 26 temasındaki kişisel uygulama rafını 1, 2 veya 3 satır olarak düzenler", "${advanced.dockRowsFor("tvos26")} satır") {
-                val nextRows = advanced.dockRowsFor("tvos26") % 3 + 1
-                advanced.changeDockRows("tvos26", nextRows)
-                dockSettingsRevision++
-            },
             SRow("Dock odak büyümesi", "Kumandayla seçilen simgenin büyüme oranını yatay ve dikey dock'ta ayarlar", "${(dockAppearancePrefs.getFloat("focusScale", 1.10f) * 100).toInt()}%") {
                 val options = listOf(1.00f, 1.05f, 1.10f, 1.15f, 1.20f, 1.25f, 1.30f)
                 val current = dockAppearancePrefs.getFloat("focusScale", 1.10f)
@@ -1404,13 +1400,23 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Açılış sesi", "HayalOS açılırken kısa ses efektini çalar veya susturur", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
             SRow("Açılış animasyonu", "İsteğe bağlı kısa HayalOS animasyonu; kapalıyken ana ekran gecikmeden açılır", onOff(advanced.bootAnimation)) { advanced.changeBootAnimation(!advanced.bootAnimation) },
             SRow("SU yapay zekâ asistanı", "Sesli ve yazılı komutlarla uygulama, kanal, film ve dizi aç", "Asistanı aç") { ui.go("su") },
-            SRow("Medya ve bildirim erişimi", "TV ve Mi Box bildirimlerini okuyabilmek için Android bildirim erişimi ekranını açar", "Erişimi aç") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                    .onFailure { ui.go("permissions") }
-            },
         )
         10 -> listOf(
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
+            SRow("Bildirim köprüsü erişimi", if (HayalNotificationListener.connected) "Bildirim dinleme erişimi etkin" else "Android'de HayalOS Bildirim Köprüsü izni bekleniyor", if (HayalNotificationListener.connected) "Etkin" else "İzin ver") {
+                ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            },
+            SRow("Android bildirim izni", if (Build.VERSION.SDK_INT < 33) "Bu Android sürümünde ayrı bildirim izni gerekmiyor" else if (ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Bildirim izni verildi" else "Yeni bildirimleri göstermek için izin gerekiyor", if (Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
+                val activity = ctx.findActivity()
+                if (Build.VERSION.SDK_INT >= 33 && activity != null) activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302)
+                else ui.system(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            },
+            SRow("Rahatsız Etmeyin erişimi", "Sessiz mod ve öncelikli bildirim izinlerini yönetir", "Ayarlar") { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
+            SRow("Uygulama bildirim kanalları", "HayalOS bildirim kategorilerini ve uygulama bildirim iznini açar", "Yönet") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+            },
+            SRow("Cihazın tüm bildirim ayarları", "TV'deki diğer uygulamaların bildirim davranışlarını Android üzerinden yönetir", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") },
             SRow("Ekran üstü bildirim kartı", "Yeni bildirim geldiğinde TV ve mobil ekranda kısa önizleme gösterir", onOff(headsUpEnabled)) {
                 notificationPrefs.edit().putBoolean("heads_up_enabled", !headsUpEnabled).apply()
                 notificationSettingsRevision++
@@ -1451,40 +1457,37 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 notificationPrefs.edit().putInt("body_max_lines", next).apply()
                 notificationSettingsRevision++
             },
-            SRow("Bildirim izinleri ve erişimleri", "Bildirim izni, bildirim köprüsü, Rahatsız Etmeyin ve Android bildirim ayarlarını tek merkezden yönet", "İzin merkezini aç") { ui.go("permissions") }
-        )
-        11 -> listOf(
-            SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
+            SRow("TV içerik ve poster erişimi", if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
                 val activity = ctx.findActivity()
                 if (activity != null) activity.requestPermissions(arrayOf("android.permission.READ_TV_LISTINGS"), 4310)
                 else Toast.makeText(ctx, "İzin isteği açılamadı. TV ayarlarından HayalOS izinlerini kontrol et.", Toast.LENGTH_LONG).show()
             },
-            SRow("Erişilebilirlik izni", "Sistem uygulama değiştirici ve desteklenen TV kısayolları için erişimi yönetir", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            SRow("Konum ayarları", "Hava durumu ve konum kullanan hizmetler için cihaz konumunu yönetir", "Aç") { ui.system(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
+            SRow("Erişilebilirlik erişimi", "Sistem uygulama değiştirici ve desteklenen TV kısayollarını yönetir", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+            SRow("Konum erişimi", "Hava durumu ve konum kullanan hizmetleri yönetir", "Aç") { ui.system(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
             SRow("Pil optimizasyonu", "Android'in arka plan kısıtlamalarını ve pil optimizasyonu istisnalarını görüntüler", "Aç") { ui.system(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
-            SRow("Kesin alarm izni", "Namaz vakti ve zamanlanmış bildirimlerin kesin zamanlaması için Android erişimini yönet", "İzinleri aç") {
+            SRow("Kesin alarm erişimi", "Namaz vakti ve zamanlanmış bildirimlerin kesin zamanlamasını yönetir", "İzinleri aç") {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + ctx.packageName))) }
                     .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             },
-            SRow("Tüm dosyalara erişim", "Yalnızca desteklenen yedek ve yerel dosya işlemleri için Android özel dosya erişimini yönet", "İzinleri aç") {
+            SRow("Dosya erişimi", "Yedek ve yerel dosya işlemleri için Android özel dosya erişimini yönetir", "İzinleri aç") {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }
                     .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             },
-            SRow("Diğer uygulamaların üzerinde gösterme", "HayalOS'un desteklenen kayan panelleri ve ekran üstü bildirimleri için özel erişimi yönet", if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(ctx)) "Açık" else "İzinleri aç") {
+            SRow("Diğer uygulamaların üzerinde gösterme", "Desteklenen kayan paneller ve ekran üstü bildirimler için erişimi yönetir", if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(ctx)) "Açık" else "İzinleri aç") {
                 if (Build.VERSION.SDK_INT >= 23) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${ctx.packageName}"))) }
                     .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             },
-            SRow("Sistem ayarlarını değiştirme", "Desteklenen cihazlarda parlaklık ve sistem tercihlerini değiştirme erişimini yönet", if (Build.VERSION.SDK_INT >= 23 && Settings.System.canWrite(ctx)) "Açık" else "İzinleri aç") {
+            SRow("Sistem ayarlarını değiştirme", "Desteklenen cihazlarda parlaklık ve sistem tercihlerini değiştirme erişimini yönetir", if (Build.VERSION.SDK_INT >= 23 && Settings.System.canWrite(ctx)) "Açık" else "İzinleri aç") {
                 if (Build.VERSION.SDK_INT >= 23) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
                     .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             },
-            SRow("Uygulama kullanım erişimi", "Uygulama kullanım istatistikleri ve son kullanılanlar için Android özel erişim ekranını aç", "Ayarları aç") { ui.system(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
-            SRow("İzin ve erişim merkezi", "Bildirim, konum, medya ve dosya erişimlerinin mevcut durumunu kontrol eder", "Yönet") { ui.go("permissions") },
+            SRow("Uygulama kullanım erişimi", "Son kullanılan uygulamalar ve kullanım istatistikleri için erişimi yönetir", "Ayarları aç") { ui.system(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
             SRow("HayalOS uygulama bilgisi", "Android uygulama izinleri, depolama ve bildirim ayarlarını açar", "Uygulama bilgisi") {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
                     .onFailure { ui.system(Settings.ACTION_SETTINGS) }
             }
         )
+        11 -> emptyList()
         12 -> listOf(
             SRow("Güncelleme Merkezi", "Yeni sürümleri uygulama içinden kontrol et, yenilikleri incele ve güvenli biçimde güncelle", "Aç") { ui.go("update") },
             SRow("Otomatik güncelleme kontrolü", "İnternet varken yeni HayalOS yayınlarını arka planda kontrol eder", onOff(automaticUpdateCheck)) {
@@ -1703,13 +1706,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
-            PageHeader("Ayarlar", "Her özellik kendi kategorisinde • tekil ayar yönetimi", onBack)
+            PageHeader("HAYALOS • Yönetim Merkezi", "Tüm ayarlar tek düzenli panelde • kumanda ile hızlı erişim", onBack)
             if (compact) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
-                    items(tabs.size) { index ->
-                        val targetTab = index + 1
-                        SettingsCategoryItem(tabs[index], tab == targetTab,
-                            Modifier.width(136.dp).height(40.dp)) { tab = targetTab }
+                    items(visibleTabs.size) { index ->
+                        val (targetTab, title) = visibleTabs[index]
+                        SettingsCategoryItem(title, tab == targetTab,
+                            Modifier.width(156.dp).height(42.dp)) { tab = targetTab }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -1717,9 +1720,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             } else {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        tabs.forEachIndexed { index, title ->
-                            val targetTab = index + 1
-                            SettingsCategoryItem(title, tab == targetTab, Modifier.fillMaxWidth().height(43.dp)) { tab = targetTab }
+                        visibleTabs.forEach { (targetTab, title) ->
+                            SettingsCategoryItem(title, tab == targetTab, Modifier.fillMaxWidth().height(44.dp)) { tab = targetTab }
                         }
                     }
                     Spacer(Modifier.width(16.dp))
