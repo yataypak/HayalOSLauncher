@@ -181,12 +181,26 @@ fun HayalApp(homeSignal: Int) {
                 "orbit" -> OrbitPage(ui, scene, { s -> scene = s; turn = 0; prefs.edit().putInt("scene", s.ordinal).apply() }, turn, { turn = it }) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
+                "iptv" -> IptvPage(ui, { page = "home" })
+                "iptv_movie" -> IptvPage(ui, { page = "home" }, initialTab = "movie")
+                "iptv_series" -> IptvPage(ui, { page = "home" }, initialTab = "series")
+                "iptv_settings" -> IptvPage(ui, { page = "home" }, settingsOnly = true)
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
                 "perf" -> PerfLabPage(ui) { page = "home" }
                 "keytest" -> KeyTestPage { page = "settings" }
-                else -> HomeLayout(ui, theme)
+                else -> {
+                    if (page.startsWith("iptv_resume:")) {
+                        val resumeParts = page.split(":", limit = 3)
+                        IptvPage(
+                            ui,
+                            { page = "home" },
+                            initialTab = resumeParts.getOrNull(1) ?: "movie",
+                            resumeItemId = resumeParts.getOrNull(2)
+                        )
+                    } else HomeLayout(ui, theme)
+                }
             }
             sheet?.let { app ->
                 AppSheet(
