@@ -1264,7 +1264,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(Modifier.padding(top = 3.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFC400)).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(13.dp))
-                            Text("İzle", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)\n                        }
+                            Text("İzle", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        }
                     }
                 }
             }
