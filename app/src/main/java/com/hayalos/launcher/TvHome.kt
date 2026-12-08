@@ -1460,7 +1460,7 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
 }
 
 
-private fun openMosaicContent(context: Context, item: MosaicMediaEntry) {
+private fun openMosaicContent(context: android.content.Context, item: MosaicMediaEntry) {
     val intent = runCatching {
         item.intentUri.takeIf { it.isNotBlank() }?.let {
             android.content.Intent.parseUri(it, android.content.Intent.URI_INTENT_SCHEME)
