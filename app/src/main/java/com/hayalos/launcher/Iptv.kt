@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -2980,10 +2981,12 @@ private fun IptvPlayerScreen(
     var youtubePlaybackError by remember(entry.id) { mutableStateOf("") }
     var overlayVisible by remember { mutableStateOf(false) }
     val controlsFocusRequester = remember { FocusRequester() }
+    val listFocusRequester = remember { FocusRequester() }
     LaunchedEffect(overlayVisible) {
         if (overlayVisible) {
-            delay(100)
-            runCatching { controlsFocusRequester.requestFocus() }
+            delay(180)
+            runCatching { listFocusRequester.requestFocus() }
+                .onFailure { runCatching { controlsFocusRequester.requestFocus() } }
         }
     }
     var zapInfoVisible by remember { mutableStateOf(false) }
@@ -3218,8 +3221,8 @@ private fun IptvPlayerScreen(
                     PlayerView(viewContext).apply {
                         setPlayer(exoPlayer)
                         useController = false
-                        isFocusable = true
-                        isFocusableInTouchMode = true
+                        isFocusable = false
+                        isFocusableInTouchMode = false
                         setOnClickListener { overlayVisible = !overlayVisible }
                         resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                         keepScreenOn = true
@@ -3312,7 +3315,8 @@ private fun IptvPlayerScreen(
                     .clip(RoundedCornerShape(if (selectedKind == "live") 10.dp else 16.dp))
                     .background(if (selectedKind == "live") Color(0xA6101722) else themeColor(Color(0xD91A2636), LocalTheme.current))
                     .border(1.dp, LocalTheme.current.hues.a.copy(alpha = if (selectedKind == "live") .68f else .34f), RoundedCornerShape(if (selectedKind == "live") 10.dp else 16.dp))
-                    .padding(horizontal = if (selectedKind == "live") 6.dp else 9.dp, vertical = 8.dp),
+                    .padding(horizontal = if (selectedKind == "live") 6.dp else 9.dp, vertical = 8.dp)
+                    .focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -3391,7 +3395,8 @@ private fun IptvPlayerScreen(
                             it.kind == "episode" && it.seriesId == item.seriesId
                         } else 0
                         FocusBox(
-                            Modifier.fillMaxWidth().height(if (item.kind == "series") 52.dp else 46.dp),
+                            Modifier.fillMaxWidth().height(if (item.kind == "series") 52.dp else 46.dp)
+                                .then(if (item == visibleItems.firstOrNull()) Modifier.focusRequester(listFocusRequester) else Modifier),
                             RoundedCornerShape(8.dp),
                             selected = selected,
                             onClick = {
