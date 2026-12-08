@@ -2,6 +2,9 @@ package com.hayalos.launcher
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Environment
 import android.provider.OpenableColumns
@@ -40,9 +43,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,11 +57,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -286,6 +294,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var selected by remember { mutableStateOf<HayStoreDetail?>(null) }
     var uploadUri by remember { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var pendingDownloadId by remember { mutableLongStateOf(-1L) }
     var message by remember { mutableStateOf("HayStore sunucu adresini girerek mağazaya bağlan.") }
     var tab by rememberSaveable { mutableStateOf("Keşfet") }
     var authMode by rememberSaveable { mutableStateOf("Giriş") }
@@ -294,6 +303,32 @@ fun HayStorePage(onBack: () -> Unit) {
         uploadUri = uri
         if (uri != null) runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
+
+    DisposableEffect(context, pendingDownloadId) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent?) {
+                val completedId = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
+                if (completedId != pendingDownloadId || completedId < 0L) return
+                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                val apkUri = runCatching { manager.getUriForDownloadedFile(completedId) }.getOrNull()
+                if (apkUri == null) {
+                    message = "APK indirilemedi. İnternet bağlantısını ve mağaza adresini kontrol et."
+                    pendingDownloadId = -1L
+                    return
+                }
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runCatching { context.startActivity(installIntent) }
+                    .onFailure { message = "İndirme tamamlandı ancak kurulum ekranı açılamadı: ${it.message}" }
+                pendingDownloadId = -1L
+            }
+        }
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+
 
     fun refreshCatalog() {
         if (server.isBlank()) { message = "Önce HayStore sunucu adresini gir."; return }
@@ -444,7 +479,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     if (selected != null) {
                         val detail = selected!!
                         GlassButton("Listeye dön", Icons.Rounded.ArrowBack, onClick = { selected = null })
-                        storeAppCard(detail.app, detail.downloads)
+                        storeAppCard(detail.app, detail.downloads, server)
                         Text(detail.app.description.ifBlank { detail.app.summary }, color = Color(0xFFB8C7D9), fontSize = 11.sp)
                         detail.apks.filter { it.status == "published" }.forEach { apk ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF172333)).padding(10.dp),
@@ -462,8 +497,8 @@ fun HayStorePage(onBack: () -> Unit) {
                                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                         .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, apk.fileName.substringAfterLast('/'))
                                     runCatching {
-                                        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                                        Toast.makeText(context, "İndirme başlatıldı. Tamamlandığında bildirimden açabilirsin.", Toast.LENGTH_LONG).show()
+                                        pendingDownloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                        Toast.makeText(context, "İndirme başladı. Tamamlanınca Android kurulum ekranı açılacak.", Toast.LENGTH_LONG).show()
                                     }.onFailure { message = it.message ?: "İndirme başlatılamadı." }
                                 })
                             }
@@ -471,7 +506,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     } else {
                         apps.filter { selectedCategory == "Tümü" || selectedCategory in it.categories }.forEach { app ->
                             FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), onClick = { openDetail(app) }) { focused ->
-                                storeAppCard(app, null, focused)
+                                storeAppCard(app, null, server, focused)
                             }
                         }
                     }
@@ -520,7 +555,7 @@ fun HayStorePage(onBack: () -> Unit) {
                                 finally { busy = false }
                             }
                         })
-                        myApps.forEach { app -> storeAppCard(app, null) }
+                        myApps.forEach { app -> storeAppCard(app, null, server) }
                         GlassButton("Oturumu kapat", Icons.Rounded.AccountCircle, onClick = {
                             token = ""; refreshToken = ""; myApps = emptyList()
                             prefs.edit().remove("access").remove("refresh").apply()
@@ -541,15 +576,25 @@ fun HayStorePage(onBack: () -> Unit) {
 }
 
 @Composable
-private fun storeAppCard(app: HayStoreApp, downloads: Int?, focused: Boolean = false) {
+private fun storeAppCard(app: HayStoreApp, downloads: Int?, server: String, focused: Boolean = false) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
         .background(if (focused) Color(0xFF21384B) else Color(0xFF141E2B))
         .border(1.dp, if (focused) Color(0xFFFFD36F) else Color(0xFF26384A), RoundedCornerShape(13.dp))
         .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val iconUrl = app.iconPath.takeIf { it.isNotBlank() }?.let {
+            if (it.startsWith("https://") || it.startsWith("http://")) it
+            else server.trimEnd('/') + "/" + it.trimStart('/')
+        }
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF1B9B8A), Color(0xFF5354A3)))),
             contentAlignment = Alignment.Center) {
             Text(app.name.take(1).uppercase(), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+            if (iconUrl != null) AsyncImage(
+                model = iconUrl,
+                contentDescription = app.name,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
         }
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
