@@ -4,8 +4,25 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseStorePath = System.getenv("HAYALOS_KEYSTORE_PATH")
+val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
+    !System.getenv("HAYALOS_KEYSTORE_PASSWORD").isNullOrBlank() &&
+    !System.getenv("HAYALOS_KEY_ALIAS").isNullOrBlank() &&
+    !System.getenv("HAYALOS_KEY_PASSWORD").isNullOrBlank()
+
 android {
     namespace = "com.hayalos.launcher"
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStorePath!!)
+                storePassword = System.getenv("HAYALOS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HAYALOS_KEY_ALIAS")
+                keyPassword = System.getenv("HAYALOS_KEY_PASSWORD")
+            }
+        }
+    }
     compileSdk = 35
 
     defaultConfig {
@@ -20,6 +37,7 @@ android {
     buildTypes {
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
         release {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
