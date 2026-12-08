@@ -1166,7 +1166,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             item.description.ifBlank { item.packageName.substringAfterLast('.') },
                             item.posterUri, item.packageName, "tv", item.lastEngagement))
                     }
-                }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(4)
+                }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(8)
 
                 fun catalog(kind: String): List<MosaicMediaEntry> {
                     val bySource = snapshot.third.asSequence()
