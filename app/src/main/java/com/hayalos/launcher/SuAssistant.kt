@@ -105,17 +105,17 @@ fun SuAssistantPage(
         aiBusy = true
         answer = "SU yerel yapay zekâ ile isteğini değerlendiriyor…"
         scope.launch {
-            val decision = withContext(Dispatchers.IO) {
-                SuLocalAi.decide(
-                    baseUrl = ollamaUrl,
-                    model = ollamaModel,
-                    prompt = raw,
-                    appNames = apps.map { it.label },
-                    contentNames = IptvHomeContentRepository.read(context).map { it.title } +
-                        runCatching { TvContentRepository.readPublishedPrograms(context).map { it.title } }.getOrDefault(emptyList())
-                )
-            }
             try {
+                val decision = withContext(Dispatchers.IO) {
+                    SuLocalAi.decide(
+                        baseUrl = ollamaUrl,
+                        model = ollamaModel,
+                        prompt = raw,
+                        appNames = apps.map { it.label },
+                        contentNames = IptvHomeContentRepository.read(context).map { it.title } +
+                            runCatching { TvContentRepository.readPublishedPrograms(context).map { it.title } }.getOrDefault(emptyList())
+                    )
+                }
                 answer = decision.reply
                 when (decision.action) {
                     "open_app" -> {
