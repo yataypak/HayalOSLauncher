@@ -67,6 +67,30 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 data class Hues(val name: String, val a: Color, val b: Color, val c: Color)
+/** Ana tema dışındaki arayüz renklerini seçili temanın tek renk ailesine dönüştürür. */
+fun themeColor(source: Color, theme: AppTheme): Color {
+    if (theme.id == "midnight" || source.alpha <= 0.001f) return source
+    val luminance = (0.2126f * source.red + 0.7152f * source.green + 0.0722f * source.blue).coerceIn(0f, 1f)
+    val saturation = maxOf(source.red, source.green, source.blue) - minOf(source.red, source.green, source.blue)
+    if (luminance > 0.90f && saturation < 0.12f) return source
+    val base = if (luminance < 0.24f) theme.hues.b else theme.hues.a
+    val baseLum = (0.2126f * base.red + 0.7152f * base.green + 0.0722f * base.blue).coerceAtLeast(0.08f)
+    val targetLum = luminance.coerceIn(0.055f, 0.92f)
+    val scale = targetLum / baseLum
+    val mapped = if (scale <= 1f) {
+        Color((base.red * scale).coerceIn(0f, 1f), (base.green * scale).coerceIn(0f, 1f), (base.blue * scale).coerceIn(0f, 1f), source.alpha)
+    } else {
+        val mix = ((scale - 1f) / (1.65f - 1f)).coerceIn(0f, 0.88f)
+        Color(
+            base.red + (1f - base.red) * mix,
+            base.green + (1f - base.green) * mix,
+            base.blue + (1f - base.blue) * mix,
+            source.alpha
+        )
+    }
+    return mapped
+}
+
 
 val Palettes = listOf(
     Hues("Aurora", Color(0xFF38E8D0), Color(0xFF7C5CFF), Color(0xFF1B6BFF)),
@@ -109,12 +133,12 @@ fun FocusBox(
     val grow = LocalFocusGrow.current
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 170 else 120), label = "focusScale")
     val fill = when {
-        focused && isTvOs -> Color(0xCC6685A8)
+        focused && isTvOs -> themeColor(Color(0xCC6685A8), LocalTheme.current)
         focused -> h.a.copy(alpha = 0.30f)
-        selected && isTvOs -> Color(0x664D9CE8)
+        selected && isTvOs -> themeColor(Color(0x664D9CE8), LocalTheme.current)
         selected -> h.a.copy(alpha = 0.16f)
-        isTvOs -> Color(0x553B4B62)
-        else -> Ink.glass
+        isTvOs -> themeColor(Color(0x553B4B62), LocalTheme.current)
+        else -> if (LocalTheme.current.id == "midnight") Ink.glass else themeColor(Ink.glass, LocalTheme.current)
     }
     Box(
         modifier
@@ -123,7 +147,7 @@ fun FocusBox(
             .background(fill)
             .border(
                 if (focused) 3.dp else 1.dp,
-                if (focused) Color.White else if (selected) h.a.copy(alpha = 0.65f) else if (isTvOs) Color(0x55FFFFFF) else Ink.line,
+                if (focused) Color.White else if (selected) h.a.copy(alpha = 0.65f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.id == "midnight") Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
             .onPreviewKeyEvent { e ->
