@@ -106,6 +106,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -147,6 +148,25 @@ class UiCtx(
 val LocalUiCtx = compositionLocalOf<UiCtx?> { null }
 val LocalWidgetEditorHost = compositionLocalOf<String?> { null }
 
+/** TV alanları odak alınca değil, OK/Enter veya dokunma ile düzenlenir. */
+@Composable
+fun rememberTvKeyboardGate(): Pair<Boolean, Modifier> {
+    var editing by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(editing) {
+        if (editing) { delay(80L); keyboard?.show() } else keyboard?.hide()
+    }
+    val gate = Modifier
+        .onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                editing = true
+                true
+            } else false
+        }
+        .clickable { editing = true }
+    return editing to gate
+}
+
 @Composable
 fun rememberNow(periodMs: Long): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -164,7 +184,7 @@ fun tileShape(kind: Int, r: Dp): androidx.compose.ui.graphics.Shape = when (kind
 
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
-fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0) {
+fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true) {
     FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
             targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
@@ -193,7 +213,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                 }
                 .clip(tileShape)
                 .background(tileFill)
-                .border(1.dp, tileBorder, tileShape)
+                .then(if (showIconRing) Modifier.border(1.dp, tileBorder, tileShape) else Modifier)
                 .padding(horizontal = 7.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -975,6 +995,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val advanced = remember(context) { AdvancedPrefs(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
+    val showIconRing = dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
@@ -1043,7 +1064,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
-                        items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind) }
+                        items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
                     }
                     if (showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
@@ -1060,7 +1081,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             items(dockItems.drop(rowIndex * perRow).take(perRow), key = { it.pkg }) {
-                                AppTile(it, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind)
+                                AppTile(it, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing)
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
