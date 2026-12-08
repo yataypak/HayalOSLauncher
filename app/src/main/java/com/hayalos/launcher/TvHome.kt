@@ -1385,24 +1385,26 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         val launched = item.packageName.isNotBlank() && launchPkg(context, item.packageName)
                                         if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
                                     }) { focused ->
-                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                                        .background(if (focused) accent.copy(alpha = .24f) else Color(0xAA1B2738))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))) {
-                                        if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
-                                            modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                        else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .6f),
-                                            modifier = Modifier.align(Alignment.Center).size(22.dp))
-                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
-                                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(5.dp)) {
-                                            Text(item.title, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                                        .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
+                                        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
+                                        .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
+                                            .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
+                                            if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
+                                                modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                            else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
+                                        }
+                                        Column(Modifier.weight(.66f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                                            Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(item.subtitle, color = Color(0xFFB8C5D5), fontSize = 6.sp,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-                                            if (progress > 0f) {
-                                                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .28f))) {
-                                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
-                                                }
+                                            Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .20f))) {
+                                                if (progress > 0f) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
                                             }
-                                            Text(if (progress > 0f) "Kaldığın yerden devam et" else "Devam et", color = accent, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                            Text(if (progress > 0f) "Devam et" else "Devam et", color = accent, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
                                 }
