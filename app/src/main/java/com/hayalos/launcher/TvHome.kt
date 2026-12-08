@@ -892,7 +892,6 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                         val playingApp = media?.let { m -> ui.apps.firstOrNull { it.pkg == m.packageName } }
                                         if (playingApp != null) ui.open(playingApp) else if (featured != null) ui.open(featured) else ui.goApps("Tümü")
                                     }
-                                    GlassButton("Detaylar", Icons.Rounded.Apps, Modifier.height(if (compact) 32.dp else 38.dp)) { ui.go("nowplaying") }
                                 }
                             }
                         }
