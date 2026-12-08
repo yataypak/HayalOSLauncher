@@ -1,0 +1,550 @@
+package com.hayalos.launcher
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.DataOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+
+private data class HayStoreApp(
+    val id: String,
+    val packageName: String,
+    val name: String,
+    val summary: String,
+    val description: String,
+    val author: String,
+    val status: String,
+    val version: String,
+    val iconPath: String
+)
+
+private data class HayStoreApk(
+    val id: String,
+    val fileName: String,
+    val versionName: String,
+    val versionCode: Long,
+    val status: String
+)
+
+private data class HayStoreDetail(
+    val app: HayStoreApp,
+    val apks: List<HayStoreApk>,
+    val downloads: Int
+)
+
+private object HayStoreApi {
+    private fun root(base: String) = base.trim().trimEnd('/').also {
+        require(it.startsWith("https://") || it.startsWith("http://")) {
+            "Geçerli bir mağaza sunucu adresi gir."
+        }
+    }
+
+    private fun request(
+        base: String,
+        path: String,
+        token: String = "",
+        method: String = "GET",
+        body: JSONObject? = null
+    ): String {
+        val connection = (URL(root(base) + "/api/v1" + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 12000
+            readTimeout = 25000
+            setRequestProperty("Accept", "application/json")
+            if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val message = runCatching { JSONObject(response).optString("detail") }.getOrDefault("")
+                error(message.ifBlank { "Mağaza sunucusu HTTP $code yanıtı verdi." })
+            }
+            return response
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun parseApp(json: JSONObject) = HayStoreApp(
+        id = json.optString("id"),
+        packageName = json.optString("package_name"),
+        name = json.optString("name", "Adsız uygulama"),
+        summary = json.optString("summary"),
+        description = json.optString("description"),
+        author = json.optString("author_name", json.optString("owner_username", "Geliştirici")),
+        status = json.optString("status"),
+        version = json.optString("suggested_version_name"),
+        iconPath = json.optString("icon_path")
+    )
+
+    fun list(base: String, token: String, query: String): List<HayStoreApp> {
+        val q = if (query.isBlank()) "" else "&q=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")
+        val body = request(base, "/apps?limit=100&offset=0$q", token)
+        val array = JSONArray(body)
+        return (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(::parseApp) }
+    }
+
+    fun detail(base: String, token: String, id: String): HayStoreDetail {
+        val json = JSONObject(request(base, "/apps/$id", token))
+        val app = parseApp(json)
+        val apks = json.optJSONArray("apks") ?: JSONArray()
+        val releases = (0 until apks.length()).mapNotNull { index ->
+            apks.optJSONObject(index)?.let { apk ->
+                HayStoreApk(
+                    apk.optString("id"), apk.optString("file_name"),
+                    apk.optString("version_name"), apk.optLong("version_code"),
+                    apk.optString("status")
+                )
+            }
+        }
+        return HayStoreDetail(app, releases, json.optInt("download_count"))
+    }
+
+    fun login(base: String, email: String, password: String): Pair<String, String> {
+        val body = JSONObject().put("email", email.trim()).put("password", password)
+        val json = JSONObject(request(base, "/auth/login", method = "POST", body = body))
+        if (json.optBoolean("mfa_required") || json.optBoolean("enrollment_required")) {
+            error("Bu mağaza hesabı ek doğrulama istiyor. İlk sürümde MFA girişi desteklenmiyor; web mağazasından giriş yap.")
+        }
+        return json.optString("access_token") to json.optString("refresh_token")
+    }
+
+    fun signup(base: String, email: String, username: String, password: String): Pair<String, String> {
+        val body = JSONObject().put("email", email.trim()).put("username", username.trim())
+            .put("password", password).put("full_name", username.trim())
+        val json = JSONObject(request(base, "/auth/signup", method = "POST", body = body))
+        return json.optString("access_token") to json.optString("refresh_token")
+    }
+
+    fun myApps(base: String, token: String): List<HayStoreApp> {
+        val array = JSONArray(request(base, "/me/apps", token))
+        return (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(::parseApp) }
+    }
+
+    fun upload(
+        context: Context,
+        base: String,
+        token: String,
+        uri: Uri,
+        name: String,
+        summary: String
+    ): String {
+        require(token.isNotBlank()) { "Uygulama paylaşmak için önce giriş yap." }
+        require(name.isNotBlank()) { "Uygulama adı boş olamaz." }
+        val boundary = "HayStore-" + UUID.randomUUID().toString().replace("-", "")
+        val connection = (URL(root(base) + "/api/v1/apps/with-apk").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 180000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        }
+        val fileName = queryDisplayName(context, uri).ifBlank { "uygulama.apk" }
+        try {
+            DataOutputStream(connection.outputStream).use { out ->
+                fun field(key: String, value: String) {
+                    out.writeBytes("--$boundary\r\n")
+                    out.writeBytes("Content-Disposition: form-data; name=\"$key\"\r\n\r\n")
+                    out.write(value.toByteArray(Charsets.UTF_8))
+                    out.writeBytes("\r\n")
+                }
+                out.writeBytes("--$boundary\r\n")
+                out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"$fileName\"\r\n")
+                out.writeBytes("Content-Type: application/vnd.android.package-archive\r\n\r\n")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                    }
+                } ?: error("Seçilen APK dosyası okunamadı.")
+                out.writeBytes("\r\n")
+                field("name", name)
+                field("summary", summary)
+                field("visibility", "public")
+                out.writeBytes("--$boundary--\r\n")
+                out.flush()
+            }
+            val code = connection.responseCode
+            val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val message = runCatching { JSONObject(response).optString("detail") }.getOrDefault("")
+                error(message.ifBlank { "APK yüklenemedi (HTTP $code)." })
+            }
+            return JSONObject(response).optString("status", "İnceleme bekliyor")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun downloadUrl(base: String, fileName: String): String =
+        root(base) + "/fdroid/repo/" + Uri.encode(fileName, "/")
+
+    private fun queryDisplayName(context: Context, uri: Uri): String = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+        }.orEmpty()
+    }.getOrDefault("")
+}
+
+@Composable
+fun HayStorePage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("haystore", Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    var server by rememberSaveable { mutableStateOf(prefs.getString("server", "").orEmpty()) }
+    var token by remember { mutableStateOf(prefs.getString("access", "").orEmpty()) }
+    var refreshToken by remember { mutableStateOf(prefs.getString("refresh", "").orEmpty()) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var appName by rememberSaveable { mutableStateOf("") }
+    var appSummary by rememberSaveable { mutableStateOf("") }
+    var apps by remember { mutableStateOf<List<HayStoreApp>>(emptyList()) }
+    var myApps by remember { mutableStateOf<List<HayStoreApp>>(emptyList()) }
+    var selected by remember { mutableStateOf<HayStoreDetail?>(null) }
+    var uploadUri by remember { mutableStateOf<Uri?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("HayStore sunucu adresini girerek mağazaya bağlan.") }
+    var tab by rememberSaveable { mutableStateOf("Keşfet") }
+    var authMode by rememberSaveable { mutableStateOf("Giriş") }
+
+    val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uploadUri = uri
+        if (uri != null) runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    }
+
+    fun refreshCatalog() {
+        if (server.isBlank()) { message = "Önce HayStore sunucu adresini gir."; return }
+        if (busy) return
+        busy = true
+        message = "Uygulamalar yükleniyor…"
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { HayStoreApi.list(server, token, query) }
+                apps = result
+                message = if (result.isEmpty()) "Henüz yayınlanmış uygulama yok. İlk uygulamayı paylaşabilirsin." else "${result.size} uygulama bulundu."
+                prefs.edit().putString("server", server.trim().trimEnd('/')).apply()
+            } catch (e: Exception) {
+                message = e.message ?: "Mağazaya bağlanılamadı."
+            } finally { busy = false }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (server.isNotBlank()) refreshCatalog()
+    }
+
+    fun signInOrUp() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                val pair = withContext(Dispatchers.IO) {
+                    if (authMode == "Kayıt") HayStoreApi.signup(server, email, username, password)
+                    else HayStoreApi.login(server, email, password)
+                }
+                token = pair.first
+                refreshToken = pair.second
+                prefs.edit().putString("access", token).putString("refresh", refreshToken).putString("server", server.trimEnd('/')).apply()
+                message = "Mağaza hesabına giriş yapıldı."
+                tab = "Hesabım"
+                myApps = withContext(Dispatchers.IO) { HayStoreApi.myApps(server, token) }
+            } catch (e: Exception) { message = e.message ?: "Hesap işlemi başarısız." }
+            finally { busy = false }
+        }
+    }
+
+    fun openDetail(app: HayStoreApp) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try { selected = withContext(Dispatchers.IO) { HayStoreApi.detail(server, token, app.id) } }
+            catch (e: Exception) { message = e.message ?: "Uygulama ayrıntıları alınamadı." }
+            finally { busy = false }
+        }
+    }
+
+    fun uploadSelected() {
+        val uri = uploadUri
+        if (uri == null) { message = "Önce paylaşacağın APK dosyasını seç."; return }
+        if (token.isBlank()) { message = "Uygulama paylaşmak için mağaza hesabına giriş yap."; tab = "Hesabım"; return }
+        if (busy) return
+        busy = true
+        message = "APK yükleniyor ve güvenlik kontrolünden geçiriliyor…"
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { HayStoreApi.upload(context, server, token, uri, appName, appSummary) }
+                message = "Uygulama gönderildi. Durum: $result. Yönetici onayından sonra mağazada yayınlanır."
+                appName = ""; appSummary = ""; uploadUri = null
+                myApps = withContext(Dispatchers.IO) { HayStoreApi.myApps(server, token) }
+                tab = "Hesabım"
+            } catch (e: Exception) { message = e.message ?: "APK yüklenemedi." }
+            finally { busy = false }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF080C14)).verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Geri", Icons.Rounded.ArrowBack, onClick = onBack)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("HAYSTORE", color = Color(0xFFFFD36F), fontSize = 19.sp, fontWeight = FontWeight.Black)
+                Text("Uygulama mağazası • Keşfet, indir ve paylaş", color = Color(0xFF9DAFC4), fontSize = 10.sp)
+            }
+            GlassButton(if (busy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF173B4C), Color(0xFF20243C), Color(0xFF34233B))))
+            .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Uygulamalar herkesle buluşsun", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Kendi uygulamanı paylaş, diğer geliştiricilerin yayınlarını keşfet.", color = Color(0xFFC4D2E2), fontSize = 10.sp)
+            }
+            Icon(Icons.Rounded.Apps, null, tint = Color(0xFFFFD36F), modifier = Modifier.size(38.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("Keşfet", "Paylaş", "Hesabım").forEach { item ->
+                FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(11.dp), selected = tab == item, onClick = { tab = item }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                        .background(if (focused || tab == item) Color(0xFF24465A) else Color(0xFF151E2A)),
+                        contentAlignment = Alignment.Center) {
+                        Text(item, color = if (focused || tab == item) Color(0xFFFFD36F) else Color(0xFFD4DFEB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        if (server.isBlank()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF121C29)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Mağaza sunucusunu bağla", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("HayStore topluluk kataloğu, güvenli APK yükleme ve kullanıcı hesapları için bir mağaza sunucusuna ihtiyaç duyar.", color = Color(0xFF9DAFC4), fontSize = 10.sp)
+                OutlinedTextField(value = server, onValueChange = { server = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Sunucu adresi") }, placeholder = { Text("https://uygulamalar.ornek.com") }, singleLine = true,
+                    colors = hayStoreFieldColors())
+                GlassButton("Sunucuya bağlan", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
+                Text("Önerilen açık kaynak sunucu: github.com/Dim145/fdroid-store", color = Color(0xFF9DAFC4), fontSize = 9.sp)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF121C29)).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(server, color = Color(0xFF9DAFC4), fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Sunucuyu değiştir", color = Color(0xFFFFD36F), fontSize = 9.sp, modifier = Modifier.clickable { server = "" })
+            }
+            when (tab) {
+                "Keşfet" -> {
+                    OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text("Mağazada uygulama ara") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                        colors = hayStoreFieldColors())
+                    GlassButton("Ara", Icons.Rounded.Search, onClick = { refreshCatalog() })
+                    if (selected != null) {
+                        val detail = selected!!
+                        GlassButton("Listeye dön", Icons.Rounded.ArrowBack, onClick = { selected = null })
+                        storeAppCard(detail.app, detail.downloads)
+                        Text(detail.app.description.ifBlank { detail.app.summary }, color = Color(0xFFB8C7D9), fontSize = 11.sp)
+                        detail.apks.filter { it.status == "published" }.forEach { apk ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF172333)).padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Sürüm ${apk.versionName.ifBlank { apk.versionCode.toString() }}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text(apk.fileName, color = Color(0xFF92A5BB), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                GlassButton("İndir", Icons.Rounded.Download, onClick = {
+                                    val url = HayStoreApi.downloadUrl(server, apk.fileName)
+                                    val request = DownloadManager.Request(Uri.parse(url))
+                                        .setTitle(detail.app.name)
+                                        .setDescription("HayStore uygulama indiriliyor")
+                                        .setMimeType("application/vnd.android.package-archive")
+                                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, apk.fileName.substringAfterLast('/'))
+                                    runCatching {
+                                        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                        Toast.makeText(context, "İndirme başlatıldı. Tamamlandığında bildirimden açabilirsin.", Toast.LENGTH_LONG).show()
+                                    }.onFailure { message = it.message ?: "İndirme başlatılamadı." }
+                                })
+                            }
+                        }
+                    } else {
+                        apps.forEach { app ->
+                            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), onClick = { openDetail(app) }) { focused ->
+                                storeAppCard(app, null, focused)
+                            }
+                        }
+                    }
+                }
+                "Paylaş" -> {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF121C29)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("Uygulamanı mağazaya gönder", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("APK dosyan sunucuya yüklenir, manifest bilgileri okunur ve yayınlanmadan önce mağaza yöneticisinin onayına gönderilir.", color = Color(0xFF9DAFC4), fontSize = 10.sp)
+                        OutlinedTextField(value = appName, onValueChange = { appName = it }, modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Uygulama adı") }, singleLine = true, colors = hayStoreFieldColors())
+                        OutlinedTextField(value = appSummary, onValueChange = { appSummary = it }, modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Kısa açıklama") }, colors = hayStoreFieldColors())
+                        GlassButton(if (uploadUri == null) "APK dosyası seç" else "APK seçildi • değiştir", Icons.Rounded.UploadFile,
+                            onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) })
+                        GlassButton(if (busy) "Yükleniyor…" else "Mağazaya gönder", Icons.Rounded.UploadFile, onClick = { uploadSelected() })
+                        if (token.isBlank()) Text("Yükleme için Hesabım sekmesinden giriş yapmalısın.", color = Color(0xFFFFD36F), fontSize = 10.sp)
+                    }
+                }
+                else -> {
+                    if (token.isBlank()) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF121C29)).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("HayStore hesabı", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Giriş", "Kayıt").forEach { mode ->
+                                    GlassButton(mode, Icons.Rounded.AccountCircle, selected = authMode == mode) { authMode = mode }
+                                }
+                            }
+                            OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("E-posta") }, singleLine = true, colors = hayStoreFieldColors())
+                            if (authMode == "Kayıt") OutlinedTextField(value = username, onValueChange = { username = it },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true, colors = hayStoreFieldColors())
+                            OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Şifre (en az 8 karakter)") }, singleLine = true, colors = hayStoreFieldColors())
+                            GlassButton(if (busy) "İşleniyor…" else if (authMode == "Kayıt") "Hesap oluştur" else "Giriş yap",
+                                Icons.Rounded.AccountCircle, onClick = { signInOrUp() })
+                        }
+                    } else {
+                        Text("Giriş yapıldı: $email", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        GlassButton("Yüklediğim uygulamalar", Icons.Rounded.Apps, onClick = {
+                            if (!busy) scope.launch {
+                                busy = true
+                                try { myApps = withContext(Dispatchers.IO) { HayStoreApi.myApps(server, token) } }
+                                catch (e: Exception) { message = e.message ?: "Hesap uygulamaları alınamadı." }
+                                finally { busy = false }
+                            }
+                        })
+                        myApps.forEach { app -> storeAppCard(app, null) }
+                        GlassButton("Oturumu kapat", Icons.Rounded.AccountCircle, onClick = {
+                            token = ""; refreshToken = ""; myApps = emptyList()
+                            prefs.edit().remove("access").remove("refresh").apply()
+                            message = "Mağaza oturumu kapatıldı."
+                        })
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF111A25)).padding(11.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (server.isBlank()) Icons.Rounded.CloudOff else Icons.Rounded.Apps, null,
+                tint = if (server.isBlank()) Color(0xFFFFC46B) else Color(0xFF72D6B1), modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(message, color = Color(0xFFB7C7D9), fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun storeAppCard(app: HayStoreApp, downloads: Int?, focused: Boolean = false) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+        .background(if (focused) Color(0xFF21384B) else Color(0xFF141E2B))
+        .border(1.dp, if (focused) Color(0xFFFFD36F) else Color(0xFF26384A), RoundedCornerShape(13.dp))
+        .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1B9B8A), Color(0xFF5354A3)))),
+            contentAlignment = Alignment.Center) {
+            Text(app.name.take(1).uppercase(), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(app.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(app.summary.ifBlank { app.packageName }, color = Color(0xFFA7B7C9), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${app.author.ifBlank { "Topluluk geliştiricisi" }} • ${app.version.ifBlank { "Sürüm bilgisi" }}", color = Color(0xFF6FD8C0), fontSize = 8.sp, maxLines = 1)
+        }
+        if (downloads != null) Text("$downloads indirme", color = Color(0xFFFFD36F), fontSize = 8.sp)
+    }
+}
+
+@Composable
+private fun hayStoreFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    focusedContainerColor = Color(0xFF1A2635),
+    unfocusedContainerColor = Color(0xFF1A2635),
+    cursorColor = Color(0xFFFFD36F),
+    focusedBorderColor = Color(0xFFFFD36F),
+    unfocusedBorderColor = Color(0xFF40536A),
+    focusedLabelColor = Color(0xFFFFD36F),
+    unfocusedLabelColor = Color(0xFF9DAFC4),
+    focusedPlaceholderColor = Color(0xFF8295AB),
+    unfocusedPlaceholderColor = Color(0xFF8295AB)
+)
