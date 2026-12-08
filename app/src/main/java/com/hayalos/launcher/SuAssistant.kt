@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -195,6 +197,36 @@ fun SuAssistantPage(
                         "games" -> onNavigate("games")
                         "store" -> onNavigate("store")
                         else -> answer = "Bu sayfaya geçiş desteklenmiyor."
+                    }
+                    "open_system_settings" -> {
+                        val action = when (decision.target) {
+                            "wifi" -> Settings.ACTION_WIFI_SETTINGS
+                            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+                            "sound" -> Settings.ACTION_SOUND_SETTINGS
+                            "display" -> Settings.ACTION_DISPLAY_SETTINGS
+                            "apps" -> Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS
+                            "notifications" -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                            "do_not_disturb" -> Settings.ACTION_ZEN_MODE_SETTINGS
+                            else -> Settings.ACTION_SETTINGS
+                        }
+                        val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        val opened = runCatching {
+                            if (intent.resolveActivity(context.packageManager) == null) false
+                            else { context.startActivity(intent); true }
+                        }.getOrDefault(false)
+                        answer = if (opened) "Android ayarları açılıyor." else "Bu cihaz ilgili Android ayar ekranını sunmuyor."
+                    }
+                    "set_volume" -> {
+                        val percent = decision.target.toIntOrNull()
+                        if (percent == null || percent !in 0..100) {
+                            answer = "Ses düzeyi 0 ile 100 arasında olmalı."
+                        } else {
+                            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                            val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            val targetVolume = (maxVolume * percent / 100f).toInt().coerceIn(0, maxVolume)
+                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, targetVolume, 0)
+                            answer = "Medya ses düzeyi yüzde $percent olarak ayarlandı."
+                        }
                     }
                 }
             } catch (e: Exception) {
