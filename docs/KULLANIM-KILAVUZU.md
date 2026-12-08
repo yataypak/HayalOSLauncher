@@ -105,7 +105,7 @@ Dock ayarları desteklenen yerleşimlerde yön, satır sayısı, simge boyutu, a
 
 ## 5. Widget Studio ve widget'lar
 
-**Ayarlar → Widget'ler → Widget Studio** alanından kullanılabilir widget'ları yönet.
+**Ayarlar → Widget'ler → Widget Stüdyosu** alanından kullanılabilir widget'ları yönet.
 
 - Kartı etkinleştir veya kaldır.
 - Desteklenen kartlarda boyut, genişlik/yükseklik, kart yüzeyi, şekil, renk ve görünüm tercihlerini düzenle.
@@ -121,7 +121,7 @@ Dock ayarları desteklenen yerleşimlerde yön, satır sayısı, simge boyutu, a
 - Devam / son kullanılan medya bilgisi (kaynak uygulamanın desteklediği ölçüde)
 - Haber, spor ve döviz akışları
 
-Widget'ların boyut seçenekleri ve görüntülediği alan, kart türüne ve seçili temaya göre değişebilir. Her widget aynı seviyede etkileşimli değildir; bir karta dokunulduğunda ayrı bir düzenleyici açılmıyorsa kartın ayarlarını Widget Studio'dan kontrol et.
+Widget'ların boyut seçenekleri ve görüntülediği alan, kart türüne ve seçili temaya göre değişebilir. Her widget aynı seviyede etkileşimli değildir. Düzenleme için Stüdyo ekranındaki kalem düğmesini veya kartın kendi hızlı düzenleme penceresini kullan.
 
 ## 6. Canlı bilgi kartları
 
