@@ -82,7 +82,11 @@ object TvContentRepository {
                     } else ""
                     val genres = if (genreIndex >= 0) cursor.getString(genreIndex).orEmpty() else ""
                     val key = "$pkg|$title|$intent"
-                    val item = TvContentItem("$pkg:$id:$watchNext", pkg, title, description, poster, intent, engagement, watchNext, contentType, genres)
+                    // Bazı üretici TV sağlayıcıları _id alanını boş bırakır. Bu durumda
+                    // aynı uygulamadaki farklı içeriklere ortak kimlik verilmesi LazyRow'da
+                    // içeriklerin tekilleştirme sırasında kaybolmasına neden olur.
+                    val stableId = id.takeIf { it.isNotBlank() } ?: key.hashCode().toString()
+                    val item = TvContentItem("$pkg:$stableId:$watchNext", pkg, title, description, poster, intent, engagement, watchNext, contentType, genres)
                     val old = output[key]
                     if (old == null || (item.posterUri.isNotBlank() && old.posterUri.isBlank()) || (item.watchNext && !old.watchNext)) output[key] = item
                 }
