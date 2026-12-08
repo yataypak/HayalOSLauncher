@@ -628,6 +628,34 @@ private object IptvRepository {
             entry.copy(streamUrl = selected.optString("url"), versionLabel = selected.optString("name"))
         }
 
+    suspend fun loadStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+        withContext(Dispatchers.IO) {
+            val url = stremioEndpoint(source.address, "meta/series/${Uri.encode(series.seriesId)}.json")
+            val response = jsonRequest(url, source)
+            val meta = response.optJSONObject("meta") ?: response
+            val videos = meta.optJSONArray("videos") ?: JSONArray()
+            buildList {
+                for (i in 0 until minOf(videos.length(), 500)) {
+                    val video = videos.optJSONObject(i) ?: continue
+                    val id = video.optString("id")
+                    if (id.isBlank()) continue
+                    val season = video.optInt("season", 0)
+                    val episode = video.optInt("episode", i + 1)
+                    add(IptvEntry(
+                        id = "stremio:series:$id",
+                        name = video.optString("title").ifBlank { "Bölüm $episode" },
+                        streamUrl = "",
+                        group = "Sezon $season",
+                        logo = video.optString("thumbnail").ifBlank { series.logo },
+                        kind = "episode",
+                        seriesId = series.seriesId,
+                        description = video.optString("overview"),
+                        epgId = "series"
+                    ))
+                }
+            }
+        }
+
     suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
         if (source.epgUrl.isBlank()) return@withContext emptyList()
         val xml = downloadText(source.epgUrl, source)
@@ -1555,6 +1583,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
                         loading = false
                     }
+                } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
+                    scope.launch {
+                        loading = true
+                        runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
+                            .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
+                            .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
+                        loading = false
+                    }
                 } else if (item.streamUrl.isNotBlank()) {
                     playerEntry = item
                 }
@@ -1885,10 +1921,35 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                         }
                                                         loading = false
                                                     }
+                                                } else if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "stremio") {
+                                                    scope.launch {
+                                                        loading = true
+                                                        error = ""
+                                                        runCatching { IptvRepository.loadStremioEpisodes(itemSource, item) }
+                                                            .onSuccess { episodes ->
+                                                                if (episodes.isEmpty()) error = "Bu eklenti dizinin bölüm listesini sunmuyor."
+                                                                else {
+                                                                    entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } + episodes.map { it.copy(sourceId = item.sourceId) }
+                                                                    selectedSeriesId = item.seriesId
+                                                                    tab = "episode"
+                                                                    activeGroup = "Tümü"
+                                                                }
+                                                            }
+                                                            .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
+                                                        loading = false
+                                                    }
                                                 } else if (item.kind == "series" && item.seriesId.isNotBlank() && item.streamUrl.isBlank()) {
                                                     selectedSeriesId = item.seriesId
                                                     tab = "episode"
                                                     activeGroup = "Tümü"
+                                                } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
+                                                    scope.launch {
+                                                        loading = true
+                                                        runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
+                                                            .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
+                                                            .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
+                                                        loading = false
+                                                    }
                                                 } else if (item.streamUrl.isNotBlank()) {
                                                     playerEntry = item
                                                 }
