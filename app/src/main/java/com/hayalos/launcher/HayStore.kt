@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Environment
 import android.provider.OpenableColumns
@@ -38,6 +39,8 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -71,6 +74,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.io.DataOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -295,6 +301,14 @@ fun HayStorePage(onBack: () -> Unit) {
     var uploadUri by remember { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pendingDownloadId by remember { mutableLongStateOf(-1L) }
+    var pendingDownloadSha by remember { mutableStateOf("") }
+    var pendingDownloadApp by remember { mutableStateOf("") }
+    var catalogApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
+    var catalogQuery by rememberSaveable { mutableStateOf("") }
+    var catalogSourceUrl by rememberSaveable { mutableStateOf(prefs.getString("tv_catalog_source", TvStoreSourcePresets.first().url).orEmpty()) }
+    var customCatalogUrl by rememberSaveable { mutableStateOf("") }
+    var catalogMessage by remember { mutableStateOf("TV uygulama kataloğu hazır.") }
+    var catalogBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("HayStore sunucu adresini girerek mağazaya bağlan.") }
     var tab by rememberSaveable { mutableStateOf("Keşfet") }
     var authMode by rememberSaveable { mutableStateOf("Giriş") }
@@ -314,7 +328,20 @@ fun HayStorePage(onBack: () -> Unit) {
                 if (apkUri == null) {
                     message = "APK indirilemedi. İnternet bağlantısını ve mağaza adresini kontrol et."
                     pendingDownloadId = -1L
+                    pendingDownloadSha = ""
                     return
+                }
+                val expectedSha = pendingDownloadSha
+                if (expectedSha.isNotBlank()) {
+                    val verified = runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)
+                    if (!verified) {
+                        message = "${pendingDownloadApp.ifBlank { "Uygulama" }} için geliştirici imzası doğrulanamadı. Kurulum güvenlik nedeniyle durduruldu."
+                        manager.remove(completedId)
+                        pendingDownloadId = -1L
+                        pendingDownloadSha = ""
+                        pendingDownloadApp = ""
+                        return
+                    }
                 }
                 val installIntent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(apkUri, "application/vnd.android.package-archive")
@@ -323,6 +350,8 @@ fun HayStorePage(onBack: () -> Unit) {
                 runCatching { context.startActivity(installIntent) }
                     .onFailure { message = "İndirme tamamlandı ancak kurulum ekranı açılamadı: ${it.message}" }
                 pendingDownloadId = -1L
+                pendingDownloadSha = ""
+                pendingDownloadApp = ""
             }
         }
         ContextCompat.registerReceiver(context, receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -330,8 +359,30 @@ fun HayStorePage(onBack: () -> Unit) {
     }
 
 
+    fun loadTvCatalog(url: String = catalogSourceUrl) {
+        val safeUrl = url.trim()
+        if (!safeUrl.startsWith("https://", true)) {
+            catalogMessage = "Katalog kaynağı HTTPS kullanmalı."
+            return
+        }
+        if (catalogBusy) return
+        catalogBusy = true
+        catalogMessage = "TV uygulamaları yükleniyor…"
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { TvStoreCatalog.load(context, safeUrl) }
+                catalogApps = result
+                catalogSourceUrl = safeUrl
+                prefs.edit().putString("tv_catalog_source", safeUrl).apply()
+                catalogMessage = "${result.size} TV uygulaması bulundu. APK'lar geliştirici imzası kontrolünden geçer."
+            } catch (e: Exception) {
+                catalogMessage = e.message ?: "TV kataloğu alınamadı."
+            } finally { catalogBusy = false }
+        }
+    }
+
     fun refreshCatalog() {
-        if (server.isBlank()) { message = "Önce HayStore sunucu adresini gir."; return }
+        if (server.isBlank()) { message = "Önce HayStore API sunucu adresini gir."; return }
         if (busy) return
         busy = true
         message = "Uygulamalar yükleniyor…"
@@ -426,7 +477,7 @@ fun HayStorePage(onBack: () -> Unit) {
             Icon(Icons.Rounded.Apps, null, tint = Color(0xFFFFD36F), modifier = Modifier.size(38.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("Keşfet", "Paylaş", "Hesabım").forEach { item ->
+            listOf("Keşfet", "TV Kataloğu", "Kaynaklar", "Paylaş", "Hesabım").forEach { item ->
                 FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(11.dp), selected = tab == item, onClick = { tab = item }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
                         .background(if (focused || tab == item) Color(0xFF24465A) else Color(0xFF151E2A)),
@@ -436,24 +487,115 @@ fun HayStorePage(onBack: () -> Unit) {
                 }
             }
         }
-        if (server.isBlank()) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF121C29)).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Mağaza sunucusunu bağla", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("HayStore topluluk kataloğu, güvenli APK yükleme ve kullanıcı hesapları için bir mağaza sunucusuna ihtiyaç duyar.", color = Color(0xFF9DAFC4), fontSize = 10.sp)
-                OutlinedTextField(value = server, onValueChange = { server = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Sunucu adresi") }, placeholder = { Text("https://uygulamalar.ornek.com") }, singleLine = true,
-                    colors = hayStoreFieldColors())
-                GlassButton("Sunucuya bağlan", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
-                Text("Önerilen açık kaynak sunucu: github.com/Dim145/fdroid-store", color = Color(0xFF9DAFC4), fontSize = 9.sp)
-            }
-        } else {
+        if (server.isNotBlank()) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF121C29)).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(server, color = Color(0xFF9DAFC4), fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Sunucuyu değiştir", color = Color(0xFFFFD36F), fontSize = 9.sp, modifier = Modifier.clickable { server = "" })
             }
-            when (tab) {
+        } else if (tab == "Keşfet" || tab == "Paylaş" || tab == "Hesabım") {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF121C29)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("HayStore topluluk sunucusu", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Kullanıcı hesabı ve APK paylaşımı için uyumlu bir HayStore API sunucusu gerekir. TV Kataloğu sekmesi bağımsız hazır kaynakları kullanır.", color = Color(0xFF9DAFC4), fontSize = 10.sp)
+                OutlinedTextField(value = server, onValueChange = { server = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("HayStore API sunucu adresi") }, placeholder = { Text("https://magaza.ornek.com") }, singleLine = true,
+                    colors = hayStoreFieldColors())
+                GlassButton("Sunucuya bağlan", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
+            }
+        }
+        when (tab) {
+                "TV Kataloğu" -> {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it },
+                            modifier = Modifier.weight(1f), singleLine = true, label = { Text("TV uygulaması ara") },
+                            colors = hayStoreFieldColors())
+                        Spacer(Modifier.width(8.dp))
+                        GlassButton(if (catalogBusy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { loadTvCatalog() })
+                    }
+                    Text(catalogMessage, color = Color(0xFF9DAFC4), fontSize = 9.sp)
+                    val visibleCatalogApps = catalogApps.filter {
+                        catalogQuery.isBlank() || it.name.contains(catalogQuery, true) ||
+                            it.summary.contains(catalogQuery, true) || it.category.contains(catalogQuery, true)
+                    }
+                    visibleCatalogApps.forEach { app ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xFF141E2B)).border(1.dp, Color(0xFF26384A), RoundedCornerShape(13.dp))
+                            .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp))
+                                .background(Brush.linearGradient(listOf(Color(0xFF1B9B8A), Color(0xFF5354A3)))),
+                                contentAlignment = Alignment.Center) {
+                                Text(app.name.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Black)
+                                if (app.iconUrl.startsWith("https://")) AsyncImage(
+                                    model = app.iconUrl, contentDescription = app.name,
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(app.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(app.summary, color = Color(0xFFA7B7C9), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("${app.category} • ★ ${app.stars} • ${app.versionName}", color = Color(0xFF6FD8C0), fontSize = 8.sp, maxLines = 1)
+                            }
+                            val apk = app.compatibleApk()
+                            GlassButton("İndir", Icons.Rounded.Download, onClick = {
+                                if (apk == null) catalogMessage = "Bu uygulama TV işlemcin için uygun APK içermiyor."
+                                else if (app.certificateSha256.length != 64) catalogMessage = "Geliştirici imza bilgisi eksik; güvenli kurulum için indirme engellendi."
+                                else runCatching {
+                                    val request = DownloadManager.Request(Uri.parse(apk.url))
+                                        .setTitle(app.name)
+                                        .setDescription("TV uygulaması indiriliyor • geliştirici imzası kontrol edilecek")
+                                        .setMimeType("application/vnd.android.package-archive")
+                                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                        .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, apk.name)
+                                    pendingDownloadSha = app.certificateSha256
+                                    pendingDownloadApp = app.name
+                                    pendingDownloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                    catalogMessage = "${app.name} indiriliyor. Kurulum öncesi imza kontrol edilecek."
+                                }.onFailure { catalogMessage = it.message ?: "İndirme başlatılamadı." }
+                            })
+                        }
+                    }
+                    if (visibleCatalogApps.isEmpty()) Text("Aramana uygun TV uygulaması bulunamadı.", color = Color(0xFF9DAFC4), fontSize = 10.sp)
+                }
+                "Kaynaklar" -> {
+                    Text("Hazır uygulama katalogları", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Open Shelf doğrudan HayalOS içinde listelenir. Diğer kaynaklar kendi resmî kataloglarında açılır; her kaynak farklı katalog biçimi kullanabilir.", color = Color(0xFF9DAFC4), fontSize = 9.sp)
+                    TvStoreSourcePresets.forEach { source ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xFF141E2B)).border(1.dp, Color(0xFF26384A), RoundedCornerShape(13.dp))
+                            .padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(source.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(source.description, color = Color(0xFFA7B7C9), fontSize = 9.sp)
+                            Text(source.url, color = Color(0xFF72D6B1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            GlassButton(if (source.catalogJson) "HayStore kataloğunda kullan" else "Resmî kataloğu aç",
+                                if (source.catalogJson) Icons.Rounded.Verified else Icons.Rounded.OpenInNew,
+                                onClick = {
+                                    if (source.catalogJson) {
+                                        catalogSourceUrl = source.url
+                                        tab = "TV Kataloğu"
+                                        loadTvCatalog(source.url)
+                                    } else runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.url)))
+                                    }.onFailure { catalogMessage = "Katalog açılamadı." }
+                                })
+                        }
+                    }
+                    Text("Kendi katalog sunucunu ekle", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = customCatalogUrl, onValueChange = { customCatalogUrl = it },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text("HTTPS katalog JSON adresi") },
+                        placeholder = { Text("https://ornek.com/catalog.json") },
+                        colors = hayStoreFieldColors())
+                    GlassButton("Kaynağı kullan", Icons.Rounded.Refresh, onClick = {
+                        val url = customCatalogUrl.trim()
+                        if (url.startsWith("https://", true)) {
+                            catalogSourceUrl = url
+                            tab = "TV Kataloğu"
+                            loadTvCatalog(url)
+                        } else catalogMessage = "Kaynak adresi HTTPS ile başlamalı."
+                    })
+                }
                 "Keşfet" -> {
                     OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                         singleLine = true, label = { Text("Mağazada uygulama ara") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -573,6 +715,31 @@ fun HayStorePage(onBack: () -> Unit) {
             Text(message, color = Color(0xFFB7C7D9), fontSize = 9.sp)
         }
     }
+}
+
+
+private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String): Boolean {
+    if (expectedSha256.length != 64 || expectedSha256.any { it !in "0123456789abcdefABCDEF" }) return false
+    val temp = File.createTempFile("haystore-verify-", ".apk", context.cacheDir)
+    try {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(temp).use { output -> input.copyTo(output) }
+        } ?: return false
+        val flags = if (android.os.Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val info = context.packageManager.getPackageArchiveInfo(temp.absolutePath, flags) ?: return false
+        val signatures = if (android.os.Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        } ?: return false
+        return signatures.any { signature ->
+            val digest = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString("") { byte -> "%02x".format(byte) }
+            digest.equals(expectedSha256, ignoreCase = true)
+        }
+    } finally { temp.delete() }
 }
 
 @Composable
