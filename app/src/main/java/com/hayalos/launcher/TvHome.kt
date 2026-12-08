@@ -1378,9 +1378,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
                             onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + movieItems.size) % movieItems.size }) { focusedArrow ->
-                            Icon(Icons.Rounded.ChevronLeft, null,
-                                tint = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
-                                modifier = Modifier.fillMaxSize().padding(2.dp))
+                            Text("‹", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
+                                fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                         repeat(minOf(movieItems.size.coerceAtLeast(1), 8)) { dot ->
                             Box(Modifier.width(if (dot == featuredIndex % 8) 13.dp else 4.dp)
@@ -1391,9 +1390,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Medium)
                         FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
                             onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % movieItems.size }) { focusedArrow ->
-                            Icon(Icons.Rounded.ChevronRight, null,
-                                tint = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
-                                modifier = Modifier.fillMaxSize().padding(2.dp))
+                            Text("›", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
+                                fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
