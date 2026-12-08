@@ -88,23 +88,23 @@ data class AppTheme(
 // On TV teması: beş renk varyasyonu ve beş ayrı raf/ana ekran düzeni.
  // Eski kimlikler korunur; kayıtlı kullanıcı tema tercihleri bozulmaz.
 val Themes = listOf(
-    AppTheme("midnight", "CAM GLASS", "Ana tema yerleşimi • buzlu cam ve gümüş tonları",
-        Hues("Cam Glass", Color(0xFFB8DCE8), Color(0xFF628A9A), Color(0xFFE4F6FA)),
-        Color(0xCC17242B), Color(0x88B8DCE8), Color(0x44628A9A), 18.dp, false, FontWeight.Bold, false,
+    AppTheme("midnight", "MOSAIC • KEHRİBAR", "Ana tema • özgün Mosaic görünümü",
+        Hues("Amber", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)),
+        Color(0xCC211713), Color(0x66FFC36B), Color(0x33B66A37), 12.dp, true, FontWeight.Bold, false,
         light = false, tile = 2, dockStyle = 2),
-    AppTheme("aurora", "ANTRASİT", "Ana tema yerleşimi • koyu grafit ve çelik gri",
-        Hues("Antrasit", Color(0xFFB6C0CA), Color(0xFF65717D), Color(0xFFE0E6EB)),
-        Color(0xCC1B2026), Color(0x88B6C0CA), Color(0x4465717D), 14.dp, false, FontWeight.Bold, false,
+    AppTheme("aurora", "ANTRASİT", "Ana yerleşim • tek renkli grafit ve çelik tonları",
+        Hues("Antrasit", Color(0xFFC4CDD5), Color(0xFF65717D), Color(0xFFE5E9ED)),
+        Color(0xCC14191E), Color(0x88C4CDD5), Color(0x4465717D), 14.dp, false, FontWeight.Bold, false,
         light = false, tile = 2, dockStyle = 2),
-    AppTheme("ember", "KIZIL", "Ana tema yerleşimi • derin kızıl ve bordo",
-        Hues("Kızıl", Color(0xFFFF5268), Color(0xFF9D203A), Color(0xFFFFA0AA)),
+    AppTheme("ember", "KIZIL", "Ana yerleşim • tek renkli kızıl ve bordo tonları",
+        Hues("Kızıl", Color(0xFFFF5268), Color(0xFF9D203A), Color(0xFFFFAAB4)),
         Color(0xCC240D14), Color(0x88FF5268), Color(0x449D203A), 14.dp, false, FontWeight.Bold, false,
         light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-ruby", "MERCAN", "Ana tema yerleşimi • canlı mercan ve sıcak pembe",
+    AppTheme("mosaic-ruby", "MERCAN", "Ana yerleşim • tek renkli mercan tonları",
         Hues("Mercan", Color(0xFFFF8A72), Color(0xFFC94F57), Color(0xFFFFC1A8)),
         Color(0xCC281713), Color(0x88FF8A72), Color(0x44C94F57), 16.dp, false, FontWeight.Bold, false,
         light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-violet", "İSLAMİ YEŞİL", "Ana tema yerleşimi • derin zümrüt ve yeşil tonları",
+    AppTheme("mosaic-violet", "İSLAMİ YEŞİL", "Ana yerleşim • tek renkli zümrüt ve yeşil tonları",
         Hues("İslami Yeşil", Color(0xFF4CCB86), Color(0xFF176B46), Color(0xFFA6E8C1)),
         Color(0xCC0B2016), Color(0x884CCB86), Color(0x44176B46), 16.dp, false, FontWeight.Bold, false,
         light = false, tile = 2, dockStyle = 2),
@@ -113,7 +113,7 @@ val Themes = listOf(
         Color(0xCC10212B), Color(0x6669D6E8), Color(0x33287F9A), 18.dp, false, FontWeight.Bold, true,
         light = false, tile = 1, dockStyle = 1),
     AppTheme("atlas", "ATLAS", "Medya merkezi • devam et, film-dizi kartları ve canlı TV rafları",
-        Hues("Atlas", Color(0xFFFFC56E), Color(0xFFB8792E), Color(0xFFFFE2A6)),
+        Hues("Atlas", Color(0xFFFFC56E), Color(0xFF9A682F), Color(0xFFFFE2A6)),
         Color(0xCC211B12), Color(0x66FFC56E), Color(0x33B8792E), 16.dp, false, FontWeight.Bold, true,
         light = false, tile = 1, dockStyle = 1),
     AppTheme("zen", "ZEN", "Sakin minimalist görünüm • geniş boşluklar ve sade medya kontrolleri",
@@ -125,7 +125,7 @@ val Themes = listOf(
         Color(0xCC21120E), Color(0x66FF9A6A), Color(0x33B84A35), 22.dp, false, FontWeight.Bold, true,
         light = false, tile = 1, dockStyle = 1),
     AppTheme("vatan", "VATAN", "Yaşam odaklı düzen • namaz, Kur'an ve favori rafları",
-        Hues("Vatan", Color(0xFF7CD7A4), Color(0xFF2F8D5D), Color(0xFFFFD078)),
+        Hues("Vatan", Color(0xFF7CD7A4), Color(0xFF2F8D5D), Color(0xFFC0EBD0)),
         Color(0xCC102016), Color(0x667CD7A4), Color(0x332F8D5D), 16.dp, false, FontWeight.Bold, true,
         light = false, tile = 1, dockStyle = 1)
 )
@@ -212,7 +212,7 @@ fun Panel(
                         Brush.linearGradient(
                             listOf(
                                 panelTheme.hues.a.copy(alpha = 0.55f * surfaceAlpha),
-                                Color(0x66304058).copy(alpha = surfaceAlpha),
+                                themeColor(Color(0x66304058), panelTheme).copy(alpha = surfaceAlpha),
                                 panelTheme.hues.b.copy(alpha = 0.38f * surfaceAlpha)
                             )
                         )
@@ -243,7 +243,7 @@ fun Panel(
                         Brush.linearGradient(
                             listOf(
                                 panelTheme.hues.a.copy(alpha = 0.38f * surfaceAlpha),
-                                Color.White.copy(alpha = 0.12f * surfaceAlpha),
+                                themeColor(Color.White.copy(alpha = 0.12f), panelTheme).copy(alpha = surfaceAlpha),
                                 panelTheme.hues.b.copy(alpha = 0.22f * surfaceAlpha)
                             )
                         ),
@@ -360,7 +360,7 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed
     val t = animated?.value ?: 0.8f
     val background = tvThemeBackground(theme.id)
     Canvas(Modifier.fillMaxSize()) {
-        drawRect(background.base)
+        drawRect(if (theme.id == "midnight") background.base else themeColor(background.base, theme))
         background.glows.forEachIndexed { index, glow ->
             val drift = if (animate) sin(t + index * 1.7f) * 0.018f else 0f
             val center = Offset(size.width * (glow.x + drift), size.height * glow.y)
@@ -368,8 +368,8 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed
             drawCircle(
                 Brush.radialGradient(
                     colors = listOf(
-                        glow.color.copy(alpha = 0.38f),
-                        glow.color.copy(alpha = 0.16f),
+                        (if (theme.id == "midnight") glow.color else themeColor(glow.color, theme)).copy(alpha = 0.38f),
+                        (if (theme.id == "midnight") glow.color else themeColor(glow.color, theme)).copy(alpha = 0.16f),
                         Color.Transparent
                     ),
                     center = center,
@@ -408,7 +408,12 @@ fun HeroBanner(title: String, subtitle: String, cta: String, onCta: () -> Unit, 
             Text(LocalBrandName.current, color = Ink.text, fontSize = 30.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(subtitle, color = h.a, fontSize = 9.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(8.dp))
-            GlassButton(cta, Icons.Rounded.PlayArrow, onClick = onCta)
+            GlassButton(cta, Icons.Rounded.PlayArrow, onClick = onCta,
+    AppTheme("mosaic-glass", "CAM GLASS", "Ana yerleşim • tek renkli buzlu cam ve gümüş tonları",
+        Hues("Cam Glass", Color(0xFFB8DCE8), Color(0xFF628A9A), Color(0xFFE4F6FA)),
+        Color(0xCC17242B), Color(0x88B8DCE8), Color(0x44628A9A), 18.dp, false, FontWeight.Bold, false,
+        light = false, tile = 2, dockStyle = 2)
+)
         }
     }
 }
