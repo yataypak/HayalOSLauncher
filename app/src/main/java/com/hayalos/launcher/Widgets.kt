@@ -91,6 +91,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -156,7 +157,7 @@ fun rememberTvKeyboardGate(): Pair<Boolean, Modifier> {
     LaunchedEffect(editing) {
         if (editing) { delay(80L); keyboard?.show() } else keyboard?.hide()
     }
-    val gate = Modifier.clickable { editing = true }
+    val gate = Modifier.onFocusChanged { if (!it.isFocused) editing = false }.clickable { editing = true }
     return editing to gate
 }
 
