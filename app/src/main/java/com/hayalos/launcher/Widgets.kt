@@ -91,11 +91,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -161,14 +156,7 @@ fun rememberTvKeyboardGate(): Pair<Boolean, Modifier> {
     LaunchedEffect(editing) {
         if (editing) { delay(80L); keyboard?.show() } else keyboard?.hide()
     }
-    val gate = Modifier
-        .onPreviewKeyEvent { event ->
-            if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
-                editing = true
-                true
-            } else false
-        }
-        .clickable { editing = true }
+    val gate = Modifier.clickable { editing = true }
     return editing to gate
 }
 
