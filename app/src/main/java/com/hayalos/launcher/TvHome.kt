@@ -1657,7 +1657,7 @@ private fun MosaicContentShelf(
                 ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
-                val categoryColor = HayalCategoryPalette[index % HayalCategoryPalette.size]
+                val categoryColor = themeColor(HayalCategoryPalette[index % HayalCategoryPalette.size], LocalTheme.current)
                 FocusBox(Modifier.height(24.dp).widthIn(min = 50.dp, max = 108.dp),
                     HayalCategoryRibbonShape(),
                     onClick = { selectedCategory = category }) { focused ->
