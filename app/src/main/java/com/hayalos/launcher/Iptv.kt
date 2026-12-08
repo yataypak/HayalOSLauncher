@@ -2778,7 +2778,10 @@ private fun IptvPlayerScreen(
                             Modifier.fillMaxWidth().height(if (item.kind == "movie" || item.kind == "series") 72.dp else 58.dp),
                             RoundedCornerShape(10.dp),
                             selected = selected,
-                            onClick = { onSelect(item) }
+                            onClick = {
+                                if (item.kind == "series") selectedSeason = "Tümü"
+                                onSelect(item)
+                            }
                         ) { focused ->
                             Row(
                                 Modifier.fillMaxSize().padding(6.dp),
