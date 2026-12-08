@@ -310,9 +310,15 @@ object MobileMediaContentRepository {
             .sortedWith(compareByDescending<MobileMediaContent> { it.playing }.thenByDescending { it.lastPlayedAt })
             .forEach { item ->
                 val old = merged[item.id]
-                if (old == null || item.playing || item.artBitmap != null || (old.artUri.isBlank() && item.artUri.isNotBlank())) {
-                    merged[item.id] = item
-                }
+                // Aynı başlık tekrar okunduğunda en yeni oynatma konumu ve zaman damgası
+                // korunmalı. Eski koşul yalnızca oynatılan/kapaklı kayıtları değiştiriyor,
+                // duraklatılmış oturumların ilerleme bilgisini önbellekte eski bırakıyordu.
+                val isNewer = old == null || item.lastPlayedAt > old.lastPlayedAt
+                val sameTimeHasBetterData = old != null && item.lastPlayedAt == old.lastPlayedAt &&
+                    ((item.playing && !old.playing) ||
+                        (item.artBitmap != null && old.artBitmap == null) ||
+                        (old.artUri.isBlank() && item.artUri.isNotBlank()))
+                if (isNewer || sameTimeHasBetterData) merged[item.id] = item
             }
         return merged.values.sortedWith(
             compareByDescending<MobileMediaContent> { it.playing }
