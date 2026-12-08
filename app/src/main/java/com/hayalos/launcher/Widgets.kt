@@ -348,16 +348,19 @@ fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, 
     val isRain = code in setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)
     val isWind = windy || code in setOf(45, 48)
     val isSunny = code == 0 || code == 1
+    val activeTheme = LocalTheme.current
+    val sunTint = themeColor(Color(0xFFFFC857), activeTheme)
+    val rainTint = themeColor(Color(0xFF65BFFF), activeTheme)
     Canvas(modifier.size(46.dp)) {
         val w = size.width
         val h = size.height
         val cloud = if (isSunny) tint.copy(alpha = 0.22f) else tint.copy(alpha = 0.88f)
         if (isSunny) {
             val sun = Offset(w * 0.50f, h * 0.40f)
-            drawCircle(themeColor(Color(0xFFFFC857), LocalTheme.current), w * 0.19f, sun)
+            drawCircle(sunTint, w * 0.19f, sun)
             for (i in 0 until 8) {
                 val a = Math.toRadians(i * 45.0)
-                drawLine(themeColor(Color(0xFFFFC857), LocalTheme.current), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.25f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.25f), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.34f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.34f), w * 0.035f, cap = StrokeCap.Round)
+                drawLine(sunTint, Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.25f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.25f), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.34f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.34f), w * 0.035f, cap = StrokeCap.Round)
             }
         } else {
             drawCircle(cloud, w * 0.19f, Offset(w * 0.38f, h * 0.45f))
@@ -368,7 +371,7 @@ fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, 
         if (isRain) repeat(5) { i ->
             val x = w * (0.28f + i * 0.11f)
             val y = h * (0.75f + ((phase + i * 0.19f) % 1f) * 0.16f)
-            drawLine(themeColor(Color(0xFF65BFFF), LocalTheme.current), Offset(x, y), Offset(x - w * 0.045f, y + h * 0.12f), w * 0.045f, cap = StrokeCap.Round)
+            drawLine(rainTint, Offset(x, y), Offset(x - w * 0.045f, y + h * 0.12f), w * 0.045f, cap = StrokeCap.Round)
         }
         if (isSnow) repeat(6) { i ->
             val x = w * (0.22f + i * 0.11f)
