@@ -85,7 +85,7 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// On TV teması: beş renk varyasyonu ve beş ayrı raf/ana ekran düzeni.
+// On TV teması: özgün ana tema, beş tek renkli palet ve beş ayrı yerleşim.
  // Eski kimlikler korunur; kayıtlı kullanıcı tema tercihleri bozulmaz.
 val Themes = listOf(
     AppTheme("midnight", "MOSAIC • KEHRİBAR", "Ana tema • özgün Mosaic görünümü",
