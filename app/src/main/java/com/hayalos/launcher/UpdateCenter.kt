@@ -457,7 +457,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text(statusText, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 if (installMessage.isNotBlank()) Text(installMessage, color = Ink.muted, fontSize = 11.sp)
                 if (installState == "permission_required") {
-                    GlassButton("APK yükleme iznini aç", Icons.Rounded.Security, Modifier.fillMaxWidth()) {
+                    GlassButton("APK yükleme iznini aç", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
                         val permissionIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         runCatching { ctx.startActivity(permissionIntent) }
