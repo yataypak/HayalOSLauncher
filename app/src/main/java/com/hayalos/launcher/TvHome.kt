@@ -1652,6 +1652,12 @@ private fun MosaicContentShelf(
     onAction: () -> Unit
 ) {
     val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
+    val shelfAccent = when (categoryType) {
+        "movie" -> Color(0xFFFFC85A)
+        "series" -> Color(0xFF65DAD4)
+        "live" -> Color(0xFFFFA66B)
+        else -> accent
+    }
     var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
     val filteredEntries = remember(entries, selectedCategory, categoryType) {
         if (selectedCategory == "Tümü") entries
@@ -1672,23 +1678,21 @@ private fun MosaicContentShelf(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.width(34.dp).height(if (compact) 82.dp else 129.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(themeColor(Color(0xFF101827), LocalTheme.current))
-                .border(1.dp, themeColor(Color(0x66FFC400), LocalTheme.current), RoundedCornerShape(6.dp)),
+            Modifier.width(if (compact) 34.dp else 38.dp).height(if (compact) 82.dp else 129.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(shelfAccent.copy(alpha = .075f))
+                .border(1.dp, shelfAccent.copy(alpha = .42f), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxHeight().width(1.dp)) {
-                drawLine(accent.copy(alpha = .48f),
+            androidx.compose.foundation.Canvas(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(2.dp)) {
+                drawLine(shelfAccent.copy(alpha = .9f),
                     androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
                     androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
-                    1.dp.toPx())
+                    1.5.dp.toPx())
             }
             Text(title, modifier = Modifier.graphicsLayer { rotationZ = -90f },
-                color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black,
-                letterSpacing = 1.2.sp, maxLines = 1)
-            Text("${filteredEntries.size}", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
-                color = themeColor(Color(0xFFFFD65C), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                color = shelfAccent, fontSize = if (compact) 9.sp else 10.sp,
+                fontWeight = FontWeight.Black, letterSpacing = 1.25.sp, maxLines = 1)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(if (compact) 16.dp else 25.dp), verticalAlignment = Alignment.CenterVertically) {
