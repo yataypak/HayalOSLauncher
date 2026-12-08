@@ -2741,7 +2741,7 @@ private fun IptvPlayerScreen(
 
         if (volumeVisible) {
             Column(
-                Modifier.align(Alignment.CenterEnd).padding(end = 22.dp)
+                Modifier.align(Alignment.CenterEnd).padding(end = if (overlayVisible) 286.dp else 22.dp)
                     .width(48.dp).height(176.dp).clip(RoundedCornerShape(24.dp))
                     .background(Color(0xE616202D)).padding(vertical = 12.dp, horizontal = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
