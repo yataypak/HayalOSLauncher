@@ -569,6 +569,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "recent" -> RecentAppsPage(ui) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
+                "su" -> SuAssistantPage(ui.apps, ui.open, { target -> page = target }) { page = "home" }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "settings" }, settingsOnly = true)
