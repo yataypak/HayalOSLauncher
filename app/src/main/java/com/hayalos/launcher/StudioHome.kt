@@ -780,9 +780,18 @@ private fun StudioHomeContent(ui: UiCtx) {
     var showWidgetPicker by remember { mutableStateOf(false) }
     var showResetLayout by remember { mutableStateOf(false) }
     var layoutProfile by remember(themeId) { mutableStateOf("standart") }
+    var widgetCategory by remember { mutableStateOf("Tümü") }
     val layoutId = "$themeId.$layoutProfile"
     LaunchedEffect(layoutId) { WidgetLayoutState.load(context, layoutId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
+    val categorizedVisible = visible.filter { key ->
+        when (widgetCategory) {
+            "Bilgi" -> key in setOf("clock", "weather", "prayer", "quran", "calendar", "world", "news", "sports", "exchange")
+            "Medya" -> key in setOf("media", "continue", "recent", "favorites", "appcards")
+            "Araçlar" -> key in setOf("system", "quick", "analog", "notes", "timer")
+            else -> true
+        }
+    }
     val hiddenWidgetKeys = HayalWidgetKeys.filter { key -> key !in visible }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -801,13 +810,18 @@ private fun StudioHomeContent(ui: UiCtx) {
             GlassButton("Sinema", Icons.Rounded.AspectRatio, selected = layoutProfile == "sinema") { layoutProfile = "sinema" }
             GlassButton("Minimal", Icons.Rounded.Tune, selected = layoutProfile == "minimal") { layoutProfile = "minimal" }
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf("Tümü", "Bilgi", "Medya", "Araçlar").forEach { category ->
+                GlassButton(category, Icons.Rounded.FilterList, selected = widgetCategory == category) { widgetCategory = category }
+            }
+        }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(210.dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(visible, key = { it }, span = { key -> GridItemSpan(if (WidgetLayoutState.width(key).coerceAtMost(maxWidgetWidth) > 210) maxLineSpan else 1) }) { key ->
+            items(categorizedVisible, key = { it }, span = { key -> GridItemSpan(if (WidgetLayoutState.width(key).coerceAtMost(maxWidgetWidth) > 210) maxLineSpan else 1) }) { key ->
                 val customWidth = WidgetLayoutState.width(key).coerceIn(120, maxWidgetWidth)
                 val customHeight = WidgetLayoutState.height(key)
                 val visibleWidgetKeys = visible.toSet()
@@ -816,7 +830,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                 Column(Modifier.widthIn(max = customWidth.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     FocusBox(
                         Modifier.width(customWidth.dp).height(customHeight.dp)
-                            .pointerInput(key, themeId) {
+                            .pointerInput(key, layoutId) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val longPress = awaitLongPressOrCancellation(down.id)
@@ -833,7 +847,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                                             if (maxOf(abs(dragX), abs(dragY)) > 48.dp.toPx()) {
                                                 val horizontal = abs(dragX) >= abs(dragY)
                                                 WidgetLayoutState.moveVisibleDirectional(
-                                                    context, themeId, key,
+                                                    context, layoutId, key,
                                                     dx = if (horizontal) if (dragX > 0f) 1 else -1 else 0,
                                                     dy = if (!horizontal) if (dragY > 0f) 1 else -1 else 0,
                                                     columns = columns,
@@ -872,6 +886,10 @@ private fun StudioHomeContent(ui: UiCtx) {
         if (visible.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
                 Text("Widget'ları Ayarlar bölümündeki ilgili özellikleri etkinleştirerek ana ekrana ekleyebilirsin.", color = Ink.muted, fontSize = 11.sp)
+            }
+        } else if (categorizedVisible.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+                Text("Bu kategoride gösterilecek etkin widget yok.", color = Ink.muted, fontSize = 11.sp)
             }
         }
         if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 38.dp)
