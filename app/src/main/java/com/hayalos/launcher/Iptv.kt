@@ -2631,8 +2631,7 @@ private fun IptvSettingsContent(
                 )
             }
         }
-        if (settingsSection == "all" || settingsSection == "catalog")
-) {
+        if (settingsSection == "all" || settingsSection == "catalog") {
         Text("İçerik ve liste yönetimi", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
             IptvPreferenceSwitch("Yetişkin içerikleri gizle", "Yetişkin içerikleri listelerden saklar. Gizlemeyi kapatmak için PIN gerekir.", hideAdult) {
