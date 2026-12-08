@@ -188,7 +188,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                                 Text("Ses  %" + (if (muted) 0 else vol * 100 / max), color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Canvas(Modifier.fillMaxWidth().height(14.dp)) {
                                     val hh = 8.dp.toPx(); val y = (size.height - hh) / 2f
-                                    drawRoundRect(themeColor(Color(0x33FFFFFF), LocalTheme.current), Offset(0f, y), Size(size.width, hh), androidx.compose.ui.geometry.CornerRadius(hh / 2))
+                                    drawRoundRect(h.a.copy(alpha = .20f), Offset(0f, y), Size(size.width, hh), androidx.compose.ui.geometry.CornerRadius(hh / 2))
                                     val w = size.width * (if (muted) 0f else vol.toFloat() / max)
                                     drawRoundRect(Brush.horizontalGradient(listOf(h.a, h.b)), Offset(0f, y), Size(w.coerceAtLeast(hh), hh), androidx.compose.ui.geometry.CornerRadius(hh / 2))
                                     drawCircle(Color.White, 6.dp.toPx(), Offset(w.coerceAtLeast(hh) - hh / 2, size.height / 2f))
