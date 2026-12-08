@@ -1217,6 +1217,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         }
     }
 
+    fun openHomeMediaEntry(item: MosaicMediaEntry?) {
+        if (item == null) { ui.go("iptv"); return }
+        if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+            ui.go("iptv")
+        } else openMosaicContent(context, item)
+    }
+
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -1229,7 +1237,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             FocusBox(
                 Modifier.weight(.82f).fillMaxHeight(),
                 RoundedCornerShape(13.dp),
-                onClick = { ui.go("iptv") }
+                onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
@@ -1299,19 +1307,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         }
 
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
-            onEntryClick = { item ->
-                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
-                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-                    ui.go("iptv")
-                } else openMosaicContent(context, item)
-            }) { ui.go("iptv") }
+            onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
-            onEntryClick = { item ->
-                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
-                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-                    ui.go("iptv")
-                } else openMosaicContent(context, item)
-            }) { ui.go("iptv") }
+            onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
         MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", actionLabel = "DÜZENLE",
             onEntryClick = { item ->
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
