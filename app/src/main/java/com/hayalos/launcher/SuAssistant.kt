@@ -326,6 +326,12 @@ fun SuAssistantPage(
                         voiceModelStatus = if (percent in 1..99) "Türkçe ses modeli indiriliyor: %$percent" else "Türkçe ses modeli hazırlanıyor…"
                     }
                 }
+                if (!voiceAllowed) {
+                    offlineSpeech.stopListeningOnly()
+                    wakeListening = false
+                    listening = false
+                    return@launch
+                }
                 voiceModelStatus = "Türkçe çevrimdışı ses tanıma hazır."
                 offlineSpeech.startWakeWord(
                     onStatus = { message -> hasUserCommand = false; answer = message },
