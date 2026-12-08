@@ -777,13 +777,14 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     if (pinDialog) {
+        val (pinEditing, pinKeyboardGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = { pinDialog = false; currentPin = ""; newPin = ""; pinError = "" },
             title = { Text("Ebeveyn PIN'i") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (advanced.hasPin) OutlinedTextField(currentPin, { currentPin = it.filter(Char::isDigit).take(8) }, label = { Text("Mevcut PIN") }, singleLine = true)
-                    OutlinedTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) }, label = { Text("Yeni PIN (4–8 hane)") }, singleLine = true)
+                    if (advanced.hasPin) OutlinedTextField(currentPin, { currentPin = it.filter(Char::isDigit).take(8) }, readOnly = !pinEditing, modifier = Modifier.fillMaxWidth().then(pinKeyboardGate), label = { Text("Mevcut PIN") }, singleLine = true)
+                    OutlinedTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) }, readOnly = !pinEditing, modifier = Modifier.fillMaxWidth().then(pinKeyboardGate), label = { Text("Yeni PIN (4–8 hane)") }, singleLine = true)
                     if (pinError.isNotBlank()) Text(pinError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
             },
@@ -804,13 +805,14 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     profileDialog?.let { target ->
+        val (profilePinEditing, profilePinGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = { profileDialog = null; currentPin = ""; pinError = "" },
             title = { Text("Profil geçişi") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Ebeveyn PIN'ini girin.")
-                    OutlinedTextField(currentPin, { currentPin = it.filter(Char::isDigit).take(8) }, label = { Text("PIN") }, singleLine = true)
+                    OutlinedTextField(currentPin, { currentPin = it.filter(Char::isDigit).take(8) }, readOnly = !profilePinEditing, modifier = Modifier.fillMaxWidth().then(profilePinGate), label = { Text("PIN") }, singleLine = true)
                     if (pinError.isNotBlank()) Text(pinError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
             },
@@ -827,6 +829,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     if (allowedPinDialog) {
+        val (allowedPinEditing, allowedPinGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = {
                 allowedPinDialog = false
@@ -838,7 +841,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Çocuk profilinin uygulama izinlerini değiştirmek için ebeveyn PIN'ini girin.")
-                    OutlinedTextField(allowedPin, { allowedPin = it.filter(Char::isDigit).take(8) }, label = { Text("Ebeveyn PIN'i") }, singleLine = true)
+                    OutlinedTextField(allowedPin, { allowedPin = it.filter(Char::isDigit).take(8) }, readOnly = !allowedPinEditing, modifier = Modifier.fillMaxWidth().then(allowedPinGate), label = { Text("Ebeveyn PIN'i") }, singleLine = true)
                     if (allowedPinError.isNotBlank()) Text(allowedPinError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
             },
