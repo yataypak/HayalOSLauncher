@@ -403,6 +403,7 @@ fun SuAssistantPage(
             GlassButton("Komutu gönder", Icons.Rounded.Send, onClick = { runCommand(command) })
             GlassButton(if (listening) "Dinleniyor…" else "Sesli komut", Icons.Rounded.Mic, onClick = { startVoiceCommand() })
         }
+        Text(voiceModelStatus, color = Color(0xFF9DADBF), fontSize = 10.sp)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                 .background(Color(0xFF101722)).padding(16.dp),
