@@ -306,7 +306,8 @@ fun HayStorePage(onBack: () -> Unit) {
     var pendingDownloadApp by remember { mutableStateOf("") }
     var catalogApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
-    var catalogVisibleLimit by rememberSaveable { mutableIntStateOf(60) }
+    var selectedTvCategory by rememberSaveable { mutableStateOf("Tümü") }
+    var catalogVisibleLimit by rememberSaveable { mutableIntStateOf(48) }
     var catalogSourceUrl by rememberSaveable { mutableStateOf(prefs.getString("tv_catalog_source", TvStoreSourcePresets.first().url).orEmpty()) }
     var savedCatalogSources by remember {
         mutableStateOf(prefs.getStringSet("tv_catalog_sources", setOf(TvStoreSourcePresets.first().url))?.toSet().orEmpty())
@@ -523,16 +524,30 @@ fun HayStorePage(onBack: () -> Unit) {
         when (tab) {
                 "TV Kataloğu" -> {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = 60 },
+                        OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = 48 },
                             modifier = Modifier.weight(1f), singleLine = true, label = { Text("TV uygulaması ara") },
                             colors = hayStoreFieldColors())
                         Spacer(Modifier.width(8.dp))
                         GlassButton(if (catalogBusy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { loadTvCatalog() })
                     }
                     Text(catalogMessage, color = Color(0xFF9DAFC4), fontSize = 9.sp)
-                    val visibleCatalogApps = catalogApps.filter {
-                        catalogQuery.isBlank() || it.name.contains(catalogQuery, true) ||
-                            it.summary.contains(catalogQuery, true) || it.category.contains(catalogQuery, true)
+                    val catalogCategories = listOf("Tümü") + catalogApps.map { it.category.trim().ifBlank { "Diğer" } }.distinct().sorted()
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        catalogCategories.forEach { category ->
+                            FocusBox(Modifier.height(34.dp), RoundedCornerShape(10.dp), selected = selectedTvCategory == category,
+                                onClick = { selectedTvCategory = category; catalogVisibleLimit = 48 }) { focused ->
+                                Box(Modifier.clip(RoundedCornerShape(10.dp))
+                                    .background(if (focused || selectedTvCategory == category) Color(0xFF24465A) else Color(0xFF151F2C))
+                                    .padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                                    Text(category, color = if (focused || selectedTvCategory == category) Color(0xFFFFD36F) else Color(0xFFB7C7D9), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                    val visibleCatalogApps = catalogApps.filter { app ->
+                        (selectedTvCategory == "Tümü" || app.category.equals(selectedTvCategory, true)) &&
+                            (catalogQuery.isBlank() || app.name.contains(catalogQuery, true) || app.summary.contains(catalogQuery, true) ||
+                                app.category.contains(catalogQuery, true) || app.packageName.contains(catalogQuery, true))
                     }
                     visibleCatalogApps.take(catalogVisibleLimit).forEach { app ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
@@ -612,34 +627,43 @@ fun HayStorePage(onBack: () -> Unit) {
                         }
                     }
                     if (savedCatalogSources.isNotEmpty()) {
-                        Text("Kaydedilmiş katalog kaynakların", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Eklediğin kaynaklar", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         savedCatalogSources.sorted().forEach { savedUrl ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                 .background(Color(0xFF101A27)).padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text(savedUrl, color = Color(0xFF9DAFC4), fontSize = 8.sp,
                                     modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                GlassButton("Kullan", Icons.Rounded.Refresh, onClick = {
+                                GlassButton("Aç", Icons.Rounded.Refresh, onClick = {
                                     catalogSourceUrl = savedUrl
                                     tab = "TV Kataloğu"
                                     loadTvCatalog(savedUrl)
                                 })
+                                GlassButton("Sil", Icons.Rounded.CloudOff, onClick = {
+                                    val updated = savedCatalogSources - savedUrl
+                                    savedCatalogSources = updated
+                                    prefs.edit().putStringSet("tv_catalog_sources", updated).apply()
+                                    if (catalogSourceUrl == savedUrl) catalogSourceUrl = TvStoreSourcePresets.first().url
+                                    catalogMessage = "Kaynak listeden kaldırıldı."
+                                })
                             }
                         }
                     }
-                    Text("Kendi katalog sunucunu ekle", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Yeni katalog kaynağı", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Yalnızca doğrudan uygulama listesi içeren JSON katalog adresleri eklenebilir. Web mağazaları bu bölümde açılır.", color = Color(0xFF9DAFC4), fontSize = 9.sp)
                     OutlinedTextField(value = customCatalogUrl, onValueChange = { customCatalogUrl = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text("HTTPS katalog JSON adresi") },
                         placeholder = { Text("https://ornek.com/catalog.json") },
                         colors = hayStoreFieldColors())
-                    GlassButton("Kaynağı kullan", Icons.Rounded.Refresh, onClick = {
+                    GlassButton("Kaynağı ekle ve doğrula", Icons.Rounded.Verified, onClick = {
                         val url = customCatalogUrl.trim()
-                        if (url.startsWith("https://", true)) {
+                        val parsed = runCatching { Uri.parse(url) }.getOrNull()
+                        if (parsed?.scheme.equals("https", true) && !parsed?.host.isNullOrBlank() && parsed?.userInfo == null && parsed?.fragment == null) {
                             catalogSourceUrl = url
                             tab = "TV Kataloğu"
                             loadTvCatalog(url)
-                        } else catalogMessage = "Kaynak adresi HTTPS ile başlamalı."
+                        } else catalogMessage = "Kaynak eklenemedi. Tam ve güvenli HTTPS catalog.json adresi gir."
                     })
                 }
                 "Keşfet" -> {
