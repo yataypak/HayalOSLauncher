@@ -57,7 +57,7 @@ fun RemoteControlVisual(
         code: Int,
         modifier: Modifier = Modifier,
         shape: RoundedCornerShape = RoundedCornerShape(50),
-        accent: Color = themeColor(RemoteKey, LocalTheme.current),
+        accent: Color = RemoteKey,
         height: androidx.compose.ui.unit.Dp = 32.dp
     ) {
         val mapped = code in configured
@@ -69,7 +69,7 @@ fun RemoteControlVisual(
         ) { focused ->
             Box(
                 Modifier.fillMaxWidth().clip(shape).background(
-                    if (focused || mapped) themeColor(Color(0xFF087F78), LocalTheme.current) else accent
+                    if (focused || mapped) themeColor(Color(0xFF087F78), LocalTheme.current) else themeColor(accent, LocalTheme.current)
                 ).padding(horizontal = 5.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
