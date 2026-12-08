@@ -96,6 +96,14 @@ fun SuAssistantPage(
     var voiceAllowed by remember { mutableStateOf(prefs.getBoolean("voice_allowed", false)) }
     var voiceReplies by remember { mutableStateOf(prefs.getBoolean("voice_replies", true)) }
     var hasUserCommand by remember { mutableStateOf(false) }
+    var command by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("Merhaba, ben SU. Ne açmamı istersin?") }
+    var listening by remember { mutableStateOf(false) }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiStatus by remember { mutableStateOf("Yerel yapay zekâ henüz bağlanmadı.") }
+    var ollamaUrl by remember { mutableStateOf(prefs.getString("ollama_url", "").orEmpty()) }
+    var ollamaModel by remember { mutableStateOf(prefs.getString("ollama_model", "qwen3:4b").orEmpty()) }
+    val scope = rememberCoroutineScope()
     val textToSpeech = remember(context) { TextToSpeech(context, null) }
     DisposableEffect(textToSpeech) { onDispose { runCatching { textToSpeech.stop(); textToSpeech.shutdown() } } }
     LaunchedEffect(textToSpeech, answer, aiBusy, hasUserCommand, voiceReplies) {
@@ -106,14 +114,6 @@ fun SuAssistantPage(
             }
         }
     }
-    var command by remember { mutableStateOf("") }
-    var answer by remember { mutableStateOf("Merhaba, ben SU. Ne açmamı istersin?") }
-    var listening by remember { mutableStateOf(false) }
-    var aiBusy by remember { mutableStateOf(false) }
-    var aiStatus by remember { mutableStateOf("Yerel yapay zekâ henüz bağlanmadı.") }
-    var ollamaUrl by remember { mutableStateOf(prefs.getString("ollama_url", "").orEmpty()) }
-    var ollamaModel by remember { mutableStateOf(prefs.getString("ollama_model", "qwen3:4b").orEmpty()) }
-    val scope = rememberCoroutineScope()
 
     fun runAiCommand(raw: String) {
         if (aiBusy) return
