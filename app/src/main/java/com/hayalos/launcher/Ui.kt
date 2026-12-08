@@ -72,7 +72,7 @@ fun themeColor(source: Color, theme: AppTheme): Color {
     if (theme.id == "midnight" || source.alpha <= 0.001f) return source
     val luminance = (0.2126f * source.red + 0.7152f * source.green + 0.0722f * source.blue).coerceIn(0f, 1f)
     val saturation = maxOf(source.red, source.green, source.blue) - minOf(source.red, source.green, source.blue)
-    if (luminance > 0.90f && saturation < 0.12f) return source
+    if (luminance > 0.90f && saturation < 0.12f && source.alpha > 0.80f) return source
     val base = if (luminance < 0.24f) theme.hues.b else theme.hues.a
     val baseLum = (0.2126f * base.red + 0.7152f * base.green + 0.0722f * base.blue).coerceAtLeast(0.08f)
     val targetLum = luminance.coerceIn(0.055f, 0.92f)
