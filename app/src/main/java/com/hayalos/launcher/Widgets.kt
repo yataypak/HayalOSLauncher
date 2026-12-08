@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -325,7 +324,7 @@ private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tin
 }
 
 @Composable
-fun StatusIcons(ui: UiCtx, showSettings: Boolean = true) {
+fun StatusIcons(ui: UiCtx) {
     val h = LocalTheme.current.hues
     val s = ui.live.stats
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -346,7 +345,7 @@ fun StatusIcons(ui: UiCtx, showSettings: Boolean = true) {
                 }
             }
         }
-        if (showSettings) StatusBtn(Icons.Rounded.Settings, Ink.text) { ui.go("settings") }
+        StatusBtn(Icons.Rounded.Settings, Ink.text) { ui.go("settings") }
     }
 }
 
@@ -377,52 +376,25 @@ fun TopInfoBar(ui: UiCtx, modifier: Modifier = Modifier, showTheme: Boolean = tr
 @Composable
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val t = LocalTheme.current
-    val shape = RoundedCornerShape(10.dp)
-    val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * LocalGlass.current).coerceIn(0.05f, 0.97f))
+    val g = LocalGlass.current
+    val shape = when (t.dockStyle) {
+        0, 2 -> RoundedCornerShape(40.dp)
+        3 -> androidx.compose.foundation.shape.CutCornerShape(16.dp)
+        else -> RoundedCornerShape(14.dp)
+    }
+    val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g).coerceIn(0.05f, 0.97f))
+    val borderBrush = if (t.dockStyle == 2) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c)) else Brush.horizontalGradient(listOf(t.border1, t.border2))
     Row(
         modifier.clip(shape).background(fill)
-            .background(Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = 0.05f), t.hues.b.copy(alpha = 0.08f), t.hues.c.copy(alpha = 0.05f))))
-            .border(1.dp, Brush.horizontalGradient(listOf(t.border1, t.border2)), shape)
-            .padding(horizontal = 5.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .background(Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = 0.06f), t.hues.b.copy(alpha = 0.10f))))
+            .border(if (t.dockStyle == 2) 1.5.dp else 1.dp, borderBrush, shape)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        LazyRow(
-            Modifier.weight(1f).fillMaxHeight(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items(ui.dock, key = { it.pkg }) { app ->
-                FocusBox(
-                    Modifier.width(54.dp).fillMaxHeight(),
-                    CutCornerShape(7.dp),
-                    onLongClick = { ui.sheet(app) },
-                    onClick = { ui.open(app) }
-                ) { focused ->
-                    Box(
-                        Modifier.fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(
-                                t.hues.a.copy(alpha = if (focused) 0.24f else 0.10f),
-                                t.hues.b.copy(alpha = 0.05f)
-                            ))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(app.icon, app.label, Modifier.size(size.coerceAtMost(30.dp)))
-                    }
-                }
-            }
+        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            items(ui.dock, key = { it.pkg }) { AppTile(it, ui, size, label = false) }
         }
-        FocusBox(Modifier.width(82.dp).fillMaxHeight(), CutCornerShape(7.dp), onClick = { ui.goApps("Tümü") }) { focused ->
-            Row(
-                Modifier.fillMaxSize().background(Color(0x22FFC66D)),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(Icons.Rounded.Apps, null, tint = if (focused) Color.White else Color(0xFFFFC66D), modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(5.dp))
-                Text("TÜMÜ", color = if (focused) Color.White else Color(0xFFFFC66D), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            }
-        }
+        GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
     }
 }
 
