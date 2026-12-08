@@ -109,8 +109,8 @@ fun FocusBox(
     val grow = LocalFocusGrow.current
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 170 else 120), label = "focusScale")
     val fill = when {
-        focused && isTvOs -> Color(0xAA6685A8)
-        focused -> Ink.glassHi
+        focused && isTvOs -> Color(0xCC6685A8)
+        focused -> h.a.copy(alpha = 0.30f)
         selected && isTvOs -> Color(0x664D9CE8)
         selected -> h.a.copy(alpha = 0.16f)
         isTvOs -> Color(0x553B4B62)
@@ -122,8 +122,8 @@ fun FocusBox(
             .clip(surfaceShape)
             .background(fill)
             .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused && isTvOs) Color.White else if (focused) h.a else if (selected) h.a.copy(alpha = 0.5f) else if (isTvOs) Color(0x55FFFFFF) else Ink.line,
+                if (focused) 3.dp else 1.dp,
+                if (focused) Color.White else if (selected) h.a.copy(alpha = 0.65f) else if (isTvOs) Color(0x55FFFFFF) else Ink.line,
                 surfaceShape
             )
             .onPreviewKeyEvent { e ->
