@@ -214,7 +214,13 @@ fun SuAssistantPage(
             return
         }
         val hits = mutableListOf<SuSearchHit>()
-        apps.filter { suNormalize(it.label).contains(query) || suNormalize(it.pkg).contains(query) }
+        fun matches(candidate: String): Boolean {
+            val normalized = suNormalize(candidate)
+            if (normalized.contains(query)) return true
+            val words = query.split(' ').filter { it.length >= 2 }
+            return words.isNotEmpty() && words.all { word -> normalized.split(' ').any { it.startsWith(word) || word.startsWith(it) && it.length >= 3 } }
+        }
+        apps.filter { matches(it.label) || matches(it.pkg) }
             .take(8).forEach { app ->
                 hits += SuSearchHit(app.label, "Yüklü uygulama", {
                     answer = "${app.label} açılıyor."
@@ -222,7 +228,7 @@ fun SuAssistantPage(
                 })
             }
         runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
-            .filter { suNormalize(it.title).contains(query) }
+            .filter { matches(it.title) }
             .take(8).forEach { item ->
                 hits += SuSearchHit(item.title, "IPTV • ${item.sourceName}", {
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
@@ -535,11 +541,11 @@ fun SuAssistantPage(
             placeholder = { Text("Örn. YouTube, TRT 1, film adı…") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { runCommand(command) }),
+            keyboardActions = KeyboardActions(onSearch = { searchEverything(command) }),
             colors = suFieldColors()
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton("Ara / Aç", Icons.Rounded.Search, onClick = { runCommand(command) })
+            GlassButton("Ara / Aç", Icons.Rounded.Search, onClick = { searchEverything(command) })
             GlassButton("SU'ya sor", Icons.Rounded.SmartToy, onClick = {
                 if (command.isNotBlank()) runAiCommand(command)
                 else answer = "SU'ya sormak istediğin şeyi yaz."
