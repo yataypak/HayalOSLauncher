@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -307,12 +308,23 @@ private fun UbuntuDockAction(
             Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                 .background(if (active) hues.a else Color.Transparent))
             Column(
-                Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp),
+                Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(icon, null, tint = if (active) hues.a else if (LocalTheme.current.light) Color(0xFF455468) else Color(0xFFD5DFEC), modifier = Modifier.size(17.dp))
-                Text(label, color = if (active) (if (LocalTheme.current.light) Color(0xFF1C2938) else Color.White) else if (LocalTheme.current.light) Color(0xFF526174) else Color(0xFF9EACC0), fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                Box(
+                    Modifier.size(27.dp).clip(RoundedCornerShape(9.dp))
+                        .background(if (active) hues.a.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.055f))
+                        .border(1.dp, if (active) hues.a.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.075f), RoundedCornerShape(9.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null,
+                        tint = if (active) hues.a else if (LocalTheme.current.light) Color(0xFF455468) else Color(0xFFD5DFEC),
+                        modifier = Modifier.size(16.dp))
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(label, color = if (active) (if (LocalTheme.current.light) Color(0xFF1C2938) else Color.White) else if (LocalTheme.current.light) Color(0xFF526174) else Color(0xFF9EACC0),
+                    fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -406,7 +418,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
             }
             UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
             UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
-            UbuntuDockAction("UYGULAMALAR", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+            UbuntuDockAction("TÜMÜ", Icons.Rounded.GridView) { ui.goApps("Tümü") }
             // HayApp Center menüde hazırlanmış bir yer tutucudur; henüz etkin değildir.
             Box(
                 Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(13.dp))
