@@ -1490,9 +1490,23 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             return
         }
         val resolvedAddress = if (sourceType == "m3u") IptvRepository.normalizeCommunityPlaylistAddress(sourceAddress) else sourceAddress.trim()
-        if (sourceType == "m3u" && !(resolvedAddress.startsWith("http://", true) || resolvedAddress.startsWith("https://", true))) {
-            addError = "M3U için geçerli bir https:// bağlantısı, GitHub dosya bağlantısı veya sahip/depo@dal/dosya.m3u kısa kodu gir."
-            return
+        if (sourceType == "m3u") {
+            val playlistUri = runCatching { Uri.parse(resolvedAddress) }.getOrNull()
+            if (playlistUri == null ||
+                !(playlistUri.scheme.equals("http", true) || playlistUri.scheme.equals("https", true)) ||
+                playlistUri.host.isNullOrBlank()) {
+                addError = "M3U için geçerli bir http:// veya https:// adresi, GitHub/GitLab dosya bağlantısı ya da sahip/depo@dal/dosya.m3u kısa kodu gir."
+                return
+            }
+        }
+        if (sourceEpgUrl.isNotBlank()) {
+            val epgUri = runCatching { Uri.parse(sourceEpgUrl.trim()) }.getOrNull()
+            if (epgUri == null ||
+                !(epgUri.scheme.equals("http", true) || epgUri.scheme.equals("https", true)) ||
+                epgUri.host.isNullOrBlank()) {
+                addError = "EPG adresi geçerli bir http:// veya https:// bağlantısı olmalı."
+                return
+            }
         }
         if (sourceType == "stremio") {
             val candidate = sourceAddress.trim()
@@ -2127,7 +2141,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 sourceEpgUrl = ""
                             }) { Text("Açık Diziler") }
                         }
-                        Text("GitHub dosya sayfası (github.com/.../blob/...) veya sahip/depo@dal/yol/liste.m3u kısa kodu da yapıştırabilirsin.", color = Ink.muted, fontSize = 9.sp)
+                        Text("GitHub ve GitLab dosya sayfalarını (blob) veya sahip/depo@dal/yol/liste.m3u kısa kodunu yapıştırabilirsin; bağlantı otomatik ham dosya adresine çevrilir.", color = Ink.muted, fontSize = 9.sp)
                     }
                     OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kaynak adı") }, singleLine = true)
                     OutlinedTextField(
