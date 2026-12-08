@@ -1443,7 +1443,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("İçeriklerin hangi kaynaklardan gösterileceğini seç.", color = Ink.muted, fontSize = 11.sp)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Kaynak Merkezi", color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text("Bütün bağlantılarını türüne göre yönet ve hazır listeleri ekle.", color = Ink.muted, fontSize = 10.sp)
+                                }
+                                GlassButton("Yeni kaynak", Icons.Rounded.Add) { showAddDialog = true }
+                            }
                             Panel(Modifier.fillMaxWidth()) {
                                 Text("Kaynak görünümü", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 GlassButton("Yalnızca etkin kaynak", Icons.Rounded.LiveTv, selected = sourceDisplayMode == "active") {
@@ -1484,9 +1490,63 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         )
                                         Column(Modifier.weight(1f)) {
                                             Text(source.name, color = Ink.text, fontSize = 12.sp)
-                                            Text(source.type.uppercase(), color = Ink.muted, fontSize = 9.sp)
+                                            val sourceLabel = when {
+                                                source.address.contains("gitlab.com", true) -> "GITLAB • M3U / URL"
+                                                source.address.contains("github.com", true) || source.address.contains("github.io", true) -> "GITHUB • M3U / URL"
+                                                source.type == "xtream" -> "XTREAM CODES"
+                                                source.type == "json" -> "JSON / API"
+                                                source.type == "file" -> "YEREL DOSYA"
+                                                else -> "M3U / M3U8 / URL"
+                                            }
+                                            Text(sourceLabel, color = Ink.muted, fontSize = 9.sp)
                                         }
                                         if (source.id == activeSourceId) Text("Etkin", color = LocalTheme.current.hues.a, fontSize = 9.sp)
+                                    }
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        item { GlassButton("Seç", Icons.Rounded.LiveTv, selected = source.id == activeSourceId) { activeSourceId = source.id } }
+                                        item { GlassButton("Düzenle", Icons.Rounded.Settings) { beginEditSource(source) } }
+                                        item { GlassButton("Test et", Icons.Rounded.PlayArrow, selected = sourceTestId == source.id) { testSource(source) } }
+                                        item { GlassButton("Sil", Icons.Rounded.Delete) {
+                                            sources = sources.filterNot { it.id == source.id }
+                                            selectedSourceIds = selectedSourceIds - source.id
+                                            displayPrefs.edit().putStringSet("selected_sources", selectedSourceIds).apply()
+                                            IptvVault.save(context, sources)
+                                            IptvHomeContentRepository.removeSource(context, source.id)
+                                            if (activeSourceId == source.id) {
+                                                activeSourceId = sources.firstOrNull()?.id.orEmpty()
+                                                entries = emptyList()
+                                            }
+                                        } }
+                                    }
+                                }
+                            }
+                            if (sourceTestMessage.isNotBlank()) {
+                                Text(sourceTestMessage, color = Ink.muted, fontSize = 10.sp)
+                            }
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("Hazır kaynak kütüphanesi", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Açık kaynak listeleri. Kaynağı eklemeden önce bağlantı ve içerik kullanım koşullarını kontrol et.", color = Ink.muted, fontSize = 10.sp)
+                                val readySources = listOf(
+                                    Triple("IPTV-ORG · Dünya", "https://iptv-org.github.io/iptv/index.m3u", ""),
+                                    Triple("IPTV-ORG · Türkiye", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
+                                    Triple("IPTV-ORG · Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
+                                    Triple("IPTV Nexus · Türkiye", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u", ""),
+                                    Triple("IPTV Nexus · Filmler", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u", ""),
+                                    Triple("IPTV Nexus · Diziler", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u", "")
+                                )
+                                readySources.forEach { preset ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                            .background(Color(0x182F9D91))
+                                            .clickable { pendingCommunitySource = preset }
+                                            .padding(horizontal = 9.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(preset.first, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                            Text("M3U / açık liste", color = Ink.muted, fontSize = 9.sp)
+                                        }
+                                        Text("Ekle", color = LocalTheme.current.hues.a, fontSize = 10.sp)
                                     }
                                 }
                             }
@@ -1821,7 +1881,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         val (sourceInputEnabled, sourceInputGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = { showAddDialog = false; addError = "" },
-            title = { Text("IPTV kaynağı ekle") },
+            title = { Text("Kaynak Merkezi") },
             text = {
                 Column(
                     Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
