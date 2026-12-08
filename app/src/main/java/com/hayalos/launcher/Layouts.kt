@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import coil.compose.AsyncImage
@@ -448,7 +451,7 @@ private fun HomeHeader(ui: UiCtx, modifier: Modifier, onSu: () -> Unit) {
         HomeNavItem("ANA", true, Modifier) { ui.go("home") }
         HomeNavItem("CANLI TV", false, Modifier) { ui.go("iptv") }
         HomeNavItem("UYGULAMALAR", false, Modifier) { ui.goApps("Tümü") }
-        HomeNavItem("HAYSTORE", false, Modifier) { ui.goApps("Tümü") }
+        HomeNavItem("HAYSTORE", false, Modifier, icon = Icons.Rounded.Redeem) { ui.goApps("Tümü") }
         HomeNavItem("OYUN", false, Modifier) { ui.goApps("Oyun") }
         HomeNavItem("AYARLAR", false, Modifier) { ui.go("settings") }
         Spacer(Modifier.weight(1f))
@@ -459,7 +462,8 @@ private fun HomeHeader(ui: UiCtx, modifier: Modifier, onSu: () -> Unit) {
         Spacer(Modifier.width(5.dp))
         FocusBox(Modifier.size(34.dp), CircleShape, onClick = onSu) { focused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                HLogo(23.dp)
+                Text("SU", color = if (focused) Ink.text else LocalTheme.current.hues.a,
+                    fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 if (focused) Box(Modifier.fillMaxSize().border(1.dp, LocalTheme.current.hues.a, CircleShape))
             }
         }
@@ -469,13 +473,22 @@ private fun HomeHeader(ui: UiCtx, modifier: Modifier, onSu: () -> Unit) {
 }
 
 @Composable
-private fun HomeNavItem(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun HomeNavItem(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    icon: ImageVector? = null,
+    onClick: () -> Unit
+) {
     val h = LocalTheme.current.hues
     FocusBox(modifier.height(36.dp), RoundedCornerShape(7.dp), selected = selected, onClick = onClick) { focused ->
         Column(Modifier.padding(horizontal = 9.dp).fillMaxHeight(),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(label, color = if (focused || selected) Ink.text else Ink.muted, fontSize = 9.sp,
-                fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (icon != null) Icon(icon, null, tint = if (focused || selected) h.a else Ink.muted, modifier = Modifier.size(12.dp))
+                Text(label, color = if (focused || selected) Ink.text else Ink.muted, fontSize = 9.sp,
+                    fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            }
             Spacer(Modifier.height(3.dp))
             Box(Modifier.width(if (selected || focused) 22.dp else 8.dp).height(2.dp)
                 .clip(CircleShape).background(if (selected || focused) h.a else Color.Transparent))
