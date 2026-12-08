@@ -2809,7 +2809,7 @@ private fun IptvPlayerScreen(
                     }
                     if (entries.any { it.kind == "series" || it.kind == "episode" }) {
                         IptvPlayerAction("Diziler", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f)) {
-                            selectedKind = if (entries.any { it.kind == "episode" }) "episode" else "series"
+                            selectedKind = "series"
                             selectedSeason = "Tümü"
                         }
                     }
@@ -2864,5 +2864,4 @@ private fun IptvPlayerScreen(
             }
         }
     }
-}
 }
