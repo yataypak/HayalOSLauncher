@@ -2520,7 +2520,12 @@ private fun IptvPlayerScreen(
 
     val availableKinds = listOf("live", "movie", "series", "episode")
         .filter { kind -> entries.any { it.kind == kind } }
-    val availableSeasons = entries.filter { it.kind == "episode" }.map { it.group }.distinct().sorted()
+    val availableSeasons = entries.filter { it.kind == "episode" && it.group.isNotBlank() }.map { it.group }.distinct().sorted()
+    val initialCategory = when {
+        entries.any { it.kind == "live" } -> "live"
+        entries.any { it.kind == "movie" } -> "movie"
+        else -> "series"
+    }
     val visibleItems = entries.distinctBy { it.sourceId + "|" + it.id }.filter {
         it.kind == selectedKind && (selectedKind != "episode" || selectedSeason == "Tümü" || it.group == selectedSeason)
     }.filterNot { item ->
@@ -2809,17 +2814,17 @@ private fun IptvPlayerScreen(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (entries.any { it.kind == "live" }) {
-                        IptvPlayerAction("Kanallar", selectedKind == "live", Modifier.weight(1f).focusRequester(controlsFocusRequester)) {
+                        IptvPlayerAction("Kanallar", selectedKind == "live", Modifier.weight(1f).then(if (initialCategory == "live") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
                             selectedKind = "live"; selectedSeason = "Tümü"
                         }
                     }
                     if (entries.any { it.kind == "movie" }) {
-                        IptvPlayerAction("Filmler", selectedKind == "movie", Modifier.weight(1f)) {
+                        IptvPlayerAction("Filmler", selectedKind == "movie", Modifier.weight(1f).then(if (initialCategory == "movie") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
                             selectedKind = "movie"; selectedSeason = "Tümü"
                         }
                     }
                     if (entries.any { it.kind == "series" || it.kind == "episode" }) {
-                        IptvPlayerAction("Diziler", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f)) {
+                        IptvPlayerAction("Diziler", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f).then(if (initialCategory == "series") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
                             selectedKind = "series"
                             selectedSeason = "Tümü"
                         }
