@@ -70,8 +70,22 @@ val TvStoreSourcePresets = listOf(
     TvStoreSourcePreset(
         "izzy",
         "IzzyOnDroid",
-        "Geliştirici kaynaklarından derlenen, ek güvenlik kontrolleri olan açık kaynak depo kataloğu.",
+        "Geliştirici kaynaklarından derlenen, imzalı F-Droid uyumlu açık kaynak depo kataloğı.",
         "https://apt.izzysoft.de/fdroid/",
+        false
+    ),
+    TvStoreSourcePreset(
+        "foss-tv",
+        "FOSS TV • Android TV deposu",
+        "Android TV için özel olarak seçilmiş 50'den fazla özgür uygulamayı ve F-Droid depo projesini incele.",
+        "https://github.com/Digitalito/foss-tv",
+        false
+    ),
+    TvStoreSourcePreset(
+        "openapk-web",
+        "OpenAPK TV • Geniş TV kataloğu",
+        "Binlerce TV uyumlu açık kaynak uygulamayı GitHub sürümleri ve imza doğrulamasıyla keşfet.",
+        "https://openapktv.com/en",
         false
     )
 )
