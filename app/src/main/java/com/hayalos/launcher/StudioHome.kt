@@ -893,15 +893,21 @@ private fun StudioHomeContent(ui: UiCtx) {
                 GlassButton(category, Icons.Rounded.Tune, selected = widgetCategory == category) { widgetCategory = category }
             }
         }
+        val categorySelection = categorizedVisible.toSet()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${(selectedWidgets intersect categorySelection).size} / ${categorizedVisible.size} seçili", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            GlassButton("Bu kategoriyi seç", Icons.Rounded.Add) {
+                selectedWidgets = selectedWidgets + categorySelection
+            }
+            GlassButton("Seçimi temizle", Icons.Rounded.Stop) { selectedWidgets = emptySet() }
+        }
         if (selectedWidgets.isNotEmpty()) {
-            val groupKeys = selectedWidgets intersect visible.toSet()
+            val groupKeys = selectedWidgets intersect categorySelection
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${groupKeys.size} seçili", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                GlassButton("Sola", Icons.Rounded.KeyboardArrowLeft) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, -1, visible.toSet()) }
-                GlassButton("Sağa", Icons.Rounded.KeyboardArrowRight) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, 1, visible.toSet()) }
-                GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, -columns, visible.toSet()) }
-                GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, columns, visible.toSet()) }
-                GlassButton("Seçimi temizle", Icons.Rounded.Stop) { selectedWidgets = emptySet() }
+                GlassButton("Sola", Icons.Rounded.KeyboardArrowLeft) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, -1, categorySelection) }
+                GlassButton("Sağa", Icons.Rounded.KeyboardArrowRight) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, 1, categorySelection) }
+                GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, -columns, categorySelection) }
+                GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, columns, categorySelection) }
             }
         }
         LazyVerticalGrid(
