@@ -1019,7 +1019,7 @@ private fun ReferenceDockTile(
 ) {
     val shape = remember { ReferenceDockTileShape() }
     FocusBox(
-        Modifier.width(tileWidth).height(52.dp),
+        Modifier.width(tileWidth).height(39.dp),
         shape,
         onLongClick = { ui.sheet(app) },
         onClick = { ui.open(app) }
@@ -1035,23 +1035,23 @@ private fun ReferenceDockTile(
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(
-                        if (focused) listOf(Color(0xFF4A3512), Color(0xFF171007))
-                        else listOf(Color(0xEE17130C), Color(0xF908090A))
+                        if (focused) listOf(Color(0xFF29404B), Color(0xFF111A22))
+                        else listOf(Color(0xFF202B35), Color(0xFF0B1118))
                     )
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
                     Brush.horizontalGradient(
-                        if (focused) listOf(Color(0xFFFFF0B0), Color(0xFFFFC32E), Color(0xFFFFF0B0))
-                        else listOf(Color(0xFFFFD45A), Color(0xFF8D681A), Color(0xFFFFD45A))
+                        if (focused) listOf(Color(0xFFB8E8E2), Color(0xFF65B8B8), Color(0xFFB8E8E2))
+                        else listOf(Color(0xFF778D9B), Color(0xFF3E5664), Color(0xFF778D9B))
                     ),
                     shape
                 )
-                .padding(horizontal = 9.dp, vertical = 4.dp),
+                .padding(horizontal = 7.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceAtMost(34.dp)))
+            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceAtMost(26.dp)))
             if (label) {
                 Text(
                     app.label,
@@ -1140,7 +1140,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             )
     ) {
         val referenceTileWidth = if (dockItems.isEmpty()) 72.dp else
-            ((maxWidth - (if (showAllButton) 62.dp else 0.dp) - 3.dp * (dockItems.size - 1).coerceAtLeast(0).toFloat()) / dockItems.size.toFloat()).coerceIn(64.dp, 170.dp)
+            ((maxWidth - (if (showAllButton) 62.dp else 0.dp) - 3.dp * (dockItems.size - 1).coerceAtLeast(0).toFloat()) / dockItems.size.toFloat()).coerceIn(48.dp, 140.dp)
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (dockItems.isEmpty()) {
