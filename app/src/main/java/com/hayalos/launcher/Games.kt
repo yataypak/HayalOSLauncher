@@ -303,7 +303,7 @@ private fun Game2048(onExit: () -> Unit) {
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             repeat(4) { c ->
                                 val value = board[r * 4 + c]
-                                Box(Modifier.weight(1f).aspectRatio(1f).background(tileColor(value), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.weight(1f).aspectRatio(1f).background(tileColor(value, LocalTheme.current), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                                     Text(if (value == 0) "" else value.toString(), color = if (value >= 8) Color.White else themeColor(Color(0xFF182334), LocalTheme.current), fontSize = 20.sp, fontWeight = FontWeight.Black)
                                 }
                             }
@@ -322,10 +322,10 @@ private fun Game2048(onExit: () -> Unit) {
     }
 }
 
-private fun tileColor(value: Int): Color = when (value) {
-    0 -> themeColor(Color(0xFF29384B), LocalTheme.current); 2 -> themeColor(Color(0xFFE8E4DA), LocalTheme.current); 4 -> themeColor(Color(0xFFE7D8B8), LocalTheme.current)
-    8 -> themeColor(Color(0xFFF2B46C), LocalTheme.current); 16 -> themeColor(Color(0xFFF18B58), LocalTheme.current); 32 -> themeColor(Color(0xFFED704F), LocalTheme.current)
-    64 -> themeColor(Color(0xFFE84C3D), LocalTheme.current); else -> themeColor(Color(0xFF8B6CE8), LocalTheme.current)
+private fun tileColor(value: Int, theme: AppTheme): Color = when (value) {
+    0 -> themeColor(Color(0xFF29384B), theme); 2 -> themeColor(Color(0xFFE8E4DA), theme); 4 -> themeColor(Color(0xFFE7D8B8), LocalTheme.current)
+    8 -> themeColor(Color(0xFFF2B46C), theme); 16 -> themeColor(Color(0xFFF18B58), theme); 32 -> themeColor(Color(0xFFED704F), LocalTheme.current)
+    64 -> themeColor(Color(0xFFE84C3D), theme); else -> themeColor(Color(0xFF8B6CE8), LocalTheme.current)
 }
 
 @Composable
