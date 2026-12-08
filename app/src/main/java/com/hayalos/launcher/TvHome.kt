@@ -1804,19 +1804,19 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
-                HayalTopNavItem("SU ASİSTAN", Icons.Rounded.WaterDrop, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, suStyle = true, modifier = Modifier.weight(1.05f)) { ui.go("su") }
-                FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 42.dp else 76.dp)
+                FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
                     .height(if (ultraTiny) 34.dp else 40.dp),
                     androidx.compose.foundation.shape.CutCornerShape(8.dp), onClick = { ui.go("search") }) { focused ->
                     Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(8.dp))
                         .background(theme.panelFill.copy(alpha = .92f)).border(1.dp, if (focused) theme.hues.a else theme.border1, androidx.compose.foundation.shape.CutCornerShape(8.dp))
-                        .padding(horizontal = if (ultraTiny) 2.dp else 5.dp), verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
                             modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
-                        if (!ultraTiny) Text("Ara", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 7.sp else 8.sp, maxLines = 1)
+                        if (!ultraTiny) Text("Arama...", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 8.sp else 9.sp, maxLines = 1)
                     }
                 }
+                HayalTopNavItem("SU ASİSTAN", Icons.Rounded.WaterDrop, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, suStyle = true, modifier = Modifier.weight(1.05f)) { ui.go("su") }
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
