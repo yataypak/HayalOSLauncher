@@ -1645,7 +1645,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
                 HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps) { ui.goApps("Tümü") }
-                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star) { ui.go("apps") }
+                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star) { ui.goApps("Tümü") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings) { ui.go("settings") }
                 Spacer(Modifier.weight(1f))
