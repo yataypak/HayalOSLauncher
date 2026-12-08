@@ -614,44 +614,16 @@ private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tin
 @Composable
 fun StatusIcons(ui: UiCtx) {
     val h = LocalTheme.current.hues
-    val s = ui.live.stats
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        StatusBtn(if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, if (s.netOn) h.a else Ink.muted) { ui.quick() }
-        ui.live.bluetooth?.let { on -> StatusBtn(if (on) Icons.Rounded.Bluetooth else Icons.Rounded.BluetoothDisabled, if (on) h.a else Ink.muted) { ui.quick() } }
-        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Ink.text) { ui.quick() }
-        if (ui.live.usb > 0) Row(
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(h.a.copy(alpha = 0.10f)).padding(horizontal = 5.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Rounded.Usb, null, tint = h.a, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(3.dp))
-            Text(ui.live.usb.toString(), color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-        }
-        ui.live.battery?.let { b ->
-            val batteryTint = when {
-                ui.live.charging -> h.c
-                b <= 15 -> themeColor(Color(0xFFFF6577), LocalTheme.current)
-                b <= 30 -> themeColor(Color(0xFFFFC56B), LocalTheme.current)
-                else -> h.a
-            }
-            Row(
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(batteryTint.copy(alpha = 0.10f)).padding(horizontal = 5.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(if (ui.live.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = batteryTint, modifier = Modifier.size(15.dp))
-                Spacer(Modifier.width(3.dp))
-                Text("%$b", color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        FocusBox(Modifier.size(30.dp), CircleShape, onClick = { ui.go("notif") }) { f ->
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, h.a) { ui.quick() }
+        FocusBox(Modifier.size(30.dp), CircleShape, onClick = { ui.go("notif") }) { _ ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(17.dp))
+                Icon(Icons.Rounded.Notifications, null, tint = h.a, modifier = Modifier.size(17.dp))
                 if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(12.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)), contentAlignment = Alignment.Center) {
                     Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 7.sp)
                 }
             }
         }
-        StatusBtn(Icons.Rounded.Settings, Ink.text) { ui.go("settings") }
     }
 }
 
