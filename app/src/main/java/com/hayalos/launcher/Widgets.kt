@@ -196,11 +196,11 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         val tileShape = tileShape(shapeKind, 20.dp)
         val angledDockTile = shapeKind == 2
         val tileFill = if (focused) {
-            Brush.linearGradient(if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414)) else listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232)))
+            Brush.linearGradient(if (angledDockTile) listOf(themeColor(Color(0xFFFFD978), LocalTheme.current), themeColor(Color(0xFF8E6414), LocalTheme.current)) else listOf(themeColor(Color(0xDD3B526D), LocalTheme.current), themeColor(Color(0xCC202D40), LocalTheme.current), themeColor(Color(0xAA172232), LocalTheme.current)))
         } else {
-            Brush.linearGradient(if (angledDockTile) listOf(Color(0xEE211B10), Color(0xEE090909)) else listOf(Color(0x66405269), Color(0x44303D52), Color(0x33202B3B)))
+            Brush.linearGradient(if (angledDockTile) listOf(themeColor(Color(0xEE211B10), LocalTheme.current), themeColor(Color(0xEE090909), LocalTheme.current)) else listOf(themeColor(Color(0x66405269), LocalTheme.current), themeColor(Color(0x44303D52), LocalTheme.current), themeColor(Color(0x33202B3B), LocalTheme.current)))
         }
-        val tileBorder = if (angledDockTile) Color(0xFFFFC94A).copy(alpha = if (focused) 1f else .72f)
+        val tileBorder = if (angledDockTile) themeColor(Color(0xFFFFC94A), LocalTheme.current).copy(alpha = if (focused) 1f else .72f)
             else if (focused) LocalTheme.current.hues.a.copy(alpha = 0.92f)
             else Color.White.copy(alpha = 0.14f)
         Column(
@@ -266,11 +266,11 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
     val scale = ClockAppearancePrefs.sizeScale()
     val clockColor = when (ClockAppearancePrefs.color.intValue) {
         0 -> Color.White
-        1 -> Color(0xFFFFD479)
-        2 -> Color(0xFF72D8FF)
-        3 -> Color(0xFF79E0B0)
-        4 -> Color(0xFFC8A6FF)
-        5 -> Color(0xFFFF8D83)
+        1 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
+        2 -> themeColor(Color(0xFF72D8FF), LocalTheme.current)
+        3 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
+        4 -> themeColor(Color(0xFFC8A6FF), LocalTheme.current)
+        5 -> themeColor(Color(0xFFFF8D83), LocalTheme.current)
         else -> LocalTheme.current.hues.a
     }
     val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
@@ -290,15 +290,15 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
         else -> rawTime
     }
     val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
-    val st = if (shadow) TextStyle(shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 8f)) else TextStyle.Default
+    val st = if (shadow) TextStyle(shadow = Shadow(themeColor(Color(0x99000000), LocalTheme.current), Offset(0f, 2f), 8f)) else TextStyle.Default
     val offsetX = when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
     WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
         Column(Modifier.wrapContentWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (clockStyle >= 10) {
                 val analogColor = when (clockStyle) {
-                    11, 15 -> Color(0xFFFFD479)
-                    13, 19 -> Color(0xFF62D9FF)
-                    16 -> Color(0xFF79E0B0)
+                    11, 15 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
+                    13, 19 -> themeColor(Color(0xFF62D9FF), LocalTheme.current)
+                    16 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
                     18 -> Color.White
                     else -> clockColor
                 }
@@ -354,10 +354,10 @@ fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, 
         val cloud = if (isSunny) tint.copy(alpha = 0.22f) else tint.copy(alpha = 0.88f)
         if (isSunny) {
             val sun = Offset(w * 0.50f, h * 0.40f)
-            drawCircle(Color(0xFFFFC857), w * 0.19f, sun)
+            drawCircle(themeColor(Color(0xFFFFC857), LocalTheme.current), w * 0.19f, sun)
             for (i in 0 until 8) {
                 val a = Math.toRadians(i * 45.0)
-                drawLine(Color(0xFFFFC857), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.25f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.25f), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.34f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.34f), w * 0.035f, cap = StrokeCap.Round)
+                drawLine(themeColor(Color(0xFFFFC857), LocalTheme.current), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.25f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.25f), Offset(sun.x + kotlin.math.cos(a).toFloat() * w * 0.34f, sun.y + kotlin.math.sin(a).toFloat() * h * 0.34f), w * 0.035f, cap = StrokeCap.Round)
             }
         } else {
             drawCircle(cloud, w * 0.19f, Offset(w * 0.38f, h * 0.45f))
@@ -368,7 +368,7 @@ fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, 
         if (isRain) repeat(5) { i ->
             val x = w * (0.28f + i * 0.11f)
             val y = h * (0.75f + ((phase + i * 0.19f) % 1f) * 0.16f)
-            drawLine(Color(0xFF65BFFF), Offset(x, y), Offset(x - w * 0.045f, y + h * 0.12f), w * 0.045f, cap = StrokeCap.Round)
+            drawLine(themeColor(Color(0xFF65BFFF), LocalTheme.current), Offset(x, y), Offset(x - w * 0.045f, y + h * 0.12f), w * 0.045f, cap = StrokeCap.Round)
         }
         if (isSnow) repeat(6) { i ->
             val x = w * (0.22f + i * 0.11f)
@@ -613,8 +613,8 @@ fun StatusIcons(ui: UiCtx) {
         ui.live.battery?.let { b ->
             val batteryTint = when {
                 ui.live.charging -> h.c
-                b <= 15 -> Color(0xFFFF6577)
-                b <= 30 -> Color(0xFFFFC56B)
+                b <= 15 -> themeColor(Color(0xFFFF6577), LocalTheme.current)
+                b <= 30 -> themeColor(Color(0xFFFFC56B), LocalTheme.current)
                 else -> h.a
             }
             Row(
@@ -629,7 +629,7 @@ fun StatusIcons(ui: UiCtx) {
         FocusBox(Modifier.size(30.dp), CircleShape, onClick = { ui.go("notif") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Notifications, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(17.dp))
-                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(12.dp).clip(CircleShape).background(Color(0xFFFF4D5E)), contentAlignment = Alignment.Center) {
+                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(12.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)), contentAlignment = Alignment.Center) {
                     Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 7.sp)
                 }
             }
@@ -734,44 +734,44 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
     val scaledHeight = 48.dp * sizeScale
     Row(
         modifier.fillMaxWidth().height(scaledHeight).clip(RoundedCornerShape(9.dp))
-            .background(Brush.horizontalGradient(listOf(Color(0xF51A202B), Color(0xF5121A27), Color(0xF51A202B))))
-            .border(1.dp, Color(0xAAE44756), RoundedCornerShape(9.dp))
+            .background(Brush.horizontalGradient(listOf(themeColor(Color(0xF51A202B), LocalTheme.current), themeColor(Color(0xF5121A27), LocalTheme.current), themeColor(Color(0xF51A202B), LocalTheme.current))))
+            .border(1.dp, themeColor(Color(0xAAE44756), LocalTheme.current), RoundedCornerShape(9.dp))
             .clickable(enabled = item?.link?.isNotBlank() == true) { if (item != null) opened = item }
             .padding(horizontal = 6.dp * sizeScale, vertical = 3.dp * sizeScale),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp * sizeScale)
     ) {
         Box(Modifier.width(70.dp * sizeScale).fillMaxHeight().clip(RoundedCornerShape(6.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFFE94757), Color(0xFFB91F35)))), contentAlignment = Alignment.Center) {
+            .background(Brush.verticalGradient(listOf(themeColor(Color(0xFFE94757), LocalTheme.current), themeColor(Color(0xFFB91F35), LocalTheme.current)))), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text("● CANLI", color = Color.White.copy(alpha = 0.9f), fontSize = 6.sp * sizeScale, fontWeight = FontWeight.Bold)
                 Text("SON DAKİKA", color = Color.White, fontSize = 8.sp * sizeScale, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
             }
         }
         val thumbnail = rememberFeedThumbnail(item?.imageUrl.orEmpty(), item?.link.orEmpty())
-        Box(Modifier.size(width = 61.dp * sizeScale, height = 35.dp * sizeScale).clip(RoundedCornerShape(5.dp)).background(Color(0xFF293648)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 61.dp * sizeScale, height = 35.dp * sizeScale).clip(RoundedCornerShape(5.dp)).background(themeColor(Color(0xFF293648), LocalTheme.current)), contentAlignment = Alignment.Center) {
             if (thumbnail != null) Image(thumbnail, "Haber fotoğrafı", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else Icon(Icons.Rounded.Public, null, tint = Color(0xFF8FA6C2), modifier = Modifier.size(18.dp * sizeScale))
+            else Icon(Icons.Rounded.Public, null, tint = themeColor(Color(0xFF8FA6C2), LocalTheme.current), modifier = Modifier.size(18.dp * sizeScale))
         }
         Column(Modifier.weight(1f).clip(RoundedCornerShape(3.dp)), verticalArrangement = Arrangement.Center) {
             val headline = item?.title ?: (snapshot.error ?: "Son dakika haberleri yükleniyor…")
             Text(headline, color = Color.White, fontSize = 9.sp * sizeScale,
                 fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                 modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, velocity = 43.dp * sizeScale, initialDelayMillis = 0))
-            Text(item?.detail?.takeIf { it.isNotBlank() } ?: "Türkiye • Güncel haber akışı", color = Color(0xFFFFA6AE), fontSize = 6.sp * sizeScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item?.detail?.takeIf { it.isNotBlank() } ?: "Türkiye • Güncel haber akışı", color = themeColor(Color(0xFFFFA6AE), LocalTheme.current), fontSize = 6.sp * sizeScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(5.dp * sizeScale).clip(CircleShape).background(Color(0xFFFF475B)))
-            Text("CANLI", color = Color(0xFFFF9AA5), fontSize = 6.sp * sizeScale, fontWeight = FontWeight.ExtraBold)
+            Box(Modifier.size(5.dp * sizeScale).clip(CircleShape).background(themeColor(Color(0xFFFF475B), LocalTheme.current)))
+            Text("CANLI", color = themeColor(Color(0xFFFF9AA5), LocalTheme.current), fontSize = 6.sp * sizeScale, fontWeight = FontWeight.ExtraBold)
         }
-        Icon(Icons.Rounded.Tune, "Haber bandı boyut ayarı", tint = Color(0xFF9EB6C8),
+        Icon(Icons.Rounded.Tune, "Haber bandı boyut ayarı", tint = themeColor(Color(0xFF9EB6C8), LocalTheme.current),
             modifier = Modifier.size(16.dp * sizeScale).clickable { showSizeSettings = true })
     }
     if (showSizeSettings) {
         Dialog(onDismissRequest = { showSizeSettings = false }) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF142131)).padding(18.dp),
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF142131), LocalTheme.current)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Haber bandı boyutu", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Genişlik ve yükseklik ölçeği: %${(sizeScale * 100).toInt()}", color = Color(0xFFB9C5D4), fontSize = 11.sp)
+                Text("Genişlik ve yükseklik ölçeği: %${(sizeScale * 100).toInt()}", color = themeColor(Color(0xFFB9C5D4), LocalTheme.current), fontSize = 11.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     GlassButton("−", Icons.Rounded.Tune, Modifier.weight(1f)) {
                         sizeScale = (sizeScale - 0.1f).coerceAtLeast(0.6f)
@@ -788,7 +788,7 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
     }
     opened?.let { selected ->
         Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827))) {
+            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF101827), LocalTheme.current))) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(selected.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
                     GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
@@ -847,7 +847,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                             Row(
                                 Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else Color(0x221D2A3A))
+                                    .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else themeColor(Color(0x221D2A3A), LocalTheme.current))
                                     .border(1.dp, if (focused) LocalTheme.current.hues.a else Color.Transparent, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -857,7 +857,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                                 if (thumbnail != null) {
                                     Image(thumbnail, contentDescription = null, modifier = Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                 } else {
-                                    Box(Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x332D3B50)), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)).background(themeColor(Color(0x332D3B50), LocalTheme.current)), contentAlignment = Alignment.Center) {
                                         Text("i", color = Ink.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -876,10 +876,10 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("●", color = Color(0xFFFF465B).copy(alpha = pulse), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("●", color = themeColor(Color(0xFFFF465B), LocalTheme.current).copy(alpha = pulse), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Text(
                     tickerLabel,
-                    color = if (tickerLabel == "SON DAKİKA") Color(0xFFFF6677) else LocalTheme.current.hues.a,
+                    color = if (tickerLabel == "SON DAKİKA") themeColor(Color(0xFFFF6677), LocalTheme.current) else LocalTheme.current.hues.a,
                     fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
                 )
                 Box(Modifier.width(1.dp).height(15.dp).background(Ink.line))
@@ -908,7 +908,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
     }
     opened?.let { item ->
         Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827))) {
+            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF101827), LocalTheme.current))) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(item.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
                     GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
@@ -946,7 +946,7 @@ fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                     ) { focused ->
                         Column(
                             Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
-                                .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else Color(0x44131D30))
+                                .background(if (focused) LocalTheme.current.panelFill.copy(alpha = 0.98f) else themeColor(Color(0x44131D30), LocalTheme.current))
                                 .border(1.dp, if (focused) LocalTheme.current.hues.a else Ink.line, RoundedCornerShape(13.dp))
                                 .padding(9.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -968,7 +968,7 @@ fun AppWidgetsPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                             }
                             if (latest.isNotEmpty()) {
                                 latest.forEach { notice ->
-                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Color(0x221A2638)).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(themeColor(Color(0x221A2638), LocalTheme.current)).padding(horizontal = 6.dp, vertical = 4.dp)) {
                                         Text(notice.title.ifBlank { "Yeni içerik" }, color = Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         if (notice.body.isNotBlank()) Text(notice.body, color = Ink.muted, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -1100,7 +1100,7 @@ private fun ReferenceDockTile(
             if (label) {
                 Text(
                     app.label,
-                    color = if (focused) Color(0xFFFFE7A0) else Color(0xFFE9DFCB),
+                    color = if (focused) themeColor(Color(0xFFFFE7A0), LocalTheme.current) else themeColor(Color(0xFFE9DFCB), LocalTheme.current),
                     fontSize = 6.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -1152,28 +1152,28 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         }
     }
     val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
-    val borderBrush = if (angledTiles) Brush.horizontalGradient(listOf(Color(0xFFFFD45A), Color(0xFF8D681A), Color(0xFFFFD45A))) else when (visualStyle) {
+    val borderBrush = if (angledTiles) Brush.horizontalGradient(listOf(themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0xFF8D681A), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current))) else when (visualStyle) {
         1 -> Brush.verticalGradient(listOf(Color.White.copy(alpha = .55f), t.border1.copy(alpha = .35f)))
         2 -> Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c))
-        4 -> Brush.verticalGradient(listOf(Color(0xDDF7FAFF), Color(0x88AAB8CC)))
-        5 -> Brush.horizontalGradient(listOf(Color(0xFF66E6C2), Color(0xFF6B8DFF), Color(0xFFB67BFF)))
-        6 -> Brush.horizontalGradient(listOf(Color(0xAA0A101A), Color(0xDD26364D)))
+        4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDF7FAFF), LocalTheme.current), themeColor(Color(0x88AAB8CC), LocalTheme.current)))
+        5 -> Brush.horizontalGradient(listOf(themeColor(Color(0xFF66E6C2), LocalTheme.current), themeColor(Color(0xFF6B8DFF), LocalTheme.current), themeColor(Color(0xFFB67BFF), LocalTheme.current)))
+        6 -> Brush.horizontalGradient(listOf(themeColor(Color(0xAA0A101A), LocalTheme.current), themeColor(Color(0xDD26364D), LocalTheme.current)))
         7 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = .8f), t.hues.b.copy(alpha = .65f)))
-        8 -> Brush.horizontalGradient(listOf(Color(0xFF00D1FF), Color(0xFF7B61FF), Color(0xFFFF4D9D)))
-        9 -> Brush.verticalGradient(listOf(Color(0xFF18243B), Color(0xFF080D18)))
-        10 -> Brush.horizontalGradient(listOf(Color(0xFFB7C6D8), Color(0xFF64748B)))
+        8 -> Brush.horizontalGradient(listOf(themeColor(Color(0xFF00D1FF), LocalTheme.current), themeColor(Color(0xFF7B61FF), LocalTheme.current), themeColor(Color(0xFFFF4D9D), LocalTheme.current)))
+        9 -> Brush.verticalGradient(listOf(themeColor(Color(0xFF18243B), LocalTheme.current), themeColor(Color(0xFF080D18), LocalTheme.current)))
+        10 -> Brush.horizontalGradient(listOf(themeColor(Color(0xFFB7C6D8), LocalTheme.current), themeColor(Color(0xFF64748B), LocalTheme.current)))
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
-    val dockBackground = if (angledTiles) Brush.verticalGradient(listOf(Color(0xEE15110A), Color(0xF5070708))) else when (visualStyle) {
+    val dockBackground = if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
         2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
-        4 -> Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha)))
-        5 -> Brush.linearGradient(listOf(Color(0xDD173B38).copy(alpha = backgroundAlpha), Color(0xDD1B2C59).copy(alpha = backgroundAlpha), Color(0xDD40265C).copy(alpha = backgroundAlpha)))
-        6 -> Brush.verticalGradient(listOf(Color(0xEE0A101A).copy(alpha = backgroundAlpha), Color(0xEE26364D).copy(alpha = backgroundAlpha)))
+        4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
+        5 -> Brush.linearGradient(listOf(themeColor(Color(0xDD173B38), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD1B2C59), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD40265C), LocalTheme.current).copy(alpha = backgroundAlpha)))
+        6 -> Brush.verticalGradient(listOf(themeColor(Color(0xEE0A101A), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xEE26364D), LocalTheme.current).copy(alpha = backgroundAlpha)))
         7 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .24f), t.hues.b.copy(alpha = backgroundAlpha * .28f)))
         3 -> Brush.verticalGradient(listOf(fill.copy(alpha = fill.alpha * .35f), fill.copy(alpha = fill.alpha * .35f)))
-        8 -> Brush.linearGradient(listOf(Color(0x3323CFFF), Color(0x443D2BFF), Color(0x33FF4D9D)))
-        9 -> Brush.verticalGradient(listOf(Color(0xEE101827), Color(0xEE050914)))
-        10 -> Brush.verticalGradient(listOf(Color(0xDDE6EDF5), Color(0xAAC5D0DF)))
+        8 -> Brush.linearGradient(listOf(themeColor(Color(0x3323CFFF), LocalTheme.current), themeColor(Color(0x443D2BFF), LocalTheme.current), themeColor(Color(0x33FF4D9D), LocalTheme.current)))
+        9 -> Brush.verticalGradient(listOf(themeColor(Color(0xEE101827), LocalTheme.current), themeColor(Color(0xEE050914), LocalTheme.current)))
+        10 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE6EDF5), LocalTheme.current), themeColor(Color(0xAAC5D0DF), LocalTheme.current)))
         else -> Brush.verticalGradient(listOf(fill, fill))
     }
     BoxWithConstraints(
@@ -1259,10 +1259,10 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     }
     val railBackground = when (visualStyle) {
         2 -> Brush.verticalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .3f), t.hues.b.copy(alpha = backgroundAlpha * .4f), t.hues.c.copy(alpha = backgroundAlpha * .3f)))
-        4 -> Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha)))
-        8 -> Brush.verticalGradient(listOf(Color(0x3323CFFF), Color(0x443D2BFF), Color(0x33FF4D9D)))
-        9 -> Brush.verticalGradient(listOf(Color(0xEE101827), Color(0xEE050914)))
-        10 -> Brush.verticalGradient(listOf(Color(0xDDE6EDF5), Color(0xAAC5D0DF)))
+        4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
+        8 -> Brush.verticalGradient(listOf(themeColor(Color(0x3323CFFF), LocalTheme.current), themeColor(Color(0x443D2BFF), LocalTheme.current), themeColor(Color(0x33FF4D9D), LocalTheme.current)))
+        9 -> Brush.verticalGradient(listOf(themeColor(Color(0xEE101827), LocalTheme.current), themeColor(Color(0xEE050914), LocalTheme.current)))
+        10 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE6EDF5), LocalTheme.current), themeColor(Color(0xAAC5D0DF), LocalTheme.current)))
         3 -> Brush.verticalGradient(listOf(t.panelFill.copy(alpha = backgroundAlpha * .25f), t.panelFill.copy(alpha = backgroundAlpha * .25f)))
         else -> Brush.verticalGradient(listOf(t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f)), t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))))
     }
@@ -1310,9 +1310,9 @@ fun AnalogClockPanel(modifier: Modifier = Modifier) {
     val style = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
     val now = rememberNow(1000)
     val accent = when (style) {
-        11, 15 -> Color(0xFFFFD479)
-        13, 19 -> Color(0xFF62D9FF)
-        16 -> Color(0xFF79E0B0)
+        11, 15 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
+        13, 19 -> themeColor(Color(0xFF62D9FF), LocalTheme.current)
+        16 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
         18 -> Color.White
         else -> h.a
     }
@@ -1402,7 +1402,7 @@ fun CalendarPanel(modifier: Modifier = Modifier) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(shownNumber.toString(),
-                            color = if (isToday) Color(0xFF050609) else if (inMonth) Ink.text else Ink.muted.copy(alpha = 0.42f),
+                            color = if (isToday) themeColor(Color(0xFF050609), LocalTheme.current) else if (inMonth) Ink.text else Ink.muted.copy(alpha = 0.42f),
                             fontSize = 8.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
