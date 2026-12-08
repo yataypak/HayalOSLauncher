@@ -1100,6 +1100,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var showAddDialog by remember { mutableStateOf(false) }
     var showFilterDialog by remember { mutableStateOf(false) }
     var showCategoryDialog by remember { mutableStateOf(false) }
+    var showCategorySidebar by remember { mutableStateOf(true) }
     var filterSourceId by remember { mutableStateOf("all") }
     var filterFavoritesOnly by remember { mutableStateOf(false) }
     var filterEpgOnly by remember { mutableStateOf(false) }
@@ -1407,7 +1408,35 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 item { GlassButton("IPTV ayarları", Icons.Rounded.Settings, selected = tab == "settings") { tab = "settings" } }
             }
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!compact && tab == "live" && showCategorySidebar) {
+                    Column(
+                        Modifier.width(174.dp).fillMaxHeight()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0x99131D2B))
+                            .padding(10.dp)
+                            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("KEŞFET", color = Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { showCategorySidebar = false }) { Text("Gizle") }
+                        }
+                        GlassButton("Tüm kanallar", Icons.Rounded.LiveTv, Modifier.fillMaxWidth(), selected = activeGroup == "Tümü") { activeGroup = "Tümü" }
+                        Text("KATEGORİLER", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.padding(top = 7.dp))
+                        iptvLiveGenres.filter { category -> entries.any { it.kind == "live" && iptvMatchesGenre(it, category) } }.forEach { category ->
+                            GlassButton(category.emoji + "  " + category.title, Icons.Rounded.LiveTv, Modifier.fillMaxWidth(), selected = activeGroup == "genre:" + category.id) {
+                                activeGroup = "genre:" + category.id
+                            }
+                        }
+                        Text("ÜLKELER", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.padding(top = 7.dp))
+                        iptvCountries.filter { country -> entries.any { it.kind == "live" && iptvMatchesCountry(it, country) } }.forEach { country ->
+                            GlassButton(country.flag + "  " + country.title, Icons.Rounded.Public, Modifier.fillMaxWidth(), selected = activeGroup == "country:" + country.id) {
+                                activeGroup = "country:" + country.id
+                            }
+                        }
+                    }
+                }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     if (settingsOnly || tab == "settings") {
                         IptvSettingsContent(
@@ -1474,9 +1503,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 )
                             }
                             Panel(Modifier.fillMaxWidth()) {
-                                Text("Kaynak listesi", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Tüm kaynaklar · türe göre", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 if (sources.isEmpty()) Text("Henüz kaynak eklenmedi.", color = Ink.muted, fontSize = 11.sp)
-                                sources.forEach { source ->
+                                val sourceGroups = listOf("m3u" to "M3U / URL", "xtream" to "Xtream Codes", "json" to "JSON", "file" to "Dosyalar")
+                                sourceGroups.forEach { (sourceKind, sourceTitle) ->
+                                    val groupedSources = sources.filter { it.type == sourceKind }
+                                    if (groupedSources.isNotEmpty()) {
+                                        Text(sourceTitle + " · " + groupedSources.size, color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        groupedSources.forEach { source ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                         androidx.compose.material3.Checkbox(
                                             checked = source.id in selectedSourceIds,
@@ -1548,6 +1582,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         }
                                         Text("Ekle", color = LocalTheme.current.hues.a, fontSize = 10.sp)
                                     }
+                                        }
+                                    }
                                 }
                             }
                             GlassButton("İçeriklere dön", Icons.Rounded.LiveTv) { tab = "live" }
@@ -1595,7 +1631,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             }
                             if (tab == "live") {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    GlassButton("Kategori / Ülke", Icons.Rounded.FolderOpen) { showCategoryDialog = true }
+                                    GlassButton("Kategoriler", Icons.Rounded.FolderOpen) {
+                                        if (compact) showCategoryDialog = true else showCategorySidebar = !showCategorySidebar
+                                    }
                                     Text(
                                         if (activeGroup == "Tümü") "Tüm kategoriler ve ülkeler" else activeGroup.removePrefix("genre:").removePrefix("country:"),
                                         color = Ink.muted, fontSize = 10.sp, maxLines = 1
@@ -1909,13 +1947,12 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = sourceType == "m3u", onClick = { sourceType = "m3u"; addError = "" })
-                        Text("M3U URL")
-                        RadioButton(selected = sourceType == "xtream", onClick = { sourceType = "xtream"; addError = "" })
-                        Text("Xtream")
-                        RadioButton(selected = sourceType == "json", onClick = { sourceType = "json"; addError = "" })
-                        Text("JSON")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                        item { GlassButton("M3U / URL", Icons.Rounded.Link, selected = sourceType == "m3u") { sourceType = "m3u"; addError = "" } }
+                        item { GlassButton("Xtream", Icons.Rounded.LiveTv, selected = sourceType == "xtream") { sourceType = "xtream"; addError = "" } }
+                        item { GlassButton("JSON", Icons.Rounded.DataObject, selected = sourceType == "json") { sourceType = "json"; addError = "" } }
+                        item { GlassButton("GitHub", Icons.Rounded.Code) { sourceType = "m3u"; addError = ""; if (sourceAddress.contains("gitlab.com")) sourceAddress = sourceAddress.replace("gitlab.com", "github.com") } }
+                        item { GlassButton("GitLab", Icons.Rounded.Code) { sourceType = "m3u"; addError = ""; if (sourceAddress.contains("github.com")) sourceAddress = sourceAddress.replace("github.com", "gitlab.com") } }
                     }
                     if (sourceType == "m3u") {
                         Text("Hazır açık kaynak kısa yolları", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
