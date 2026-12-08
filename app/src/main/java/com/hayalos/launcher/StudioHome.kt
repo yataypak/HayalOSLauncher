@@ -549,7 +549,7 @@ fun WidgetEditDialog(
         Column(
             Modifier.fillMaxWidth(0.88f).widthIn(max = 300.dp).heightIn(max = 560.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xF2101828)).verticalScroll(rememberScrollState()).padding(12.dp),
+                .background(themeColor(Color(0xF2101828), LocalTheme.current)).verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text(customTitle.ifBlank { defaultTitle }, color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -674,7 +674,7 @@ private fun WidgetAddDialog(
         Column(
             Modifier.fillMaxWidth(0.88f).widthIn(max = 420.dp).heightIn(max = 420.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xF2101828))
+                .background(themeColor(Color(0xF2101828), LocalTheme.current))
                 .verticalScroll(rememberScrollState())
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1033,7 +1033,7 @@ private fun StudioHomeContent(ui: UiCtx, onBack: () -> Unit) {
         Dialog(onDismissRequest = { showResetLayout = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
                 Modifier.fillMaxWidth(0.82f).widthIn(max = 340.dp).clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xF2101828)).padding(16.dp),
+                    .background(themeColor(Color(0xF2101828), LocalTheme.current)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Widget düzenini sıfırla?", color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
