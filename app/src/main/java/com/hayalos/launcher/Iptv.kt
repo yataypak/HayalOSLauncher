@@ -2116,32 +2116,57 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         Text("Stremio")
                     }
                     if (sourceType == "m3u") {
-                        Text("Hazır açık kaynak kısa yolları", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            TextButton(onClick = {
-                                sourceName = "IPTV-ORG • Açık Kanallar"
-                                sourceAddress = "https://iptv-org.github.io/iptv/index.m3u"
-                                sourceEpgUrl = "https://iptv-org.github.io/epg/guides/tr.xml"
-                            }) { Text("IPTV-ORG") }
-                            TextButton(onClick = {
-                                sourceName = "IPTV Nexus • Türkiye"
-                                sourceAddress = "https://dearbulut.github.io/iptv/playlists/country/tr.m3u"
-                                sourceEpgUrl = "https://dearbulut.github.io/iptv/epg/guide.xml.gz"
-                            }) { Text("Türkiye TV") }
+                        Text("HAZIR KAYNAK KÜTÜPHANESİ", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                        Text("Açık yayın listelerini kategoriye göre seç. Seçtiğin kaynak, eklemeden önce kontrol ve onay ekranında gösterilir.", color = Ink.muted, fontSize = 9.sp)
+                        val communitySources = listOf(
+                            Triple("Dünya", "https://iptv-org.github.io/iptv/index.m3u", ""),
+                            Triple("Türkiye", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
+                            Triple("ABD", "https://iptv-org.github.io/iptv/countries/us.m3u", ""),
+                            Triple("İngiltere", "https://iptv-org.github.io/iptv/countries/uk.m3u", ""),
+                            Triple("Almanya", "https://iptv-org.github.io/iptv/countries/de.m3u", ""),
+                            Triple("Fransa", "https://iptv-org.github.io/iptv/countries/fr.m3u", ""),
+                            Triple("İtalya", "https://iptv-org.github.io/iptv/countries/it.m3u", ""),
+                            Triple("İspanya", "https://iptv-org.github.io/iptv/countries/es.m3u", ""),
+                            Triple("Kanada", "https://iptv-org.github.io/iptv/countries/ca.m3u", ""),
+                            Triple("Avustralya", "https://iptv-org.github.io/iptv/countries/au.m3u", ""),
+                            Triple("Brezilya", "https://iptv-org.github.io/iptv/countries/br.m3u", ""),
+                            Triple("Japonya", "https://iptv-org.github.io/iptv/countries/jp.m3u", ""),
+                            Triple("Güney Kore", "https://iptv-org.github.io/iptv/countries/kr.m3u", ""),
+                            Triple("Hindistan", "https://iptv-org.github.io/iptv/countries/in.m3u", ""),
+                            Triple("Portekiz", "https://iptv-org.github.io/iptv/countries/pt.m3u", ""),
+                            Triple("İsveç", "https://iptv-org.github.io/iptv/countries/se.m3u", ""),
+                            Triple("İsviçre", "https://iptv-org.github.io/iptv/countries/ch.m3u", ""),
+                            Triple("Belçika", "https://iptv-org.github.io/iptv/countries/be.m3u", ""),
+                            Triple("Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
+                            Triple("Eğlence", "https://iptv-org.github.io/iptv/categories/entertainment.m3u", ""),
+                            Triple("Haber", "https://iptv-org.github.io/iptv/categories/news.m3u", ""),
+                            Triple("Çocuk", "https://iptv-org.github.io/iptv/categories/kids.m3u", ""),
+                            Triple("Belgesel", "https://iptv-org.github.io/iptv/categories/documentary.m3u", ""),
+                            Triple("Eğitim", "https://iptv-org.github.io/iptv/categories/education.m3u", ""),
+                            Triple("Müzik", "https://iptv-org.github.io/iptv/categories/music.m3u", ""),
+                            Triple("Bilim", "https://iptv-org.github.io/iptv/categories/science.m3u", ""),
+                            Triple("IPTV Nexus • Türkiye", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u", ""),
+                            Triple("IPTV Nexus • Filmler", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u", ""),
+                            Triple("IPTV Nexus • Diziler", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u", "")
+                        )
+                        communitySources.chunked(6).forEach { sourceRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                sourceRow.forEach { sourceChoice ->
+                                    FocusBox(Modifier.weight(1f).height(43.dp), RoundedCornerShape(8.dp), onClick = {
+                                        pendingCommunitySource = Triple("Açık kaynak • ${sourceChoice.first}", sourceChoice.second, sourceChoice.third)
+                                    }) { focused ->
+                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                            .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .24f) else Color.White.copy(alpha = .045f))
+                                            .border(1.dp, if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .09f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+                                            Text(sourceChoice.first, color = Color.White, fontSize = 8.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        }
+                                    }
+                                }
+                                repeat(6 - sourceRow.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            TextButton(onClick = {
-                                sourceName = "IPTV Nexus • Açık Filmler"
-                                sourceAddress = "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u"
-                                sourceEpgUrl = ""
-                            }) { Text("Açık Filmler") }
-                            TextButton(onClick = {
-                                sourceName = "IPTV Nexus • Açık Diziler"
-                                sourceAddress = "https://dearbulut.github.io/iptv/playlists/vod/series.m3u"
-                                sourceEpgUrl = ""
-                            }) { Text("Açık Diziler") }
-                        }
-                        Text("GitHub ve GitLab dosya sayfalarını (blob) veya sahip/depo@dal/yol/liste.m3u kısa kodunu yapıştırabilirsin; bağlantı otomatik ham dosya adresine çevrilir.", color = Ink.muted, fontSize = 9.sp)
+                        Text("GitHub / GitLab bağlantısı veya kendi M3U adresin için aşağıdaki adres alanını kullanabilirsin.", color = Ink.muted, fontSize = 9.sp)
                     }
                     OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kaynak adı") }, singleLine = true)
                     OutlinedTextField(
@@ -2405,6 +2430,7 @@ private fun IptvSettingsContent(
     var preferredAudioLanguages by remember { mutableStateOf(IptvPreferences.preferredAudioLanguages(context)) }
     var preferredTextLanguages by remember { mutableStateOf(IptvPreferences.preferredTextLanguages(context)) }
     var languageMenuType by remember { mutableStateOf("") }
+    var languageSearch by remember { mutableStateOf("") }
     var showPinDialog by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
@@ -2435,67 +2461,6 @@ private fun IptvSettingsContent(
                 Text("Birden fazla M3U, JSON ve Xtream hesabını ekle; açık yayın listelerini tek dokunuşla içe aktar.", color = Ink.muted, fontSize = 11.sp)
             }
             GlassButton("Kaynak ekle", Icons.Rounded.Add, onClick = onAdd)
-        }
-        Panel(Modifier.fillMaxWidth()) {
-            Text("Genişletilmiş açık yayın kaynakları", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text("Bir kaynağa dokunarak ekleyebilirsin. Bunlar topluluk tarafından paylaşılan herkese açık bağlantılardır; her kanalın erişilebilirliği ve yayın hakkı ayrıca değişebilir. Sadece kullanım hakkına sahip olduğun içerikleri izle.", color = Ink.muted, fontSize = 10.sp)
-            val communitySources = listOf(
-                Triple("IPTV-ORG • Dünya", "https://iptv-org.github.io/iptv/index.m3u", ""),
-                Triple("IPTV-ORG • Türkiye", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
-                Triple("IPTV-ORG • ABD", "https://iptv-org.github.io/iptv/countries/us.m3u", ""),
-                Triple("IPTV-ORG • Birleşik Krallık", "https://iptv-org.github.io/iptv/countries/uk.m3u", ""),
-                Triple("IPTV-ORG • Almanya", "https://iptv-org.github.io/iptv/countries/de.m3u", ""),
-                Triple("IPTV-ORG • Fransa", "https://iptv-org.github.io/iptv/countries/fr.m3u", ""),
-                Triple("IPTV-ORG • İtalya", "https://iptv-org.github.io/iptv/countries/it.m3u", ""),
-                Triple("IPTV-ORG • İspanya", "https://iptv-org.github.io/iptv/countries/es.m3u", ""),
-                Triple("IPTV-ORG • Kanada", "https://iptv-org.github.io/iptv/countries/ca.m3u", ""),
-                Triple("IPTV-ORG • Avustralya", "https://iptv-org.github.io/iptv/countries/au.m3u", ""),
-                Triple("IPTV-ORG • Brezilya", "https://iptv-org.github.io/iptv/countries/br.m3u", ""),
-                Triple("IPTV-ORG • Japonya", "https://iptv-org.github.io/iptv/countries/jp.m3u", ""),
-                Triple("IPTV-ORG • Güney Kore", "https://iptv-org.github.io/iptv/countries/kr.m3u", ""),
-                Triple("IPTV-ORG • Hindistan", "https://iptv-org.github.io/iptv/countries/in.m3u", ""),
-                Triple("IPTV-ORG • Portekiz", "https://iptv-org.github.io/iptv/countries/pt.m3u", ""),
-                Triple("IPTV-ORG • İsveç", "https://iptv-org.github.io/iptv/countries/se.m3u", ""),
-                Triple("IPTV-ORG • Norveç", "https://iptv-org.github.io/iptv/countries/no.m3u", ""),
-                Triple("IPTV-ORG • İsviçre", "https://iptv-org.github.io/iptv/countries/ch.m3u", ""),
-                Triple("IPTV-ORG • Belçika", "https://iptv-org.github.io/iptv/countries/be.m3u", ""),
-                Triple("IPTV-ORG • Avusturya", "https://iptv-org.github.io/iptv/countries/at.m3u", ""),
-                Triple("IPTV-ORG • Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
-                Triple("IPTV-ORG • Eğlence", "https://iptv-org.github.io/iptv/categories/entertainment.m3u", ""),
-                Triple("IPTV-ORG • Haber", "https://iptv-org.github.io/iptv/categories/news.m3u", ""),
-                Triple("IPTV-ORG • Çocuk", "https://iptv-org.github.io/iptv/categories/kids.m3u", ""),
-                Triple("IPTV-ORG • Animasyon", "https://iptv-org.github.io/iptv/categories/animation.m3u", ""),
-                Triple("IPTV-ORG • Belgesel", "https://iptv-org.github.io/iptv/categories/documentary.m3u", ""),
-                Triple("IPTV-ORG • Eğitim", "https://iptv-org.github.io/iptv/categories/education.m3u", ""),
-                Triple("IPTV-ORG • Yemek", "https://iptv-org.github.io/iptv/categories/cooking.m3u", ""),
-                Triple("IPTV-ORG • Kültür", "https://iptv-org.github.io/iptv/categories/culture.m3u", ""),
-                Triple("IPTV-ORG • Yaşam", "https://iptv-org.github.io/iptv/categories/lifestyle.m3u", ""),
-                Triple("IPTV-ORG • Bilim", "https://iptv-org.github.io/iptv/categories/science.m3u", ""),
-                Triple("IPTV-ORG • Hava durumu", "https://iptv-org.github.io/iptv/categories/weather.m3u", ""),
-                Triple("IPTV-ORG • Müzik", "https://iptv-org.github.io/iptv/categories/music.m3u", ""),
-                Triple("IPTV-ORG • Din", "https://iptv-org.github.io/iptv/categories/religious.m3u", ""),
-                Triple("IPTV-ORG • Dil listesi", "https://iptv-org.github.io/iptv/index.language.m3u", ""),
-                Triple("IPTV Nexus • Türkiye", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u", ""),
-                Triple("IPTV Nexus • Filmler", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u", ""),
-                Triple("IPTV Nexus • Diziler", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u", "")
-            )
-            communitySources.forEach { source ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .background(themeColor(Color(0x182F9D91), LocalTheme.current))
-                        .clickable { onAddCommunity(source.first, source.second, source.third) }
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    androidx.compose.material3.Icon(Icons.Rounded.LiveTv, contentDescription = null, tint = LocalTheme.current.hues.a)
-                    Column(Modifier.weight(1f)) {
-                        Text(source.first, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text(source.second, color = Ink.muted, fontSize = 8.sp, maxLines = 1)
-                    }
-                    Text("Ekle ve yükle", color = LocalTheme.current.hues.a, fontSize = 9.sp)
-                }
-            }
         }
         Panel(Modifier.fillMaxWidth()) {
             Text("Harici eklenti depoları hakkında", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -2613,44 +2578,61 @@ private fun IptvSettingsContent(
                     languageMenuType = if (languageMenuType == "audio") "" else "audio"
                 }
             }
-            androidx.compose.material3.DropdownMenu(expanded = languageMenuType == "audio", onDismissRequest = { languageMenuType = "" }) {
-                iptvLanguageChoices.forEach { (code, label) ->
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text((if (code in preferredAudioLanguages) "✓  " else "") + label) },
-                        onClick = {
-                            IptvPreferences.togglePreferredLanguage(context, true, code, code !in preferredAudioLanguages)
-                            preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
+            if (languageMenuType.isNotBlank()) {
+                val audioMode = languageMenuType == "audio"
+                val selectedLanguages = if (audioMode) preferredAudioLanguages else preferredTextLanguages
+                val filteredLanguages = iptvLanguageChoices.filter { (code, label) ->
+                    languageSearch.isBlank() || label.contains(languageSearch, true) || code.contains(languageSearch, true)
+                }
+                AlertDialog(
+                    onDismissRequest = { languageMenuType = ""; languageSearch = "" },
+                    containerColor = Color(0xFF101B2A),
+                    titleContentColor = Color.White,
+                    textContentColor = Color.White,
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(if (audioMode) "Ses dili tercihleri" else "Altyazı dili tercihleri", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("${selectedLanguages.size} dil seçildi • Birden fazla seçim yapabilirsin", color = themeColor(Color(0xFF9EADBF), LocalTheme.current), fontSize = 10.sp)
                         }
-                    )
-                }
-            }
-        }
-        Text("Altyazı dili öncelikleri", color = Ink.text, fontSize = 16.sp)
-        Text("Dil listesini açıp altyazı tercihlerini seç. Seçim yoksa Türkçe altyazı tercihi kullanılır.", color = Ink.muted, fontSize = 10.sp)
-        Panel(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Seçili altyazı dilleri", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text(preferredTextLanguages.mapNotNull { code -> iptvLanguageChoices.firstOrNull { it.first == code }?.second }.ifEmpty { listOf("Otomatik / Türkçe") }.joinToString(" • "), color = Ink.muted, fontSize = 9.sp, maxLines = 2)
-                }
-                GlassButton(if (languageMenuType == "text") "Kapat" else "Dil seç", Icons.Rounded.Info) {
-                    languageMenuType = if (languageMenuType == "text") "" else "text"
-                }
-            }
-            androidx.compose.material3.DropdownMenu(expanded = languageMenuType == "text", onDismissRequest = { languageMenuType = "" }) {
-                iptvLanguageChoices.forEach { (code, label) ->
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text((if (code in preferredTextLanguages) "✓  " else "") + label) },
-                        onClick = {
-                            IptvPreferences.togglePreferredLanguage(context, false, code, code !in preferredTextLanguages)
-                            preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
+                    },
+                    text = {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = languageSearch, onValueChange = { languageSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Dil ara") }, placeholder = { Text("Türkçe, İngilizce…") })
+                            Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                filteredLanguages.chunked(6).forEach { languageRow ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        languageRow.forEach { (code, label) ->
+                                            val selected = code in selectedLanguages
+                                            FocusBox(Modifier.weight(1f).height(39.dp), RoundedCornerShape(7.dp), selected = selected, onClick = {
+                                                IptvPreferences.togglePreferredLanguage(context, audioMode, code, !selected)
+                                                if (audioMode) preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
+                                                else preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
+                                            }) { focused ->
+                                                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                                                    .background(if (selected || focused) LocalTheme.current.hues.a.copy(alpha = if (focused) .30f else .18f) else Color.White.copy(alpha = .035f))
+                                                    .border(1.dp, if (selected || focused) LocalTheme.current.hues.a.copy(alpha = .75f) else Color.White.copy(alpha = .08f), RoundedCornerShape(7.dp))
+                                                    .padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
+                                                    Text((if (selected) "✓ " else "") + label, color = Color.White, fontSize = 8.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Normal, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                }
+                                            }
+                                        }
+                                        repeat(6 - languageRow.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                                if (filteredLanguages.isEmpty()) Text("Aramayla eşleşen dil bulunamadı.", color = Ink.muted, fontSize = 11.sp)
+                            }
                         }
-                    )
-                }
+                    },
+                    confirmButton = { TextButton(onClick = { languageMenuType = ""; languageSearch = "" }) { Text("Tamam") } },
+                    dismissButton = { TextButton(onClick = {
+                        if (audioMode) { IptvPreferences.togglePreferredLanguage(context, true, "tr", false); preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context) }
+                        else { IptvPreferences.togglePreferredLanguage(context, false, "tr", false); preferredTextLanguages = IptvPreferences.preferredTextLanguages(context) }
+                    }) { Text("Türkçeyi kaldır") } }
+                )
             }
         }
-        }
-        if (settingsSection == "all" || settingsSection == "catalog") {
+        if (settingsSection == "all" || settingsSection == "catalog")
+) {
         Text("İçerik ve liste yönetimi", color = Ink.text, fontSize = 16.sp)
         Panel(Modifier.fillMaxWidth()) {
             IptvPreferenceSwitch("Yetişkin içerikleri gizle", "Yetişkin içerikleri listelerden saklar. Gizlemeyi kapatmak için PIN gerekir.", hideAdult) {
@@ -2937,14 +2919,15 @@ private fun IptvPlayerAction(
     onClick: () -> Unit
 ) {
     val accent = LocalTheme.current.hues.a
-    FocusBox(modifier.height(26.dp), RoundedCornerShape(7.dp), selected = selected, onClick = onClick) { focused ->
+    FocusBox(modifier.height(32.dp), RoundedCornerShape(9.dp), selected = selected, onClick = onClick) { focused ->
         Box(
             Modifier.fillMaxSize()
-                .background(if (focused || selected) accent.copy(alpha = if (focused) .48f else .26f) else Color.Transparent, RoundedCornerShape(7.dp))
-                .padding(horizontal = 6.dp, vertical = 3.dp),
+                .background(if (focused || selected) accent.copy(alpha = if (focused) .42f else .22f) else Color.White.copy(alpha = .055f), RoundedCornerShape(9.dp))
+                .border(1.dp, if (focused || selected) accent.copy(alpha = .70f) else Color.White.copy(alpha = .09f), RoundedCornerShape(9.dp))
+                .padding(horizontal = 7.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            Text(label, color = Color.White, fontSize = 10.sp, fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -3478,22 +3461,22 @@ private fun IptvPlayerScreen(
             // Küçük alt kontrol şeridi: gezinme, ileri/geri sarma, ses ve görüntü ayarları.
             Column(
                 Modifier.align(Alignment.BottomCenter)
-                    .padding(start = 12.dp, end = 126.dp, bottom = 10.dp)
-                    .fillMaxWidth(.72f)
-                    .widthIn(max = 590.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(themeColor(Color(0xA916202D), LocalTheme.current))
-                    .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .20f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 7.dp, vertical = 5.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(start = 14.dp, end = if (selectedKind == "live") 132.dp else 246.dp, bottom = 12.dp)
+                    .fillMaxWidth()
+                    .widthIn(max = 820.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xB8101722), Color(0xEE080E17))))
+                    .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(15.dp))
+                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(entry.name, color = Color.White, fontSize = 9.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(entry.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
                     IptvPlayerAction(if (entry.id in favorites) "★" else "☆", entry.id in favorites) { onFavorite(entry.id) }
                     IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IptvPlayerAction("Önceki", false, Modifier.weight(1f)) {
+                    IptvPlayerAction("‹ Önceki", false, Modifier.weight(1f)) {
                         playbackItems.getOrNull(playbackIndex - 1)?.let(onSelect)
                     }
                     IptvPlayerAction("−10 sn", false, Modifier.weight(1f)) {
@@ -3512,7 +3495,7 @@ private fun IptvPlayerScreen(
                             player.seekTo(youtubeCurrentSecond + 10f)
                         } else exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
                     }
-                    IptvPlayerAction("Sonraki", false, Modifier.weight(1f)) {
+                    IptvPlayerAction("Sonraki ›", false, Modifier.weight(1f)) {
                         playbackItems.getOrNull(playbackIndex + 1)?.let(onSelect)
                     }
                 }
@@ -3529,15 +3512,15 @@ private fun IptvPlayerScreen(
                         volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
                         volumeVisible = true
                     }
-                    IptvPlayerAction("Altyazı", false, Modifier.weight(1f)) {
+                    IptvPlayerAction("CC  Altyazı", false, Modifier.weight(1f)) {
                         TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
                             .setShowDisableOption(true).build().show()
                     }
-                    IptvPlayerAction("Ses dili", false, Modifier.weight(1f)) {
+                    IptvPlayerAction("♫  Ses", false, Modifier.weight(1f)) {
                         TrackSelectionDialogBuilder(context, "Ses dili", exoPlayer, C.TRACK_TYPE_AUDIO)
                             .setShowDisableOption(false).build().show()
                     }
-                    IptvPlayerAction("Kalite", false, Modifier.weight(1f)) {
+                    IptvPlayerAction("HD  Kalite", false, Modifier.weight(1f)) {
                         val videoGroups = trackSelector.currentMappedTrackInfo?.getTrackGroups(C.TRACK_TYPE_VIDEO)
                         if (videoGroups == null || videoGroups.length == 0) showQualityInfo = true
                         else TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
