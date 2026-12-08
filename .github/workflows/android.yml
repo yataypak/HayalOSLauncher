@@ -108,6 +108,7 @@ jobs:
           retention-days: 7
 
       - name: Publish signed debug build for in-app debug updates
+        if: steps.signing.outputs.available == 'true'
         if: success() && steps.signing.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
@@ -172,6 +173,7 @@ jobs:
           retention-days: 30
 
       - name: Publish signed build for optional in-app update
+        if: steps.signing.outputs.available == 'true'
         if: success() && steps.signing.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
