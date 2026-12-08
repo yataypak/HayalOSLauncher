@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: HayalOS APK derlemeleri
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,19 +49,56 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Debug APK oluştur
         run: |
           set -o pipefail
-          gradle --no-daemon clean assembleDebug 2>&1 | tee build.log
+          gradle --no-daemon clean assembleDebug 2>&1 | tee build-debug.log
 
-      - name: Report compiler errors
-        if: failure()
-        run: |
-          grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
-
-      - uses: actions/upload-artifact@v4
+      - name: Debug APK dosyasını yükle
+        uses: actions/upload-artifact@v4
         with:
           name: HayalOS-debug-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Release imzalama anahtarını hazırla
+        if: ${{ secrets.HAYALOS_KEYSTORE_BASE64 != '' && secrets.HAYALOS_KEYSTORE_PASSWORD != '' && secrets.HAYALOS_KEY_ALIAS != '' && secrets.HAYALOS_KEY_PASSWORD != '' }}
+        env:
+          HAYALOS_KEYSTORE_BASE64: ${{ secrets.HAYALOS_KEYSTORE_BASE64 }}
+        run: |
+          echo "$HAYALOS_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hayalos-release.jks"
+          echo "HAYALOS_KEYSTORE_PATH=$RUNNER_TEMP/hayalos-release.jks" >> "$GITHUB_ENV"
+
+      - name: İmzalı Release APK oluştur
+        if: ${{ secrets.HAYALOS_KEYSTORE_BASE64 != '' && secrets.HAYALOS_KEYSTORE_PASSWORD != '' && secrets.HAYALOS_KEY_ALIAS != '' && secrets.HAYALOS_KEY_PASSWORD != '' }}
+        env:
+          HAYALOS_KEYSTORE_PASSWORD: ${{ secrets.HAYALOS_KEYSTORE_PASSWORD }}
+          HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
+          HAYALOS_KEY_PASSWORD: ${{ secrets.HAYALOS_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease 2>&1 | tee build-release.log
+
+      - name: İmzalı Release APK dosyasını yükle
+        if: ${{ secrets.HAYALOS_KEYSTORE_BASE64 != '' && secrets.HAYALOS_KEYSTORE_PASSWORD != '' && secrets.HAYALOS_KEY_ALIAS != '' && secrets.HAYALOS_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-release-imzali-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Release imzalama ayarı eksik uyarısı
+        if: ${{ !(secrets.HAYALOS_KEYSTORE_BASE64 != '' && secrets.HAYALOS_KEYSTORE_PASSWORD != '' && secrets.HAYALOS_KEY_ALIAS != '' && secrets.HAYALOS_KEY_PASSWORD != '') }}
+        run: |
+          echo "::warning::Release APK için imzalama anahtarı GitHub Secrets bölümünde tanımlı değil. Güvenlik nedeniyle imzasız APK yayınlanmadı; yalnızca Debug APK üretildi."
+
+      - name: Derleme hatalarını raporla
+        if: failure()
+        run: |
+          for f in build-debug.log build-release.log; do
+            if [ -f "$f" ]; then
+              grep -E '^e: |error:|FAILED|What went wrong' -A2 "$f" | head -80 || true
+            fi
+          done
