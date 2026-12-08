@@ -328,6 +328,9 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
             Text("Yalnızca HayalOS içinde görünür. Orijinal uygulama değişmez.", color = Ink.muted, fontSize = 10.sp)
             var editing by remember { mutableStateOf(false) }
             val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+            LaunchedEffect(editing) {
+                if (editing) { delay(80); keyboard?.show() } else keyboard?.hide()
+            }
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, singleLine = true, readOnly = !editing,
                 modifier = Modifier.fillMaxWidth()
@@ -481,6 +484,9 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     var inputEnabled by rememberSaveable { mutableStateOf(false) }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(inputEnabled) {
+        if (inputEnabled) { delay(80); keyboard?.show() } else keyboard?.hide()
+    }
     val normalizedQuery = q.trim()
     val results = remember(apps, normalizedQuery) {
         if (normalizedQuery.isBlank()) apps.distinctBy { it.pkg }
@@ -1629,6 +1635,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 var settingsSearchEditing by remember { mutableStateOf(false) }
                 val settingsKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                LaunchedEffect(settingsSearchEditing) {
+                    if (settingsSearchEditing) { delay(80); settingsKeyboard?.show() } else settingsKeyboard?.hide()
+                }
                 OutlinedTextField(
                     value = settingQuery,
                     onValueChange = { settingQuery = it },
