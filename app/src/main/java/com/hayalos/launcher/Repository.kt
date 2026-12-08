@@ -289,11 +289,37 @@ class HayalFeedRepository(context: Context) {
                 }
             }
         }.getOrDefault(JSONObject())
-        listOf("USD", "EUR", "GBP").mapNotNull { code ->
+        val usdTry = rates.optDouble("USD", 0.0).takeIf { it > 0.0 }?.let { 1.0 / it }
+        val forexItems = listOf(
+            "USD" to "Dolar",
+            "EUR" to "Euro",
+            "GBP" to "Döviz"
+        ).mapNotNull { (code, title) ->
             val foreignPerTry = rates.optDouble(code, 0.0)
             if (foreignPerTry <= 0.0) null else {
                 val tryPerForeign = 1.0 / foreignPerTry
-                FeedItem("1 $code", String.format(java.util.Locale.US, "%.4f TRY", tryPerForeign), "https://frankfurter.dev/")
+                FeedItem(title, String.format(java.util.Locale("tr", "TR"), "%.4f TL", tryPerForeign), "https://frankfurter.dev/")
+            }
+        }
+        val goldTryPerGram = runCatching {
+            val priceUsdPerOunce = JSONObject(request("https://api.gold-api.com/price/XAU"))
+                .optDouble("price", Double.NaN)
+            if (priceUsdPerOunce.isFinite() && priceUsdPerOunce > 0.0 && usdTry != null) {
+                priceUsdPerOunce * usdTry / 31.1034768
+            } else null
+        }.getOrNull()
+        val bitcoinTry = runCatching {
+            val priceUsd = JSONObject(request("https://api.gold-api.com/price/BTC"))
+                .optDouble("price", Double.NaN)
+            if (priceUsd.isFinite() && priceUsd > 0.0 && usdTry != null) priceUsd * usdTry else null
+        }.getOrNull()
+        buildList {
+            addAll(forexItems)
+            goldTryPerGram?.let {
+                add(FeedItem("Altın", String.format(java.util.Locale("tr", "TR"), "%.2f TL / gr", it), "https://www.gold-api.com/"))
+            }
+            bitcoinTry?.let {
+                add(FeedItem("Bitcoin", String.format(java.util.Locale("tr", "TR"), "%,.0f TL", it), "https://www.gold-api.com/"))
             }
         }
     }
