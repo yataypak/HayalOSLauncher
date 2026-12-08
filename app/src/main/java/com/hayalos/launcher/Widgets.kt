@@ -1047,18 +1047,24 @@ private fun ReferenceDockTile(
 ) {
     val shape = remember { ReferenceDockTileShape() }
     val activeTheme = LocalTheme.current
-    val accent = activeTheme.hues.a
-    val secondary = activeTheme.hues.b
-    val deepAccent = if (activeTheme.id == "midnight") {
-        Color(0xFF090909)
-    } else {
-        Color(
-            red = (secondary.red * .62f + accent.red * .12f).coerceIn(0f, 1f),
-            green = (secondary.green * .62f + accent.green * .12f).coerceIn(0f, 1f),
-            blue = (secondary.blue * .62f + accent.blue * .12f).coerceIn(0f, 1f),
-            alpha = 1f
-        )
-    }
+    val referenceDockPalette = listOf(
+        Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
+        Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
+        Color(0xFF267C9B), Color(0xFF8A315B)
+    )
+    val accent = referenceDockPalette[tileIndex.mod(referenceDockPalette.size)]
+    val secondary = Color(
+        red = (accent.red * .72f).coerceIn(0f, 1f),
+        green = (accent.green * .72f).coerceIn(0f, 1f),
+        blue = (accent.blue * .72f).coerceIn(0f, 1f),
+        alpha = 1f
+    )
+    val deepAccent = Color(
+        red = (accent.red * .38f).coerceIn(0f, 1f),
+        green = (accent.green * .38f).coerceIn(0f, 1f),
+        blue = (accent.blue * .38f).coerceIn(0f, 1f),
+        alpha = 1f
+    )
     FocusBox(
         Modifier.width(tileWidth).height(39.dp),
         shape,
