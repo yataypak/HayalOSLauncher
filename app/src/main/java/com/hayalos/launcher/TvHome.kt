@@ -1570,7 +1570,6 @@ private fun MosaicContentShelf(
                     }
                 }
             }
-        }
         if (filteredEntries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
                 .background(Color(0x441B2738)), contentAlignment = Alignment.CenterStart) {
@@ -1671,10 +1670,20 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 CompactStatusStrip(ui, compact = true, narrow = true)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                val showDock = c.wDock.value && !LocalHideDock.current
+                val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
                 MosaicMediaPanels(ui, compact, Color(0xFFFFC400),
-                    Modifier.fillMaxSize().padding(bottom = if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) 62.dp else 0.dp))
-                if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
-                    DockBar(ui, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp), 44.dp)
+                    Modifier.fillMaxSize().padding(
+                        start = if (verticalDock) 66.dp else 0.dp,
+                        bottom = if (showDock && !verticalDock) 70.dp else 0.dp
+                    ))
+                if (showDock && !verticalDock) {
+                    DockBar(ui, Modifier.align(Alignment.BottomCenter)
+                        .widthIn(max = 900.dp).fillMaxWidth().height(64.dp), 44.dp)
+                }
+                if (verticalDock) {
+                    DockRail(ui, Modifier.align(Alignment.CenterStart)
+                        .width(58.dp).fillMaxHeight().padding(vertical = 10.dp), 38.dp)
                 }
             }
         }
