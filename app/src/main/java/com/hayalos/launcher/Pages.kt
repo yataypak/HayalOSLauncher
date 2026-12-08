@@ -326,21 +326,10 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
         Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 360.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Uygulama adı", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Yalnızca HayalOS içinde görünür. Orijinal uygulama değişmez.", color = Ink.muted, fontSize = 10.sp)
-            var editing by remember { mutableStateOf(false) }
-            val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-            LaunchedEffect(editing) {
-                if (editing) { delay(80); keyboard?.show() } else keyboard?.hide()
-            }
+            val (editing, keyboardGate) = rememberTvKeyboardGate()
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, singleLine = true, readOnly = !editing,
-                modifier = Modifier.fillMaxWidth()
-                    .onFocusChanged { state -> if (!state.isFocused) { editing = false; keyboard?.hide() } }
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
-                            editing = true; keyboard?.show(); true
-                        } else false
-                    }
-                    .clickable { editing = true; keyboard?.show() },
+                modifier = Modifier.fillMaxWidth().then(keyboardGate),
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink.text, unfocusedTextColor = Ink.text, focusedBorderColor = h.a, unfocusedBorderColor = Ink.line, cursorColor = h.a)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -482,11 +471,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
 fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
     var q by rememberSaveable { mutableStateOf("") }
-    var inputEnabled by rememberSaveable { mutableStateOf(false) }
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(inputEnabled) {
-        if (inputEnabled) { delay(80); keyboard?.show() } else keyboard?.hide()
-    }
+    val (inputEnabled, keyboardGate) = rememberTvKeyboardGate()
     val normalizedQuery = q.trim()
     val results = remember(apps, normalizedQuery) {
         if (normalizedQuery.isBlank()) apps.distinctBy { it.pkg }
@@ -499,25 +484,7 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
         OutlinedTextField(
             value = q, onValueChange = { q = it }, singleLine = true,
             readOnly = !inputEnabled,
-            modifier = Modifier.fillMaxWidth(0.6f)
-                .onFocusChanged { state ->
-                    if (!state.isFocused) {
-                        inputEnabled = false
-                        keyboard?.hide()
-                    }
-                }
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown &&
-                        (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
-                        inputEnabled = true
-                        keyboard?.show()
-                        true
-                    } else false
-                }
-                .clickable {
-                    inputEnabled = true
-                    keyboard?.show()
-                },
+            modifier = Modifier.fillMaxWidth(0.6f).then(keyboardGate),
             placeholder = { Text("Uygulama ara…") },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             colors = OutlinedTextFieldDefaults.colors(
@@ -1240,6 +1207,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 dockAppearancePrefs.edit().putBoolean("showBrandMark", !dockAppearancePrefs.getBoolean("showBrandMark", true)).apply()
                 dockSettingsRevision++
             },
+            SRow("Dock uygulama halkası", "Dock uygulama simgelerinin çevresindeki çerçeve halkasını göster veya kaldır", if (dockAppearancePrefs.getBoolean("showIconRing", true)) "Açık" else "Kapalı") {
+                dockAppearancePrefs.edit().putBoolean("showIconRing", !dockAppearancePrefs.getBoolean("showIconRing", true)).apply()
+                dockSettingsRevision++
+            },
             SRow("Dock uygulama simge şekli", "Dock içindeki uygulama simgelerini yuvarlak, kare, kesik köşe veya yumuşak köşeli yap", listOf("Varsayılan", "Daire", "Kesik köşe", "Kare", "Yumuşak kare")[dockAppearancePrefs.getInt("iconShape", 0).coerceIn(0, 4)]) {
                 val p = ctx.getSharedPreferences("hayalos_dock_appearance", android.content.Context.MODE_PRIVATE)
                 p.edit().putInt("iconShape", (p.getInt("iconShape", 0) + 1) % 5).apply(); dockSettingsRevision++
@@ -1633,23 +1604,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         }
         val pageContent: @Composable () -> Unit = {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                var settingsSearchEditing by remember { mutableStateOf(false) }
-                val settingsKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-                LaunchedEffect(settingsSearchEditing) {
-                    if (settingsSearchEditing) { delay(80); settingsKeyboard?.show() } else settingsKeyboard?.hide()
-                }
+                val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
                 OutlinedTextField(
                     value = settingQuery,
                     onValueChange = { settingQuery = it },
                     readOnly = !settingsSearchEditing,
-                    modifier = Modifier.fillMaxWidth()
-                        .onFocusChanged { state -> if (!state.isFocused) { settingsSearchEditing = false; settingsKeyboard?.hide() } }
-                        .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
-                                settingsSearchEditing = true; settingsKeyboard?.show(); true
-                            } else false
-                        }
-                        .clickable { settingsSearchEditing = true; settingsKeyboard?.show() },
+                    modifier = Modifier.fillMaxWidth().then(settingsKeyboardGate),
                     singleLine = true,
                     placeholder = { Text("Bu kategoride ayar ara…", color = Ink.muted) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Ayar ara", tint = LocalTheme.current.hues.a) },
