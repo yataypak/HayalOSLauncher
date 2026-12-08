@@ -431,7 +431,7 @@ private fun HayalMediaHome(ui: UiCtx) {
                 Modifier.weight(1f), { ui.go("iptv_series") }, { ui.go("iptv_series") }, { ui.go("iptv_settings") })
             MediaShelf("KANALLAR", "CANLI", feed.channels, feed.loading, feed.configured,
                 feed.error.ifBlank { "Canlı kanallar için IPTV kaynağı ekleyin." },
-                Modifier.weight(1f), { ui.go("iptv") }, { ui.go("iptv") }, { ui.go("iptv_settings") })
+                Modifier.weight(1f), { ui.go("iptv") }, { item -> ui.go("iptv_resume:live:" + item.id) }, { ui.go("iptv_settings") })
         }
 
         if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(52.dp), 34.dp)
