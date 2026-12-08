@@ -1392,8 +1392,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     }
 }
 
-@Composable
-
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
     "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime")
     "series" -> listOf("Tümü", "Aksiyon", "Dram", "Komedi", "Romantik", "Suç", "Polisiye", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Macera", "Tarih", "Belgesel", "Animasyon", "Anime")
@@ -1403,7 +1401,6 @@ private fun mediaShelfCategories(type: String): List<String> = when (type) {
 private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: String): Boolean {
     val group = item.subtitle.trim().lowercase(Locale.ROOT)
     val title = item.title.trim().lowercase(Locale.ROOT)
-    val text = "$group $title"
     val terms = when (category) {
         "Aksiyon" -> listOf("action", "aksiyon")
         "Macera" -> listOf("adventure", "macera")
@@ -1445,6 +1442,7 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         (type == "live" && category == "Ulusal" && (metadata == "tv" || metadata == "general"))
 }
 
+@Composable
 private fun MosaicContentShelf(
     title: String,
     entries: List<MosaicMediaEntry>,
