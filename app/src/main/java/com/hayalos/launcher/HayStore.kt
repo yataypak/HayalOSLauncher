@@ -730,10 +730,12 @@ private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String)
             PackageManager.GET_SIGNATURES
         }
         val info = context.packageManager.getPackageArchiveInfo(temp.absolutePath, flags) ?: return false
-        val signatures = if (android.os.Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else {
+        val signatures = (if (android.os.Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners
+        } else {
             @Suppress("DEPRECATION")
             info.signatures
-        } ?: return false
+        }) ?: return false
         return signatures.any { signature ->
             val digest = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
                 .joinToString("") { byte -> "%02x".format(byte) }
