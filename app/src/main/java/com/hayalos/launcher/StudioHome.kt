@@ -737,7 +737,7 @@ private fun StudioHomeContent(ui: UiCtx) {
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             HLogo(34.dp)
-            Text("STUDIO • Uzun bas: düzenle • + / −: boyut", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("STUDIO • Düzenle: kalem • Uzun bas: taşı / düzenle • + / −: boyut", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             StatusIcons(ui)
         }
         LazyVerticalGrid(
@@ -795,6 +795,9 @@ private fun StudioHomeContent(ui: UiCtx) {
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        // Düzenleme yalnızca uzun basışa bağlı kalmasın: TV kumandasında
+                        // odaklanıp OK ile açılabilen görünür bir işlem de sun.
+                        StudioAction(Icons.Rounded.Edit) { editingWidget = key }
                         StudioAction(Icons.Rounded.KeyboardArrowLeft) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, -1, 0, columns, visibleWidgetKeys) }
                         StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, 0, -1, columns, visibleWidgetKeys) }
                         StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, 0, 1, columns, visibleWidgetKeys) }
