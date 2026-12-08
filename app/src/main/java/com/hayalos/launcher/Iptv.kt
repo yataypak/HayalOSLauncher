@@ -1079,6 +1079,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var tab by remember { mutableStateOf(if (settingsOnly) "settings" else "live") }
     var query by remember { mutableStateOf("") }
     var activeGroup by remember { mutableStateOf("Tümü") }
+    var selectedSeriesId by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
     var showAddDialog by remember { mutableStateOf(false) }
     var sourceType by remember { mutableStateOf("m3u") }
@@ -1165,6 +1166,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             }
             entries = loaded.flatMap { (target, items) -> items.map { it.copy(sourceId = target.id) } }
             activeGroup = "Tümü"
+            selectedSeriesId = ""
             if (loaded.isEmpty()) error = "Kaynaklar yüklenemedi: " + failed.joinToString(", ")
             else if (entries.isEmpty()) error = "Kaynaklar açıldı ancak oynatılabilir içerik bulunamadı."
             // Kısmen yüklenen kaynakların içeriklerini gizleme; başarısız olanlar listeyi engellemez.
@@ -1545,7 +1547,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             }
                             val matchingUnsorted = catalogEntries.filter { item ->
                                 (tab == "favorites" && item.id in favorites ||
-                                    tab != "favorites" && item.kind == tab) &&
+                                    tab == "episode" && item.kind == "episode" && (selectedSeriesId.isBlank() || item.seriesId == selectedSeriesId) ||
+                                    tab != "favorites" && tab != "episode" && item.kind == tab) &&
                                     (query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)) &&
                                     when {
                                         activeGroup == "Tümü" -> true
