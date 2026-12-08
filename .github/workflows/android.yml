@@ -2,7 +2,7 @@ name: HayalOS Android APK
 
 on:
   push:
-    branches: [ "main", "4.2.0" ]
+    branches: [ "main", "4.2.0", "work/1619-isteklerin-aktarimi" ]
     paths:
       - "app/**"
       - "build.gradle.kts"
