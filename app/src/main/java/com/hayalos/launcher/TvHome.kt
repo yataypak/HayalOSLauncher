@@ -365,7 +365,6 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
             }
             UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
             UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
-            UbuntuDockAction("ARA", Icons.Rounded.Search) { ui.go("search") }
             Spacer(Modifier.weight(1f))
             UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
         }
@@ -1437,9 +1436,20 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
             UbuntuSideDock(ui)
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(Modifier.fillMaxWidth().height(if (compact) 40.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("MOSAIC", color = theme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                        Text("Akıllı uygulama panon", color = Ink.muted, fontSize = 8.sp)
+                    FocusBox(
+                        Modifier.weight(1f).height(32.dp).widthIn(min = 140.dp, max = 280.dp),
+                        RoundedCornerShape(11.dp),
+                        onClick = { ui.go("search") }
+                    ) { focused ->
+                        Row(
+                            Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else Color(0xFF9EACC0), modifier = Modifier.size(16.dp))
+                            Text("Film, dizi, kanal veya uygulama ara", color = if (focused) Color.White else Color(0xFF9EACC0),
+                                fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     Spacer(Modifier.weight(1f))
                     if (!narrow) CompactStatusStrip(ui, compact)
