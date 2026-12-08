@@ -247,6 +247,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 
     // Gezinme durumu
     var page by remember { mutableStateOf("home") }
+    var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
     var appsTab by remember { mutableStateOf("Tümü") }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
@@ -300,7 +301,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
 
     LaunchedEffect(Unit) {
-        // Açılış animasyonu kaldırıldı: ilk karede doğrudan ana ekranı göster.
+        // Animasyon isteğe bağlıdır; kapalıyken ilk karede doğrudan ana ekran gösterilir.
+        if (advanced.bootSound) runCatching { playHayalBootSound() }
+        if (advanced.bootAnimation) {
+            showBootAnimation = true
+            delay(1850L)
+            showBootAnimation = false
+        }
         if (Perf.homeMs < 0) Perf.homeMs = Perf.since()
     }
     LaunchedEffect(page) {
@@ -562,6 +569,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             renaming?.let { app ->
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }
+            if (showBootAnimation) BootScreen()
         }
     }
 }
