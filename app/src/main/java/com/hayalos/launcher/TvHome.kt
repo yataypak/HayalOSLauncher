@@ -364,7 +364,10 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
                 }
             }
             UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
-            UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
+            if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
+                !context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)) {
+                UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
+            }
             Spacer(Modifier.weight(1f))
             UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
         }
@@ -843,7 +846,10 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("iptv") }
                     GlassButton("Oyunlar", Icons.Rounded.SportsEsports, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("games") }
                     GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Tümü") }
-                    GlassButton("Kütüphane", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("nowplaying") }
+                    if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
+                        !context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)) {
+                        GlassButton("Kütüphane", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("nowplaying") }
+                    }
                     GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Favoriler") }
                     Spacer(Modifier.weight(1f))
                     GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("settings") }
