@@ -110,25 +110,21 @@ private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: 
 @Composable
 fun HorizonHome(ui: UiCtx) {
     val c = ui.cfg
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            HLogo(34.dp); Spacer(Modifier.width(16.dp))
-            if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
-            Spacer(Modifier.weight(1f)); StatusIcons(ui)
-        }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1.6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1f).fillMaxWidth())
-                if (c.wQuran.value) QuranWidgetPanel(ui, Modifier.weight(1f).fillMaxWidth())
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+            HLogo(40.dp); Spacer(Modifier.width(18.dp))
+            Column {
+                Text("HORIZON", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+                if (c.wClock.value) ClockBlock(ui, 34.sp, dateSize = 9.sp)
             }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth())
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.2f).fillMaxWidth(), fullDashboard = true)
-            }
+            Spacer(Modifier.weight(1f))
+            if (c.wWeather.value) WeatherPanel(ui, Modifier.width(190.dp).height(58.dp))
+            StatusIcons(ui)
         }
-        Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (c.wRecent.value) AppRowPanel(ui, "Son kullanılanlar", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(1f).fillMaxHeight(), 34.dp)
-            if (c.wFav.value) AppRowPanel(ui, "Favoriler", ui.favorites, "Henüz favori yok.", Modifier.weight(1f).fillMaxHeight(), 34.dp)
+        if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.fillMaxWidth().weight(.9f))
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (c.wFav.value) AppRowPanel(ui, "Sık kullandıkların", ui.favorites, "Henüz favori eklenmedi.", Modifier.weight(1f).fillMaxHeight(), 42.dp)
+            if (c.wRecent.value) AppRowPanel(ui, "Son açılanlar", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(1f).fillMaxHeight(), 42.dp)
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
     }
