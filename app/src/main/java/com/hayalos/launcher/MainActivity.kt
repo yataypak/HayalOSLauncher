@@ -10,6 +10,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -578,6 +594,34 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }
             if (showBootAnimation) BootScreen()
+        }
+    }
+}
+@Composable
+private fun BootScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.linearGradient(listOf(Color(0xFF05070B), Color(0xFF102820), Color(0xFF080D16)))
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier.size(124.dp).clip(RoundedCornerShape(34.dp)).background(
+                    Brush.linearGradient(listOf(Color(0xFF1D9A69), Color(0xFF1767A5)))
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("H", color = Color.White, fontSize = 66.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(26.dp))
+            Text("HAYALOS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("AKILLI TV DENEYİMİ", color = Color(0xFFB7D8CA), fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
         }
     }
 }
