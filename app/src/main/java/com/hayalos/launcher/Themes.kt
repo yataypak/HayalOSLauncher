@@ -163,7 +163,7 @@ fun Panel(
     val accentIndex = widgetKey?.let { WidgetLayoutState.accent(it) } ?: -1
     val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
     val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
-    val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val palette = if (baseTheme.id == "midnight" && accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
     val chosenAlpha = if (widgetKey != null) WidgetLayoutState.alpha(widgetKey) else baseTheme.panelFill.alpha.coerceIn(0f, 1f)
     val panelTheme = when {
         palette != null -> baseTheme.copy(
@@ -226,7 +226,7 @@ fun Panel(
                         Brush.linearGradient(
                             listOf(
                                 panelTheme.hues.a.copy(alpha = 0.60f * surfaceAlpha),
-                                Color.White.copy(alpha = 0.14f * surfaceAlpha)
+                                themeColor(Color.White.copy(alpha = 0.14f), panelTheme).copy(alpha = surfaceAlpha)
                             )
                         ),
                         surfaceShape
@@ -237,8 +237,8 @@ fun Panel(
                         Brush.linearGradient(
                             listOf(
                                 panelTheme.hues.a.copy(alpha = 0.13f * surfaceAlpha),
-                                Color(0xCC1D2939).copy(alpha = surfaceAlpha),
-                                Color(0xAA121B28).copy(alpha = surfaceAlpha)
+                                themeColor(Color(0xCC1D2939), panelTheme).copy(alpha = surfaceAlpha),
+                                themeColor(Color(0xAA121B28), panelTheme).copy(alpha = surfaceAlpha)
                             )
                         )
                     )
@@ -258,7 +258,7 @@ fun Panel(
         Column(cardModifier.padding(pad)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(displayTitle, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(displayTitle, color = if (baseTheme.id == "midnight") Ink.text else panelTheme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
                     if (actionText != null && onAction != null) {
                         FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { focused ->
                             Text(actionText + " →", color = if (focused) Ink.text else panelTheme.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
@@ -385,7 +385,7 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed
         }
         drawRect(
             Brush.verticalGradient(
-                colors = listOf(Color.Transparent, if (theme.light) Color(0x223A5068) else Color(0xB804070D)),
+                colors = listOf(Color.Transparent, if (theme.light) themeColor(Color(0x223A5068), theme) else themeColor(Color(0xB804070D), theme)),
                 startY = size.height * 0.52f,
                 endY = size.height
             )
@@ -402,7 +402,7 @@ fun HeroBanner(title: String, subtitle: String, cta: String, onCta: () -> Unit, 
     Box(modifier.clip(shape).border(1.dp, Brush.linearGradient(listOf(t.border1, t.border2)), shape)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val hh = size.height
-            drawRect(Brush.linearGradient(listOf(Color(0xFF06081A), Color(0xFF14123A), Color(0xFF0A1F4A))))
+            drawRect(Brush.linearGradient(listOf(themeColor(Color(0xFF06081A), t), themeColor(Color(0xFF14123A), t), themeColor(Color(0xFF0A1F4A), t))))
             blob(h.b, w * 0.2f, hh * 0.7f, w * 0.5f, 0.35f)
             stars(1.2f, 0.9f)
             planet(w * 0.86f, hh * 0.88f, hh * 0.62f, h.a, h.b, true)
