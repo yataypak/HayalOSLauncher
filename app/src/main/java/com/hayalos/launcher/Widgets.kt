@@ -210,13 +210,13 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             val primary = activeTheme.hues.a
             val secondary = activeTheme.hues.b
             if (focused) Brush.linearGradient(
-                listOf(primary.copy(alpha = .88f), secondary.copy(alpha = .78f), primary.copy(alpha = .62f))
+                listOf(primary.copy(alpha = .98f), secondary.copy(alpha = .92f), primary.copy(alpha = .88f))
             ) else Brush.linearGradient(
-                listOf(secondary.copy(alpha = .48f), primary.copy(alpha = .24f), secondary.copy(alpha = .34f))
+                listOf(primary.copy(alpha = if (angledDockTile) .94f else .74f), secondary.copy(alpha = if (angledDockTile) .88f else .62f), primary.copy(alpha = if (angledDockTile) .90f else .68f))
             )
         }
-        val tileBorder = if (focused) activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight" && angledDockTile) 1f else .96f)
-            else activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight") .18f else .46f)
+        val tileBorder = if (focused) activeTheme.hues.a.copy(alpha = 1f)
+            else activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight") .18f else if (angledDockTile) .92f else .72f)
         Column(
             Modifier.width(if (angledDockTile) size + 14.dp else size + 26.dp)
                 .graphicsLayer {
@@ -1074,12 +1074,19 @@ private fun ReferenceDockTile(
     tileIndex: Int
 ) {
     val shape = remember { ReferenceDockTileShape() }
-    val accent = remember(app.pkg, app.icon) { dockAppAccent(app.icon) }
-    val deepAccent = accent.copy(
-        red = (accent.red * .43f).coerceIn(0f, 1f),
-        green = (accent.green * .43f).coerceIn(0f, 1f),
-        blue = (accent.blue * .43f).coerceIn(0f, 1f)
-    )
+    val activeTheme = LocalTheme.current
+    val accent = activeTheme.hues.a
+    val secondary = activeTheme.hues.b
+    val deepAccent = if (activeTheme.id == "midnight") {
+        Color(0xFF090909)
+    } else {
+        Color(
+            red = (secondary.red * .62f + accent.red * .12f).coerceIn(0f, 1f),
+            green = (secondary.green * .62f + accent.green * .12f).coerceIn(0f, 1f),
+            blue = (secondary.blue * .62f + accent.blue * .12f).coerceIn(0f, 1f),
+            alpha = 1f
+        )
+    }
     FocusBox(
         Modifier.width(tileWidth).height(39.dp),
         shape,
@@ -1096,16 +1103,23 @@ private fun ReferenceDockTile(
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(shape)
                 .background(
-                    Brush.verticalGradient(
-                        if (focused) listOf(accent, deepAccent.copy(red = (deepAccent.red + .12f).coerceAtMost(1f)))
-                        else listOf(accent.copy(alpha = .88f), deepAccent)
-                    )
+                    if (activeTheme.id == "midnight") {
+                        Brush.verticalGradient(
+                            if (focused) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
+                            else listOf(Color(0xEE211B10), Color(0xEE090909))
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            if (focused) listOf(accent, secondary.copy(alpha = .96f))
+                            else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .94f))
+                        )
+                    }
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
                     Brush.horizontalGradient(
-                        if (focused) listOf(Color.White, accent, Color.White)
-                        else listOf(accent, accent.copy(alpha = .72f), accent)
+                        if (focused) listOf(Color.White.copy(alpha = .95f), accent, Color.White.copy(alpha = .95f))
+                        else listOf(accent, secondary.copy(alpha = .92f), accent)
                     ),
                     shape
                 )
@@ -1117,7 +1131,7 @@ private fun ReferenceDockTile(
             if (label) {
                 Text(
                     app.label,
-                    color = if (focused) themeColor(Color(0xFFFFE7A0), LocalTheme.current) else themeColor(Color(0xFFE9DFCB), LocalTheme.current),
+                    color = if (focused) Color.White else themeColor(Color(0xFFE9DFCB), LocalTheme.current),
                     fontSize = 6.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
