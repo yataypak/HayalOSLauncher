@@ -364,11 +364,16 @@ fun HayStorePage(onBack: () -> Unit) {
 
     fun loadTvCatalog(url: String = catalogSourceUrl) {
         val safeUrl = url.trim()
-        if (!safeUrl.startsWith("https://", true)) {
-            catalogMessage = "Katalog kaynağı HTTPS kullanmalı."
+        val parsed = runCatching { Uri.parse(safeUrl) }.getOrNull()
+        if (parsed?.scheme?.equals("https", true) != true || parsed.host.isNullOrBlank() ||
+            parsed.userInfo != null || parsed.fragment != null) {
+            catalogMessage = "Geçerli ve güvenli bir HTTPS katalog adresi gir."
             return
         }
-        if (catalogBusy) return
+        if (catalogBusy) {
+            catalogMessage = "Önceki katalog isteği tamamlanıyor. Biraz sonra yeniden dene."
+            return
+        }
         catalogBusy = true
         catalogMessage = "TV uygulamaları yükleniyor…"
         scope.launch {
@@ -376,13 +381,16 @@ fun HayStorePage(onBack: () -> Unit) {
                 val result = withContext(Dispatchers.IO) { TvStoreCatalog.load(context, safeUrl) }
                 catalogApps = result
                 catalogSourceUrl = safeUrl
-                savedCatalogSources = savedCatalogSources + safeUrl
+                val updatedSources = (savedCatalogSources + safeUrl).filter { it.startsWith("https://", true) }.toSet()
+                savedCatalogSources = updatedSources
                 prefs.edit().putString("tv_catalog_source", safeUrl)
-                    .putStringSet("tv_catalog_sources", savedCatalogSources).apply()
+                    .putStringSet("tv_catalog_sources", updatedSources).apply()
                 catalogMessage = "${result.size} TV uygulaması bulundu. APK'lar geliştirici imzası kontrolünden geçer."
             } catch (e: Exception) {
-                catalogMessage = e.message ?: "TV kataloğu alınamadı."
-            } finally { catalogBusy = false }
+                catalogMessage = e.message?.take(240) ?: "TV kataloğu alınamadı."
+            } finally {
+                catalogBusy = false
+            }
         }
     }
 
@@ -582,14 +590,18 @@ fun HayStorePage(onBack: () -> Unit) {
                                         tab = "TV Kataloğu"
                                         loadTvCatalog(source.url)
                                     } else runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.url)))
-                                    }.onFailure { catalogMessage = "Katalog açılamadı." }
+                                        val link = Uri.parse(source.url)
+                                        require(link.scheme == "https" && !link.host.isNullOrBlank()) { "Kaynak adresi geçersiz." }
+                                        val intent = Intent(Intent.ACTION_VIEW, link).addCategory(Intent.CATEGORY_BROWSABLE)
+                                        require(intent.resolveActivity(context.packageManager) != null) { "Bu cihazda bağlantıyı açacak tarayıcı bulunamadı." }
+                                        context.startActivity(intent)
+                                    }.onFailure { catalogMessage = it.message ?: "Katalog açılamadı." }
                                 })
                         }
                     }
                     if (savedCatalogSources.isNotEmpty()) {
                         Text("Kaydedilmiş katalog kaynakların", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        savedCatalogSources.forEach { savedUrl ->
+                        savedCatalogSources.sorted().forEach { savedUrl ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                 .background(Color(0xFF101A27)).padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
