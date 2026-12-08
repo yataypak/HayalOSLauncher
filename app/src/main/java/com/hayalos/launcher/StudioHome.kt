@@ -3,10 +3,6 @@ package com.hayalos.launcher
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Slider
 import androidx.compose.material3.OutlinedTextField
@@ -860,7 +856,7 @@ private fun StudioHomeContent(ui: UiCtx) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Tümü", "Bilgi", "Medya", "Araçlar").forEach { category ->
-                GlassButton(category, Icons.Rounded.FilterList, selected = widgetCategory == category) { widgetCategory = category }
+                GlassButton(category, Icons.Rounded.Tune, selected = widgetCategory == category) { widgetCategory = category }
             }
         }
         if (selectedWidgets.isNotEmpty()) {
@@ -871,7 +867,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                 GlassButton("Sağa", Icons.Rounded.KeyboardArrowRight) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, 1, visible.toSet()) }
                 GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, -columns, visible.toSet()) }
                 GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, columns, visible.toSet()) }
-                GlassButton("Seçimi temizle", Icons.Rounded.Close) { selectedWidgets = emptySet() }
+                GlassButton("Seçimi temizle", Icons.Rounded.Stop) { selectedWidgets = emptySet() }
             }
         }
         LazyVerticalGrid(
@@ -932,7 +928,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                         Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 1)
                         GlassButton("Hizala", Icons.Rounded.Tune) { WidgetLayoutState.alignments[key] = ((WidgetLayoutState.alignments[key] ?: 1) + 1) % 3; WidgetLayoutState.saveForAlignment(context, layoutId) }
                         // Widget'lar seçilerek grup hâlinde taşınabilir.
-                        StudioAction(if (key in selectedWidgets) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked) {
+                        StudioAction(if (key in selectedWidgets) Icons.Rounded.Stop else Icons.Rounded.Add) {
                             selectedWidgets = if (key in selectedWidgets) selectedWidgets - key else selectedWidgets + key
                         }
                         // Düzenleme yalnızca uzun basışa bağlı kalmasın: TV kumandasında
