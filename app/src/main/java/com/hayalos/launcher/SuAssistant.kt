@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private fun suNormalize(value: String): String = value.lowercase(Locale("tr", "TR"))
     .replace('ı', 'i').replace('ğ', 'g').replace('ü', 'u')
@@ -90,6 +94,77 @@ fun SuAssistantPage(
     var command by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("Merhaba, ben SU. Ne açmamı istersin?") }
     var listening by remember { mutableStateOf(false) }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiStatus by remember { mutableStateOf("Yerel yapay zekâ henüz bağlanmadı.") }
+    var ollamaUrl by remember { mutableStateOf(prefs.getString("ollama_url", "").orEmpty()) }
+    var ollamaModel by remember { mutableStateOf(prefs.getString("ollama_model", "qwen3:4b").orEmpty()) }
+    val scope = rememberCoroutineScope()
+
+    fun runAiCommand(raw: String) {
+        if (aiBusy) return
+        aiBusy = true
+        answer = "SU yerel yapay zekâ ile isteğini değerlendiriyor…"
+        scope.launch {
+            val decision = withContext(Dispatchers.IO) {
+                SuLocalAi.decide(
+                    baseUrl = ollamaUrl,
+                    model = ollamaModel,
+                    prompt = raw,
+                    appNames = apps.map { it.label },
+                    contentNames = IptvHomeContentRepository.read(context).map { it.title } +
+                        runCatching { TvContentRepository.readPublishedPrograms(context).map { it.title } }.getOrDefault(emptyList())
+                )
+            }
+            try {
+                answer = decision.reply
+                when (decision.action) {
+                    "open_app" -> {
+                        val app = apps.maxByOrNull { suMatchScore(suNormalize(decision.target), it.label) }
+                        if (app != null && suMatchScore(suNormalize(decision.target), app.label) >= 45) {
+                            answer = "${app.label} açılıyor."
+                            onOpenApp(app)
+                        } else answer = "${decision.target} adlı yüklü bir uygulama bulamadım."
+                    }
+                    "open_tv_content" -> {
+                        val catalog = IptvHomeContentRepository.read(context)
+                        val item = catalog.maxByOrNull { suMatchScore(suNormalize(decision.target), it.title) }
+                        if (item != null && suMatchScore(suNormalize(decision.target), item.title) >= 40) {
+                            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
+                            answer = "${item.title} açılıyor."
+                            onNavigate("iptv")
+                        } else {
+                            val tvItem = runCatching { TvContentRepository.readPublishedPrograms(context) }
+                                .getOrDefault(emptyList())
+                                .maxByOrNull { suMatchScore(suNormalize(decision.target), it.title) }
+                            if (tvItem != null && suMatchScore(suNormalize(decision.target), tvItem.title) >= 40) {
+                                val intent = runCatching { Intent.parseUri(tvItem.intentUri, Intent.URI_INTENT_SCHEME) }.getOrNull()
+                                val opened = intent?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess } == true
+                                if (opened) answer = "${tvItem.title} açılıyor."
+                                else {
+                                    val provider = apps.firstOrNull { it.pkg == tvItem.packageName }
+                                    if (provider != null) { answer = "${tvItem.title} için ${provider.label} açılıyor."; onOpenApp(provider) }
+                                    else answer = "${tvItem.title} bulundu ancak uygulama açılamadı."
+                                }
+                            } else answer = "Bu adla eşleşen kayıtlı bir IPTV veya TV içeriği bulamadım."
+                        }
+                    }
+                    "open_page" -> when (decision.target) {
+                        "home" -> onNavigate("home")
+                        "iptv" -> onNavigate("iptv")
+                        "apps" -> onNavigate("apps")
+                        "settings" -> onNavigate("settings")
+                        "games" -> onNavigate("games")
+                        else -> answer = "Bu sayfaya geçiş desteklenmiyor."
+                    }
+                }
+            } catch (e: Exception) {
+                answer = "Yerel yapay zekâ hatası: ${e.message ?: "Bağlantı kurulamadı."}"
+                aiStatus = "Bağlantı kurulamadı. Sunucu adresini ve Ollama durumunu kontrol et."
+            } finally {
+                aiBusy = false
+            }
+        }
+    }
 
     fun runCommand(raw: String) {
         val normalized = suNormalize(raw)
@@ -176,7 +251,7 @@ fun SuAssistantPage(
                 answer = "Uygulama merkezi açılıyor."
                 onNavigate("apps")
             }
-            else -> answer = "“${raw.trim()}” için eşleşen bir uygulama veya kayıtlı IPTV içeriği bulamadım. İçerik kaynağını yenileyebilir ya da adını daha açık söyleyebilirsin."
+            else -> runAiCommand(raw)
         }
     }
 
@@ -305,9 +380,38 @@ fun SuAssistantPage(
             Text("SU'NUN YANITI", color = Color(0xFFFFD46B), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(answer, color = Color.White, fontSize = 13.sp)
         }
-        Text("Örnekler: “YouTube’u aç” • “TRT 1 kanalını aç” • “Şu filmi oynat” • “Canlı TV’ye git”",
+        OutlinedTextField(
+            value = ollamaUrl,
+            onValueChange = { ollamaUrl = it; prefs.edit().putString("ollama_url", it).apply() },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Ücretsiz yerel Ollama sunucu adresi") },
+            placeholder = { Text("http://192.168.1.20:11434") },
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = ollamaModel,
+            onValueChange = { ollamaModel = it; prefs.edit().putString("ollama_model", it).apply() },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Model adı") },
+            placeholder = { Text("qwen3:4b") },
+            singleLine = true
+        )
+        GlassButton(if (aiBusy) "Bağlanıyor…" else "Ollama bağlantısını test et", Icons.Rounded.SmartToy, onClick = {
+            if (!aiBusy) {
+                aiBusy = true
+                aiStatus = "Ollama sunucusu kontrol ediliyor…"
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { runCatching { SuLocalAi.testConnection(ollamaUrl, ollamaModel) } }
+                    aiStatus = result.getOrElse { it.message ?: "Bağlantı başarısız." }
+                    answer = aiStatus
+                    aiBusy = false
+                }
+            }
+        })
+        Text(aiStatus, color = Color(0xFF9DADBF), fontSize = 10.sp)
+        Text("Örnekler: “YouTube’u aç” • “TRT 1 kanalını aç” • “Şu filmi bul” • “Bu akşam ne izleyeyim?”",
             color = Color(0xFF9DADBF), fontSize = 10.sp)
-        Text("Not: Bu sürümde komutlar cihazda ve kayıtlı IPTV kataloğunda eşleştirilir. Serbest sohbet ve genel bilgi için ayrıca güvenli bir yapay zekâ servis bağlantısı gerekir.",
+        Text("Ücretsiz AI, ev ağındaki Ollama sunucusunda çalışır. Sunucu için bilgisayar/NAS gerekir; ücretli API anahtarı kullanılmaz. Ses tanıma Android cihazın konuşma hizmetini kullanır.",
             color = Color(0xFF7F8DA0), fontSize = 9.sp)
     }
 }
