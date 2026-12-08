@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -305,6 +306,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var pendingDownloadApp by remember { mutableStateOf("") }
     var catalogApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
+    var catalogVisibleLimit by rememberSaveable { mutableIntStateOf(60) }
     var catalogSourceUrl by rememberSaveable { mutableStateOf(prefs.getString("tv_catalog_source", TvStoreSourcePresets.first().url).orEmpty()) }
     var savedCatalogSources by remember {
         mutableStateOf(prefs.getStringSet("tv_catalog_sources", setOf(TvStoreSourcePresets.first().url))?.toSet().orEmpty())
@@ -521,7 +523,7 @@ fun HayStorePage(onBack: () -> Unit) {
         when (tab) {
                 "TV Kataloğu" -> {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it },
+                        OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = 60 },
                             modifier = Modifier.weight(1f), singleLine = true, label = { Text("TV uygulaması ara") },
                             colors = hayStoreFieldColors())
                         Spacer(Modifier.width(8.dp))
@@ -532,7 +534,7 @@ fun HayStorePage(onBack: () -> Unit) {
                         catalogQuery.isBlank() || it.name.contains(catalogQuery, true) ||
                             it.summary.contains(catalogQuery, true) || it.category.contains(catalogQuery, true)
                     }
-                    visibleCatalogApps.forEach { app ->
+                    visibleCatalogApps.take(catalogVisibleLimit).forEach { app ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
                             .background(Color(0xFF141E2B)).border(1.dp, Color(0xFF26384A), RoundedCornerShape(13.dp))
                             .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -570,7 +572,17 @@ fun HayStorePage(onBack: () -> Unit) {
                             })
                         }
                     }
-                    if (visibleCatalogApps.isEmpty()) Text("Aramana uygun TV uygulaması bulunamadı.", color = Color(0xFF9DAFC4), fontSize = 10.sp)
+                    if (visibleCatalogApps.isEmpty()) {
+                        Text("Aramana uygun TV uygulaması bulunamadı.", color = Color(0xFF9DAFC4), fontSize = 10.sp)
+                    } else if (visibleCatalogApps.size > catalogVisibleLimit) {
+                        Text("${catalogVisibleLimit} / ${visibleCatalogApps.size} uygulama gösteriliyor. Bellek kullanımını düşük tutmak için liste parça parça yüklenir.",
+                            color = Color(0xFF9DAFC4), fontSize = 9.sp)
+                        GlassButton("60 uygulama daha göster", Icons.Rounded.Apps, onClick = {
+                            catalogVisibleLimit = (catalogVisibleLimit + 60).coerceAtMost(visibleCatalogApps.size)
+                        })
+                    } else {
+                        Text("Toplam ${visibleCatalogApps.size} uygulama listelendi.", color = Color(0xFF9DAFC4), fontSize = 9.sp)
+                    }
                 }
                 "Kaynaklar" -> {
                     Text("Hazır uygulama katalogları", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
