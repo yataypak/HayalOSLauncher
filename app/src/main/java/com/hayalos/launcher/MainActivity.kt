@@ -593,12 +593,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             renaming?.let { app ->
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }
-            if (showBootAnimation) BootScreen()
+            if (showBootAnimation) HayalBootScreenOverlay()
         }
     }
 }
 @Composable
-private fun BootScreen() {
+private fun HayalBootScreenOverlay() {
     Box(
         modifier = Modifier.fillMaxSize().background(
             Brush.linearGradient(listOf(Color(0xFF05070B), Color(0xFF102820), Color(0xFF080D16)))
