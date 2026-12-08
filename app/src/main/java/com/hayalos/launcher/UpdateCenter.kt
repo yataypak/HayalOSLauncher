@@ -214,7 +214,11 @@ private suspend fun downloadAndInstallHayalApk(context: Context, url: String, on
         require(length in 1..(300L * 1024L * 1024L)) { "APK dosya boyutu geçersiz." }
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName); setSize(length)
+            setAppPackageName(context.packageName)
+            setSize(length)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+            }
         }
         sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
@@ -330,7 +334,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(ctx)) }
     var installing by remember { mutableStateOf(false) }
     var installProgress by remember { mutableIntStateOf(0) }
-    var installMessage by remember { mutableStateOf("") }
+    var installMessage by remember { mutableStateOf(prefs.getString("install_message", "").orEmpty()) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(refresh) {
@@ -391,9 +395,16 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         GlassButton(if (installing) "Hazırlanıyor…" else "İndir ve güncelle", Icons.Rounded.SystemUpdate, Modifier.weight(1f)) {
                             if (!installing) {
                                 installing = true; installProgress = 0; installMessage = "Güncelleme güvenli biçimde indiriliyor…"
+                                prefs.edit().putString("install_state", "downloading")
+                                    .putString("install_message", installMessage).apply()
                                 scope.launch {
-                                    val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", { installProgress = it })
-                                    installMessage = result; installing = false
+                                    val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", { progress ->
+                                        scope.launch { installProgress = progress }
+                                    })
+                                    installMessage = result
+                                    prefs.edit().putString("install_state", "submitted")
+                                        .putString("install_message", result).apply()
+                                    installing = false
                                     Toast.makeText(ctx, result, Toast.LENGTH_LONG).show()
                                 }
                             }
