@@ -988,14 +988,14 @@ private fun selectDockApps(ui: UiCtx, source: String, limit: Int): List<TvApp> {
 /** Dock içerik kaynağı ve sınırı hem yatay hem dikey dock'ta aynı şekilde uygulanır. */
 // ───────────────────────── Dock ─────────────────────────
 @Composable
-fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false) {
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
     val context = LocalContext.current
     val advanced = remember(context) { AdvancedPrefs(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
-    val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
+    val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val showIconRing = dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
@@ -1010,7 +1010,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val roundness = dockPrefs.getInt("roundness", -1).coerceIn(-1, 44)
     val dockPadding = dockPrefs.getInt("dockPadding", -1).coerceIn(-1, 32)
     val dockRows = advanced.dockRowsFor(t.id)
-    val shape = if (roundness >= 0) RoundedCornerShape(roundness.dp) else when (visualStyle) {
+    val shape = if (angledTiles) androidx.compose.foundation.shape.CutCornerShape(12.dp) else if (roundness >= 0) RoundedCornerShape(roundness.dp) else when (visualStyle) {
         1 -> RoundedCornerShape(28.dp)
         2 -> RoundedCornerShape(18.dp)
         3 -> RoundedCornerShape(8.dp)
@@ -1027,7 +1027,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         }
     }
     val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
-    val borderBrush = when (visualStyle) {
+    val borderBrush = if (angledTiles) Brush.horizontalGradient(listOf(Color(0xFFFFD45A), Color(0xFF8D681A), Color(0xFFFFD45A))) else when (visualStyle) {
         1 -> Brush.verticalGradient(listOf(Color.White.copy(alpha = .55f), t.border1.copy(alpha = .35f)))
         2 -> Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c))
         4 -> Brush.verticalGradient(listOf(Color(0xDDF7FAFF), Color(0x88AAB8CC)))
@@ -1039,7 +1039,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         10 -> Brush.horizontalGradient(listOf(Color(0xFFB7C6D8), Color(0xFF64748B)))
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
-    val dockBackground = when (visualStyle) {
+    val dockBackground = if (angledTiles) Brush.verticalGradient(listOf(Color(0xEE15110A), Color(0xF5070708))) else when (visualStyle) {
         2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
         4 -> Brush.verticalGradient(listOf(Color(0xDDE9EDF5).copy(alpha = backgroundAlpha), Color(0xB8AAB6C9).copy(alpha = backgroundAlpha)))
         5 -> Brush.linearGradient(listOf(Color(0xDD173B38).copy(alpha = backgroundAlpha), Color(0xDD1B2C59).copy(alpha = backgroundAlpha), Color(0xDD40265C).copy(alpha = backgroundAlpha)))
