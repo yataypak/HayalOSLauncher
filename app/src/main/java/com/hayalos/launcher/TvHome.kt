@@ -1770,7 +1770,7 @@ private fun HayalTopNavItem(
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080706))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(theme.hues.b.copy(alpha = .28f), theme.panelFill.copy(alpha = .88f), Color(0xFF070A0E))))) {
         val narrow = maxWidth < 900.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
@@ -1789,10 +1789,10 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     .height(if (ultraTiny) 34.dp else 40.dp),
                     androidx.compose.foundation.shape.CutCornerShape(8.dp), onClick = { ui.go("search") }) { focused ->
                     Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(8.dp))
-                        .background(Color(0xFF171513)).border(1.dp, if (focused) Color(0xFFFFC400) else Color(0xFF665A46), androidx.compose.foundation.shape.CutCornerShape(8.dp))
+                        .background(theme.panelFill.copy(alpha = .92f)).border(1.dp, if (focused) theme.hues.a else theme.border1, androidx.compose.foundation.shape.CutCornerShape(8.dp))
                         .padding(horizontal = if (ultraTiny) 2.dp else 5.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.Search, null, tint = if (focused) Color(0xFFFFD52E) else Color(0xFFE6E0D5),
+                        Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
                             modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
                         if (!ultraTiny) Text("Ara", color = Color(0xFFE6E0D5), fontSize = if (compact) 7.sp else 8.sp, maxLines = 1)
                     }
@@ -1802,7 +1802,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = c.wDock.value && !LocalHideDock.current
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
-                MosaicMediaPanels(ui, compact, Color(0xFFFFC400),
+                MosaicMediaPanels(ui, compact, theme.hues.a,
                     Modifier.fillMaxSize().padding(
                         start = if (verticalDock) 66.dp else 0.dp,
                         bottom = if (showDock && !verticalDock) 70.dp else 0.dp
