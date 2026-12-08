@@ -1498,31 +1498,24 @@ private fun MosaicContentShelf(
         else entries.filter { mediaShelfMatches(it, categoryType, selectedCategory) }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
-                drawLine(
-                    color = accent.copy(alpha = 0.42f),
-                    start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
-                    end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
+        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(3.dp).height(15.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFFC400)))
             Text(
                 title,
-                modifier = Modifier.align(Alignment.Center).background(Color(0xFF0B1528), RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 1.dp),
+                modifier = Modifier.padding(start = 7.dp),
                 color = Color.White,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = .8.sp
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = .9.sp
             )
-            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
-                Text("${filteredEntries.size}", modifier = Modifier.background(Color(0xFF0B1528), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
-                    color = Color(0xFF8798AE), fontSize = 6.sp)
-                if (actionLabel != null) {
-                    FocusBox(Modifier.height(16.dp).widthIn(min = 58.dp), RoundedCornerShape(6.dp), onClick = onAction) { focused ->
-                        Box(Modifier.fillMaxSize().background(Color(0xFF0B1528), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                            Text(actionLabel, color = if (focused) accent else Color(0xFFB9C7D9), fontSize = 6.sp, fontWeight = FontWeight.Bold)
-                        }
+            Spacer(Modifier.weight(1f))
+            Text("${filteredEntries.size}", color = Color(0xFF8798AE), fontSize = 7.sp)
+            if (actionLabel != null) {
+                FocusBox(Modifier.padding(start = 6.dp).height(18.dp).widthIn(min = 58.dp), RoundedCornerShape(6.dp), onClick = onAction) { focused ->
+                    Box(Modifier.fillMaxSize().background(Color(0xFF171D28), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (focused) Color(0xFFFFC400) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                        Text(actionLabel, color = if (focused) Color(0xFFFFC400) else Color(0xFFB9C7D9), fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1624,7 +1617,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     CompactStatusStrip(ui, compact = true, narrow = true)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    MosaicMediaPanels(ui, compact, theme.hues.a, Modifier.fillMaxSize().padding(bottom = if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) 64.dp else 0.dp))
+                    MosaicMediaPanels(ui, compact, Color(0xFFFFC400), Modifier.fillMaxSize().padding(bottom = if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) 64.dp else 0.dp))
                     if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
                         DockBar(ui, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp), 44.dp)
                     }
