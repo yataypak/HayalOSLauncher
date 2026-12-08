@@ -399,6 +399,23 @@ class AdvancedPrefs(context: Context) {
         }
     }
 
+    fun removeCustomRemoteKey(keyCode: Int) {
+        if (keyCode in remoteKeyCodes || keyCode in reservedRemoteNavigationKeys) return
+        val editor = p.edit().remove("remote_label_$keyCode")
+        listOf("short", "long", "double", "triple").forEach { press ->
+            val key = "remote_${keyCode}_${press}"
+            editor.remove(key)
+            dataStoreValues = dataStoreValues - key
+        }
+        p.all.keys.filter { it.startsWith("remote_combo_") && it.removePrefix("remote_combo_").split("_").any { part -> part.toIntOrNull() == keyCode } }
+            .forEach { comboKey ->
+                editor.remove(comboKey)
+                dataStoreValues = dataStoreValues - comboKey
+            }
+        editor.apply()
+        customRemoteKeyRevision++
+    }
+
     fun remoteProfile(): String = p.getString("remote_profile", "android_tv") ?: "android_tv"
 
     fun setRemoteProfile(profile: String) {
