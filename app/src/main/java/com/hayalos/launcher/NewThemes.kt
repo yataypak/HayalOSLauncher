@@ -71,7 +71,7 @@ private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: 
             Text(if (items.isEmpty()) "Katalog bekleniyor" else "${items.size} içerik", color = Ink.muted, fontSize = 8.sp)
         }
         if (items.isEmpty()) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(Color(0x221FFFFFFF)), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(themeColor(Color(0x221FFFFFFF), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
                 Text("İçeriklerin burada görünmesi için IPTV kaynağı ekleyip listeyi yenile.", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.padding(12.dp))
             }
         } else {
@@ -82,8 +82,8 @@ private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: 
                         Modifier.width(154.dp).fillMaxHeight()
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(13.dp))
-                            .background(if (focused) Color(0xCC314C68) else Color(0x99131E2D))
-                            .border(if (focused) 2.dp else 1.dp, if (focused) LocalTheme.current.hues.a else Color(0x334FFFFFFF), RoundedCornerShape(13.dp))
+                            .background(if (focused) themeColor(Color(0xCC314C68), LocalTheme.current) else themeColor(Color(0x99131E2D), LocalTheme.current))
+                            .border(if (focused) 2.dp else 1.dp, if (focused) LocalTheme.current.hues.a else themeColor(Color(0x334FFFFFFF), LocalTheme.current), RoundedCornerShape(13.dp))
                             .clickable {
                                 IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
                                 ui.go("iptv")
@@ -91,7 +91,7 @@ private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: 
                             .padding(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(9.dp)).background(Color(0xFF202D40)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(9.dp)).background(themeColor(Color(0xFF202D40), LocalTheme.current)), contentAlignment = Alignment.Center) {
                             if (item.logo.startsWith("https://") || item.logo.startsWith("http://")) {
                                 AsyncImage(model = item.logo, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             } else {
@@ -280,8 +280,8 @@ private fun TvOsGlassSurface(
     Column(
         modifier
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(Color(0xAA34465F), Color(0x66202B3D), Color(0x553D5270))))
-            .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x228CCBFF), Color(0x44FFFFFF))), RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
+            .border(1.dp, Brush.linearGradient(listOf(themeColor(Color(0x99FFFFFF), LocalTheme.current), themeColor(Color(0x228CCBFF), LocalTheme.current), themeColor(Color(0x44FFFFFF), LocalTheme.current))), RoundedCornerShape(24.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content
@@ -294,8 +294,8 @@ private fun TvOsActionChip(label: String, icon: androidx.compose.ui.graphics.vec
     Row(
         Modifier.onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(22.dp))
-            .background(if (focused) Color(0xAA527BA8) else Color(0x663B4B62))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFE6F3FF) else Color(0x55FFFFFF), RoundedCornerShape(22.dp))
+            .background(if (focused) themeColor(Color(0xAA527BA8), LocalTheme.current) else themeColor(Color(0x663B4B62), LocalTheme.current))
+            .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFE6F3FF), LocalTheme.current) else themeColor(Color(0x55FFFFFF), LocalTheme.current), RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
             .focusable()
             .padding(horizontal = 13.dp, vertical = 9.dp),
@@ -314,8 +314,8 @@ private fun TvOsAppTile(app: TvApp, ui: UiCtx, compact: Boolean = false) {
         Modifier.width(if (compact) 76.dp else 102.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(if (compact) 19.dp else 25.dp))
-            .background(Brush.linearGradient(if (focused) listOf(Color(0xCC527BA8), Color(0xAA385C82)) else listOf(Color(0xAA526783), Color(0x66304058))))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFE6F3FF) else Color(0x44FFFFFF), RoundedCornerShape(if (compact) 19.dp else 25.dp))
+            .background(Brush.linearGradient(if (focused) listOf(themeColor(Color(0xCC527BA8), LocalTheme.current), themeColor(Color(0xAA385C82), LocalTheme.current)) else listOf(themeColor(Color(0xAA526783), LocalTheme.current), themeColor(Color(0x66304058), LocalTheme.current))))
+            .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFE6F3FF), LocalTheme.current) else themeColor(Color(0x44FFFFFF), LocalTheme.current), RoundedCornerShape(if (compact) 19.dp else 25.dp))
             .clickable { ui.open(app) }
             .focusable()
             .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 11.dp),
@@ -346,7 +346,7 @@ fun TvOs26Home(ui: UiCtx) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("HAYALOS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.5.sp)
-                Text("tvOS 26  •  LIQUID GLASS", color = Color(0xFFB8D9FF), fontSize = 8.sp, letterSpacing = 2.sp)
+                Text("tvOS 26  •  LIQUID GLASS", color = themeColor(Color(0xFFB8D9FF), LocalTheme.current), fontSize = 8.sp, letterSpacing = 2.sp)
             }
             Spacer(Modifier.weight(1f))
             if (ui.cfg.wClock.value) ClockBlock(ui, 25.sp, dateSize = 9.sp)
@@ -358,17 +358,17 @@ fun TvOs26Home(ui: UiCtx) {
 
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             TvOsGlassSurface(Modifier.weight(1.72f).fillMaxHeight()) {
-                Text("SİZİN İÇİN", color = Color(0xFFB9D8FA), fontSize = 9.sp, letterSpacing = 2.5.sp, fontWeight = FontWeight.Bold)
-                Text(greeting(), color = Color(0xFFDCEBFA), fontSize = 15.sp)
+                Text("SİZİN İÇİN", color = themeColor(Color(0xFFB9D8FA), LocalTheme.current), fontSize = 9.sp, letterSpacing = 2.5.sp, fontWeight = FontWeight.Bold)
+                Text(greeting(), color = themeColor(Color(0xFFDCEBFA), LocalTheme.current), fontSize = 15.sp)
                 Text("Eğlence dünyana\nhoş geldin.", color = Color.White, fontSize = 31.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
-                Text("Uygulamalarını keşfet, kaldığın yerden devam et.", color = Color(0xFFC3D1E1), fontSize = 10.sp)
+                Text("Uygulamalarını keşfet, kaldığın yerden devam et.", color = themeColor(Color(0xFFC3D1E1), LocalTheme.current), fontSize = 10.sp)
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     TvOsActionChip("Uygulamaları keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
                     TvOsActionChip("Son açılanlar", Icons.Rounded.History) { ui.go("recent") }
                 }
                 Spacer(Modifier.height(3.dp))
-                Text("ÖNE ÇIKAN UYGULAMALAR", color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 2.sp)
+                Text("ÖNE ÇIKAN UYGULAMALAR", color = themeColor(Color(0xFFB9D8FA), LocalTheme.current), fontSize = 8.sp, letterSpacing = 2.sp)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     items(featured.take(9), key = { it.pkg }) { app -> TvOsAppTile(app, ui) }
                 }
@@ -376,13 +376,13 @@ fun TvOs26Home(ui: UiCtx) {
 
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvOsGlassSurface(Modifier.weight(1f).fillMaxWidth()) {
-                    Text("ŞİMDİ OYNUYOR", color = Color(0xFFB9D8FA), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text("ŞİMDİ OYNUYOR", color = themeColor(Color(0xFFB9D8FA), LocalTheme.current), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     if (media != null || lastMedia != null) {
                         val title = media?.title ?: lastMedia?.title.orEmpty()
                         val artist = media?.artist ?: lastMedia?.artist.orEmpty()
                         val appName = media?.app ?: lastMedia?.app.orEmpty()
                         Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                        Text(listOf(artist, appName).filter { it.isNotBlank() }.joinToString("  •  "), color = Color(0xFFC3D1E1), fontSize = 9.sp, maxLines = 1)
+                        Text(listOf(artist, appName).filter { it.isNotBlank() }.joinToString("  •  "), color = themeColor(Color(0xFFC3D1E1), LocalTheme.current), fontSize = 9.sp, maxLines = 1)
                         Spacer(Modifier.weight(1f))
                         TvOsActionChip(if (media?.playing == true) "Oynatılıyor" else "Devam et", Icons.Rounded.PlayArrow) {
                             if (media != null) runCatching { media.controller.transportControls.play() }
@@ -390,13 +390,13 @@ fun TvOs26Home(ui: UiCtx) {
                         }
                     } else {
                         Text("İzlemeye hazır mısın?", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Desteklenen medya uygulamalarındaki içeriklerin burada kendi tvOS kartında görünür.", color = Color(0xFFC3D1E1), fontSize = 9.sp)
+                        Text("Desteklenen medya uygulamalarındaki içeriklerin burada kendi tvOS kartında görünür.", color = themeColor(Color(0xFFC3D1E1), LocalTheme.current), fontSize = 9.sp)
                         Spacer(Modifier.weight(1f))
                         TvOsActionChip("Uygulamaları aç", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
                     }
                 }
                 TvOsGlassSurface(Modifier.weight(.82f).fillMaxWidth()) {
-                    Text("HIZLI KONTROLLER", color = Color(0xFFB9D8FA), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text("HIZLI KONTROLLER", color = themeColor(Color(0xFFB9D8FA), LocalTheme.current), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     TvOsActionChip("Kontrol Merkezi", Icons.Rounded.Tune) { ui.go("control") }
                     TvOsActionChip("Son Uygulamalar", Icons.Rounded.History) { ui.go("recent") }
                     TvOsActionChip("Ayarlar", Icons.Rounded.Settings) { ui.go("settings") }
@@ -406,9 +406,9 @@ fun TvOs26Home(ui: UiCtx) {
 
         TvOsGlassSurface(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("TVOS DOCK", color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Text("TVOS DOCK", color = themeColor(Color(0xFFB9D8FA), LocalTheme.current), fontSize = 8.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("$dockRows satır • Kişisel uygulama rafı", color = Color(0xFFCAD8E8), fontSize = 8.sp)
+                Text("$dockRows satır • Kişisel uygulama rafı", color = themeColor(Color(0xFFCAD8E8), LocalTheme.current), fontSize = 8.sp)
             }
             val dockApps = ui.dock.take(15)
             val perRow = (dockApps.size + dockRows - 1) / dockRows
@@ -599,9 +599,9 @@ fun NovaPrimeHome(ui: UiCtx) {
                     Modifier.weight(1f).fillMaxWidth()
                         .background(
                             Brush.linearGradient(listOf(
-                                Color(0xFF172A3C),
-                                Color(0xFF101B2A),
-                                Color(0xFF211D2A)
+                                themeColor(Color(0xFF172A3C), LocalTheme.current),
+                                themeColor(Color(0xFF101B2A), LocalTheme.current),
+                                themeColor(Color(0xFF211D2A), LocalTheme.current)
                             )),
                             RoundedCornerShape(26.dp)
                         )
@@ -615,7 +615,7 @@ fun NovaPrimeHome(ui: UiCtx) {
                             Text("HAYALOS • SMART ENTERTAINMENT", color = h.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
                             Text(
                                 greeting() + ",",
-                                color = Color(0xFFE9EDF3),
+                                color = themeColor(Color(0xFFE9EDF3), LocalTheme.current),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -628,14 +628,14 @@ fun NovaPrimeHome(ui: UiCtx) {
                             )
                             Text(
                                 "Uygulamalarına, içeriklerine ve günlük bilgilerine tek bir merkezden ulaş.",
-                                color = Color(0xFFB8C4D2),
+                                color = themeColor(Color(0xFFB8C4D2), LocalTheme.current),
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             GlassButton("Uygulamaları keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
-                            Text("PREMIUM TV EXPERIENCE", color = Color(0xFFB8C4D2), fontSize = 8.sp, letterSpacing = 1.4.sp)
+                            Text("PREMIUM TV EXPERIENCE", color = themeColor(Color(0xFFB8C4D2), LocalTheme.current), fontSize = 8.sp, letterSpacing = 1.4.sp)
                         }
                     }
                     Box(
@@ -705,18 +705,18 @@ fun AetherGlassHome(ui: UiCtx) {
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(2.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f).fillMaxWidth().background(
-                    Brush.linearGradient(listOf(Color(0xCC12365D), Color(0xAA0B1B35), Color(0x882E4D79))),
+                    Brush.linearGradient(listOf(themeColor(Color(0xCC12365D), LocalTheme.current), themeColor(Color(0xAA0B1B35), LocalTheme.current), themeColor(Color(0x882E4D79), LocalTheme.current))),
                     RoundedCornerShape(26.dp)
                 ).padding(24.dp)) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("HAYALOS • BEYOND THE SCREEN", color = h.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                             Text(greeting() + ",", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
-                            Text("Yeni dünyaları keşfet.\nEğlencenin merkezine geç.", color = Color(0xFFD7E8FA), fontSize = 15.sp, lineHeight = 21.sp)
+                            Text("Yeni dünyaları keşfet.\nEğlencenin merkezine geç.", color = themeColor(Color(0xFFD7E8FA), LocalTheme.current), fontSize = 15.sp, lineHeight = 21.sp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             GlassButton("Keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
-                            Text("✦   Kişisel eğlence alanın", color = Color(0xFFB8DFFF), fontSize = 11.sp)
+                            Text("✦   Kişisel eğlence alanın", color = themeColor(Color(0xFFB8DFFF), LocalTheme.current), fontSize = 11.sp)
                         }
                     }
                 }
@@ -756,14 +756,14 @@ fun NoirLuxeHome(ui: UiCtx) {
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f).fillMaxWidth().background(
-                    Brush.linearGradient(listOf(Color(0xFF292116), Color(0xFF11100E), Color(0xFF080808))),
+                    Brush.linearGradient(listOf(themeColor(Color(0xFF292116), LocalTheme.current), themeColor(Color(0xFF11100E), LocalTheme.current), themeColor(Color(0xFF080808), LocalTheme.current))),
                     RoundedCornerShape(18.dp)
                 ).padding(26.dp)) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                         Text("HAYALOS  •  PRIVATE CINEMA", color = h.a, fontSize = 9.sp, letterSpacing = 2.4.sp, fontWeight = FontWeight.Bold)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Zarafetin\nyeni ekranı.", color = Color(0xFFF5F0E7), fontSize = 30.sp, fontWeight = FontWeight.Light, lineHeight = 34.sp)
-                            Text("Seçkin içerikler, tek bir kusursuz deneyimde.", color = Color(0xFFC9C0B2), fontSize = 12.sp)
+                            Text("Zarafetin\nyeni ekranı.", color = themeColor(Color(0xFFF5F0E7), LocalTheme.current), fontSize = 30.sp, fontWeight = FontWeight.Light, lineHeight = 34.sp)
+                            Text("Seçkin içerikler, tek bir kusursuz deneyimde.", color = themeColor(Color(0xFFC9C0B2), LocalTheme.current), fontSize = 12.sp)
                         }
                         GlassButton("Keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
                     }
@@ -812,8 +812,8 @@ private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
             Box(
                 Modifier.weight(1f).fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF263D59), Color(0xFF101923), Color(0xFF172B42))))
-                    .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(themeColor(Color(0xFF263D59), LocalTheme.current), themeColor(Color(0xFF101923), LocalTheme.current), themeColor(Color(0xFF172B42), LocalTheme.current))))
+                    .border(1.dp, themeColor(Color(0x44FFFFFF), LocalTheme.current), RoundedCornerShape(20.dp))
                     .clickable {
                         val packageName = last?.packageName
                         packageName?.let { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let(ui.open) }
@@ -827,14 +827,14 @@ private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
                         Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
                     )
                     Box(Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color(0x11000000), Color(0xDD07111D)))
+                        Brush.verticalGradient(listOf(themeColor(Color(0x11000000), LocalTheme.current), themeColor(Color(0xDD07111D), LocalTheme.current)))
                     ))
                 }
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text("ÖNE ÇIKAN İÇERİK", color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text("ÖNE ÇIKAN İÇERİK", color = themeColor(Color(0xFFB9D8FA), LocalTheme.current), fontSize = 8.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Text(
                         media?.title ?: last?.title ?: "Medya keşfet",
                         color = Color.White, fontSize = 20.sp, lineHeight = 23.sp,
@@ -842,11 +842,11 @@ private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
                     )
                     Text(
                         media?.app ?: last?.app ?: "Bağlı uygulamalardaki içerikler burada görünecek",
-                        color = Color(0xFFD0DCE9), fontSize = 9.sp, maxLines = 1
+                        color = themeColor(Color(0xFFD0DCE9), LocalTheme.current), fontSize = 9.sp, maxLines = 1
                     )
                 }
                 if (media == null && last == null) {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFFB9D8FA),
+                    Icon(Icons.Rounded.PlayArrow, null, tint = themeColor(Color(0xFFB9D8FA), LocalTheme.current),
                         modifier = Modifier.align(Alignment.Center).size(48.dp))
                 }
             }
@@ -854,14 +854,14 @@ private fun AutoAppShowcaseBanner(ui: UiCtx, modifier: Modifier = Modifier) {
             Column(
                 Modifier.fillMaxWidth().height(88.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xCC142235))
-                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
+                    .background(themeColor(Color(0xCC142235), LocalTheme.current))
+                    .border(1.dp, themeColor(Color(0x33FFFFFF), LocalTheme.current), RoundedCornerShape(16.dp))
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text("İÇERİK UYGULAMALARI", color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                Text("İÇERİK UYGULAMALARI", color = themeColor(Color(0xFFB9D8FA), LocalTheme.current), fontSize = 8.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                 if (sourceApps.isEmpty()) {
-                    Text("Desteklenen yayın veya video uygulaması bulunamadı.", color = Color(0xFFD0DCE9), fontSize = 9.sp, maxLines = 2)
+                    Text("Desteklenen yayın veya video uygulaması bulunamadı.", color = themeColor(Color(0xFFD0DCE9), LocalTheme.current), fontSize = 9.sp, maxLines = 2)
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(sourceApps, key = { it.pkg }) { app -> TvOsAppTile(app, ui, compact = true) }
@@ -895,25 +895,25 @@ private fun MediaDiscoveryRow(
     Column(
         modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xCC142235))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
+            .background(themeColor(Color(0xCC142235), LocalTheme.current))
+            .border(1.dp, themeColor(Color(0x33FFFFFF), LocalTheme.current), RoundedCornerShape(16.dp))
             .padding(9.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(heading, color = Color(0xFFB9D8FA), fontSize = 8.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(heading, color = themeColor(Color(0xFFB9D8FA), LocalTheme.current), fontSize = 8.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(3) { index ->
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                         .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFF26384D))
+                        .background(themeColor(Color(0xFF26384D), LocalTheme.current))
                         .padding(5.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
                         if (titles.getOrNull(index) != null) Icons.Rounded.PlayArrow else Icons.Rounded.Apps,
-                        null, tint = Color(0xFFB9D8FA), modifier = Modifier.size(18.dp)
+                        null, tint = themeColor(Color(0xFFB9D8FA), LocalTheme.current), modifier = Modifier.size(18.dp)
                     )
                     Text(
                         titles.getOrNull(index) ?: if (index == 0) emptyHint else "Kaynak bekleniyor",
@@ -1000,7 +1000,7 @@ private fun ControlRoomProfile() {
         Box(
             Modifier.size(100.dp)
                 .clip(RoundedCornerShape(27.dp))
-                .background(Color(0xFF142B35))
+                .background(themeColor(Color(0xFF142B35), LocalTheme.current))
                 .border(2.dp, LocalTheme.current.hues.a.copy(alpha = .85f), RoundedCornerShape(27.dp))
                 .clickable { picker.launch(arrayOf("image/*")) },
             contentAlignment = Alignment.Center
@@ -1036,7 +1036,7 @@ private fun ControlRoomProfile() {
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (displayName.isBlank()) {
-                        Text("İsim veya marka yaz", color = Color(0xFF91A6AE), fontSize = 10.sp)
+                        Text("İsim veya marka yaz", color = themeColor(Color(0xFF91A6AE), LocalTheme.current), fontSize = 10.sp)
                     }
                     inner()
                 }
@@ -1054,8 +1054,8 @@ fun ControlRoomHome(ui: UiCtx) {
         Column(
             Modifier.width(174.dp).fillMaxHeight()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xCC08151C))
-                .border(1.dp, Color(0x3358D6C8), RoundedCornerShape(22.dp))
+                .background(themeColor(Color(0xCC08151C), LocalTheme.current))
+                .border(1.dp, themeColor(Color(0x3358D6C8), LocalTheme.current), RoundedCornerShape(22.dp))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
