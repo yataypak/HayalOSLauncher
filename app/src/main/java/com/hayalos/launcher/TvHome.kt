@@ -1119,7 +1119,9 @@ private data class MosaicMediaEntry(
     val artwork: String,
     val packageName: String,
     val kind: String,
-    val timestamp: Long
+    val timestamp: Long,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L
 )
 
 @Composable
@@ -1150,7 +1152,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val recent = buildList {
                     snapshot.first.forEach { item ->
                         add(MosaicMediaEntry("media:${item.packageName}:${item.id}", item.title, item.appName,
-                            item.artUri, item.packageName, "media", item.lastPlayedAt))
+                            item.artUri, item.packageName, "media", item.lastPlayedAt, item.positionMs, item.durationMs))
                     }
                     snapshot.second.forEach { item ->
                         add(MosaicMediaEntry("tv:${item.id}", item.title,
@@ -1191,7 +1193,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
                 val chosen = IptvHomeContentRepository.selectedHomeLiveChannels(context)
-                val shownLive = if (chosen == null) allLive else allLive.filter { it.id in chosen }
+                val shownLive = if (chosen == null) allLive else allLive.filter { (it.sourceId + "|" + it.id) in chosen }
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
@@ -1286,7 +1288,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(5.dp)) {
                                             Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            Text("Devam et", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                            val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                                            if (progress > 0f) {
+                                                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .28f))) {
+                                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                                                }
+                                            }
+                                            Text(if (progress > 0f) "Kaldığın yerden devam et" else "Devam et", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -1323,12 +1331,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     liveChannels.forEach { channel ->
-                        val current = selectedLiveIds ?: liveChannels.map { it.id }.toSet()
-                        val checked = channel.id in current
+                        val channelKey = channel.sourceId + "|" + channel.id
+                        val current = selectedLiveIds ?: liveChannels.map { it.sourceId + "|" + it.id }.toSet()
+                        val checked = channelKey in current
                         FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(8.dp),
                             onClick = {
                                 val updated = current.toMutableSet().apply {
-                                    if (checked) remove(channel.id) else add(channel.id)
+                                    if (checked) remove(channelKey) else add(channelKey)
                                 }
                                 selectedLiveIds = updated
                                 IptvHomeContentRepository.saveHomeLiveChannels(context, updated)
@@ -1349,7 +1358,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(9.dp),
                         onClick = {
-                            val all = liveChannels.map { it.id }.toSet()
+                            val all = liveChannels.map { it.sourceId + "|" + it.id }.toSet()
                             selectedLiveIds = all
                             IptvHomeContentRepository.saveHomeLiveChannels(context, all)
                             liveItems = liveChannels.map { MosaicMediaEntry("iptv:${it.sourceId}:${it.id}", it.title,
