@@ -1133,11 +1133,8 @@ private fun IptvPlayerScreen(
             IptvVault.saveProgress(context, entry, exoPlayer.currentPosition, exoPlayer.duration)
         }
     }
-    DisposableEffect(exoPlayer, entry.id) {
-        onDispose {
-            IptvVault.saveProgress(context, entry, exoPlayer.currentPosition, exoPlayer.duration)
-            exoPlayer.release()
-        }
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
     }
     BackHandler {
         if (overlayVisible) overlayVisible = false else onBack()
