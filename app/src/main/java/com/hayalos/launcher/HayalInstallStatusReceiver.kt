@@ -13,11 +13,9 @@ class HayalInstallStatusReceiver : BroadcastReceiver() {
 
         val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        val legacyStatus = intent.getIntExtra(PackageInstaller.EXTRA_LEGACY_STATUS, Int.MIN_VALUE)
         val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         prefs.edit()
             .putInt("install_status_code", status)
-            .putInt("install_legacy_status", legacyStatus)
             .putString("install_status_detail", detail)
             .apply()
 
