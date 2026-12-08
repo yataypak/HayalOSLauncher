@@ -2932,21 +2932,81 @@ private fun IptvPlayerScreen(
             // İnce sağ içerik gezgini: kanal, film, dizi, sezon ve bölüm listesi.
             Column(
                 Modifier.align(Alignment.CenterEnd)
-                    .padding(end = 14.dp, top = 14.dp, bottom = 154.dp)
-                    .width(258.dp)
+                    .padding(end = 9.dp, top = 8.dp, bottom = 8.dp)
+                    .width(224.dp)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(themeColor(Color(0xF0182435), LocalTheme.current))
-                    .padding(10.dp),
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(themeColor(Color(0xD91A2636), LocalTheme.current))
+                    .border(1.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 9.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("İÇERİKLER", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        when (selectedKind) {
+                            "live" -> "YAYIN REHBERİ"
+                            "movie" -> "FİLM BİLGİLERİ"
+                            "series", "episode" -> "DİZİ REHBERİ"
+                            else -> "İÇERİKLER"
+                        },
+                        color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black
+                    )
                     Spacer(Modifier.weight(1f))
                     Text(if (selectedKind == "episode") "${visibleItems.size} bölüm" else "${visibleItems.size} içerik",
-                        color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp)
+                        color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 7.sp)
                 }
                 Text(entry.name, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 8.sp, maxLines = 1)
+                if (selectedKind == "live") {
+                    val channelPrograms = epgPrograms.filter { it.channelId == entry.epgId }
+                        .sortedBy { it.startMillis }
+                    val now = System.currentTimeMillis()
+                    val currentProgram = channelPrograms.firstOrNull { now in it.startMillis until it.endMillis }
+                    val nextPrograms = channelPrograms.filter { it.startMillis > now }.take(3)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = .055f)).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("ŞİMDİ", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
+                            fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                        Text(currentProgram?.title ?: "Şu anki yayın bilgisi EPG kaynağında yok",
+                            color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        if (currentProgram != null) {
+                            Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(currentProgram.startMillis))} – ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(currentProgram.endMillis))}",
+                                color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
+                        }
+                        if (nextPrograms.isNotEmpty()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text("SIRADAKİ YAYINLAR", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
+                                fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                            nextPrograms.forEach { program ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.startMillis)),
+                                        color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(program.title, color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedKind == "movie" || selectedKind == "series" || selectedKind == "episode") {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = .055f)).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val genre = entry.group.ifBlank { "Tür bilgisi kaynakta yok" }
+                        Text(genre, color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
+                            fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        if (entry.versionLabel.isNotBlank()) {
+                            Text(entry.versionLabel, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
+                        }
+                        Text(entry.description.ifBlank { "İçerik konusu kaynak tarafından sağlanmamış." },
+                            color = Color.White.copy(alpha = .9f), fontSize = 8.sp, maxLines = 5)
+                        Text("IMDb puanı ve oyuncu bilgisi: kaynakta mevcut değil",
+                            color = themeColor(Color(0xFF9AA9BC), LocalTheme.current), fontSize = 6.sp, maxLines = 2)
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (entries.any { it.kind == "live" }) {
                         IptvPlayerAction("Canlı", selectedKind == "live", Modifier.weight(1f).then(if (initialCategory == "live") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
@@ -3043,7 +3103,7 @@ private fun IptvPlayerScreen(
             // Küçük alt kontrol şeridi: gezinme, ileri/geri sarma, ses ve görüntü ayarları.
             Column(
                 Modifier.align(Alignment.BottomStart)
-                    .padding(start = 16.dp, end = 274.dp, bottom = 14.dp)
+                    .padding(start = 16.dp, end = 238.dp, bottom = 14.dp)
                     .fillMaxWidth(.68f)
                     .widthIn(max = 560.dp)
                     .clip(RoundedCornerShape(14.dp))
