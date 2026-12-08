@@ -393,6 +393,36 @@ object WidgetLayoutState {
             .apply()
     }
 
+    /** Yalnızca seçilen widget'ın görünüm ve boyut ayarlarını varsayılana döndürür. */
+    fun resetWidget(context: Context, themeId: String, key: String) {
+        if (key !in defaults) return
+        sizes[key] = 1
+        widths[key] = defaultWidgetWidth(key)
+        heights[key] = defaultWidgetHeight(themeId, key)
+        customWidths[key] = false
+        customHeights[key] = false
+        accents[key] = -1
+        shapes[key] = 0
+        surfaceAlpha[key] = 0.16f
+        surfaceEnabled[key] = true
+        customTitles[key] = ""
+        contentScales[key] = 1f
+        alignments[key] = 1
+        val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
+        prefs.edit()
+            .remove("width.$themeId.$key")
+            .remove("height.$themeId.$key")
+            .putInt("size.$themeId.$key", 1)
+            .putInt("accent.$themeId.$key", -1)
+            .putInt("shape.$themeId.$key", 0)
+            .putFloat("surfaceAlpha.$themeId.$key", 0.16f)
+            .putBoolean("surfaceEnabled.$themeId.$key", true)
+            .putString("title.$themeId.$key", "")
+            .putFloat("contentScale.$themeId.$key", 1f)
+            .putInt("alignment.$themeId.$key", 1)
+            .apply()
+    }
+
     fun accent(key: String): Int = accents[key] ?: -1
     fun alpha(key: String): Float = if (surfaceEnabled[key] == false) 0f else rawAlpha(key)
     fun rawAlpha(key: String): Float = surfaceAlpha[key] ?: 0.16f
@@ -542,6 +572,10 @@ fun WidgetEditDialog(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
                 GlassButton("Şekil", Icons.Rounded.AspectRatio, Modifier.weight(1f)) { WidgetLayoutState.cycleShape(context, themeId, key) }
+            }
+            GlassButton("Bu widget'ı varsayılana döndür", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
+                WidgetLayoutState.resetWidget(context, themeId, key)
+                customTitle = ""
             }
             GlassButton(if (WidgetLayoutState.alpha(key) > 0f) "Kart arka planını kapat" else "Kart arka planını aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
                 WidgetLayoutState.setSurface(context, themeId, key, WidgetLayoutState.alpha(key) <= 0f, WidgetLayoutState.rawAlpha(key).takeIf { it > 0f } ?: 0.16f)
