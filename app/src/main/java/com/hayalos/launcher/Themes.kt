@@ -127,7 +127,11 @@ val Themes = listOf(
     AppTheme("vatan", "VATAN", "Yaşam odaklı düzen • namaz, Kur'an ve favori rafları",
         Hues("Vatan", Color(0xFF7CD7A4), Color(0xFF2F8D5D), Color(0xFFC0EBD0)),
         Color(0xCC102016), Color(0x667CD7A4), Color(0x332F8D5D), 16.dp, false, FontWeight.Bold, true,
-        light = false, tile = 1, dockStyle = 1)
+        light = false, tile = 1, dockStyle = 1),
+    AppTheme("mosaic-glass", "CAM GLASS", "Ana yerleşim • tek renkli buzlu cam ve gümüş tonları",
+        Hues("Cam Glass", Color(0xFFB8DCE8), Color(0xFF628A9A), Color(0xFFE4F6FA)),
+        Color(0xCC17242B), Color(0x88B8DCE8), Color(0x44628A9A), 18.dp, false, FontWeight.Bold, false,
+        light = false, tile = 2, dockStyle = 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -409,10 +413,6 @@ fun HeroBanner(title: String, subtitle: String, cta: String, onCta: () -> Unit, 
             Text(subtitle, color = h.a, fontSize = 9.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(8.dp))
             GlassButton(cta, Icons.Rounded.PlayArrow, onClick = onCta,
-    AppTheme("mosaic-glass", "CAM GLASS", "Ana yerleşim • tek renkli buzlu cam ve gümüş tonları",
-        Hues("Cam Glass", Color(0xFFB8DCE8), Color(0xFF628A9A), Color(0xFFE4F6FA)),
-        Color(0xCC17242B), Color(0x88B8DCE8), Color(0x44628A9A), 18.dp, false, FontWeight.Bold, false,
-        light = false, tile = 2, dockStyle = 2)
 )
         }
     }
