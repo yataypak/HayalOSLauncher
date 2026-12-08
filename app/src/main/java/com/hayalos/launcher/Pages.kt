@@ -1451,12 +1451,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 notificationPrefs.edit().putInt("body_max_lines", next).apply()
                 notificationSettingsRevision++
             },
-            SRow("Rahatsız Etmeyin", "Sessiz mod ve öncelikli bildirim izinlerini yönetir", "Ayarlar") { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
-            SRow("Uygulama bildirimleri", "HayalOS bildirim kanallarını ve izinlerini Android ekranında yönetir", "Yönet") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Tüm bildirim ayarları", "Cihazdaki uygulamaların bildirim davranışlarını açar", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") }
+            SRow("Bildirim izinleri ve erişimleri", "Bildirim izni, bildirim köprüsü, Rahatsız Etmeyin ve Android bildirim ayarlarını tek merkezden yönet", "İzin merkezini aç") { ui.go("permissions") }
         )
         11 -> listOf(
             SRow("TV uygulamalarından poster ve öneriler", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
@@ -1864,11 +1859,11 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
         "Temalar, görünüm ve kişiselleştirme" to listOf(
-            "Ayarlar → Görünüm bölümünden tema ve ana ekran görünümünü değiştir. Ana tema kataloğunda CINEMA, AURORA ve MOSAIC olmak üzere üç tema bulunur; her biri farklı renk, kart köşesi ve Dock karakteri sunar.",
+            "Ayarlar → Görünüm bölümünden 10 temadan birini seç. İlk beş tema aynı ana ekran yerleşimini farklı renk paletleriyle sunar; diğer beş tema ise Horizon, Atlas, Zen, Cinema ve Vatan gibi birbirinden farklı raf, kart ve Dock düzenlerine sahiptir.",
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Güncel ana tema kataloğunda üç seçenek bulunur: CINEMA derin gece tonları ve mavi vurgu; AURORA zümrüt/soğuk renk vurguları ve yumuşak kartlar; MOSAIC sıcak kor tonları ve keskin geometrik kartlar sunar.",
+            "Tema kataloğunda beş renk varyasyonu ve beş farklı ana ekran yerleşimi bulunur. Her tema kendi renk, raf, kart ve Dock karakterini korur.",
             "Tema seçimi yalnızca arka plan rengini değil; kart köşelerini, renk vurgularını ve Dock karakterini de değiştirir. Widget ve yerleşim seçeneklerinin kapsamı seçili temaya göre farklılaşabilir."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
