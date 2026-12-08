@@ -3,6 +3,10 @@ package com.hayalos.launcher
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Slider
 import androidx.compose.material3.OutlinedTextField
