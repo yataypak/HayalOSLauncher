@@ -97,6 +97,8 @@ class AdvancedPrefs(context: Context) {
         private set
     var bootSound by mutableStateOf(p.getBoolean("boot_sound", false))
         private set
+    var bootAnimation by mutableStateOf(p.getBoolean("boot_animation", false))
+        private set
     var soundProfile by mutableStateOf(safeSoundProfile(p.getString("sound_profile", "standard") ?: "standard"))
         private set
     var dockRows by mutableStateOf(p.getInt("dock_rows", 1).coerceIn(1, 3))
@@ -150,6 +152,7 @@ class AdvancedPrefs(context: Context) {
                 pinPolicyRevision++
                 restoredValues["profile"]?.let { raw -> profile = runCatching { HayalProfile.valueOf(raw as String) }.getOrDefault(HayalProfile.MAIN) }
                 (restoredValues["boot_sound"] as? Boolean)?.let { bootSound = it }
+                (restoredValues["boot_animation"] as? Boolean)?.let { bootAnimation = it }
                 (restoredValues["sound_profile"] as? String)?.let { raw ->
                     soundProfile = safeSoundProfile(raw)
                     if (raw != soundProfile) saveValue("sound_profile", soundProfile)
@@ -177,6 +180,11 @@ class AdvancedPrefs(context: Context) {
     fun changeBootSound(value: Boolean) {
         bootSound = value
         saveValue("boot_sound", value)
+    }
+
+    fun changeBootAnimation(value: Boolean) {
+        bootAnimation = value
+        saveValue("boot_animation", value)
     }
 
     fun changeDockRows(value: Int) {
