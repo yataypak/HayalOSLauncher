@@ -82,7 +82,7 @@ internal object SuLocalAi {
             HayalOS üzerinde işlem yaparken yalnızca aşağıdaki araçları kullan:
             open_app: yüklü uygulama açmak için. name alanına listedeki uygulama adını ver.
             open_tv_content: IPTV kataloğundaki kanal/film/dizi içeriğini açmak için. title alanına katalogdaki tam adı ver.
-            open_page: HayalOS sayfası açmak için; page yalnızca home, iptv, apps, settings veya games olabilir.
+            open_page: HayalOS sayfası açmak için; page yalnızca home, iptv, apps, settings, games veya store olabilir.
             Bir uygulama/içerik açma isteğinde uygun aracı çağır; yalnızca "açılıyor" diye yazıp aracı çağırmadan işlem yaptığını iddia etme.
             Listede bulunmayan içeriği varmış gibi gösterme. Belirsiz eşleşmede kullanıcıya netleştirici soru sor.
             Yüklü uygulamalar: $apps
@@ -94,7 +94,7 @@ internal object SuLocalAi {
         val tools = JSONArray().apply {
             put(tool("open_app", "Cihazda yüklü bir uygulamayı aç.", obj("name" to prop("string", "Açılacak uygulamanın listedeki adı.")), "name"))
             put(tool("open_tv_content", "Kayıtlı IPTV kanalını, filmini veya dizisini aç.", obj("title" to prop("string", "Katalogdaki içeriğin adı.")), "title"))
-            put(tool("open_page", "HayalOS içinde bir sayfaya git.", obj("page" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("home", "iptv", "apps", "settings", "games")))), "page"))
+            put(tool("open_page", "HayalOS içinde bir sayfaya git.", obj("page" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("home", "iptv", "apps", "settings", "games", "store")))), "page"))
         }
 
         val messages = JSONArray()
