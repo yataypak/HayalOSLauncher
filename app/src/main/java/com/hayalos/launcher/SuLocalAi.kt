@@ -83,7 +83,10 @@ internal object SuLocalAi {
             open_app: yüklü uygulama açmak için. name alanına listedeki uygulama adını ver.
             open_tv_content: IPTV kataloğundaki kanal/film/dizi içeriğini açmak için. title alanına katalogdaki tam adı ver.
             open_page: HayalOS sayfası açmak için; page yalnızca home, iptv, apps, settings, games veya store olabilir.
-            Bir uygulama/içerik açma isteğinde uygun aracı çağır; yalnızca "açılıyor" diye yazıp aracı çağırmadan işlem yaptığını iddia etme.
+            open_system_settings: Wi-Fi, Bluetooth, ses, ekran, uygulamalar, bildirimler veya genel Android ayarlarını açmak için.
+            set_volume: Medya ses düzeyini yüzde 0-100 arasında ayarlamak için.
+            Bir uygulama/içerik/sistem ayarı isteğinde uygun aracı çağır; yalnızca "açılıyor" diye yazıp aracı çağırmadan işlem yaptığını iddia etme.
+            Wi-Fi ve Bluetooth gibi korumalı sistem anahtarlarını zorla değiştirmeye çalışma; yalnızca Android ayar ekranını aç.
             Listede bulunmayan içeriği varmış gibi gösterme. Belirsiz eşleşmede kullanıcıya netleştirici soru sor.
             Yüklü uygulamalar: $apps
             Kayıtlı IPTV içerikleri: $contents
@@ -95,6 +98,8 @@ internal object SuLocalAi {
             put(tool("open_app", "Cihazda yüklü bir uygulamayı aç.", obj("name" to prop("string", "Açılacak uygulamanın listedeki adı.")), "name"))
             put(tool("open_tv_content", "Kayıtlı IPTV kanalını, filmini veya dizisini aç.", obj("title" to prop("string", "Katalogdaki içeriğin adı.")), "title"))
             put(tool("open_page", "HayalOS içinde bir sayfaya git.", obj("page" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("home", "iptv", "apps", "settings", "games", "store")))), "page"))
+            put(tool("open_system_settings", "Android sistem ayarlarının ilgili bölümünü aç.", obj("section" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("wifi", "bluetooth", "sound", "display", "apps", "notifications", "do_not_disturb", "all")))), "section"))
+            put(tool("set_volume", "Medya ses düzeyini 0 ile 100 arasında ayarla.", obj("percent" to JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 100)), "percent"))
         }
 
         val messages = JSONArray()
@@ -120,6 +125,8 @@ internal object SuLocalAi {
                 "open_app" -> Decision("Uygulama açılıyor.", "open_app", args.optString("name"))
                 "open_tv_content" -> Decision("İçerik açılıyor.", "open_tv_content", args.optString("title"))
                 "open_page" -> Decision("Sayfa açılıyor.", "open_page", args.optString("page"))
+                "open_system_settings" -> Decision("Android ayarları açılıyor.", "open_system_settings", args.optString("section"))
+                "set_volume" -> Decision("Medya sesi ayarlanıyor.", "set_volume", args.optInt("percent", -1).toString())
                 else -> Decision("Bu işlem SU tarafından desteklenmiyor.")
             }
         }
