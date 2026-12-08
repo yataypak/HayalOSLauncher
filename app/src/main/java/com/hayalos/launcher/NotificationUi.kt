@@ -102,8 +102,8 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 .padding(horizontal = 22.dp)
                 .widthIn(max = 430.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xF21B2A40).copy(alpha = cardOpacity))
-                .border(1.dp, Color(0x667FA8D8).copy(alpha = cardOpacity), RoundedCornerShape(20.dp))
+                .background(themeColor(Color(0xF21B2A40), LocalTheme.current).copy(alpha = cardOpacity))
+                .border(1.dp, themeColor(Color(0x667FA8D8), LocalTheme.current).copy(alpha = cardOpacity), RoundedCornerShape(20.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -118,17 +118,17 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 } else {
                     Box(
                         Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
-                            .background(Color(0x334D9CE8)),
+                            .background(themeColor(Color(0x334D9CE8), LocalTheme.current)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Notifications, null, tint = Color(0xFFB7D3FF))
+                        Icon(Icons.Rounded.Notifications, null, tint = themeColor(Color(0xFFB7D3FF), LocalTheme.current))
                     }
                 }
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     app?.label ?: notice.packageName,
-                    color = Color(0xFF9FC4F5),
+                    color = themeColor(Color(0xFF9FC4F5), LocalTheme.current),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -145,7 +145,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 if (showBodyPreview && notice.body.isNotBlank()) {
                     Text(
                         notice.body,
-                        color = Color(0xFFD0D9E8),
+                        color = themeColor(Color(0xFFD0D9E8), LocalTheme.current),
                         fontSize = 10.sp,
                         maxLines = bodyMaxLines,
                         overflow = TextOverflow.Ellipsis
@@ -169,7 +169,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 current = null
             }) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.OpenInNew, "Bildirimi aç", tint = Color(0xFFB7D3FF), modifier = Modifier.size(17.dp))
+                    Icon(Icons.Rounded.OpenInNew, "Bildirimi aç", tint = themeColor(Color(0xFFB7D3FF), LocalTheme.current), modifier = Modifier.size(17.dp))
                 }
             }
         }
