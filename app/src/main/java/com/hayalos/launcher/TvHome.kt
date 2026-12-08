@@ -90,9 +90,42 @@ import java.util.Locale
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
     when (theme.id) {
-        "ember" -> CinemaTvHome(ui, theme)
-        "midnight", "aurora" -> MosaicTvHome(ui, theme)
+        "horizon" -> LegacyThemeHome(ui) { HorizonHome(ui) }
+        "atlas" -> LegacyThemeHome(ui) { AtlasHome(ui) }
+        "zen" -> LegacyThemeHome(ui) { ZenHome(ui) }
+        "cinema" -> LegacyThemeHome(ui) { CinemaHome(ui) }
+        "vatan" -> LegacyThemeHome(ui) { VatanHome(ui) }
         else -> MosaicTvHome(ui, theme)
+    }
+}
+
+/** Beş farklı raf düzeninde de ortak, kumandayla kullanılabilen üst gezinme. */
+@Composable
+private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B12))) {
+        val narrow = maxWidth < 760.dp
+        val compact = maxHeight < 760.dp || narrow
+        Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 6.dp else 14.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth().height(if (compact) 44.dp else 52.dp).focusGroup(),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                HLogo(if (compact) 28.dp else 36.dp)
+                HayalTopNavItem("ANA", Icons.Rounded.Home, compact = compact, ultraCompact = false, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
+                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("iptv") }
+                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.2f)) { ui.goApps("Tümü") }
+                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("store") }
+                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.8f)) { ui.go("games") }
+                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("settings") }
+                HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, suStyle = true, modifier = Modifier.weight(.75f)) { ui.go("su") }
+                FocusBox(Modifier.size(if (compact) 36.dp else 44.dp), RoundedCornerShape(9.dp), onClick = { ui.go("search") }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) Color(0xFF34445A) else Color(0x221FFFFFFF), RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Search, null, tint = if (focused) Color.White else Color(0xFFD8E0EA))
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        }
     }
 }
 
