@@ -306,6 +306,9 @@ fun HayStorePage(onBack: () -> Unit) {
     var catalogApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
     var catalogSourceUrl by rememberSaveable { mutableStateOf(prefs.getString("tv_catalog_source", TvStoreSourcePresets.first().url).orEmpty()) }
+    var savedCatalogSources by remember {
+        mutableStateOf(prefs.getStringSet("tv_catalog_sources", setOf(TvStoreSourcePresets.first().url))?.toSet().orEmpty())
+    }
     var customCatalogUrl by rememberSaveable { mutableStateOf("") }
     var catalogMessage by remember { mutableStateOf("TV uygulama kataloğu hazır.") }
     var catalogBusy by remember { mutableStateOf(false) }
@@ -373,7 +376,9 @@ fun HayStorePage(onBack: () -> Unit) {
                 val result = withContext(Dispatchers.IO) { TvStoreCatalog.load(context, safeUrl) }
                 catalogApps = result
                 catalogSourceUrl = safeUrl
-                prefs.edit().putString("tv_catalog_source", safeUrl).apply()
+                savedCatalogSources = savedCatalogSources + safeUrl
+                prefs.edit().putString("tv_catalog_source", safeUrl)
+                    .putStringSet("tv_catalog_sources", savedCatalogSources).apply()
                 catalogMessage = "${result.size} TV uygulaması bulundu. APK'lar geliştirici imzası kontrolünden geçer."
             } catch (e: Exception) {
                 catalogMessage = e.message ?: "TV kataloğu alınamadı."
@@ -400,6 +405,7 @@ fun HayStorePage(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         if (server.isNotBlank()) refreshCatalog()
+        if (catalogApps.isEmpty()) loadTvCatalog()
     }
 
     fun signInOrUp() {
@@ -579,6 +585,22 @@ fun HayStorePage(onBack: () -> Unit) {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.url)))
                                     }.onFailure { catalogMessage = "Katalog açılamadı." }
                                 })
+                        }
+                    }
+                    if (savedCatalogSources.isNotEmpty()) {
+                        Text("Kaydedilmiş katalog kaynakların", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        savedCatalogSources.forEach { savedUrl ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF101A27)).padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(savedUrl, color = Color(0xFF9DAFC4), fontSize = 8.sp,
+                                    modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                GlassButton("Kullan", Icons.Rounded.Refresh, onClick = {
+                                    catalogSourceUrl = savedUrl
+                                    tab = "TV Kataloğu"
+                                    loadTvCatalog(savedUrl)
+                                })
+                            }
                         }
                     }
                     Text("Kendi katalog sunucunu ekle", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
