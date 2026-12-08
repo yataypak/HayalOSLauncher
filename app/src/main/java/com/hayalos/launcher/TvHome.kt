@@ -27,6 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -1211,6 +1214,16 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var selectedLiveIds by remember { mutableStateOf<Set<String>?>(null) }
     var showLiveEditor by remember { mutableStateOf(false) }
     var featuredIndex by remember { mutableIntStateOf(0) }
+    var featuredFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(movieItems.size, featuredFocused) {
+        if (movieItems.size > 1 && !featuredFocused) {
+            while (true) {
+                delay(6_000L)
+                featuredIndex = (featuredIndex + 1) % movieItems.size
+            }
+        }
+    }
 
     LaunchedEffect(context) {
         delay(500L)
@@ -1348,10 +1361,26 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 if (movieItems.isEmpty()) 0 else featuredIndex.coerceIn(0, movieItems.lastIndex)
             )
             FocusBox(
-                Modifier.weight(.92f).fillMaxHeight(),
+                Modifier.weight(.92f).fillMaxHeight()
+                    .pointerInput(movieItems.size) {
+                        var dragDistance = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { _, amount -> dragDistance += amount },
+                            onDragEnd = {
+                                if (movieItems.isNotEmpty() && kotlin.math.abs(dragDistance) > 42f) {
+                                    featuredIndex = if (dragDistance < 0f)
+                                        (featuredIndex + 1) % movieItems.size
+                                    else (featuredIndex - 1 + movieItems.size) % movieItems.size
+                                }
+                                dragDistance = 0f
+                            },
+                            onDragCancel = { dragDistance = 0f }
+                        )
+                    },
                 RoundedCornerShape(15.dp),
                 onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
+                featuredFocused = focused
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
                     .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))) {
@@ -1390,12 +1419,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             Text("‹", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
                                 fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
-                        repeat(minOf(movieItems.size.coerceAtLeast(1), 8)) { dot ->
-                            Box(Modifier.width(if (dot == featuredIndex % 8) 13.dp else 4.dp)
+                        repeat(movieItems.size.coerceAtLeast(1).coerceAtMost(15)) { dot ->
+                            Box(Modifier.width(if (dot == featuredIndex % movieItems.size.coerceAtLeast(1)) 13.dp else 4.dp)
                                 .height(4.dp).clip(RoundedCornerShape(4.dp))
-                                .background(if (dot == featuredIndex % 8) Color.White else Color.White.copy(alpha = .42f)))
+                                .background(if (dot == featuredIndex % movieItems.size.coerceAtLeast(1)) Color.White else Color.White.copy(alpha = .42f)))
                         }
-                        Text("${if (movieItems.isEmpty()) 1 else featuredIndex % movieItems.size + 1} / ${movieItems.size.coerceAtLeast(1)}",
+                        Text("${if (movieItems.isEmpty()) 1 else featuredIndex % movieItems.size + 1} / ${movieItems.size.coerceAtLeast(1).coerceAtMost(15)}",
                             color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Medium)
                         FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
                             onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % movieItems.size }) { focusedArrow ->
@@ -1686,9 +1715,12 @@ private fun MosaicContentShelf(
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
+    val shelfCardHeight = if (compact) 66.dp else 100.dp
+    val shelfCategoryHeight = if (compact) 16.dp else 25.dp
+    val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.width(if (compact) 34.dp else 38.dp).height(if (compact) 82.dp else 129.dp)
+            Modifier.width(if (compact) 34.dp else 38.dp).height(shelfContentHeight)
                 .clip(RoundedCornerShape(8.dp))
                 .background(shelfAccent.copy(alpha = .075f))
                 .border(1.dp, shelfAccent.copy(alpha = .42f), RoundedCornerShape(8.dp)),
@@ -1705,9 +1737,9 @@ private fun MosaicContentShelf(
                 fontWeight = FontWeight.Black, letterSpacing = 1.25.sp, maxLines = 1)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().height(if (compact) 16.dp else 25.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
-                    modifier = Modifier.weight(1f).fillMaxHeight().focusGroup(),
+                    modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().focusGroup(),
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
@@ -1763,10 +1795,11 @@ private fun MosaicContentShelf(
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
-            LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(if (compact) 66.dp else 100.dp),
+                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
