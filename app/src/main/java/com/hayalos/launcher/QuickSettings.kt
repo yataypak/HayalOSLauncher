@@ -203,14 +203,13 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
 fun NoteDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val h = LocalTheme.current.hues
     var text by remember { mutableStateOf(initial) }
-    val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(120); try { fr.requestFocus() } catch (_: Exception) {} }
+    val (noteEditing, noteKeyboardGate) = rememberTvKeyboardGate()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Kişisel not", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Ana ekran widget'ında görünür. Yalnızca bu cihazda saklanır.", color = Ink.muted, fontSize = 10.sp)
             OutlinedTextField(
-                value = text, onValueChange = { text = it }, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth().focusRequester(fr),
+                value = text, onValueChange = { text = it }, readOnly = !noteEditing, minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth().then(noteKeyboardGate),
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink.text, unfocusedTextColor = Ink.text, focusedBorderColor = h.a, unfocusedBorderColor = Ink.line, cursorColor = h.a)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
