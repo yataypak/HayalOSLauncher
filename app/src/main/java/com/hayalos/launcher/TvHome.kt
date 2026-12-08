@@ -1320,9 +1320,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
-        MosaicContentShelf("FİLMLER", movieItems, compact, accent) { ui.go("iptv") }
-        MosaicContentShelf("DİZİLER", seriesItems, compact, accent) { ui.go("iptv") }
-        MosaicContentShelf("KANALLAR", liveItems, compact, accent, actionLabel = "KANALLARI DÜZENLE") {
+        MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie") { ui.go("iptv") }
+        MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series") { ui.go("iptv") }
+        MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", actionLabel = "DÜZENLE") {
             showLiveEditor = true
         }
     }
@@ -1393,37 +1393,119 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 }
 
 @Composable
+
+private fun mediaShelfCategories(type: String): List<String> = when (type) {
+    "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime")
+    "series" -> listOf("Tümü", "Aksiyon", "Dram", "Komedi", "Romantik", "Suç", "Polisiye", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Macera", "Tarih", "Belgesel", "Animasyon", "Anime")
+    else -> listOf("Tümü", "Ulusal", "Haber", "Spor", "Belgesel", "Sinema", "Dizi", "Çocuk", "Müzik", "Eğlence", "Yaşam", "Eğitim", "Ekonomi", "Uluslararası", "Yerel")
+}
+
+private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: String): Boolean {
+    val group = item.subtitle.trim().lowercase(Locale.ROOT)
+    val title = item.title.trim().lowercase(Locale.ROOT)
+    val text = "$group $title"
+    val terms = when (category) {
+        "Aksiyon" -> listOf("action", "aksiyon")
+        "Macera" -> listOf("adventure", "macera")
+        "Komedi" -> listOf("comedy", "komedi", "sitcom")
+        "Dram" -> listOf("drama", "dram")
+        "Romantik" -> listOf("romance", "romantik", "romant")
+        "Gerilim" -> listOf("thriller", "gerilim", "suspense")
+        "Korku" -> listOf("horror", "korku")
+        "Bilim Kurgu" -> listOf("science fiction", "sci-fi", "scifi", "bilim kurgu")
+        "Fantastik" -> listOf("fantasy", "fantastik")
+        "Polisiye" -> listOf("detective", "polisiye", "mystery", "gizem")
+        "Suç" -> listOf("crime", "suç")
+        "Savaş" -> listOf("war", "savaş")
+        "Tarih" -> listOf("history", "historical", "tarih")
+        "Biyografi" -> listOf("biography", "biographical", "biyografi")
+        "Belgesel" -> listOf("documentary", "belgesel", "docu")
+        "Aile" -> listOf("family", "aile")
+        "Çocuk" -> listOf("kids", "children", "çocuk")
+        "Animasyon" -> listOf("animation", "animated", "animasyon")
+        "Anime" -> listOf("anime")
+        "Ulusal" -> listOf("ulusal", "national", "genel", "ulke", "ülke")
+        "Haber" -> listOf("haber", "news")
+        "Spor" -> listOf("spor", "sport", "football", "futbol", "basket")
+        "Sinema" -> listOf("sinema", "movie", "film", "cinema")
+        "Dizi" -> listOf("dizi", "series")
+        "Müzik" -> listOf("müzik", "music", "klip")
+        "Eğlence" -> listOf("eğlence", "entertainment", "show")
+        "Yaşam" -> listOf("yaşam", "life", "lifestyle")
+        "Eğitim" -> listOf("eğitim", "education")
+        "Ekonomi" -> listOf("ekonomi", "finance", "business")
+        "Uluslararası" -> listOf("international", "uluslararası", "world", "dünya")
+        "Yerel" -> listOf("yerel", "local", "bölgesel")
+        else -> emptyList()
+    }
+    // Kategori bilgisi olmayan kayıtları tahmin ederek yanlış rafa taşımayız.
+    val metadata = if (group.isNotBlank()) group else ""
+    if (metadata.isBlank()) return false
+    return terms.any { term -> metadata.contains(term) } ||
+        (type == "live" && category == "Ulusal" && (metadata == "tv" || metadata == "general"))
+}
+
 private fun MosaicContentShelf(
     title: String,
     entries: List<MosaicMediaEntry>,
     compact: Boolean,
     accent: Color,
+    categoryType: String,
     actionLabel: String? = null,
     onAction: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
+    val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
+    var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
+    val filteredEntries = remember(entries, selectedCategory, categoryType) {
+        if (selectedCategory == "Tümü") entries
+        else entries.filter { mediaShelfMatches(it, categoryType, selectedCategory) }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp)
             Spacer(Modifier.weight(1f))
+            Text("${filteredEntries.size} içerik", color = Color(0xFF8798AE), fontSize = 7.sp)
             if (actionLabel != null) {
-                FocusBox(Modifier.height(22.dp).widthIn(min = 104.dp), RoundedCornerShape(7.dp), onClick = onAction) { focused ->
-                    Box(Modifier.fillMaxSize().padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                FocusBox(Modifier.height(20.dp).widthIn(min = 72.dp), RoundedCornerShape(7.dp), onClick = onAction) { focused ->
+                    Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                         Text(actionLabel, color = if (focused) accent else Color(0xFFB9C7D9), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            } else {
-                Text("Tümünü gör  ›", color = accent, fontSize = 7.sp)
             }
         }
-        if (entries.isEmpty()) {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().height(23.dp).focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            items(categories, key = { "cat-$categoryType-$it" }) { category ->
+                val selected = selectedCategory == category
+                FocusBox(Modifier.height(22.dp).widthIn(min = 42.dp), RoundedCornerShape(7.dp),
+                    onClick = { selectedCategory = category }) { focused ->
+                    Box(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                            .background(if (selected) accent.copy(alpha = .22f) else if (focused) Color.White.copy(alpha = .10f) else Color(0x551B2738))
+                            .border(if (focused || selected) 1.dp else .5.dp,
+                                if (selected || focused) accent.copy(alpha = .85f) else Color.White.copy(alpha = .10f),
+                                RoundedCornerShape(7.dp))
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(category, color = if (selected || focused) Color.White else Color(0xFFB8C6D8),
+                            fontSize = 7.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (filteredEntries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
                 .background(Color(0x441B2738)), contentAlignment = Alignment.CenterStart) {
-                Text("Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek.",
+                Text(if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = Color(0xFF8F9DB0), fontSize = 8.sp, maxLines = 2)
             }
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(entries, key = { it.id }) { item ->
+                items(filteredEntries, key = { it.id }) { item ->
                     FocusBox(Modifier.width(if (compact) 108.dp else 132.dp).height(if (compact) 70.dp else 82.dp),
                         RoundedCornerShape(9.dp), onClick = onAction) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
