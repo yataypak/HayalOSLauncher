@@ -1820,10 +1820,17 @@ private fun HayalTopNavItem(
     FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), androidx.compose.foundation.shape.CutCornerShape(9.dp), onClick = onClick) { focused ->
         val active = selected || focused
         Column(
-            Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(9.dp))
-                .background(if (suStyle) Brush.linearGradient(listOf(themeColor(Color(0xFF123B42), LocalTheme.current), themeColor(Color(0xFF174B58), LocalTheme.current), themeColor(Color(0xFF20264B), LocalTheme.current))) else if (active) Brush.verticalGradient(listOf(themeColor(Color(0xFFFFD65A), LocalTheme.current), themeColor(Color(0xFFB47A08), LocalTheme.current))) else Brush.verticalGradient(listOf(themeColor(Color(0x221A1712), LocalTheme.current), Color.Transparent)))
-                .border(if (active || suStyle) 1.4.dp else .6.dp, if (suStyle) themeColor(Color(0xFF62E6D0), LocalTheme.current) else if (active) themeColor(Color(0xFFFFE39A), LocalTheme.current) else Color.White.copy(alpha = .10f), androidx.compose.foundation.shape.CutCornerShape(9.dp))
-                .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 4.dp, horizontal = 2.dp),
+            Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                .background(
+                    if (suStyle) Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
+                    else Brush.verticalGradient(listOf(
+                        if (focused) Color(0x332C3A42) else Color(0x001A1712),
+                        Color.Transparent
+                    ))
+                )
+                .border(if (suStyle) 1.dp else if (focused) 1.dp else 0.dp,
+                    if (suStyle) Color(0xFF62E6D0) else Color.White.copy(alpha = .18f), RoundedCornerShape(9.dp))
+                .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -1841,9 +1848,12 @@ private fun HayalTopNavItem(
                 "CANLI TV" -> "TV"
                 else -> label
             } else label
-            Text(displayLabel, color = if (suStyle) themeColor(Color(0xFF9FF5E7), LocalTheme.current) else if (active) themeColor(Color(0xFFFFE08A), LocalTheme.current) else Color.White,
+            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) Color(0xFFFFD65A) else Color.White.copy(alpha = .88f),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
+            Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
+                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                .background(if (active) Color(0xFFFFD65A) else Color.Transparent))
         }
     }
 }
@@ -1868,11 +1878,25 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp)
                 .clip(RoundedCornerShape(30.dp))
-                .background(Color(0xCC171A19))
-                .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(30.dp))
+                .background(Color(0xD91D201D))
+                .border(1.dp, Color.White.copy(alpha = .19f), RoundedCornerShape(30.dp))
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
-                HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 40.dp)
+                Row(
+                    Modifier.clip(RoundedCornerShape(24.dp))
+                        .background(Color.White.copy(alpha = .07f))
+                        .padding(start = 4.dp, end = 3.dp, top = 3.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 40.dp)
+                    FocusBox(Modifier.size(if (ultraTiny) 20.dp else 25.dp), RoundedCornerShape(50),
+                        onClick = { (LocalContext.current as? android.app.Activity)?.finish() }) { focused ->
+                        Icon(Icons.Rounded.Close, "Launcher'ı kapat",
+                            tint = if (focused) Color(0xFFFFD65A) else Color.White.copy(alpha = .82f),
+                            modifier = Modifier.size(if (ultraTiny) 12.dp else 15.dp))
+                    }
+                }
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("iptv") }
                 HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
@@ -1881,9 +1905,9 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
                 FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
                     .height(if (ultraTiny) 34.dp else 40.dp),
-                    androidx.compose.foundation.shape.CutCornerShape(8.dp), onClick = { ui.go("search") }) { focused ->
-                    Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(8.dp))
-                        .background(theme.panelFill.copy(alpha = .92f)).border(1.dp, if (focused) theme.hues.a else theme.border1, androidx.compose.foundation.shape.CutCornerShape(8.dp))
+                    RoundedCornerShape(10.dp), onClick = { ui.go("search") }) { focused ->
+                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xAA22252A)).border(1.dp, if (focused) Color(0xFFFFD65A) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
                         .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
