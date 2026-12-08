@@ -775,7 +775,40 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         }
         walk(root)
         if (result.isEmpty()) error("JSON okundu ancak yayın URL'si bulunamadı. name/title ve url/stream_url/link alanları aranır.")
-        return result.distinctBy { it.streamUrl }
+        return normalizeSeriesEpisodes(result.distinctBy { it.streamUrl })
+    }
+
+    /** Playlist içindeki S01E02 ve 1x02 adlarını dizi, sezon ve bölüm yapısına dönüştürür. */
+    private fun normalizeSeriesEpisodes(entries: List<IptvEntry>): List<IptvEntry> {
+        data class ParsedEpisode(val entry: IptvEntry, val title: String, val season: Int, val episode: Int)
+        val patterns = listOf(
+            Regex("(?i)^(.+?)[ ._-]+S([0-9]{1,2})E([0-9]{1,3}).*$"),
+            Regex("(?i)^(.+?)[ ._-]+([0-9]{1,2})x([0-9]{1,3}).*$"),
+            Regex("(?i)^(.+?)[ ._-]+(?:Sezon|Season)[ ]*([0-9]{1,2})[ ._-]*(?:Bölüm|Bolum|Episode|Ep)[ ]*([0-9]{1,3}).*$")
+        )
+        val grouped = linkedMapOf<String, MutableList<ParsedEpisode>>()
+        entries.forEach { entry ->
+            if (entry.kind != "series" || entry.streamUrl.isBlank()) return@forEach
+            val match = patterns.firstNotNullOfOrNull { it.find(entry.name) } ?: return@forEach
+            val title = match.groupValues[1].trim().trim('-', '_', '.', ' ')
+            val season = match.groupValues[2].toIntOrNull() ?: return@forEach
+            val episode = match.groupValues[3].toIntOrNull() ?: return@forEach
+            if (title.isBlank()) return@forEach
+            val key = (entry.group + "|" + title).lowercase(Locale.ROOT)
+            grouped.getOrPut(key) { mutableListOf() }.add(ParsedEpisode(entry, title, season, episode))
+        }
+        if (grouped.isEmpty()) return entries
+        val convertedIds = grouped.values.flatten().map { it.entry.id }.toSet()
+        val output = entries.filterNot { it.id in convertedIds }.toMutableList()
+        grouped.forEach { (key, episodes) ->
+            val first = episodes.first().entry
+            val seriesId = "playlist-series-" + key.hashCode()
+            output += IptvEntry(id = seriesId, name = episodes.first().title, streamUrl = "", group = first.group.ifBlank { "Diziler" }, logo = first.logo, kind = "series", seriesId = seriesId, description = first.description)
+            episodes.sortedWith(compareBy<ParsedEpisode> { it.season }.thenBy { it.episode }).forEach { parsed ->
+                output += parsed.entry.copy(kind = "episode", seriesId = seriesId, group = "Sezon ${parsed.season}")
+            }
+        }
+        return output
     }
 
     private fun parseM3u(text: String): List<IptvEntry> {
@@ -832,7 +865,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         if (result.isEmpty()) {
             error("M3U dosyasında #EXTINF sonrasında http:// veya https:// yayın adresi bulunamadı.")
         }
-        return result
+        return normalizeSeriesEpisodes(result)
     }
 
     private fun xtreamUrl(source: IptvSource, action: String? = null): String {
