@@ -37,7 +37,7 @@ Tema sistemi yalnızca renk paleti değiştirmez. Tema seçimine göre ana ekran
 
 ### Tema aileleri
 
-Depoda tanımlı tema seçenekleri; kozmik, OLED, neon, cam, sinematik, minimalist, yayın merkezi ve yaşam paneli gibi görsel ailelere ayrılır. README'de listelenen tema adları arasında Cosmic Infinity, Obsidian Luxury, Cyber Dimension, Quantum Glass, Nebula, Aurora, Sunset Drift, Midnight Ocean, Crimson Forge, Sakura, Horizon One, Atlas Living, Zen Sanctuary, Cinema Immersion, Vatan & Miras, Apple TV Experience, webOS Cinema, Google TV Style, Fire TV Style, Samsung Tizen Style, Nova Prime, Aether Glass ve Noir Luxe bulunur. Tema sayısı ve adları kaynak kodundaki tema kataloğuna göre değişebilir.
+Tema seçicisinde şu anda yalnızca üç seçenek etkindir: MOSAIC (koyu Mosaic), MOSAIC AÇIK (aydınlık Mosaic) ve ÇOKLU KART (ayrı içerik rafları). NewThemes.kt dosyasında Horizon, Atlas, Zen, Cinema, Vatan, Apple TV, webOS, Google TV, Fire TV, Tizen, Nova Prime, Aether Glass ve Noir Luxe gibi ek ana ekran tasarımları bulunur; ancak bunlar Themes listesinden seçilemez ve ana ekran yönlendirmesine bağlı değildir. Bu nedenle etkin tema sayısına dahil edilmezler.
 
 ### Görünüm ayarları
 
@@ -51,7 +51,7 @@ Depoda tanımlı tema seçenekleri; kozmik, OLED, neon, cam, sinematik, minimali
 
 ### tvOS 26 Liquid Glass
 
-Liquid Glass teması diğer temaların ortak kart/dock düzeninden ayrı bir ana ekran kompozisyonu kullanır. Buzlu cam yüzeyler, geniş uygulama kutucukları, sinematik öneri alanı ve kendine ait dock/odak stilleri vardır. Diğer temaların widget şeridi ve dikey dock ayarları bu temaya bire bir uygulanmaz. Bu tema, diğer uygulamaların üzerinde sistem genelinde açılan bir overlay anlamına gelmez.
+NewThemes.kt içinde tvOS/Apple TV tarzı ayrı bir ana ekran kompozisyonu için kod bulunur. Ancak bu tasarım mevcut tema seçicisinde etkin değildir; bu nedenle kurulu uygulamada seçilebilir Liquid Glass teması olarak değerlendirilmemelidir.
 
 ## 3. Uygulama merkezi
 
@@ -92,7 +92,7 @@ Dock seçenekleri seçili temaya göre farklı davranabilir. Liquid Glass gibi �
 
 ## 5. Widget Studio
 
-Widget Studio, ana ekranda gösterilecek kartları ve desteklenen kartların görünümünü yönetir.
+Widget Stüdyosu, Ayarlar → Widget'ler bölümünden açılan ayrı bir yönetim ekranıdır. Ana ekranda gösterilecek kartları ve desteklenen kartların görünümünü yönetir.
 
 ### Kart/modül aileleri
 
@@ -106,7 +106,7 @@ Widget Studio, ana ekranda gösterilecek kartları ve desteklenen kartların gö
 
 ### Kişiselleştirme
 
-Desteklenen kartlarda etkinleştirme, kaldırma, sıralama, genişlik/yükseklik, boyut, renk, şekil ve yüzey ayarları bulunabilir. Kartın etkileşimi ve mevcut boyut seçenekleri kart türüne ve seçili temaya bağlıdır. Her kart bağımsız bir uygulama gibi açılmaz; bazı kartlar yalnızca bilgi gösterir veya kendi ilgili ekranına yönlendirir.
+Stüdyo ekranında widget ekleme, kategori filtreleme, yerleşim profili seçme, çoklu seçimle taşıma, kart sırasını değiştirme, genişlik/yükseklik ayarı ve desteklenen kartlarda renk, şekil, başlık ve yüzey düzenleme kontrolleri bulunur. Kartın etkileşimi ve mevcut boyut seçenekleri kart türüne ve seçili temaya bağlıdır. Her kart bağımsız bir uygulama gibi açılmaz; bazı kartlar yalnızca bilgi gösterir veya kendi ilgili ekranına yönlendirir.
 
 ## 6. Canlı bilgi modülleri
 
