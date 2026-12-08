@@ -177,6 +177,26 @@ object IptvHomeContentRepository {
     private const val KEY_ITEMS = "catalog_items"
 
     private const val KEY_HOME_LIVE_CHANNELS = "home_live_channel_ids"
+    private const val KEY_PENDING_OPEN_SOURCE = "pending_open_source"
+    private const val KEY_PENDING_OPEN_ITEM = "pending_open_item"
+
+    /** Ana sayfadaki film/dizi kartını, kaynak URL'sini önbelleğe yazmadan oynatıcıya aktarır. */
+    fun requestOpen(context: Context, sourceId: String, itemId: String) {
+        if (sourceId.isBlank() || itemId.isBlank()) return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_PENDING_OPEN_SOURCE, sourceId)
+            .putString(KEY_PENDING_OPEN_ITEM, itemId)
+            .apply()
+    }
+
+    /** İstek tek kullanımlıktır; IPTV sayfası açıldığında tüketilir. */
+    fun consumePendingOpen(context: Context): Pair<String, String>? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val sourceId = prefs.getString(KEY_PENDING_OPEN_SOURCE, null).orEmpty()
+        val itemId = prefs.getString(KEY_PENDING_OPEN_ITEM, null).orEmpty()
+        prefs.edit().remove(KEY_PENDING_OPEN_SOURCE).remove(KEY_PENDING_OPEN_ITEM).apply()
+        return if (sourceId.isNotBlank() && itemId.isNotBlank()) sourceId to itemId else null
+    }
 
     /** null: kullanıcı henüz seçim yapmadı ve tüm kanallar gösterilir. */
     fun selectedHomeLiveChannels(context: Context): Set<String>? {
@@ -1082,8 +1102,14 @@ private fun iptvMatchesCountry(entry: IptvEntry, country: IptvCountry?): Boolean
 fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
     var sources by remember { mutableStateOf(IptvVault.load(context)) }
-    var activeSourceId by remember { mutableStateOf(sources.firstOrNull()?.id.orEmpty()) }
+    var activeSourceId by remember {
+        mutableStateOf(
+            pendingHomeOpen?.first?.takeIf { sourceId -> sources.any { it.id == sourceId } }
+                ?: sources.firstOrNull()?.id.orEmpty()
+        )
+    }
     var entries by remember { mutableStateOf(emptyList<IptvEntry>()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -1119,7 +1145,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var addError by remember { mutableStateOf("") }
     var pendingCommunitySource by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val displayPrefs = remember(context) { context.getSharedPreferences("hayalos_iptv_display", Context.MODE_PRIVATE) }
-    var sourceDisplayMode by remember { mutableStateOf(displayPrefs.getString("mode", "active") ?: "active") }
+    var sourceDisplayMode by remember {
+        mutableStateOf(if (pendingHomeOpen != null) "active" else displayPrefs.getString("mode", "active") ?: "active")
+    }
     var selectedSourceIds by remember {
         mutableStateOf(displayPrefs.getStringSet("selected_sources", emptySet()).orEmpty().toSet())
     }
@@ -1204,6 +1232,43 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
 
     LaunchedEffect(activeSourceId, sources, sourceDisplayMode, selectedSourceIds) {
         if (sources.isNotEmpty()) refresh() else entries = emptyList()
+    }
+
+    LaunchedEffect(entries, loading, pendingHomeOpen) {
+        val pending = pendingHomeOpen ?: return@LaunchedEffect
+        if (loading || entries.isEmpty()) return@LaunchedEffect
+        val target = entries.firstOrNull { it.sourceId == pending.first && it.id == pending.second }
+            ?: return@LaunchedEffect
+        val targetSource = sources.firstOrNull { it.id == target.sourceId } ?: return@LaunchedEffect
+
+        if (target.kind == "series" && target.seriesId.isNotBlank()) {
+            if (targetSource.type == "xtream") {
+                scope.launch {
+                    loading = true
+                    error = ""
+                    runCatching { IptvRepository.loadEpisodes(targetSource, target.seriesId) }
+                        .onSuccess { episodes ->
+                            if (episodes.isEmpty()) {
+                                error = "Bu dizi için sezon veya bölüm bulunamadı."
+                            } else {
+                                entries = entries.filterNot { it.kind == "episode" && it.seriesId == target.seriesId } +
+                                    episodes.map { it.copy(sourceId = target.sourceId, seriesId = target.seriesId) }
+                                playerEntry = episodes.first().copy(sourceId = target.sourceId, seriesId = target.seriesId)
+                                activeGroup = "Tümü"
+                            }
+                        }
+                        .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
+                    loading = false
+                }
+            } else {
+                selectedSeriesId = target.seriesId
+                tab = "episode"
+                activeGroup = "Tümü"
+            }
+        } else if (target.streamUrl.isNotBlank()) {
+            tab = target.kind
+            playerEntry = target
+        }
     }
 
     LaunchedEffect(activeSourceId, playerEntry, refreshInterval, sourceDisplayMode, selectedSourceIds) {
