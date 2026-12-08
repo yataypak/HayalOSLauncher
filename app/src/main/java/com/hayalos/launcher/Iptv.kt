@@ -1595,16 +1595,15 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id) },
                                             onClick = {
                                                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                                                if (item.kind == "series" && item.seriesId.isNotBlank() &&
-                                                    itemSource?.type == "xtream"
-                                                ) {
+                                                if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
                                                     scope.launch {
                                                         loading = true
                                                         error = ""
                                                         runCatching {
                                                             IptvRepository.loadEpisodes(itemSource, item.seriesId)
                                                         }.onSuccess { episodes ->
-                                                            entries = entries.filterNot { it.kind == "episode" } + episodes.map { it.copy(sourceId = item.sourceId) }
+                                                            entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } + episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
+                                                            selectedSeriesId = item.seriesId
                                                             tab = "episode"
                                                             activeGroup = "Tümü"
                                                         }.onFailure {
@@ -1612,6 +1611,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                         }
                                                         loading = false
                                                     }
+                                                } else if (item.kind == "series" && item.seriesId.isNotBlank() && item.streamUrl.isBlank()) {
+                                                    selectedSeriesId = item.seriesId
+                                                    tab = "episode"
+                                                    activeGroup = "Tümü"
                                                 } else if (item.streamUrl.isNotBlank()) {
                                                     playerEntry = item
                                                 }
@@ -1621,7 +1624,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 }
                             }
                             if (tab == "episode") {
-                                GlassButton("Dizi listesine dön", Icons.Rounded.Home) { tab = "series" }
+                                GlassButton("Dizi listesine dön", Icons.Rounded.Home) { selectedSeriesId = ""; tab = "series"; activeGroup = "Tümü" }
                             }
                         }
                     }
