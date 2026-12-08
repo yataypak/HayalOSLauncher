@@ -836,11 +836,19 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     tvgId = attrs["tvg-id"].orEmpty()
                 }
                 line.isNotBlank() && !line.startsWith("#") && info.isNotBlank() -> {
-                    val lower = (group + " " + channelName + " " + line).lowercase()
-                    val extension = line.substringBefore('?').substringAfterLast('.', "").lowercase()
+                    // Bazı M3U kaynakları VOD/dizi türünü URL uzantısında değil EXTINF
+                    // niteliklerinde belirtir; bu bilgileri de sınıflandırmaya dahil et.
+                    val metadata = attrRegex.findAll(info).associate {
+                        it.groupValues[1].lowercase(Locale.ROOT) to it.groupValues[2].lowercase(Locale.ROOT)
+                    }
+                    val typeHint = listOf("type", "tvg-type", "media-type", "content-type", "kind")
+                        .mapNotNull { metadata[it] }.joinToString(" ")
+                    val lower = (typeHint + " " + info + " " + group + " " + channelName + " " + line).lowercase(Locale.ROOT)
+                    val extension = line.substringBefore('?').substringAfterLast('.', "").lowercase(Locale.ROOT)
                     val kind = when {
-                        listOf("series", "dizi", "sezon", "episode", "bölüm", "season").any { lower.contains(it) } || Regex("(?i)(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})").containsMatchIn(lower) -> "series"
-                        listOf("movie", "film", "vod", "sinema").any { lower.contains(it) } ||
+                        listOf("series", "episode", "dizi", "sezon", "bölüm", "season", "tvshow", "tv-show").any { lower.contains(it) } ||
+                            Regex("(?i)(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})").containsMatchIn(lower) -> "series"
+                        listOf("movie", "film", "vod", "sinema", "video-on-demand").any { lower.contains(it) } ||
                             extension in setOf("mp4", "mkv", "avi", "mov", "m4v") -> "movie"
                         else -> "live"
                     }
