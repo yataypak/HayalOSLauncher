@@ -2213,6 +2213,7 @@ private fun IptvSettingsContent(
             }
         }
         if (showPinDialog) {
+            val (parentalPinEditing, parentalPinGate) = rememberTvKeyboardGate()
             AlertDialog(
                 onDismissRequest = { showPinDialog = false; pinInput = "" },
                 title = { Text(if (pinMode == "verify") "Ebeveyn PIN doğrulama" else "Ebeveyn PIN belirle") },
@@ -2222,6 +2223,8 @@ private fun IptvSettingsContent(
                         OutlinedTextField(
                             value = pinInput,
                             onValueChange = { pinInput = it.filter(Char::isDigit).take(8); pinError = "" },
+                            readOnly = !parentalPinEditing,
+                            modifier = Modifier.fillMaxWidth().then(parentalPinGate),
                             singleLine = true,
                             label = { Text("PIN") }
                         )
