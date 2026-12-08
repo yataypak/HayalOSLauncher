@@ -676,6 +676,88 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
 
 @Composable
+fun MarketPulseDialog(onDismiss: () -> Unit) {
+    var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Döviz", "Altın", "Bitcoin", "Borsa")
+    val accent = LocalTheme.current.hues.a
+    LaunchedEffect(refreshKey) {
+        val latest = runCatching {
+            withTimeout(12_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
+        }.getOrNull()
+        if (latest != null) { snapshot = latest; loadFailed = false } else loadFailed = true
+    }
+    val entries = when (selectedTab) {
+        0 -> snapshot?.forex.orEmpty()
+        1 -> snapshot?.gold.orEmpty()
+        2 -> snapshot?.crypto.orEmpty()
+        else -> snapshot?.stocks.orEmpty()
+    }
+    val subtitles = listOf("USD • EUR • GBP • CHF / TL", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • kripto varlıklar", "Borsa İstanbul • hisse senetleri")
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxWidth(.92f).widthIn(max = 920.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(themeColor(Color(0xF0182D3B), LocalTheme.current), themeColor(Color(0xF0101D2B), LocalTheme.current))))
+                .border(1.dp, accent.copy(alpha = .72f), RoundedCornerShape(24.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PİYASA MERKEZİ", color = accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                    Text("Piyasa verileri • TL bazında", color = Ink.muted, fontSize = 9.sp)
+                }
+                FocusBox(Modifier.size(34.dp), RoundedCornerShape(10.dp), onClick = onDismiss) { focused ->
+                    Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else accent, modifier = Modifier.size(18.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tabs.forEachIndexed { index, title ->
+                    FocusBox(Modifier.weight(1f).height(42.dp), RoundedCornerShape(12.dp),
+                        selected = selectedTab == index, onClick = { selectedTab = index }) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                            .background(if (selectedTab == index) accent.copy(alpha = .24f) else Color.White.copy(alpha = .045f))
+                            .border(if (selectedTab == index || focused) 1.2.dp else .6.dp,
+                                if (selectedTab == index || focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Text(title, color = if (selectedTab == index || focused) accent else Ink.text,
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            Text(subtitles[selectedTab], color = Ink.muted, fontSize = 9.sp)
+            if (entries.isEmpty()) {
+                Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
+                    Text(if (loadFailed) "Piyasa verisi alınamadı. Yenile ile tekrar deneyin." else "Piyasa verileri yükleniyor…",
+                        color = Ink.muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().heightIn(max = 390.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    entries.forEach { quote -> MarketQuoteTile(quote, accent, Modifier.fillMaxWidth()) }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(snapshot?.let { "Son güncelleme: " + SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) }
+                    ?: if (loadFailed) "Bağlantı kontrol edin" else "Bağlanıyor…", color = Ink.muted, fontSize = 8.sp,
+                    modifier = Modifier.weight(1f))
+                FocusBox(Modifier.height(34.dp).width(94.dp), RoundedCornerShape(10.dp), onClick = { refreshKey++ }) { focused ->
+                    Row(Modifier.fillMaxSize().background(if (focused) accent.copy(alpha = .18f) else Color.Transparent),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Refresh, null, tint = accent, modifier = Modifier.size(13.dp))
+                        Text("YENİLE", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MarketPulsePanel() {
     var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
     var groupIndex by remember { mutableIntStateOf(0) }
