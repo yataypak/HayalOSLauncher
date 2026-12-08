@@ -1057,19 +1057,46 @@ private fun SettingsCategoryItem(
     onClick: () -> Unit
 ) {
     val hues = LocalTheme.current.hues
-    FocusBox(modifier, RoundedCornerShape(12.dp), selected = selected, onClick = onClick) { focused ->
-        Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+    val categoryIcon = when (label) {
+        "Görünüm" -> Icons.Rounded.Settings
+        "Ana ekran" -> Icons.Rounded.Home
+        "Widget'ler" -> Icons.Rounded.Dashboard
+        "Uygulamalar" -> Icons.Rounded.Apps
+        "Dock" -> Icons.Rounded.Storage
+        "Akıllı sahneler" -> Icons.Rounded.Star
+        "Profiller ve güvenlik" -> Icons.Rounded.Info
+        "Kumanda" -> Icons.Rounded.Tune
+        "Ses ve medya" -> Icons.Rounded.PlayArrow
+        "Bildirim ve izin merkezi" -> Icons.Rounded.Notifications
+        "Güncellemeler" -> Icons.Rounded.Refresh
+        "Yedekleme" -> Icons.Rounded.Storage
+        "Sistem" -> Icons.Rounded.Settings
+        "IPTV / Akış" -> Icons.Rounded.OpenInNew
+        "Oyunlar" -> Icons.Rounded.StarBorder
+        else -> Icons.Rounded.Tune
+    }
+    FocusBox(modifier, RoundedCornerShape(13.dp), selected = selected, onClick = onClick) { focused ->
+        val active = selected || focused
+        Row(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                .background(if (active) Brush.horizontalGradient(listOf(hues.a.copy(alpha = .24f), hues.b.copy(alpha = .10f))) else Brush.horizontalGradient(listOf(Color.White.copy(alpha = .035f), Color.Transparent)))
+                .border(1.dp, if (active) hues.a.copy(alpha = .62f) else Color.White.copy(alpha = .055f), RoundedCornerShape(13.dp))
+                .padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
-                Modifier.size(27.dp).clip(RoundedCornerShape(8.dp))
-                    .background(hues.a.copy(alpha = if (selected || focused) .24f else .10f)),
+                Modifier.size(29.dp).clip(RoundedCornerShape(9.dp))
+                    .background(hues.a.copy(alpha = if (active) .27f else .09f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Tune, null, tint = if (selected || focused) hues.a else Ink.muted, modifier = Modifier.size(15.dp))
+                Icon(categoryIcon, null, tint = if (active) hues.a else Ink.muted, modifier = Modifier.size(16.dp))
             }
-            Spacer(Modifier.width(8.dp))
-            Text(label, color = if (selected || focused) Ink.text else Ink.muted,
-                fontSize = 10.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+            Spacer(Modifier.width(9.dp))
+            Text(label, color = if (active) Ink.text else Ink.muted,
+                fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            if (active) Box(Modifier.width(3.dp).height(19.dp).clip(CircleShape).background(hues.a))
         }
     }
 }
@@ -1086,6 +1113,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
     var tab by rememberSaveable { mutableIntStateOf(1) }
+    LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
