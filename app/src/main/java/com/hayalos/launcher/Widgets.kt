@@ -1104,6 +1104,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val context = LocalContext.current
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
+    val showIconRing = dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
@@ -1149,7 +1150,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
             }
         }
         if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
