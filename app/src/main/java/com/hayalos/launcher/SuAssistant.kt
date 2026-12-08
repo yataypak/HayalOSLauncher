@@ -193,6 +193,7 @@ fun SuAssistantPage(
                         "apps" -> onNavigate("apps")
                         "settings" -> onNavigate("settings")
                         "games" -> onNavigate("games")
+                        "store" -> onNavigate("store")
                         else -> answer = "Bu sayfaya geçiş desteklenmiyor."
                     }
                 }
@@ -539,6 +540,10 @@ fun SuAssistantPage(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassButton("Ara / Aç", Icons.Rounded.Search, onClick = { runCommand(command) })
+            GlassButton("SU'ya sor", Icons.Rounded.SmartToy, onClick = {
+                if (command.isNotBlank()) runAiCommand(command)
+                else answer = "SU'ya sormak istediğin şeyi yaz."
+            })
             GlassButton(if (wakeListening) "SU dinliyor" else if (listening) "Dinleniyor…" else "Sesli komut", Icons.Rounded.Mic, onClick = {
                 if (wakeListening) {
                     offlineSpeech.stopListeningOnly()
