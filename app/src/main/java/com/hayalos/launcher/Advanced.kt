@@ -695,6 +695,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
 
     var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
+    var remoteSearchQuery by remember { mutableStateOf("") }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
     val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
@@ -702,11 +703,16 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
-        when (section) {
+        val inSection = when (section) {
             0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "PIN hatalı deneme sınırı", "PIN bekleme süresi", "Çocuk profili izin listesi", "Misafir gizlilik koruması") || all.any { it.label == row.title }
             1 -> row.title in remoteNames
             else -> row.title in securityNames || row.title.contains("HDMI")
         }
+        val query = remoteSearchQuery.trim()
+        inSection && (section != 1 || query.isBlank() ||
+            row.title.contains(query, ignoreCase = true) ||
+            row.description.contains(query, ignoreCase = true) ||
+            row.value.contains(query, ignoreCase = true))
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Gelişmiş özellikler", "Profiller • kumanda • cihaz güvenliği", onBack)
@@ -715,8 +721,17 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index) { section = index }
             }
         }
-        if (section == 1) RemoteControlVisual(advanced.remoteProfile(), configuredRemoteKeys) { code ->
-            remoteActionTarget = code to "short"
+        if (section == 1) {
+            RemoteControlVisual(advanced.remoteProfile(), configuredRemoteKeys) { code ->
+                remoteActionTarget = code to "short"
+            }
+            OutlinedTextField(
+                value = remoteSearchQuery,
+                onValueChange = { remoteSearchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                label = { Text("Kumanda tuşu veya işlem ara") },
+                singleLine = true
+            )
         }
         SettingsList(visibleRows, Modifier.weight(1f))
     }
