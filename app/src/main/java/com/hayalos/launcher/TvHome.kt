@@ -1350,6 +1350,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         } else openMosaicContent(context, item)
     }
 
+    val featuredItems = remember(movieItems, seriesItems) {
+        (movieItems + seriesItems)
+            .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
+            .sortedByDescending { it.timestamp }
+            .take(15)
+    }
+
     Column(
         modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
@@ -1358,20 +1365,20 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             Modifier.fillMaxWidth().height(if (compact) 96.dp else 154.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            val featured = movieItems.getOrNull(
-                if (movieItems.isEmpty()) 0 else featuredIndex.coerceIn(0, movieItems.lastIndex)
+            val featured = featuredItems.getOrNull(
+                if (featuredItems.isEmpty()) 0 else featuredIndex.coerceIn(0, featuredItems.lastIndex)
             )
             FocusBox(
                 Modifier.weight(.92f).fillMaxHeight()
-                    .pointerInput(movieItems.size) {
+                    .pointerInput(featuredItems.size) {
                         var dragDistance = 0f
                         detectHorizontalDragGestures(
                             onHorizontalDrag = { _, amount -> dragDistance += amount },
                             onDragEnd = {
                                 if (movieItems.isNotEmpty() && kotlin.math.abs(dragDistance) > 42f) {
                                     featuredIndex = if (dragDistance < 0f)
-                                        (featuredIndex + 1) % movieItems.size
-                                    else (featuredIndex - 1 + movieItems.size) % movieItems.size
+                                        (featuredIndex + 1) % featuredItems.size
+                                    else (featuredIndex - 1 + featuredItems.size) % featuredItems.size
                                 }
                                 dragDistance = 0f
                             },
@@ -1416,19 +1423,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     Row(Modifier.align(Alignment.BottomEnd).padding(start = 4.dp, end = 8.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
-                            onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + movieItems.size) % movieItems.size }) { focusedArrow ->
+                            onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }) { focusedArrow ->
                             Text("‹", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
                                 fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
-                        repeat(movieItems.size.coerceAtLeast(1).coerceAtMost(15)) { dot ->
-                            Box(Modifier.width(if (dot == featuredIndex % movieItems.size.coerceAtLeast(1)) 13.dp else 4.dp)
+                        repeat(featuredItems.size.coerceAtLeast(1).coerceAtMost(15)) { dot ->
+                            Box(Modifier.width(if (dot == featuredIndex % featuredItems.size.coerceAtLeast(1)) 13.dp else 4.dp)
                                 .height(4.dp).clip(RoundedCornerShape(4.dp))
-                                .background(if (dot == featuredIndex % movieItems.size.coerceAtLeast(1)) Color.White else Color.White.copy(alpha = .42f)))
+                                .background(if (dot == featuredIndex % featuredItems.size.coerceAtLeast(1)) Color.White else Color.White.copy(alpha = .42f)))
                         }
-                        Text("${if (movieItems.isEmpty()) 1 else featuredIndex % movieItems.size + 1} / ${movieItems.size.coerceAtLeast(1).coerceAtMost(15)}",
+                        Text("${if (featuredItems.isEmpty()) 1 else featuredIndex % featuredItems.size + 1} / ${featuredItems.size.coerceAtLeast(1).coerceAtMost(15)}",
                             color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Medium)
                         FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
-                            onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % movieItems.size }) { focusedArrow ->
+                            onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % featuredItems.size }) { focusedArrow ->
                             Text("›", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
                                 fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
