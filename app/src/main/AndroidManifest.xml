@@ -17,6 +17,7 @@
         android:roundIcon="@drawable/ic_hayalos"
         android:theme="@style/Theme.HayalOS"
         android:usesCleartextTraffic="false">
+        <receiver android:name=".HayalInstallStatusReceiver" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize|layoutDirection|locale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
