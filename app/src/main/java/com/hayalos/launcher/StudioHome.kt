@@ -525,6 +525,11 @@ fun WidgetEditDialog(
                 Slider(value = WidgetLayoutState.width(key).toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, width = it.toInt()) }, valueRange = 120f..640f, modifier = Modifier.weight(1f))
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16) }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Hassas ayar", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                GlassButton("−4 dp", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 4) }
+                GlassButton("+4 dp", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 4) }
+            }
             Text("İçerik ölçeği: %${(WidgetLayoutState.contentScale(key) * 100).toInt()}", color = Ink.muted, fontSize = 10.sp)
             Slider(value = WidgetLayoutState.contentScale(key), onValueChange = { WidgetLayoutState.setContentScale(context, themeId, key, it) }, valueRange = 0.7f..1.5f)
             Text("Yükseklik: ${currentWidgetHeight} dp", color = Ink.muted, fontSize = 10.sp)
@@ -532,6 +537,11 @@ fun WidgetEditDialog(
                 GlassButton("−", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, height = (currentWidgetHeight - 12).coerceAtLeast(72)) }
                 Slider(value = currentWidgetHeight.toFloat(), onValueChange = { WidgetLayoutState.resize(context, themeId, key, height = it.toInt()) }, valueRange = 72f..maxWidgetHeight, modifier = Modifier.weight(1f))
                 GlassButton("+", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, height = (currentWidgetHeight + 12).coerceAtMost(maxWidgetHeight.toInt())) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Hassas ayar", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                GlassButton("−4 dp", Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, height = (WidgetLayoutState.height(key) - 4).coerceAtLeast(72)) }
+                GlassButton("+4 dp", Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, height = (WidgetLayoutState.height(key) + 4).coerceAtMost(maxWidgetHeight.toInt())) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Renk", Icons.Rounded.Tune, Modifier.weight(1f)) { WidgetLayoutState.cycleAccent(context, themeId, key) }
