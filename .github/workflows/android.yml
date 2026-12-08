@@ -21,6 +21,11 @@ jobs:
   build:
     name: HayalOS APK derlemeleri
     runs-on: ubuntu-latest
+    env:
+      HAYALOS_KEYSTORE_BASE64: ${{ secrets.HAYALOS_KEYSTORE_BASE64 }}
+      HAYALOS_KEYSTORE_PASSWORD: ${{ secrets.HAYALOS_KEYSTORE_PASSWORD }}
+      HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
+      HAYALOS_KEY_PASSWORD: ${{ secrets.HAYALOS_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -63,25 +68,19 @@ jobs:
           retention-days: 30
 
       - name: Release imzalama anahtarını hazırla
-        if: ${{ secrets.HAYALOS_KEYSTORE_BASE64 != '' && secrets.HAYALOS_KEYSTORE_PASSWORD != '' && secrets.HAYALOS_KEY_ALIAS != '' && secrets.HAYALOS_KEY_PASSWORD != '' }}
-        env:
-          HAYALOS_KEYSTORE_BASE64: ${{ secrets.HAYALOS_KEYSTORE_BASE64 }}
+        if: ${{ env.HAYALOS_KEYSTORE_BASE64 != '' && env.HAYALOS_KEYSTORE_PASSWORD != '' && env.HAYALOS_KEY_ALIAS != '' && env.HAYALOS_KEY_PASSWORD != '' }}
         run: |
           echo "$HAYALOS_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hayalos-release.jks"
           echo "HAYALOS_KEYSTORE_PATH=$RUNNER_TEMP/hayalos-release.jks" >> "$GITHUB_ENV"
 
       - name: İmzalı Release APK oluştur
-        if: ${{ secrets.HAYALOS_KEYSTORE_BASE64 != '' && secrets.HAYALOS_KEYSTORE_PASSWORD != '' && secrets.HAYALOS_KEY_ALIAS != '' && secrets.HAYALOS_KEY_PASSWORD != '' }}
-        env:
-          HAYALOS_KEYSTORE_PASSWORD: ${{ secrets.HAYALOS_KEYSTORE_PASSWORD }}
-          HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
-          HAYALOS_KEY_PASSWORD: ${{ secrets.HAYALOS_KEY_PASSWORD }}
+        if: ${{ env.HAYALOS_KEYSTORE_BASE64 != '' && env.HAYALOS_KEYSTORE_PASSWORD != '' && env.HAYALOS_KEY_ALIAS != '' && env.HAYALOS_KEY_PASSWORD != '' }}
         run: |
           set -o pipefail
           gradle --no-daemon assembleRelease 2>&1 | tee build-release.log
 
       - name: İmzalı Release APK dosyasını yükle
-        if: ${{ secrets.HAYALOS_KEYSTORE_BASE64 != '' && secrets.HAYALOS_KEYSTORE_PASSWORD != '' && secrets.HAYALOS_KEY_ALIAS != '' && secrets.HAYALOS_KEY_PASSWORD != '' }}
+        if: ${{ env.HAYALOS_KEYSTORE_BASE64 != '' && env.HAYALOS_KEYSTORE_PASSWORD != '' && env.HAYALOS_KEY_ALIAS != '' && env.HAYALOS_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: HayalOS-release-imzali-APK
@@ -90,7 +89,7 @@ jobs:
           retention-days: 30
 
       - name: Release imzalama ayarı eksik uyarısı
-        if: ${{ !(secrets.HAYALOS_KEYSTORE_BASE64 != '' && secrets.HAYALOS_KEYSTORE_PASSWORD != '' && secrets.HAYALOS_KEY_ALIAS != '' && secrets.HAYALOS_KEY_PASSWORD != '') }}
+        if: ${{ !(env.HAYALOS_KEYSTORE_BASE64 != '' && env.HAYALOS_KEYSTORE_PASSWORD != '' && env.HAYALOS_KEY_ALIAS != '' && env.HAYALOS_KEY_PASSWORD != '') }}
         run: |
           echo "::warning::Release APK için imzalama anahtarı GitHub Secrets bölümünde tanımlı değil. Güvenlik nedeniyle imzasız APK yayınlanmadı; yalnızca Debug APK üretildi."
 
