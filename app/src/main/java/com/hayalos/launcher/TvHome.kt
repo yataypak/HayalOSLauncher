@@ -163,11 +163,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 1.dp else 4.dp)) {
         CompactStatusChip("HAVA", weatherValue, widths[0], iconOnly = ultraCompact, onClick = { ui.go("settings") }) { focused ->
-            if (weather != null) Icon(wxIcon(weather.code), null, tint = if (focused) hues.a else Color(0xFF8CD8FF), modifier = Modifier.size(if (narrow) 12.dp else 16.dp))
-            else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = if (narrow) 15.sp else 19.sp, fontWeight = FontWeight.Light)
+            if (weather != null) Icon(wxIcon(weather.code), null, tint = if (focused) hues.a else Color(0xFF8CD8FF), modifier = Modifier.size(if (ultraCompact) 9.dp else if (narrow) 12.dp else 16.dp))
+            else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = if (ultraCompact) 9.sp else if (narrow) 15.sp else 19.sp, fontWeight = FontWeight.Light)
         }
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { ui.go("control") }) { focused ->
-            Text(fx?.title?.take(1) ?: "₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
+            Text(fx?.title?.take(1) ?: "₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = if (ultraCompact) 8.sp else if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
             Text("☪", color = if (focused) hues.a else Color(0xFFFFD58A), fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
@@ -187,8 +187,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             ) {
                 Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (ultraCompact) 9.dp else if (narrow) 11.dp else 17.dp))
                 if (ui.live.notifCount > 0) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(11.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF5268)), contentAlignment = Alignment.Center) {
-                        Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                    Box(Modifier.align(Alignment.TopEnd).padding(if (ultraCompact) 1.dp else 3.dp).size(if (ultraCompact) 5.dp else 11.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF5268)), contentAlignment = Alignment.Center) {
+                        if (!ultraCompact) Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1681,7 +1681,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
             Row(Modifier.fillMaxWidth().height(if (ultraTiny) 28.dp else if (ultraCompact) 32.dp else if (compact) 42.dp else 54.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 1.dp else 3.dp)) {
                 HLogo(if (ultraTiny) 18.dp else if (ultraCompact) 23.dp else if (compact) 30.dp else 40.dp)
-                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny || ultraCompact) { ui.go("home") }
+                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny || ultraCompact) { ui.go("iptv") }
                 HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny || ultraCompact) { ui.goApps("Tümü") }
                 HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny || ultraCompact) { ui.goApps("Tümü") }
