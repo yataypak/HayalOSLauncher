@@ -1556,6 +1556,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             }
                             }
                             }
+                            // Test sonucu ve hazır kaynak listesi, kaynak türleri panelinin dışında gösterilir.
                             if (sourceTestMessage.isNotBlank()) {
                                 Text(sourceTestMessage, color = Ink.muted, fontSize = 10.sp)
                             }
