@@ -103,7 +103,7 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
 /** Beş farklı raf düzeninde de ortak, kumandayla kullanılabilen üst gezinme. */
 @Composable
 private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B12))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(themeColor(Color(0xFF080B12), LocalTheme.current))) {
         val narrow = maxWidth < 760.dp
         val compact = maxHeight < 760.dp || narrow
         Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 6.dp else 14.dp, vertical = 6.dp),
@@ -119,9 +119,9 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("settings") }
                 HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, suStyle = true, modifier = Modifier.weight(.75f)) { ui.go("su") }
                 FocusBox(Modifier.size(if (compact) 36.dp else 44.dp), RoundedCornerShape(9.dp), onClick = { ui.go("search") }) { focused ->
-                    Box(Modifier.fillMaxSize().background(if (focused) Color(0xFF34445A) else Color(0x221FFFFFFF), RoundedCornerShape(9.dp)),
+                    Box(Modifier.fillMaxSize().background(if (focused) themeColor(Color(0xFF34445A), LocalTheme.current) else themeColor(Color(0x221FFFFFFF), LocalTheme.current), RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Search, null, tint = if (focused) Color.White else Color(0xFFD8E0EA))
+                        Icon(Icons.Rounded.Search, null, tint = if (focused) Color.White else themeColor(Color(0xFFD8E0EA), LocalTheme.current))
                     }
                 }
             }
@@ -144,7 +144,7 @@ private fun CompactStatusChip(
         Row(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (focused) hues.a.copy(alpha = 0.18f) else Color(0x99131F30))
+                .background(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))
                 .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
                 .padding(horizontal = if (iconOnly) 0.dp else 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -152,7 +152,7 @@ private fun CompactStatusChip(
         ) {
             leading(focused)
             if (!iconOnly) Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text(label, color = if (focused) hues.a else Color(0xFF90A2B9), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(label, color = if (focused) hues.a else themeColor(Color(0xFF90A2B9), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(value, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -204,19 +204,19 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
                 Modifier.fillMaxWidth(.90f).widthIn(max = 980.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF17283B), Color(0xFF101824), Color(0xFF172235))))
-                    .border(1.dp, Color(0x66FFC857), RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(themeColor(Color(0xFF17283B), LocalTheme.current), themeColor(Color(0xFF101824), LocalTheme.current), themeColor(Color(0xFF172235), LocalTheme.current))))
+                    .border(1.dp, themeColor(Color(0x66FFC857), LocalTheme.current), RoundedCornerShape(22.dp))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column {
-                        Text("HAVA DURUMU", color = Color(0xFFFFD36F), fontSize = 14.sp, fontWeight = FontWeight.Black)
-                        Text("${ui.city.name} • Günlük tahmin", color = Color(0xFF9FB0C5), fontSize = 9.sp)
+                        Text("HAVA DURUMU", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text("${ui.city.name} • Günlük tahmin", color = themeColor(Color(0xFF9FB0C5), LocalTheme.current), fontSize = 9.sp)
                     }
                     Spacer(Modifier.weight(1f))
                     FocusBox(Modifier.size(34.dp), RoundedCornerShape(10.dp), onClick = { showWeatherForecast = false }) { focused ->
-                        Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color(0xFFFFD36F) else Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) themeColor(Color(0xFFFFD36F), LocalTheme.current) else Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -225,9 +225,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                             selected = selectedWeatherDays == days,
                             onClick = { selectedWeatherDays = days }) { focused ->
                             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                                .background(if (selectedWeatherDays == days) Color(0x334FC7D8) else Color.White.copy(alpha = .045f)),
+                                .background(if (selectedWeatherDays == days) themeColor(Color(0x334FC7D8), LocalTheme.current) else Color.White.copy(alpha = .045f)),
                                 contentAlignment = Alignment.Center) {
-                                Text("$days GÜN", color = if (focused || selectedWeatherDays == days) Color(0xFFFFD36F) else Color(0xFFD5E0ED),
+                                Text("$days GÜN", color = if (focused || selectedWeatherDays == days) themeColor(Color(0xFFFFD36F), LocalTheme.current) else themeColor(Color(0xFFD5E0ED), LocalTheme.current),
                                     fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -237,22 +237,22 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     forecast = true, forecastDays = selectedWeatherDays.coerceAtMost(15), editable = false)
                 if (selectedWeatherDays == 30) {
                     Text("Bilgi: Ücretsiz hava durumu kaynağı günlük tahmini en fazla 15 gün için sağlıyor. 30 günlük görünümde yalnızca mevcut 15 günlük tahmin gösterilir; kalan günler için kesin veri üretilmez.",
-                        color = Color(0xFF9FB0C5), fontSize = 9.sp)
+                        color = themeColor(Color(0xFF9FB0C5), LocalTheme.current), fontSize = 9.sp)
                 }
             }
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)) {
         CompactStatusChip("HAVA", weatherValue, widths[0], iconOnly = ultraCompact, onClick = { showWeatherForecast = true }) { focused ->
-            if (weather != null) AnimatedWeatherGlyph(weather.code, if (focused) hues.a else Color(0xFF8CD8FF),
+            if (weather != null) AnimatedWeatherGlyph(weather.code, if (focused) hues.a else themeColor(Color(0xFF8CD8FF), LocalTheme.current),
                 Modifier.size(if (ultraCompact) 16.dp else if (narrow) 19.dp else 22.dp), windy = weather.wind >= 25)
-            else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 21.sp, fontWeight = FontWeight.Light)
+            else Text("°", color = if (focused) hues.a else themeColor(Color(0xFF8CD8FF), LocalTheme.current), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 21.sp, fontWeight = FontWeight.Light)
         }
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { ui.go("control") }) { focused ->
-            Text(fx?.title?.take(1) ?: "₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text(fx?.title?.take(1) ?: "₺", color = if (focused) hues.a else themeColor(Color(0xFF8CE0B5), LocalTheme.current), fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
-            Text("☪", color = if (focused) hues.a else Color(0xFFFFD58A), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text("☪", color = if (focused) hues.a else themeColor(Color(0xFFFFD58A), LocalTheme.current), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("SAAT", dateText, widths[3], iconOnly = ultraCompact, onClick = { ui.go("settings") }) { focused ->
             Text(if (ultraCompact) timeText.take(2) else timeText, color = if (focused) hues.a else Color.White, fontSize = if (ultraCompact) 7.sp else if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
@@ -263,13 +263,13 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         FocusBox(Modifier.size(if (ultraCompact) 23.dp else if (narrow) 27.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
             Box(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                    .background(if (focused) hues.a.copy(alpha = 0.18f) else Color(0x99131F30))
+                    .background(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))
                     .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (ultraCompact) 14.dp else if (narrow) 17.dp else 20.dp))
                 if (ui.live.notifCount > 0) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(if (ultraCompact) 1.dp else 3.dp).size(if (ultraCompact) 5.dp else 11.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF5268)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(if (ultraCompact) 1.dp else 3.dp).size(if (ultraCompact) 5.dp else 11.dp).clip(RoundedCornerShape(6.dp)).background(themeColor(Color(0xFFFF5268), LocalTheme.current)), contentAlignment = Alignment.Center) {
                         if (!ultraCompact) Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -282,7 +282,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, compact: Boolean = false, ultraCompact: Boolean = false, onClick: () -> Unit) {
     val hues = LocalTheme.current.hues
     FocusBox(Modifier.size(if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color(0x99131F30)).border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if (focused) hues.a.copy(alpha = .22f) else themeColor(Color(0x99131F30), LocalTheme.current)).border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (ultraCompact) 14.dp else if (compact) 16.dp else 19.dp))
         }
     }
@@ -319,11 +319,11 @@ private fun UbuntuDockAction(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, null,
-                        tint = if (active) hues.a else if (LocalTheme.current.light) Color(0xFF455468) else Color(0xFFD5DFEC),
+                        tint = if (active) hues.a else if (LocalTheme.current.light) themeColor(Color(0xFF455468), LocalTheme.current) else themeColor(Color(0xFFD5DFEC), LocalTheme.current),
                         modifier = Modifier.size(16.dp))
                 }
                 Spacer(Modifier.height(2.dp))
-                Text(label, color = if (active) (if (LocalTheme.current.light) Color(0xFF1C2938) else Color.White) else if (LocalTheme.current.light) Color(0xFF526174) else Color(0xFF9EACC0),
+                Text(label, color = if (active) (if (LocalTheme.current.light) themeColor(Color(0xFF1C2938), LocalTheme.current) else Color.White) else if (LocalTheme.current.light) themeColor(Color(0xFF526174), LocalTheme.current) else themeColor(Color(0xFF9EACC0), LocalTheme.current),
                     fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
@@ -355,10 +355,10 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     if (showTimer) {
         Dialog(onDismissRequest = { showTimer = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.width(310.dp).clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF172438)).border(1.dp, hues.a.copy(alpha = .5f), RoundedCornerShape(20.dp))
+                .background(themeColor(Color(0xFF172438), LocalTheme.current)).border(1.dp, hues.a.copy(alpha = .5f), RoundedCornerShape(20.dp))
                 .padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Yan menü otomatik gizleme", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Menü açıldıktan sonra ne zaman gizlensin?", color = Color(0xFFB9C7DA), fontSize = 10.sp)
+                Text("Menü açıldıktan sonra ne zaman gizlensin?", color = themeColor(Color(0xFFB9C7DA), LocalTheme.current), fontSize = 10.sp)
                 listOf(0 to "Kapalı • Elle gizle", 15 to "15 saniye", 30 to "30 saniye", 60 to "1 dakika", 300 to "5 dakika").forEach { (seconds, label) ->
                     FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(10.dp), onClick = {
                         prefs.edit().putInt("autoHideSeconds", seconds).apply()
@@ -387,7 +387,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
         ) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
-                    .background(if (focused) hues.a.copy(alpha = .30f) else Color(0xCC111C2B))
+                    .background(if (focused) hues.a.copy(alpha = .30f) else themeColor(Color(0xCC111C2B), LocalTheme.current))
                     .border(1.dp, if (focused) hues.a else hues.a.copy(alpha = .38f), RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -399,7 +399,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     } else {
         Column(modifier.width(82.dp).fillMaxHeight()
             .clip(RoundedCornerShape(22.dp))
-            .background(if (LocalTheme.current.light) Brush.verticalGradient(listOf(Color(0xFFF5F7FA), Color(0xFFE7EDF3))) else Brush.verticalGradient(listOf(Color(0xEE202D40), Color(0xE9111C2B), Color(0xD908111E))))
+            .background(if (LocalTheme.current.light) Brush.verticalGradient(listOf(themeColor(Color(0xFFF5F7FA), LocalTheme.current), themeColor(Color(0xFFE7EDF3), LocalTheme.current))) else Brush.verticalGradient(listOf(themeColor(Color(0xEE202D40), LocalTheme.current), themeColor(Color(0xE9111C2B), LocalTheme.current), themeColor(Color(0xD908111E), LocalTheme.current))))
             .border(1.dp, hues.a.copy(alpha = 0.32f), RoundedCornerShape(22.dp))
             .padding(horizontal = 6.dp, vertical = 9.dp).focusGroup(),
             verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -427,9 +427,9 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(Icons.Rounded.Apps, null, tint = Color(0xFF7F8DA1).copy(alpha = .75f), modifier = Modifier.size(16.dp))
-                    Text("HAYAPP CENTER", color = Color(0xFF8997AA), fontSize = 5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("YAKINDA", color = Color(0xFF68778B), fontSize = 5.sp, maxLines = 1)
+                    Icon(Icons.Rounded.Apps, null, tint = themeColor(Color(0xFF7F8DA1), LocalTheme.current).copy(alpha = .75f), modifier = Modifier.size(16.dp))
+                    Text("HAYAPP CENTER", color = themeColor(Color(0xFF8997AA), LocalTheme.current), fontSize = 5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("YAKINDA", color = themeColor(Color(0xFF68778B), LocalTheme.current), fontSize = 5.sp, maxLines = 1)
                 }
             }
             UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
@@ -462,16 +462,16 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     }
                 ) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                        .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
-                        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))) {
+                        .background(if (focused) themeColor(Color(0xFF24364F), LocalTheme.current) else themeColor(Color(0xFF111D2E), LocalTheme.current))
+                        .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(12.dp))) {
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
                         if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            if (item.playing) Text("ŞİMDİ OYNATIYOR", color = Color(0xFFFFD36F), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                            if (item.playing) Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                             Text(item.title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(item.appName, color = Color(0xFFCAD6E8), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.appName, color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -513,10 +513,10 @@ private fun IptvCatalogRail(
                     onClick = { ui.go("iptv") }
                 ) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
-                        .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
-                        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(11.dp))) {
+                        .background(if (focused) themeColor(Color(0xFF24364F), LocalTheme.current) else themeColor(Color(0xFF111D2E), LocalTheme.current))
+                        .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(11.dp))) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(if (kind == "live") "CANLI TV" else "HAYALOS", color = Color(0xFF9EACC0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(if (kind == "live") "CANLI TV" else "HAYALOS", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                         if (entry.logo.isNotBlank()) {
                             AsyncImage(
@@ -526,10 +526,10 @@ private fun IptvCatalogRail(
                                 contentScale = if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
                             )
                         }
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(entry.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(entry.group.ifBlank { entry.sourceName }, color = Color(0xFFCAD6E8), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.group.ifBlank { entry.sourceName }, color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -656,7 +656,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     mobileMediaAccess -> "Oynatma bekleniyor"
                     else -> "Medya erişimi gerekli"
                 },
-                color = Color(0xFF9EACC0),
+                color = themeColor(Color(0xFF9EACC0), LocalTheme.current),
                 fontSize = 8.sp
             )
         }
@@ -674,7 +674,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         } else {
                             "İzlenen içerikleri ve uygulamaların paylaştığı kapakları göstermek için HayalOS Bildirim Köprüsü erişimini aç."
                         },
-                        color = Color(0xFF9EACC0),
+                        color = themeColor(Color(0xFF9EACC0), LocalTheme.current),
                         fontSize = 9.sp,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis
@@ -704,10 +704,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             Box(
                                 Modifier.fillMaxSize()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
+                                    .background(if (focused) themeColor(Color(0xFF24364F), LocalTheme.current) else themeColor(Color(0xFF111D2E), LocalTheme.current))
                                     .border(
                                         if (focused) 2.dp else 1.dp,
-                                        if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4),
+                                        if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current),
                                         RoundedCornerShape(12.dp)
                                     )
                             ) {
@@ -732,14 +732,14 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                 }
                                 Box(
                                     Modifier.fillMaxSize()
-                                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000))))
+                                        .background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current))))
                                 )
                                 Column(
                                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     if (item.playing) {
-                                        Text("ŞİMDİ OYNATIYOR", color = Color(0xFFFFD36F), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                        Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Text(
                                         item.title,
@@ -751,7 +751,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                     )
                                     Text(
                                         item.appName,
-                                        color = Color(0xFFCAD6E8),
+                                        color = themeColor(Color(0xFFCAD6E8), LocalTheme.current),
                                         fontSize = 7.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -760,12 +760,12 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         val progress = (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
                                         Box(
                                             Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(3.dp))
-                                                .background(Color(0x668B9AAF))
+                                                .background(themeColor(Color(0x668B9AAF), LocalTheme.current))
                                         ) {
                                             Box(
                                                 Modifier.fillMaxWidth(progress).height(3.dp)
                                                     .clip(RoundedCornerShape(3.dp))
-                                                    .background(Color(0xFFFFD36F))
+                                                    .background(themeColor(Color(0xFFFFD36F), LocalTheme.current))
                                             )
                                         }
                                     }
@@ -776,7 +776,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                 }
                 Text(
                     "Gösterilenler uygulamaların Android'e verdiği oynatma bilgisidir; tam film/dizi kataloğu değildir.",
-                    color = Color(0xFF788BA5),
+                    color = themeColor(Color(0xFF788BA5), LocalTheme.current),
                     fontSize = 8.sp,
                     maxLines = 2
                 )
@@ -785,7 +785,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
             Text(
                 if (mobileMediaAccess) "Henüz içerik oynatılmadı. Bir TV uygulamasında video başlat; desteklenen medya oturumları burada görünecek."
                 else "TV uygulamalarının tüm katalogları Android tarafından üçüncü taraf başlatıcılara açılmaz. Oynatma bilgileri için Bildirim Köprüsü erişimini etkinleştir.",
-                color = Color(0xFF9EACC0),
+                color = themeColor(Color(0xFF9EACC0), LocalTheme.current),
                 fontSize = 9.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -813,8 +813,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         }
                     ) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                            .background(if (focused) Color(0xFF24364F) else Color(0xFF111D2E))
-                            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))) {
+                            .background(if (focused) themeColor(Color(0xFF24364F), LocalTheme.current) else themeColor(Color(0xFF111D2E), LocalTheme.current))
+                            .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(12.dp))) {
                             // Poster yüklenemezse boş kart yerine uygulama simgesi görünür.
                             if (app != null) {
                                 Image(app.icon, app.label, Modifier.align(Alignment.Center).size(34.dp))
@@ -827,10 +827,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                 )
                             }
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(program.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(app?.label ?: program.packageName.substringAfterLast('.'), color = Color(0xFFCAD6E8), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(app?.label ?: program.packageName.substringAfterLast('.'), color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -866,7 +866,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
         val navWidth = if (mobile) 116.dp else if (compact) 132.dp else 166.dp
         Column(
             Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF0B1528), Color(0xFF070D19), Color(0xFF030711))))
+                .background(Brush.verticalGradient(listOf(themeColor(Color(0xFF0B1528), LocalTheme.current), themeColor(Color(0xFF070D19), LocalTheme.current), themeColor(Color(0xFF030711), LocalTheme.current))))
                 .padding(horizontal = if (compact) 12.dp else 20.dp, vertical = if (compact) 6.dp else 10.dp)
         ) {
             // Üst durum çubuğu: logo, saat/tarih, namaz ve Kur'an kısayolu.
@@ -883,7 +883,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(greeting(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text("HayalOS TV deneyimine hoş geldin", color = Color(0xFF9AAAC0), fontSize = 8.sp)
+                    Text("HayalOS TV deneyimine hoş geldin", color = themeColor(Color(0xFF9AAAC0), LocalTheme.current), fontSize = 8.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
@@ -896,7 +896,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                 if (!mobile || mobileNavVisible) Column(
                     Modifier.width(navWidth).fillMaxHeight()
                         .clip(RoundedCornerShape(19.dp))
-                        .background(Color(0x99101B2D))
+                        .background(themeColor(Color(0x99101B2D), LocalTheme.current))
                         .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 12.dp)
                         .focusGroup(),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)
@@ -931,23 +931,23 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                             else ui.goApps("Tümü")
                         }
                     ) { focused ->
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(Color(0xFF17263B))) {
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(themeColor(Color(0xFF17263B), LocalTheme.current))) {
                             if (media?.art != null) {
                                 Image(media.art, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             } else {
                                 if (featured != null) {
-                                    Box(Modifier.align(Alignment.TopEnd).padding(16.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xAA101827)).padding(8.dp)) {
+                                    Box(Modifier.align(Alignment.TopEnd).padding(16.dp).clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xAA101827), LocalTheme.current)).padding(8.dp)) {
                                         Text(featured.label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
-                            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xEE070B13), Color(0xB8070B13), Color(0x11070B13)))))
+                            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(themeColor(Color(0xEE070B13), LocalTheme.current), themeColor(Color(0xB8070B13), LocalTheme.current), themeColor(Color(0x11070B13), LocalTheme.current)))))
                             Column(
                                 Modifier.align(Alignment.CenterStart).fillMaxWidth(if (compact) .70f else .62f)
                                     .padding(if (compact) 16.dp else 26.dp),
                                 verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
                             ) {
-                                Text(if (media != null) "ŞİMDİ OYNATILIYOR" else "YÜKLÜ MEDYA UYGULAMALARI", color = Color(0xFFFFD36F), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                                Text(if (media != null) "ŞİMDİ OYNATILIYOR" else "YÜKLÜ MEDYA UYGULAMALARI", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                                 Text(
                                     media?.title ?: featured?.label ?: "Medya uygulamalarını keşfet",
                                     color = Color.White, fontSize = if (compact) 24.sp else 36.sp,
@@ -955,7 +955,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                 )
                                 Text(
                                     media?.artist?.takeIf { it.isNotBlank() } ?: if (media != null) media.app else "Cihazındaki video platformları ve gerçek medya akışı.",
-                                    color = Color(0xFFE0E6F0), fontSize = if (compact) 9.sp else 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                                    color = themeColor(Color(0xFFE0E6F0), LocalTheme.current), fontSize = if (compact) 9.sp else 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     GlassButton(if (media?.playing == true) "Devam Et" else "Şimdi Aç", Icons.Rounded.PlayArrow, Modifier.height(if (compact) 32.dp else 38.dp)) {
@@ -975,7 +975,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("★  ÖNE ÇIKAN UYGULAMALAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            Text("Tümünü Gör  →", color = Color(0xFF9EACC0), fontSize = 8.sp)
+                            Text("Tümünü Gör  →", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
                         }
                         Spacer(Modifier.height(6.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)) {
@@ -988,8 +988,8 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                 ) { isFocused ->
                                     Box(
                                         Modifier.fillMaxSize()
-                                            .background(if (isFocused) Color(0xFFF4F6FC) else Color(0xD916263C), RoundedCornerShape(14.dp))
-                                            .border(if (isFocused) 2.dp else 1.dp, if (isFocused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(14.dp)),
+                                            .background(if (isFocused) themeColor(Color(0xFFF4F6FC), LocalTheme.current) else themeColor(Color(0xD916263C), LocalTheme.current), RoundedCornerShape(14.dp))
+                                            .border(if (isFocused) 2.dp else 1.dp, if (isFocused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(14.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Image(app.icon, app.label, Modifier.size(if (compact) 34.dp else 46.dp))
@@ -1004,12 +1004,12 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("▣  CİHAZINDAKİ FİLM & TV UYGULAMALARI", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            Text("${videoApps.size} uygulama", color = Color(0xFF9EACC0), fontSize = 8.sp)
+                            Text("${videoApps.size} uygulama", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
                         }
                         Spacer(Modifier.height(6.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (videoApps.isEmpty()) item {
-                                Text("Netflix, Prime Video, YouTube, Disney+, Exxen, Hulu, Stremio, TiviMate ve diğer yüklü video uygulamaları burada görünür.", color = Color(0xFF9EACC0), fontSize = 10.sp, modifier = Modifier.width(300.dp).padding(10.dp))
+                                Text("Netflix, Prime Video, YouTube, Disney+, Exxen, Hulu, Stremio, TiviMate ve diğer yüklü video uygulamaları burada görünür.", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 10.sp, modifier = Modifier.width(300.dp).padding(10.dp))
                             }
                             items(videoApps, key = { it.pkg }) { app ->
                                 val latest = providerNotices.firstOrNull { it.packageName == app.pkg && (it.title.isNotBlank() || it.body.isNotBlank()) }
@@ -1017,19 +1017,19 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                 FocusBox(Modifier.width(if (compact) 124.dp else 160.dp).fillMaxHeight(), RoundedCornerShape(12.dp),
                                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
                                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                                        .background(if (focused) Color(0xFFF4F6FC) else Color(0xD916263C))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB7C8FF) else Color(0x557B9CC4), RoundedCornerShape(12.dp))) {
+                                        .background(if (focused) themeColor(Color(0xFFF4F6FC), LocalTheme.current) else themeColor(Color(0xD916263C), LocalTheme.current))
+                                        .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(12.dp))) {
                                         when {
                                             currentMedia?.art != null -> Image(currentMedia.art, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             latest?.image != null -> Image(latest.image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             else -> Image(app.icon, app.label, Modifier.align(Alignment.Center).size(if (compact) 38.dp else 48.dp))
                                         }
-                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE9000000)))))
+                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xE9000000), LocalTheme.current)))))
                                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp)) {
                                             Text(app.label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val info = currentMedia?.title?.takeIf { it.isNotBlank() } ?: latest?.title?.takeIf { it.isNotBlank() }
-                                            if (info != null) Text(info, color = Color(0xFFE1E8F5), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            else Text("Uygulamayı aç", color = Color(0xFFB8C8FF), fontSize = 7.sp)
+                                            if (info != null) Text(info, color = themeColor(Color(0xFFE1E8F5), LocalTheme.current), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            else Text("Uygulamayı aç", color = themeColor(Color(0xFFB8C8FF), LocalTheme.current), fontSize = 7.sp)
                                         }
                                     }
                                 }
@@ -1040,18 +1040,18 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("♫  MÜZİK UYGULAMALARI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.weight(1f))
-                                Text("Spotify • YouTube Music ve diğerleri", color = Color(0xFF9EACC0), fontSize = 8.sp)
+                                Text("Spotify • YouTube Music ve diğerleri", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
                             }
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(musicApps, key = { it.pkg }) { app ->
                                     FocusBox(Modifier.width(92.dp).height(54.dp), RoundedCornerShape(10.dp),
                                         onClick = { ui.open(app) }) { focused ->
                                         Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                                            .background(if (focused) Color(0xFFF4F6FC) else Color(0xD916263C))
+                                            .background(if (focused) themeColor(Color(0xFFF4F6FC), LocalTheme.current) else themeColor(Color(0xD916263C), LocalTheme.current))
                                             .padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Image(app.icon, app.label, Modifier.size(28.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text(app.label, color = if (focused) Color(0xFF101827) else Color.White, fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(app.label, color = if (focused) themeColor(Color(0xFF101827), LocalTheme.current) else Color.White, fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
@@ -1081,7 +1081,7 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
     BoxWithConstraints(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xFF111D30), Color(0xFF080D17), Color(0xFF050912))
+                listOf(themeColor(Color(0xFF111D30), LocalTheme.current), themeColor(Color(0xFF080D17), LocalTheme.current), themeColor(Color(0xFF050912), LocalTheme.current))
             )
         )
     ) {
@@ -1104,11 +1104,11 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
                 }
                 FocusBox(Modifier.fillMaxWidth().height(if (compact) 164.dp else 214.dp), RoundedCornerShape(24.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) 0.42f else 0.28f), Color(0xFF172338), Color(0xFF080D17))))) {
+                        .background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) 0.42f else 0.28f), themeColor(Color(0xFF172338), LocalTheme.current), themeColor(Color(0xFF080D17), LocalTheme.current))))) {
                         Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f).padding(start = 22.dp, top = 15.dp, bottom = 15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("SİNEMA • ÖNE ÇIKAN", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                             Text(featured?.label ?: "İzleme dünyanı keşfet", color = Color.White, fontSize = if (compact) 24.sp else 32.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(ui.live.media?.title ?: "Uygulamalarına ve içeriklerine tek ekrandan ulaş.", color = Color(0xFFD5DFEC), fontSize = 10.sp, maxLines = 2)
+                            Text(ui.live.media?.title ?: "Uygulamalarına ve içeriklerine tek ekrandan ulaş.", color = themeColor(Color(0xFFD5DFEC), LocalTheme.current), fontSize = 10.sp, maxLines = 2)
                             Text("OK  •  Başlat", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         if (featured != null) {
@@ -1156,11 +1156,11 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
                 }
                 FocusBox(Modifier.fillMaxWidth().height(if (compact) 154.dp else 196.dp), RoundedCornerShape(26.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp))
-                        .background(Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (focused) 0.38f else 0.24f), Color(0xFF102622), Color(0xFF0A1418))))) {
+                        .background(Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (focused) 0.38f else 0.24f), themeColor(Color(0xFF102622), LocalTheme.current), themeColor(Color(0xFF0A1418), LocalTheme.current))))) {
                         Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("SANA ÖZEL", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(featured?.label ?: "Uygulamalarını keşfet", color = Color.White, fontSize = if (compact) 23.sp else 29.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(ui.live.media?.title ?: "Favorilerin, son açtıkların ve yayınların bir arada.", color = Color(0xFFCBD5D1), fontSize = 10.sp, maxLines = 2)
+                            Text(ui.live.media?.title ?: "Favorilerin, son açtıkların ve yayınların bir arada.", color = themeColor(Color(0xFFCBD5D1), LocalTheme.current), fontSize = 10.sp, maxLines = 2)
                             Text("OK  •  Başlat", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         if (featured != null) Image(featured.icon, featured.label, Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).size(if (compact) 78.dp else 104.dp))
@@ -1595,7 +1595,7 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 private fun MosaicShelfDivider() {
     Box(
         Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x66B88618), Color(0xFFFFD45A), Color(0x66B88618), Color.Transparent)))
+            .background(Brush.horizontalGradient(listOf(Color.Transparent, themeColor(Color(0x66B88618), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0x66B88618), LocalTheme.current), Color.Transparent)))
     )
 }
 
@@ -1633,12 +1633,12 @@ private fun MosaicContentShelf(
         Box(
             Modifier.width(22.dp).height(if (compact) 87.dp else 97.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xFF101827))
-                .border(1.dp, Color(0x66FFC400), RoundedCornerShape(6.dp)),
+                .background(themeColor(Color(0xFF101827), LocalTheme.current))
+                .border(1.dp, themeColor(Color(0x66FFC400), LocalTheme.current), RoundedCornerShape(6.dp)),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxHeight().width(1.dp)) {
-                drawLine(Color(0xFFFFC400).copy(alpha = .48f),
+                drawLine(themeColor(Color(0xFFFFC400), LocalTheme.current).copy(alpha = .48f),
                     androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
                     androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
                     1.dp.toPx())
@@ -1647,7 +1647,7 @@ private fun MosaicContentShelf(
                 color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black,
                 letterSpacing = 1.2.sp, maxLines = 1)
             Text("${filteredEntries.size}", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
-                color = Color(0xFFFFD65C), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                color = themeColor(Color(0xFFFFD65C), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(Modifier.fillMaxWidth().height(25.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1686,18 +1686,18 @@ private fun MosaicContentShelf(
             if (actionLabel != null) {
                 FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
                     RoundedCornerShape(6.dp), onClick = onAction) { focused ->
-                    Box(Modifier.fillMaxSize().background(Color(0xFF171D28), RoundedCornerShape(6.dp))
-                        .border(1.dp, if (focused) Color(0xFFFFC400) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
+                    Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF171D28), LocalTheme.current), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) Color(0xFFFFC400) else Color(0xFFB9C7D9), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                        Text(actionLabel, color = if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else themeColor(Color(0xFFB9C7D9), LocalTheme.current), fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         if (filteredEntries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
-                .background(Color(0x441B2738)), contentAlignment = Alignment.CenterStart) {
+                .background(themeColor(Color(0x441B2738), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
                 Text(if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
-                    Modifier.padding(horizontal = 12.dp), color = Color(0xFF8F9DB0), fontSize = 8.sp, maxLines = 2)
+                    Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
             LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1708,23 +1708,23 @@ private fun MosaicContentShelf(
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0xFF1C2A3D), Color(0xFF080F1B))
+                                    listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current))
                                 )
                             )
                             .border(
                                 if (focused) 2.dp else 1.dp,
-                                if (focused) Color(0xFFFFD45A) else Color(0x55D5A62A),
+                                if (focused) themeColor(Color(0xFFFFD45A), LocalTheme.current) else themeColor(Color(0x55D5A62A), LocalTheme.current),
                                 RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000)))))
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp)) {
                                 Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(item.subtitle, color = Color(0xFFCBD6E5), fontSize = 6.sp,
+                                Text(item.subtitle, color = themeColor(Color(0xFFCBD6E5), LocalTheme.current), fontSize = 6.sp,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -1752,17 +1752,17 @@ private fun HayalTopNavItem(
         val active = selected || focused
         Column(
             Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(9.dp))
-                .background(if (suStyle) Brush.linearGradient(listOf(Color(0xFF123B42), Color(0xFF174B58), Color(0xFF20264B))) else if (active) Brush.verticalGradient(listOf(Color(0xFFFFD65A), Color(0xFFB47A08))) else Brush.verticalGradient(listOf(Color(0x221A1712), Color.Transparent)))
-                .border(if (active || suStyle) 1.4.dp else .6.dp, if (suStyle) Color(0xFF62E6D0) else if (active) Color(0xFFFFE39A) else Color.White.copy(alpha = .10f), androidx.compose.foundation.shape.CutCornerShape(9.dp))
+                .background(if (suStyle) Brush.linearGradient(listOf(themeColor(Color(0xFF123B42), LocalTheme.current), themeColor(Color(0xFF174B58), LocalTheme.current), themeColor(Color(0xFF20264B), LocalTheme.current))) else if (active) Brush.verticalGradient(listOf(themeColor(Color(0xFFFFD65A), LocalTheme.current), themeColor(Color(0xFFB47A08), LocalTheme.current))) else Brush.verticalGradient(listOf(themeColor(Color(0x221A1712), LocalTheme.current), Color.Transparent)))
+                .border(if (active || suStyle) 1.4.dp else .6.dp, if (suStyle) themeColor(Color(0xFF62E6D0), LocalTheme.current) else if (active) themeColor(Color(0xFFFFE39A), LocalTheme.current) else Color.White.copy(alpha = .10f), androidx.compose.foundation.shape.CutCornerShape(9.dp))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 4.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp), contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) Color(0xFF79F0DC) else if (active) Color(0xFFFFD52E) else Color(0xFFE5E8ED),
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) themeColor(Color(0xFFFFD52E), LocalTheme.current) else themeColor(Color(0xFFE5E8ED), LocalTheme.current),
                     modifier = Modifier.size(if (ultraCompact) 15.dp else if (compact) 17.dp else 20.dp))
-                if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFD66B),
+                if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
             val displayLabel = if (shortLabels) when (label) {
@@ -1772,7 +1772,7 @@ private fun HayalTopNavItem(
                 "CANLI TV" -> "TV"
                 else -> label
             } else label
-            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) Color(0xFFFFE08A) else Color.White,
+            Text(displayLabel, color = if (suStyle) themeColor(Color(0xFF9FF5E7), LocalTheme.current) else if (active) themeColor(Color(0xFFFFE08A), LocalTheme.current) else Color.White,
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
         }
@@ -1782,7 +1782,7 @@ private fun HayalTopNavItem(
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(theme.hues.b.copy(alpha = .28f), theme.panelFill.copy(alpha = .88f), Color(0xFF070A0E))))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(theme.hues.b.copy(alpha = .28f), theme.panelFill.copy(alpha = .88f), themeColor(Color(0xFF070A0E), LocalTheme.current))))) {
         val narrow = maxWidth < 900.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
@@ -1806,7 +1806,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                         horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
                             modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
-                        if (!ultraTiny) Text("Ara", color = Color(0xFFE6E0D5), fontSize = if (compact) 7.sp else 8.sp, maxLines = 1)
+                        if (!ultraTiny) Text("Ara", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 7.sp else 8.sp, maxLines = 1)
                     }
                 }
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
