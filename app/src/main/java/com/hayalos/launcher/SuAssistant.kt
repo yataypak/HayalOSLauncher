@@ -152,7 +152,7 @@ fun SuAssistantPage(
                         baseUrl = ollamaUrl,
                         model = ollamaModel,
                         prompt = raw,
-                        appNames = apps.map { it.label },
+                        appNames = apps.map { "${it.label} (paket: ${it.pkg})" },
                         contentNames = IptvHomeContentRepository.read(context).map { it.title } +
                             runCatching { TvContentRepository.readPublishedPrograms(context).map { it.title } }.getOrDefault(emptyList())
                     )
