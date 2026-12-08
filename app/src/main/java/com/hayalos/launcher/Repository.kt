@@ -302,14 +302,14 @@ class HayalFeedRepository(context: Context) {
             }
         }
         val goldTryPerGram = runCatching {
-            val priceUsdPerOunce = JSONObject(request("https://api.gold-api.com/price/XAU"))
+            val priceUsdPerOunce = JSONObject(request("https://api.gold-api.com/price/XAU", timeoutMs = 3000))
                 .optDouble("price", Double.NaN)
             if (priceUsdPerOunce.isFinite() && priceUsdPerOunce > 0.0 && usdTry != null) {
                 priceUsdPerOunce * usdTry / 31.1034768
             } else null
         }.getOrNull()
         val bitcoinTry = runCatching {
-            val priceUsd = JSONObject(request("https://api.gold-api.com/price/BTC"))
+            val priceUsd = JSONObject(request("https://api.gold-api.com/price/BTC", timeoutMs = 3000))
                 .optDouble("price", Double.NaN)
             if (priceUsd.isFinite() && priceUsd > 0.0 && usdTry != null) priceUsd * usdTry else null
         }.getOrNull()
@@ -362,11 +362,12 @@ class HayalFeedRepository(context: Context) {
         return (0 until a.length()).map { i -> a.getJSONObject(i).let { FeedItem(it.optString("title"), it.optString("detail"), it.optString("link"), it.optString("image")) } }
     }
 
-    private fun request(url: String): String {
+    private fun request(url: String, timeoutMs: Int = 8000): String {
         require(url.startsWith("https://", ignoreCase = true)) { "Yalnızca güvenli HTTPS veri kaynakları desteklenir." }
+        val timeout = timeoutMs.coerceIn(1000, 15000)
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 8000
+            connectTimeout = timeout
+            readTimeout = timeout
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "HayalOS/4.3")
             setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/json, application/xml, text/xml")
