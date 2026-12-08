@@ -29,6 +29,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1139,7 +1140,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             )
     ) {
         val referenceTileWidth = if (dockItems.isEmpty()) 72.dp else
-            ((maxWidth - (dockItems.size - 1).coerceAtLeast(0) * 3.dp) / dockItems.size).coerceIn(64.dp, 170.dp)
+            ((maxWidth - (if (showAllButton) 62.dp else 0.dp) - (dockItems.size - 1).coerceAtLeast(0) * 3.dp) / dockItems.size).coerceIn(64.dp, 170.dp)
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (dockItems.isEmpty()) {
