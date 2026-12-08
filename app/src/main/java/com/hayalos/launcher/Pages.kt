@@ -1424,7 +1424,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         )
         12 -> listOf(
-            SRow("Update Center", "Yeni GitHub sürümlerini kontrol et, sürüm notlarını incele ve onaylayarak kur", "Aç") { ui.go("update") },
+            SRow("Güncelleme Merkezi", "Yeni sürümleri uygulama içinden kontrol et, yenilikleri incele ve güvenli biçimde güncelle", "Aç") { ui.go("update") },
             SRow("Otomatik güncelleme kontrolü", "İnternet varken yeni HayalOS yayınlarını arka planda kontrol eder", onOff(automaticUpdateCheck)) {
                 automaticUpdateCheck = !automaticUpdateCheck
                 HayalUpdateNotifier.setAutomaticCheck(ctx, automaticUpdateCheck)
