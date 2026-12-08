@@ -1569,6 +1569,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     Triple("IPTV-ORG · Dünya", "https://iptv-org.github.io/iptv/index.m3u", ""),
                                     Triple("IPTV-ORG · Türkiye", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
                                     Triple("IPTV-ORG · Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
+                                    Triple("IPTV-ORG · Haber", "https://iptv-org.github.io/iptv/categories/news.m3u", ""),
+                                    Triple("IPTV-ORG · Çocuk", "https://iptv-org.github.io/iptv/categories/kids.m3u", ""),
+                                    Triple("IPTV-ORG · Müzik", "https://iptv-org.github.io/iptv/categories/music.m3u", ""),
+                                    Triple("IPTV-ORG · Belgesel", "https://iptv-org.github.io/iptv/categories/documentary.m3u", ""),
                                     Triple("IPTV Nexus · Türkiye", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u", ""),
                                     Triple("IPTV Nexus · Filmler", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u", ""),
                                     Triple("IPTV Nexus · Diziler", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u", "")
@@ -2026,7 +2030,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 Row {
                     TextButton(onClick = {
                         showAddDialog = false
-                        filePicker.launch(arrayOf("audio/x-mpegurl", "application/x-mpegURL", "audio/mpegurl", "application/octet-stream", "*/*"))
+                        filePicker.launch(arrayOf("audio/x-mpegurl", "application/x-mpegURL", "audio/mpegurl", "application/json", "text/plain", "application/octet-stream", "*/*"))
                     }) { Text("Dosya seç") }
                     TextButton(onClick = { showAddDialog = false; addError = "" }) { Text("Vazgeç") }
                 }
