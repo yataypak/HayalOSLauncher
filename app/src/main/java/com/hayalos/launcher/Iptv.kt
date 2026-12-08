@@ -795,7 +795,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
             val season = match.groupValues[2].toIntOrNull() ?: return@forEach
             val episode = match.groupValues[3].toIntOrNull() ?: return@forEach
             if (title.isBlank()) return@forEach
-            val key = (entry.group + "|" + title).lowercase(Locale.ROOT)
+            val key = title.lowercase(Locale.ROOT)
             grouped.getOrPut(key) { mutableListOf() }.add(ParsedEpisode(entry, title, season, episode))
         }
         if (grouped.isEmpty()) return entries
