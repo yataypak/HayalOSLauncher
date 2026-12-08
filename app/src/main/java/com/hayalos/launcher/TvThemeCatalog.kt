@@ -9,25 +9,25 @@ data class TvThemeGlow(val x: Float, val y: Float, val radius: Float, val color:
 data class TvThemeBackground(val id: String, val base: Color, val glows: List<TvThemeGlow>)
 
 val TvThemeBackgrounds = listOf(
-    TvThemeBackground("midnight", Color(0xFF090806), listOf(
-        TvThemeGlow(0.76f, 0.12f, 0.72f, Color(0xFF70421E)),
-        TvThemeGlow(0.15f, 1.00f, 0.55f, Color(0xFF3B2115))
+    TvThemeBackground("midnight", Color(0xFF101A20), listOf(
+        TvThemeGlow(0.76f, 0.12f, 0.72f, Color(0xFF527F91)),
+        TvThemeGlow(0.15f, 1.00f, 0.55f, Color(0xFF263F4B))
     )),
-    TvThemeBackground("aurora", Color(0xFF07121C), listOf(
-        TvThemeGlow(0.22f, 0.18f, 0.60f, Color(0xFF145A83)),
-        TvThemeGlow(0.78f, 0.28f, 0.55f, Color(0xFF123A56))
+    TvThemeBackground("aurora", Color(0xFF11171D), listOf(
+        TvThemeGlow(0.22f, 0.18f, 0.60f, Color(0xFF596773)),
+        TvThemeGlow(0.78f, 0.28f, 0.55f, Color(0xFF303A43))
     )),
-    TvThemeBackground("ember", Color(0xFF07140F), listOf(
-        TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF176D4E)),
-        TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF174C3A))
+    TvThemeBackground("ember", Color(0xFF1B0A10), listOf(
+        TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF8E1E39)),
+        TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF4B1527))
     )),
-    TvThemeBackground("mosaic-ruby", Color(0xFF16090F), listOf(
-        TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF76243C)),
-        TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF451529))
+    TvThemeBackground("mosaic-ruby", Color(0xFF21100D), listOf(
+        TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFFB94D50)),
+        TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF632A2E))
     )),
-    TvThemeBackground("mosaic-violet", Color(0xFF100B1B), listOf(
-        TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF563B92)),
-        TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF2C1B54))
+    TvThemeBackground("mosaic-violet", Color(0xFF071A10), listOf(
+        TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF176B43)),
+        TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF103D2A))
     )),
     TvThemeBackground("horizon", Color(0xFF06151B), listOf(
         TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF135D6B)),
