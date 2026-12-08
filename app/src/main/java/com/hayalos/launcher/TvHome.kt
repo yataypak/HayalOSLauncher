@@ -1190,7 +1190,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 selectedLiveIds = effectiveLiveSelection
                 liveItems = shownLive.map { item ->
                     MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
-                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L)
+                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
+                        sourceId = item.sourceId, sourceItemId = item.id)
                 }
 
                 val missing = (recent + movies.take(3) + series.take(3))
@@ -1311,7 +1312,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     ui.go("iptv")
                 } else openMosaicContent(context, item)
             }) { ui.go("iptv") }
-        MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", actionLabel = "DÜZENLE") {
+        MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", actionLabel = "DÜZENLE",
+            onEntryClick = { item ->
+                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("iptv")
+                } else ui.go("iptv")
+            }) {
             showLiveEditor = true
         }
     }
@@ -1345,7 +1352,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 IptvHomeContentRepository.saveHomeLiveChannels(context, updated)
                                 liveItems = liveChannels.filter { (it.sourceId + "|" + it.id) in effective }.map {
                                     MosaicMediaEntry("iptv:${it.sourceId}:${it.id}", it.title,
-                                        it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L)
+                                        it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L,
+                                        sourceId = it.sourceId, sourceItemId = it.id)
                                 }
                             }) { focused ->
                             Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1364,7 +1372,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             selectedLiveIds = all
                             IptvHomeContentRepository.saveHomeLiveChannels(context, all)
                             liveItems = liveChannels.map { MosaicMediaEntry("iptv:${it.sourceId}:${it.id}", it.title,
-                                it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L) }
+                                it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L,
+                                sourceId = it.sourceId, sourceItemId = it.id) }
                         }) { focused ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("TÜMÜNÜ EKLE", color = if (focused) accent else Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
