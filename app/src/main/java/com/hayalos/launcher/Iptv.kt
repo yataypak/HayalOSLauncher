@@ -1735,6 +1735,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     }
 
     if (showAddDialog) {
+        val (sourceInputEnabled, sourceInputGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = { showAddDialog = false; addError = "" },
             title = { Text("IPTV kaynağı ekle") },
@@ -1779,25 +1780,27 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         }
                         Text("GitHub dosya sayfası (github.com/.../blob/...) veya sahip/depo@dal/yol/liste.m3u kısa kodu da yapıştırabilirsin.", color = Ink.muted, fontSize = 9.sp)
                     }
-                    OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, label = { Text("Kaynak adı") }, singleLine = true)
+                    OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kaynak adı") }, singleLine = true)
                     OutlinedTextField(
                         value = sourceAddress,
                         onValueChange = { sourceAddress = it; addError = "" },
+                        readOnly = !sourceInputEnabled,
+                        modifier = Modifier.fillMaxWidth().then(sourceInputGate),
                         label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
                         singleLine = sourceType != "json",
                         minLines = if (sourceType == "json") 5 else 1,
                         maxLines = if (sourceType == "json") 8 else 1
                     )
                     if (sourceType == "xtream") {
-                        OutlinedTextField(value = sourceUser, onValueChange = { sourceUser = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
-                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, label = { Text("Şifre") }, singleLine = true)
+                        OutlinedTextField(value = sourceUser, onValueChange = { sourceUser = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kullanıcı adı") }, singleLine = true)
+                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Şifre") }, singleLine = true)
                     }
                     Text("Gelişmiş kaynak seçenekleri", color = Ink.text, fontSize = 12.sp)
-                    OutlinedTextField(value = sourceEpgUrl, onValueChange = { sourceEpgUrl = it }, label = { Text("XMLTV / EPG adresi (isteğe bağlı)") }, singleLine = true)
-                    OutlinedTextField(value = sourceUserAgent, onValueChange = { sourceUserAgent = it }, label = { Text("Özel User-Agent") }, singleLine = true)
-                    OutlinedTextField(value = sourceReferer, onValueChange = { sourceReferer = it }, label = { Text("Referer adresi") }, singleLine = true)
-                    OutlinedTextField(value = sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it }, label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
-                    OutlinedTextField(value = sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) }, label = { Text("Bağlantı zaman aşımı (5–60 sn)") }, singleLine = true)
+                    OutlinedTextField(value = sourceEpgUrl, onValueChange = { sourceEpgUrl = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("XMLTV / EPG adresi (isteğe bağlı)") }, singleLine = true)
+                    OutlinedTextField(value = sourceUserAgent, onValueChange = { sourceUserAgent = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel User-Agent") }, singleLine = true)
+                    OutlinedTextField(value = sourceReferer, onValueChange = { sourceReferer = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Referer adresi") }, singleLine = true)
+                    OutlinedTextField(value = sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
+                    OutlinedTextField(value = sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Bağlantı zaman aşımı (5–60 sn)") }, singleLine = true)
                     if (addError.isNotBlank()) Text(addError, color = Color(0xFFFFB4A9), fontSize = 11.sp)
                     Text(
                         when (sourceType) {
