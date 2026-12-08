@@ -337,6 +337,14 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var installMessage by remember { mutableStateOf(prefs.getString("install_message", "").orEmpty()) }
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(Unit) {
+        while (true) {
+            val latestMessage = prefs.getString("install_message", "").orEmpty()
+            if (latestMessage != installMessage) installMessage = latestMessage
+            delay(800)
+        }
+    }
+
     LaunchedEffect(refresh) {
         loading = true
         val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) } }
