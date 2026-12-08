@@ -125,7 +125,19 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val context = LocalContext.current
     val now = rememberNow(1000L)
     val weather = ui.live.weather
-    val fx = ui.live.exchangeFeed.items.firstOrNull()
+    val fxItems = ui.live.exchangeFeed.items
+    var fxIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(fxItems) {
+        fxIndex = 0
+        if (fxItems.size > 1) {
+            while (true) {
+                delay(3500L)
+                fxIndex = (fxIndex + 1) % fxItems.size
+            }
+        }
+    }
+    val fx = fxItems.getOrNull(fxIndex)
+    val fxLabel = fx?.title?.take(if (narrow) 6 else 10) ?: "PİYASA"
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
     val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)) }
@@ -185,8 +197,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             if (weather != null) Icon(wxIcon(weather.code), null, tint = if (focused) hues.a else Color(0xFF8CD8FF), modifier = Modifier.size(if (narrow) 12.dp else 16.dp))
             else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = if (narrow) 15.sp else 19.sp, fontWeight = FontWeight.Light)
         }
-        CompactStatusChip("DÖVİZ", fxValue, widths[1], onClick = { ui.go("control") }) { focused ->
-            Text("₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
+        CompactStatusChip(fxLabel, fxValue, widths[1], onClick = { ui.go("control") }) { focused ->
+            Text(fx?.title?.take(1) ?: "₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("NAMAZ", prayerValue, widths[2], onClick = { ui.go("prayer_settings") }) { focused ->
             Text("☪", color = if (focused) hues.a else Color(0xFFFFD58A), fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
@@ -1184,12 +1196,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
                 val chosen = IptvHomeContentRepository.selectedHomeLiveChannels(context)
-                val shownLive = if (chosen == null) allLive else allLive.filter { (it.sourceId + "|" + it.id) in chosen }
+                val filteredLive = if (chosen.isNullOrEmpty()) allLive else allLive.filter { (it.sourceId + "|" + it.id) in chosen }
+                val shownLive = if (filteredLive.isEmpty()) allLive.take(1) else filteredLive
+                val effectiveLiveSelection = if (chosen.isNullOrEmpty()) null
+                    else if (filteredLive.isEmpty() && shownLive.isNotEmpty()) setOf(shownLive.first().sourceId + "|" + shownLive.first().id)
+                    else chosen
+                if (effectiveLiveSelection != chosen) {
+                    IptvHomeContentRepository.saveHomeLiveChannels(context, effectiveLiveSelection.orEmpty())
+                }
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
                 liveChannels = allLive
-                selectedLiveIds = chosen
+                selectedLiveIds = effectiveLiveSelection
                 liveItems = shownLive.map { item ->
                     MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L)
@@ -1330,9 +1349,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 val updated = current.toMutableSet().apply {
                                     if (checked) remove(channelKey) else add(channelKey)
                                 }
-                                selectedLiveIds = updated
+                                val effective = if (updated.isEmpty()) {
+                                    liveChannels.map { it.sourceId + "|" + it.id }.toSet()
+                                } else updated
+                                selectedLiveIds = if (updated.isEmpty()) null else effective
                                 IptvHomeContentRepository.saveHomeLiveChannels(context, updated)
-                                liveItems = liveChannels.filter { it.id in updated }.map {
+                                liveItems = liveChannels.filter { (it.sourceId + "|" + it.id) in effective }.map {
                                     MosaicMediaEntry("iptv:${it.sourceId}:${it.id}", it.title,
                                         it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L)
                                 }
