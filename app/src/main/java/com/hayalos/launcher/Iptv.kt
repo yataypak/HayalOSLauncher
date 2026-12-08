@@ -635,10 +635,15 @@ private object IptvRepository {
         return parsePlaylist(text)
     }
 
-    /** GitHub web/blob bağlantılarını doğrudan indirilebilir raw dosya adresine dönüştürür. */
+    /** GitHub ve GitLab dosya sayfalarını doğrudan indirilebilir ham dosya adresine dönüştürür. */
 internal fun normalizeCommunityPlaylistAddress(input: String): String {
     val value = input.trim()
     if (value.isBlank()) return value
+    val gitlab = Regex("""^https?://gitlab\.com/(.+?)/-/blob/([^/]+)/(.+?)(?:\?.*)?$""", RegexOption.IGNORE_CASE).matchEntire(value)
+    if (gitlab != null) {
+        val (project, branch, path) = gitlab.destructured
+        return "https://gitlab.com/" + project + "/-/raw/" + branch + "/" + path
+    }
     val web = Regex("""^https?://github\.com/([^/]+)/([^/]+)/(?:blob|raw)/([^/]+)/(.+?)(?:\?.*)?$""", RegexOption.IGNORE_CASE).matchEntire(value)
     if (web != null) {
         val (owner, repo, branch, path) = web.destructured
@@ -1093,6 +1098,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var selectedSeriesId by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showFilterDialog by remember { mutableStateOf(false) }
+    var showCategoryDialog by remember { mutableStateOf(false) }
+    var filterSourceId by remember { mutableStateOf("all") }
+    var filterFavoritesOnly by remember { mutableStateOf(false) }
+    var filterEpgOnly by remember { mutableStateOf(false) }
     var sourceType by remember { mutableStateOf("m3u") }
     var sourceName by remember { mutableStateOf("") }
     var sourceAddress by remember { mutableStateOf("") }
@@ -1388,33 +1398,16 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 "Kendi M3U, M3U8 veya Xtream kaynağını ekle",
                 onBack
             )
-            if (compact) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    item { GlassButton("Ana ekran", Icons.Rounded.Home) { onBack() } }
-                    item { GlassButton("Canlı TV", Icons.Rounded.LiveTv, selected = tab == "live") { tab = "live" } }
-                    item { GlassButton("Uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") } }
-                    item { GlassButton("Filmler", Icons.Rounded.Movie, selected = tab == "movie") { tab = "movie" } }
-                    item { GlassButton("Diziler", Icons.Rounded.Movie, selected = tab == "series") { tab = "series" } }
-                    item { GlassButton("Favoriler", Icons.Rounded.Favorite, selected = tab == "favorites") { tab = "favorites" } }
-                    item { GlassButton("Kaynak gösterimi", Icons.Rounded.FolderOpen, selected = tab == "sources") { tab = "sources" } }
-                    item { GlassButton("Ayarlar", Icons.Rounded.Settings, selected = tab == "settings") { tab = "settings" } }
-                }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                item { GlassButton("Ana panel", Icons.Rounded.Home) { onBack() } }
+                item { GlassButton("Kanallar", Icons.Rounded.LiveTv, selected = tab == "live") { tab = "live"; activeGroup = "Tümü" } }
+                item { GlassButton("Filmler", Icons.Rounded.Movie, selected = tab == "movie") { tab = "movie"; activeGroup = "Tümü" } }
+                item { GlassButton("Diziler", Icons.Rounded.Movie, selected = tab == "series") { tab = "series"; activeGroup = "Tümü" } }
+                item { GlassButton("Favoriler", Icons.Rounded.Favorite, selected = tab == "favorites") { tab = "favorites"; activeGroup = "Tümü" } }
+                item { GlassButton("IPTV ayarları", Icons.Rounded.Settings, selected = tab == "settings") { tab = "settings" } }
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (!compact) {
-                    Column(Modifier.width(156.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        GlassButton("Ana ekran", Icons.Rounded.Home, Modifier.fillMaxWidth()) { onBack() }
-                        GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth(), selected = tab == "live") { tab = "live" }
-                        GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.goApps("Tümü") }
-                        GlassButton("Filmler", Icons.Rounded.Movie, Modifier.fillMaxWidth(), selected = tab == "movie") { tab = "movie" }
-                        GlassButton("Diziler", Icons.Rounded.Movie, Modifier.fillMaxWidth(), selected = tab == "series") { tab = "series" }
-                        GlassButton("Favoriler", Icons.Rounded.Favorite, Modifier.fillMaxWidth(), selected = tab == "favorites") { tab = "favorites" }
-                        GlassButton("Kaynak gösterimi", Icons.Rounded.FolderOpen, Modifier.fillMaxWidth(), selected = tab == "sources") { tab = "sources" }
-                        Spacer(Modifier.weight(1f))
-                        GlassButton("IPTV Ayarları", Icons.Rounded.Settings, Modifier.fillMaxWidth(), selected = tab == "settings") { tab = "settings" }
-                    }
-                }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     if (settingsOnly || tab == "settings") {
                         IptvSettingsContent(
@@ -1503,28 +1496,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Column(Modifier.widthIn(min = 72.dp, max = 118.dp)) {
+                            Column(Modifier.weight(1f)) {
                                 Text(
                                     when (sourceDisplayMode) { "all" -> "Tüm kaynaklar"; "selected" -> "Seçili kaynaklar"; else -> currentSource?.name ?: "Kaynak seçilmedi" },
                                     color = Ink.text, fontSize = 12.sp, maxLines = 1
                                 )
-                                Text(entries.size.toString() + " içerik", color = Ink.muted, fontSize = 9.sp)
-                            }
-                            LazyRow(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                listOf("live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "sources" to "Kaynaklar").forEach { pair ->
-                                    item {
-                                        GlassButton(pair.second, Icons.Rounded.LiveTv, selected = tab == pair.first) {
-                                            tab = pair.first
-                                            activeGroup = "Tümü"
-                                        }
-                                    }
-                                }
+                                Text(entries.size.toString() + " içerik • " + sources.size + " kaynak", color = Ink.muted, fontSize = 9.sp)
                             }
                             GlassButton("Kaynak ekle", Icons.Rounded.Add) { showAddDialog = true }
                             GlassButton("Yenile", Icons.Rounded.Refresh) { refresh() }
@@ -1537,15 +1516,32 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             }
                         } else {
                             val (queryEditing, queryKeyboardGate) = rememberTvKeyboardGate()
-                            OutlinedTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                readOnly = !queryEditing,
-                                modifier = Modifier.fillMaxWidth().then(queryKeyboardGate),
-                                singleLine = true,
-                                label = { Text("Kanal, film veya dizi ara") },
-                                leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
-                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                GlassButton("Kaynak", Icons.Rounded.FolderOpen) { tab = "sources" }
+                                OutlinedTextField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    readOnly = !queryEditing,
+                                    modifier = Modifier.weight(1f).then(queryKeyboardGate),
+                                    singleLine = true,
+                                    label = { Text("Kanal, film veya dizi ara") },
+                                    leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
+                                )
+                                GlassButton("Filtrele", Icons.Rounded.Settings, selected = showFilterDialog) { showFilterDialog = true }
+                            }
+                            if (tab == "live") {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    GlassButton("Kategori / Ülke", Icons.Rounded.FolderOpen) { showCategoryDialog = true }
+                                    Text(
+                                        if (activeGroup == "Tümü") "Tüm kategoriler ve ülkeler" else activeGroup.removePrefix("genre:").removePrefix("country:"),
+                                        color = Ink.muted, fontSize = 10.sp, maxLines = 1
+                                    )
+                                }
+                            }
                             val catalogEntries = entries.distinctBy { it.sourceId + "|" + it.id }.filterNot { item ->
                                 IptvPreferences.hideAdult(context) &&
                                     (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
@@ -1562,6 +1558,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     tab == "episode" && item.kind == "episode" && (selectedSeriesId.isBlank() || item.seriesId == selectedSeriesId) ||
                                     tab != "favorites" && tab != "episode" && item.kind == tab) &&
                                     (query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)) &&
+                                    (filterSourceId == "all" || item.sourceId == filterSourceId) &&
+                                    (!filterFavoritesOnly || item.id in favorites) &&
+                                    (!filterEpgOnly || item.epgId.isNotBlank()) &&
                                     when {
                                         activeGroup == "Tümü" -> true
                                         tab == "live" && activeGroup.startsWith("genre:") ->
@@ -1656,6 +1655,75 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 }
             }
         }
+    }
+
+    if (showFilterDialog) {
+        AlertDialog(
+            onDismissRequest = { showFilterDialog = false },
+            title = { Text("İçerik filtreleri") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("KAYNAK", color = Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { filterSourceId = "all" }) { Text((if (filterSourceId == "all") "● " else "○ ") + "Tüm kaynaklar") }
+                    sources.forEach { source ->
+                        TextButton(onClick = { filterSourceId = source.id }) {
+                            Text((if (filterSourceId == source.id) "● " else "○ ") + source.name + " · " + source.type.uppercase())
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = Ink.line)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = filterFavoritesOnly, onCheckedChange = { filterFavoritesOnly = it })
+                        Text("Yalnızca favoriler", color = Ink.text, fontSize = 11.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = filterEpgOnly, onCheckedChange = { filterEpgOnly = it })
+                        Text("Yalnızca EPG bilgisi bulunan kanallar", color = Ink.text, fontSize = 11.sp)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showFilterDialog = false }) { Text("Uygula") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { filterSourceId = "all"; filterFavoritesOnly = false; filterEpgOnly = false }) { Text("Temizle") }
+                    TextButton(onClick = { showFilterDialog = false }) { Text("Kapat") }
+                }
+            }
+        )
+    }
+
+    if (showCategoryDialog) {
+        val liveItemsForMenu = entries.filter { it.kind == "live" }
+        val genresForMenu = iptvLiveGenres.filter { category -> liveItemsForMenu.any { iptvMatchesGenre(it, category) } }
+        val countriesForMenu = iptvCountries.filter { country -> liveItemsForMenu.any { iptvMatchesCountry(it, country) } }
+        AlertDialog(
+            onDismissRequest = { showCategoryDialog = false },
+            title = { Text("Kategoriler ve ülkeler") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("KATEGORİLER", color = Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { activeGroup = "Tümü"; showCategoryDialog = false }) { Text("▦  Tüm kanallar") }
+                    genresForMenu.forEach { category ->
+                        TextButton(onClick = { activeGroup = "genre:" + category.id; showCategoryDialog = false }) {
+                            Text(category.emoji + "  " + category.title + if (activeGroup == "genre:" + category.id) "  ✓" else "")
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = Ink.line)
+                    Text("ÜLKELER", color = Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    countriesForMenu.forEach { country ->
+                        TextButton(onClick = { activeGroup = "country:" + country.id; showCategoryDialog = false }) {
+                            Text(country.flag + "  " + country.title + if (activeGroup == "country:" + country.id) "  ✓" else "")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCategoryDialog = false }) { Text("Kapat") } }
+        )
     }
 
     if (editingSource != null) {
@@ -1793,7 +1861,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 sourceEpgUrl = ""
                             }) { Text("Açık Diziler") }
                         }
-                        Text("GitHub dosya sayfası (github.com/.../blob/...) veya sahip/depo@dal/yol/liste.m3u kısa kodu da yapıştırabilirsin.", color = Ink.muted, fontSize = 9.sp)
+                        Text("GitHub blob bağlantıları otomatik raw adrese çevrilir. GitLab /-/blob/ bağlantıları da /-/raw/ biçimine dönüştürülür. Doğrudan URL ve Worker bağlantıları da desteklenir.", color = Ink.muted, fontSize = 9.sp)
                     }
                     OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kaynak adı") }, singleLine = true)
                     OutlinedTextField(
@@ -1801,7 +1869,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         onValueChange = { sourceAddress = it; addError = "" },
                         readOnly = !sourceInputEnabled,
                         modifier = Modifier.fillMaxWidth().then(sourceInputGate),
-                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
+                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; else -> "M3U / M3U8 / URL / GitHub / GitLab" }) },
                         singleLine = sourceType != "json",
                         minLines = if (sourceType == "json") 5 else 1,
                         maxLines = if (sourceType == "json") 8 else 1
