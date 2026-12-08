@@ -117,6 +117,13 @@ private data class IptvEntry(
     val description: String = ""
 )
 
+private data class IptvPlayback(
+    val id: String,
+    val position: Long,
+    val duration: Long,
+    val updatedAt: Long
+)
+
 private object IptvVault {
     private const val PREFS = "hayalos_iptv_secure"
     private const val DATA = "sources_enc"
@@ -204,6 +211,43 @@ private object IptvVault {
         if (!next.add(id)) next.remove(id)
         prefs.edit().putStringSet("favorites", next).apply()
         return next
+    }
+
+    fun history(context: Context): List<IptvPlayback> = runCatching {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("playback_history", "[]") ?: "[]"
+        val array = JSONArray(raw)
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(IptvPlayback(
+                    item.optString("id"),
+                    item.optLong("position"),
+                    item.optLong("duration"),
+                    item.optLong("updatedAt")
+                ))
+            }
+        }.sortedByDescending { it.updatedAt }
+    }.getOrDefault(emptyList())
+
+    /** Akış adresi veya hesap bilgisi kaydedilmez; yalnızca içerik kimliği ve oynatma konumu tutulur. */
+    fun saveProgress(context: Context, entry: IptvEntry, position: Long, duration: Long) {
+        if (entry.kind !in setOf("movie", "series") || duration <= 0L) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val current = history(context).filterNot { it.id == entry.id }
+        val next = if (position >= duration - 30_000L) current else {
+            (current + IptvPlayback(entry.id, position.coerceAtLeast(0L), duration, System.currentTimeMillis()))
+                .sortedByDescending { it.updatedAt }.take(6)
+        }
+        val array = JSONArray()
+        next.forEach {
+            array.put(JSONObject()
+                .put("id", it.id)
+                .put("position", it.position)
+                .put("duration", it.duration)
+                .put("updatedAt", it.updatedAt))
+        }
+        prefs.edit().putString("playback_history", array.toString()).apply()
     }
 }
 
@@ -494,7 +538,8 @@ data class IptvHomeItem(
     val title: String,
     val logo: String,
     val group: String,
-    val kind: String
+    val kind: String,
+    val progressPct: Int = 0
 )
 
 data class IptvHomeFeedState(
@@ -503,7 +548,8 @@ data class IptvHomeFeedState(
     val error: String = "",
     val movies: List<IptvHomeItem> = emptyList(),
     val series: List<IptvHomeItem> = emptyList(),
-    val channels: List<IptvHomeItem> = emptyList()
+    val channels: List<IptvHomeItem> = emptyList(),
+    val continueItems: List<IptvHomeItem> = emptyList()
 )
 
 /** Ana ekranda yalnızca kullanıcının kendi IPTV kaynağındaki gerçek içerikleri gösterir. */
@@ -522,12 +568,21 @@ fun rememberIptvHomeFeed(): IptvHomeFeedState {
                 fun map(kind: String) = entries.filter { it.kind == kind }.take(12).map {
                     IptvHomeItem(it.id, it.name, it.logo, it.group, it.kind)
                 }
+                val history = IptvVault.history(context)
+                val resume = history.mapNotNull { saved ->
+                    entries.firstOrNull { it.id == saved.id }?.let { entry ->
+                        val percent = (saved.position.toDouble() / saved.duration.coerceAtLeast(1L) * 100.0)
+                            .toInt().coerceIn(0, 99)
+                        IptvHomeItem(entry.id, entry.name, entry.logo, entry.group, entry.kind, percent)
+                    }
+                }.take(6)
                 feed = IptvHomeFeedState(
                     loading = false,
                     configured = true,
                     movies = map("movie"),
                     series = map("series"),
-                    channels = map("live")
+                    channels = map("live"),
+                    continueItems = resume
                 )
             }.onFailure {
                 feed = IptvHomeFeedState(loading = false, configured = true,
@@ -543,7 +598,8 @@ fun IptvPage(
     ui: UiCtx,
     onBack: () -> Unit,
     settingsOnly: Boolean = false,
-    initialTab: String = "live"
+    initialTab: String = "live",
+    resumeItemId: String? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -609,6 +665,11 @@ fun IptvPage(
 
     LaunchedEffect(activeSourceId, sources) {
         if (activeSourceId.isNotBlank()) refresh() else entries = emptyList()
+    }
+    LaunchedEffect(resumeItemId, entries) {
+        if (!resumeItemId.isNullOrBlank() && entries.isNotEmpty()) {
+            playerEntry = entries.firstOrNull { it.id == resumeItemId }
+        }
     }
 
     fun saveSource() {
@@ -1064,6 +1125,12 @@ private fun IptvPlayerScreen(
             exoPlayer.setMediaItem(MediaItem.fromUri(entry.streamUrl))
             exoPlayer.prepare()
             exoPlayer.playWhenReady = true
+        }
+    }
+    LaunchedEffect(exoPlayer, entry.id) {
+        while (true) {
+            delay(5_000)
+            IptvVault.saveProgress(context, entry, exoPlayer.currentPosition, exoPlayer.duration)
         }
     }
     DisposableEffect(exoPlayer) {
