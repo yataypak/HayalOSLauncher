@@ -27,18 +27,8 @@ import java.util.Locale
 
 @Composable
 fun HomeLayout(ui: UiCtx, theme: AppTheme) {
-    when (theme.id) {
-        "obsidian" -> ObsidianHome(ui)
-        "cyber" -> CyberHome(ui)
-        "quantum" -> QuantumHome(ui)
-        "nebula" -> NebulaHome(ui)
-        "aurora" -> AuroraHome(ui)
-        "sunset" -> SunsetHome(ui)
-        "ocean" -> OceanHome(ui)
-        "crimson" -> CrimsonHome(ui)
-        "sakura" -> SakuraHome(ui)
-        else -> CosmicHome(ui)
-    }
+    // Tema yalnızca paleti değiştirir; ana ekran geometrisi bütün temalarda aynıdır.
+    HayalMediaHome(ui)
 }
 
 private fun greeting(): String {
@@ -367,5 +357,56 @@ private fun SakuraHome(ui: UiCtx) {
             if (c.wAnalog.value) AnalogClockPanel(Modifier.size(100.dp))
         }
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 40.dp)
+    }
+}
+
+
+/** Ortak TV ana ekranı: yedi tema aynı yerleşimi, yalnızca farklı renkleri kullanır. */
+@Composable
+private fun HayalMediaHome(ui: UiCtx) {
+    val h = LocalTheme.current.hues
+    val videoApps = ui.apps.filter { it.kind == Kind.VIDEO }
+    val gameApps = ui.apps.filter { it.kind == Kind.GAME }
+    val otherApps = ui.apps.filter { it.kind == Kind.TOOLS || it.kind == Kind.MUSIC }
+    val continueApps = (ui.recents + ui.favorites + ui.top).distinctBy { it.pkg }.take(6)
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+            BrandMark()
+            Spacer(Modifier.width(18.dp))
+            listOf("ANA", "CANLI TV", "UYGULAMALAR", "HAYSTORE", "OYUN", "AYARLAR").forEachIndexed { index, label ->
+                Text(label, color = if (index == 0) h.a else Ink.muted, fontSize = 10.sp,
+                    fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 9.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            StatusIcons(ui)
+            Spacer(Modifier.width(8.dp))
+            ThemeChip(ui)
+        }
+        Row(Modifier.fillMaxWidth().weight(1.45f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HeroBanner("Ters Yüz 2", "ÖNE ÇIKANLAR  •  SİZİN İÇİN", "Şimdi keşfet",
+                { ui.goApps("Tümü") }, Modifier.weight(1.55f).fillMaxHeight())
+            Panel(Modifier.weight(1f).fillMaxHeight(), "İZLEMEYE DEVAM ET", "Tümünü gör",
+                { ui.goApps("Son kullanılan") }, pad = 9.dp) {
+                if (continueApps.isEmpty()) {
+                    Text("Son kullandığın uygulamalar burada görünecek.", color = Ink.muted, fontSize = 10.sp)
+                } else {
+                    LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(continueApps, key = { it.pkg }) { app -> AppTile(app, ui, 58.dp) }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().weight(0.82f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppRowPanel(ui, "FİLMLER", videoApps, "Video uygulamaların burada görünecek.",
+                Modifier.weight(1f).fillMaxHeight(), 48.dp, "Tüm filmler") { ui.goApps("Sinema") }
+            AppRowPanel(ui, "DİZİLER", ui.recents, "Son kullanılan içerik uygulamaların burada görünecek.",
+                Modifier.weight(1f).fillMaxHeight(), 48.dp, "Tüm diziler") { ui.goApps("Son kullanılan") }
+            AppRowPanel(ui, "KANALLAR", otherApps + gameApps, "TV ve yayın uygulamaların burada görünecek.",
+                Modifier.weight(1f).fillMaxHeight(), 48.dp, "Tüm kanallar") { ui.goApps("Tümü") }
+        }
+        if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(54.dp), 36.dp)
     }
 }
