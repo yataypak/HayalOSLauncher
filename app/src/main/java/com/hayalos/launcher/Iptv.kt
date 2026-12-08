@@ -1854,6 +1854,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     pendingCommunitySource?.let { pending ->
         AlertDialog(
             onDismissRequest = { pendingCommunitySource = null },
+            containerColor = themeColor(Color(0xFF182538), LocalTheme.current),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Topluluk kaynağı ekleme uyarısı", color = Ink.text)
