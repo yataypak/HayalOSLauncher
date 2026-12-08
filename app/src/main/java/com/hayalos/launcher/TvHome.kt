@@ -1576,7 +1576,7 @@ private fun MosaicContentShelf(
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredEntries, key = { it.id }) { item ->
-                    FocusBox(Modifier.width(if (compact) 108.dp else 132.dp).height(if (compact) 70.dp else 82.dp),
+                    FocusBox(Modifier.width(if (compact) 88.dp else 104.dp).height(if (compact) 112.dp else 132.dp),
                         RoundedCornerShape(9.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                             .background(
