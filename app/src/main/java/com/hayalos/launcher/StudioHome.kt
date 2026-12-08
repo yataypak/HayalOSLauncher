@@ -568,6 +568,51 @@ private fun StudioAction(icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun WidgetAddDialog(
+    ui: UiCtx,
+    context: Context,
+    themeId: String,
+    hiddenKeys: List<String>,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxWidth(0.88f).widthIn(max = 420.dp).heightIn(max = 420.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xF2101828))
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Widget ekle", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Ana ekranda göstermek istediğin bileşeni seç. Kapalı özellikler gerekiyorsa otomatik etkinleştirilir.", color = Ink.muted, fontSize = 10.sp)
+            if (hiddenKeys.isEmpty()) {
+                Text("Eklenebilecek başka widget yok. Tüm widget'lar ana ekranda etkin.", color = Ink.muted, fontSize = 11.sp)
+            } else {
+                hiddenKeys.forEach { key ->
+                    val enabled = widgetEnabled(ui.cfg, key)
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = 0.045f)).padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(widgetTitle(key), color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (enabled) "Etkin • Ana ekranda gizli" else "Özellik kapalı • Ekleme sırasında etkinleştirilecek", color = Ink.muted, fontSize = 8.sp)
+                        }
+                        GlassButton(if (enabled) "Ekle" else "Etkinleştir", Icons.Rounded.Add) {
+                            ui.cfg.setWidgetEnabled(key, true)
+                            WidgetLayoutState.setVisibility(context, themeId, key, true)
+                        }
+                    }
+                }
+            }
+            GlassButton("Tamam", Icons.Rounded.Stop, Modifier.fillMaxWidth(), onClick = onDismiss)
+        }
+    }
+}
+
 fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     // Modül kapalıysa ilgili widget'lar gizlenir; kullanıcı yerleşimi korunur.
     "clock" -> cfg.moduleLifestyle.value && cfg.wClock.value
@@ -732,13 +777,19 @@ private fun StudioHomeContent(ui: UiCtx) {
     val columns = ((screenWidthDp - 28 + 8) / 218).coerceAtLeast(1)
     val maxWidgetWidth = (screenWidthDp - 44).coerceIn(120, 640)
     var editingWidget by remember { mutableStateOf<String?>(null) }
+    var showWidgetPicker by remember { mutableStateOf(false) }
     LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
+    val hiddenWidgetKeys = HayalWidgetKeys.filter { key -> key !in visible }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             HLogo(34.dp)
             Text("STUDIO • Düzenle: kalem • Uzun bas: taşı / düzenle • + / −: boyut", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             StatusIcons(ui)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Widget ekle", Icons.Rounded.Add) { showWidgetPicker = true }
+            Text(hiddenWidgetKeys.size.toString() + " widget kullanılabilir", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.padding(start = 10.dp))
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(210.dp),
@@ -814,6 +865,9 @@ private fun StudioHomeContent(ui: UiCtx) {
             }
         }
         if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 38.dp)
+    }
+    if (showWidgetPicker) {
+        WidgetAddDialog(ui, context, themeId, hiddenWidgetKeys) { showWidgetPicker = false }
     }
     editingWidget?.let { key ->
         WidgetEditDialog(key, ui, context, themeId) { editingWidget = null }
