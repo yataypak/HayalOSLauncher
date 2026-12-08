@@ -1332,11 +1332,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     }
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 124.dp else 154.dp),
+            Modifier.fillMaxWidth().height(if (compact) 108.dp else 154.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val featured = movieItems.firstOrNull()
@@ -1635,7 +1635,7 @@ private fun MosaicContentShelf(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.width(34.dp).height(if (compact) 112.dp else 129.dp)
+            Modifier.width(34.dp).height(if (compact) 91.dp else 129.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .background(themeColor(Color(0xFF101827), LocalTheme.current))
                 .border(1.dp, themeColor(Color(0x66FFC400), LocalTheme.current), RoundedCornerShape(6.dp)),
@@ -1654,7 +1654,7 @@ private fun MosaicContentShelf(
                 color = themeColor(Color(0xFFFFD65C), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(Modifier.fillMaxWidth().height(25.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(if (compact) 19.dp else 25.dp), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     modifier = Modifier.weight(1f).fillMaxHeight().focusGroup(),
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
@@ -1662,7 +1662,7 @@ private fun MosaicContentShelf(
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val categoryColor = themeColor(HayalCategoryPalette[index % HayalCategoryPalette.size], LocalTheme.current)
-                FocusBox(Modifier.height(24.dp).widthIn(min = 50.dp, max = 108.dp),
+                FocusBox(Modifier.height(if (compact) 19.dp else 24.dp).widthIn(min = 46.dp, max = 108.dp),
                     HayalCategoryRibbonShape(),
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
@@ -1680,7 +1680,7 @@ private fun MosaicContentShelf(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(category, color = Color.White,
-                            fontSize = if (compact) 9.sp else 10.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
+                            fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
                             maxLines = 1)
                     }
                 }
@@ -1706,7 +1706,7 @@ private fun MosaicContentShelf(
         } else {
             LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 150.dp else 178.dp } else { if (compact) 190.dp else 210.dp }).height(if (compact) 78.dp else 100.dp),
+                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 150.dp else 178.dp } else { if (compact) 190.dp else 210.dp }).height(if (compact) 70.dp else 100.dp),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
