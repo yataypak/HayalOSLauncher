@@ -847,7 +847,7 @@ private fun ScaledWidgetContent(baseWidth: Float, baseHeight: Float, key: String
 
 /** Dokunmatik ekranda uzun basıp sürükleyerek sırala; TV kumandasında Boyut düğmesiyle kartı büyüt/küçült. */
 @Composable
-private fun StudioHomeContent(ui: UiCtx) {
+private fun StudioHomeContent(ui: UiCtx, onBack: () -> Unit) {
     val context = LocalContext.current
     val themeId = LocalTheme.current.id
     val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
@@ -872,7 +872,8 @@ private fun StudioHomeContent(ui: UiCtx) {
     }
     val hiddenWidgetKeys = HayalWidgetKeys.filter { key -> key !in visible }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Geri", Icons.Rounded.KeyboardArrowLeft, onClick = onBack)
             HLogo(34.dp)
             Text("STUDIO • Düzenle: kalem • Uzun bas: taşı / düzenle • + / −: boyut", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             StatusIcons(ui)
@@ -1023,13 +1024,13 @@ private fun StudioHomeContent(ui: UiCtx) {
 }
 
 @Composable
-fun StudioHome(ui: UiCtx) {
+fun StudioHome(ui: UiCtx, onBack: () -> Unit) {
     if (ui.live.dockOrientation == DockOrientation.VERTICAL && ui.cfg.wDock.value) {
         Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DockRail(ui, Modifier.width(66.dp).fillMaxHeight(), 38.dp)
             CompositionLocalProvider(LocalHideDock provides true) {
-                Box(Modifier.weight(1f).fillMaxSize()) { StudioHomeContent(ui) }
+                Box(Modifier.weight(1f).fillMaxSize()) { StudioHomeContent(ui, onBack) }
             }
         }
-    } else StudioHomeContent(ui)
+    } else StudioHomeContent(ui, onBack)
 }
