@@ -410,8 +410,14 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                                         scope.launch { installProgress = progress }
                                     })
                                     installMessage = result
-                                    prefs.edit().putString("install_state", "submitted")
-                                        .putString("install_message", result).apply()
+                                    // Kurulum alıcısı, oturum gönderildikten hemen sonra başarı/başarısızlık
+                                    // sonucu yazmış olabilir. Sonucu "submitted" ile ezme.
+                                    val callbackState = prefs.getString("install_state", "").orEmpty()
+                                    if (callbackState == "downloading" || callbackState.isBlank()) {
+                                        prefs.edit().putString("install_state", "submitted")
+                                            .putString("install_message", result).apply()
+                                    }
+                                    installMessage = prefs.getString("install_message", result).orEmpty()
                                     installing = false
                                     Toast.makeText(ctx, result, Toast.LENGTH_LONG).show()
                                 }
