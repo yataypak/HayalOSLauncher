@@ -779,7 +779,9 @@ private fun StudioHomeContent(ui: UiCtx) {
     var editingWidget by remember { mutableStateOf<String?>(null) }
     var showWidgetPicker by remember { mutableStateOf(false) }
     var showResetLayout by remember { mutableStateOf(false) }
-    LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
+    var layoutProfile by remember(themeId) { mutableStateOf("standart") }
+    val layoutId = "$themeId.$layoutProfile"
+    LaunchedEffect(layoutId) { WidgetLayoutState.load(context, layoutId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     val hiddenWidgetKeys = HayalWidgetKeys.filter { key -> key !in visible }
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -792,6 +794,12 @@ private fun StudioHomeContent(ui: UiCtx) {
             GlassButton("Widget ekle", Icons.Rounded.Add) { showWidgetPicker = true }
             GlassButton("Varsayılan düzen", Icons.Rounded.Tune) { showResetLayout = true }
             Text(hiddenWidgetKeys.size.toString() + " widget kullanılabilir", color = Ink.muted, fontSize = 9.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("YERLEŞİM", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            GlassButton("Standart", Icons.Rounded.Apps, selected = layoutProfile == "standart") { layoutProfile = "standart" }
+            GlassButton("Sinema", Icons.Rounded.AspectRatio, selected = layoutProfile == "sinema") { layoutProfile = "sinema" }
+            GlassButton("Minimal", Icons.Rounded.Tune, selected = layoutProfile == "minimal") { layoutProfile = "minimal" }
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(210.dp),
@@ -851,12 +859,12 @@ private fun StudioHomeContent(ui: UiCtx) {
                         // Düzenleme yalnızca uzun basışa bağlı kalmasın: TV kumandasında
                         // odaklanıp OK ile açılabilen görünür bir işlem de sun.
                         StudioAction(Icons.Rounded.Edit) { editingWidget = key }
-                        StudioAction(Icons.Rounded.KeyboardArrowLeft) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, -1, 0, columns, visibleWidgetKeys) }
-                        StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, 0, -1, columns, visibleWidgetKeys) }
-                        StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, 0, 1, columns, visibleWidgetKeys) }
-                        StudioAction(Icons.Rounded.KeyboardArrowRight) { WidgetLayoutState.moveVisibleDirectional(context, themeId, key, 1, 0, columns, visibleWidgetKeys) }
-                        StudioAction(Icons.Rounded.Remove) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) - 16, height = WidgetLayoutState.height(key) - 8) }
-                        StudioAction(Icons.Rounded.Add) { WidgetLayoutState.resize(context, themeId, key, width = WidgetLayoutState.width(key) + 16, height = WidgetLayoutState.height(key) + 8) }
+                        StudioAction(Icons.Rounded.KeyboardArrowLeft) { WidgetLayoutState.moveVisibleDirectional(context, layoutId, key, -1, 0, columns, visibleWidgetKeys) }
+                        StudioAction(Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.moveVisibleDirectional(context, layoutId, key, 0, -1, columns, visibleWidgetKeys) }
+                        StudioAction(Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.moveVisibleDirectional(context, layoutId, key, 0, 1, columns, visibleWidgetKeys) }
+                        StudioAction(Icons.Rounded.KeyboardArrowRight) { WidgetLayoutState.moveVisibleDirectional(context, layoutId, key, 1, 0, columns, visibleWidgetKeys) }
+                        StudioAction(Icons.Rounded.Remove) { WidgetLayoutState.resize(context, layoutId, key, width = WidgetLayoutState.width(key) - 16, height = WidgetLayoutState.height(key) - 8) }
+                        StudioAction(Icons.Rounded.Add) { WidgetLayoutState.resize(context, layoutId, key, width = WidgetLayoutState.width(key) + 16, height = WidgetLayoutState.height(key) + 8) }
                     }
                 }
             }
@@ -869,7 +877,7 @@ private fun StudioHomeContent(ui: UiCtx) {
         if (ui.cfg.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(60.dp), 38.dp)
     }
     if (showWidgetPicker) {
-        WidgetAddDialog(ui, context, themeId, hiddenWidgetKeys) { showWidgetPicker = false }
+        WidgetAddDialog(ui, context, layoutId, hiddenWidgetKeys) { showWidgetPicker = false }
     }
     if (showResetLayout) {
         Dialog(onDismissRequest = { showResetLayout = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -883,7 +891,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassButton("Vazgeç", Icons.Rounded.Stop, Modifier.weight(1f)) { showResetLayout = false }
                     GlassButton("Sıfırla", Icons.Rounded.Tune, Modifier.weight(1f)) {
-                        WidgetLayoutState.reset(context, themeId)
+                        WidgetLayoutState.reset(context, layoutId)
                         showResetLayout = false
                     }
                 }
@@ -891,7 +899,7 @@ private fun StudioHomeContent(ui: UiCtx) {
         }
     }
     editingWidget?.let { key ->
-        WidgetEditDialog(key, ui, context, themeId) { editingWidget = null }
+        WidgetEditDialog(key, ui, context, layoutId) { editingWidget = null }
     }
 }
 
