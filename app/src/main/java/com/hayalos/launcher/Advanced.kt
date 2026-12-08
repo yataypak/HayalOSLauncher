@@ -401,18 +401,23 @@ class AdvancedPrefs(context: Context) {
 
     fun removeCustomRemoteKey(keyCode: Int) {
         if (keyCode in remoteKeyCodes || keyCode in reservedRemoteNavigationKeys) return
-        val editor = p.edit().remove("remote_label_$keyCode")
-        listOf("short", "long", "double", "triple").forEach { press ->
-            val key = "remote_${keyCode}_${press}"
-            editor.remove(key)
-            dataStoreValues = dataStoreValues - key
+        val comboKeys = p.all.keys.filter { key ->
+            key.startsWith("remote_combo_") &&
+                key.removePrefix("remote_combo_").split("_").any { it.toIntOrNull() == keyCode }
         }
-        p.all.keys.filter { it.startsWith("remote_combo_") && it.removePrefix("remote_combo_").split("_").any { part -> part.toIntOrNull() == keyCode } }
-            .forEach { comboKey ->
-                editor.remove(comboKey)
-                dataStoreValues = dataStoreValues - comboKey
-            }
+        val actionKeys = listOf("short", "long", "double", "triple").map { "remote_${keyCode}_${it}" } +
+            listOf("remote_$keyCode") + comboKeys
+        val editor = p.edit().remove("remote_label_$keyCode")
+        actionKeys.forEach { key ->
+            editor.putString(key, "none")
+            dataStoreValues = dataStoreValues + (key to "none")
+        }
         editor.apply()
+        io.launch {
+            runCatching {
+                repository.removeConfigValues(setOf("remote_label_$keyCode") + actionKeys)
+            }
+        }
         customRemoteKeyRevision++
     }
 
