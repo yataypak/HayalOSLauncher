@@ -1487,6 +1487,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         } else {
                             var queryEditing by remember { mutableStateOf(false) }
                             val searchKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                            LaunchedEffect(queryEditing) {
+                                if (queryEditing) { delay(80); searchKeyboard?.show() } else searchKeyboard?.hide()
+                            }
                             OutlinedTextField(
                                 value = query,
                                 onValueChange = { query = it },
