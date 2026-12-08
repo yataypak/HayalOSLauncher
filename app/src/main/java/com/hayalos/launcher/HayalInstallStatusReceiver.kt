@@ -41,8 +41,23 @@ class HayalInstallStatusReceiver : BroadcastReceiver() {
             }
 
             PackageInstaller.STATUS_SUCCESS -> {
-                saveState(prefs, "completed", "HayalOS güncellemesi başarıyla tamamlandı.")
-                Toast.makeText(context, "HayalOS güncellemesi başarıyla tamamlandı.", Toast.LENGTH_LONG).show()
+                val installedVersion = runCatching {
+                    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                    if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toString() else @Suppress("DEPRECATION") info.versionCode.toString()
+                }.getOrDefault("bilinmiyor")
+                saveState(prefs, "completed", "HayalOS güncellemesi başarıyla kuruldu. Yüklü sürüm kodu: $installedVersion")
+                Toast.makeText(context, "HayalOS güncellemesi kuruldu. Uygulama yeniden açılıyor.", Toast.LENGTH_LONG).show()
+
+                // Paket Yükleyicisi başarı bildiriminden sonra ana ekranı yeniden açmayı dene.
+                // Üretici kısıtlaması nedeniyle otomatik açılış engellenirse kurulum durumu yine kaydedilir.
+                runCatching {
+                    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                    launch?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    if (launch != null) context.startActivity(launch)
+                    else saveState(prefs, "completed", "Güncelleme kuruldu. HayalOS'u uygulama listesinden açabilirsin.")
+                }.onFailure {
+                    saveState(prefs, "completed", "Güncelleme kuruldu. HayalOS'u ana ekrandan yeniden açabilirsin.")
+                }
             }
 
             else -> {
