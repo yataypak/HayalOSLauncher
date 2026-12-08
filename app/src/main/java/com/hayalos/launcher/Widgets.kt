@@ -1051,7 +1051,7 @@ private fun ReferenceDockTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceAtMost(26.dp)))
+            Image(rememberAppIcon(app, foregroundOnly = true), app.label, Modifier.size(iconSize.coerceAtMost(26.dp)))
             if (label) {
                 Text(
                     app.label,
