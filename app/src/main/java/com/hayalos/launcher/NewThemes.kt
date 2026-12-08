@@ -161,22 +161,23 @@ fun AtlasHome(ui: UiCtx) {
 @Composable
 fun ZenHome(ui: UiCtx) {
     val c = ui.cfg
-    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 34.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("SAKİN • DENGELİ • ODAKLI", color = LocalTheme.current.hues.a, fontSize = 9.sp, letterSpacing = 3.sp)
-                if (c.wClock.value) ClockBlock(ui, 42.sp, dateSize = 10.sp)
+                Text("ZEN", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+                Text("Sade. Sessiz. Sana ait.", color = Ink.muted, fontSize = 9.sp)
             }
-            Spacer(Modifier.weight(1f)); StatusIcons(ui)
+            Spacer(Modifier.width(20.dp))
+            if (c.wClock.value) ClockBlock(ui, 32.sp, dateSize = 9.sp)
+            Spacer(Modifier.weight(1f))
+            if (c.wWeather.value) WeatherPanel(ui, Modifier.width(176.dp).height(54.dp))
+            StatusIcons(ui)
         }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (c.wQuran.value) QuranWidgetPanel(ui, Modifier.weight(1.05f).fillMaxHeight())
-            if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxHeight(), list = true, fullDashboard = true)
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(1.25f).fillMaxHeight())
+            if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1f).fillMaxHeight())
         }
-        Row(Modifier.fillMaxWidth().height(82.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxHeight())
-            if (c.wMedia.value) MediaPanel(ui, Modifier.weight(1.25f).fillMaxHeight())
-        }
+        if (c.wFav.value) AppRowPanel(ui, "Favorilerin", ui.favorites, "Henüz favori eklenmedi.", Modifier.fillMaxWidth().height(104.dp), 40.dp)
         if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(54.dp), 36.dp)
     }
 }
