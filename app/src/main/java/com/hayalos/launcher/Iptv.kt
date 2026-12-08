@@ -1620,7 +1620,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     (query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)) &&
                                     (filterSourceId == "all" || item.sourceId == filterSourceId) &&
                                     (!filterFavoritesOnly || item.id in favorites) &&
-                                    (!filterEpgOnly || item.epgId.isNotBlank()) &&
+                                    (!filterEpgOnly || item.epgId.isNotBlank() || epgPrograms.any { it.channelId.equals(item.name.trim(), true) }) &&
                                     when {
                                         activeGroup == "Tümü" -> true
                                         tab == "live" && activeGroup.startsWith("genre:") ->
@@ -1758,32 +1758,54 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         val liveItemsForMenu = entries.filter { it.kind == "live" }
         val genresForMenu = iptvLiveGenres.filter { category -> liveItemsForMenu.any { iptvMatchesGenre(it, category) } }
         val countriesForMenu = iptvCountries.filter { country -> liveItemsForMenu.any { iptvMatchesCountry(it, country) } }
-        AlertDialog(
+        androidx.compose.ui.window.Dialog(
             onDismissRequest = { showCategoryDialog = false },
-            title = { Text("Kategoriler ve ülkeler") },
-            text = {
-                Column(
-                    Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = .58f)),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Panel(
+                    Modifier.padding(start = 18.dp, top = 18.dp, bottom = 18.dp)
+                        .width(290.dp).fillMaxHeight()
                 ) {
-                    Text("KATEGORİLER", color = Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { activeGroup = "Tümü"; showCategoryDialog = false }) { Text("▦  Tüm kanallar") }
-                    genresForMenu.forEach { category ->
-                        TextButton(onClick = { activeGroup = "genre:" + category.id; showCategoryDialog = false }) {
-                            Text(category.emoji + "  " + category.title + if (activeGroup == "genre:" + category.id) "  ✓" else "")
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Kategoriler ve ülkeler", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("Kanalları hızlıca daralt", color = Ink.muted, fontSize = 10.sp)
                         }
+                        androidx.compose.material3.Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "Kapat",
+                            tint = Ink.muted,
+                            modifier = Modifier.clickable { showCategoryDialog = false }
+                        )
                     }
-                    androidx.compose.material3.HorizontalDivider(color = Ink.line)
-                    Text("ÜLKELER", color = Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    countriesForMenu.forEach { country ->
-                        TextButton(onClick = { activeGroup = "country:" + country.id; showCategoryDialog = false }) {
-                            Text(country.flag + "  " + country.title + if (activeGroup == "country:" + country.id) "  ✓" else "")
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("KATEGORİLER", color = Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        GlassButton("Tüm kanallar", Icons.Rounded.LiveTv, selected = activeGroup == "Tümü") {
+                            activeGroup = "Tümü"; showCategoryDialog = false
+                        }
+                        genresForMenu.forEach { category ->
+                            GlassButton(category.emoji + "  " + category.title, Icons.Rounded.LiveTv, selected = activeGroup == "genre:" + category.id) {
+                                activeGroup = "genre:" + category.id; showCategoryDialog = false
+                            }
+                        }
+                        androidx.compose.material3.HorizontalDivider(color = Ink.line)
+                        Text("ÜLKELER", color = Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        countriesForMenu.forEach { country ->
+                            GlassButton(country.flag + "  " + country.title, Icons.Rounded.LiveTv, selected = activeGroup == "country:" + country.id) {
+                                activeGroup = "country:" + country.id; showCategoryDialog = false
+                            }
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showCategoryDialog = false }) { Text("Kapat") } }
-        )
+            }
+        }
     }
 
     if (editingSource != null) {
