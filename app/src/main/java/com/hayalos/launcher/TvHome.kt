@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Home
@@ -261,6 +263,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 Text(if (ultraCompact) timeText.take(2) else timeText, color = hues.a, fontSize = if (ultraCompact) 7.sp else if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
             }
         }
+        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
+        DeviceQuickChip(Icons.Rounded.Bluetooth, "Bluetooth", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
         DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
         FocusBox(Modifier.size(if (ultraCompact) 23.dp else if (narrow) 27.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
             Box(
@@ -1334,7 +1338,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     Column(
         modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
     ) {
         Row(
             Modifier.fillMaxWidth().height(if (compact) 96.dp else 154.dp),
@@ -1409,7 +1413,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
                 repeat(2) { row ->
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         repeat(3) { col ->
                             val item = continueItems.getOrNull(row * 3 + col)
                             if (item != null) {
@@ -1686,11 +1690,11 @@ private fun MosaicContentShelf(
             Text("${filteredEntries.size}", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
                 color = themeColor(Color(0xFFFFD65C), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(if (compact) 16.dp else 25.dp), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     modifier = Modifier.weight(1f).fillMaxHeight().focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
@@ -1737,8 +1741,9 @@ private fun MosaicContentShelf(
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
-            LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(if (compact) 66.dp else 100.dp),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
@@ -1765,6 +1770,11 @@ private fun MosaicContentShelf(
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                    }
+                    if (index < filteredEntries.lastIndex) {
+                        Box(Modifier.width(1.dp).height(if (compact) 50.dp else 76.dp)
+                            .background(themeColor(Color(0x66D5A62A), LocalTheme.current)))
+                    }
                     }
                 }
             }
