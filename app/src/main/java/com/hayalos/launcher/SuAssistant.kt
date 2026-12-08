@@ -210,6 +210,7 @@ fun SuAssistantPage(
                             else -> Settings.ACTION_SETTINGS
                         }
                         val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        if (decision.target == "notifications") intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                         val opened = runCatching {
                             if (intent.resolveActivity(context.packageManager) == null) false
                             else { context.startActivity(intent); true }
