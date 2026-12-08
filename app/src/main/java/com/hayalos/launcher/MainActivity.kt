@@ -90,6 +90,16 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
         setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
+        // TV açılışında SU sesli komutları için mikrofon iznini kullanıcıdan iste.
+        // İzin verilmesi tek başına mikrofonu dinlemeye başlatmaz; SU içindeki dinleme tercihi ayrıca açılır.
+        if (isTvDevice && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            lifecycleScope.launch {
+                delay(1200L)
+                if (!isFinishing && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    runCatching { requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4303) }
+                }
+            }
+        }
     }
 
     override fun onResume() {
