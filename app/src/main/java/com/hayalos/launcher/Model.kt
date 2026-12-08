@@ -101,7 +101,7 @@ class Cfg(private val p: SharedPreferences) {
             "cinema" -> { setInt("theme", theme, themeIdx("burgundy")); setInt("glass", glass, 0); setBool("anim", anim, true); hide("wSystem", "wQuick", "wPrayer", "wNote", "wTimer", "wWorld") }
             "game" -> { setInt("theme", theme, themeIdx("oceanBlue")); setInt("focusGrow", focusGrow, 2); setBool("anim", anim, true); hide("wPrayer", "wNote", "wCalendar", "wWorld") }
             "night" -> { setInt("theme", theme, themeIdx("mono")); setBool("anim", anim, false); setInt("glass", glass, 1) }
-            "minimal" -> { setInt("theme", theme, themeIdx("obsidian")); hide("wSystem", "wQuick", "wMedia", "wRecent", "wNote", "wTimer", "wCalendar", "wWorld", "wAnalog") }
+            "minimal" -> { setInt("theme", theme, themeIdx("mono")); hide("wSystem", "wQuick", "wMedia", "wRecent", "wNote", "wTimer", "wCalendar", "wWorld", "wAnalog") }
             "saver" -> { setBool("anim", anim, false); setBool("boot", boot, false); setInt("glass", glass, 0); setInt("focusGrow", focusGrow, 0) }
             else -> { setInt("theme", theme, 0); setBool("anim", anim, true); setBool("boot", boot, true); setInt("glass", glass, 1); setInt("focusGrow", focusGrow, 1) }
         }
