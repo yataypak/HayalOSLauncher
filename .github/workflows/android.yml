@@ -108,7 +108,7 @@ jobs:
           retention-days: 7
 
       - name: Publish signed debug build for in-app debug updates
-        if: steps.signing.outputs.available == 'true'
+        if: ${{ steps.signing.outputs.available == 'true' }}
         if: success() && steps.signing.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
@@ -146,7 +146,7 @@ jobs:
           fi
 
       - name: Build signed release APK
-        if: steps.signing.outputs.available == 'true'
+        if: ${{ steps.signing.outputs.available == 'true' }}
         env:
           HAYALOS_STORE_PASSWORD: ${{ secrets.HAYALOS_STORE_PASSWORD }}
           HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
@@ -165,7 +165,7 @@ jobs:
           exit 1
 
       - uses: actions/upload-artifact@v4
-        if: steps.signing.outputs.available == 'true'
+        if: ${{ steps.signing.outputs.available == 'true' }}
         with:
           name: HayalOS-signed-release-APK
           path: app/build/outputs/apk/release/*.apk
@@ -173,7 +173,7 @@ jobs:
           retention-days: 30
 
       - name: Publish signed build for optional in-app update
-        if: steps.signing.outputs.available == 'true'
+        if: ${{ steps.signing.outputs.available == 'true' }}
         if: success() && steps.signing.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
