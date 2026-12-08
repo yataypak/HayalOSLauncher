@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,13 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
+    private val suMicrophonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
+            .edit().putBoolean("voice_allowed", granted).apply()
+        if (!granted) Toast.makeText(this,
+            "SU sesli komutları için mikrofon iznini Ayarlar bölümünden açabilirsin.",
+            Toast.LENGTH_LONG).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,20 +104,8 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 delay(1200L)
                 if (!isFinishing && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    runCatching { requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4303) }
+                    runCatching { suMicrophonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }
                 }
-            }
-        }
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 4303) {
-            val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
-            getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
-                .edit().putBoolean("voice_allowed", granted).apply()
-            if (!granted) {
-                Toast.makeText(this, "SU sesli komutları için mikrofon iznini Ayarlar bölümünden açabilirsin.", Toast.LENGTH_LONG).show()
             }
         }
     }
