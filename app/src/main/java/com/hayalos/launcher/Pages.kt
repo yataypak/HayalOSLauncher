@@ -1353,6 +1353,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             },
             SRow("Açılış sesi", "HayalOS açılırken kısa ses efektini çalar veya susturur", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
             SRow("Açılış animasyonu", "İsteğe bağlı kısa HayalOS animasyonu; kapalıyken ana ekran gecikmeden açılır", onOff(advanced.bootAnimation)) { advanced.changeBootAnimation(!advanced.bootAnimation) },
+            SRow("SU yapay zekâ asistanı", "Sesli ve yazılı komutlarla uygulama, kanal, film ve dizi aç", "Asistanı aç") { ui.go("su") },
             SRow("Medya ve bildirim erişimi", "TV ve Mi Box bildirimlerini okuyabilmek için Android bildirim erişimi ekranını açar", "Erişimi aç") {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                     .onFailure { ui.go("permissions") }
