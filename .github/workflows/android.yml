@@ -173,7 +173,6 @@ jobs:
 
       - name: Publish signed build for optional in-app update
         if: ${{ steps.signing.outputs.available == 'true' }}
-        if: success() && steps.signing.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
         run: |
