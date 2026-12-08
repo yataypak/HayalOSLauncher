@@ -504,8 +504,10 @@ object WidgetLayoutState {
                 add("surfaceAlpha.$themeId.$key"); add("surfaceEnabled.$themeId.$key")
             }
         }
+        // Sıfırlama sonrasında save() çağrısı varsayılan genişlik/yükseklikleri
+        // yeniden SharedPreferences'a yazar ve özel boyut bayraklarını yanlışlıkla açık bırakır.
+        // Yerleşim SharedPreferences'ta zaten kaydedildi; eski DataStore anahtarlarını kaldırmak yeterli.
         io.launch { HayalSettingsRepository(context).removeConfigValues(migratedKeys) }
-        save(context, themeId)
     }
 }
 
