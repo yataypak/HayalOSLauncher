@@ -1491,15 +1491,32 @@ private fun MosaicContentShelf(
         if (selectedCategory == "Tümü") entries
         else entries.filter { mediaShelfMatches(it, categoryType, selectedCategory) }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp)
-            Spacer(Modifier.weight(1f))
-            Text("${filteredEntries.size} içerik", color = Color(0xFF8798AE), fontSize = 7.sp)
-            if (actionLabel != null) {
-                FocusBox(Modifier.height(20.dp).widthIn(min = 72.dp), RoundedCornerShape(7.dp), onClick = onAction) { focused ->
-                    Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) accent else Color(0xFFB9C7D9), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+                drawLine(
+                    color = accent.copy(alpha = 0.42f),
+                    start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
+                    end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            Text(
+                title,
+                modifier = Modifier.align(Alignment.Center).background(Color(0xFF0B1528), RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 1.dp),
+                color = Color.White,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = .8.sp
+            )
+            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+                Text("${filteredEntries.size}", modifier = Modifier.background(Color(0xFF0B1528), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+                    color = Color(0xFF8798AE), fontSize = 6.sp)
+                if (actionLabel != null) {
+                    FocusBox(Modifier.height(16.dp).widthIn(min = 58.dp), RoundedCornerShape(6.dp), onClick = onAction) { focused ->
+                        Box(Modifier.fillMaxSize().background(Color(0xFF0B1528), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                            Text(actionLabel, color = if (focused) accent else Color(0xFFB9C7D9), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
