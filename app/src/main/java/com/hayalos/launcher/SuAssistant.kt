@@ -26,8 +26,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +57,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class SuSearchHit(val title: String, val subtitle: String, val open: () -> Unit)
+
+@Composable
+private fun suFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    focusedContainerColor = Color(0xFF172333),
+    unfocusedContainerColor = Color(0xFF172333),
+    cursorColor = Color(0xFF73E3D0),
+    focusedBorderColor = Color(0xFF73E3D0),
+    unfocusedBorderColor = Color(0xFF40536A),
+    focusedLabelColor = Color(0xFF73E3D0),
+    unfocusedLabelColor = Color(0xFF9DADBF),
+    focusedPlaceholderColor = Color(0xFF8295AB),
+    unfocusedPlaceholderColor = Color(0xFF8295AB)
+)
+
 private fun suNormalize(value: String): String = value.lowercase(Locale("tr", "TR"))
     .replace('ı', 'i').replace('ğ', 'g').replace('ü', 'u')
     .replace('ş', 's').replace('ö', 'o').replace('ç', 'c')
@@ -66,7 +88,7 @@ private fun suTarget(value: String): String {
         "dizisinin", "bolum", "bolumu", "bolumunu", "uygulama", "uygulamayi",
         "uygulamasini", "icerik", "icerigi", "ac", "ac", "baslat", "oynat", "izle",
         "getir", "goster", "bul", "ara", "arama", "gec", "git", "cal", "seyret",
-        "acarmisin", "acabilir", "misin", "mi", "mu", "i", "u", "de", "da"
+        "acarmisin", "acabilir", "misin", "mi", "mu", "i", "u", "de", "da", "hey"
     )
     return suNormalize(value).split(' ').filter { it.isNotBlank() && it !in ignored }.joinToString(" ")
 }
@@ -101,6 +123,7 @@ fun SuAssistantPage(
     var listening by remember { mutableStateOf(false) }
     var wakeListening by remember { mutableStateOf(false) }
     var aiBusy by remember { mutableStateOf(false) }
+    var searchHits by remember { mutableStateOf<List<SuSearchHit>>(emptyList()) }
     var aiStatus by remember { mutableStateOf("Yerel yapay zekâ henüz bağlanmadı.") }
     var ollamaUrl by remember { mutableStateOf(prefs.getString("ollama_url", "").orEmpty()) }
     var ollamaModel by remember { mutableStateOf(prefs.getString("ollama_model", "qwen3:4b").orEmpty()) }
@@ -179,6 +202,52 @@ fun SuAssistantPage(
             } finally {
                 aiBusy = false
             }
+        }
+    }
+
+    fun searchEverything(raw: String) {
+        val query = suTarget(raw).ifBlank { suNormalize(raw) }
+        if (query.isBlank()) {
+            searchHits = emptyList()
+            answer = "Aramak istediğin uygulama, kanal, film veya dizinin adını yaz."
+            return
+        }
+        val hits = mutableListOf<SuSearchHit>()
+        apps.filter { suNormalize(it.label).contains(query) || suNormalize(it.pkg).contains(query) }
+            .take(8).forEach { app ->
+                hits += SuSearchHit(app.label, "Yüklü uygulama", {
+                    answer = "${app.label} açılıyor."
+                    onOpenApp(app)
+                })
+            }
+        runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
+            .filter { suNormalize(it.title).contains(query) }
+            .take(8).forEach { item ->
+                hits += SuSearchHit(item.title, "IPTV • ${item.sourceName}", {
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
+                    answer = "${item.title} açılıyor."
+                    onNavigate("iptv")
+                })
+            }
+        runCatching { TvContentRepository.readPublishedPrograms(context) }.getOrDefault(emptyList())
+            .filter { suNormalize(it.title).contains(query) }
+            .take(8).forEach { item ->
+                hits += SuSearchHit(item.title, "TV içeriği • ${item.packageName.substringAfterLast('.')}", {
+                    val intent = runCatching { Intent.parseUri(item.intentUri, Intent.URI_INTENT_SCHEME) }.getOrNull()
+                    val opened = intent?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess } == true
+                    if (opened) answer = "${item.title} açılıyor."
+                    else {
+                        val provider = apps.firstOrNull { it.pkg == item.packageName }
+                        if (provider != null) { answer = "${item.title} için ${provider.label} açılıyor."; onOpenApp(provider) }
+                        else answer = "${item.title} bulundu ancak açılamadı."
+                    }
+                })
+            }
+        searchHits = hits.distinctBy { it.title + it.subtitle }
+        answer = if (searchHits.isEmpty()) {
+            "“$raw” için yüklü uygulamalarda veya kayıtlı TV kataloğunda sonuç bulamadım. Daha kısa bir ad deneyebilirsin."
+        } else {
+            "${searchHits.size} eşleşme bulundu. Açmak için sonuçlardan birini seç."
         }
     }
 
@@ -268,7 +337,7 @@ fun SuAssistantPage(
                 answer = "Uygulama merkezi açılıyor."
                 onNavigate("apps")
             }
-            else -> runAiCommand(raw)
+            else -> searchEverything(raw)
         }
     }
 
@@ -459,14 +528,17 @@ fun SuAssistantPage(
         }
         OutlinedTextField(
             value = command,
-            onValueChange = { command = it },
+            onValueChange = { command = it; searchHits = emptyList() },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("SU'ya ne açmasını istediğini yaz") },
-            placeholder = { Text("Örn. TRT 1 kanalını aç") },
-            singleLine = true
+            label = { Text("SU'da ara veya aç") },
+            placeholder = { Text("Örn. YouTube, TRT 1, film adı…") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { runCommand(command) }),
+            colors = suFieldColors()
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton("Komutu gönder", Icons.Rounded.Send, onClick = { runCommand(command) })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Ara / Aç", Icons.Rounded.Search, onClick = { runCommand(command) })
             GlassButton(if (wakeListening) "SU dinliyor" else if (listening) "Dinleniyor…" else "Sesli komut", Icons.Rounded.Mic, onClick = {
                 if (wakeListening) {
                     offlineSpeech.stopListeningOnly()
@@ -475,6 +547,32 @@ fun SuAssistantPage(
                     answer = "SU çağrı sözcüğü dinlemesi durduruldu."
                 } else startVoiceCommand()
             })
+        }
+        if (searchHits.isNotEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                    .background(Color(0xFF111B28)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("ARAMA SONUÇLARI", color = Color(0xFF73E3D0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                searchHits.forEach { hit ->
+                    FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(10.dp), onClick = {
+                        searchHits = emptyList()
+                        hit.open()
+                    }) { focused ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(if (focused) Color(0xFF24465A) else Color(0xFF192636))
+                            .padding(horizontal = 11.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(hit.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(hit.subtitle, color = Color(0xFF9DADBF), fontSize = 8.sp)
+                            }
+                            Text("AÇ ›", color = Color(0xFFFFD46B), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
         Text(voiceModelStatus, color = Color(0xFF9DADBF), fontSize = 10.sp)
         Column(
@@ -491,7 +589,8 @@ fun SuAssistantPage(
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Ücretsiz yerel Ollama sunucu adresi") },
             placeholder = { Text("http://192.168.1.20:11434") },
-            singleLine = true
+            singleLine = true,
+            colors = suFieldColors()
         )
         OutlinedTextField(
             value = ollamaModel,
@@ -499,7 +598,8 @@ fun SuAssistantPage(
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Model adı") },
             placeholder = { Text("qwen3:4b") },
-            singleLine = true
+            singleLine = true,
+            colors = suFieldColors()
         )
         GlassButton(if (aiBusy) "Bağlanıyor…" else "Ollama bağlantısını test et", Icons.Rounded.SmartToy, onClick = {
             if (!aiBusy) {
