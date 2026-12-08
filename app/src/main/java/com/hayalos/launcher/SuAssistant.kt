@@ -1,11 +1,9 @@
 package com.hayalos.launcher
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -273,38 +271,51 @@ fun SuAssistantPage(
         }
     }
 
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        listening = false
-        if (result.resultCode == Activity.RESULT_OK) {
-            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-            if (spoken.isNotBlank()) {
-                command = spoken
+    var voiceModelStatus by remember { mutableStateOf("Türkçe çevrimdışı ses modeli ilk kullanımda indirilir.") }
+    val offlineSpeech = remember(context) { SuVoskSpeech() }
+    DisposableEffect(offlineSpeech) { onDispose { offlineSpeech.stop() } }
+
+    fun startOfflineListening() {
+        if (listening) return
+        listening = true
+        hasUserCommand = false
+        answer = "Türkçe çevrimdışı ses modeli hazırlanıyor…"
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    offlineSpeech.prepare(context) { percent ->
+                        voiceModelStatus = if (percent in 1..99) "Türkçe ses modeli indiriliyor: %$percent" else "Türkçe ses modeli hazırlanıyor…"
+                    }
+                }
+                voiceModelStatus = "Türkçe çevrimdışı ses tanıma hazır."
+                offlineSpeech.start(
+                    onPartialText = { partial -> answer = "Dinliyorum: $partial" },
+                    onRecognized = { spoken ->
+                        listening = false
+                        command = spoken
+                        hasUserCommand = true
+                        runCommand(spoken)
+                    },
+                    onFailure = { message ->
+                        listening = false
+                        hasUserCommand = true
+                        answer = message
+                    }
+                )
+                answer = "Dinliyorum. Komutunu söyle…"
+            } catch (e: Exception) {
+                listening = false
                 hasUserCommand = true
-                runCommand(spoken)
-            } else answer = "Sesini anlayamadım. Bir kez daha deneyebilirsin."
-        } else {
-            answer = "Sesli komut tamamlanmadı."
+                answer = "Çevrimdışı Türkçe ses tanıma başlatılamadı: ${e.message ?: "Model indirilemedi."}"
+            }
         }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            listening = true
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "SU'ya ne açmasını istediğini söyle")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            }
-            runCatching { speechLauncher.launch(intent) }.onFailure {
-                listening = false
-                answer = "Bu cihazda kullanılabilir bir ses tanıma hizmeti bulunamadı."
-            }
-        } else {
+        if (granted) startOfflineListening()
+        else {
             listening = false
             answer = "Sesli komut için mikrofon izni gerekli. İzni Android ayarlarından açabilirsin."
         }
@@ -316,17 +327,7 @@ fun SuAssistantPage(
             return
         }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "SU'ya ne açmasını istediğini söyle")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            }
-            listening = true
-            runCatching { speechLauncher.launch(intent) }.onFailure {
-                listening = false
-                answer = "Bu cihazda kullanılabilir bir ses tanıma hizmeti bulunamadı."
-            }
+            startOfflineListening()
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -367,7 +368,7 @@ fun SuAssistantPage(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Sesli komutlara izin ver", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Mikrofon yalnızca Sesli Komut düğmesine bastığında kullanılır.", color = Color(0xFF9DADBF), fontSize = 10.sp)
+                    Text("Türkçe ses tanıma cihazda çevrimdışı çalışır; ilk kullanımda yaklaşık 37 MB model indirilir.", color = Color(0xFF9DADBF), fontSize = 10.sp)
                 }
                 Switch(checked = voiceAllowed, onCheckedChange = {
                     voiceAllowed = it
