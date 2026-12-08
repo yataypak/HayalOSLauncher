@@ -403,8 +403,8 @@ private fun HayalMediaHome(ui: UiCtx) {
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         userScrollEnabled = false
                     ) {
-                        gridItems(continueApps.size) { index ->
-                            AppTile(continueApps[index], ui, 34.dp)
+                        gridItems(continueApps.take(6)) { app ->
+                            AppTile(app, ui, 34.dp)
                         }
                     }
                 }
