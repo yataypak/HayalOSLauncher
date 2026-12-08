@@ -538,6 +538,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "about" -> HayalAboutPage { page = "settings" }
                 "contact" -> HayalContactPage { page = "settings" }
                 "icons" -> IconStudioPage(ui, apps) { page = "settings" }
+                "studio" -> StudioHome(ui) { page = "settings" }
                 "perf" -> PerfLabPage(ui) { page = perfReturnPage }
                 "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
