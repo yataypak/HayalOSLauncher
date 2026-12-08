@@ -85,6 +85,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -1017,6 +1018,34 @@ private class ReferenceDockTileShape : androidx.compose.ui.graphics.Shape {
     }
 }
 
+private fun dockAppAccent(bitmap: ImageBitmap): Color {
+    return runCatching {
+        val pixels = bitmap.toPixelMap()
+        val step = maxOf(1, minOf(pixels.width, pixels.height) / 36)
+        val buckets = HashMap<Int, Int>()
+        for (y in 0 until pixels.height step step) {
+            for (x in 0 until pixels.width step step) {
+                val color = pixels[x, y]
+                val r = (color.red * 255f).toInt().coerceIn(0, 255)
+                val g = (color.green * 255f).toInt().coerceIn(0, 255)
+                val b = (color.blue * 255f).toInt().coerceIn(0, 255)
+                val hi = maxOf(r, g, b)
+                val lo = minOf(r, g, b)
+                if (color.alpha < .45f || hi < 55 || hi - lo < 32) continue
+                val key = ((r shr 3) shl 10) or ((g shr 3) shl 5) or (b shr 3)
+                buckets[key] = (buckets[key] ?: 0) + 1
+            }
+        }
+        val key = buckets.maxByOrNull { it.value }?.key ?: return@runCatching Color(0xFF416A83)
+        Color(
+            red = (((key shr 10) and 31) * 255 / 31) / 255f,
+            green = (((key shr 5) and 31) * 255 / 31) / 255f,
+            blue = ((key and 31) * 255 / 31) / 255f,
+            alpha = 1f
+        )
+    }.getOrDefault(Color(0xFF416A83))
+}
+
 @Composable
 private fun ReferenceDockTile(
     app: TvApp,
@@ -1028,14 +1057,12 @@ private fun ReferenceDockTile(
     tileIndex: Int
 ) {
     val shape = remember { ReferenceDockTileShape() }
-    val tone = when (tileIndex % 6) {
-        0 -> Triple(Color(0xFF24313D), Color(0xFF101820), Color(0xFF62798A))
-        1 -> Triple(Color(0xFF2B3039), Color(0xFF14171E), Color(0xFF78808D))
-        2 -> Triple(Color(0xFF23363A), Color(0xFF0F1B1E), Color(0xFF5F8A87))
-        3 -> Triple(Color(0xFF302B3B), Color(0xFF17131F), Color(0xFF82718F))
-        4 -> Triple(Color(0xFF35302A), Color(0xFF1B1713), Color(0xFF93806A))
-        else -> Triple(Color(0xFF26333A), Color(0xFF11191E), Color(0xFF6F8B91))
-    }
+    val accent = remember(app.pkg, app.icon) { dockAppAccent(app.icon) }
+    val deepAccent = accent.copy(
+        red = (accent.red * .43f).coerceIn(0f, 1f),
+        green = (accent.green * .43f).coerceIn(0f, 1f),
+        blue = (accent.blue * .43f).coerceIn(0f, 1f)
+    )
     FocusBox(
         Modifier.width(tileWidth).height(39.dp),
         shape,
@@ -1053,19 +1080,19 @@ private fun ReferenceDockTile(
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(
-                        if (focused) listOf(tone.first.copy(red = (tone.first.red + .08f).coerceAtMost(1f)), tone.second)
-                        else listOf(tone.first, tone.second)
+                        if (focused) listOf(accent, deepAccent.copy(red = (deepAccent.red + .12f).coerceAtMost(1f)))
+                        else listOf(accent.copy(alpha = .88f), deepAccent)
                     )
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
                     Brush.horizontalGradient(
-                        if (focused) listOf(Color.White, tone.third, Color.White)
-                        else listOf(tone.third, tone.third.copy(alpha = .72f), tone.third)
+                        if (focused) listOf(Color.White, accent, Color.White)
+                        else listOf(accent, accent.copy(alpha = .72f), accent)
                     ),
                     shape
                 )
-                .padding(horizontal = 7.dp, vertical = 2.dp),
+                .padding(horizontal = 2.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
