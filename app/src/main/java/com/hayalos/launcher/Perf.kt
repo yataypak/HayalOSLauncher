@@ -106,7 +106,7 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
                     Text("Sistem: " + s.ramText, color = Ink.muted, fontSize = 11.sp)
                     Text("Launcher heap: " + mb(heapUsed) + " / " + mb(rt.maxMemory()), color = Ink.muted, fontSize = 11.sp)
                     Text("Süreç belleği (PSS): " + processPssMb + " MB", color = Ink.muted, fontSize = 11.sp)
-                    Text("Sistemde kullanılabilir: " + mb(memoryInfo.availMem) + (if (memoryInfo.lowMemory) " • düşük" else ""), color = if (memoryInfo.lowMemory) Color(0xFFFF6577) else Ink.muted, fontSize = 11.sp)
+                    Text("Sistemde kullanılabilir: " + mb(memoryInfo.availMem) + (if (memoryInfo.lowMemory) " • düşük" else ""), color = if (memoryInfo.lowMemory) themeColor(Color(0xFFFF6577), LocalTheme.current) else Ink.muted, fontSize = 11.sp)
                     Text("Düşük RAM'li cihaz: " + (if (am.isLowRamDevice) "evet" else "hayır"), color = Ink.muted, fontSize = 11.sp)
                     Text("Önbellekte " + AppCache.size() + " uygulama kartı", color = Ink.muted, fontSize = 11.sp)
                 }
