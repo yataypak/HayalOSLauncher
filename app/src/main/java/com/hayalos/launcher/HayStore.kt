@@ -210,6 +210,8 @@ private object HayStoreApi {
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         }
         val fileName = queryDisplayName(context, uri).ifBlank { "uygulama.apk" }
+            .replace(Regex("[\\r\\n\\\"]"), "_")
+        connection.setChunkedStreamingMode(64 * 1024)
         try {
             DataOutputStream(connection.outputStream).use { out ->
                 fun field(key: String, value: String) {
