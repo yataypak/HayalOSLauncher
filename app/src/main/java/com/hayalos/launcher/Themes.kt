@@ -48,7 +48,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Her tema yalnızca renk değil; şekil, yüzey, saat ve dock biçimi de değiştirir. */
+/** Tüm temalar aynı arayüz geometrisini kullanır; yalnızca renk paleti değişir. */
 data class AppTheme(
     val id: String,
     val title: String,
@@ -69,36 +69,28 @@ data class AppTheme(
 }
 
 val Themes = listOf(
-    AppTheme("cosmic", "COSMIC INFINITY", "Derin uzay, holografik kartlar",
-        Hues("Cosmic", Color(0xFF31DDF3), Color(0xFF8654FF), Color(0xFF377BFF)),
-        Color(0xAA0B1530), Color(0x8831DDF3), Color(0x888654FF), 22.dp, false, FontWeight.Bold, true, false, 0, 0),
-    AppTheme("obsidian", "OBSIDIAN LUXURY", "OLED siyah, platin ve şampanya",
-        Hues("Obsidian", Color(0xFFE6C98F), Color(0xFFDCE5F2), Color(0xFF8C7A55)),
-        Color(0xEE0A0A0C), Color(0x66E6C98F), Color(0x22DCE5F2), 10.dp, false, FontWeight.ExtraLight, false, false, 3, 1),
-    AppTheme("cyber", "CYBER DIMENSION", "Neon, ızgara, keskin geometri",
-        Hues("Cyber", Color(0xFF2CF6FF), Color(0xFFB45CFF), Color(0xFF39FF88)),
-        Color(0xCC061226), Color(0xAA2CF6FF), Color(0x66B45CFF), 12.dp, true, FontWeight.Medium, false, false, 2, 3),
-    AppTheme("quantum", "QUANTUM GLASS", "Çok katmanlı buzlu cam",
-        Hues("Quantum", Color(0xFF8CC8FF), Color(0xFFFFB27A), Color(0xFFB8A6FF)),
-        Color(0x66101C38), Color(0x99FFFFFF), Color(0x33FFFFFF), 26.dp, false, FontWeight.SemiBold, true, true, 0, 2),
-    AppTheme("nebula", "NEBULA", "Mor bulutsular ve gezegenler",
-        Hues("Nebula", Color(0xFFFF6FD8), Color(0xFF8E6BFF), Color(0xFF4DA3FF)),
-        Color(0xAA1A1040), Color(0x88FF6FD8), Color(0x668E6BFF), 24.dp, false, FontWeight.Bold, true, false, 1, 0),
-    AppTheme("aurora", "AURORA", "Kuzey ışıkları, zümrüt ve turkuaz",
-        Hues("Aurora", Color(0xFF4DFFB0), Color(0xFF3AD1FF), Color(0xFFA97BFF)),
-        Color(0x99082028), Color(0x884DFFB0), Color(0x443AD1FF), 30.dp, false, FontWeight.Light, true, false, 0, 2),
-    AppTheme("sunset", "SUNSET DRIFT", "Gün batımı, sıcak turuncu ve pembe",
-        Hues("Sunset", Color(0xFFFFA24D), Color(0xFFFF5E8A), Color(0xFFB05CFF)),
-        Color(0xAA2A1030), Color(0x88FFA24D), Color(0x44FF5E8A), 16.dp, false, FontWeight.Black, false, false, 3, 1),
-    AppTheme("ocean", "MIDNIGHT OCEAN", "Derin okyanus, dalgalar ve dikey dock",
-        Hues("Ocean", Color(0xFF3DDCFF), Color(0xFF2F7BFF), Color(0xFF35F2C2)),
-        Color(0x99082246), Color(0x883DDCFF), Color(0x442F7BFF), 20.dp, false, FontWeight.Medium, true, false, 1, 4),
-    AppTheme("crimson", "CRIMSON FORGE", "Siyah ve kızıl, konsol tarzı üst dock",
-        Hues("Crimson", Color(0xFFFF3B4E), Color(0xFFFF9A3D), Color(0xFFB3122B)),
-        Color(0xCC12060A), Color(0xAAFF3B4E), Color(0x55FF9A3D), 8.dp, true, FontWeight.ExtraBold, false, false, 2, 5),
-    AppTheme("sakura", "SAKURA", "Pembe taç yaprakları, yuvarlak kartlar",
-        Hues("Sakura", Color(0xFFFF9EC8), Color(0xFFC59BFF), Color(0xFFFFD1A6)),
-        Color(0x99281236), Color(0x88FF9EC8), Color(0x44C59BFF), 28.dp, false, FontWeight.ExtraLight, true, false, 1, 2)
+    // 1. Varsayılan: ilk hazırlanan renkli HayalOS görünümü.
+    AppTheme("colorful", "RENKLİ", "HayalOS varsayılan renk paleti",
+        Hues("Colorful", Color(0xFFE5B85C), Color(0xFF42C7D9), Color(0xFFDA765D)),
+        Color(0xCC0B0D12), Color(0x66E5B85C), Color(0x3342C7D9), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0),
+    AppTheme("mono", "MONOKROM", "Tek renkli siyah, gri ve beyaz",
+        Hues("Mono", Color(0xFFE5E7EB), Color(0xFF9CA3AF), Color(0xFF64748B)),
+        Color(0xCC0B0D12), Color(0x66E5E7EB), Color(0x339CA3AF), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0),
+    AppTheme("ocean", "OKYANUS MAVİSİ", "Lacivert ve buz mavisi",
+        Hues("Ocean", Color(0xFF63C7F2), Color(0xFF3988C9), Color(0xFF9ADCF4)),
+        Color(0xCC0B0D12), Color(0x6663C7F2), Color(0x333988C9), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0),
+    AppTheme("purple", "KRALİYET MORU", "Derin mor ve lavanta",
+        Hues("Purple", Color(0xFFB99AF5), Color(0xFF8055C9), Color(0xFFD6C3FA)),
+        Color(0xCC0B0D12), Color(0x66B99AF5), Color(0x338055C9), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0),
+    AppTheme("emerald", "ZÜMRÜT YEŞİLİ", "Koyu yeşil ve zümrüt",
+        Hues("Emerald", Color(0xFF63D6A0), Color(0xFF27966B), Color(0xFFA4E9C7)),
+        Color(0xCC0B0D12), Color(0x6663D6A0), Color(0x3327966B), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0),
+    AppTheme("burgundy", "BORDO", "Şarap kırmızısı ve koyu bordo",
+        Hues("Burgundy", Color(0xFFE27C91), Color(0xFF9F334F), Color(0xFFF0B0BC)),
+        Color(0xCC0B0D12), Color(0x66E27C91), Color(0x339F334F), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0),
+    AppTheme("turquoise", "TURKUAZ", "Petrol mavisi ve turkuaz",
+        Hues("Turquoise", Color(0xFF54D5CC), Color(0xFF258E91), Color(0xFFA0ECE4)),
+        Color(0xCC0B0D12), Color(0x6654D5CC), Color(0x33258E91), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
