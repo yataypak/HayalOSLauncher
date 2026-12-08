@@ -989,6 +989,83 @@ private fun selectDockApps(ui: UiCtx, source: String, limit: Int): List<TvApp> {
 
 /** Dock içerik kaynağı ve sınırı hem yatay hem dikey dock'ta aynı şekilde uygulanır. */
 // ───────────────────────── Dock ─────────────────────────
+private class ReferenceDockTileShape : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density
+    ): androidx.compose.ui.graphics.Outline {
+        val slant = size.width * .13f
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(slant, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width - slant, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+}
+
+@Composable
+private fun ReferenceDockTile(
+    app: TvApp,
+    ui: UiCtx,
+    tileWidth: Dp,
+    iconSize: Dp,
+    label: Boolean,
+    focusScaleFactor: Float
+) {
+    val shape = remember { ReferenceDockTileShape() }
+    FocusBox(
+        Modifier.width(tileWidth).height(52.dp),
+        shape,
+        onLongClick = { ui.sheet(app) },
+        onClick = { ui.open(app) }
+    ) { focused ->
+        val scale by animateFloatAsState(
+            targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.25f) else 1f,
+            animationSpec = tween(180),
+            label = "reference-dock-focus"
+        )
+        Column(
+            Modifier.fillMaxSize()
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        if (focused) listOf(Color(0xFF4A3512), Color(0xFF171007))
+                        else listOf(Color(0xEE17130C), Color(0xF908090A))
+                    )
+                )
+                .border(
+                    if (focused) 2.dp else 1.2.dp,
+                    Brush.horizontalGradient(
+                        if (focused) listOf(Color(0xFFFFF0B0), Color(0xFFFFC32E), Color(0xFFFFF0B0))
+                        else listOf(Color(0xFFFFD45A), Color(0xFF8D681A), Color(0xFFFFD45A))
+                    ),
+                    shape
+                )
+                .padding(horizontal = 9.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceAtMost(34.dp)))
+            if (label) {
+                Text(
+                    app.label,
+                    color = if (focused) Color(0xFFFFE7A0) else Color(0xFFE9DFCB),
+                    fontSize = 6.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false) {
     if (LocalHideDock.current) return
@@ -1053,7 +1130,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         10 -> Brush.verticalGradient(listOf(Color(0xDDE6EDF5), Color(0xAAC5D0DF)))
         else -> Brush.verticalGradient(listOf(fill, fill))
     }
-    Box(
+    BoxWithConstraints(
         if (angledTiles) modifier else modifier.clip(shape).background(dockBackground)
             .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && !angledTiles) Modifier.border(if (visualStyle == 2 || macStyle) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
             .padding(
@@ -1061,13 +1138,15 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                 vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
             )
     ) {
+        val referenceTileWidth = if (dockItems.isEmpty()) 72.dp else
+            ((maxWidth - (dockItems.size - 1).coerceAtLeast(0) * 3.dp) / dockItems.size).coerceIn(64.dp, 170.dp)
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (dockItems.isEmpty()) {
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(itemGap), verticalAlignment = Alignment.CenterVertically) {
-                        items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
+                        items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
                     }
                     if (showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                 }
@@ -1084,7 +1163,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             items(dockItems.drop(rowIndex * perRow).take(perRow), key = { it.pkg }) {
-                                AppTile(it, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing)
+                                if (angledTiles) ReferenceDockTile(it, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor) else AppTile(it, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing)
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
