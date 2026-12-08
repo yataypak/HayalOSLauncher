@@ -56,7 +56,7 @@ Kurulu sürümü, yayın bilgisini ve mevcut değişiklik notlarını görüntü
 
 HayalOS ana ekranı, televizyon mesafesinden rahat okunacak şekilde büyük içerik alanları ve kumandayla izlenebilen odak durumları etrafında tasarlanır.
 
-- Üç ayrı ana tema karakteri: CINEMA (geniş afiş ve poster rafları), AURORA (sol Dock ve kişisel içerik akışı), MOSAIC (büyük kütüphane panosu ve uygulama ızgarası).
+- Şu anda seçilebilir üç tema: MOSAIC (koyu Mosaic görünümü), MOSAIC AÇIK (aydınlık yüzeyler) ve ÇOKLU KART (filmler, diziler, canlı TV ve uygulamalar için ayrı raflar). NewThemes.kt içindeki Apple TV, webOS, Google TV, Fire TV ve Tizen gibi tasarım ekranları tema seçicisinde etkin değildir; bunları kullanılabilir tema olarak listelemiyoruz.
 - Tema değiştirildiğinde ilgili ana ekran düzeni, kart ölçüleri, görünürlük ve kişiselleştirme tercihleri ayrı korunur.
 - Ubuntu esintili sol Dock menüsü: Ana ekran, Canlı TV, Oyunlar, Uygulamalar, Medya, Arama, Favoriler ve Ayarlar kısayolları; sabitlenmiş uygulama simgeleri.
 - Üst hızlı durum şeridi: hava durumu, döviz, sıradaki namaz vakti, saat ve okunmamış bildirim sayacı.
@@ -82,7 +82,7 @@ Kurulu uygulamalarını tek tek bulmak yerine kategorilere ayır, sık kullandı
 
 ### 03 · Widget kartları ve tema bazlı düzenleme
 
-HayalOS'ta 19 widget türü tek bir kart düzenleme akışını kullanır. Widget Studio yönetim ekranı kaldırıldı; ayarlar doğrudan kartın üzerinden açılır.
+HayalOS'ta 19 widget türü bulunur. Widget Stüdyosu, Ayarlar → Widget'ler bölümünden açılır; kart ekleme, kategoriye göre filtreleme, yerleşim profili seçme, sıralama, boyutlandırma ve kart görünümünü düzenleme işlemlerini sunar. Ana ekranda desteklenen kartlara uzun basarak da hızlı düzenleme açılabilir.
 
 - Saat, hava durumu, namaz vakitleri, Kur'an, sistem durumu ve medya kartları.
 - Favoriler, son uygulamalar, hızlı erişim ve uygulama özellik kartları.
@@ -91,7 +91,7 @@ HayalOS'ta 19 widget türü tek bir kart düzenleme akışını kullanır. Widge
 - Her kartta başlık, genişlik, yükseklik, içerik ölçeği, renk, köşe biçimi, arka plan ve saydamlık düzenleme.
 - Widget'ları temaya göre ekleme/kaldırma, görünürlük ve yerleşim sırası yönetimi.
 
-**Kullanım yolu:** Ayarlar → Widget'ler bölümünden kartı aç veya yerleşime ekle. Ana ekranda kartın üzerine dokun ya da kumandada OK tuşuyla seç; düzenleme penceresi açılır. Desteklenen odak alanlarında uzun basma da aynı pencereyi açar.
+**Kullanım yolu:** Ayarlar → Widget'ler → Widget Stüdyosu. TV kumandasında yön tuşları ve OK ile kartları seç; dokunmatik ekranda sürükleyerek taşı. Kartın düzenleme penceresi için kalem düğmesini kullan.
 
 > Her tema kendi widget görünürlüğünü, boyutunu ve görünümünü ayrı saklar. Tema değiştirmek diğer temaların yerleşimlerini ezmez.
 
