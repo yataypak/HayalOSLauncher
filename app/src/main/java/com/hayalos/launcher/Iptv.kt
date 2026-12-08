@@ -1491,18 +1491,48 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 "Kendi M3U, M3U8 veya Xtream kaynağını ekle",
                 onBack
             )
-            // Üst gezinme: ana ekran kısayolu kaldırıldı, tüm bölümler tek satırda.
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                item { GlassButton("Canlı TV", Icons.Rounded.LiveTv, selected = tab == "live") { tab = "live" } }
-                item { GlassButton("Uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") } }
-                item { GlassButton("Filmler", Icons.Rounded.Movie, selected = tab == "movie") { tab = "movie" } }
-                item { GlassButton("Diziler", Icons.Rounded.Movie, selected = tab == "series") { tab = "series" } }
-                item { GlassButton("Favoriler", Icons.Rounded.Favorite, selected = tab == "favorites") { tab = "favorites" } }
-                item { GlassButton("Kaynaklar", Icons.Rounded.FolderOpen, selected = tab == "sources") { tab = "sources" } }
-                item { GlassButton("Ayarlar", Icons.Rounded.Settings, selected = tab == "settings") { tab = "settings" } }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.weight(1f).fillMaxWidth()) {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!settingsOnly) {
+                    Column(
+                        Modifier.width(82.dp).fillMaxHeight()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Brush.verticalGradient(listOf(
+                                LocalTheme.current.hues.a.copy(alpha = .17f),
+                                LocalTheme.current.hues.b.copy(alpha = .10f),
+                                Color(0x22101828)
+                            )))
+                            .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .22f), RoundedCornerShape(18.dp))
+                            .padding(horizontal = 5.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        listOf(
+                            Triple("Canlı", Icons.Rounded.LiveTv, "live"),
+                            Triple("Filmler", Icons.Rounded.Movie, "movie"),
+                            Triple("Diziler", Icons.Rounded.Movie, "series"),
+                            Triple("Favori", Icons.Rounded.Favorite, "favorites"),
+                            Triple("Kaynak", Icons.Rounded.FolderOpen, "sources"),
+                            Triple("Ayarlar", Icons.Rounded.Settings, "settings")
+                        ).forEach { (label, icon, key) ->
+                            FocusBox(
+                                Modifier.fillMaxWidth().height(48.dp),
+                                RoundedCornerShape(12.dp),
+                                selected = tab == key,
+                                onClick = { tab = key; activeGroup = "Tümü" }
+                            ) { focused ->
+                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center) {
+                                    androidx.compose.material3.Icon(icon, null,
+                                        tint = if (focused || tab == key) LocalTheme.current.hues.a else Ink.muted,
+                                        modifier = Modifier.size(18.dp))
+                                    Text(label, color = if (focused || tab == key) Ink.text else Ink.muted,
+                                        fontSize = 8.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     if (settingsOnly || tab == "settings") {
                         IptvSettingsContent(
@@ -1588,6 +1618,18 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             GlassButton("İçeriklere dön", Icons.Rounded.LiveTv) { tab = "live" }
                         }
                     } else {
+                        if (sources.isNotEmpty()) {
+                            val (queryEditing, queryKeyboardGate) = rememberTvKeyboardGate()
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                readOnly = !queryEditing,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp).then(queryKeyboardGate),
+                                singleLine = true,
+                                label = { Text("Kanal, film veya dizi ara") },
+                                leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
+                            )
+                        }
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1610,16 +1652,6 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 GlassButton("İlk kaynağı ekle", Icons.Rounded.Add) { showAddDialog = true }
                             }
                         } else {
-                            val (queryEditing, queryKeyboardGate) = rememberTvKeyboardGate()
-                            OutlinedTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                readOnly = !queryEditing,
-                                modifier = Modifier.fillMaxWidth().then(queryKeyboardGate),
-                                singleLine = true,
-                                label = { Text("Kanal, film veya dizi ara") },
-                                leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) }
-                            )
                             val catalogEntries = entries.distinctBy { it.sourceId + "|" + it.id }.filterNot { item ->
                                 IptvPreferences.hideAdult(context) &&
                                     (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
@@ -1649,10 +1681,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             if (tab == "live") {
                                 val favoriteLiveItems = liveItems.filter { it.id in favorites }.distinctBy { it.sourceId + "|" + it.id }
                                 Row(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                                        .background(themeColor(Color(0x331B2B40), LocalTheme.current))
-                                        .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                        .background(Brush.horizontalGradient(listOf(
+                                            LocalTheme.current.hues.a.copy(alpha = .24f),
+                                            LocalTheme.current.hues.b.copy(alpha = .13f),
+                                            Color(0x221B2B40)
+                                        )))
+                                        .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .24f), RoundedCornerShape(15.dp))
+                                        .padding(horizontal = 13.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
