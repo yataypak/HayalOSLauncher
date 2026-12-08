@@ -17,6 +17,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -90,6 +91,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -467,6 +469,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
 fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
     var q by rememberSaveable { mutableStateOf("") }
+    var inputEnabled by rememberSaveable { mutableStateOf(false) }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val normalizedQuery = q.trim()
     val results = remember(apps, normalizedQuery) {
         if (normalizedQuery.isBlank()) apps.distinctBy { it.pkg }
@@ -478,7 +482,26 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
         PageHeader("Ara", "Uygulama adını yaz", onBack)
         OutlinedTextField(
             value = q, onValueChange = { q = it }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(0.6f),
+            readOnly = !inputEnabled,
+            modifier = Modifier.fillMaxWidth(0.6f)
+                .onFocusChanged { state ->
+                    if (!state.isFocused) {
+                        inputEnabled = false
+                        keyboard?.hide()
+                    }
+                }
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                        inputEnabled = true
+                        keyboard?.show()
+                        true
+                    } else false
+                }
+                .clickable {
+                    inputEnabled = true
+                    keyboard?.show()
+                },
             placeholder = { Text("Uygulama ara…") },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             colors = OutlinedTextFieldDefaults.colors(
