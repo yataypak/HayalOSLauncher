@@ -43,7 +43,10 @@ class HayalInstallStatusReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> {
                 val installedVersion = runCatching {
                     val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                    if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toString() else @Suppress("DEPRECATION") info.versionCode.toString()
+                    if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toString() else {
+                        @Suppress("DEPRECATION")
+                        info.versionCode.toString()
+                    }
                 }.getOrDefault("bilinmiyor")
                 saveState(prefs, "completed", "HayalOS güncellemesi başarıyla kuruldu. Yüklü sürüm kodu: $installedVersion")
                 Toast.makeText(context, "HayalOS güncellemesi kuruldu. Uygulama yeniden açılıyor.", Toast.LENGTH_LONG).show()
