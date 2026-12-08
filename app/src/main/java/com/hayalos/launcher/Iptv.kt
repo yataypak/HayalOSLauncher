@@ -1555,6 +1555,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 }
                             }
                             }
+                            }
                             if (sourceTestMessage.isNotBlank()) {
                                 Text(sourceTestMessage, color = Ink.muted, fontSize = 10.sp)
                             }
