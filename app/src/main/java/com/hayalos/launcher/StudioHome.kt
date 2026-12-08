@@ -155,6 +155,7 @@ object WidgetLayoutState {
     val surfaceEnabled = mutableStateMapOf<String, Boolean>()
     val customTitles = mutableStateMapOf<String, String>()
     val contentScales = mutableStateMapOf<String, Float>()
+    val alignments = mutableStateMapOf<String, Int>()
     private var loadedTheme: String? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val defaults = HayalWidgetKeys
@@ -167,6 +168,7 @@ object WidgetLayoutState {
         order.addAll((saved + defaults).distinct())
         defaults.forEach { key ->
             sizes[key] = prefs.getInt("size.$themeId.$key", 1).coerceIn(1, 2)
+            alignments[key] = prefs.getInt("alignment.$themeId.$key", 1).coerceIn(0, 2)
             customWidths[key] = prefs.contains("width.$themeId.$key")
             customHeights[key] = prefs.contains("height.$themeId.$key")
             widths[key] = prefs.getInt("width.$themeId.$key", defaultWidgetWidth(key)).coerceIn(120, 640)
@@ -238,6 +240,7 @@ object WidgetLayoutState {
                 .putInt("width.$themeId.$key", width(key))
                 .putInt("height.$themeId.$key", height(key))
                 .putFloat("contentScale.$themeId.$key", contentScale(key))
+                .putInt("alignment.$themeId.$key", alignments[key] ?: 1)
                 .putString("title.$themeId.$key", title(key))
                 .putInt("accent.$themeId.$key", accent(key))
                 .putInt("shape.$themeId.$key", shapes[key] ?: 0)
@@ -255,6 +258,12 @@ object WidgetLayoutState {
                 // SharedPreferences kaydı zaten tamamlandı; DataStore hatası uygulamayı düşürmemeli.
             }
         }
+    }
+
+    fun saveForAlignment(context: Context, themeId: String) {
+        val editor = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
+        defaults.forEach { key -> editor.putInt("alignment.$themeId.$key", (alignments[key] ?: 1).coerceIn(0, 2)) }
+        editor.apply()
     }
 
     fun move(context: Context, themeId: String, key: String, delta: Int) {
@@ -451,10 +460,11 @@ object WidgetLayoutState {
             customHeights[it] = false
             customTitles[it] = ""
             contentScales[it] = 1f
+            alignments[it] = 1
         }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.remove("width.$themeId.$it"); e.remove("height.$themeId.$it"); e.remove("title.$themeId.$it"); e.putFloat("contentScale.$themeId.$it", 1f); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0); e.putBoolean("surfaceEnabled.$themeId.$it", true); e.putFloat("surfaceAlpha.$themeId.$it", 0.16f); customWidths[it] = false; customHeights[it] = false }; e.apply() }
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("alignment.$themeId.$it", 1); e.remove("width.$themeId.$it"); e.remove("height.$themeId.$it"); e.remove("title.$themeId.$it"); e.putFloat("contentScale.$themeId.$it", 1f); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0); e.putBoolean("surfaceEnabled.$themeId.$it", true); e.putFloat("surfaceAlpha.$themeId.$it", 0.16f); customWidths[it] = false; customHeights[it] = false }; e.apply() }
         val migratedKeys = buildSet {
             add("order.$themeId"); add("visible.$themeId")
             defaults.forEach { key ->
@@ -862,7 +872,8 @@ private fun StudioHomeContent(ui: UiCtx) {
                 val visibleWidgetKeys = visible.toSet()
                 // Keep the grid cell capped to the saved width so the clock and other cards
                 // visibly respond to the width controls instead of stretching back to the row.
-                Column(Modifier.widthIn(max = customWidth.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                val horizontalAlignment = when (WidgetLayoutState.alignments[key] ?: 1) { 0 -> Alignment.Start; 2 -> Alignment.End; else -> Alignment.CenterHorizontally }
+                Column(Modifier.fillMaxWidth().wrapContentWidth(horizontalAlignment).width(customWidth.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     FocusBox(
                         Modifier.width(customWidth.dp).height(customHeight.dp)
                             .pointerInput(key, layoutId) {
@@ -905,6 +916,7 @@ private fun StudioHomeContent(ui: UiCtx) {
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        GlassButton("Hizala", Icons.Rounded.Tune) { WidgetLayoutState.alignments[key] = ((WidgetLayoutState.alignments[key] ?: 1) + 1) % 3; WidgetLayoutState.saveForAlignment(context, layoutId) }
                         // Widget'lar seçilerek grup hâlinde taşınabilir.
                         StudioAction(if (key in selectedWidgets) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked) {
                             selectedWidgets = if (key in selectedWidgets) selectedWidgets - key else selectedWidgets + key
