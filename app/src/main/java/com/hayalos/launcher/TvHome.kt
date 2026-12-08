@@ -1829,7 +1829,17 @@ private fun HayalTopNavItem(
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(theme.hues.b.copy(alpha = .28f), theme.panelFill.copy(alpha = .88f), themeColor(Color(0xFF070A0E), LocalTheme.current))))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(
+        Brush.linearGradient(
+            listOf(
+                Color(0xFF242416),
+                Color(0xFF111815),
+                Color(0xFF080D13),
+                Color(0xFF10131C),
+                Color(0xFF260F16)
+            )
+        )
+    )) {
         val narrow = maxWidth < 900.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
