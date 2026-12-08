@@ -107,6 +107,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
     val max = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     var vol by remember { mutableIntStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC)) }
     var muted by remember { mutableStateOf(try { audio.isStreamMute(AudioManager.STREAM_MUSIC) } catch (_: Exception) { false }) }
+    var expandedQuickTile by remember { mutableStateOf<String?>(null) }
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
     val s = ui.live.stats
@@ -151,8 +152,8 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                     IconBtn(Icons.Rounded.Close) { onDismiss() }
                 }
                 Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QTile("Wi‑Fi", if (s.netOn) s.net else "Çevrimdışı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, s.netOn, Modifier.weight(1f).fillMaxSize(), fr) { go { ui.system(Settings.ACTION_WIFI_SETTINGS) } }
-                    QTile("Bluetooth", when (btOn) { true -> "Açık"; false -> "Kapalı"; null -> "Yok" }, if (btOn == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, btOn == true, Modifier.weight(1f).fillMaxSize()) { go { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) } }
+                    QTile("Wi‑Fi", if (s.netOn) s.net else "Çevrimdışı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, s.netOn, Modifier.weight(1f).fillMaxSize(), fr) { expandedQuickTile = if (expandedQuickTile == "wifi") null else "wifi" }
+                    QTile("Bluetooth", when (btOn) { true -> "Açık"; false -> "Kapalı"; null -> "Yok" }, if (btOn == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, btOn == true, Modifier.weight(1f).fillMaxSize()) { expandedQuickTile = if (expandedQuickTile == "bluetooth") null else "bluetooth" }
                 }
                 if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(82.dp), forecast = true, editable = false)
                 // Ses kaydırıcısı: Sol/Sağ ile ayarlanır, OK ile sessize alır
