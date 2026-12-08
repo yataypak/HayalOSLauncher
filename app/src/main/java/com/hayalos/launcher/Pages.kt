@@ -326,8 +326,18 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
         Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 360.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF2101828)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Uygulama adı", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Yalnızca HayalOS içinde görünür. Orijinal uygulama değişmez.", color = Ink.muted, fontSize = 10.sp)
+            var editing by remember { mutableStateOf(false) }
+            val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
             OutlinedTextField(
-                value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                value = text, onValueChange = { text = it }, singleLine = true, readOnly = !editing,
+                modifier = Modifier.fillMaxWidth()
+                    .onFocusChanged { state -> if (!state.isFocused) { editing = false; keyboard?.hide() } }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                            editing = true; keyboard?.show(); true
+                        } else false
+                    }
+                    .clickable { editing = true; keyboard?.show() },
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink.text, unfocusedTextColor = Ink.text, focusedBorderColor = h.a, unfocusedBorderColor = Ink.line, cursorColor = h.a)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1617,10 +1627,20 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         }
         val pageContent: @Composable () -> Unit = {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                var settingsSearchEditing by remember { mutableStateOf(false) }
+                val settingsKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                 OutlinedTextField(
                     value = settingQuery,
                     onValueChange = { settingQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = !settingsSearchEditing,
+                    modifier = Modifier.fillMaxWidth()
+                        .onFocusChanged { state -> if (!state.isFocused) { settingsSearchEditing = false; settingsKeyboard?.hide() } }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                                settingsSearchEditing = true; settingsKeyboard?.show(); true
+                            } else false
+                        }
+                        .clickable { settingsSearchEditing = true; settingsKeyboard?.show() },
                     singleLine = true,
                     placeholder = { Text("Bu kategoride ayar ara…", color = Ink.muted) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Ayar ara", tint = LocalTheme.current.hues.a) },
