@@ -406,7 +406,7 @@ private fun HayalMediaHome(ui: UiCtx) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         HomeHeader(ui, Modifier.fillMaxWidth().height(42.dp), onSu = { suOpen = true })
-        HomeInfoStrip(ui, Modifier.fillMaxWidth().height(94.dp))
+        HomeInfoStrip(ui, Modifier.fillMaxWidth().height(108.dp))
 
         Row(Modifier.fillMaxWidth().weight(1.08f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FeatureHero(
