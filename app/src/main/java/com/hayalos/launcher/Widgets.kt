@@ -1140,7 +1140,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             )
     ) {
         val referenceTileWidth = if (dockItems.isEmpty()) 72.dp else
-            ((maxWidth - (if (showAllButton) 62.dp else 0.dp) - (dockItems.size - 1).coerceAtLeast(0) * 3.dp) / dockItems.size).coerceIn(64.dp, 170.dp)
+            ((maxWidth - (if (showAllButton) 62.dp else 0.dp) - 3.dp * (dockItems.size - 1).coerceAtLeast(0).toFloat()) / dockItems.size.toFloat()).coerceIn(64.dp, 170.dp)
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (dockItems.isEmpty()) {
