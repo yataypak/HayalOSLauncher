@@ -64,14 +64,14 @@ val TvStoreSourcePresets = listOf(
         "fdroid",
         "F-Droid",
         "Özgür ve açık kaynak Android uygulamaları için resmî depo.",
-        "https://f-droid.org/en/packages/",
+        "https://f-droid.org/repo/",
         false
     ),
     TvStoreSourcePreset(
         "izzy",
         "IzzyOnDroid",
         "Geliştirici kaynaklarından derlenen, imzalı F-Droid uyumlu açık kaynak depo kataloğu.",
-        "https://apt.izzysoft.de/fdroid/",
+        "https://apt.izzysoft.de/fdroid/repo/",
         false
     ),
     TvStoreSourcePreset(
