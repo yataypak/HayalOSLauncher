@@ -165,6 +165,46 @@ private fun CompactStatusChip(
 }
 
 @Composable
+private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    val weather = ui.live.weather
+    val days = weather?.days.orEmpty().take(5)
+    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
+        Row(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                .background(if (focused) Color(0x334FC7D8) else Color(0xAA22252A))
+                .border(1.dp, if (focused) Color(0xFF72DDE0) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 3.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (days.isNotEmpty()) {
+                days.forEach { day ->
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(day.label.take(3).uppercase(Locale("tr")), color = Color(0xFFBFC8D4), fontSize = 5.sp, maxLines = 1)
+                        AnimatedWeatherGlyph(day.code, Color(0xFFFFD36F), Modifier.size(13.dp), windy = weather.wind >= 25)
+                        Text("${day.max}°", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            } else {
+                if (weather != null) {
+                    AnimatedWeatherGlyph(weather.code, Color(0xFFFFD36F), Modifier.size(17.dp), windy = weather.wind >= 25)
+                    Column {
+                        Text("HAVA", color = Color(0xFFBFC8D4), fontSize = 6.sp)
+                        Text("${weather.temp}°C", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Text(if (ui.live.weatherFailed) "Hava verisi yok" else "Hava yükleniyor", color = Color.White, fontSize = 7.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false, ultraCompact: Boolean = false) {
     var showQuickSettings by remember { mutableStateOf(false) }
     var showMarketDialog by remember { mutableStateOf(false) }
@@ -250,11 +290,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)) {
-        CompactStatusChip("HAVA", weatherValue, widths[0], iconOnly = ultraCompact, onClick = { showWeatherForecast = true }) { focused ->
-            if (weather != null) AnimatedWeatherGlyph(weather.code, hues.a,
-                Modifier.size(if (ultraCompact) 16.dp else if (narrow) 19.dp else 22.dp), windy = weather.wind >= 25)
-            else Text("°", color = hues.a, fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 21.sp, fontWeight = FontWeight.Light)
-        }
+        CompactFiveDayWeatherStrip(
+            ui,
+            width = when { ultraCompact -> 27.dp; narrow -> 94.dp; compact -> 112.dp; else -> 122.dp },
+            onClick = { showWeatherForecast = true }
+        )
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
             Text(fx?.title?.take(1) ?: "₺", color = hues.a, fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
