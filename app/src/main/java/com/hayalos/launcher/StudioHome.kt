@@ -288,6 +288,29 @@ object WidgetLayoutState {
         moveTo(context, themeId, key, targetRow * count + targetColumn)
     }
 
+    /** Seçilen widget grubunu, kendi sırasını koruyarak görünür yerleşimde birlikte taşır. */
+    fun moveVisibleGroup(context: Context, themeId: String, keys: Set<String>, delta: Int, visibleKeys: Set<String>) {
+        if (keys.isEmpty() || delta == 0) return
+        val visibleOrder = order.filter { it in visibleKeys }.toMutableList()
+        val selected = keys intersect visibleOrder.toSet()
+        if (selected.isEmpty()) return
+        repeat(kotlin.math.abs(delta)) {
+            val indices = visibleOrder.indices.filter { visibleOrder[it] in selected }
+            val ordered = if (delta < 0) indices else indices.asReversed()
+            ordered.forEach { index ->
+                val target = index + if (delta < 0) -1 else 1
+                if (target in visibleOrder.indices && visibleOrder[target] !in selected) {
+                    val item = visibleOrder[index]
+                    visibleOrder[index] = visibleOrder[target]
+                    visibleOrder[target] = item
+                }
+            }
+        }
+        val positions = order.indices.filter { order[it] in visibleKeys }
+        positions.forEachIndexed { index, position -> order[position] = visibleOrder[index] }
+        save(context, themeId)
+    }
+
     fun moveVisibleDirectional(
         context: Context, themeId: String, key: String, dx: Int, dy: Int,
         columns: Int, visibleKeys: Set<String>
@@ -781,6 +804,7 @@ private fun StudioHomeContent(ui: UiCtx) {
     var showResetLayout by remember { mutableStateOf(false) }
     var layoutProfile by remember(themeId) { mutableStateOf("standart") }
     var widgetCategory by remember { mutableStateOf("Tümü") }
+    var selectedWidgets by remember(themeId, layoutProfile) { mutableStateOf(setOf<String>()) }
     val layoutId = "$themeId.$layoutProfile"
     LaunchedEffect(layoutId) { WidgetLayoutState.load(context, layoutId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
@@ -813,6 +837,17 @@ private fun StudioHomeContent(ui: UiCtx) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Tümü", "Bilgi", "Medya", "Araçlar").forEach { category ->
                 GlassButton(category, Icons.Rounded.FilterList, selected = widgetCategory == category) { widgetCategory = category }
+            }
+        }
+        if (selectedWidgets.isNotEmpty()) {
+            val groupKeys = selectedWidgets intersect visible.toSet()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${groupKeys.size} seçili", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                GlassButton("Sola", Icons.Rounded.KeyboardArrowLeft) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, -1, visible.toSet()) }
+                GlassButton("Sağa", Icons.Rounded.KeyboardArrowRight) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, 1, visible.toSet()) }
+                GlassButton("Yukarı", Icons.Rounded.KeyboardArrowUp) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, -columns, visible.toSet()) }
+                GlassButton("Aşağı", Icons.Rounded.KeyboardArrowDown) { WidgetLayoutState.moveVisibleGroup(context, layoutId, groupKeys, columns, visible.toSet()) }
+                GlassButton("Seçimi temizle", Icons.Rounded.Close) { selectedWidgets = emptySet() }
             }
         }
         LazyVerticalGrid(
@@ -870,6 +905,10 @@ private fun StudioHomeContent(ui: UiCtx) {
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(widgetTitle(key), color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        // Widget'lar seçilerek grup hâlinde taşınabilir.
+                        StudioAction(if (key in selectedWidgets) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked) {
+                            selectedWidgets = if (key in selectedWidgets) selectedWidgets - key else selectedWidgets + key
+                        }
                         // Düzenleme yalnızca uzun basışa bağlı kalmasın: TV kumandasında
                         // odaklanıp OK ile açılabilen görünür bir işlem de sun.
                         StudioAction(Icons.Rounded.Edit) { editingWidget = key }
