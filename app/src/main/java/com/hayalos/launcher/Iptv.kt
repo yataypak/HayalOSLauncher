@@ -1829,64 +1829,72 @@ private fun IptvEntryRow(
     onClick: () -> Unit
 ) {
     val poster = item.kind == "movie" || item.kind == "series"
-    Panel(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (item.logo.isNotBlank()) {
-                AsyncImage(
-                    model = item.logo,
-                    contentDescription = item.name,
-                    modifier = Modifier.size(
-                        width = if (poster) 66.dp else 54.dp,
-                        height = if (poster) 94.dp else 54.dp
-                    ).clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
-                        .background(Color(0xFF162235)),
-                    contentScale = ContentScale.Crop
+    val accent = LocalTheme.current.hues.a
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) accent.copy(alpha = .24f) else Color(0xAA172438))
+            .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (item.logo.isNotBlank()) {
+            AsyncImage(
+                model = item.logo,
+                contentDescription = item.name,
+                modifier = Modifier.size(
+                    width = if (poster) 66.dp else 54.dp,
+                    height = if (poster) 94.dp else 54.dp
+                ).clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
+                    .background(Color(0xFF162235)),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                Modifier.size(width = if (poster) 66.dp else 54.dp, height = if (poster) 94.dp else 54.dp)
+                    .clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
+                    .background(Color(0xFF162235)),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.Icon(
+                    if (poster) Icons.Rounded.Movie else Icons.Rounded.LiveTv,
+                    null,
+                    tint = accent,
+                    modifier = Modifier.size(25.dp)
                 )
-            } else {
-                Box(
-                    Modifier.size(width = if (poster) 66.dp else 54.dp, height = if (poster) 94.dp else 54.dp)
-                        .clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
-                        .background(Color(0xFF162235)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    androidx.compose.material3.Icon(
-                        if (poster) Icons.Rounded.Movie else Icons.Rounded.LiveTv,
-                        null,
-                        tint = LocalTheme.current.hues.a,
-                        modifier = Modifier.size(25.dp)
-                    )
-                }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(item.name, color = Ink.text, fontSize = 13.sp, maxLines = 2)
-                Text(item.group.ifBlank { if (poster) "Film / dizi" else "Canlı yayın" }, color = Ink.muted, fontSize = 10.sp, maxLines = 1)
-                if (item.description.isNotBlank() && poster) {
-                    Text(item.description, color = Ink.muted, fontSize = 9.sp, maxLines = 2)
-                }
-                if (item.versionLabel.isNotBlank() && poster) {
-                    Text(item.versionLabel, color = LocalTheme.current.hues.a, fontSize = 9.sp, maxLines = 1)
-                }
-                if (epgLine.isNotBlank()) {
-                    Text(epgLine, color = LocalTheme.current.hues.a, fontSize = 9.sp, maxLines = 1)
-                }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(item.name, color = Color.White, fontSize = 13.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
+            Text(item.group.ifBlank { if (poster) "Film / dizi" else "Canlı yayın" }, color = Color(0xFFB8C4D3), fontSize = 10.sp, maxLines = 1)
+            if (item.description.isNotBlank() && poster) {
+                Text(item.description, color = Color(0xFFB8C4D3), fontSize = 9.sp, maxLines = 2)
             }
-            TextButton(onClick = onFavorite) {
+            if (item.versionLabel.isNotBlank() && poster) {
+                Text(item.versionLabel, color = accent, fontSize = 9.sp, maxLines = 1)
+            }
+            if (epgLine.isNotBlank()) {
+                Text(epgLine, color = accent, fontSize = 9.sp, maxLines = 1)
+            }
+        }
+        FocusBox(Modifier.size(38.dp), RoundedCornerShape(10.dp), selected = favorite, onClick = onFavorite) { favoriteFocused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(
                     Icons.Rounded.Favorite,
                     contentDescription = "Favori",
-                    tint = if (favorite) LocalTheme.current.hues.a else Ink.muted
+                    tint = if (favorite || favoriteFocused) Color(0xFFFF6688) else Color(0xFFB8C4D3)
                 )
             }
-            androidx.compose.material3.Icon(
-                Icons.Rounded.PlayArrow,
-                contentDescription = "Oynat",
-                tint = LocalTheme.current.hues.a
-            )
         }
+        androidx.compose.material3.Icon(
+            Icons.Rounded.PlayArrow,
+            contentDescription = "Oynat",
+            tint = accent
+        )
     }
 }
 
