@@ -1694,7 +1694,14 @@ private fun HayalTopNavItem(
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFD66B),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
-            Text(label, color = if (suStyle) Color(0xFF9FF5E7) else if (active) Color(0xFFFFE08A) else Color.White,
+            val displayLabel = if (ultraCompact) when (label) {
+                "UYGULAMALAR" -> "UYG."
+                "HAYSTORE" -> "MAĞAZA"
+                "AYARLAR" -> "AYAR"
+                "CANLI TV" -> "TV"
+                else -> label
+            } else label
+            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) Color(0xFFFFE08A) else Color.White,
                 fontSize = if (ultraCompact) 6.sp else if (compact) 7.5.sp else 8.5.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
         }
