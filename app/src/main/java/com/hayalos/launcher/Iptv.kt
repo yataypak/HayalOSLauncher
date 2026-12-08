@@ -489,8 +489,62 @@ private fun iptvMatchesCountry(entry: IptvEntry, country: IptvCountry?): Boolean
     return country.terms.any { haystack.contains(it) }
 }
 
+data class IptvHomeItem(
+    val id: String,
+    val title: String,
+    val logo: String,
+    val group: String,
+    val kind: String
+)
+
+data class IptvHomeFeedState(
+    val loading: Boolean = true,
+    val configured: Boolean = false,
+    val error: String = "",
+    val movies: List<IptvHomeItem> = emptyList(),
+    val series: List<IptvHomeItem> = emptyList(),
+    val channels: List<IptvHomeItem> = emptyList()
+)
+
+/** Ana ekranda yalnızca kullanıcının kendi IPTV kaynağındaki gerçek içerikleri gösterir. */
 @Composable
-fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
+fun rememberIptvHomeFeed(): IptvHomeFeedState {
+    val context = LocalContext.current
+    var feed by remember { mutableStateOf(IptvHomeFeedState()) }
+    LaunchedEffect(context) {
+        val source = IptvVault.load(context).firstOrNull()
+        if (source == null) {
+            feed = IptvHomeFeedState(loading = false, configured = false)
+        } else {
+            feed = IptvHomeFeedState(loading = true, configured = true)
+            val result = runCatching { IptvRepository.load(context, source) }
+            result.onSuccess { entries ->
+                fun map(kind: String) = entries.filter { it.kind == kind }.take(12).map {
+                    IptvHomeItem(it.id, it.name, it.logo, it.group, it.kind)
+                }
+                feed = IptvHomeFeedState(
+                    loading = false,
+                    configured = true,
+                    movies = map("movie"),
+                    series = map("series"),
+                    channels = map("live")
+                )
+            }.onFailure {
+                feed = IptvHomeFeedState(loading = false, configured = true,
+                    error = it.message ?: "IPTV içeriği yüklenemedi.")
+            }
+        }
+    }
+    return feed
+}
+
+@Composable
+fun IptvPage(
+    ui: UiCtx,
+    onBack: () -> Unit,
+    settingsOnly: Boolean = false,
+    initialTab: String = "live"
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sources by remember { mutableStateOf(IptvVault.load(context)) }
@@ -498,7 +552,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var entries by remember { mutableStateOf(emptyList<IptvEntry>()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf(if (settingsOnly) "settings" else "live") }
+    var tab by remember { mutableStateOf(if (settingsOnly) "settings" else initialTab) }
     var query by remember { mutableStateOf("") }
     var activeGroup by remember { mutableStateOf("Tümü") }
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
