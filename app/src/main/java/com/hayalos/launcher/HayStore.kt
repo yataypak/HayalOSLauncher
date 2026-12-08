@@ -728,6 +728,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     }
                 }
             }
+        }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF111A25)).padding(11.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(if (server.isBlank()) Icons.Rounded.CloudOff else Icons.Rounded.Apps, null,
