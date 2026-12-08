@@ -12,7 +12,7 @@
 1. Ana ekran tek sayfada ve tek bakışta bütün ana rafları gösterecek. Kullanıcı film/dizi/kanal raflarını görmek için ayrı sayfaya geçmek veya uzun dikey kaydırma yapmak zorunda kalmayacak.
 2. Üst navigasyon yataydır. Ana sayfada sol taraftan açılan kalıcı bir yan menü kullanılmayacak.
 3. Referanstaki koyu, sıcak siyah/füme zemin; yarı saydam füme üst kapsül; ince kenarlıklar; kontrollü altın vurgular ve renkli eğimli kategori etiketleri korunacak.
-4. Film/dizi görselleri poster/kapak oranında ve kırpımı kontrollü; kanal kutuları logo odaklı olacak. Aynı görseli farklı içeriklere tekrar tekrar atamak kabul edilmeyecek.
+4. Film/dizi raf kartları dikey poster değil, geniş yatay sinematik görsel kartlardır (yaklaşık 1.9:1); hero afişi bundan da geniş ayrı bir banner'dır (yaklaşık 2.86:1). Kanal kutuları logo odaklıdır. Aynı görseli farklı içeriklere tekrar tekrar atamak kabul edilmeyecek.
 5. Ekrandaki her etkileşim TV kumandasıyla erişilebilir olacak. Odak, seçili kategori ve basılı/aktif durumları görsel olarak ayırt edilecek.
 6. Tasarım TV çözünürlüğüne göre ölçeklenecek; 1536 × 864 referans oranı temel alınacak. Daha küçük ekranlarda elemanlar orantılı sıkıştırılacak, bölümler kaybolmayacak.
 7. Tema değiştirme, kaynak yönetimi, widget ayarları ve uygulama yönetimi gibi mevcut işlevler korunacak. Görsel referans, ana ekran yerleşiminin hedefidir; diğer ekranların temasını değiştirmek için gerekçe değildir.
@@ -66,22 +66,36 @@ Bu küçük kutular bağımsız widget gibi çalışmalı; yalnızca resim/dekor
 
 ## 4. Öne çıkan afiş ve “İzlemeye Devam Et” alanı
 
-### 4.1 Sol büyük afiş
-- Referansta yaklaşık 440 × 153 px oranında yatay, geniş görsel kart.
-- Büyük film/öne çıkan içerik görseli tam alanı doldurur; görselin üstüne okunaklı başlık ve kısa tür/kaynak bilgisi gelir.
-- Sol alt/alt bölgeye küçük oynat/izle eylemi yerleşir.
-- Alt kenarda sayfa noktaları ve önceki/sonraki okları; örnek sayaç “1 / 15”.
-- Kenarlar yuvarlatılmış; ince soğuk mavi/füme çerçeve ve seçiliyken belirgin odak çerçevesi.
-- Afiş otomatik dönebilir; kumanda odağı afişteyken otomatik geçiş durmalı. Sol/sağ tuşları afişler arasında gezmeli; OK içeriği açmalı.
+Bu alanın görsel hiyerarşisi çok belirgindir: solda tek büyük, sinematik yatay hero afiş; sağında ise daha dar yükseklikte değil, aynı genel yüksekliği paylaşan 3 sütun × 2 satır devam kartları bulunur. Hero afiş ile devam kartları aynı kart şablonu değildir.
 
-### 4.2 Sağ “İzlemeye Devam Et”
-- Başlık, afişin sağ üstünde.
-- Altında 3 sütun × 2 satır olmak üzere 6 küçük devam kartı.
-- Her kartta solda küçük yatay kapak, sağda içerik adı, bölüm/sezon veya kaynak bilgisi, ince izleme ilerleme çubuğu ve “Devam et” durumu.
-- Kartlar koyu füme zeminli, ince kenarlıklı, az yuvarlatılmış.
-- İçerik adı tek/iki satırda taşmadan gösterilir.
-- Veri yoksa aynı ölçüyü koruyan sade boş durum kartı görünür; alanın yüksekliği çökmez.
-- Kumanda odağı kartlar arasında soldan sağa, satır satır doğal ilerler; OK kaldığı yerden oynatır.
+### 4.1 Sol büyük hero afiş — ayrı tasarım
+- Görselde yaklaşık x=64–502, y=136–289 aralığında; yaklaşık 438 × 153 px. En-boy oranı yaklaşık 2.86:1. Bu, klasik dikey film posteri değildir; geniş yatay sinematik vitrin/banner afişidir.
+- Kartın tamamı tek bir geniş görsel kompozisyonudur. Görsel sağ tarafa doğru karakterleri/ana sahneyi taşır; sol tarafta koyu, metin okunabilirliği sağlayan bir alan/karartma bulunur. Sol metin alanı ayrı bir kutu gibi sertçe ayrılmaz; arka plan görseline yumuşak gradyanla karışır.
+- Büyük beyaz içerik başlığı sol üst-orta bölgede yer alır (örnekte “Inside Out 2”).
+- Başlığın altında daha küçük ve düşük kontrastlı tür/kaynak satırı bulunur (örnekte “Tüm filmler • Ağ”).
+- Sol alt tarafta küçük, yuvarlatılmış koyu “İzle” düğmesi ve oynat üçgeni vardır.
+- Alt orta bölümde sayfalama noktaları bulunur; seçili sayfa kısa, beyaz, yatay kapsül; diğer sayfalar küçük gri dairelerdir.
+- Sağ alt bölümde sol/sağ okları ve “1 / 15” sayacı bulunur. Sayfalama kontrolleri afişin içine gömülüdür; dışarıda ayrı navigasyon şeridi değildir.
+- Kartın köşeleri yaklaşık 14–16 px hissinde yuvarlatılmıştır; ince mavi/füme kontur ve hafif dış parıltı vardır.
+- Hero görseli kendi oranını koruyarak crop/fill edilir; başlık, düğme ve sayfalama görselin üst katmanlarıdır. Afiş metinleri görselin içine yakılmış tek bir bitmap olmak zorunda değildir; uygulama katmanları olarak erişilebilir olmalıdır.
+- Afiş değişimi otomatik olabilir; kumanda odağı afişteyken veya kullanıcı etkileşimdeyken otomatik geçiş durmalıdır. Sol/sağ tuşları sayfayı değiştirir; OK/İzle içeriği açar.
+
+### 4.2 Sağ “İzlemeye Devam Et” — altı yatay mini kart
+- Başlık, devam alanının sol üstünde; hero afişin sağında yer alır.
+- Altında tam 3 sütun × 2 satır olmak üzere 6 yatay kart bulunur.
+- Her kart yaklaşık 300 × 57 px hissindedir; hero afişten daha ince ve yataydır.
+- Kartın solunda yaklaşık 80 × 42 px boyutunda küçük yatay bölüm/film karesi bulunur. Bu küçük görsel kartın yaklaşık dörtte birini kaplar.
+- Sağında bölüm/sezon kodu ve içerik adı üst satırda; “Devam et” veya bölüm bilgisi gibi daha küçük yardımcı metin alt satırda yer alır.
+- Kartın alt kısmında ince, yatay izleme ilerleme çizgisi vardır; dolu kısım izleme oranını gösterir.
+- Koyu füme yüzey, ince açık füme kontur ve yaklaşık 10 px yuvarlatılmış köşeler kullanılır.
+- Altı kartın aralıkları eşit; 3 sütun aynı genişlikte, iki satır aynı yüksekliktedir.
+- Veri yoksa aynı geometriyi koruyan boş durum görünür; alanın yüksekliği çökmez.
+- Kumanda odağı kartlar arasında soldan sağa, satır satır ilerler; OK kaldığı yerden oynatır.
+
+### 4.3 Hero ile devam kartlarının ilişkisi
+- Hero solda yaklaşık alanın üçte birini, devam bölümü sağda yaklaşık üçte ikisini kullanır.
+- İki alanın üst ve alt sınırları aynı hizaya yakın olmalıdır; devam kartlarının iki satırı hero afişin yüksekliğini dengeler.
+- Hero afişi film rafındaki küçük yatay kartlarla aynı boyutta veya aynı şablonda yapılmayacaktır. Hero ayrı bir vitrin bileşenidir.
 
 ## 5. Film, dizi ve kanal rafları
 
@@ -107,8 +121,8 @@ Bu küçük kutular bağımsız widget gibi çalışmalı; yalnızca resim/dekor
 
 ### 5.3 Film ve dizi poster kartları
 - Referansta tek sıra yatay poster/kapak kartları; kartların yatay genişliği ve yüksekliği sabit.
-- Kart görseli tüm alanı kaplar; alt kısımda yumuşak siyah gradyan üzerinde başlık ve kısa durum (“Devam et” vb.) görünür.
-- Film ve dizi kartlarında görsel oranı ve yazı yerleşimi tutarlı.
+- Kart yaklaşık 204 × 105 px oranında geniş yatay görseldir (yaklaşık 1.94:1); dikey poster değildir. Görsel tüm kartı kaplar; alt kısımda yumuşak siyah gradyan üzerinde başlık ve kısa durum (“Devam et” vb.) görünür.
+- Film ve dizi kartlarında geniş yatay görsel oranı ve yazı yerleşimi tutarlı; içerik görseli dikey poster biçiminde zorlanmaz.
 - Köşeler yaklaşık 8–10 px hissinde yuvarlatılmış; ince koyu kenar ve seçiliyken açık/altın odak çizgisi.
 - Afişler birbirinden farklı ve doğru içeriğe ait olmalı. Poster URL’si yoksa yanlış poster göstermemeli; nötr placeholder kullanmalı.
 - Kart OK ile ilgili film/dizi/uygulama oynatıcısını açmalı. Uzun basma mevcut uygulama menüsü davranışıyla çakışmamalı.
@@ -207,7 +221,7 @@ Her aşamada ayrı derleme ve kontrol yapılır. Bir aşama derlenmeden sonraki 
 - [ ] Hero afişi solda; devam et 3 sütun × 2 satır sağda.
 - [ ] Film, dizi ve kanal rafları aynı anda tek ekranda.
 - [ ] Her rafın solunda dikey başlık ve üstünde eğimli renkli kategori şeridi.
-- [ ] Film/dizi kartları gerçek ve doğru posterlerle; kanal kartları doğru logolarla.
+- [ ] Film/dizi kartları doğru içeriklere ait yatay kapak/sahne görselleriyle; kanal kartları doğru logolarla.
 - [ ] Alt dock tek sıra, yatay, eğimli ve renkli uygulama ikonlarıyla.
 - [ ] Bütün görünür öğeler TV kumandasıyla odaklanabilir ve kullanılabilir.
 - [ ] Odak/aktif/boş/yükleniyor durumları tutarlı.
