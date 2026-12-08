@@ -1217,15 +1217,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
 
-    LaunchedEffect(movieItems.size, featuredFocused) {
-        if (movieItems.size > 1 && !featuredFocused) {
-            while (true) {
-                delay(6_000L)
-                featuredIndex = (featuredIndex + 1) % movieItems.size
-            }
-        }
-    }
-
     LaunchedEffect(context) {
         delay(500L)
         while (true) {
@@ -1357,6 +1348,15 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             .take(15)
     }
 
+    LaunchedEffect(featuredItems.size, featuredFocused) {
+        if (featuredItems.size > 1 && !featuredFocused) {
+            while (true) {
+                delay(6_000L)
+                featuredIndex = (featuredIndex + 1) % featuredItems.size
+            }
+        }
+    }
+
     Column(
         modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
@@ -1375,7 +1375,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         detectHorizontalDragGestures(
                             onHorizontalDrag = { _, amount -> dragDistance += amount },
                             onDragEnd = {
-                                if (movieItems.isNotEmpty() && kotlin.math.abs(dragDistance) > 42f) {
+                                if (featuredItems.isNotEmpty() && kotlin.math.abs(dragDistance) > 42f) {
                                     featuredIndex = if (dragDistance < 0f)
                                         (featuredIndex + 1) % featuredItems.size
                                     else (featuredIndex - 1 + featuredItems.size) % featuredItems.size
@@ -1423,7 +1423,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     Row(Modifier.align(Alignment.BottomEnd).padding(start = 4.dp, end = 8.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
-                            onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }) { focusedArrow ->
+                            onClick = { if (featuredItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }) { focusedArrow ->
                             Text("‹", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
                                 fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
@@ -1435,7 +1435,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         Text("${if (featuredItems.isEmpty()) 1 else featuredIndex % featuredItems.size + 1} / ${featuredItems.size.coerceAtLeast(1).coerceAtMost(15)}",
                             color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Medium)
                         FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
-                            onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % featuredItems.size }) { focusedArrow ->
+                            onClick = { if (featuredItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % featuredItems.size }) { focusedArrow ->
                             Text("›", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
                                 fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
