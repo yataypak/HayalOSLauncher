@@ -1765,7 +1765,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         if (sources.isEmpty()) {
                             Panel(Modifier.fillMaxWidth().weight(1f)) {
                                 Text("İzlemeye başlamak için bir kaynak ekle.", color = Ink.text, fontSize = 18.sp)
-                                Text("M3U / M3U8 bağlantısı, cihazdan .m3u dosyası veya Xtream Codes bilgileri ekleyebilirsin.", color = Ink.muted, fontSize = 12.sp)
+                                Text("M3U / M3U8, JSON, Stremio manifesti, yerel liste dosyası veya kendi Xtream Codes hesabını ekleyebilirsin.", color = Ink.muted, fontSize = 12.sp)
                                 GlassButton("İlk kaynağı ekle", Icons.Rounded.Add) { showAddDialog = true }
                             }
                         } else {
@@ -2401,13 +2401,13 @@ private fun IptvSettingsContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Kaynak yönetimi", color = Ink.text, fontSize = 18.sp)
-                Text("M3U URL, yerel liste dosyası ve Xtream hesabını yönet.", color = Ink.muted, fontSize = 11.sp)
+                Text("M3U, JSON, Stremio manifesti, yerel dosya ve kendi Xtream hesabını yönet.", color = Ink.muted, fontSize = 11.sp)
             }
             GlassButton("Kaynak ekle", Icons.Rounded.Add, onClick = onAdd)
         }
         Panel(Modifier.fillMaxWidth()) {
-            Text("Hazır GitHub topluluk kaynakları", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text("Bir kaynağa dokun; bağlantı mevcut kaynaklarına eklenir ve içerikler otomatik yüklenir. Kaynaklar herkese açık listelerdir; yayınların çalışması ve kullanım hakkı kaynağa bağlıdır.", color = Ink.muted, fontSize = 10.sp)
+            Text("Hazır açık yayın listeleri", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Bir kaynağa dokunarak ekleyebilirsin. Bunlar topluluk tarafından paylaşılan herkese açık bağlantılardır; her kanalın erişilebilirliği ve yayın hakkı ayrıca değişebilir. Sadece kullanım hakkına sahip olduğun içerikleri izle.", color = Ink.muted, fontSize = 10.sp)
             val communitySources = listOf(
                 Triple("IPTV-ORG • Dünya", "https://iptv-org.github.io/iptv/index.m3u", ""),
                 Triple("IPTV-ORG • Türkiye", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
