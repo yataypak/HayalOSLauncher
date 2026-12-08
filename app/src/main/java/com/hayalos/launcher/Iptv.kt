@@ -2148,13 +2148,34 @@ private fun IptvEntryRow(
                 Column(Modifier.heightIn(max = 440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (item.kind == "live") {
-                        if (todayPrograms.isEmpty()) Text("Bu kanal için bugüne ait EPG programı bulunamadı.", color = Ink.muted, fontSize = 12.sp)
+                        val now = System.currentTimeMillis()
+                        if (todayPrograms.isEmpty()) {
+                            Text("Bu kanal için bugüne ait EPG programı bulunamadı.", color = Ink.muted, fontSize = 12.sp)
+                        }
                         todayPrograms.forEach { program ->
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                .background(themeColor(Color(0x221B2B40), LocalTheme.current)).padding(8.dp)) {
-                                Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.startMillis))} – ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.endMillis))}",
-                                    color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text(program.title, color = Ink.text, fontSize = 12.sp)
+                            val isCurrent = now >= program.startMillis && now < program.endMillis
+                            val progress = ((now - program.startMillis).toFloat() /
+                                (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (isCurrent) accent.copy(alpha = .16f) else themeColor(Color(0x221B2B40), LocalTheme.current))
+                                .border(if (isCurrent) 1.5.dp else 1.dp,
+                                    if (isCurrent) accent.copy(alpha = .85f) else accent.copy(alpha = .16f),
+                                    RoundedCornerShape(12.dp))
+                                .padding(horizontal = 11.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.startMillis))} – ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.endMillis))}",
+                                        color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.weight(1f))
+                                    if (isCurrent) Text("ŞİMDİ YAYINDA", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                }
+                                Text(program.title, color = Ink.text, fontSize = 12.sp, fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium)
+                                if (isCurrent) {
+                                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp))
+                                        .background(accent.copy(alpha = .20f))) {
+                                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                                    }
+                                }
                             }
                         }
                     } else {
