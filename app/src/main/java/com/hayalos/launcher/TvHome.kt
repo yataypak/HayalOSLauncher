@@ -153,7 +153,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
     } ?: "Vakit bilgisi yok"
     val widths = when {
-        narrow -> listOf(42.dp, 44.dp, 56.dp, 46.dp)
+        narrow -> listOf(38.dp, 40.dp, 48.dp, 40.dp)
         compact -> listOf(62.dp, 66.dp, 82.dp, 66.dp)
         else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
     }
@@ -1235,10 +1235,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 184.dp else 224.dp),
+            Modifier.fillMaxWidth().height(if (compact) 129.dp else 157.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val featured = movieItems.firstOrNull()
@@ -1322,8 +1322,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
+        MosaicShelfDivider()
         MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
+        MosaicShelfDivider()
         MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", actionLabel = "DÜZENLE",
             onEntryClick = { item ->
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
@@ -1494,6 +1496,14 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 }
 
 @Composable
+private fun MosaicShelfDivider() {
+    Box(
+        Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
+            .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x66B88618), Color(0xFFFFD45A), Color(0x66B88618), Color.Transparent)))
+    )
+}
+
+@Composable
 private fun MosaicContentShelf(
     title: String,
     entries: List<MosaicMediaEntry>,
@@ -1531,7 +1541,7 @@ private fun MosaicContentShelf(
                 color = Color(0xFFFFD65C), fontSize = 7.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     modifier = Modifier.weight(1f).fillMaxHeight().focusGroup(),
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
@@ -1539,7 +1549,7 @@ private fun MosaicContentShelf(
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val categoryColor = HayalCategoryPalette[index % HayalCategoryPalette.size]
-                FocusBox(Modifier.height(23.dp).widthIn(min = 48.dp, max = 108.dp),
+                FocusBox(Modifier.height(17.dp).widthIn(min = 40.dp, max = 92.dp),
                     HayalCategoryRibbonShape(),
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
@@ -1553,11 +1563,11 @@ private fun MosaicContentShelf(
                                 if (focused) Color.White else Color.White.copy(alpha = .24f),
                                 HayalCategoryRibbonShape()
                             )
-                            .padding(start = 10.dp, end = 13.dp),
+                            .padding(start = 7.dp, end = 9.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(category, color = Color.White,
-                            fontSize = 7.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
+                            fontSize = 6.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
                             maxLines = 1)
                     }
                 }
@@ -1621,20 +1631,21 @@ private fun HayalTopNavItem(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean = false,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
-    FocusBox(Modifier.widthIn(min = 54.dp, max = 86.dp).height(48.dp), androidx.compose.foundation.shape.CutCornerShape(8.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.widthIn(min = if (compact) 44.dp else 54.dp, max = if (compact) 64.dp else 86.dp).height(if (compact) 38.dp else 48.dp), androidx.compose.foundation.shape.CutCornerShape(8.dp), onClick = onClick) { focused ->
         val active = selected || focused
         Column(
             Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(8.dp))
                 .background(if (active) Brush.verticalGradient(listOf(Color(0xFFFFD65A), Color(0xFFB47A08))) else Brush.verticalGradient(listOf(Color(0x221A1712), Color.Transparent)))
                 .border(if (active) 1.5.dp else .5.dp, if (active) Color(0xFFFFE39A) else Color.White.copy(alpha = .07f), androidx.compose.foundation.shape.CutCornerShape(8.dp))
-                .padding(vertical = 4.dp),
+                .padding(vertical = if (compact) 2.dp else 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(icon, null, tint = if (active) Color(0xFFFFD52E) else Color(0xFFE5E8ED), modifier = Modifier.size(17.dp))
-            Text(label, color = if (active) Color(0xFFFFD52E) else Color.White, fontSize = 6.sp,
+            Icon(icon, null, tint = if (active) Color(0xFFFFD52E) else Color(0xFFE5E8ED), modifier = Modifier.size(if (compact) 13.dp else 17.dp))
+            Text(label, color = if (active) Color(0xFFFFD52E) else Color.White, fontSize = if (compact) 5.sp else 6.sp,
                 fontWeight = if (active) FontWeight.Black else FontWeight.Bold, maxLines = 1)
         }
     }
@@ -1647,22 +1658,22 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
         val narrow = maxWidth < 760.dp
         val compact = maxHeight < 760.dp || narrow
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp).focusGroup(),
+            Row(Modifier.fillMaxWidth().height(if (narrow) 40.dp else if (compact) 48.dp else 56.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                HLogo(if (compact) 34.dp else 40.dp)
-                Spacer(Modifier.width(5.dp))
-                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
-                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
-                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps) { ui.goApps("Tümü") }
-                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star) { ui.goApps("Tümü") }
-                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
-                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings) { ui.go("settings") }
+                HLogo(if (narrow) 27.dp else if (compact) 34.dp else 40.dp)
+                Spacer(Modifier.width(if (narrow) 1.dp else 5.dp))
+                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = narrow) { ui.go("home") }
+                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = narrow) { ui.go("iptv") }
+                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = narrow) { ui.goApps("Tümü") }
+                HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = narrow) { ui.goApps("Tümü") }
+                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = narrow) { ui.go("games") }
+                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = narrow) { ui.go("settings") }
                 Spacer(Modifier.weight(1f))
-                FocusBox(Modifier.widthIn(min = 108.dp, max = 172.dp).height(34.dp), androidx.compose.foundation.shape.CutCornerShape(9.dp),
+                FocusBox(Modifier.widthIn(min = if (narrow) 68.dp else 108.dp, max = if (narrow) 92.dp else 172.dp).height(if (narrow) 30.dp else 34.dp), androidx.compose.foundation.shape.CutCornerShape(9.dp),
                     onClick = { ui.go("search") }) { focused ->
                     Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(9.dp))
                         .background(Color(0xFF171513)).border(1.dp, if (focused) Color(0xFFFFC400) else Color(0xFF665A46), androidx.compose.foundation.shape.CutCornerShape(9.dp))
-                        .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = if (narrow) 5.dp else 9.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) Color(0xFFFFD52E) else Color(0xFFE6E0D5), modifier = Modifier.size(15.dp))
                         Text("Arama...", color = Color(0xFFE6E0D5), fontSize = 8.sp, maxLines = 1)
