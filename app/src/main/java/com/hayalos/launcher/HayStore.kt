@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -76,7 +77,8 @@ private data class HayStoreApp(
     val author: String,
     val status: String,
     val version: String,
-    val iconPath: String
+    val iconPath: String,
+    val categories: List<String>
 )
 
 private data class HayStoreApk(
@@ -142,7 +144,10 @@ private object HayStoreApi {
         author = json.optString("author_name", json.optString("owner_username", "Geliştirici")),
         status = json.optString("status"),
         version = json.optString("suggested_version_name"),
-        iconPath = json.optString("icon_path")
+        iconPath = json.optString("icon_path"),
+        categories = (json.optJSONArray("categories") ?: JSONArray()).let { values ->
+            (0 until values.length()).mapNotNull { values.optJSONObject(it)?.optString("name")?.takeIf(String::isNotBlank) }
+        }
     )
 
     fun list(base: String, token: String, query: String): List<HayStoreApp> {
@@ -269,10 +274,11 @@ fun HayStorePage(onBack: () -> Unit) {
     var server by rememberSaveable { mutableStateOf(prefs.getString("server", "").orEmpty()) }
     var token by remember { mutableStateOf(prefs.getString("access", "").orEmpty()) }
     var refreshToken by remember { mutableStateOf(prefs.getString("refresh", "").orEmpty()) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var username by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(prefs.getString("email", "").orEmpty()) }
+    var username by rememberSaveable { mutableStateOf(prefs.getString("username", "").orEmpty()) }
     var password by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf("Tümü") }
     var appName by rememberSaveable { mutableStateOf("") }
     var appSummary by rememberSaveable { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<HayStoreApp>>(emptyList()) }
@@ -321,7 +327,9 @@ fun HayStorePage(onBack: () -> Unit) {
                 }
                 token = pair.first
                 refreshToken = pair.second
-                prefs.edit().putString("access", token).putString("refresh", refreshToken).putString("server", server.trimEnd('/')).apply()
+                prefs.edit().putString("access", token).putString("refresh", refreshToken)
+                    .putString("email", email.trim()).putString("username", username.trim())
+                    .putString("server", server.trimEnd('/')).apply()
                 message = "Mağaza hesabına giriş yapıldı."
                 tab = "Hesabım"
                 myApps = withContext(Dispatchers.IO) { HayStoreApi.myApps(server, token) }
@@ -415,7 +423,24 @@ fun HayStorePage(onBack: () -> Unit) {
                     OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                         singleLine = true, label = { Text("Mağazada uygulama ara") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
                         colors = hayStoreFieldColors())
-                    GlassButton("Ara", Icons.Rounded.Search, onClick = { refreshCatalog() })
+                    GlassButton("Ara", Icons.Rounded.Search, onClick = { selectedCategory = "Tümü"; refreshCatalog() })
+                    val categories = listOf("Tümü") + apps.flatMap { it.categories }.distinct().sorted().take(12)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        categories.forEach { category ->
+                            FocusBox(Modifier.height(34.dp), RoundedCornerShape(10.dp),
+                                selected = selectedCategory == category,
+                                onClick = { selectedCategory = category }) { focused ->
+                                Box(Modifier.clip(RoundedCornerShape(10.dp))
+                                    .background(if (focused || selectedCategory == category) Color(0xFF24465A) else Color(0xFF151F2C))
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center) {
+                                    Text(category, color = if (focused || selectedCategory == category) Color(0xFFFFD36F) else Color(0xFFB7C7D9),
+                                        fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
                     if (selected != null) {
                         val detail = selected!!
                         GlassButton("Listeye dön", Icons.Rounded.ArrowBack, onClick = { selected = null })
@@ -444,7 +469,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             }
                         }
                     } else {
-                        apps.forEach { app ->
+                        apps.filter { selectedCategory == "Tümü" || selectedCategory in it.categories }.forEach { app ->
                             FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), onClick = { openDetail(app) }) { focused ->
                                 storeAppCard(app, null, focused)
                             }
