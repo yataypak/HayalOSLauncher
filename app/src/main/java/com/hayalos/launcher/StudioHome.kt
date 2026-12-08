@@ -422,6 +422,13 @@ object WidgetLayoutState {
             .putFloat("contentScale.$themeId.$key", 1f)
             .putInt("alignment.$themeId.$key", 1)
             .apply()
+        io.launch {
+            runCatching {
+                HayalSettingsRepository(context).removeConfigValues(
+                    setOf("width.$themeId.$key", "height.$themeId.$key")
+                )
+            }
+        }
     }
 
     fun accent(key: String): Int = accents[key] ?: -1
