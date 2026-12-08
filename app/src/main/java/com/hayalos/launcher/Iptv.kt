@@ -1643,7 +1643,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 val favoriteLiveItems = liveItems.filter { it.id in favorites }.distinctBy { it.sourceId + "|" + it.id }
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                                        .background(Color(0x331B2B40))
+                                        .background(themeColor(Color(0x331B2B40), LocalTheme.current))
                                         .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
                                         .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -1671,7 +1671,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                 ) { focused ->
                                                     Box(
                                                         Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
-                                                            .background(if (focused) Color(0xFF263E58) else Color(0xFF142235))
+                                                            .background(if (focused) themeColor(Color(0xFF263E58), LocalTheme.current) else themeColor(Color(0xFF142235), LocalTheme.current))
                                                             .border(if (focused) 2.dp else 1.dp,
                                                                 if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = 0.10f),
                                                                 RoundedCornerShape(11.dp)),
@@ -1728,7 +1728,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     CircularProgressIndicator(color = LocalTheme.current.hues.a)
                                 }
                             } else if (error.isNotBlank()) {
-                                Text(error, color = Color(0xFFFFB4A9), fontSize = 11.sp, modifier = Modifier.padding(8.dp))
+                                Text(error, color = themeColor(Color(0xFFFFB4A9), LocalTheme.current), fontSize = 11.sp, modifier = Modifier.padding(8.dp))
                             } else if (matching.isEmpty()) {
                                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                     Text("Bu kategoride içerik bulunamadı.", color = Ink.muted, fontSize = 12.sp)
@@ -1826,7 +1826,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         fontSize = 12.sp
                     )
                     Panel(Modifier.fillMaxWidth()) {
-                        Text("ÖNEMLİ BİLGİLENDİRME", color = Color(0xFFFFC36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("ÖNEMLİ BİLGİLENDİRME", color = themeColor(Color(0xFFFFC36B), LocalTheme.current), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(
                             "Kaynağın güvenilirliğini, yayınların çalışırlığını, içeriklerin doğruluğunu ve bulunduğun ülkedeki yasal uygunluğunu kontrol etmek tamamen kullanıcının sorumluluğundadır. Yalnızca izleme ve erişim hakkına sahip olduğun içerikleri kullanmalısın.",
                             color = Ink.text,
@@ -1939,7 +1939,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     OutlinedTextField(value = sourceReferer, onValueChange = { sourceReferer = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Referer adresi") }, singleLine = true)
                     OutlinedTextField(value = sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
                     OutlinedTextField(value = sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Bağlantı zaman aşımı (5–60 sn)") }, singleLine = true)
-                    if (addError.isNotBlank()) Text(addError, color = Color(0xFFFFB4A9), fontSize = 11.sp)
+                    if (addError.isNotBlank()) Text(addError, color = themeColor(Color(0xFFFFB4A9), LocalTheme.current), fontSize = 11.sp)
                     Text(
                         when (sourceType) {
                             "xtream" -> "Sunucu adresi ve kullanıcı bilgileri gir; tam player_api.php URL'sini de yapıştırabilirsin."
@@ -1996,7 +1996,7 @@ private fun IptvEntryRow(
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) accent.copy(alpha = .24f) else Color(0xAA172438))
+            .background(if (focused) accent.copy(alpha = .24f) else themeColor(Color(0xAA172438), LocalTheme.current))
             .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
@@ -2012,14 +2012,14 @@ private fun IptvEntryRow(
                     width = if (poster) 66.dp else 54.dp,
                     height = if (poster) 94.dp else 54.dp
                 ).clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
-                    .background(Color(0xFF162235)),
+                    .background(themeColor(Color(0xFF162235), LocalTheme.current)),
                 contentScale = ContentScale.Crop
             )
         } else {
             Box(
                 Modifier.size(width = if (poster) 66.dp else 54.dp, height = if (poster) 94.dp else 54.dp)
                     .clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
-                    .background(Color(0xFF162235)),
+                    .background(themeColor(Color(0xFF162235), LocalTheme.current)),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.material3.Icon(
@@ -2032,9 +2032,9 @@ private fun IptvEntryRow(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(item.name, color = Color.White, fontSize = 13.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
-            Text(item.group.ifBlank { if (poster) "Film / dizi" else "Canlı yayın" }, color = Color(0xFFB8C4D3), fontSize = 10.sp, maxLines = 1)
+            Text(item.group.ifBlank { if (poster) "Film / dizi" else "Canlı yayın" }, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 10.sp, maxLines = 1)
             if (item.description.isNotBlank() && poster) {
-                Text(item.description, color = Color(0xFFB8C4D3), fontSize = 9.sp, maxLines = 2)
+                Text(item.description, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 9.sp, maxLines = 2)
             }
             if (item.versionLabel.isNotBlank() && poster) {
                 Text(item.versionLabel, color = accent, fontSize = 9.sp, maxLines = 1)
@@ -2048,7 +2048,7 @@ private fun IptvEntryRow(
                 androidx.compose.material3.Icon(
                     Icons.Rounded.Favorite,
                     contentDescription = "Favori",
-                    tint = if (favorite || favoriteFocused) Color(0xFFFF6688) else Color(0xFFB8C4D3)
+                    tint = if (favorite || favoriteFocused) themeColor(Color(0xFFFF6688), LocalTheme.current) else themeColor(Color(0xFFB8C4D3), LocalTheme.current)
                 )
             }
         }
@@ -2134,7 +2134,7 @@ private fun IptvSettingsContent(
             communitySources.forEach { source ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .background(Color(0x182F9D91))
+                        .background(themeColor(Color(0x182F9D91), LocalTheme.current))
                         .clickable { onAddCommunity(source.first, source.second, source.third) }
                         .padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2366,7 +2366,7 @@ private fun IptvSettingsContent(
                             singleLine = true,
                             label = { Text("PIN") }
                         )
-                        if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A80), fontSize = 11.sp)
+                        if (pinError.isNotBlank()) Text(pinError, color = themeColor(Color(0xFFFF8A80), LocalTheme.current), fontSize = 11.sp)
                     }
                 },
                 confirmButton = {
@@ -2831,12 +2831,12 @@ private fun IptvPlayerScreen(
             if (youtubePlaybackError.isNotBlank()) {
                 Text(
                     youtubePlaybackError,
-                    color = Color(0xFFFFB4AB),
+                    color = themeColor(Color(0xFFFFB4AB), LocalTheme.current),
                     fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.TopCenter)
                         .padding(14.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xDD251C1C))
+                        .background(themeColor(Color(0xDD251C1C), LocalTheme.current))
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
@@ -2866,7 +2866,7 @@ private fun IptvPlayerScreen(
             Column(
                 Modifier.align(Alignment.CenterEnd).padding(end = if (overlayVisible) 286.dp else 22.dp)
                     .width(48.dp).height(176.dp).clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xE616202D)).padding(vertical = 12.dp, horizontal = 8.dp),
+                    .background(themeColor(Color(0xE616202D), LocalTheme.current)).padding(vertical = 12.dp, horizontal = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
@@ -2875,11 +2875,11 @@ private fun IptvPlayerScreen(
                     else if (volumeLevel < maxVolume / 2) Icons.Rounded.VolumeDown else Icons.Rounded.VolumeUp,
                     contentDescription = "Ses seviyesi", tint = Color.White, modifier = Modifier.size(21.dp)
                 )
-                Box(Modifier.weight(1f).width(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF465365)),
+                Box(Modifier.weight(1f).width(8.dp).clip(RoundedCornerShape(8.dp)).background(themeColor(Color(0xFF465365), LocalTheme.current)),
                     contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.fillMaxWidth()
                         .fillMaxHeight((volumeLevel.toFloat() / maxVolume).coerceIn(0f, 1f))
-                        .clip(RoundedCornerShape(8.dp)).background(Color(0xFF63D6C4)))
+                        .clip(RoundedCornerShape(8.dp)).background(themeColor(Color(0xFF63D6C4), LocalTheme.current)))
                 }
                 Text("${(volumeLevel * 100 / maxVolume)}%", color = Color.White, fontSize = 9.sp)
             }
@@ -2915,7 +2915,7 @@ private fun IptvPlayerScreen(
         if (zapInfoVisible) {
             Row(
                 Modifier.align(Alignment.TopStart).padding(14.dp)
-                    .clip(RoundedCornerShape(10.dp)).background(Color(0xCC101722))
+                    .clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xCC101722), LocalTheme.current))
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2924,7 +2924,7 @@ private fun IptvPlayerScreen(
                     modifier = Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
                 Column {
                     Text(entry.name, color = Color.White, fontSize = 12.sp, maxLines = 1)
-                    Text(iptvEpgLine(entry, epgPrograms).ifBlank { "Kanal değiştirildi" }, color = Color(0xFFB8C4D3), fontSize = 9.sp, maxLines = 1)
+                    Text(iptvEpgLine(entry, epgPrograms).ifBlank { "Kanal değiştirildi" }, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 9.sp, maxLines = 1)
                 }
             }
         }
@@ -2936,7 +2936,7 @@ private fun IptvPlayerScreen(
                     .width(258.dp)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xF0182435))
+                    .background(themeColor(Color(0xF0182435), LocalTheme.current))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -2944,9 +2944,9 @@ private fun IptvPlayerScreen(
                     Text("İÇERİKLER", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.weight(1f))
                     Text(if (selectedKind == "episode") "${visibleItems.size} bölüm" else "${visibleItems.size} içerik",
-                        color = Color(0xFF8DE1D2), fontSize = 8.sp)
+                        color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp)
                 }
-                Text(entry.name, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
+                Text(entry.name, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 8.sp, maxLines = 1)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (entries.any { it.kind == "live" }) {
                         IptvPlayerAction("Canlı", selectedKind == "live", Modifier.weight(1f).then(if (initialCategory == "live") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
@@ -2965,7 +2965,7 @@ private fun IptvPlayerScreen(
                     }
                 }
                 if (selectedKind == "episode" && availableSeasons.isNotEmpty()) {
-                    Text("SEZON", color = Color(0xFF8DE1D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text("SEZON", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         item {
                             IptvPlayerAction("Tümü", selectedSeason == "Tümü") { selectedSeason = "Tümü" }
@@ -2974,7 +2974,7 @@ private fun IptvPlayerScreen(
                             IptvPlayerAction(season, selectedSeason == season) { selectedSeason = season }
                         }
                     }
-                    Text("BÖLÜM SEÇ", color = Color(0xFF8DE1D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text("BÖLÜM SEÇ", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -3012,7 +3012,7 @@ private fun IptvPlayerScreen(
                                     )
                                 } else {
                                     Box(
-                                        Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364A)),
+                                        Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(themeColor(Color(0xFF26364A), LocalTheme.current)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         androidx.compose.material3.Icon(
@@ -3031,9 +3031,9 @@ private fun IptvPlayerScreen(
                                         item.kind == "episode" -> item.group
                                         else -> item.group.ifBlank { item.versionLabel }
                                     }
-                                    if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFB8C4D3), fontSize = 7.sp, maxLines = 1)
+                                    if (subtitle.isNotBlank()) Text(subtitle, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp, maxLines = 1)
                                 }
-                                if (selected) Text("▶", color = Color(0xFF8DE1D2), fontSize = 9.sp)
+                                if (selected) Text("▶", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 9.sp)
                             }
                         }
                     }
@@ -3047,7 +3047,7 @@ private fun IptvPlayerScreen(
                     .fillMaxWidth(.68f)
                     .widthIn(max = 560.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xE916202D))
+                    .background(themeColor(Color(0xE916202D), LocalTheme.current))
                     .padding(horizontal = 9.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
