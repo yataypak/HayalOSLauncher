@@ -1272,8 +1272,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
 
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFFC400)))
+                    Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                }
                 repeat(2) { row ->
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         repeat(3) { col ->
@@ -1620,12 +1623,12 @@ private fun HayalTopNavItem(
     selected: Boolean = false,
     onClick: () -> Unit
 ) {
-    FocusBox(Modifier.widthIn(min = 54.dp, max = 86.dp).height(48.dp), RoundedCornerShape(8.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.widthIn(min = 54.dp, max = 86.dp).height(48.dp), androidx.compose.foundation.shape.CutCornerShape(8.dp), onClick = onClick) { focused ->
         val active = selected || focused
         Column(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
-                .background(if (active) Brush.verticalGradient(listOf(Color(0x66FFC400), Color(0x221A1200))) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)))
-                .border(if (active) 1.dp else .5.dp, if (active) Color(0xFFFFC400) else Color.White.copy(alpha = .07f), RoundedCornerShape(8.dp))
+            Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(8.dp))
+                .background(if (active) Brush.verticalGradient(listOf(Color(0xFFFFD65A), Color(0xFFB47A08))) else Brush.verticalGradient(listOf(Color(0x221A1712), Color.Transparent)))
+                .border(if (active) 1.5.dp else .5.dp, if (active) Color(0xFFFFE39A) else Color.White.copy(alpha = .07f), androidx.compose.foundation.shape.CutCornerShape(8.dp))
                 .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -1655,10 +1658,10 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings) { ui.go("settings") }
                 Spacer(Modifier.weight(1f))
-                FocusBox(Modifier.widthIn(min = 108.dp, max = 172.dp).height(34.dp), RoundedCornerShape(18.dp),
+                FocusBox(Modifier.widthIn(min = 108.dp, max = 172.dp).height(34.dp), androidx.compose.foundation.shape.CutCornerShape(9.dp),
                     onClick = { ui.go("search") }) { focused ->
-                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF171513)).border(1.dp, if (focused) Color(0xFFFFC400) else Color(0xFF665A46), RoundedCornerShape(18.dp))
+                    Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(9.dp))
+                        .background(Color(0xFF171513)).border(1.dp, if (focused) Color(0xFFFFC400) else Color(0xFF665A46), androidx.compose.foundation.shape.CutCornerShape(9.dp))
                         .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) Color(0xFFFFD52E) else Color(0xFFE6E0D5), modifier = Modifier.size(15.dp))
