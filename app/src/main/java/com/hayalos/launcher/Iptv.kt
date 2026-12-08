@@ -538,6 +538,7 @@ private object IptvRepository {
         withContext(Dispatchers.IO) {
             when (source.type) {
                 "xtream" -> loadXtream(source)
+                "stremio" -> loadStremio(source)
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
@@ -554,6 +555,77 @@ private object IptvRepository {
                 }
                 else -> parsePlaylist(downloadText(source.address, source))
             }
+        }
+
+    private fun stremioEndpoint(manifestUrl: String, resourcePath: String): String {
+        val clean = manifestUrl.substringBefore('?').removeSuffix("/manifest.json").trimEnd('/')
+        val query = manifestUrl.substringAfter('?', "")
+        return "$clean/$resourcePath" + if (query.isNotBlank()) "?$query" else ""
+    }
+
+    private fun loadStremio(source: IptvSource): List<IptvEntry> {
+        require(source.address.startsWith("https://", true) || source.address.startsWith("http://", true)) {
+            "Stremio manifest adresi http:// veya https:// ile başlamalı."
+        }
+        require(source.address.substringBefore('?').endsWith("/manifest.json", true)) {
+            "Stremio eklenti adresi manifest.json ile bitmeli."
+        }
+        val manifest = jsonRequest(source.address, source)
+        val addonName = manifest.optString("name").ifBlank { source.name }
+        val catalogs = manifest.optJSONArray("catalogs") ?: JSONArray()
+        if (catalogs.length() == 0) error("Bu Stremio eklentisi katalog sunmuyor; doğrudan yayın kaynağı olarak kullanılamaz.")
+        val result = ArrayList<IptvEntry>()
+        for (i in 0 until minOf(catalogs.length(), 12)) {
+            val catalog = catalogs.optJSONObject(i) ?: continue
+            val type = catalog.optString("type").ifBlank { "movie" }
+            val catalogId = catalog.optString("id")
+            if (catalogId.isBlank() || type !in setOf("movie", "series", "tv")) continue
+            val catalogUrl = stremioEndpoint(source.address, "catalog/$type/${Uri.encode(catalogId)}.json")
+            val response = runCatching { jsonRequest(catalogUrl, source) }.getOrNull() ?: continue
+            val metas = response.optJSONArray("metas") ?: continue
+            for (j in 0 until minOf(metas.length(), 250)) {
+                val meta = metas.optJSONObject(j) ?: continue
+                val id = meta.optString("id")
+                val title = meta.optString("name")
+                if (id.isBlank() || title.isBlank()) continue
+                val contentType = meta.optString("type").ifBlank { type }
+                val kind = when (contentType) { "series" -> "series"; "tv" -> "live"; else -> "movie" }
+                result.add(IptvEntry(
+                    id = "stremio:$contentType:$id",
+                    name = title,
+                    streamUrl = "",
+                    group = catalog.optString("name").ifBlank { addonName },
+                    logo = meta.optString("poster").ifBlank { meta.optString("background") },
+                    kind = kind,
+                    description = meta.optString("description").ifBlank { meta.optString("overview") },
+                    imdbRating = meta.optString("imdbRating"),
+                    releaseYear = meta.optString("releaseInfo").take(4).filter(Char::isDigit),
+                    genre = meta.optJSONArray("genres")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.joinToString(" • ") }.orEmpty(),
+                    seriesId = id,
+                    epgId = contentType
+                ))
+            }
+        }
+        if (result.isEmpty()) error("Stremio manifest okundu ancak desteklenen film, dizi veya TV kataloğu bulunamadı.")
+        return result.distinctBy { it.id }.take(2000)
+    }
+
+    suspend fun resolveStremioStream(source: IptvSource, entry: IptvEntry): IptvEntry =
+        withContext(Dispatchers.IO) {
+            val parts = entry.id.split(":", limit = 3)
+            require(parts.size == 3 && parts[0] == "stremio") { "Stremio içerik kimliği geçersiz." }
+            val type = parts[1]
+            val contentId = parts[2]
+            val url = stremioEndpoint(source.address, "stream/$type/${Uri.encode(contentId)}.json")
+            val response = jsonRequest(url, source)
+            val streams = response.optJSONArray("streams") ?: JSONArray()
+            val selected = (0 until streams.length()).asSequence()
+                .mapNotNull { streams.optJSONObject(it) }
+                .firstOrNull { candidate ->
+                    val stream = candidate.optString("url")
+                    stream.startsWith("https://", true) || stream.startsWith("http://", true)
+                } ?: error("Eklenti bu içerik için doğrudan HTTP(S) yayını döndürmedi. Harici bağlantı veya P2P akışı otomatik oynatılamaz.")
+            entry.copy(streamUrl = selected.optString("url"), versionLabel = selected.optString("name"))
         }
 
     suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
@@ -1367,7 +1439,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
 
     fun saveSource() {
         val name = sourceName.trim().ifBlank {
-            when (sourceType) { "xtream" -> "Xtream kaynağı"; "json" -> "JSON listesi"; else -> "M3U listesi" }
+            when (sourceType) { "xtream" -> "Xtream kaynağı"; "json" -> "JSON listesi"; "stremio" -> "Stremio eklentisi"; else -> "M3U listesi" }
         }
         if (sourceAddress.isBlank()) {
             addError = if (sourceType == "json") "JSON URL veya içeriğini gir." else "Sunucu veya M3U adresini gir."
@@ -1377,6 +1449,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         if (sourceType == "m3u" && !(resolvedAddress.startsWith("http://", true) || resolvedAddress.startsWith("https://", true))) {
             addError = "M3U için geçerli bir https:// bağlantısı, GitHub dosya bağlantısı veya sahip/depo@dal/dosya.m3u kısa kodu gir."
             return
+        }
+        if (sourceType == "stremio") {
+            val candidate = sourceAddress.trim()
+            if (!(candidate.startsWith("https://", true) || candidate.startsWith("http://", true)) ||
+                !candidate.substringBefore('?').endsWith("/manifest.json", true)) {
+                addError = "Stremio eklenti adresi https://.../manifest.json biçiminde olmalı."
+                return
+            }
         }
         if (sourceType == "json") {
             val candidate = sourceAddress.trim()
@@ -1941,6 +2021,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         Text("Xtream")
                         RadioButton(selected = sourceType == "json", onClick = { sourceType = "json"; addError = "" })
                         Text("JSON")
+                        RadioButton(selected = sourceType == "stremio", onClick = { sourceType = "stremio"; addError = "" })
+                        Text("Stremio")
                     }
                     if (sourceType == "m3u") {
                         Text("Hazır açık kaynak kısa yolları", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1976,7 +2058,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         onValueChange = { sourceAddress = it; addError = "" },
                         readOnly = !sourceInputEnabled,
                         modifier = Modifier.fillMaxWidth().then(sourceInputGate),
-                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
+                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; "stremio" -> "Stremio eklenti manifest.json adresi"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
                         singleLine = sourceType != "json",
                         minLines = if (sourceType == "json") 5 else 1,
                         maxLines = if (sourceType == "json") 8 else 1
@@ -1996,6 +2078,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         when (sourceType) {
                             "xtream" -> "Sunucu adresi ve kullanıcı bilgileri gir; tam player_api.php URL'sini de yapıştırabilirsin."
                             "json" -> "JSON içeriği doğrudan kaydedilir; Dosya seç ile JSON dosyası da eklenebilir."
+                            "stremio" -> "Stremio uyumlu manifest.json adresi eklenir. Kataloglar okunur; yalnızca eklentinin doğrudan HTTP(S) yayınları oynatılır."
                             else -> "M3U / M3U8 URL'si veya Dosya seç. Uzantısız Worker bağlantıları da denenir."
                         },
                         color = Ink.muted, fontSize = 10.sp
