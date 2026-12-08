@@ -619,6 +619,7 @@ fun IptvPage(
     var sourceUser by remember { mutableStateOf("") }
     var sourcePassword by remember { mutableStateOf("") }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var resumePositionMs by remember { mutableStateOf(0L) }
     var addError by remember { mutableStateOf("") }
     val currentSource = sources.firstOrNull { it.id == activeSourceId }
 
@@ -668,7 +669,11 @@ fun IptvPage(
     }
     LaunchedEffect(resumeItemId, entries) {
         if (!resumeItemId.isNullOrBlank() && entries.isNotEmpty()) {
-            playerEntry = entries.firstOrNull { it.id == resumeItemId }
+            val target = entries.firstOrNull { it.id == resumeItemId }
+            if (target != null) {
+                resumePositionMs = IptvVault.history(context).firstOrNull { it.id == resumeItemId }?.position ?: 0L
+                playerEntry = target
+            }
         }
     }
 
@@ -730,6 +735,7 @@ fun IptvPage(
         IptvPlayerScreen(
             entry = playerEntry!!,
             entries = entries,
+            resumePositionMs = resumePositionMs,
             favorites = favorites,
             onFavorite = { favorites = IptvVault.toggleFavorite(context, it) },
             onSelect = { item ->
@@ -1101,6 +1107,7 @@ private fun IptvSettingsContent(
 private fun IptvPlayerScreen(
     entry: IptvEntry,
     entries: List<IptvEntry>,
+    resumePositionMs: Long = 0L,
     favorites: Set<String>,
     onFavorite: (String) -> Unit,
     onSelect: (IptvEntry) -> Unit,
@@ -1124,6 +1131,7 @@ private fun IptvPlayerScreen(
         if (entry.streamUrl.isNotBlank()) {
             exoPlayer.setMediaItem(MediaItem.fromUri(entry.streamUrl))
             exoPlayer.prepare()
+            if (resumePositionMs > 0L) exoPlayer.seekTo(resumePositionMs)
             exoPlayer.playWhenReady = true
         }
     }
