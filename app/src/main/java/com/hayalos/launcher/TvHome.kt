@@ -1237,13 +1237,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 158.dp else 190.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
+            Modifier.fillMaxWidth().height(if (compact) 176.dp else 224.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val featured = movieItems.firstOrNull()
             FocusBox(
-                Modifier.weight(1f).fillMaxHeight(),
-                RoundedCornerShape(13.dp),
+                Modifier.weight(1.32f).fillMaxHeight(),
+                RoundedCornerShape(15.dp),
                 onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
@@ -1270,7 +1270,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 }
             }
 
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(0.92f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 repeat(2) { row ->
@@ -1578,7 +1578,7 @@ private fun MosaicContentShelf(
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredEntries, key = { it.id }) { item ->
-                    FocusBox(Modifier.width(if (compact) 88.dp else 104.dp).height(if (compact) 112.dp else 132.dp),
+                    FocusBox(Modifier.width(if (compact) 82.dp else 98.dp).height(if (compact) 122.dp else 146.dp),
                         RoundedCornerShape(9.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                             .background(
