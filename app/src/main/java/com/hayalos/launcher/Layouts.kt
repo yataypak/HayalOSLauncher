@@ -645,7 +645,7 @@ private fun MediaShelf(
                 }
             }
             if (items.isEmpty()) {
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
+                Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (loading) "İçerikler yükleniyor…" else emptyText,
                         color = Ink.muted, fontSize = 9.sp, modifier = Modifier.weight(1f),
@@ -653,7 +653,23 @@ private fun MediaShelf(
                     if (!configured && !loading) GlassButton("Kaynak ekle", Icons.Rounded.LiveTv, onClick = onAddSource)
                 }
             } else {
-                LazyRow(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                val categories = items.map { it.group.trim() }.filter { it.isNotBlank() }.distinct().take(4)
+                if (categories.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().height(14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        categories.forEach { category ->
+                            Box(Modifier.clip(CutCornerShape(4.dp))
+                                .background(Brush.horizontalGradient(listOf(h.a.copy(alpha = 0.18f), h.b.copy(alpha = 0.10f))))
+                                .padding(horizontal = 7.dp, vertical = 1.dp)) {
+                                Text(category.uppercase(), color = h.a, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Box(Modifier.weight(1f).height(1.dp)
+                            .background(Brush.horizontalGradient(listOf(h.a.copy(alpha = 0.45f), h.b.copy(alpha = 0.24f), Color.Transparent))))
+                    }
+                }
+                LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     items(items, key = { it.id }) { item ->
                         FocusBox(Modifier.width(132.dp).fillMaxHeight(), CutCornerShape(7.dp), onClick = { onItem(item) }) { focused ->
