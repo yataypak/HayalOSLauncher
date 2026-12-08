@@ -96,9 +96,9 @@ internal class SuVoskSpeech {
     }
 
     fun start(
-        onPartial: (String) -> Unit,
-        onResult: (String) -> Unit,
-        onError: (String) -> Unit
+        onPartialText: (String) -> Unit,
+        onRecognized: (String) -> Unit,
+        onFailure: (String) -> Unit
     ) {
         stopListening()
         val activeModel = model ?: error("Türkçe ses modeli henüz yüklenmedi.")
@@ -113,8 +113,8 @@ internal class SuVoskSpeech {
             if (delivered) return
             delivered = true
             stopListening()
-            if (text.isBlank()) onError("Konuşma anlaşılamadı. Daha yakından ve net konuşmayı dene.")
-            else onResult(text)
+            if (text.isBlank()) onFailure("Konuşma anlaşılamadı. Daha yakından ve net konuşmayı dene.")
+            else onRecognized(text)
         }
 
         activeService.startListening(object : RecognitionListener {
@@ -122,7 +122,7 @@ internal class SuVoskSpeech {
                 val text = runCatching { JSONObject(hypothesis).optString("partial") }.getOrDefault("")
                 if (text.isNotBlank()) {
                     latest = text
-                    onPartial(text)
+                    onPartialText(text)
                 }
             }
 
@@ -140,7 +140,7 @@ internal class SuVoskSpeech {
                 if (!delivered) {
                     delivered = true
                     stopListening()
-                    onError(exception.message ?: "Mikrofon veya çevrimdışı ses tanıma hatası.")
+                    onFailure(exception.message ?: "Mikrofon veya çevrimdışı ses tanıma hatası.")
                 }
             }
 
