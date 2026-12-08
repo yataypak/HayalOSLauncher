@@ -1703,7 +1703,7 @@ private fun HayalTopNavItem(
                 else -> label
             } else label
             Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) Color(0xFFFFE08A) else Color.White,
-                fontSize = if (ultraCompact) 6.sp else if (compact) 7.5.sp else 8.5.sp,
+                fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
         }
     }
