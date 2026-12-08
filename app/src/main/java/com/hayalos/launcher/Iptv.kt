@@ -160,6 +160,7 @@ internal data class IptvEntry(
     val versionLabel: String = "",
     val imdbRating: String = "",
     val releaseYear: String = "",
+    val releaseDate: String = "",
     val cast: String = "",
     val director: String = "",
     val genre: String = "",
@@ -1007,6 +1008,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                         .ifBlank { item.optString("rating") },
                     releaseYear = (info.optString("releasedate").ifBlank { item.optString("releaseDate") })
                         .take(4).filter { it.isDigit() },
+                    releaseDate = info.optString("releasedate").ifBlank { item.optString("releaseDate") },
                     cast = info.optString("cast").ifBlank { item.optString("cast") },
                     director = info.optString("director").ifBlank { item.optString("director") },
                     genre = info.optString("genre").ifBlank { item.optString("genre") },
@@ -1033,6 +1035,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                         .ifBlank { item.optString("rating") },
                     releaseYear = (info.optString("releaseDate").ifBlank { item.optString("releaseDate") })
                         .take(4).filter { it.isDigit() },
+                    releaseDate = info.optString("releaseDate").ifBlank { item.optString("releaseDate") },
                     cast = info.optString("cast").ifBlank { item.optString("cast") },
                     director = info.optString("director").ifBlank { item.optString("director") },
                     genre = info.optString("genre").ifBlank { item.optString("genre") },
@@ -1068,6 +1071,13 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                             group = "Sezon " + seasonKey,
                             kind = "episode",
                             description = item.optJSONObject("info")?.optString("plot").orEmpty(),
+                            imdbRating = item.optJSONObject("info")?.optString("rating").orEmpty(),
+                            releaseYear = item.optJSONObject("info")?.optString("releasedate").orEmpty().take(4).filter { it.isDigit() },
+                            releaseDate = item.optJSONObject("info")?.optString("releasedate").orEmpty(),
+                            cast = item.optJSONObject("info")?.optString("cast").orEmpty(),
+                            director = item.optJSONObject("info")?.optString("director").orEmpty(),
+                            genre = item.optJSONObject("info")?.optString("genre").orEmpty(),
+                            imdbId = item.optJSONObject("info")?.optString("imdb_id").orEmpty(),
                             versionLabel = listOf(
                                 extension.uppercase(),
                                 item.optJSONObject("info")?.optString("video").orEmpty()
@@ -2101,7 +2111,7 @@ private fun IptvEntryRow(
                         val type = item.genre.ifBlank { item.group }.ifBlank { "Tür bilgisi yok" }
                         Text(type, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         if (item.imdbRating.isNotBlank()) Text("IMDb ★ ${item.imdbRating}", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        listOf("Yayın yılı" to item.releaseYear, "Yayın / kalite / dil" to item.versionLabel,
+                        listOf("Yayın yılı" to item.releaseYear, "Yayın tarihi" to item.releaseDate, "Teknik / ses bilgisi" to item.versionLabel,
                             "Yönetmen" to item.director, "Oyuncular" to item.cast, "IMDb kimliği" to item.imdbId)
                             .filter { it.second.isNotBlank() }.forEach { (label, value) ->
                                 Text("$label: $value", color = Ink.text, fontSize = 11.sp)
