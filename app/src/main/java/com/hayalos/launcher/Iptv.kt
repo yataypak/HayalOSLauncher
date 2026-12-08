@@ -1102,7 +1102,7 @@ private fun iptvMatchesCountry(entry: IptvEntry, country: IptvCountry?): Boolean
 fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
+    var pendingHomeOpen by remember(context) { mutableStateOf(IptvHomeContentRepository.consumePendingOpen(context)) }
     var sources by remember { mutableStateOf(IptvVault.load(context)) }
     var activeSourceId by remember {
         mutableStateOf(
@@ -1240,6 +1240,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         val target = entries.firstOrNull { it.sourceId == pending.first && it.id == pending.second }
             ?: return@LaunchedEffect
         val targetSource = sources.firstOrNull { it.id == target.sourceId } ?: return@LaunchedEffect
+        // Aynı kayıt sonraki liste/episode güncellemelerinde yeniden otomatik açılmasın.
+        pendingHomeOpen = null
 
         if (target.kind == "series" && target.seriesId.isNotBlank()) {
             if (targetSource.type == "xtream") {
