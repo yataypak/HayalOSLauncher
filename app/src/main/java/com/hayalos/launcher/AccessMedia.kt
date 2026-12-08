@@ -144,6 +144,8 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    val isTvDevice = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+        ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
@@ -229,11 +231,13 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         }
+        if (!isTvDevice) {
         Panel(Modifier.fillMaxWidth(), "Medya ve galeri erişimi") {
             Text(if (allMedia) "Medya izinleri verildi" else if (media) "Kısmi medya erişimi var" else "Medya izni verilmedi", color = if (media) h.a else Ink.muted, fontSize = 11.sp)
             Text("Şu An Ne Çalıyor bilgisi bildirim erişimini kullanır. Galeri ve yerel medya dosyaları için Android sürümüne uygun fotoğraf, video ve ses izinleri ayrı istenir.", color = Ink.muted, fontSize = 10.sp)
             GlassButton("Medya izinlerini iste", Icons.Rounded.MusicNote) { mediaLauncher.launch(mediaPermissions()) }
             GlassButton("Medya merkezini aç", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
+        }
         }
         Panel(Modifier.fillMaxWidth(), "Dosya ve klasör seçimi") {
             Text("Dosya erişimi, tüm depolamayı açan geniş bir izin yerine Android'in güvenli dosya seçicisiyle yapılır. Seçilen dosyaya kalıcı okuma izni alınır.", color = Ink.muted, fontSize = 10.sp)
