@@ -335,12 +335,15 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var installing by remember { mutableStateOf(false) }
     var installProgress by remember { mutableIntStateOf(0) }
     var installMessage by remember { mutableStateOf(prefs.getString("install_message", "").orEmpty()) }
+    var installState by remember { mutableStateOf(prefs.getString("install_state", "").orEmpty()) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         while (true) {
             val latestMessage = prefs.getString("install_message", "").orEmpty()
+            val latestState = prefs.getString("install_state", "").orEmpty()
             if (latestMessage != installMessage) installMessage = latestMessage
+            if (latestState != installState) installState = latestState
             delay(800)
         }
     }
@@ -429,6 +432,32 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         Text("%$installProgress • Uygulamanın özel alanına aktarılıyor", color = Ink.muted, fontSize = 10.sp)
                     }
                     if (installMessage.isNotBlank()) Text(installMessage, color = LocalTheme.current.hues.a, fontSize = 11.sp)
+                    if (installState == "awaiting_confirmation" || installState == "confirmation_blocked") {
+                        GlassButton("Android kurulum onayını aç", Icons.Rounded.SystemUpdate, Modifier.fillMaxWidth()) {
+                            val savedIntent = prefs.getString("install_confirmation_intent", null)
+                            val opened = runCatching {
+                                require(!savedIntent.isNullOrBlank()) { "Bekleyen kurulum onayı bulunamadı. Güncellemeyi yeniden indir." }
+                                val confirmation = Intent.parseUri(savedIntent, Intent.URI_INTENT_SCHEME)
+                                confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                ctx.startActivity(confirmation)
+                            }
+                            if (opened.isFailure) {
+                                val detail = opened.exceptionOrNull()?.message ?: "bilinmeyen hata"
+                                installMessage = "Android kurulum ekranı açılamadı: $detail"
+                                prefs.edit().putString("install_message", installMessage).apply()
+                                Toast.makeText(ctx, installMessage, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        GlassButton("HayalOS bildirim ayarları", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
+                            val settingsIntent = if (Build.VERSION.SDK_INT >= 26) {
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                            } else {
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
+                            }
+                            runCatching { ctx.startActivity(settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                .onFailure { Toast.makeText(ctx, "Bildirim ayarları açılamadı.", Toast.LENGTH_LONG).show() }
+                        }
+                    }
                 }
             }
         }
