@@ -76,6 +76,9 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("androidx.core:core-ktx:1.15.0")
+    // Turkish offline speech recognition (Apache-2.0 Vosk engine).
+    implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.9.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.9.1")
