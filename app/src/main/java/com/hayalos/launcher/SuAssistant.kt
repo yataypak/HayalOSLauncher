@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,6 +31,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +94,18 @@ fun SuAssistantPage(
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE) }
     var voiceAllowed by remember { mutableStateOf(prefs.getBoolean("voice_allowed", false)) }
+    var voiceReplies by remember { mutableStateOf(prefs.getBoolean("voice_replies", true)) }
+    var hasUserCommand by remember { mutableStateOf(false) }
+    val textToSpeech = remember(context) { TextToSpeech(context, null) }
+    DisposableEffect(textToSpeech) { onDispose { runCatching { textToSpeech.stop(); textToSpeech.shutdown() } } }
+    LaunchedEffect(textToSpeech, answer, aiBusy, hasUserCommand, voiceReplies) {
+        if (hasUserCommand && voiceReplies && !aiBusy && answer.isNotBlank()) {
+            runCatching {
+                textToSpeech.language = Locale("tr", "TR")
+                textToSpeech.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "su-response")
+            }
+        }
+    }
     var command by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("Merhaba, ben SU. Ne açmamı istersin?") }
     var listening by remember { mutableStateOf(false) }
@@ -167,6 +182,7 @@ fun SuAssistantPage(
     }
 
     fun runCommand(raw: String) {
+        hasUserCommand = true
         val normalized = suNormalize(raw)
         val target = suTarget(raw).ifBlank { normalized }
         if (target.isBlank()) {
@@ -263,6 +279,7 @@ fun SuAssistantPage(
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
             if (spoken.isNotBlank()) {
                 command = spoken
+                hasUserCommand = true
                 runCommand(spoken)
             } else answer = "Sesini anlayamadım. Bir kez daha deneyebilirsin."
         } else {
@@ -357,6 +374,17 @@ fun SuAssistantPage(
                         listening = false
                         answer = "Sesli komut izni kapatıldı. Yazılı komutlar çalışmaya devam eder."
                     } else answer = "Sesli komut izni etkin. İlk kullanımda Android mikrofon iznini de onaylaman gerekir."
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("SU yanıtlarını sesli okusun", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Cihazda yüklü Türkçe konuşma sesini kullanır.", color = Color(0xFF9DADBF), fontSize = 10.sp)
+                }
+                Switch(checked = voiceReplies, onCheckedChange = {
+                    voiceReplies = it
+                    prefs.edit().putBoolean("voice_replies", it).apply()
+                    if (!it) runCatching { textToSpeech.stop() }
                 })
             }
         }
