@@ -778,6 +778,7 @@ private fun StudioHomeContent(ui: UiCtx) {
     val maxWidgetWidth = (screenWidthDp - 44).coerceIn(120, 640)
     var editingWidget by remember { mutableStateOf<String?>(null) }
     var showWidgetPicker by remember { mutableStateOf(false) }
+    var showResetLayout by remember { mutableStateOf(false) }
     LaunchedEffect(themeId) { WidgetLayoutState.load(context, themeId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     val hiddenWidgetKeys = HayalWidgetKeys.filter { key -> key !in visible }
@@ -787,9 +788,10 @@ private fun StudioHomeContent(ui: UiCtx) {
             Text("STUDIO • Düzenle: kalem • Uzun bas: taşı / düzenle • + / −: boyut", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             StatusIcons(ui)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton("Widget ekle", Icons.Rounded.Add) { showWidgetPicker = true }
-            Text(hiddenWidgetKeys.size.toString() + " widget kullanılabilir", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.padding(start = 10.dp))
+            GlassButton("Varsayılan düzen", Icons.Rounded.Tune) { showResetLayout = true }
+            Text(hiddenWidgetKeys.size.toString() + " widget kullanılabilir", color = Ink.muted, fontSize = 9.sp)
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(210.dp),
@@ -868,6 +870,25 @@ private fun StudioHomeContent(ui: UiCtx) {
     }
     if (showWidgetPicker) {
         WidgetAddDialog(ui, context, themeId, hiddenWidgetKeys) { showWidgetPicker = false }
+    }
+    if (showResetLayout) {
+        Dialog(onDismissRequest = { showResetLayout = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(
+                Modifier.fillMaxWidth(0.82f).widthIn(max = 340.dp).clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xF2101828)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Widget düzenini sıfırla?", color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Widget sırası, boyutları, renkleri ve görünürlükleri bu tema için varsayılan hâline döner. Uygulama özelliklerinin açık/kapalı durumu değişmez.", color = Ink.muted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassButton("Vazgeç", Icons.Rounded.Stop, Modifier.weight(1f)) { showResetLayout = false }
+                    GlassButton("Sıfırla", Icons.Rounded.Tune, Modifier.weight(1f)) {
+                        WidgetLayoutState.reset(context, themeId)
+                        showResetLayout = false
+                    }
+                }
+            }
+        }
     }
     editingWidget?.let { key ->
         WidgetEditDialog(key, ui, context, themeId) { editingWidget = null }
