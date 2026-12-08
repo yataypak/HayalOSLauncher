@@ -1331,7 +1331,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüleyerek kumanda tuşlarını sınar", "Test et") { ui.go("keytest") },
         )
         9 -> listOf(
-            SRow("Ses profili", "Standart, sinema, gece, diyalog veya müzik ses seviyesini seçer", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
+            SRow("Medya ses seviyesi profili", "Standart, sinema, gece, diyalog veya müzik için sistem medya ses düzeyini seçer; ekolayzır değildir", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
             SRow("Standart profil ses seviyesi", "Standart ses profili etkin olduğunda cihaz medya sesini bu yüzdeye ayarlar", "$soundStandardLevel%") {
                 advanced.setSoundLevel(ctx, "standard", if (soundStandardLevel >= 100) 10 else soundStandardLevel + 10); soundSettingsRevision++
             },
