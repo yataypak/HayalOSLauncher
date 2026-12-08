@@ -160,8 +160,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 Text("Bağlantı ve ses ayarlarını hızlıca aç", color = Color(0xFFB7C5D9), fontSize = 9.sp)
                 listOf(
                     Triple(Icons.Rounded.Wifi, "Wi-Fi / İnternet", Settings.Panel.ACTION_WIFI),
-                    Triple(Icons.Rounded.Bluetooth, "Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS),
-                    Triple(Icons.Rounded.VolumeUp, "Ses ve ses düzeyi", Settings.ACTION_SOUND_SETTINGS)
+                    Triple(Icons.Rounded.Bluetooth, "Bluetooth", "android.settings.panel.action.BLUETOOTH"),
+                    Triple(Icons.Rounded.VolumeUp, "Ses ve ses düzeyi", "android.settings.panel.action.VOLUME")
                 ).forEach { (icon, label, action) ->
                     FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(12.dp), onClick = {
                         showDevicePanel = false
@@ -364,10 +364,6 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
                 }
             }
             UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
-            if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
-                !context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)) {
-                UbuntuDockAction("MEDYA", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
-            }
             Spacer(Modifier.weight(1f))
             UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
         }
@@ -771,10 +767,6 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                 }
             }
         }
-        // TV Provider rafından bağımsız olarak gerçek medya oturumlarını da göster.
-        if (!mobile && recentMobile.isNotEmpty()) {
-            ActiveMediaRail(ui, recentMobile, compact)
-        }
         IptvCatalogRail(ui, iptvCatalog, "movie", "FİLM KÜTÜPHANESİ", compact)
         IptvCatalogRail(ui, iptvCatalog, "series", "DİZİ KÜTÜPHANESİ", compact)
         IptvCatalogRail(ui, iptvCatalog, "live", "CANLI TV KANALLARI", compact)
@@ -827,7 +819,6 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                 Spacer(Modifier.width(10.dp))
                 StatusIcons(ui)
                 Spacer(Modifier.width(7.dp))
-                ThemeChip(ui)
             }
 
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp)) {
@@ -847,10 +838,6 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("iptv") }
                     GlassButton("Oyunlar", Icons.Rounded.SportsEsports, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("games") }
                     GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Tümü") }
-                    if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
-                        !context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)) {
-                        GlassButton("Kütüphane", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("nowplaying") }
-                    }
                     GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Favoriler") }
                     Spacer(Modifier.weight(1f))
                     GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("settings") }
@@ -1036,8 +1023,7 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
                     Spacer(Modifier.weight(1f))
                     if (!narrow) CompactStatusStrip(ui, compact)
                     Spacer(Modifier.width(5.dp))
-                    ThemeChip(ui)
-                }
+                    }
                 if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactStatusStrip(ui, compact = true, narrow = true)
                 }
@@ -1089,8 +1075,7 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
                     Spacer(Modifier.weight(1f))
                     if (!narrow) CompactStatusStrip(ui, compact)
                     Spacer(Modifier.width(5.dp))
-                    ThemeChip(ui)
-                }
+                    }
                 if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactStatusStrip(ui, compact = true, narrow = true)
                 }
@@ -1470,8 +1455,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     Spacer(Modifier.weight(1f))
                     if (!narrow) CompactStatusStrip(ui, compact)
                     Spacer(Modifier.width(5.dp))
-                    ThemeChip(ui)
-                }
+                    }
                 if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactStatusStrip(ui, compact = true, narrow = true)
                 }
