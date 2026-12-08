@@ -374,18 +374,18 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeader("Güncelleme Merkezi", "Yeni sürümler • yenilikler • güvenli kurulum", onBack)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF132A46), Color(0xFF171A32), Color(0xFF102D35))))
+            .background(Brush.linearGradient(listOf(themeColor(Color(0xFF132A46), LocalTheme.current), themeColor(Color(0xFF171A32), LocalTheme.current), themeColor(Color(0xFF102D35), LocalTheme.current))))
             .padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("HAYALOS GÜNCELLEME", color = Color(0xFF8BDFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("HAYALOS GÜNCELLEME", color = themeColor(Color(0xFF8BDFFF), LocalTheme.current), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text("Her zaman güncel.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("Yüklü sürüm  $current", color = Color(0xFFCBD7E8), fontSize = 12.sp)
+                    Text("Yüklü sürüm  $current", color = themeColor(Color(0xFFCBD7E8), LocalTheme.current), fontSize = 12.sp)
                 }
-                androidx.compose.material3.Icon(Icons.Rounded.SystemUpdate, null, tint = Color(0xFF8BDFFF), modifier = Modifier.size(36.dp))
+                androidx.compose.material3.Icon(Icons.Rounded.SystemUpdate, null, tint = themeColor(Color(0xFF8BDFFF), LocalTheme.current), modifier = Modifier.size(36.dp))
             }
             Text(if (loading) "Sürüm aranıyor…" else if (isNewer) "● Yeni güncelleme hazır" else if (release != null) "✓ En güncel sürümdesin" else "○ Sürüm bulunamadı",
-                color = if (isNewer) Color(0xFF8FF0B5) else Color(0xFFD7E3F3), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                color = if (isNewer) themeColor(Color(0xFF8FF0B5), LocalTheme.current) else themeColor(Color(0xFFD7E3F3), LocalTheme.current), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             GlassButton(if (loading) "Kontrol ediliyor…" else "Güncellemeleri kontrol et", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { if (!loading && !installing) refresh++ }
         }
 
