@@ -2982,23 +2982,25 @@ private fun IptvPlayerScreen(
         }
 
         if (volumeVisible) {
-            Column(
-                Modifier.align(Alignment.CenterEnd).padding(end = if (overlayVisible) 286.dp else 22.dp)
-                    .width(48.dp).height(176.dp).clip(RoundedCornerShape(24.dp))
-                    .background(themeColor(Color(0xE616202D), LocalTheme.current)).padding(vertical = 12.dp, horizontal = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
+                    .width(210.dp).height(34.dp).clip(RoundedCornerShape(9.dp))
+                    .background(themeColor(Color(0x9916202D), LocalTheme.current))
+                    .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .22f), RoundedCornerShape(9.dp))
+                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 androidx.compose.material3.Icon(
                     if (muted || volumeLevel == 0) Icons.Rounded.VolumeOff
                     else if (volumeLevel < maxVolume / 2) Icons.Rounded.VolumeDown else Icons.Rounded.VolumeUp,
-                    contentDescription = "Ses seviyesi", tint = Color.White, modifier = Modifier.size(21.dp)
+                    contentDescription = "Ses seviyesi", tint = Color.White, modifier = Modifier.size(17.dp)
                 )
-                Box(Modifier.weight(1f).width(8.dp).clip(RoundedCornerShape(8.dp)).background(themeColor(Color(0xFF465365), LocalTheme.current)),
-                    contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth()
-                        .fillMaxHeight((volumeLevel.toFloat() / maxVolume).coerceIn(0f, 1f))
-                        .clip(RoundedCornerShape(8.dp)).background(themeColor(Color(0xFF63D6C4), LocalTheme.current)))
+                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(8.dp)).background(themeColor(Color(0xFF465365), LocalTheme.current)),
+                    contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.fillMaxWidth((volumeLevel.toFloat() / maxVolume).coerceIn(0f, 1f))
+                        .fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                        .background(LocalTheme.current.hues.a))
                 }
                 Text("${(volumeLevel * 100 / maxVolume)}%", color = Color.White, fontSize = 9.sp)
             }
