@@ -622,7 +622,7 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Triple("Açık uygulamalar", "Son kullanılanları yönet", Icons.Rounded.Apps to { ui.go("recent") }),
             Triple("Rahatsız Etmeyin", "Bildirim sessizliği ayarları", Icons.Rounded.Notifications to { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }),
             Triple("RAM ve performans", s.ramText, Icons.Rounded.Storage to { ui.go("perf") }),
-            Triple("TV girişleri", "HDMI ve TV kaynakları", Icons.Rounded.Tune to { ui.system("android.settings.TV_SETTINGS") }),
+            Triple("TV girişleri", "HDMI ve TV kaynakları", Icons.Rounded.Tune to { runCatching { ctx.startActivity(Intent(ctx, TvInputActivity::class.java)) }.onFailure { ui.system("android.settings.TV_SETTINGS") } }),
             Triple("Kumanda eşleme", "Kısa / uzun / çoklu basış", Icons.Rounded.Tune to { ui.go("advanced_remote") }),
             Triple("Cihaz güvenliği", "PIN ve Secure ADB", Icons.Rounded.Settings to { ui.go("advanced_security") }),
             Triple("Android ayarları", "Tüm sistem ayarları", Icons.Rounded.Settings to { ui.system(Settings.ACTION_SETTINGS) })
