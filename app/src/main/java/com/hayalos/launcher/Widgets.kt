@@ -205,10 +205,17 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                     scaleY = focusScale
                     translationY = focusLift * density
                 }
-                .clip(tileShape)
-                .background(tileFill)
-                .then(if (showIconRing) Modifier.border(1.dp, tileBorder, tileShape) else Modifier)
-                .padding(horizontal = 7.dp, vertical = 10.dp),
+                .then(
+                    if (showIconRing) {
+                        Modifier.clip(tileShape)
+                            .background(tileFill)
+                            .border(1.dp, tileBorder, tileShape)
+                            .padding(horizontal = 7.dp, vertical = 10.dp)
+                    } else {
+                        // Halka kapalıyken ikonun arkasındaki kart zemini ve çerçeve de kaldırılır.
+                        Modifier.padding(horizontal = 7.dp, vertical = 10.dp)
+                    }
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(
