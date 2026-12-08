@@ -749,7 +749,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
                         val lower = (hint + " " + group + " " + name).lowercase()
                         val kind = when {
-                            listOf("series", "episode", "dizi").any { lower.contains(it) } -> "series"
+                            listOf("series", "episode", "dizi", "season", "sezon").any { lower.contains(it) } || Regex("(?i)(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})").containsMatchIn(lower) -> "series"
                             listOf("movie", "film", "vod").any { lower.contains(it) } -> "movie"
                             else -> "live"
                         }
@@ -838,7 +838,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     val lower = (group + " " + channelName + " " + line).lowercase()
                     val extension = line.substringBefore('?').substringAfterLast('.', "").lowercase()
                     val kind = when {
-                        listOf("series", "dizi", "sezon", "episode", "bölüm").any { lower.contains(it) } -> "series"
+                        listOf("series", "dizi", "sezon", "episode", "bölüm", "season").any { lower.contains(it) } || Regex("(?i)(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})").containsMatchIn(lower) -> "series"
                         listOf("movie", "film", "vod", "sinema").any { lower.contains(it) } ||
                             extension in setOf("mp4", "mkv", "avi", "mov", "m4v") -> "movie"
                         else -> "live"
