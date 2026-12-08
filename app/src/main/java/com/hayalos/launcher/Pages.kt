@@ -573,7 +573,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Kontrol merkezi", "Sistem kısayolları ve bilgi", "Aç") { ui.go("control") },
             SRow("Hızlı ayarlar", "Wi‑Fi, Bluetooth, ses", "Aç") { ui.quick() },
             SRow("Bildirimler", ui.live.notifCount.toString() + " bildirim", "Aç") { ui.go("notif") },
-            SRow("Performance Lab", "RAM, açılış süresi, performans profili", "Aç") { ui.go("perf") }
+            SRow("Performance Lab", "RAM, açılış süresi, performans profili", "Aç") { ui.go("perf") },
+            SRow("Güncelleme Merkezi", "Yeni sürümler, sürüm notları ve içerik güncellemeleri", "Aç") { ui.go("update") }
         )
         1 -> listOf(
             SRow("Sinema modu", "Bordo palet, sade widget'lar", "Uygula") { c.applyPreset("cinema") },
