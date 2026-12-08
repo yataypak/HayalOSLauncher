@@ -563,7 +563,7 @@ fun SuAssistantPage(
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text("Merhaba, ben SU.", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Uygulamalarını ve kayıtlı TV içeriklerini sesinle veya yazarak açabilirim.", color = Color(0xFFB9C6D7), fontSize = 12.sp)
+                Text("Sorularını yanıtlayabilir; uygulamaları, TV içeriklerini ve desteklenen sistem ayarlarını sesinle veya yazarak yönetebilirim.", color = Color(0xFFB9C6D7), fontSize = 12.sp)
             }
         }
         Column(
@@ -690,7 +690,7 @@ fun SuAssistantPage(
             }
         })
         Text(aiStatus, color = Color(0xFF9DADBF), fontSize = 10.sp)
-        Text("Örnekler: “YouTube’u aç” • “TRT 1 kanalını aç” • “Şu filmi bul” • “Bu akşam ne izleyeyim?”",
+        Text("Örnekler: “YouTube’u aç” • “Wi-Fi ayarlarını aç” • “Bluetooth ayarlarını aç” • “Medya sesini yüzde 35 yap” • “TRT 1 kanalını aç”",
             color = Color(0xFF9DADBF), fontSize = 10.sp)
         Text("Ücretsiz AI, ev ağındaki Ollama sunucusunda çalışır. Sunucu için bilgisayar/NAS gerekir; ücretli API anahtarı kullanılmaz. Ses tanıma Android cihazın konuşma hizmetini kullanır.",
             color = Color(0xFF7F8DA0), fontSize = 9.sp)
