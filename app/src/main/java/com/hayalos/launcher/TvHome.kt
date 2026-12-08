@@ -981,7 +981,13 @@ private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(Color(0xFF111D30), Color(0xFF080D17), Color(0xFF050912))
+            )
+        )
+    ) {
         val narrow = maxWidth < 620.dp
         val compact = maxHeight < 760.dp || narrow
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1498,20 +1504,29 @@ private fun MosaicContentShelf(
         else entries.filter { mediaShelfMatches(it, categoryType, selectedCategory) }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(3.dp).height(15.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFFC400)))
-            Text(
-                title,
-                modifier = Modifier.padding(start = 7.dp),
-                color = Color.White,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = .9.sp
-            )
-            Spacer(Modifier.weight(1f))
-            Text("${filteredEntries.size}", color = Color(0xFF8798AE), fontSize = 7.sp)
+        Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+                drawLine(
+                    color = Color(0xFFFFC400).copy(alpha = .48f),
+                    start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
+                    end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            Row(
+                Modifier.align(Alignment.Center).clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xFF101827)).border(1.dp, Color(0x66FFC400), RoundedCornerShape(5.dp))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFFFC400)))
+                Text(title, Modifier.padding(start = 6.dp), color = Color.White,
+                    fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("  ${filteredEntries.size}", color = Color(0xFFFFD65C), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            }
             if (actionLabel != null) {
-                FocusBox(Modifier.padding(start = 6.dp).height(18.dp).widthIn(min = 58.dp), RoundedCornerShape(6.dp), onClick = onAction) { focused ->
+                FocusBox(Modifier.align(Alignment.CenterEnd).height(18.dp).widthIn(min = 58.dp),
+                    RoundedCornerShape(6.dp), onClick = onAction) { focused ->
                     Box(Modifier.fillMaxSize().background(Color(0xFF171D28), RoundedCornerShape(6.dp))
                         .border(1.dp, if (focused) Color(0xFFFFC400) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
@@ -1563,8 +1578,16 @@ private fun MosaicContentShelf(
                     FocusBox(Modifier.width(if (compact) 108.dp else 132.dp).height(if (compact) 70.dp else 82.dp),
                         RoundedCornerShape(9.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                            .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
-                            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(9.dp))) {
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF1C2A3D), Color(0xFF080F1B))
+                                )
+                            )
+                            .border(
+                                if (focused) 2.dp else 1.dp,
+                                if (focused) Color(0xFFFFD45A) else Color(0x55D5A62A),
+                                RoundedCornerShape(9.dp)
+                            )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
