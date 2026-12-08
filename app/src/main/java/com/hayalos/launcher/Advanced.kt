@@ -711,7 +711,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         val query = remoteSearchQuery.trim()
         inSection && (section != 1 || query.isBlank() ||
             row.title.contains(query, ignoreCase = true) ||
-            row.description.contains(query, ignoreCase = true) ||
+            row.desc.contains(query, ignoreCase = true) ||
             row.value.contains(query, ignoreCase = true))
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
