@@ -102,6 +102,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4303) {
+            val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
+                .edit().putBoolean("voice_allowed", granted).apply()
+            if (!granted) {
+                Toast.makeText(this, "SU sesli komutları için mikrofon iznini Ayarlar bölümünden açabilirsin.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         // Android TV / Mi Box bazı üretici ROM'larında bildirim dinleyicisini uyku sonrası ayırabiliyor.
