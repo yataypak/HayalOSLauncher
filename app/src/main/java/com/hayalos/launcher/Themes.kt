@@ -76,7 +76,7 @@ val Themes = listOf(
     AppTheme("mono", "MONOKROM", "Tek renkli siyah, gri ve beyaz",
         Hues("Mono", Color(0xFFE5E7EB), Color(0xFF9CA3AF), Color(0xFF64748B)),
         Color(0xCC0B0D12), Color(0x66E5E7EB), Color(0x339CA3AF), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0),
-    AppTheme("ocean", "OKYANUS MAVİSİ", "Lacivert ve buz mavisi",
+    AppTheme("oceanBlue", "OKYANUS MAVİSİ", "Lacivert ve buz mavisi",
         Hues("Ocean", Color(0xFF63C7F2), Color(0xFF3988C9), Color(0xFF9ADCF4)),
         Color(0xCC0B0D12), Color(0x6663C7F2), Color(0x333988C9), 12.dp, false, FontWeight.SemiBold, false, false, 0, 0),
     AppTheme("purple", "KRALİYET MORU", "Derin mor ve lavanta",
