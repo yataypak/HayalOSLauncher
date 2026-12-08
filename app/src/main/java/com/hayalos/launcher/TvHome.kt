@@ -1238,12 +1238,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 190.dp else 244.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.fillMaxWidth().height(if (compact) 184.dp else 224.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val featured = movieItems.firstOrNull()
             FocusBox(
-                Modifier.weight(1.18f).fillMaxHeight(),
+                Modifier.weight(1f).fillMaxHeight(),
                 RoundedCornerShape(15.dp),
                 onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
@@ -1271,7 +1271,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 }
             }
 
-            Column(Modifier.weight(1.06f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 repeat(2) { row ->
@@ -1509,7 +1509,7 @@ private fun MosaicContentShelf(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.width(28.dp).height(if (categoryType == "live") { if (compact) 112.dp else 126.dp } else { if (compact) 166.dp else 190.dp })
+            Modifier.width(25.dp).height(if (compact) 102.dp else 114.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .background(Color(0xFF101827))
                 .border(1.dp, Color(0x66FFC400), RoundedCornerShape(6.dp)),
@@ -1528,7 +1528,7 @@ private fun MosaicContentShelf(
                 color = Color(0xFFFFD65C), fontSize = 7.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     modifier = Modifier.weight(1f).fillMaxHeight().focusGroup(),
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
@@ -1536,7 +1536,7 @@ private fun MosaicContentShelf(
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val categoryColor = HayalCategoryPalette[index % HayalCategoryPalette.size]
-                FocusBox(Modifier.height(27.dp).widthIn(min = 52.dp, max = 116.dp),
+                FocusBox(Modifier.height(23.dp).widthIn(min = 48.dp, max = 108.dp),
                     HayalCategoryRibbonShape(),
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
@@ -1580,9 +1580,9 @@ private fun MosaicContentShelf(
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredEntries, key = { it.id }) { item ->
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 132.dp else 158.dp } else { if (compact) 94.dp else 112.dp }).height(if (item.kind == "live") { if (compact) 76.dp else 90.dp } else { if (compact) 134.dp else 158.dp }),
-                        RoundedCornerShape(9.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 132.dp else 158.dp } else { if (compact) 176.dp else 208.dp }).height(if (item.kind == "live") { if (compact) 76.dp else 90.dp } else { if (compact) 68.dp else 80.dp }),
+                        RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                             .background(
                                 Brush.verticalGradient(
                                     listOf(Color(0xFF1C2A3D), Color(0xFF080F1B))
@@ -1591,7 +1591,7 @@ private fun MosaicContentShelf(
                             .border(
                                 if (focused) 2.dp else 1.dp,
                                 if (focused) Color(0xFFFFD45A) else Color(0x55D5A62A),
-                                RoundedCornerShape(9.dp)
+                                RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
@@ -1680,7 +1680,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     ))
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
-                        .widthIn(max = 900.dp).fillMaxWidth().height(64.dp), 44.dp)
+                        .fillMaxWidth(.94f).height(58.dp), 40.dp)
                 }
                 if (verticalDock) {
                     DockRail(ui, Modifier.align(Alignment.CenterStart)
