@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -117,6 +118,7 @@ import java.text.SimpleDateFormat
 import java.net.URL
 import java.security.KeyStore
 import java.util.UUID
+import java.util.Calendar
 import java.util.Locale
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -1479,33 +1481,18 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 "Kendi M3U, M3U8 veya Xtream kaynağını ekle",
                 onBack
             )
-            if (compact) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    item { GlassButton("Ana ekran", Icons.Rounded.Home) { onBack() } }
-                    item { GlassButton("Canlı TV", Icons.Rounded.LiveTv, selected = tab == "live") { tab = "live" } }
-                    item { GlassButton("Uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") } }
-                    item { GlassButton("Filmler", Icons.Rounded.Movie, selected = tab == "movie") { tab = "movie" } }
-                    item { GlassButton("Diziler", Icons.Rounded.Movie, selected = tab == "series") { tab = "series" } }
-                    item { GlassButton("Favoriler", Icons.Rounded.Favorite, selected = tab == "favorites") { tab = "favorites" } }
-                    item { GlassButton("Kaynak gösterimi", Icons.Rounded.FolderOpen, selected = tab == "sources") { tab = "sources" } }
-                    item { GlassButton("Ayarlar", Icons.Rounded.Settings, selected = tab == "settings") { tab = "settings" } }
-                }
+            // Üst gezinme: ana ekran kısayolu kaldırıldı, tüm bölümler tek satırda.
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                item { GlassButton("Canlı TV", Icons.Rounded.LiveTv, selected = tab == "live") { tab = "live" } }
+                item { GlassButton("Uygulamalar", Icons.Rounded.Apps) { ui.goApps("Tümü") } }
+                item { GlassButton("Filmler", Icons.Rounded.Movie, selected = tab == "movie") { tab = "movie" } }
+                item { GlassButton("Diziler", Icons.Rounded.Movie, selected = tab == "series") { tab = "series" } }
+                item { GlassButton("Favoriler", Icons.Rounded.Favorite, selected = tab == "favorites") { tab = "favorites" } }
+                item { GlassButton("Kaynaklar", Icons.Rounded.FolderOpen, selected = tab == "sources") { tab = "sources" } }
+                item { GlassButton("Ayarlar", Icons.Rounded.Settings, selected = tab == "settings") { tab = "settings" } }
             }
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (!compact) {
-                    Column(Modifier.width(156.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        GlassButton("Ana ekran", Icons.Rounded.Home, Modifier.fillMaxWidth()) { onBack() }
-                        GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth(), selected = tab == "live") { tab = "live" }
-                        GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.goApps("Tümü") }
-                        GlassButton("Filmler", Icons.Rounded.Movie, Modifier.fillMaxWidth(), selected = tab == "movie") { tab = "movie" }
-                        GlassButton("Diziler", Icons.Rounded.Movie, Modifier.fillMaxWidth(), selected = tab == "series") { tab = "series" }
-                        GlassButton("Favoriler", Icons.Rounded.Favorite, Modifier.fillMaxWidth(), selected = tab == "favorites") { tab = "favorites" }
-                        GlassButton("Kaynak gösterimi", Icons.Rounded.FolderOpen, Modifier.fillMaxWidth(), selected = tab == "sources") { tab = "sources" }
-                        Spacer(Modifier.weight(1f))
-                        GlassButton("IPTV Ayarları", Icons.Rounded.Settings, Modifier.fillMaxWidth(), selected = tab == "settings") { tab = "settings" }
-                    }
-                }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     if (settingsOnly || tab == "settings") {
                         IptvSettingsContent(
@@ -1763,6 +1750,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         IptvEntryRow(
                                             item = item,
                                             epgLine = iptvEpgLine(item, epgPrograms),
+                                            epgPrograms = epgPrograms,
+                                            allEntries = catalogEntries,
                                             favorite = item.id in favorites,
                                             onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id) },
                                             onClick = {
@@ -2010,6 +1999,8 @@ private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>): String {
 private fun IptvEntryRow(
     item: IptvEntry,
     epgLine: String = "",
+    epgPrograms: List<IptvProgram> = emptyList(),
+    allEntries: List<IptvEntry> = emptyList(),
     favorite: Boolean,
     onFavorite: () -> Unit,
     onClick: () -> Unit
@@ -2017,6 +2008,18 @@ private fun IptvEntryRow(
     val poster = item.kind == "movie" || item.kind == "series"
     val accent = LocalTheme.current.hues.a
     var focused by remember { mutableStateOf(false) }
+    var showDetails by remember { mutableStateOf(false) }
+    val todayPrograms = remember(item.id, epgPrograms) {
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.HOUR_OF_DAY, 0); calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0); calendar.set(Calendar.MILLISECOND, 0)
+        val dayStart = calendar.timeInMillis
+        val dayEnd = dayStart + 24L * 60L * 60L * 1000L
+        epgPrograms.filter { it.channelId == item.epgId && it.startMillis < dayEnd && it.endMillis > dayStart }
+            .sortedBy { it.startMillis }
+    }
+    val seriesEpisodes = allEntries.filter { it.kind == "episode" && it.seriesId == item.seriesId }
+    val seasonCount = seriesEpisodes.map { it.group }.filter { it.isNotBlank() }.distinct().size
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
@@ -2067,19 +2070,66 @@ private fun IptvEntryRow(
                 Text(epgLine, color = accent, fontSize = 9.sp, maxLines = 1)
             }
         }
-        FocusBox(Modifier.size(38.dp), RoundedCornerShape(10.dp), selected = favorite, onClick = onFavorite) { favoriteFocused ->
+        FocusBox(Modifier.size(36.dp), RoundedCornerShape(10.dp), selected = showDetails, onClick = { showDetails = true }) { infoFocused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Icon(
-                    Icons.Rounded.Favorite,
-                    contentDescription = "Favori",
-                    tint = if (favorite || favoriteFocused) themeColor(Color(0xFFFF6688), LocalTheme.current) else themeColor(Color(0xFFB8C4D3), LocalTheme.current)
-                )
+                androidx.compose.material3.Icon(Icons.Rounded.Info, contentDescription = "Tüm yayın / içerik bilgileri",
+                    tint = if (infoFocused || showDetails) accent else themeColor(Color(0xFFB8C4D3), LocalTheme.current))
             }
         }
-        androidx.compose.material3.Icon(
-            Icons.Rounded.PlayArrow,
-            contentDescription = "Oynat",
-            tint = accent
+        FocusBox(Modifier.size(36.dp), RoundedCornerShape(10.dp), selected = favorite, onClick = onFavorite) { favoriteFocused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(Icons.Rounded.Favorite, contentDescription = "Favori",
+                    tint = if (favorite || favoriteFocused) themeColor(Color(0xFFFF6688), LocalTheme.current) else themeColor(Color(0xFFB8C4D3), LocalTheme.current))
+            }
+        }
+        androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = "Oynat", tint = accent)
+    }
+    if (showDetails) {
+        AlertDialog(
+            onDismissRequest = { showDetails = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (item.logo.isNotBlank()) AsyncImage(model = item.logo, contentDescription = item.name,
+                        modifier = Modifier.size(width = 58.dp, height = 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                    Column {
+                        Text(item.name, color = Ink.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(if (item.kind == "live") "GÜNLÜK YAYIN AKIŞI" else if (item.kind == "movie") "FİLM BİLGİLERİ" else "DİZİ BİLGİLERİ",
+                            color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            text = {
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (item.kind == "live") {
+                        if (todayPrograms.isEmpty()) Text("Bu kanal için bugüne ait EPG programı bulunamadı.", color = Ink.muted, fontSize = 12.sp)
+                        todayPrograms.forEach { program ->
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .background(themeColor(Color(0x221B2B40), LocalTheme.current)).padding(8.dp)) {
+                                Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.startMillis))} – ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.endMillis))}",
+                                    color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(program.title, color = Ink.text, fontSize = 12.sp)
+                            }
+                        }
+                    } else {
+                        val type = item.genre.ifBlank { item.group }.ifBlank { "Tür bilgisi yok" }
+                        Text(type, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (item.imdbRating.isNotBlank()) Text("IMDb ★ ${item.imdbRating}", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        listOf("Yayın yılı" to item.releaseYear, "Yayın / kalite / dil" to item.versionLabel,
+                            "Yönetmen" to item.director, "Oyuncular" to item.cast, "IMDb kimliği" to item.imdbId)
+                            .filter { it.second.isNotBlank() }.forEach { (label, value) ->
+                                Text("$label: $value", color = Ink.text, fontSize = 11.sp)
+                            }
+                        if (item.kind == "series") {
+                            Text("Sezon: ${if (seasonCount > 0) seasonCount else "Kaynakta belirtilmemiş"}  •  Bölüm: ${if (seriesEpisodes.isNotEmpty()) seriesEpisodes.size else "Kaynakta belirtilmemiş"}",
+                                color = Ink.text, fontSize = 11.sp)
+                        }
+                        Text(item.description.ifBlank { "Özet bilgisi kaynakta bulunmuyor." }, color = Ink.muted, fontSize = 11.sp)
+                        Text("Afiş ve diğer bilgiler IPTV sağlayıcısının sunduğu verilerle sınırlıdır.", color = Ink.muted, fontSize = 9.sp)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDetails = false }) { Text("Kapat") } }
         )
     }
 }
@@ -2957,12 +3007,12 @@ private fun IptvPlayerScreen(
             Column(
                 Modifier.align(Alignment.CenterEnd)
                     .padding(end = 9.dp, top = 8.dp, bottom = 8.dp)
-                    .width(224.dp)
+                     .width(112.dp)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(18.dp))
                     .background(themeColor(Color(0xD91A2636), LocalTheme.current))
                     .border(1.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(18.dp))
-                    .padding(horizontal = 9.dp, vertical = 10.dp),
+                     .padding(horizontal = 5.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -3138,7 +3188,7 @@ private fun IptvPlayerScreen(
             // Küçük alt kontrol şeridi: gezinme, ileri/geri sarma, ses ve görüntü ayarları.
             Column(
                 Modifier.align(Alignment.BottomStart)
-                    .padding(start = 16.dp, end = 238.dp, bottom = 14.dp)
+                     .padding(start = 16.dp, end = 126.dp, bottom = 14.dp)
                     .fillMaxWidth(.68f)
                     .widthIn(max = 560.dp)
                     .clip(RoundedCornerShape(14.dp))
