@@ -249,30 +249,54 @@ fun SettingsList(
         contentPadding = PaddingValues(vertical = 4.dp)
     ) {
         items(rows) { r ->
-            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(if (compactCards) 10.dp else 14.dp), onClick = r.onClick) { f ->
+            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(if (compactCards) 13.dp else 16.dp), onClick = r.onClick) { f ->
                 Row(
-                    Modifier.padding(horizontal = if (compactCards) 12.dp else 14.dp, vertical = if (compactCards) 6.dp else 9.dp),
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
+                        .clip(RoundedCornerShape(if (compactCards) 10.dp else 12.dp))
+                        .background(Brush.horizontalGradient(listOf(
+                            h.a.copy(alpha = if (f) .16f else .075f),
+                            Color.White.copy(alpha = if (f) .065f else .025f),
+                            Color.Transparent
+                        )))
+                        .padding(horizontal = 10.dp, vertical = if (compactCards) 5.dp else 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(r.title, color = Ink.text, fontSize = if (compactCards) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        Modifier.size(if (compactCards) 30.dp else 36.dp).clip(RoundedCornerShape(10.dp))
+                            .background(h.a.copy(alpha = if (f) .25f else .13f))
+                            .border(1.dp, h.a.copy(alpha = if (f) .48f else .20f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Tune, null, tint = if (f) h.a else Ink.muted, modifier = Modifier.size(if (compactCards) 15.dp else 18.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(r.title, color = Ink.text, fontSize = if (compactCards) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (showDescriptions && r.desc.isNotBlank()) {
-                            Text(r.desc, color = Ink.muted, fontSize = 10.sp, maxLines = if (compactCards) 1 else 2, overflow = TextOverflow.Ellipsis)
+                            Text(r.desc, color = Ink.muted, fontSize = 9.sp, maxLines = if (compactCards) 1 else 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
                     if (r.value == "Açık" || r.value == "Kapalı") {
                         val enabled = r.value == "Açık"
                         Box(
-                            Modifier.width(38.dp).height(20.dp).clip(CircleShape)
-                                .background(if (enabled) h.a.copy(alpha = 0.9f) else Ink.line.copy(alpha = 0.85f)),
+                            Modifier.width(38.dp).height(21.dp).clip(CircleShape)
+                                .background(if (enabled) h.a.copy(alpha = 0.92f) else Ink.line.copy(alpha = 0.9f)),
                             contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
                         ) {
-                            Box(Modifier.padding(3.dp).size(14.dp).clip(CircleShape).background(Color.White))
+                            Box(Modifier.padding(3.dp).size(15.dp).clip(CircleShape).background(Color.White))
                         }
                     } else {
-                        Text(r.value, color = if (f) h.a else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Box(Modifier.widthIn(max = 132.dp).clip(RoundedCornerShape(8.dp))
+                            .background(h.a.copy(alpha = if (f) .20f else .10f))
+                            .padding(horizontal = 8.dp, vertical = 5.dp)) {
+                            Text(r.value, color = if (f) h.a else Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
+                    Text("›", color = if (f) h.a else Ink.muted, fontSize = 22.sp, fontWeight = FontWeight.Light)
                 }
             }
         }
@@ -1026,6 +1050,31 @@ private fun isAmazonFireDevice(): Boolean {
 // ───────────────────────── Ayarlar ─────────────────────────
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
+private fun SettingsCategoryItem(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val hues = LocalTheme.current.hues
+    FocusBox(modifier, RoundedCornerShape(12.dp), selected = selected, onClick = onClick) { focused ->
+        Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(27.dp).clip(RoundedCornerShape(8.dp))
+                    .background(hues.a.copy(alpha = if (selected || focused) .24f else .10f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Tune, null, tint = if (selected || focused) hues.a else Ink.muted, modifier = Modifier.size(15.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(label, color = if (selected || focused) Ink.text else Ink.muted,
+                fontSize = 10.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
 fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val c = ui.cfg
@@ -1655,7 +1704,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
                     items(tabs.size) { index ->
                         val targetTab = index + 1
-                        GlassButton(tabs[index], Icons.Rounded.Tune, selected = tab == targetTab) { tab = targetTab }
+                        SettingsCategoryItem(tabs[index], tab == targetTab,
+                            Modifier.widthIn(min = 126.dp).height(40.dp)) { tab = targetTab }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -1665,7 +1715,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         tabs.forEachIndexed { index, title ->
                             val targetTab = index + 1
-                            GlassButton(title, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = tab == targetTab) { tab = targetTab }
+                            SettingsCategoryItem(title, tab == targetTab, Modifier.fillMaxWidth().height(43.dp)) { tab = targetTab }
                         }
                     }
                     Spacer(Modifier.width(16.dp))
