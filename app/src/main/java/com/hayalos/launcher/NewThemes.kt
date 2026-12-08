@@ -77,7 +77,7 @@ private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: 
         } else {
             LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(items, key = { it.sourceId + "_" + it.id }) { item ->
-                    var focused by remember(item.id) { mutableStateOf(false) }
+                    var focused by remember(item.sourceId + item.id) { mutableStateOf(false) }
                     Column(
                         Modifier.width(154.dp).fillMaxHeight()
                             .onFocusChanged { focused = it.isFocused }
