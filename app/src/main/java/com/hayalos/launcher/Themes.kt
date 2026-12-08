@@ -412,8 +412,7 @@ fun HeroBanner(title: String, subtitle: String, cta: String, onCta: () -> Unit, 
             Text(LocalBrandName.current, color = Ink.text, fontSize = 30.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(subtitle, color = h.a, fontSize = 9.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(8.dp))
-            GlassButton(cta, Icons.Rounded.PlayArrow, onClick = onCta,
-)
+            GlassButton(cta, Icons.Rounded.PlayArrow, onClick = onCta)
         }
     }
 }
