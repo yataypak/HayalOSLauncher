@@ -165,9 +165,7 @@ internal class SuVoskSpeech {
 
         fun handleSegment(raw: String) {
             val normalized = raw.lowercase(java.util.Locale("tr", "TR"))
-                .replace('ı', 'i').replace('ş', 's').replace('ü', 'u')
-                .replace('ö', 'o').replace('ç', 'c')
-                .replace(Regex("[^a-z0-9 ]"), " ")
+                .replace(Regex("[^a-z0-9çğıöşü ]"), " ")
                 .replace(Regex("\\s+"), " ").trim()
             if (awaitingCommand) {
                 awaitingCommand = false
