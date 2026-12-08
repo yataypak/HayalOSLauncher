@@ -323,9 +323,9 @@ private fun Game2048(onExit: () -> Unit) {
 }
 
 private fun tileColor(value: Int, theme: AppTheme): Color = when (value) {
-    0 -> themeColor(Color(0xFF29384B), theme); 2 -> themeColor(Color(0xFFE8E4DA), theme); 4 -> themeColor(Color(0xFFE7D8B8), LocalTheme.current)
-    8 -> themeColor(Color(0xFFF2B46C), theme); 16 -> themeColor(Color(0xFFF18B58), theme); 32 -> themeColor(Color(0xFFED704F), LocalTheme.current)
-    64 -> themeColor(Color(0xFFE84C3D), theme); else -> themeColor(Color(0xFF8B6CE8), LocalTheme.current)
+    0 -> themeColor(Color(0xFF29384B), theme); 2 -> themeColor(Color(0xFFE8E4DA), theme); 4 -> themeColor(Color(0xFFE7D8B8), theme)
+    8 -> themeColor(Color(0xFFF2B46C), theme); 16 -> themeColor(Color(0xFFF18B58), theme); 32 -> themeColor(Color(0xFFED704F), theme)
+    64 -> themeColor(Color(0xFFE84C3D), theme); else -> themeColor(Color(0xFF8B6CE8), theme)
 }
 
 @Composable
