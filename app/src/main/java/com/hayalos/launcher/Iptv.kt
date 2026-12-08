@@ -182,12 +182,14 @@ object IptvHomeContentRepository {
     fun selectedHomeLiveChannels(context: Context): Set<String>? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.contains(KEY_HOME_LIVE_CHANNELS)) return null
-        return prefs.getStringSet(KEY_HOME_LIVE_CHANNELS, emptySet()).orEmpty().toSet()
+        return prefs.getStringSet(KEY_HOME_LIVE_CHANNELS, emptySet()).orEmpty().toSet().takeIf { it.isNotEmpty() }
     }
 
     fun saveHomeLiveChannels(context: Context, ids: Set<String>) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putStringSet(KEY_HOME_LIVE_CHANNELS, ids.toSet()).apply()
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (ids.isEmpty()) editor.remove(KEY_HOME_LIVE_CHANNELS)
+        else editor.putStringSet(KEY_HOME_LIVE_CHANNELS, ids.toSet())
+        editor.apply()
     }
 
     fun read(context: Context): List<IptvHomeItem> = runCatching {
@@ -1360,8 +1362,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 if (episodes.isEmpty()) {
                                     error = "Bu dizi için kaynakta sezon veya bölüm bulunamadı."
                                 } else {
-                                    entries = entries.filterNot { it.kind == "episode" } + episodes.map { it.copy(sourceId = item.sourceId) }
-                                    playerEntry = episodes.first().copy(sourceId = item.sourceId)
+                                    entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } +
+                                        episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
+                                    playerEntry = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
                                     activeGroup = "Tümü"
                                 }
                             }
@@ -2409,7 +2412,7 @@ private fun IptvPlayerAction(
     onClick: () -> Unit
 ) {
     val accent = LocalTheme.current.hues.a
-    FocusBox(modifier.height(38.dp), RoundedCornerShape(10.dp), selected = selected, onClick = onClick) { focused ->
+    FocusBox(modifier.height(32.dp), RoundedCornerShape(9.dp), selected = selected, onClick = onClick) { focused ->
         Box(
             Modifier.fillMaxSize()
                 .background(if (focused || selected) accent.copy(alpha = if (focused) .34f else .18f) else Color.Transparent, RoundedCornerShape(10.dp))
@@ -2491,6 +2494,7 @@ private fun IptvPlayerScreen(
     LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
     var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
     var selectedSeason by remember { mutableStateOf("Tümü") }
+    var selectedSeriesId by remember(entry.id) { mutableStateOf(entry.seriesId) }
     var muted by remember { mutableStateOf(false) }
     var volumeLevel by remember { mutableStateOf(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)) }
     var volumeVisible by remember { mutableStateOf(false) }
@@ -2519,7 +2523,10 @@ private fun IptvPlayerScreen(
             overlayVisible = true
         }
     }
-    LaunchedEffect(entry.kind) { selectedKind = if (entry.kind == "episode") "episode" else entry.kind }
+    LaunchedEffect(entry.kind, entry.seriesId) {
+        selectedKind = if (entry.kind == "episode") "episode" else entry.kind
+        if (entry.kind == "episode") selectedSeriesId = entry.seriesId
+    }
 
     LaunchedEffect(entry.streamUrl, youtubeVideoId) {
         youtubePlaybackError = ""
@@ -2556,19 +2563,31 @@ private fun IptvPlayerScreen(
 
     val availableKinds = listOf("live", "movie", "series", "episode")
         .filter { kind -> entries.any { it.kind == kind } }
-    val availableSeasons = entries.filter { it.kind == "episode" && it.group.isNotBlank() }.map { it.group }.distinct().sorted()
+    val selectedSeriesEpisodes = entries.filter {
+        it.kind == "episode" && (selectedSeriesId.isBlank() || it.seriesId == selectedSeriesId)
+    }
+    val availableSeasons = selectedSeriesEpisodes.map { it.group }.filter { it.isNotBlank() }.distinct()
+        .sortedBy { Regex("\\d+").find(it)?.value?.toIntOrNull() ?: Int.MAX_VALUE }
     val initialCategory = when {
         entries.any { it.kind == "live" } -> "live"
         entries.any { it.kind == "movie" } -> "movie"
         else -> "series"
     }
-    val visibleItems = entries.distinctBy { it.sourceId + "|" + it.id }.filter {
-        it.kind == selectedKind && (selectedKind != "episode" || selectedSeason == "Tümü" || it.group == selectedSeason)
+    val visibleItems = entries.distinctBy { it.sourceId + "|" + it.id }.filter { item ->
+        when (selectedKind) {
+            "episode" -> item.kind == "episode" &&
+                (selectedSeriesId.isBlank() || item.seriesId == selectedSeriesId) &&
+                (selectedSeason == "Tümü" || item.group == selectedSeason)
+            "series" -> item.kind == "series"
+            else -> item.kind == selectedKind
+        }
     }.filterNot { item ->
         IptvPreferences.hideAdult(context) &&
             (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
     }
     val currentIndex = visibleItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
+    val playbackItems = visibleItems.filter { it.streamUrl.isNotBlank() }
+    val playbackIndex = playbackItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     var retryCount by remember(entry.streamUrl) { mutableStateOf(0) }
     DisposableEffect(exoPlayer, entry.id, visibleItems) {
         val listener = object : androidx.media3.common.Player.Listener {
@@ -2776,116 +2795,158 @@ private fun IptvPlayerScreen(
             }
         }
         if (overlayVisible) {
-            // Sol içerik gezgini: kanallar, filmler, diziler ve sezon/bölüm seçimi.
+            // İnce sağ içerik gezgini: kanal, film, dizi, sezon ve bölüm listesi.
             Column(
-                Modifier.align(Alignment.CenterStart)
-                    .padding(start = 18.dp, top = 18.dp, bottom = 84.dp)
-                    .width(292.dp)
+                Modifier.align(Alignment.CenterEnd)
+                    .padding(end = 14.dp, top = 14.dp, bottom = 154.dp)
+                    .width(258.dp)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xF0182435))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("İÇERİK LİSTESİ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                Text(entry.name, color = Color(0xFFB8C4D3), fontSize = 9.sp, maxLines = 1)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("İÇERİKLER", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.weight(1f))
+                    Text(if (selectedKind == "episode") "${visibleItems.size} bölüm" else "${visibleItems.size} içerik",
+                        color = Color(0xFF8DE1D2), fontSize = 8.sp)
+                }
+                Text(entry.name, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (entries.any { it.kind == "live" }) {
+                        IptvPlayerAction("Canlı", selectedKind == "live", Modifier.weight(1f)) {
+                            selectedKind = "live"; selectedSeason = "Tümü"; selectedSeriesId = ""
+                        }
+                    }
+                    if (entries.any { it.kind == "movie" }) {
+                        IptvPlayerAction("Film", selectedKind == "movie", Modifier.weight(1f)) {
+                            selectedKind = "movie"; selectedSeason = "Tümü"; selectedSeriesId = ""
+                        }
+                    }
+                    if (entries.any { it.kind == "series" || it.kind == "episode" }) {
+                        IptvPlayerAction("Dizi", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f)) {
+                            selectedKind = "series"; selectedSeason = "Tümü"; selectedSeriesId = ""
+                        }
+                    }
+                }
                 if (selectedKind == "episode" && availableSeasons.isNotEmpty()) {
-                    Text("SEZON SEÇ", color = Color(0xFF8DE1D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("SEZON", color = Color(0xFF8DE1D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         item {
-                            IptvPlayerAction("Tüm sezonlar", selectedSeason == "Tümü") { selectedSeason = "Tümü" }
+                            IptvPlayerAction("Tümü", selectedSeason == "Tümü") { selectedSeason = "Tümü" }
                         }
                         items(availableSeasons) { season ->
                             IptvPlayerAction(season, selectedSeason == season) { selectedSeason = season }
                         }
                     }
+                    Text("BÖLÜM SEÇ", color = Color(0xFF8DE1D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(visibleItems, key = { it.sourceId + "|" + it.id }) { item ->
                         val selected = item.id == entry.id && item.sourceId == entry.sourceId
+                        val episodeCount = if (item.kind == "series") entries.count {
+                            it.kind == "episode" && it.seriesId == item.seriesId
+                        } else 0
                         FocusBox(
-                            Modifier.fillMaxWidth().height(if (item.kind == "movie" || item.kind == "series") 72.dp else 58.dp),
-                            RoundedCornerShape(10.dp),
+                            Modifier.fillMaxWidth().height(if (item.kind == "series") 52.dp else 46.dp),
+                            RoundedCornerShape(8.dp),
                             selected = selected,
                             onClick = {
-                                if (item.kind == "series") selectedSeason = "Tümü"
-                                onSelect(item)
+                                if (item.kind == "series") {
+                                    selectedSeriesId = item.seriesId
+                                    selectedKind = "episode"
+                                    selectedSeason = "Tümü"
+                                    onSelect(item)
+                                } else onSelect(item)
                             }
                         ) { focused ->
                             Row(
-                                Modifier.fillMaxSize().padding(6.dp),
+                                Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 if (item.logo.isNotBlank()) {
                                     AsyncImage(
                                         model = item.logo,
                                         contentDescription = item.name,
-                                        modifier = Modifier.size(
-                                            width = if (item.kind == "movie" || item.kind == "series") 42.dp else 36.dp,
-                                            height = if (item.kind == "movie" || item.kind == "series") 60.dp else 36.dp
-                                        ).clip(RoundedCornerShape(6.dp)),
+                                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(6.dp)),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
                                     Box(
-                                        Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364A)),
+                                        Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364A)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         androidx.compose.material3.Icon(
                                             if (item.kind == "movie" || item.kind == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
-                                            null, tint = Color.White
+                                            null, tint = Color.White, modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.name, color = Color.White, fontSize = 10.sp, fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
-                                    if (item.versionLabel.isNotBlank()) Text(item.versionLabel, color = Color(0xFF8DE1D2), fontSize = 8.sp, maxLines = 1)
-                                    if (selectedKind == "episode" && item.group.isNotBlank()) Text(item.group, color = Color(0xFFB8C4D3), fontSize = 8.sp, maxLines = 1)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(item.name, color = Color.White, fontSize = 9.sp,
+                                        fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 2)
+                                    val subtitle = when {
+                                        item.kind == "series" && episodeCount > 0 -> "$episodeCount bölüm • Sezonları aç"
+                                        item.kind == "series" -> "Sezon ve bölümleri aç"
+                                        item.kind == "episode" -> item.group
+                                        else -> item.group.ifBlank { item.versionLabel }
+                                    }
+                                    if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFB8C4D3), fontSize = 7.sp, maxLines = 1)
                                 }
-                                if (selected) Text("ŞİMDİ", color = Color(0xFF8DE1D2), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                if (selected) Text("▶", color = Color(0xFF8DE1D2), fontSize = 9.sp)
                             }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (entries.any { it.kind == "live" }) {
-                        IptvPlayerAction("Kanallar", selectedKind == "live", Modifier.weight(1f).then(if (initialCategory == "live") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
-                            selectedKind = "live"; selectedSeason = "Tümü"
-                        }
-                    }
-                    if (entries.any { it.kind == "movie" }) {
-                        IptvPlayerAction("Filmler", selectedKind == "movie", Modifier.weight(1f).then(if (initialCategory == "movie") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
-                            selectedKind = "movie"; selectedSeason = "Tümü"
-                        }
-                    }
-                    if (entries.any { it.kind == "series" || it.kind == "episode" }) {
-                        IptvPlayerAction("Diziler", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f).then(if (initialCategory == "series") Modifier.focusRequester(controlsFocusRequester) else Modifier)) {
-                            selectedKind = "series"
-                            selectedSeason = "Tümü"
                         }
                     }
                 }
             }
 
+            // Küçük alt kontrol şeridi: gezinme, ileri/geri sarma, ses ve görüntü ayarları.
             Column(
-                Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 18.dp, bottom = 18.dp)
-                    .widthIn(max = 650.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                Modifier.align(Alignment.BottomStart)
+                    .padding(start = 16.dp, end = 274.dp, bottom = 14.dp)
+                    .fillMaxWidth(.68f)
+                    .widthIn(max = 560.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xE916202D))
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                    IptvPlayerAction(if (entry.id in favorites) "Favoride" else "Favori", entry.id in favorites) { onFavorite(entry.id) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(entry.name, color = Color.White, fontSize = 9.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    IptvPlayerAction(if (entry.id in favorites) "★" else "☆", entry.id in favorites) { onFavorite(entry.id) }
                     IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IptvPlayerAction("Önceki", false, Modifier.weight(1f)) {
+                        playbackItems.getOrNull(playbackIndex - 1)?.let(onSelect)
+                    }
+                    IptvPlayerAction("−10 sn", false, Modifier.weight(1f)) {
+                        if (youtubeVideoId != null) youtubePlayer?.let { player ->
+                            player.seekTo((player.getCurrentTime() - 10f).coerceAtLeast(0f))
+                        } else exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                    }
+                    IptvPlayerAction("Oynat", false, Modifier.weight(1f)) {
+                        if (youtubeVideoId != null) youtubePlayer?.play() else exoPlayer.play()
+                    }
+                    IptvPlayerAction("Duraklat", false, Modifier.weight(1f)) {
+                        if (youtubeVideoId != null) youtubePlayer?.pause() else exoPlayer.pause()
+                    }
+                    IptvPlayerAction("+10 sn", false, Modifier.weight(1f)) {
+                        if (youtubeVideoId != null) youtubePlayer?.let { player ->
+                            player.seekTo(player.getCurrentTime() + 10f)
+                        } else exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
+                    }
+                    IptvPlayerAction("Sonraki", false, Modifier.weight(1f)) {
+                        playbackItems.getOrNull(playbackIndex + 1)?.let(onSelect)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IptvPlayerAction("Ses −", false, Modifier.weight(1f)) { adjustVolume(-1) }
                     IptvPlayerAction("Ses +", false, Modifier.weight(1f)) { adjustVolume(1) }
                     IptvPlayerAction(if (muted) "Sesi aç" else "Sessiz", muted, Modifier.weight(1f)) {
@@ -2898,9 +2959,6 @@ private fun IptvPlayerScreen(
                         volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
                         volumeVisible = true
                     }
-                    IptvPlayerAction("Uyku", sleepMinutes > 0, Modifier.weight(1f)) { showSleepDialog = true }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     IptvPlayerAction("Altyazı", false, Modifier.weight(1f)) {
                         TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
                             .setShowDisableOption(true).build().show()
@@ -2915,6 +2973,7 @@ private fun IptvPlayerScreen(
                         else TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
                             .setShowDisableOption(false).build().show()
                     }
+                    IptvPlayerAction("Uyku", sleepMinutes > 0, Modifier.weight(1f)) { showSleepDialog = true }
                 }
             }
         }
