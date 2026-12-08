@@ -191,15 +191,17 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             label = "tv-app-lift"
         )
         val tileShape = tileShape(shapeKind, 20.dp)
+        val angledDockTile = shapeKind == 2
         val tileFill = if (focused) {
-            Brush.linearGradient(listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232)))
+            Brush.linearGradient(if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414)) else listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232)))
         } else {
-            Brush.linearGradient(listOf(Color(0x66405269), Color(0x44303D52), Color(0x33202B3B)))
+            Brush.linearGradient(if (angledDockTile) listOf(Color(0xEE211B10), Color(0xEE090909)) else listOf(Color(0x66405269), Color(0x44303D52), Color(0x33202B3B)))
         }
-        val tileBorder = if (focused) LocalTheme.current.hues.a.copy(alpha = 0.92f)
+        val tileBorder = if (angledDockTile) Color(0xFFFFC94A).copy(alpha = if (focused) 1f else .72f)
+            else if (focused) LocalTheme.current.hues.a.copy(alpha = 0.92f)
             else Color.White.copy(alpha = 0.14f)
         Column(
-            Modifier.width(size + 26.dp)
+            Modifier.width(if (angledDockTile) size + 14.dp else size + 26.dp)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
@@ -209,11 +211,11 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                     if (showIconRing) {
                         Modifier.clip(tileShape)
                             .background(tileFill)
-                            .border(1.dp, tileBorder, tileShape)
-                            .padding(horizontal = 7.dp, vertical = 10.dp)
+                            .border(if (angledDockTile) 1.2.dp else 1.dp, tileBorder, tileShape)
+                            .padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     } else {
                         // Halka kapalıyken ikonun arkasındaki kart zemini ve çerçeve de kaldırılır.
-                        Modifier.padding(horizontal = 7.dp, vertical = 10.dp)
+                        Modifier.padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     }
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -226,7 +228,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             if (label) Text(
                 app.label,
                 color = if (focused) Color.White else Ink.muted,
-                fontSize = 11.sp,
+                fontSize = if (angledDockTile) 7.sp else 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -999,7 +1001,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val showIconRing = dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
-    val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
+    val itemGap = if (angledTiles) 3.dp else dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
@@ -1052,11 +1054,11 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         else -> Brush.verticalGradient(listOf(fill, fill))
     }
     Box(
-        modifier.clip(shape).background(dockBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3) Modifier.border(if (visualStyle == 2 || macStyle) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
+        if (angledTiles) modifier else modifier.clip(shape).background(dockBackground)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && !angledTiles) Modifier.border(if (visualStyle == 2 || macStyle) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
             .padding(
-                horizontal = if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
-                vertical = if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
+                horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
+                vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
             )
     ) {
         if (dockRows == 1) {
