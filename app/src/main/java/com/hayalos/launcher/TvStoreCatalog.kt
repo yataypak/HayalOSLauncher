@@ -70,7 +70,7 @@ val TvStoreSourcePresets = listOf(
     TvStoreSourcePreset(
         "izzy",
         "IzzyOnDroid",
-        "Geliştirici kaynaklarından derlenen, imzalı F-Droid uyumlu açık kaynak depo kataloğı.",
+        "Geliştirici kaynaklarından derlenen, imzalı F-Droid uyumlu açık kaynak depo kataloğu.",
         "https://apt.izzysoft.de/fdroid/",
         false
     ),
