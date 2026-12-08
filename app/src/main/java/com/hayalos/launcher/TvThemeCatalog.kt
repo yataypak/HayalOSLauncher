@@ -3,7 +3,7 @@ package com.hayalos.launcher
 import androidx.compose.ui.graphics.Color
 
 /**
- * Three TV background treatments, aligned with the primary theme catalog.
+ * Ten TV background treatments aligned with the ten launcher themes.
  */
 data class TvThemeGlow(val x: Float, val y: Float, val radius: Float, val color: Color)
 data class TvThemeBackground(val id: String, val base: Color, val glows: List<TvThemeGlow>)
