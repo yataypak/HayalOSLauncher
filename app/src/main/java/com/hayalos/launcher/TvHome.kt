@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.ui.window.Dialog
@@ -1687,6 +1688,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny || ultraCompact) { ui.goApps("Tümü") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny || ultraCompact) { ui.go("games") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny || ultraCompact) { ui.go("settings") }
+                HayalTopNavItem("SU", Icons.Rounded.SmartToy, compact = compact, ultraCompact = ultraTiny || ultraCompact) { ui.go("su") }
                 FocusBox(Modifier.width(if (ultraTiny) 18.dp else if (ultraCompact) 28.dp else if (compact) 68.dp else 112.dp)
                     .height(if (ultraTiny) 20.dp else if (ultraCompact) 25.dp else 32.dp),
                     androidx.compose.foundation.shape.CutCornerShape(6.dp), onClick = { ui.go("search") }) { focused ->
