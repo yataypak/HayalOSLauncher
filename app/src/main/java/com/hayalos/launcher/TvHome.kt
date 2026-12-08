@@ -1862,7 +1862,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     ))
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth(.94f).height(58.dp), 36.dp, angledTiles = true)
+                        .fillMaxWidth(.62f).height(58.dp), 24.dp, angledTiles = true)
                 }
                 if (verticalDock) {
                     DockRail(ui, Modifier.align(Alignment.CenterStart)
