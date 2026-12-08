@@ -1638,7 +1638,7 @@ private fun MosaicContentShelf(
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxHeight().width(1.dp)) {
-                drawLine(themeColor(Color(0xFFFFC400), LocalTheme.current).copy(alpha = .48f),
+                drawLine(accent.copy(alpha = .48f),
                     androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
                     androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
                     1.dp.toPx())
