@@ -12,6 +12,53 @@ import com.hayalos.launcher.service.HayalNotificationListener
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class MediaFeedApp(val packageName: String, val label: String)
+
+/** Ana ekrandaki medya kartlarının hangi uygulamalardan besleneceğini yönetir. */
+object MediaCardFeedPreferences {
+    private const val PREFS = "hayalos_media_card_feed"
+    private const val KEY_CUSTOM = "custom_selection"
+    private const val KEY_PACKAGES = "selected_packages"
+
+    /** null: otomatik olarak tüm uyumlu uygulamalar; dolu set: yalnızca seçilenler. */
+    fun selectedPackages(context: Context): Set<String>? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_CUSTOM, false)) return null
+        return prefs.getStringSet(KEY_PACKAGES, emptySet())?.toSet() ?: emptySet()
+    }
+    fun includes(context: Context, packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        val selected = selectedPackages(context) ?: return true
+        return packageName in selected
+    }
+    fun setSelectedPackages(context: Context, packages: Set<String>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_CUSTOM, true).putStringSet(KEY_PACKAGES, packages.toSet()).apply()
+    }
+    fun useAllApps(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_CUSTOM, false).remove(KEY_PACKAGES).apply()
+    }
+    /** Yalnızca cihazda gerçekten kurulu ve başlatılabilir uygulamaları listeler. */
+    fun installedApps(context: Context): List<MediaFeedApp> {
+        val pm = context.packageManager
+        val launchers = listOf(
+            android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER),
+            android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory("android.intent.category.LEANBACK_LAUNCHER")
+        )
+        val packages = linkedSetOf<String>()
+        launchers.forEach { intent ->
+            runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList()).forEach { resolve ->
+                resolve.activityInfo?.packageName?.takeIf { it != context.packageName }?.let(packages::add)
+            }
+        }
+        return packages.mapNotNull { pkg -> runCatching {
+            val app = pm.getApplicationInfo(pkg, 0)
+            MediaFeedApp(pkg, pm.getApplicationLabel(app).toString().ifBlank { pkg.substringAfterLast('.') })
+        }.getOrNull() }.sortedWith(compareBy<MediaFeedApp> { it.label.lowercase(java.util.Locale.ROOT) }.thenBy { it.packageName })
+    }
+}
+
 data class TvContentItem(
     val id: String,
     val packageName: String,
