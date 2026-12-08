@@ -197,8 +197,13 @@ private fun downloadHayalApk(context: Context, url: String, version: String): St
 
 private suspend fun downloadAndInstallHayalApk(context: Context, url: String, onProgress: (Int) -> Unit): String = withContext(Dispatchers.IO) {
     if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+        val message = "APK yükleme izni gerekli. Android ayarlarından HayalOS için izin ver, ardından yeniden dene."
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit()
+            .putString("install_state", "permission_required")
+            .putString("install_message", message)
+            .apply()
         runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        return@withContext "APK yükleme iznini açıp Güncelleme Merkezi'ne dönerek tekrar dene."
+        return@withContext message
     }
     var connection: HttpURLConnection? = null
     var sessionId = -1
@@ -444,6 +449,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     "awaiting_confirmation" -> "Android kurulum onayı bekleniyor."
                     "confirmation_blocked" -> "Android onay ekranı otomatik açılamadı."
                     "confirmation_missing" -> "Android kurulum onayı alınamadı. Güncellemeyi yeniden başlat."
+                    "permission_required" -> "Android ayarlarından HayalOS'a APK yükleme izni vermen gerekiyor."
                     "completed" -> "Güncelleme başarıyla tamamlandı."
                     "failed" -> "Güncelleme kurulamadı."
                     else -> installMessage.ifBlank { "Kurulum durumu: $installState" }
