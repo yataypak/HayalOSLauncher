@@ -189,13 +189,24 @@ internal fun LiveTvExperience(
                         items(categoryGroups) { category ->
                             val localized = localizedLiveCategory(category)
                             val icon = when {
-                                localized.first.contains("spor",true) -> Icons.Rounded.SportsSoccer
+                                localized.first.contains("spor",true) || localized.first.contains("fitness",true) -> Icons.Rounded.SportsSoccer
                                 localized.first.contains("haber",true) -> Icons.Rounded.Newspaper
-                                localized.first.contains("belgesel",true) -> Icons.Rounded.Public
-                                localized.first.contains("çocuk",true) -> Icons.Rounded.ChildCare
-                                localized.first.contains("film",true) -> Icons.Rounded.Movie
-                                localized.first.contains("dizi",true) -> Icons.Rounded.VideoLibrary
-                                localized.first.contains("müzik",true) -> Icons.Rounded.MusicNote
+                                localized.first.contains("belgesel",true) || localized.first.contains("doğa",true) || localized.first.contains("vahşi",true) -> Icons.Rounded.Public
+                                localized.first.contains("çocuk",true) || localized.first.contains("aile",true) || localized.first.contains("çizgi",true) -> Icons.Rounded.ChildCare
+                                localized.first.contains("film",true) || localized.first.contains("sinema",true) -> Icons.Rounded.Movie
+                                localized.first.contains("dizi",true) || localized.first.contains("dram",true) -> Icons.Rounded.VideoLibrary
+                                localized.first.contains("müzik",true) || localized.first.contains("radyo",true) -> Icons.Rounded.MusicNote
+                                localized.first.contains("eğitim",true) || localized.first.contains("bilim",true) -> Icons.Rounded.School
+                                localized.first.contains("gezi",true) || localized.first.contains("seyahat",true) -> Icons.Rounded.Flight
+                                localized.first.contains("hava",true) -> Icons.Rounded.Cloud
+                                localized.first.contains("yemek",true) -> Icons.Rounded.Restaurant
+                                localized.first.contains("teknoloji",true) -> Icons.Rounded.Memory
+                                localized.first.contains("tarih",true) || localized.first.contains("kültür",true) -> Icons.Rounded.AccountBalance
+                                localized.first.contains("komedi",true) || localized.first.contains("eğlence",true) -> Icons.Rounded.TheaterComedy
+                                localized.first.contains("aksiyon",true) || localized.first.contains("gerilim",true) -> Icons.Rounded.LocalFireDepartment
+                                localized.first.contains("romantik",true) -> Icons.Rounded.Favorite
+                                localized.first.contains("korku",true) -> Icons.Rounded.Warning
+                                localized.first.contains("dini",true) -> Icons.Rounded.Mosque
                                 localized.second != null -> Icons.Rounded.Public
                                 else -> Icons.Rounded.Folder
                             }
