@@ -279,19 +279,19 @@ internal fun LiveTvExperience(
                                         }
                                         Column(Modifier.weight(1f)) {
                                             Text(e.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            val currentProgram = if(route == LiveRoute.GUIDE) programs.firstOrNull { p ->
+                                            val currentProgram = if(route == LiveRoute.GUIDE || route == LiveRoute.LIVE) programs.firstOrNull { p ->
                                                 (if(e.epgId.isNotBlank()) p.channelId.equals(e.epgId, true) else p.channelId.equals(e.name.trim(), true)) &&
                                                     nowMillis >= p.startMillis && nowMillis < p.endMillis
                                             } else null
-                                            val nextProgram = if(route == LiveRoute.GUIDE) programs.filter { p ->
+                                            val nextProgram = if(route == LiveRoute.GUIDE || route == LiveRoute.LIVE) programs.filter { p ->
                                                 (if(e.epgId.isNotBlank()) p.channelId.equals(e.epgId, true) else p.channelId.equals(e.name.trim(), true)) &&
                                                     p.startMillis >= (currentProgram?.endMillis ?: nowMillis)
                                             }.minByOrNull { it.startMillis } else null
-                                            Text(if(route == LiveRoute.GUIDE) currentProgram?.title ?: "Şu anda program bilgisi yok" else e.group.ifBlank { e.kind.uppercase() },
+                                            Text(if(route == LiveRoute.GUIDE || route == LiveRoute.LIVE) currentProgram?.title ?: "Şu anda program bilgisi yok" else e.group.ifBlank { e.kind.uppercase() },
                                                 color = Color(0xFF91A2B8), fontSize = 9.sp, maxLines = 1)
-                                            if(route == LiveRoute.GUIDE && nextProgram != null) Text("Sonraki: " + nextProgram.title,
+                                            if((route == LiveRoute.GUIDE || route == LiveRoute.LIVE) && nextProgram != null) Text("Sonraki: " + nextProgram.title,
                                                 color = Color(0xFF6FCDBB), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            if(route == LiveRoute.GUIDE && currentProgram != null) {
+                                            if((route == LiveRoute.GUIDE || route == LiveRoute.LIVE) && currentProgram != null) {
                                                 val progress = ((nowMillis - currentProgram.startMillis).toFloat() /
                                                     (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
                                                 Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha=.12f))) {
@@ -316,7 +316,22 @@ internal fun LiveTvExperience(
                                 }
                                 Text(item.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                 Text(item.description.ifBlank { item.group.ifBlank { "HayalOS yayın kütüphanesi" } }, color = Color(0xFFB0BDCC), fontSize = 10.sp, maxLines = 3)
-                                if(item.kind == "live") LiveAction("Kanal bilgisi", Icons.Rounded.Info, accent) { selectedChannelDetail = item }
+                                if(item.kind == "live") {
+                                    val itemKey = item.epgId.ifBlank { item.name.trim() }
+                                    val nowProgram = programs.firstOrNull { it.channelId.equals(itemKey, true) && nowMillis >= it.startMillis && nowMillis < it.endMillis }
+                                    val upcoming = programs.filter { it.channelId.equals(itemKey, true) && it.startMillis >= (nowProgram?.endMillis ?: nowMillis) }.minByOrNull { it.startMillis }
+                                    Text("ŞU ANDA", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                    Text(nowProgram?.title ?: "Güncel yayın bilgisi yok", color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if(nowProgram != null) {
+                                        val progress = ((nowMillis-nowProgram.startMillis).toFloat() / (nowProgram.endMillis-nowProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f,1f)
+                                        Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha=.12f))) {
+                                            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent, CircleShape))
+                                        }
+                                    }
+                                    Text("SIRADAKİ: " + (upcoming?.title ?: "Program bilgisi yok"), color = Color(0xFF91A2B8),
+                                        fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    LiveAction("Kanal bilgisi", Icons.Rounded.Info, accent) { selectedChannelDetail = item }
+                                }
                                 LiveAction(if(item.kind == "live") "Şimdi izle" else if(item.kind == "series") "Dizi detayları" else "Oynat",
                                     Icons.Rounded.PlayArrow, accent) {
                                     if(item.kind == "series" && item.seriesId.isNotBlank()) {
