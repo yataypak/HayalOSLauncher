@@ -86,7 +86,7 @@ object HayalUpdateManager {
             val channel = if (debugChannel) "debug" else "ci"
             val assetName = if (debugChannel) "app-debug.apk" else "app-release.apk"
             val baseVersion = BuildConfig.VERSION_NAME.substringBefore("-").ifBlank { "4.4.0" }
-            val tagPattern = Regex("^v${Regex.escape(baseVersion)}-$channel}\\.([0-9]+)$")
+            val tagPattern = Regex("^v${Regex.escape(baseVersion)}-${channel}\\.([0-9]+)$")
             var newest: HayalUpdateRelease? = null
             var newestRun = -1L
 
