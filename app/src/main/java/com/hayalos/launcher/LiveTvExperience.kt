@@ -56,6 +56,7 @@ internal fun LiveTvExperience(
     var showSourceWizard by remember { mutableStateOf(false) }
     var editingSource by remember { mutableStateOf<IptvSource?>(null) }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
+    var selectedChannelDetail by remember { mutableStateOf<IptvEntry?>(null) }
     var pendingDeleteSource by remember { mutableStateOf<IptvSource?>(null) }
     var sourceKind by remember { mutableStateOf("m3u") }
     var sourceTitle by remember { mutableStateOf("") }
@@ -267,7 +268,10 @@ internal fun LiveTvExperience(
                                         .onFocusChanged { if(it.isFocused) previewKey = e.sourceId + "|" + e.id }
                                         .clip(RoundedCornerShape(13.dp)).background(if(selected) Color(0xFF1A3045) else Color(0xFF111C2A))
                                         .border(if(selected) 2.dp else 1.dp, if(selected) accent else Color.White.copy(alpha=.06f), RoundedCornerShape(13.dp))
-                                        .clickable { onPlay(e) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically,
+                                        .clickable {
+                                            previewKey = e.sourceId + "|" + e.id
+                                            if (e.kind == "live") selectedChannelDetail = e else onPlay(e)
+                                        }.padding(9.dp), verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                         Box(Modifier.size(43.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF08121D)), contentAlignment = Alignment.Center) {
                                             if(e.logo.isNotBlank()) AsyncImage(e.logo, e.name, Modifier.fillMaxSize().padding(4.dp))
@@ -312,6 +316,7 @@ internal fun LiveTvExperience(
                                 }
                                 Text(item.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                 Text(item.description.ifBlank { item.group.ifBlank { "HayalOS yayın kütüphanesi" } }, color = Color(0xFFB0BDCC), fontSize = 10.sp, maxLines = 3)
+                                if(item.kind == "live") LiveAction("Kanal bilgisi", Icons.Rounded.Info, accent) { selectedChannelDetail = item }
                                 LiveAction(if(item.kind == "live") "Şimdi izle" else if(item.kind == "series") "Dizi detayları" else "Oynat",
                                     Icons.Rounded.PlayArrow, accent) {
                                     if(item.kind == "series" && item.seriesId.isNotBlank()) {
@@ -324,6 +329,67 @@ internal fun LiveTvExperience(
                     }
                 }
                     }
+            }
+            selectedChannelDetail?.let { channel ->
+                val channelKey = channel.epgId.ifBlank { channel.name.trim() }
+                val channelPrograms = programs.filter { it.channelId.equals(channelKey, true) }.sortedBy { it.startMillis }
+                val currentProgram = channelPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
+                val nextProgram = channelPrograms.firstOrNull { it.startMillis >= (currentProgram?.endMillis ?: nowMillis) }
+                val sourceName = sources.firstOrNull { it.id == channel.sourceId }?.name ?: "Kaynak bilgisi yok"
+                AlertDialog(
+                    onDismissRequest = { selectedChannelDetail = null },
+                    containerColor = Color(0xFF111C2A),
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF08121D)), contentAlignment = Alignment.Center) {
+                                if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.fillMaxSize().padding(4.dp))
+                                else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(24.dp))
+                            }
+                            Column {
+                                Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(listOf(channel.group, sourceName).filter { it.isNotBlank() }.joinToString(" • "),
+                                    color = Color(0xFF91A2B8), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("ŞU ANDA", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                            Text(currentProgram?.title ?: "EPG üzerinden güncel program bilgisi bulunamadı.",
+                                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            if (currentProgram != null) {
+                                val progress = ((nowMillis - currentProgram.startMillis).toFloat() /
+                                    (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                Text("${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(currentProgram.startMillis))} – ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(currentProgram.endMillis))}",
+                                    color = Color(0xFF91A2B8), fontSize = 9.sp)
+                                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f))) {
+                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent, CircleShape))
+                                }
+                            }
+                            Text("SIRADAKİ PROGRAM", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                            Text(nextProgram?.let { "${it.title}  •  ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.startMillis))}" }
+                                ?: "Sıradaki program bilgisi bulunamadı.", color = Color(0xFFB8C5D5), fontSize = 10.sp)
+                            if (channel.description.isNotBlank()) Text(channel.description, color = Color(0xFFB8C5D5), fontSize = 10.sp)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { selectedChannelDetail = null; onPlay(channel) }) {
+                            Text("Şimdi izle", color = accent)
+                        }
+                    },
+                    dismissButton = {
+                        Row {
+                            TextButton(onClick = { onFavorite(channel.id, channel.sourceId) }) {
+                                Text(if (IptvVault.isFavorite(favorites, channel.id, channel.sourceId)) "★ Favoride" else "☆ Favori",
+                                    color = Color(0xFFFFD36F))
+                            }
+                            TextButton(onClick = { previewKey = channel.sourceId + "|" + channel.id; route = LiveRoute.GUIDE; selectedChannelDetail = null }) {
+                                Text("Rehber", color = Color.White)
+                            }
+                            TextButton(onClick = { selectedChannelDetail = null }) { Text("Kapat", color = Color.White) }
+                        }
+                    }
+                )
             }
             if(pendingDeleteSource != null) {
                 val target = pendingDeleteSource!!
