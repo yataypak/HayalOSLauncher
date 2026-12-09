@@ -886,8 +886,11 @@ fun HayStorePage(onBack: () -> Unit) {
                         val chosenRelease = availableVersions.firstOrNull { it.tag.equals(selectedCatalogVersion, true) }
                         val currentVersionSelected = selectedCatalogVersion.removePrefix("v")
                             .equals(detailApp.versionName.removePrefix("v"), true) || selectedCatalogVersion.isBlank()
-                        val selectedApk = chosenRelease?.compatibleApk()
-                            ?: if (currentVersionSelected) detailApp.compatibleApk() else null
+                        val deviceSdkCompatible = detailApp.minSdk <= 0 || Build.VERSION.SDK_INT >= detailApp.minSdk
+                        val selectedApk = if (!deviceSdkCompatible) null else {
+                            chosenRelease?.compatibleApk()
+                                ?: if (currentVersionSelected) detailApp.compatibleApk() else null
+                        }
 
                         GlassButton("Mağazaya dön", Icons.Rounded.ArrowBack, onClick = { selectedCatalogApp = null })
                         Box(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 236.dp else if (tvLayout) 200.dp else 150.dp).clip(RoundedCornerShape(20.dp))
@@ -1032,8 +1035,11 @@ fun HayStorePage(onBack: () -> Unit) {
                                 GlassButton("İndir ve kur", Icons.Rounded.Download, onClick = { queueCatalogDownload(detailApp, selectedApk) })
                             }
                         } else {
-                            Text("Seçilen sürüm için cihazınla uyumlu APK bulunamadı. Başka bir sürüm seç.",
-                                color = themeColor(Color(0xFFFFC46B), LocalTheme.current), fontSize = 9.sp)
+                            Text(
+                                if (!deviceSdkCompatible) "Bu uygulama Android API ${detailApp.minSdk} veya üzerini gerektiriyor. Cihaz API: ${Build.VERSION.SDK_INT}."
+                                else "Cihazının işlemci mimarisiyle uyumlu APK bulunamadı. Yanlış mimarideki dosya indirmeye sunulmaz.",
+                                color = themeColor(Color(0xFFFFC46B), LocalTheme.current), fontSize = 9.sp
+                            )
                         }
                         if (detailApp.apks.size > 1) {
                             Text("DİĞER APK İNDİRME SEÇENEKLERİ", color=themeColor(Color(0xFFFFD36F), LocalTheme.current),
