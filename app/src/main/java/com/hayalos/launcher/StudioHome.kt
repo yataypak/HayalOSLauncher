@@ -142,6 +142,8 @@ private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) 
     else -> 132
 }
 
+private fun layoutScope(themeId: String): String = "shared"
+
 object WidgetLayoutState {
     val order = mutableStateListOf<String>()
     val sizes = mutableStateMapOf<String, Int>()
@@ -162,24 +164,47 @@ object WidgetLayoutState {
     private val defaults = HayalWidgetKeys
 
     fun load(context: Context, themeId: String, defaultVisible: Set<String> = defaultWidgetsForTheme(themeId)) {
-        if (loadedTheme == themeId) return
+        if (loadedTheme == layoutScope(themeId)) return
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
-        val saved = prefs.getString("order.$themeId", null)?.split(",")?.filter { it in defaults }.orEmpty()
+        if (!prefs.contains("order.shared")) {
+            val legacyIds = listOf(themeId, "midnight", "aurora", "ember", "mosaic-ruby", "mosaic-violet", "horizon", "atlas", "zen", "cinema", "vatan", "mosaic-glass")
+            val sourceId = legacyIds.distinct().firstOrNull { prefs.contains("order.$it") }
+            if (sourceId != null && sourceId != "shared") {
+                val editor = prefs.edit()
+                fun copyValue(from: String, to: String) {
+                    when (val value = prefs.all[from]) {
+                        is String -> editor.putString(to, value)
+                        is Int -> editor.putInt(to, value)
+                        is Float -> editor.putFloat(to, value)
+                        is Boolean -> editor.putBoolean(to, value)
+                        is Long -> editor.putLong(to, value)
+                    }
+                }
+                copyValue("order.$sourceId", "order.shared")
+                copyValue("visible.$sourceId", "visible.shared")
+                defaults.forEach { key ->
+                    listOf("size", "width", "height", "alignment", "contentScale", "title", "accent", "shape", "surfaceAlpha", "surfaceEnabled")
+                        .forEach { field -> copyValue("$field.$sourceId.$key", "$field.shared.$key") }
+                }
+                editor.apply()
+            }
+        }
+        val saved = prefs.getString("order.shared", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
         defaults.forEach { key ->
-            sizes[key] = prefs.getInt("size.$themeId.$key", 1).coerceIn(1, 2)
-            alignments[key] = prefs.getInt("alignment.$themeId.$key", 1).coerceIn(0, 2)
-            customWidths[key] = prefs.contains("width.$themeId.$key")
-            customHeights[key] = prefs.contains("height.$themeId.$key")
-            widths[key] = prefs.getInt("width.$themeId.$key", defaultWidgetWidth(key)).coerceIn(120, 640)
-            heights[key] = prefs.getInt("height.$themeId.$key", defaultWidgetHeight(themeId, key)).coerceIn(72, 360)
+            sizes[key] = prefs.getInt("size.${layoutScope(themeId)}.$key", 1).coerceIn(1, 2)
+            alignments[key] = prefs.getInt("alignment.${layoutScope(themeId)}.$key", 1).coerceIn(0, 2)
+            customWidths[key] = prefs.contains("width.${layoutScope(themeId)}.$key")
+            customHeights[key] = prefs.contains("height.${layoutScope(themeId)}.$key")
+            widths[key] = prefs.getInt("width.${layoutScope(themeId)}.$key", defaultWidgetWidth(key)).coerceIn(120, 640)
+            heights[key] = prefs.getInt("height.${layoutScope(themeId)}.$key", defaultWidgetHeight(themeId, key)).coerceIn(72, 360)
         }
-        val savedVisible = prefs.getString("visible.$themeId", null)?.split(",")?.toSet()
+        val savedVisible = prefs.getString("visible.${layoutScope(themeId)}", null)?.split(",")?.toSet()
         visibility.clear()
         defaults.forEach { visibility[it] = if (savedVisible == null) it in defaultVisible else it in savedVisible }
-        defaults.forEach { accents[it] = prefs.getInt("accent.$themeId.$it", -1); shapes[it] = prefs.getInt("shape.$themeId.$it", 0).coerceIn(0, 3); surfaceAlpha[it] = prefs.getFloat("surfaceAlpha.$themeId.$it", 0.16f).coerceIn(0f, 1f); surfaceEnabled[it] = prefs.getBoolean("surfaceEnabled.$themeId.$it", true); customTitles[it] = prefs.getString("title.$themeId.$it", "") ?: ""; contentScales[it] = prefs.getFloat("contentScale.$themeId.$it", 1f).coerceIn(0.7f, 1.5f) }
-        loadedTheme = themeId
+        defaults.forEach { accents[it] = prefs.getInt("accent.${layoutScope(themeId)}.$it", -1); shapes[it] = prefs.getInt("shape.${layoutScope(themeId)}.$it", 0).coerceIn(0, 3); surfaceAlpha[it] = prefs.getFloat("surfaceAlpha.${layoutScope(themeId)}.$it", 0.16f).coerceIn(0f, 1f); surfaceEnabled[it] = prefs.getBoolean("surfaceEnabled.${layoutScope(themeId)}.$it", true); customTitles[it] = prefs.getString("title.${layoutScope(themeId)}.$it", "") ?: ""; contentScales[it] = prefs.getFloat("contentScale.${layoutScope(themeId)}.$it", 1f).coerceIn(0.7f, 1.5f) }
+        loadedTheme = layoutScope(themeId)
         io.launch {
             val values = try {
                 HayalSettingsRepository(context).configValues().first()
@@ -191,41 +216,41 @@ object WidgetLayoutState {
             }
             // Compose durumları yalnızca ana iş parçacığında güncellenir.
             withContext(Dispatchers.Main.immediate) {
-                if (loadedTheme != themeId) return@withContext
-                val storedOrder = if (prefs.contains("order.$themeId")) null else
-                    (values["order.$themeId"] as? String ?: values["widget_order_$themeId"] as? String)
+                if (loadedTheme != layoutScope(themeId)) return@withContext
+                val storedOrder = if (prefs.contains("order.${layoutScope(themeId)}")) null else
+                    (values["order.${layoutScope(themeId)}"] as? String ?: values["widget_order_${layoutScope(themeId)}"] as? String)
                 if (!storedOrder.isNullOrBlank()) {
                     order.clear()
                     order.addAll((storedOrder.split(",").filter { it in defaults } + defaults).distinct())
                 }
-                val visibleKey = "visible.$themeId"
+                val visibleKey = "visible.${layoutScope(themeId)}"
                 if (!prefs.contains(visibleKey)) {
                     val storedVisible = values[visibleKey] as? String
                     if (storedVisible != null) defaults.forEach { visibility[it] = it in storedVisible.split(",").toSet() }
                 }
                 defaults.forEach { key ->
-                    val sizeKey = "size.$themeId.$key"
+                    val sizeKey = "size.${layoutScope(themeId)}.$key"
                     val storedSize = if (prefs.contains(sizeKey)) null else
                         (values[sizeKey] as? Int ?: values["widget_size_${themeId}_$key"] as? Int)
                     if (storedSize != null) sizes[key] = storedSize.coerceIn(1, 2)
 
-                    val widthKey = "width.$themeId.$key"
+                    val widthKey = "width.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(widthKey)) (values[widthKey] as? Int)?.let {
                         customWidths[key] = true
                         widths[key] = (if (key in setOf("news", "sports", "exchange") && it == 218) 520 else if (key in setOf("prayer", "quran") && it == 218) 360 else if (key == "continue" && it == 218) 340 else it).coerceIn(80, 640)
                     }
-                    val heightKey = "height.$themeId.$key"
+                    val heightKey = "height.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(heightKey)) (values[heightKey] as? Int)?.let {
                         customHeights[key] = true
                         heights[key] = (if (key in setOf("news", "sports", "exchange") && it == 86) 54 else if (key in setOf("prayer", "quran") && it == 86) 160 else if (key == "continue" && it == 86) 116 else if (key == "appcards" && it == 86) 132 else it).coerceIn(50, 360)
                     }
-                    val accentKey = "accent.$themeId.$key"
+                    val accentKey = "accent.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(accentKey)) (values[accentKey] as? Int)?.let { accents[key] = it }
-                    val shapeKey = "shape.$themeId.$key"
+                    val shapeKey = "shape.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(shapeKey)) (values[shapeKey] as? Int)?.let { shapes[key] = it.coerceIn(0, 3) }
-                    val alphaKey = "surfaceAlpha.$themeId.$key"
+                    val alphaKey = "surfaceAlpha.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(alphaKey)) (values[alphaKey] as? Float)?.let { surfaceAlpha[key] = it.coerceIn(0f, 1f) }
-                    val enabledKey = "surfaceEnabled.$themeId.$key"
+                    val enabledKey = "surfaceEnabled.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(enabledKey)) (values[enabledKey] as? Boolean)?.let { surfaceEnabled[key] = it }
                 }
             }
@@ -234,25 +259,25 @@ object WidgetLayoutState {
 
     private fun save(context: Context, themeId: String) {
         val editor = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
-            .putString("order.$themeId", order.filter { it in defaults }.distinct().joinToString(","))
-            .putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(","))
+            .putString("order.${layoutScope(themeId)}", order.filter { it in defaults }.distinct().joinToString(","))
+            .putString("visible.${layoutScope(themeId)}", visibility.filterValues { it }.keys.joinToString(","))
         defaults.forEach { key ->
-            editor.putInt("size.$themeId.$key", sizes[key] ?: 1)
-                .putInt("width.$themeId.$key", width(key))
-                .putInt("height.$themeId.$key", height(key))
-                .putFloat("contentScale.$themeId.$key", contentScale(key))
-                .putInt("alignment.$themeId.$key", alignments[key] ?: 1)
-                .putString("title.$themeId.$key", title(key))
-                .putInt("accent.$themeId.$key", accent(key))
-                .putInt("shape.$themeId.$key", shapes[key] ?: 0)
-                .putFloat("surfaceAlpha.$themeId.$key", rawAlpha(key))
-                .putBoolean("surfaceEnabled.$themeId.$key", surfaceEnabled[key] != false)
+            editor.putInt("size.${layoutScope(themeId)}.$key", sizes[key] ?: 1)
+                .putInt("width.${layoutScope(themeId)}.$key", width(key))
+                .putInt("height.${layoutScope(themeId)}.$key", height(key))
+                .putFloat("contentScale.${layoutScope(themeId)}.$key", contentScale(key))
+                .putInt("alignment.${layoutScope(themeId)}.$key", alignments[key] ?: 1)
+                .putString("title.${layoutScope(themeId)}.$key", title(key))
+                .putInt("accent.${layoutScope(themeId)}.$key", accent(key))
+                .putInt("shape.${layoutScope(themeId)}.$key", shapes[key] ?: 0)
+                .putFloat("surfaceAlpha.${layoutScope(themeId)}.$key", rawAlpha(key))
+                .putBoolean("surfaceEnabled.${layoutScope(themeId)}.$key", surfaceEnabled[key] != false)
         }
         editor.apply()
         val snapshot = defaults.associateWith { sizes[it] ?: 1 }
         io.launch {
             try {
-                HayalSettingsRepository(context).setWidgetLayout(themeId, order.joinToString(","), snapshot)
+                HayalSettingsRepository(context).setWidgetLayout(layoutScope(themeId), order.joinToString(","), snapshot)
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -263,7 +288,7 @@ object WidgetLayoutState {
 
     fun saveForAlignment(context: Context, themeId: String) {
         val editor = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
-        defaults.forEach { key -> editor.putInt("alignment.$themeId.$key", (alignments[key] ?: 1).coerceIn(0, 2)) }
+        defaults.forEach { key -> editor.putInt("alignment.${layoutScope(themeId)}.$key", (alignments[key] ?: 1).coerceIn(0, 2)) }
         editor.apply()
     }
 
@@ -375,13 +400,13 @@ object WidgetLayoutState {
     fun setTitle(context: Context, themeId: String, key: String, value: String) {
         val clean = value.take(32)
         customTitles[key] = clean
-        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putString("title.$themeId.$key", clean).apply()
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putString("title.${layoutScope(themeId)}.$key", clean).apply()
     }
     fun contentScale(key: String): Float = contentScales[key] ?: 1f
     fun setContentScale(context: Context, themeId: String, key: String, value: Float) {
         val scale = value.coerceIn(0.7f, 1.5f)
         contentScales[key] = scale
-        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putFloat("contentScale.$themeId.$key", scale).apply()
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putFloat("contentScale.${layoutScope(themeId)}.$key", scale).apply()
     }
 
     fun resize(context: Context, themeId: String, key: String, width: Int? = null, height: Int? = null) {
@@ -389,8 +414,8 @@ object WidgetLayoutState {
         if (width != null) { widths[key] = width.coerceIn(120, 640); customWidths[key] = true }
         if (height != null) { heights[key] = height.coerceIn(72, 360); customHeights[key] = true }
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
-            .putInt("width.$themeId.$key", widths[key] ?: defaultWidgetWidth(key))
-            .putInt("height.$themeId.$key", heights[key] ?: defaultWidgetHeight(themeId, key))
+            .putInt("width.${layoutScope(themeId)}.$key", widths[key] ?: defaultWidgetWidth(key))
+            .putInt("height.${layoutScope(themeId)}.$key", heights[key] ?: defaultWidgetHeight(themeId, key))
             .apply()
     }
 
@@ -411,21 +436,21 @@ object WidgetLayoutState {
         alignments[key] = 1
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         prefs.edit()
-            .remove("width.$themeId.$key")
-            .remove("height.$themeId.$key")
-            .putInt("size.$themeId.$key", 1)
-            .putInt("accent.$themeId.$key", -1)
-            .putInt("shape.$themeId.$key", 0)
-            .putFloat("surfaceAlpha.$themeId.$key", 0.16f)
-            .putBoolean("surfaceEnabled.$themeId.$key", true)
-            .putString("title.$themeId.$key", "")
-            .putFloat("contentScale.$themeId.$key", 1f)
-            .putInt("alignment.$themeId.$key", 1)
+            .remove("width.${layoutScope(themeId)}.$key")
+            .remove("height.${layoutScope(themeId)}.$key")
+            .putInt("size.${layoutScope(themeId)}.$key", 1)
+            .putInt("accent.${layoutScope(themeId)}.$key", -1)
+            .putInt("shape.${layoutScope(themeId)}.$key", 0)
+            .putFloat("surfaceAlpha.${layoutScope(themeId)}.$key", 0.16f)
+            .putBoolean("surfaceEnabled.${layoutScope(themeId)}.$key", true)
+            .putString("title.${layoutScope(themeId)}.$key", "")
+            .putFloat("contentScale.${layoutScope(themeId)}.$key", 1f)
+            .putInt("alignment.${layoutScope(themeId)}.$key", 1)
             .apply()
         io.launch {
             runCatching {
                 HayalSettingsRepository(context).removeConfigValues(
-                    setOf("width.$themeId.$key", "height.$themeId.$key")
+                    setOf("width.${layoutScope(themeId)}.$key", "height.${layoutScope(themeId)}.$key")
                 )
             }
         }
@@ -438,8 +463,8 @@ object WidgetLayoutState {
         surfaceEnabled[key] = enabled
         surfaceAlpha[key] = alpha.coerceIn(0f, 1f)
         context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit()
-            .putBoolean("surfaceEnabled.$themeId.$key", enabled)
-            .putFloat("surfaceAlpha.$themeId.$key", alpha.coerceIn(0f, 1f)).apply()
+            .putBoolean("surfaceEnabled.${layoutScope(themeId)}.$key", enabled)
+            .putFloat("surfaceAlpha.${layoutScope(themeId)}.$key", alpha.coerceIn(0f, 1f)).apply()
     }
 
     fun cycleSurfaceAlpha(context: Context, themeId: String, key: String) {
@@ -460,13 +485,13 @@ object WidgetLayoutState {
         val current = accents[key] ?: -1
         val next = if (current >= Palettes.lastIndex) -1 else current + 1
         accents[key] = next
-        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("accent.$themeId.$key", next).apply()
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("accent.${layoutScope(themeId)}.$key", next).apply()
     }
 
     fun cycleShape(context: Context, themeId: String, key: String) {
         val next = ((shapes[key] ?: 0) + 1) % 4
         shapes[key] = next
-        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("shape.$themeId.$key", next).apply()
+        context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE).edit().putInt("shape.${layoutScope(themeId)}.$key", next).apply()
     }
 
     fun cycleSize(context: Context, themeId: String, key: String) {
@@ -501,14 +526,14 @@ object WidgetLayoutState {
             alignments[it] = 1
         }
         val prefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
-        prefs.edit().putString("order.$themeId", order.joinToString(",")).putString("visible.$themeId", visibility.filterValues { it }.keys.joinToString(",")).apply()
-        prefs.edit().also { e -> defaults.forEach { e.putInt("size.$themeId.$it", 1); e.putInt("alignment.$themeId.$it", 1); e.remove("width.$themeId.$it"); e.remove("height.$themeId.$it"); e.remove("title.$themeId.$it"); e.putFloat("contentScale.$themeId.$it", 1f); e.putInt("accent.$themeId.$it", -1); e.putInt("shape.$themeId.$it", 0); e.putBoolean("surfaceEnabled.$themeId.$it", true); e.putFloat("surfaceAlpha.$themeId.$it", 0.16f); customWidths[it] = false; customHeights[it] = false }; e.apply() }
+        prefs.edit().putString("order.${layoutScope(themeId)}", order.joinToString(",")).putString("visible.${layoutScope(themeId)}", visibility.filterValues { it }.keys.joinToString(",")).apply()
+        prefs.edit().also { e -> defaults.forEach { e.putInt("size.${layoutScope(themeId)}.$it", 1); e.putInt("alignment.${layoutScope(themeId)}.$it", 1); e.remove("width.${layoutScope(themeId)}.$it"); e.remove("height.${layoutScope(themeId)}.$it"); e.remove("title.${layoutScope(themeId)}.$it"); e.putFloat("contentScale.${layoutScope(themeId)}.$it", 1f); e.putInt("accent.${layoutScope(themeId)}.$it", -1); e.putInt("shape.${layoutScope(themeId)}.$it", 0); e.putBoolean("surfaceEnabled.${layoutScope(themeId)}.$it", true); e.putFloat("surfaceAlpha.${layoutScope(themeId)}.$it", 0.16f); customWidths[it] = false; customHeights[it] = false }; e.apply() }
         val migratedKeys = buildSet {
-            add("order.$themeId"); add("visible.$themeId")
+            add("order.${layoutScope(themeId)}"); add("visible.${layoutScope(themeId)}")
             defaults.forEach { key ->
-                add("size.$themeId.$key"); add("width.$themeId.$key"); add("height.$themeId.$key")
-                add("accent.$themeId.$key"); add("shape.$themeId.$key")
-                add("surfaceAlpha.$themeId.$key"); add("surfaceEnabled.$themeId.$key")
+                add("size.${layoutScope(themeId)}.$key"); add("width.${layoutScope(themeId)}.$key"); add("height.${layoutScope(themeId)}.$key")
+                add("accent.${layoutScope(themeId)}.$key"); add("shape.${layoutScope(themeId)}.$key")
+                add("surfaceAlpha.${layoutScope(themeId)}.$key"); add("surfaceEnabled.${layoutScope(themeId)}.$key")
             }
         }
         // Sıfırlama sonrasında save() çağrısı varsayılan genişlik/yükseklikleri
@@ -884,7 +909,7 @@ private fun StudioHomeContent(ui: UiCtx, onBack: () -> Unit) {
     var layoutProfile by remember(themeId) { mutableStateOf("standart") }
     var widgetCategory by remember { mutableStateOf("Tümü") }
     var selectedWidgets by remember(themeId, layoutProfile) { mutableStateOf(setOf<String>()) }
-    val layoutId = "$themeId.$layoutProfile"
+    val layoutId = "${layoutScope(themeId)}.$layoutProfile"
     LaunchedEffect(layoutId) { WidgetLayoutState.load(context, layoutId) }
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     val categorizedVisible = visible.filter { key ->

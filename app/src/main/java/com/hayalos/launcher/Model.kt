@@ -94,7 +94,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         (values["brand_name"] as? String)?.let { brandName.value = it }
         (values["brand_mark"] as? String)?.let { brandMark.value = it }
         (values["brand_tagline"] as? String)?.let { brandTagline.value = it }
-        restoreThemeWidgets()
+        
     }
     val palette = mutableIntStateOf(p.getInt("palette", 0))
     val bg = mutableIntStateOf(p.getInt("bg", 0))
@@ -166,24 +166,16 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         "wDock" to wDock, "wAnalog" to wAnalog, "wCalendar" to wCalendar, "wWorld" to wWorld,
         "wNote" to wNote, "wTimer" to wTimer, "wNews" to wNews, "wSports" to wSports, "wExchange" to wExchange, "wQuran" to wQuran, "wContinue" to wContinue, "wAppCards" to wAppCards
     )
-    private fun themeKey(key: String) = "theme.${Themes[theme.intValue.coerceIn(0, Themes.size - 1)].id}.$key"
-    private fun restoreThemeWidgets() {
-        widgetStates().forEach { (key, state) ->
-            val scoped = themeKey(key)
-            val stored = persistedValues[scoped] as? Boolean
-            if (stored != null) state.value = stored else if (p.contains(scoped)) state.value = p.getBoolean(scoped, state.value)
-        }
-    }
-    init { restoreThemeWidgets() }
+
     fun setInt(key: String, s: MutableIntState, v: Int) {
         val safeValue = if (key == "theme") v.coerceIn(0, Themes.lastIndex) else v
         s.intValue = safeValue
         persist(key, safeValue)
-        if (key == "theme") restoreThemeWidgets()
+        if (key == "theme") 
     }
     fun setBool(key: String, s: MutableState<Boolean>, v: Boolean) {
         s.value = v
-        persist(key, v, themeKey(key))
+        persist(key, v)
     }
 
     /** Tema bağımsız uygulama merkezi tercihleri. */
@@ -247,7 +239,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         fun hide(vararg keys: String) { all.filter { it.first in keys }.forEach { (k, s) -> setBool(k, s, false) } }
         when (id) {
             "cinema" -> { setInt("theme", theme, themeIdx("midnight")); setInt("glass", glass, 0); setBool("anim", anim, true); hide("wSystem", "wQuick", "wPrayer", "wNote", "wTimer", "wWorld") }
-            "game" -> { setInt("theme", theme, themeIdx("ember")); setInt("focusGrow", focusGrow, 2); setBool("anim", anim, true); hide("wPrayer", "wNote", "wCalendar", "wWorld") }
+            "game" -> { setInt("theme", theme, themeIdx("horizon")); setInt("focusGrow", focusGrow, 2); setBool("anim", anim, true); hide("wPrayer", "wNote", "wCalendar", "wWorld") }
             "night" -> { setInt("theme", theme, themeIdx("midnight")); setBool("anim", anim, false); setInt("glass", glass, 1) }
             "minimal" -> { setInt("theme", theme, themeIdx("aurora")); hide("wSystem", "wQuick", "wMedia", "wRecent", "wNote", "wTimer", "wCalendar", "wWorld", "wAnalog") }
             "saver" -> { setBool("anim", anim, false); setBool("boot", boot, false); setInt("glass", glass, 0); setInt("focusGrow", focusGrow, 0) }
@@ -284,7 +276,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setBool("wWeather", wWeather, true)
             }
             "news" -> {
-                setInt("theme", theme, themeIdx("ember"))
+                setInt("theme", theme, themeIdx("horizon"))
                 setModuleEnabled("lifestyle", moduleLifestyle, true)
                 setModuleEnabled("prayer", modulePrayer, false)
                 setModuleEnabled("news", moduleNews, true)
@@ -297,7 +289,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setBool("wExchange", wExchange, true)
             }
             "sports" -> {
-                setInt("theme", theme, themeIdx("ember"))
+                setInt("theme", theme, themeIdx("horizon"))
                 setModuleEnabled("lifestyle", moduleLifestyle, true)
                 setModuleEnabled("prayer", modulePrayer, false)
                 setModuleEnabled("news", moduleNews, false)
@@ -395,7 +387,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     fun cycle(key: String, s: MutableIntState, n: Int) {
         s.intValue = (s.intValue + 1) % n
         persist(key, s.intValue)
-        if (key == "theme") restoreThemeWidgets()
+        if (key == "theme") 
     }
 
     fun flip(key: String, s: MutableState<Boolean>) {

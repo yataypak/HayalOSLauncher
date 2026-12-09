@@ -85,53 +85,16 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// On TV teması: özgün ana tema, beş tek renkli palet ve beş ayrı yerleşim.
- // Eski kimlikler korunur; kayıtlı kullanıcı tema tercihleri bozulmaz.
+// Yedi tema aynı ana ekran yapısını kullanır; yalnızca renk paleti değişir.
+ // İlk yedi kimlik korunarak eski tercihlerin sırası mümkün olduğunca korunur.
 val Themes = listOf(
-    AppTheme("midnight", "MOSAIC • KEHRİBAR", "Ana tema • özgün Mosaic görünümü",
-        Hues("Amber", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)),
-        Color(0xCC211713), Color(0x66FFC36B), Color(0x33B66A37), 12.dp, true, FontWeight.Bold, false,
-        light = false, tile = 2, dockStyle = 2),
-    AppTheme("aurora", "ANTRASİT", "Ana yerleşim • tek renkli grafit ve çelik tonları",
-        Hues("Antrasit", Color(0xFFC4CDD5), Color(0xFF65717D), Color(0xFFE5E9ED)),
-        Color(0xCC14191E), Color(0x88C4CDD5), Color(0x4465717D), 14.dp, false, FontWeight.Bold, false,
-        light = false, tile = 2, dockStyle = 2),
-    AppTheme("ember", "KIZIL", "Ana yerleşim • tek renkli kızıl ve bordo tonları",
-        Hues("Kızıl", Color(0xFFFF5268), Color(0xFF9D203A), Color(0xFFFFAAB4)),
-        Color(0xCC240D14), Color(0x88FF5268), Color(0x449D203A), 14.dp, false, FontWeight.Bold, false,
-        light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-ruby", "MERCAN", "Ana yerleşim • tek renkli mercan tonları",
-        Hues("Mercan", Color(0xFFFF8A72), Color(0xFFC94F57), Color(0xFFFFC1A8)),
-        Color(0xCC281713), Color(0x88FF8A72), Color(0x44C94F57), 16.dp, false, FontWeight.Bold, false,
-        light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-violet", "İSLAMİ YEŞİL", "Ana yerleşim • tek renkli zümrüt ve yeşil tonları",
-        Hues("İslami Yeşil", Color(0xFF4CCB86), Color(0xFF176B46), Color(0xFFA6E8C1)),
-        Color(0xCC0B2016), Color(0x884CCB86), Color(0x44176B46), 16.dp, false, FontWeight.Bold, false,
-        light = false, tile = 2, dockStyle = 2),
-    AppTheme("horizon", "HORIZON", "Ferah minimalist düzen • geniş saat, favoriler ve son kullanılanlar",
-        Hues("Horizon", Color(0xFF69D6E8), Color(0xFF287F9A), Color(0xFFB3F2F0)),
-        Color(0xCC10212B), Color(0x6669D6E8), Color(0x33287F9A), 18.dp, false, FontWeight.Bold, true,
-        light = false, tile = 1, dockStyle = 1),
-    AppTheme("atlas", "ATLAS", "Medya merkezi • devam et, film-dizi kartları ve canlı TV rafları",
-        Hues("Atlas", Color(0xFFFFC56E), Color(0xFF9A682F), Color(0xFFFFE2A6)),
-        Color(0xCC211B12), Color(0x66FFC56E), Color(0x33B8792E), 16.dp, false, FontWeight.Bold, true,
-        light = false, tile = 1, dockStyle = 1),
-    AppTheme("zen", "ZEN", "Sakin minimalist görünüm • geniş boşluklar ve sade medya kontrolleri",
-        Hues("Zen", Color(0xFF9BD6B2), Color(0xFF4D9877), Color(0xFFC7E9D2)),
-        Color(0xCC132019), Color(0x669BD6B2), Color(0x334D9877), 22.dp, false, FontWeight.Medium, true,
-        light = false, tile = 0, dockStyle = 0),
-    AppTheme("cinema", "CINEMA", "Sinematik medya merkezi • film, dizi ve canlı TV kart rafları",
-        Hues("Cinema", Color(0xFFFF9A6A), Color(0xFFB84A35), Color(0xFFFFD0A0)),
-        Color(0xCC21120E), Color(0x66FF9A6A), Color(0x33B84A35), 22.dp, false, FontWeight.Bold, true,
-        light = false, tile = 1, dockStyle = 1),
-    AppTheme("vatan", "VATAN", "Yaşam odaklı düzen • namaz, Kur'an ve favori rafları",
-        Hues("Vatan", Color(0xFF7CD7A4), Color(0xFF2F8D5D), Color(0xFFC0EBD0)),
-        Color(0xCC102016), Color(0x667CD7A4), Color(0x332F8D5D), 16.dp, false, FontWeight.Bold, true,
-        light = false, tile = 1, dockStyle = 1),
-    AppTheme("mosaic-glass", "CAM GLASS", "Ana yerleşim • tek renkli buzlu cam ve gümüş tonları",
-        Hues("Cam Glass", Color(0xFFB8DCE8), Color(0xFF628A9A), Color(0xFFE4F6FA)),
-        Color(0xCC17242B), Color(0x88B8DCE8), Color(0x44628A9A), 18.dp, false, FontWeight.Bold, false,
-        light = false, tile = 2, dockStyle = 2)
+    AppTheme("midnight", "RENKLİ", "Varsayılan renkli palet", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("aurora", "MONOKROM", "Grafit ve gümüş tonları", Hues("Monokrom", Color(0xFFC4CDD5), Color(0xFF65717D), Color(0xFFE5E9ED)), Color(0xCC151D2B), Color(0x66C4CDD5), Color(0x3365717D), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("ember", "OKYANUS MAVİSİ", "Derin mavi ve açık okyanus tonları", Hues("Okyanus Mavisi", Color(0xFF55B9E8), Color(0xFF1B658F), Color(0xFFB2E6FA)), Color(0xCC151D2B), Color(0x6655B9E8), Color(0x331B658F), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("mosaic-ruby", "KRALİYET MORU", "Asil mor ve lavanta tonları", Hues("Kraliyet Moru", Color(0xFFB59CFF), Color(0xFF6544A5), Color(0xFFDED0FF)), Color(0xCC151D2B), Color(0x66B59CFF), Color(0x336544A5), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("mosaic-violet", "ZÜMRÜT YEŞİLİ", "Canlı zümrüt ve koyu yeşil tonları", Hues("Zümrüt Yeşili", Color(0xFF49D69A), Color(0xFF176B55), Color(0xFFB9F4D6)), Color(0xCC151D2B), Color(0x6649D69A), Color(0x33176B55), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("horizon", "BORDO", "Derin bordo ve yakut tonları", Hues("Bordo", Color(0xFFF06A82), Color(0xFF8E2744), Color(0xFFFFC0CC)), Color(0xCC151D2B), Color(0x66F06A82), Color(0x338E2744), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Turkuaz", Color(0xFF48D5CF), Color(0xFF187C80), Color(0xFFB5F6EF)), Color(0xCC151D2B), Color(0x6648D5CF), Color(0x33187C80), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }

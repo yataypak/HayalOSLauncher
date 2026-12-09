@@ -100,14 +100,8 @@ import java.util.Locale
  */
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
-    when (theme.id) {
-        "horizon" -> LegacyThemeHome(ui) { HorizonHome(ui) }
-        "atlas" -> LegacyThemeHome(ui) { AtlasHome(ui) }
-        "zen" -> LegacyThemeHome(ui) { ZenHome(ui) }
-        "cinema" -> LegacyThemeHome(ui) { CinemaHome(ui) }
-        "vatan" -> LegacyThemeHome(ui) { VatanHome(ui) }
-        else -> MosaicTvHome(ui, theme)
-    }
+    // Tema seçimi yalnızca renk paletini değiştirir; ana ekran yapısı sabit kalır.
+    MosaicTvHome(ui, theme)
 }
 
 /** Beş farklı raf düzeninde de ortak, kumandayla kullanılabilen üst gezinme. */
@@ -1896,12 +1890,12 @@ private fun HayalTopNavItem(
                 "CANLI TV" -> "TV"
                 else -> label
             } else label
-            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) Color(0xFFFFD65A) else Color.White.copy(alpha = .88f),
+            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                .background(if (active) Color(0xFFFFD65A) else Color.Transparent))
+                .background(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))
         }
     }
 }
@@ -1913,11 +1907,11 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     BoxWithConstraints(Modifier.fillMaxSize().background(
         Brush.linearGradient(
             listOf(
-                Color(0xFF242416),
-                Color(0xFF111815),
-                Color(0xFF080D13),
-                Color(0xFF10131C),
-                Color(0xFF260F16)
+                themeColor(Color(0xFF242416), theme),
+                themeColor(Color(0xFF111815), theme),
+                themeColor(Color(0xFF080D13), theme),
+                themeColor(Color(0xFF10131C), theme),
+                themeColor(Color(0xFF260F16), theme)
             )
         )
     )) {
@@ -1927,7 +1921,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp)
                 .clip(RoundedCornerShape(30.dp))
-                .background(Color(0xD91D201D))
+                .background(themeColor(Color(0xD91D201D), theme))
                 .border(1.dp, Color.White.copy(alpha = .19f), RoundedCornerShape(30.dp))
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
@@ -1941,7 +1935,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     .height(if (ultraTiny) 34.dp else 40.dp),
                     RoundedCornerShape(10.dp), onClick = { ui.go("su") }) { focused ->
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xAA22252A)).border(1.dp, if (focused) Color(0xFFFFD65A) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
+                        .background(themeColor(Color(0xAA22252A), theme)).border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
                         .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,

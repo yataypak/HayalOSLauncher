@@ -1979,12 +1979,12 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
         "Temalar, görünüm ve kişiselleştirme" to listOf(
-            "Ayarlar → Görünüm bölümünden 10 temadan birini seç. İlk beş tema aynı ana ekran yerleşimini farklı renk paletleriyle sunar; diğer beş tema ise Horizon, Atlas, Zen, Cinema ve Vatan gibi birbirinden farklı raf, kart ve Dock düzenlerine sahiptir.",
+            "Ayarlar → Görünüm bölümünden yedi renk paletinden birini seç: Renkli, Monokrom, Okyanus Mavisi, Kraliyet Moru, Zümrüt Yeşili, Bordo veya Turkuaz. Tema değişimi ana ekranın raf, afiş, kart ve Dock yerleşimini değiştirmez.",
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Tema kataloğunda beş renk varyasyonu ve beş farklı ana ekran yerleşimi bulunur. Her tema kendi renk, raf, kart ve Dock karakterini korur.",
-            "Tema seçimi yalnızca arka plan rengini değil; kart köşelerini, renk vurgularını ve Dock karakterini de değiştirir. Widget ve yerleşim seçeneklerinin kapsamı seçili temaya göre farklılaşabilir."
+            "Tema kataloğunda yedi renk paleti bulunur. Bütün temalar aynı ana ekran, raf, afiş, kart ve Dock yerleşimini kullanır.",
+            "Tema seçimi renk vurgularını ve arka plan tonlarını değiştirir. Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni tema değişiminde aynı kalır."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
             "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",
@@ -2257,7 +2257,7 @@ fun HayalAboutPage(onBack: () -> Unit) {
                 "Yüklü uygulamaları görüntüleme ve uygulama merkezinden başlatma",
                 "Favori uygulamalara hızlı erişim",
                 "Kontrol Merkezi ve düzenlenebilir temel görünüm ayarları",
-                "CINEMA, AURORA ve MOSAIC olmak üzere üç ana görünüm teması",
+                "Renkli, Monokrom, Okyanus Mavisi, Kraliyet Moru, Zümrüt Yeşili, Bordo ve Turkuaz olmak üzere yedi renk teması",
                 "Desteklenen cihazlarda widget ve ana ekran kişiselleştirme seçenekleri"
             ).forEach { item ->
                 Row(
