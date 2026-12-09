@@ -8,6 +8,7 @@ import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -935,7 +936,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                         Text(
                             detailApp.packageName.ifBlank { "Paket adı belirtilmemiş" } +
-                                " • Minimum Android API " + if (detailApp.minSdk > 0) detailApp.minSdk else "bilinmiyor",
+                                " • Minimum Android API " + (if (detailApp.minSdk > 0) detailApp.minSdk.toString() else "bilinmiyor"),
                             color = themeColor(Color(0xFFB7C7D9), LocalTheme.current), fontSize = 9.sp
                         )
                         Text("AÇIKLAMA", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
