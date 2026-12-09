@@ -542,13 +542,39 @@ private val remoteProfiles = listOf(
     "arcelik" to "Arçelik / Beko"
 )
 private val remoteActions = listOf(
-    "none" to "Atanmadı", "home" to "Ana ekran", "apps" to "Uygulamalar",
-    "settings" to "Ayarlar", "search" to "Ara", "control" to "Kontrol merkezi",
-    "widgets" to "Widget Studio", "favorites" to "Favoriler", "recent" to "Son kullanılan uygulamalar",
-    "nowplaying" to "Medya oynatıcı", "notif" to "Bildirim merkezi",
-    "open_apps" to "Gerçek açık pencere yöneticisi",
-    "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sessize al",
-    "media_play" to "Oynat", "media_pause" to "Duraklat", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
+    "none" to "Atanmadı",
+    "home" to "Ana ekranı aç", "apps" to "Tüm uygulamaları aç", "recent" to "Son kullanılanlar",
+    "open_apps" to "Arka plan pencereleri", "favorites" to "Favori uygulamalar",
+    "settings" to "Ayarlar", "search" to "Uygulama ara", "control" to "Kontrol merkezi",
+    "widgets" to "Widget alanı", "notif" to "Bildirim merkezi", "nowplaying" to "Medya oynatıcı",
+    "live_tv" to "Canlı TV", "movies" to "Canlı TV • Filmler", "series" to "Canlı TV • Diziler",
+    "live_favorites" to "Canlı TV • Favoriler", "live_sources" to "Canlı TV • Kaynaklar",
+    "games" to "Oyun merkezi", "store" to "HayStore", "update" to "Güncelleme merkezi",
+    "backup" to "Yedekleme ayarları", "wallpaper" to "Duvar kâğıdı", "performance" to "Performans laboratuvarı",
+    "guide" to "Kullanım kılavuzu", "permissions" to "İzin merkezi", "iptv_settings" to "IPTV ayarları",
+    "modules" to "Modül yöneticisi", "su" to "SU asistanı", "quran" to "Kur'an bölümü",
+    "prayer_settings" to "Namaz ayarları",
+    "screenshot" to "Ekran görüntüsü al", "quick_settings" to "Hızlı ayarları aç",
+    "system_settings" to "Android sistem ayarları", "wifi_settings" to "Wi-Fi ayarları",
+    "bluetooth_settings" to "Bluetooth ayarları", "display_settings" to "Ekran ayarları",
+    "sound_settings" to "Ses ayarları", "network_settings" to "Ağ ve internet ayarları",
+    "app_settings" to "Uygulama ayarları", "accessibility_settings" to "Erişilebilirlik ayarları",
+    "storage_settings" to "Depolama ayarları", "date_settings" to "Tarih ve saat ayarları",
+    "language_settings" to "Dil ayarları", "keyboard_settings" to "Klavye ayarları",
+    "developer_settings" to "Geliştirici seçenekleri", "notification_shade" to "Bildirim perdesi",
+    "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sesi kapat / aç",
+    "media_play" to "Medya oynat", "media_pause" to "Medya duraklat", "media_stop" to "Medya durdur",
+    "media_next" to "Sonraki medya", "media_previous" to "Önceki medya",
+    "media_rewind" to "Geri sar", "media_fast_forward" to "İleri sar",
+    "player_quality" to "Oynatıcı • Görüntü kalitesi", "player_audio" to "Oynatıcı • Ses dili",
+    "player_subtitles" to "Oynatıcı • Altyazı", "player_aspect" to "Oynatıcı • Ekran oranı",
+    "player_favorite" to "Oynatıcı • Favoriye ekle", "player_mini" to "Oynatıcı • Küçült",
+    "player_fullscreen" to "Oynatıcı • Tam ekran", "player_split" to "Oynatıcı • Çift ekran",
+    "player_switch_pane" to "Oynatıcı • Ekran değiştir", "player_channels" to "Oynatıcı • Kanal listesi",
+    "player_next_channel" to "Oynatıcı • Sonraki kanal", "player_prev_channel" to "Oynatıcı • Önceki kanal",
+    "player_seek_back" to "Oynatıcı • 10 saniye geri", "player_seek_forward" to "Oynatıcı • 10 saniye ileri",
+    "refresh_apps" to "Uygulama listesini yenile", "clear_cache" to "HayalOS önbelleğini temizle",
+    "exit_to_home" to "Ana ekrana dön"
 )
 
 
@@ -561,18 +587,41 @@ fun performRemoteAction(
 ) {
     when {
         action.startsWith("app:") -> openPackage?.invoke(action.removePrefix("app:"))
-        action == "home" -> go("home")
+        action == "home" || action == "exit_to_home" -> go("home")
         action == "apps" -> goApps("Tümü")
         action == "settings" -> go("settings")
         action == "search" -> go("search")
-        action == "control" -> go("control")
+        action == "control" || action == "quick_settings" -> if (action == "control") go("control") else systemAction?.invoke(action)
         action == "widgets" -> go("widgets")
         action == "favorites" -> goApps("Favoriler")
         action == "recent" -> go("recent")
         action == "open_apps" -> if (systemAction != null) systemAction.invoke("open_apps") else go("recent")
         action == "nowplaying" -> go("nowplaying")
         action == "notif" -> go("notif")
-        action in setOf("volume_up", "volume_down", "mute", "media_play", "media_pause", "media_next", "media_previous") -> systemAction?.invoke(action)
+        action == "live_tv" || action in setOf("movies", "series", "live_favorites", "live_sources") -> go("iptv")
+        action == "games" -> go("games")
+        action == "store" -> go("store")
+        action == "update" -> go("update")
+        action == "wallpaper" -> go("wallpaper")
+        action == "performance" -> go("perf")
+        action == "guide" -> go("guide")
+        action == "permissions" -> go("permissions")
+        action == "iptv_settings" -> go("iptv_settings")
+        action == "modules" -> go("modules")
+        action == "su" -> go("su")
+        action == "quran" -> go("quran")
+        action == "prayer_settings" -> go("prayer_settings")
+        action == "backup" -> go("settings")
+        action in setOf(
+            "screenshot", "system_settings", "wifi_settings", "bluetooth_settings", "display_settings",
+            "sound_settings", "network_settings", "app_settings", "accessibility_settings", "storage_settings",
+            "date_settings", "language_settings", "keyboard_settings", "developer_settings", "notification_shade",
+            "volume_up", "volume_down", "mute", "media_play", "media_pause", "media_stop", "media_next",
+            "media_previous", "media_rewind", "media_fast_forward", "player_quality", "player_audio",
+            "player_subtitles", "player_aspect", "player_favorite", "player_mini", "player_fullscreen",
+            "player_split", "player_switch_pane", "player_channels", "player_next_channel", "player_prev_channel",
+            "player_seek_back", "player_seek_forward", "refresh_apps", "clear_cache"
+        ) -> systemAction?.invoke(action)
     }
 }
 
