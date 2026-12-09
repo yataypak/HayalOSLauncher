@@ -1647,80 +1647,49 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 onBack
             )
             Spacer(Modifier.height(8.dp))
-            if (!settingsOnly && compact) {
+            if (!settingsOnly) {
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    Modifier.fillMaxWidth()
+                        .then(if (compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf(
-                        Triple("Canlı", Icons.Rounded.LiveTv, "live"),
-                            Triple("Rehber", Icons.Rounded.Info, "guide"),
+                        Triple("Canlı TV", Icons.Rounded.LiveTv, "live"),
+                        Triple("TV Rehberi", Icons.Rounded.Info, "guide"),
                         Triple("Filmler", Icons.Rounded.Movie, "movie"),
                         Triple("Diziler", Icons.Rounded.Movie, "series"),
                         Triple("Favoriler", Icons.Rounded.Favorite, "favorites"),
                         Triple("Kaynaklar", Icons.Rounded.FolderOpen, "sources"),
-                        Triple("Ayarlar", Icons.Rounded.Settings, "settings")
+                        Triple("IPTV Ayarları", Icons.Rounded.Settings, "settings")
                     ).forEach { (label, icon, key) ->
-                        FocusBox(Modifier.height(42.dp).widthIn(min = 82.dp),
-                            RoundedCornerShape(11.dp), selected = tab == key,
-                            onClick = { tab = key; activeGroup = "Tümü" }) { focused ->
-                            Row(Modifier.fillMaxSize().padding(horizontal = 9.dp),
+                        FocusBox(
+                            Modifier.height(if (compact) 40.dp else 48.dp).widthIn(min = if (compact) 82.dp else 112.dp),
+                            RoundedCornerShape(12.dp),
+                            selected = tab == key,
+                            onClick = { tab = key; activeGroup = "Tümü" }
+                        ) { focused ->
+                            Row(
+                                Modifier.fillMaxSize().padding(horizontal = if (compact) 9.dp else 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
                                 androidx.compose.material3.Icon(icon, null,
                                     tint = if (focused || tab == key) LocalTheme.current.hues.a else Ink.muted,
-                                    modifier = Modifier.size(15.dp))
+                                    modifier = Modifier.size(if (compact) 15.dp else 18.dp))
                                 Text(label, color = if (focused || tab == key) Ink.text else Ink.muted,
-                                    fontSize = 8.sp, maxLines = 1)
+                                    fontSize = if (compact) 8.sp else 11.sp,
+                                    fontWeight = if (focused || tab == key) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(if (compact) 5.dp else 10.dp))
             }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!settingsOnly && !compact) {
-                    Column(
-                        Modifier.width(if (screenWidth >= 1400) 104.dp else 88.dp).fillMaxHeight()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Brush.verticalGradient(listOf(
-                                LocalTheme.current.hues.a.copy(alpha = .17f),
-                                LocalTheme.current.hues.b.copy(alpha = .10f),
-                                Color(0x22101828)
-                            )))
-                            .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .22f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        listOf(
-                            Triple("Canlı", Icons.Rounded.LiveTv, "live"),
-                            Triple("Rehber", Icons.Rounded.Info, "guide"),
-                            Triple("Filmler", Icons.Rounded.Movie, "movie"),
-                            Triple("Diziler", Icons.Rounded.Movie, "series"),
-                            Triple("Favori", Icons.Rounded.Favorite, "favorites"),
-                            Triple("Kaynak", Icons.Rounded.FolderOpen, "sources"),
-                            Triple("Ayarlar", Icons.Rounded.Settings, "settings")
-                        ).forEach { (label, icon, key) ->
-                            FocusBox(
-                                Modifier.fillMaxWidth().height(54.dp),
-                                RoundedCornerShape(12.dp),
-                                selected = tab == key,
-                                onClick = { tab = key; activeGroup = "Tümü" }
-                            ) { focused ->
-                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center) {
-                                    androidx.compose.material3.Icon(icon, null,
-                                        tint = if (focused || tab == key) LocalTheme.current.hues.a else Ink.muted,
-                                        modifier = Modifier.size(16.dp))
-                                    Text(label, color = if (focused || tab == key) Ink.text else Ink.muted,
-                                        fontSize = 7.sp, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
-                Column(Modifier.weight(1f).fillMaxHeight()) {
+
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
                     if (settingsOnly || tab == "settings") {
                         IptvSettingsContent(
                             context = context,
