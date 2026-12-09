@@ -302,7 +302,7 @@ object IptvHomeContentRepository {
     }
 }
 
-private object IptvVault {
+internal object IptvVault {
     private const val PREFS = "hayalos_iptv_secure"
     private const val DATA = "sources_enc"
     private const val KEY_ALIAS = "hayalos_iptv_aes_v1"
