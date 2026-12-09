@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -317,6 +318,8 @@ private object HayStoreApi {
 @Composable
 fun HayStorePage(onBack: () -> Unit) {
     val context = LocalContext.current
+    val screenWidth = LocalConfiguration.current.screenWidthDp
+    val tvLayout = screenWidth >= 900
     val prefs = remember(context) { context.getSharedPreferences("haystore", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     var server by rememberSaveable { mutableStateOf(prefs.getString("server", "").orEmpty()) }
@@ -578,14 +581,15 @@ fun HayStorePage(onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(themeColor(Color(0xFF080C14), LocalTheme.current)).verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = if (screenWidth >= 1200) 38.dp else if (screenWidth >= 700) 26.dp else 14.dp,
+                vertical = if (tvLayout) 22.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tvLayout) 16.dp else 11.dp)
     ) {
         HayalSectionHeader("HayStore", "Uygulama • Oyun • Launcher • Keşfet ve indir", onBack) {
             GlassButton(if (busy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
         }
         val featuredCatalogApp = catalogApps.maxByOrNull { it.stars }
-        Box(Modifier.fillMaxWidth().height(142.dp).clip(RoundedCornerShape(18.dp))) {
+        Box(Modifier.fillMaxWidth().height(if (tvLayout) 190.dp else 142.dp).clip(RoundedCornerShape(18.dp))) {
             if (featuredCatalogApp?.bannerUrl?.startsWith("https://") == true) {
                 AsyncImage(model = featuredCatalogApp.bannerUrl, contentDescription = featuredCatalogApp.name,
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -598,7 +602,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     Text("HAYSTORE • KEŞFET", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
                         fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                     Text(featuredCatalogApp?.name ?: "Uygulama, oyun ve launcher dünyası",
-                        color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = Color.White, fontSize = if (tvLayout) 24.sp else 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(featuredCatalogApp?.let { it.maker.ifBlank { it.repo } + " • " + storeCategoryLabel(it.category) }
                         ?: "Keşfet • Kategoriler • Sürümler • Geliştirici bilgileri",
                         color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -626,7 +630,7 @@ fun HayStorePage(onBack: () -> Unit) {
                 "Hesabım" to "Hesabım",
                 "Topluluk" to "Keşfet"
             ).forEach { (label, value) ->
-                HayalCategoryChip(label, selected = tab == value, onClick = { tab = value })
+                HayalCategoryChip(label, selected = tab == value, onClick = { tab = value; selectedTvCategory = "Tümü"; selectedCatalogApp = null })
             }
         }
         if (server.isNotBlank()) {
@@ -1191,7 +1195,7 @@ private fun HayStoreCatalogShelf(
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             apps.forEach { app ->
-                FocusBox(Modifier.width(166.dp).height(116.dp), RoundedCornerShape(12.dp),
+                FocusBox(Modifier.width(if (LocalConfiguration.current.screenWidthDp >= 1200) 236.dp else if (LocalConfiguration.current.screenWidthDp >= 700) 190.dp else 166.dp).height(if (LocalConfiguration.current.screenWidthDp >= 900) 148.dp else 116.dp), RoundedCornerShape(12.dp),
                     onClick = { onSelect(app) }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                         .background(Brush.linearGradient(listOf(themeColor(Color(0xFF1B3346), LocalTheme.current),
