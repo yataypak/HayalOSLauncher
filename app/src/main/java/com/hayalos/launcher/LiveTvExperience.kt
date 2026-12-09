@@ -139,7 +139,7 @@ internal fun LiveTvExperience(
     }
 
 
-    val topRoutes = listOf(LiveRoute.LIVE, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SOURCES, LiveRoute.BACKUPS)
+    val topRoutes = listOf(LiveRoute.LIVE, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SOURCES)
     val routeKind = when(route) {
         LiveRoute.LIVE, LiveRoute.GUIDE -> "live"
         LiveRoute.MOVIES -> "movie"
@@ -169,27 +169,38 @@ internal fun LiveTvExperience(
                     }
                 }
             }
-            Text(if(sidebarCompact) "TÜR" else "ÜLKE / KATEGORİ", color=mutedText, fontSize=8.sp, fontWeight=FontWeight.Black, letterSpacing=1.sp)
-            LiveCategoryItem("Tümü", Icons.Rounded.Apps, group=="Tümü", sidebarCompact, accent) { group="Tümü" }
-            if(route == LiveRoute.LIVE || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
-                LazyColumn(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    items(categoryGroups) { category ->
-                        val localized = localizedLiveCategory(category)
-                        val icon = when {
-                            localized.first.contains("spor",true) -> Icons.Rounded.SportsSoccer
-                            localized.first.contains("haber",true) -> Icons.Rounded.Newspaper
-                            localized.first.contains("belgesel",true) -> Icons.Rounded.Public
-                            localized.first.contains("çocuk",true) -> Icons.Rounded.ChildCare
-                            localized.first.contains("film",true) -> Icons.Rounded.Movie
-                            localized.first.contains("dizi",true) -> Icons.Rounded.VideoLibrary
-                            localized.first.contains("müzik",true) -> Icons.Rounded.MusicNote
-                            localized.second != null -> Icons.Rounded.Public
-                            else -> Icons.Rounded.Folder
+            if (route == LiveRoute.SOURCES) {
+                Text(if(sidebarCompact) "KAYNAK" else "KAYNAK MERKEZİ", color=mutedText, fontSize=8.sp, fontWeight=FontWeight.Black, letterSpacing=1.sp)
+                LiveCategoryItem("Tüm Kaynaklar", Icons.Rounded.Storage, true, sidebarCompact, accent) { route = LiveRoute.SOURCES }
+                LiveCategoryItem("Canlı TV", Icons.Rounded.LiveTv, false, sidebarCompact, accent) { route = LiveRoute.LIVE; group = "Tümü" }
+                LiveCategoryItem("Filmler", Icons.Rounded.Movie, false, sidebarCompact, accent) { route = LiveRoute.MOVIES; group = "Tümü" }
+                LiveCategoryItem("Diziler", Icons.Rounded.VideoLibrary, false, sidebarCompact, accent) { route = LiveRoute.SERIES; group = "Tümü" }
+                LiveCategoryItem("Hazır Kataloglar", Icons.Rounded.Public, false, sidebarCompact, accent) { route = LiveRoute.SOURCES; catalogFilter = "Tümü" }
+                LiveCategoryItem("Yedekler", Icons.Rounded.Backup, false, sidebarCompact, accent) { route = LiveRoute.BACKUPS }
+                Spacer(Modifier.weight(1f))
+            } else {
+                Text(if(sidebarCompact) "TÜR" else "ÜLKE / KATEGORİ", color=mutedText, fontSize=8.sp, fontWeight=FontWeight.Black, letterSpacing=1.sp)
+                LiveCategoryItem("Tümü", Icons.Rounded.Apps, group=="Tümü", sidebarCompact, accent) { group="Tümü" }
+                if(route == LiveRoute.LIVE || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
+                    LazyColumn(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        items(categoryGroups) { category ->
+                            val localized = localizedLiveCategory(category)
+                            val icon = when {
+                                localized.first.contains("spor",true) -> Icons.Rounded.SportsSoccer
+                                localized.first.contains("haber",true) -> Icons.Rounded.Newspaper
+                                localized.first.contains("belgesel",true) -> Icons.Rounded.Public
+                                localized.first.contains("çocuk",true) -> Icons.Rounded.ChildCare
+                                localized.first.contains("film",true) -> Icons.Rounded.Movie
+                                localized.first.contains("dizi",true) -> Icons.Rounded.VideoLibrary
+                                localized.first.contains("müzik",true) -> Icons.Rounded.MusicNote
+                                localized.second != null -> Icons.Rounded.Public
+                                else -> Icons.Rounded.Folder
+                            }
+                            LiveCategoryItem(localized.first, icon, group==category, sidebarCompact, accent, flag = localized.second) { group=category }
                         }
-                        LiveCategoryItem(localized.first, icon, group==category, sidebarCompact, accent, flag = localized.second) { group=category }
                     }
-                }
-            } else Spacer(Modifier.weight(1f))
+                } else Spacer(Modifier.weight(1f))
+            }
             LiveCategoryItem(
                 if (sidebarCollapsed) "Menüyü aç" else "Menüyü kapat",
                 if (sidebarCollapsed) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft,
