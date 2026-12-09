@@ -8,9 +8,7 @@ import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.content.Context
-import android.content.BroadcastReceiver
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Environment
@@ -52,7 +50,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -469,46 +466,6 @@ fun HayStorePage(onBack: () -> Unit) {
         if (uri != null) runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent?) {
-                val completedId = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
-                if (completedId < 0L) return
-                val pending = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
-                val expectedSha = pending.getString("sha_$completedId", "").orEmpty()
-                val appName = pending.getString("app_$completedId", "Uygulama").orEmpty()
-                if (expectedSha.isBlank()) return
-                fun clearPending() {
-                    pending.edit().remove("sha_$completedId").remove("app_$completedId").apply()
-                }
-                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                val apkUri = runCatching { manager.getUriForDownloadedFile(completedId) }.getOrNull()
-                if (apkUri == null) {
-                    message = "$appName indirilemedi. İnternet bağlantısını ve mağaza adresini kontrol et."
-                    clearPending()
-                    return
-                }
-                val verified = runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)
-                if (!verified) {
-                    message = "$appName için geliştirici imzası doğrulanamadı. Kurulum güvenlik nedeniyle durduruldu."
-                    manager.remove(completedId)
-                    clearPending()
-                    return
-                }
-                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(apkUri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                runCatching { context.startActivity(installIntent) }
-                    .onFailure { message = "İndirme tamamlandı ancak kurulum ekranı açılamadı: ${it.message}" }
-                clearPending()
-            }
-        }
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_NOT_EXPORTED)
-        onDispose { runCatching { context.unregisterReceiver(receiver) } }
-    }
-
-
     fun loadTvCatalog(url: String = catalogSourceUrl) {
         val safeUrl = url.trim()
         val parsed = runCatching { Uri.parse(safeUrl) }.getOrNull()
@@ -656,9 +613,17 @@ fun HayStorePage(onBack: () -> Unit) {
             catalogMessage = "Geliştirici imza bilgisi eksik; güvenli kurulum için indirme engellendi."
             return
         }
+        val downloadUri = runCatching { Uri.parse(apk.url) }.getOrNull()
+        if (downloadUri?.scheme?.equals("https", true) != true || downloadUri.host.isNullOrBlank() ||
+            downloadUri.userInfo != null || downloadUri.fragment != null) {
+            catalogMessage = "APK indirme adresi güvenli bir HTTPS bağlantısı değil."
+            return
+        }
         runCatching {
-            val fileName = apk.name.substringAfterLast('/').ifBlank { "haystore-" + app.packageName + ".apk" }
-            val request = DownloadManager.Request(Uri.parse(apk.url))
+            val fileName = apk.name.substringAfterLast('/').substringAfterLast('\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .ifBlank { "haystore-" + app.packageName + ".apk" }
+            val request = DownloadManager.Request(downloadUri)
                 .setTitle(app.name)
                 .setDescription("HayStore • indirme sonrası geliştirici imzası kontrol edilecek")
                 .setMimeType("application/vnd.android.package-archive")
@@ -1431,6 +1396,53 @@ fun HayStorePage(onBack: () -> Unit) {
     }
 }
 
+
+class HayStoreDownloadReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+        val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+        if (id < 0L) return
+        val pending = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
+        val expectedSha = pending.getString("sha_$id", "").orEmpty()
+        val appName = pending.getString("app_$id", "Uygulama").orEmpty()
+        if (expectedSha.isBlank()) return
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val apkUri = runCatching { manager.getUriForDownloadedFile(id) }.getOrNull()
+        if (apkUri == null || !runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)) {
+            manager.remove(id)
+            pending.edit().remove("sha_$id").remove("app_$id").apply()
+            return
+        }
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val channelId = "haystore_download_install"
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            notificationManager.createNotificationChannel(NotificationChannel(
+                channelId, "HayStore indirmeleri", NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "İndirilen uygulamaları doğrulayıp kurulum ekranını açar." })
+        }
+        val installPending = PendingIntent.getActivity(
+            context, id.toInt(), installIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("$appName kuruluma hazır")
+            .setContentText("İndirme tamamlandı ve geliştirici imzası doğrulandı. Kurmak için seç.")
+            .setContentIntent(installPending)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        NotificationManagerCompat.from(context).notify(id.toInt(), notification)
+        pending.edit().remove("sha_$id").remove("app_$id").apply()
+    }
+}
 
 private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String): Boolean {
     if (expectedSha256.length != 64 || expectedSha256.any { it !in "0123456789abcdefABCDEF" }) return false
