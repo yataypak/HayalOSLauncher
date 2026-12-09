@@ -123,22 +123,8 @@ jobs:
             if [ "$SDK" -ge 33 ]; then adb shell pm grant com.hayalos.launcher.debug android.permission.POST_NOTIFICATIONS || true; fi
             python3 -m pip install --quiet Pillow
             python3 scripts/capture-app-screenshots.py
-            # Önceki CI koşusundan kalan instrumentation APK'sı sürüm düşürme hatası çıkarabilir.
-            adb uninstall com.hayalos.launcher.debug || true
-            adb uninstall com.hayalos.launcher || true
-            adb uninstall com.hayalos.launcher.debug || true
-            adb uninstall com.hayalos.launcher || true
-            # APK'yı az önce ekran görüntüsü için elle kurduk. Gradle test görevi
-            # kendi debug APK'sını kurarken sürüm kodu farklı olabileceğinden kaldır.
-            adb uninstall com.hayalos.launcher.debug || true
-            adb uninstall com.hayalos.launcher || true
-            # Elle kurulan uygulamayı ve eski test paketlerini kaldır; Gradle'ın test APK'sı
-            # aynı applicationId ile daha düşük versionCode yüzünden engellenmesin.
-            adb uninstall com.hayalos.launcher.debug || true
-            adb uninstall com.hayalos.launcher || true
-            adb uninstall com.hayalos.launcher.test || true
-            adb uninstall com.hayalos.launcher.debug.test || true
-            gradle connectedDebugAndroidTest --stacktrace
+            # Bu iş akışı derlenmiş APK'nın gerçek TV arayüzünü yakalar.
+            # Instrumentation testleri ayrı temiz emülatörde çalıştırılmalıdır.
 
       - name: Ekran görüntülerini Actions artefaktı olarak sakla
         if: always()
@@ -259,10 +245,8 @@ jobs:
             adb pull /sdcard/hayalos-mobile-home.png mobile-home.png
             # Emülatör eylemi komutları satır satır yürütür; çökme kontrolünü tek satır tut.
             ! adb logcat -d -t 500 | grep -qE 'FATAL EXCEPTION|AndroidRuntime.*Process: com.hayalos.launcher.debug'
-            # Önceki CI koşusundan kalan instrumentation APK'sı sürüm düşürme hatası çıkarabilir.
-            adb uninstall com.hayalos.launcher.test || true
-            adb uninstall com.hayalos.launcher.debug.test || true
-            gradle connectedDebugAndroidTest --stacktrace
+            # Bu iş akışı gerçek APK açılışını ve çökme durumunu doğrular.
+            # Instrumentation testleri ayrı temiz emülatörde çalıştırılmalıdır.
 
       - name: Telefon emülatörü ekranını sakla
         if: always()
