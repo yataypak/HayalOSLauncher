@@ -405,10 +405,21 @@ internal object IptvVault {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet("favorites", emptySet()).orEmpty().toSet()
 
-    fun toggleFavorite(context: Context, id: String): Set<String> {
+    fun isFavorite(favorites: Set<String>, id: String, sourceId: String): Boolean {
+        val key = if (sourceId.isBlank()) id else "$sourceId|$id"
+        // Eski sürümlerde yalnızca kanal kimliği saklanıyordu; mevcut kayıtlarla geriye uyumlu kal.
+        return key in favorites || id in favorites
+    }
+
+    fun toggleFavorite(context: Context, id: String, sourceId: String = ""): Set<String> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val next = prefs.getStringSet("favorites", emptySet()).orEmpty().toMutableSet()
-        if (!next.add(id)) next.remove(id)
+        val key = if (sourceId.isBlank()) id else "$sourceId|$id"
+        when {
+            key in next -> next.remove(key)
+            id in next -> next.remove(id) // Eski tekil kayıt seçildi: favoriden çıkar.
+            else -> next.add(key)
+        }
         prefs.edit().putStringSet("favorites", next).apply()
         return next
     }
@@ -1613,7 +1624,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             source = playerSource,
             epgPrograms = epgPrograms,
             favorites = favorites,
-            onFavorite = { favorites = IptvVault.toggleFavorite(context, it) },
+            onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
             onSelect = { item ->
                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
                 if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
@@ -1832,7 +1843,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 liveItems.any { iptvMatchesCountry(it, country) }
                             }
                             val matchingUnsorted = catalogEntries.filter { item ->
-                                (tab == "favorites" && item.id in favorites ||
+                                (tab == "favorites" && IptvVault.isFavorite(favorites, item.id, item.sourceId) ||
                                     tab == "episode" && item.kind == "episode" && (selectedSeriesId.isBlank() || item.seriesId == selectedSeriesId) ||
                                     tab != "favorites" && tab != "episode" && item.kind == tab) &&
                                     (query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)) &&
@@ -1847,7 +1858,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             }
                             val matching = if (IptvPreferences.sortAz(context)) matchingUnsorted.sortedBy { it.name.lowercase() } else matchingUnsorted
                             if (tab == "live") {
-                                val favoriteLiveItems = liveItems.filter { it.id in favorites }.distinctBy { it.sourceId + "|" + it.id }
+                                val favoriteLiveItems = liveItems.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) }.distinctBy { it.sourceId + "|" + it.id }
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
                                         .background(Brush.horizontalGradient(listOf(
@@ -1983,8 +1994,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                     epgPrograms = epgPrograms,
                                                     guideDayOffset = guideDayOffset,
                                                     allEntries = catalogEntries,
-                                                    favorite = channel.id in favorites,
-                                                    onFavorite = { favorites = IptvVault.toggleFavorite(context, channel.id) },
+                                                    favorite = IptvVault.isFavorite(favorites, channel.id, channel.sourceId),
+                                                    onFavorite = { favorites = IptvVault.toggleFavorite(context, channel.id, channel.sourceId) },
                                                     onClick = { playerEntry = channel }
                                                 )
                                             }
@@ -2025,7 +2036,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                 epgPrograms = epgPrograms,
                                                 allEntries = catalogEntries,
                                                 favorite = item.id in favorites,
-                                                onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id) },
+                                                onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id, item.sourceId) },
                                                 onFocused = { highlightedLiveId = item.sourceId + "|" + item.id },
                                                 onClick = { playerEntry = item }
                                             )
@@ -2089,9 +2100,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                 color = Ink.text, fontSize = 11.sp, maxLines = 2)
                                             Spacer(Modifier.weight(1f))
                                             GlassButton("YAYINI AÇ", Icons.Rounded.PlayArrow) { playerEntry = highlighted }
-                                            GlassButton(if (highlighted.id in favorites) "Favorilerden çıkar" else "Favorilere ekle",
+                                            GlassButton(if (IptvVault.isFavorite(favorites, highlighted.id, highlighted.sourceId)) "Favorilerden çıkar" else "Favorilere ekle",
                                                 Icons.Rounded.Favorite, selected = highlighted.id in favorites) {
-                                                favorites = IptvVault.toggleFavorite(context, highlighted.id)
+                                                favorites = IptvVault.toggleFavorite(context, highlighted.id, highlighted.sourceId)
                                             }
                                         } else {
                                             Text("Bu filtrede gösterilecek kanal yok.", color = Ink.muted, fontSize = 12.sp)
@@ -3125,7 +3136,7 @@ private fun IptvPlayerScreen(
     source: IptvSource?,
     epgPrograms: List<IptvProgram>,
     favorites: Set<String>,
-    onFavorite: (String) -> Unit,
+    onFavorite: (String, String) -> Unit,
     onSelect: (IptvEntry) -> Unit,
     onBack: () -> Unit
 ) {
@@ -3565,7 +3576,7 @@ private fun IptvPlayerScreen(
                         }
                     }
                 }
-                Text(if (entry.id in favorites) "★" else "●",
+                Text(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★" else "●",
                     color = if (entry.id in favorites) Color(0xFFFFD36F) else Color(0xFF43D39E),
                     fontSize = 12.sp, fontWeight = FontWeight.Black)
             }
@@ -3757,7 +3768,7 @@ private fun IptvPlayerScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(entry.name, color = Color.White, fontSize = if (screenWidth >= 1200) 14.sp else 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-                    IptvPlayerAction(if (entry.id in favorites) "★" else "☆", entry.id in favorites) { onFavorite(entry.id) }
+                    IptvPlayerAction(if (entry.id in favorites) "★" else "☆", entry.id in favorites) { onFavorite(entry.id, entry.sourceId) }
                     IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
