@@ -18,7 +18,8 @@ data class TvStoreApk(
 data class TvStoreVersion(
     val tag: String,
     val date: String,
-    val apks: List<TvStoreApk> = emptyList()
+    val apks: List<TvStoreApk> = emptyList(),
+    val notes: String = ""
 ) {
     fun compatibleApk(): TvStoreApk? {
         val byAbi = apks.associateBy { it.abi.lowercase(Locale.ROOT) }
@@ -140,7 +141,20 @@ object TvStoreCatalog {
                 val releases = (0 until releasesArray.length()).mapNotNull { releaseIndex ->
                     val release = releasesArray.optJSONObject(releaseIndex) ?: return@mapNotNull null
                     val tag = release.optString("tag").ifBlank { return@mapNotNull null }
-                    TvStoreVersion(tag, release.optString("date"))
+                    val releaseApkArray = release.optJSONArray("apks") ?: JSONArray()
+                    val releaseApks = (0 until releaseApkArray.length()).mapNotNull { apkIndex ->
+                        val apk = releaseApkArray.optJSONObject(apkIndex) ?: return@mapNotNull null
+                        val link = apk.optString("url")
+                        val parsedLink = runCatching { android.net.Uri.parse(link) }.getOrNull()
+                        if (parsedLink?.scheme?.equals("https", true) != true || parsedLink.host.isNullOrBlank() ||
+                            parsedLink.userInfo != null || parsedLink.fragment != null) return@mapNotNull null
+                        TvStoreApk(
+                            apk.optString("name").ifBlank { apk.optString("fileName") },
+                            apk.optString("abi", "any"), link, apk.optLong("size")
+                        )
+                    }
+                    TvStoreVersion(tag, release.optString("date"), releaseApks,
+                        release.optString("notes", release.optString("body")))
                 }
                 TvStoreCatalogApp(
                     id = item.optString("id"),
@@ -189,7 +203,7 @@ object TvStoreCatalog {
                 if (!name.endsWith(".apk", true) || !url.startsWith("https://", true)) return@mapNotNull null
                 TvStoreApk(name, detectAbi(name), url, asset.optLong("size"))
             }
-            TvStoreVersion(tag, release.optString("published_at").take(10), apks)
+            TvStoreVersion(tag, release.optString("published_at").take(10), apks, release.optString("body"))
         }.filter { it.apks.isNotEmpty() }
     }
 
