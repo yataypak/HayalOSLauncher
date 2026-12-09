@@ -3816,7 +3816,7 @@ private fun IptvPlayerScreen(
                     .width(if (selectedKind == "live") { if (screenWidth >= 1200) 316.dp else 258.dp } else { if (screenWidth >= 1200) 340.dp else 270.dp })
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(if (selectedKind == "live") 14.dp else 20.dp))
-                    .background(if (selectedKind == "live") Brush.horizontalGradient(listOf(Color(0xF20A1420), Color(0xD9142232))) else themeColor(Color(0xD91A2636), LocalTheme.current))
+                    .background(Brush.horizontalGradient(listOf(Color(0xF20A1420), Color(0xD9142232))))
                     .border(1.dp, LocalTheme.current.hues.a.copy(alpha = if (selectedKind == "live") .68f else .34f), RoundedCornerShape(if (selectedKind == "live") 10.dp else 16.dp))
                     .padding(horizontal = if (selectedKind == "live") 10.dp else 14.dp, vertical = 12.dp)
                     .focusGroup(),
