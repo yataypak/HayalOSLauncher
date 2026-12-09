@@ -230,7 +230,7 @@ internal fun LiveTvExperience(
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFF1C3554), panelBg)))
+                                .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF1C3554), LocalTheme.current), panelBg)))
                                 .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(16.dp))
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -274,7 +274,7 @@ internal fun LiveTvExperience(
                                         Text("HAZIR KAYNAK KATALOĞU", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
                                         Text("Açık yayın listeleri • GitHub ve GitLab depolarından içe aktar", color = mutedText, fontSize = 8.sp)
                                     }
-                                    listOf("Tümü", "GitHub", "GitLab", "Açık yayınlar").forEach { filter ->
+                                    listOf("Tümü", "GitHub", "GitLab", "Stremio", "Cloudstream", "Açık yayınlar").forEach { filter ->
                                         LiveChip(filter.uppercase(), catalogFilter == filter, accent) { catalogFilter = filter }
                                     }
                                 }
@@ -321,7 +321,102 @@ internal fun LiveTvExperience(
                                         ) { sourceFilePicker.launch(arrayOf("*/*")) }
                                     }
                                 }
-                                Text("Not: Katalogdaki açık yayınlar kaynağın kendi erişilebilirliğine bağlıdır. Ücretli/özel yayın listeleri eklenmez.",
+
+                                if (catalogFilter in setOf("Tümü", "GitHub", "GitLab", "Açık yayınlar")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CatalogSourceCard(
+                                            "ÜLKE LİSTELERİ", "Ülkeye göre kanallar", "iptv-org • index.country.m3u",
+                                            Icons.Rounded.Flag, accent, Modifier.weight(1f)
+                                        ) {
+                                            val ready = IptvSource(java.util.UUID.randomUUID().toString(), "IPTV-ORG • Ülke listeleri", "m3u", "https://iptv-org.github.io/iptv/index.country.m3u")
+                                            onCreateSource(ready); onSelectSource(ready.id); route = LiveRoute.SOURCES
+                                        }
+                                        CatalogSourceCard(
+                                            "KATEGORİ LİSTELERİ", "Spor, haber, belgesel", "iptv-org • index.category.m3u",
+                                            Icons.Rounded.Category, accent, Modifier.weight(1f)
+                                        ) {
+                                            val ready = IptvSource(java.util.UUID.randomUUID().toString(), "IPTV-ORG • Kategoriler", "m3u", "https://iptv-org.github.io/iptv/index.category.m3u")
+                                            onCreateSource(ready); onSelectSource(ready.id); route = LiveRoute.SOURCES
+                                        }
+                                        CatalogSourceCard(
+                                            "DİL LİSTELERİ", "Yayın diline göre", "iptv-org • index.language.m3u",
+                                            Icons.Rounded.Language, accent, Modifier.weight(1f)
+                                        ) {
+                                            val ready = IptvSource(java.util.UUID.randomUUID().toString(), "IPTV-ORG • Diller", "m3u", "https://iptv-org.github.io/iptv/index.language.m3u")
+                                            onCreateSource(ready); onSelectSource(ready.id); route = LiveRoute.SOURCES
+                                        }
+                                    }
+                                }
+                                if (catalogFilter in setOf("Tümü", "GitLab", "Açık yayınlar")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CatalogSourceCard(
+                                            "GITLAB • DÜNYA", "Açık kanal arşivi", "iptv-org GitLab aynası • M3U",
+                                            Icons.Rounded.Cloud, accent, Modifier.weight(1f)
+                                        ) {
+                                            val ready = IptvSource(java.util.UUID.randomUUID().toString(), "IPTV-ORG GitLab • Dünya", "m3u", "https://iptv-org.gitlab.io/iptv/index.m3u")
+                                            onCreateSource(ready); onSelectSource(ready.id); route = LiveRoute.SOURCES
+                                        }
+                                        CatalogSourceCard(
+                                            "GITLAB • ÜLKELER", "Ülke bazlı yayınlar", "iptv-org GitLab aynası • M3U",
+                                            Icons.Rounded.Public, accent, Modifier.weight(1f)
+                                        ) {
+                                            val ready = IptvSource(java.util.UUID.randomUUID().toString(), "IPTV-ORG GitLab • Ülkeler", "m3u", "https://iptv-org.gitlab.io/iptv/index.country.m3u")
+                                            onCreateSource(ready); onSelectSource(ready.id); route = LiveRoute.SOURCES
+                                        }
+                                    }
+                                }
+                                if (catalogFilter in setOf("Tümü", "Stremio")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CatalogSourceCard(
+                                            "STREMIO EKLENTİSİ", "Manifest adresi ekle", "manifest.json • katalog / meta / stream",
+                                            Icons.Rounded.Extension, accent, Modifier.weight(1f)
+                                        ) {
+                                            sourceKind = "stremio"; sourceTitle = "Stremio eklentisi"; sourceUrl = ""
+                                            editingSource = null; showSourceWizard = true
+                                        }
+                                        CatalogSourceCard(
+                                            "STREMIO RESMİ KATALOĞU", "Eklenti dizinini incele", "Stremio tarafından yayımlanan eklenti listesi",
+                                            Icons.Rounded.OpenInNew, accent, Modifier.weight(1f)
+                                        ) {
+                                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/Stremio/stremio-official-addons"))) }
+                                        }
+                                    }
+                                }
+                                if (catalogFilter in setOf("Tümü", "Cloudstream")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CatalogSourceCard(
+                                            "CLOUDSTREAM • RESMİ", "Eklenti deposunu aç", "repo.json • Cloudstream uzantıları; M3U değildir",
+                                            Icons.Rounded.Extension, accent, Modifier.weight(1f)
+                                        ) {
+                                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json"))) }
+                                        }
+                                        CatalogSourceCard(
+                                            "CLOUDSTREAM • KAYNAK KODU", "GitHub deposunu incele", "Sağlayıcı eklentileri ve derleme iş akışları",
+                                            Icons.Rounded.Code, accent, Modifier.weight(1f)
+                                        ) {
+                                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/recloudstream/extensions"))) }
+                                        }
+                                    }
+                                }
+                                if (catalogFilter in setOf("Tümü", "GitHub", "GitLab", "JSON")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CatalogSourceCard(
+                                            "JSON KATALOG / API", "Kendi JSON adresini ekle", "name, title, url, stream_url, group alanları",
+                                            Icons.Rounded.Code, accent, Modifier.weight(1f)
+                                        ) {
+                                            sourceKind = "json"; sourceTitle = "JSON katalog"; sourceUrl = ""
+                                            editingSource = null; showSourceWizard = true
+                                        }
+                                        CatalogSourceCard(
+                                            "XTREAM HESABI", "Kendi sağlayıcı bilgilerin", "Sunucu + kullanıcı adı + parola • özel hesap",
+                                            Icons.Rounded.VpnKey, accent, Modifier.weight(1f)
+                                        ) {
+                                            sourceKind = "xtream"; sourceTitle = "Xtream hesabım"; sourceUrl = ""
+                                            editingSource = null; showSourceWizard = true
+                                        }
+                                    }
+                                }
+                                Text("Açık M3U listeleri yayıncıların erişime açık akışlarından oluşur; kesintisiz çalışma garantisi yoktur. Stremio manifestleri ve Cloudstream repo.json depoları farklı eklenti protokolleridir; Cloudstream deposu IPTV kanal listesi gibi içe aktarılmaz. Paylaşılan/ücretli hesap bilgileri katalogda bulunmaz; yalnızca kendi hesabını ekleyebilirsin.",
                                     color = mutedText, fontSize = 8.sp)
                             }
 
@@ -689,7 +784,7 @@ private fun CatalogSourceCard(
     modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF17263A))
+        modifier.clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xFF17263A), LocalTheme.current))
             .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
