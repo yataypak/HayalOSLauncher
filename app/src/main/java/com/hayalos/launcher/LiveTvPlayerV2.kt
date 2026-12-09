@@ -437,8 +437,11 @@ internal fun LiveTvCinemaPlayerV2(
                             PlayerAction("KALİTE", Icons.Rounded.HighQuality, accent) { runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() }; revealControls() }
                             PlayerAction("EKRAN ORANI", Icons.Rounded.AspectRatio, accent) { aspect = (aspect + 1) % 3; revealControls() }
                             PlayerAction(if (choosingSecond) "İKİNCİ YAYINI İPTAL" else if (split) "ÇOKLU EKRAN AÇIK" else "İKİNCİ YAYIN", Icons.Rounded.ViewQuilt, accent) {
-                                if (split) { split = false; secondEntry = null; secondPlayer.pause(); activePane = 0 }
-                                else { choosingSecond = true; channelListVisible = true }
+                                when {
+                                    choosingSecond -> { choosingSecond = false; channelListVisible = false }
+                                    split -> { split = false; secondEntry = null; secondPlayer.pause(); activePane = 0 }
+                                    else -> { choosingSecond = true; channelListVisible = true }
+                                }
                                 revealControls()
                             }
                             if (split) {
