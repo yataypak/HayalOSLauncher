@@ -25,6 +25,16 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                     if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService,
                         "Bu Android TV cihazı sistem uygulama pencerelerini göstermiyor.", Toast.LENGTH_LONG).show()
                 }
+                ACTION_OPEN_NOTIFICATIONS -> {
+                    val opened = runCatching { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) }.getOrDefault(false)
+                    if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService,
+                        "Bildirim perdesi bu cihazda açılamadı.", Toast.LENGTH_SHORT).show()
+                }
+                ACTION_OPEN_QUICK_SETTINGS -> {
+                    val opened = runCatching { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) }.getOrDefault(false)
+                    if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService,
+                        "Hızlı ayarlar bu cihazda açılamadı.", Toast.LENGTH_SHORT).show()
+                }
                 ACTION_TAKE_SCREENSHOT -> {
                     val taken = if (Build.VERSION.SDK_INT >= 28) {
                         runCatching { performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) }.getOrDefault(false)
@@ -41,7 +51,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         connected = true
         if (!receiverRegistered) {
-            val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_TAKE_SCREENSHOT) }
+            val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_TAKE_SCREENSHOT); addAction(ACTION_OPEN_NOTIFICATIONS); addAction(ACTION_OPEN_QUICK_SETTINGS) }
             if (Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
@@ -68,6 +78,8 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     companion object {
         const val ACTION_OPEN_RECENTS = "com.hayalos.launcher.action.OPEN_SYSTEM_RECENTS"
         const val ACTION_TAKE_SCREENSHOT = "com.hayalos.launcher.action.TAKE_SCREENSHOT"
+        const val ACTION_OPEN_NOTIFICATIONS = "com.hayalos.launcher.action.OPEN_NOTIFICATIONS"
+        const val ACTION_OPEN_QUICK_SETTINGS = "com.hayalos.launcher.action.OPEN_QUICK_SETTINGS"
         @Volatile var connected: Boolean = false
             private set
     }
