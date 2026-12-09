@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
@@ -1674,7 +1675,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!settingsOnly && !compact) {
                     Column(
-                        Modifier.width(68.dp).fillMaxHeight()
+                        Modifier.width(if (maxWidth >= 1400.dp) 104.dp else 88.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(16.dp))
                             .background(Brush.verticalGradient(listOf(
                                 LocalTheme.current.hues.a.copy(alpha = .17f),
@@ -1695,8 +1696,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             Triple("Ayarlar", Icons.Rounded.Settings, "settings")
                         ).forEach { (label, icon, key) ->
                             FocusBox(
-                                Modifier.fillMaxWidth().height(42.dp),
-                                RoundedCornerShape(10.dp),
+                                Modifier.fillMaxWidth().height(54.dp),
+                                RoundedCornerShape(12.dp),
                                 selected = tab == key,
                                 onClick = { tab = key; activeGroup = "Tümü" }
                             ) { focused ->
@@ -2963,6 +2964,7 @@ private fun IptvPlayerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val screenWidth = LocalConfiguration.current.screenWidthDp
     val audio = remember(context) {
         context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
     }
@@ -3341,12 +3343,12 @@ private fun IptvPlayerScreen(
             Column(
                 Modifier.align(Alignment.CenterEnd)
                     .padding(end = 9.dp, top = 8.dp, bottom = 8.dp)
-                    .width(if (selectedKind == "live") 112.dp else 224.dp)
+                    .width(if (selectedKind == "live") { if (screenWidth >= 1200) 184.dp else 144.dp } else { if (screenWidth >= 1200) 340.dp else 270.dp })
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(if (selectedKind == "live") 10.dp else 16.dp))
+                    .clip(RoundedCornerShape(if (selectedKind == "live") 14.dp else 20.dp))
                     .background(if (selectedKind == "live") Color(0xA6101722) else themeColor(Color(0xD91A2636), LocalTheme.current))
                     .border(1.dp, LocalTheme.current.hues.a.copy(alpha = if (selectedKind == "live") .68f else .34f), RoundedCornerShape(if (selectedKind == "live") 10.dp else 16.dp))
-                    .padding(horizontal = if (selectedKind == "live") 6.dp else 9.dp, vertical = 8.dp)
+                    .padding(horizontal = if (selectedKind == "live") 10.dp else 14.dp, vertical = 12.dp)
                     .focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -3426,7 +3428,7 @@ private fun IptvPlayerScreen(
                             it.kind == "episode" && it.seriesId == item.seriesId
                         } else 0
                         FocusBox(
-                            Modifier.fillMaxWidth().height(if (item.kind == "series") 52.dp else 46.dp)
+                            Modifier.fillMaxWidth().height(if (item.kind == "series") 64.dp else if (screenWidth >= 1200) 58.dp else 50.dp)
                                 .then(if (item == visibleItems.firstOrNull()) Modifier.focusRequester(listFocusRequester) else Modifier),
                             RoundedCornerShape(8.dp),
                             selected = selected,
@@ -3448,12 +3450,12 @@ private fun IptvPlayerScreen(
                                     AsyncImage(
                                         model = item.logo,
                                         contentDescription = item.name,
-                                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(6.dp)),
+                                        modifier = Modifier.size(if (screenWidth >= 1200) 42.dp else 34.dp).clip(RoundedCornerShape(8.dp)),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
                                     Box(
-                                        Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(themeColor(Color(0xFF26364A), LocalTheme.current)),
+                                        Modifier.size(if (screenWidth >= 1200) 40.dp else 32.dp).clip(RoundedCornerShape(8.dp)).background(themeColor(Color(0xFF26364A), LocalTheme.current)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         androidx.compose.material3.Icon(
@@ -3463,7 +3465,7 @@ private fun IptvPlayerScreen(
                                     }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text(item.name, color = Color.White, fontSize = 9.sp,
+                                    Text(item.name, color = Color.White, fontSize = if (screenWidth >= 1200) 11.sp else 9.sp,
                                         fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 2)
                                     val subtitle = when {
