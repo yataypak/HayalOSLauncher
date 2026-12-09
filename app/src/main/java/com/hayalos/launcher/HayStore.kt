@@ -1,6 +1,8 @@
 package com.hayalos.launcher
 
 import android.app.DownloadManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -12,6 +14,7 @@ import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -115,6 +119,16 @@ private data class HayStoreReview(
     val comment: String,
     val createdAt: Long
 )
+
+private fun loadHayStoreAppIcon(context: Context, appInfo: android.content.pm.ApplicationInfo): Bitmap? = runCatching {
+    val drawable = context.packageManager.getApplicationIcon(appInfo)
+    val width = drawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(128) ?: 96
+    val height = drawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(128) ?: 96
+    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+        drawable.setBounds(0, 0, width, height)
+        drawable.draw(Canvas(bitmap))
+    }
+}.getOrNull()
 
 private object HayStoreReviewStore {
     private fun key(packageName: String) = "local_reviews_" + packageName
@@ -960,10 +974,17 @@ fun HayStorePage(onBack: () -> Unit) {
                             val version = runCatching {
                                 context.packageManager.getPackageInfo(resolve.activityInfo.packageName, 0).versionName.orEmpty()
                             }.getOrDefault("")
+                            val appIcon = remember(resolve.activityInfo.packageName) {
+                                loadHayStoreAppIcon(context, appInfo)
+                            }
                             FocusBox(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 78.dp else 64.dp),
                                 RoundedCornerShape(13.dp), onClick = {
                                     runCatching {
-                                        context.packageManager.getLaunchIntentForPackage(resolve.activityInfo.packageName)?.let { context.startActivity(it) }
+                                        val launchIntent = context.packageManager.getLaunchIntentForPackage(resolve.activityInfo.packageName)
+                                            ?: error("Bu uygulama için başlatma ekranı bulunamadı.")
+                                        context.startActivity(launchIntent)
+                                    }.onFailure {
+                                        Toast.makeText(context, it.message ?: "Uygulama açılamadı.", Toast.LENGTH_SHORT).show()
                                     }
                                 }) { focused ->
                                 Row(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
@@ -979,8 +1000,13 @@ fun HayStorePage(onBack: () -> Unit) {
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(themeColor(Color(0xFF203249), LocalTheme.current)),
                                         contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.Apps, null, tint = LocalTheme.current.hues.a,
-                                            modifier = Modifier.size(22.dp))
+                                        if (appIcon != null) {
+                                            Image(bitmap = appIcon.asImageBitmap(), contentDescription = appLabel,
+                                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)))
+                                        } else {
+                                            Icon(Icons.Rounded.Apps, null, tint = LocalTheme.current.hues.a,
+                                                modifier = Modifier.size(22.dp))
+                                        }
                                     }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(appLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
