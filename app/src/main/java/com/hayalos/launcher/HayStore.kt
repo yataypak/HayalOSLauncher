@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -648,8 +649,8 @@ fun HayStorePage(onBack: () -> Unit) {
             catalogMessage = "Seçilen APK cihazının işlemci mimarisiyle uyumlu değil (${apk.abi}). Uygun APK seçilmeden indirme başlatılmadı."
             return
         }
-        if (app.certificateSha256.length != 64) {
-            catalogMessage = "Geliştirici imza bilgisi eksik; güvenli kurulum için indirme engellendi."
+        if (!app.certificateSha256.matches(Regex("^[0-9a-fA-F]{64}$"))) {
+            catalogMessage = "Geliştirici SHA-256 imza bilgisi eksik veya hatalı; güvenli kurulum için indirme engellendi."
             return
         }
         val downloadUri = runCatching { Uri.parse(apk.url) }.getOrNull()
@@ -675,6 +676,8 @@ fun HayStorePage(onBack: () -> Unit) {
                 .putString("package_$downloadId", app.packageName)
                 .putLong("version_$downloadId", app.versionCode)
                 .putString("version_name_$downloadId", app.versionName)
+                .putString("url_$downloadId", apk.url)
+                .putString("apk_name_$downloadId", fileName)
                 .apply()
             pendingDownloadId = downloadId
             catalogMessage = app.name + " indiriliyor. Kurulumdan önce imza doğrulanacak."
@@ -924,6 +927,40 @@ fun HayStorePage(onBack: () -> Unit) {
                                             }.onFailure { catalogMessage = it.message ?: "Kurulum başlatılamadı." }
                                         })
                                     }
+                                    if (item.status == DownloadManager.STATUS_FAILED && pendingPrefs.getString("url_${item.id}", "").orEmpty().isNotBlank()) {
+                                        GlassButton("Yeniden dene", Icons.Rounded.Refresh, onClick = {
+                                            runCatching {
+                                                val retryUrl = pendingPrefs.getString("url_${item.id}", "").orEmpty()
+                                                val parsedRetry = Uri.parse(retryUrl)
+                                                require(parsedRetry.scheme.equals("https", true) && !parsedRetry.host.isNullOrBlank() &&
+                                                    parsedRetry.userInfo == null && parsedRetry.fragment == null) {
+                                                    "Kayıtlı APK adresi güvenli değil; yeni katalogdan tekrar indir."
+                                                }
+                                                val retryName = pendingPrefs.getString("apk_name_${item.id}", "").orEmpty()
+                                                    .ifBlank { "haystore-retry-${item.id}.apk" }
+                                                val request = DownloadManager.Request(parsedRetry)
+                                                    .setTitle(item.title.ifBlank { "HayStore uygulaması" })
+                                                    .setDescription("HayStore • tekrar indiriliyor, kurulum öncesi imza doğrulanacak")
+                                                    .setMimeType("application/vnd.android.package-archive")
+                                                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, retryName)
+                                                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                                val newId = manager.enqueue(request)
+                                                val editor = pendingPrefs.edit()
+                                                listOf("sha_", "app_", "package_", "version_", "version_name_", "url_", "apk_name_").forEach { key ->
+                                                    if (key == "version_") editor.putLong(key + newId, pendingPrefs.getLong(key + item.id, 0L))
+                                                    else editor.putString(key + newId, pendingPrefs.getString(key + item.id, "").orEmpty())
+                                                }
+                                                editor.apply()
+                                                manager.remove(item.id)
+                                                pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
+                                                    .remove("package_${item.id}").remove("version_${item.id}")
+                                                    .remove("version_name_${item.id}").remove("url_${item.id}")
+                                                    .remove("apk_name_${item.id}").apply()
+                                                catalogMessage = "${item.title} yeniden indiriliyor."
+                                            }.onFailure { catalogMessage = it.message ?: "İndirme yeniden başlatılamadı." }
+                                        })
+                                    }
                                     GlassButton(
                                         if (item.status == DownloadManager.STATUS_SUCCESSFUL || item.status == DownloadManager.STATUS_FAILED) "Temizle" else "İptal",
                                         Icons.Rounded.CloudOff,
@@ -932,7 +969,7 @@ fun HayStorePage(onBack: () -> Unit) {
                                                 (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(item.id)
                                                 pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
                                                     .remove("package_${item.id}").remove("version_${item.id}")
-                                                    .remove("version_name_${item.id}").apply()
+                                                    .remove("version_name_${item.id}").remove("url_${item.id}").remove("apk_name_${item.id}").apply()
                                                 catalogMessage = if (item.status == DownloadManager.STATUS_SUCCESSFUL) "İndirme geçmişi temizlendi." else "İndirme iptal edildi."
                                             }.onFailure { catalogMessage = it.message ?: "İndirme kaldırılamadı." }
                                         }
@@ -1507,7 +1544,8 @@ fun HayStorePage(onBack: () -> Unit) {
                             if (authMode == "Kayıt") OutlinedTextField(value = username, onValueChange = { username = it },
                                 modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true, colors = hayStoreFieldColors())
                             OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Şifre (en az 8 karakter)") }, singleLine = true, colors = hayStoreFieldColors())
+                                label = { Text("Şifre (en az 8 karakter)") }, singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(), colors = hayStoreFieldColors())
                             GlassButton(if (busy) "İşleniyor…" else if (authMode == "Kayıt") "Hesap oluştur" else "Giriş yap",
                                 Icons.Rounded.AccountCircle, onClick = { signInOrUp() })
                         }
@@ -1554,7 +1592,7 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         val apkUri = runCatching { manager.getUriForDownloadedFile(id) }.getOrNull()
         if (apkUri == null || !runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)) {
             manager.remove(id)
-            pending.edit().remove("sha_$id").remove("app_$id").remove("package_$id").remove("version_$id").remove("version_name_$id").apply()
+            pending.edit().remove("sha_$id").remove("app_$id").remove("package_$id").remove("version_$id").remove("version_name_$id").remove("url_$id").remove("apk_name_$id").apply()
             return
         }
         val installIntent = Intent(Intent.ACTION_VIEW).apply {
