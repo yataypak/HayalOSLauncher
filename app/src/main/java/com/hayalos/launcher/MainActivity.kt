@@ -477,7 +477,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                     "player_quality", "player_audio", "player_subtitles", "player_aspect", "player_favorite",
                     "player_mini", "player_fullscreen", "player_split", "player_switch_pane", "player_channels",
                     "player_next_channel", "player_prev_channel", "player_seek_back", "player_seek_forward" -> {
-                        ctx.sendBroadcast(Intent(LiveTvCinemaPlayerV2.ACTION_REMOTE_PLAYER_COMMAND)
+                        ctx.sendBroadcast(Intent(ACTION_REMOTE_PLAYER_COMMAND)
                             .setPackage(ctx.packageName).putExtra("command", operation))
                     }
                     "refresh_apps" -> tick++
@@ -558,17 +558,26 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                         }
                         true
                     } else true
-                } else if (native.keyCode == android.view.KeyEvent.KEYCODE_HOME &&
-                    e.type == KeyEventType.KeyUp && native.eventTime - native.downTime >= 600L) {
-                    // Bazı TV kumandaları HOME olayını işletim sistemine ayırır; olay
-                    // uygulamaya ulaştığında uzun basış ekran görüntüsü kısayolunu çalıştır.
-                    if (HayalRemoteAccessibilityService.connected) {
-                        ctx.sendBroadcast(Intent(HayalRemoteAccessibilityService.ACTION_TAKE_SCREENSHOT).setPackage(ctx.packageName))
-                    } else {
-                        Toast.makeText(ctx, "Ekran görüntüsü için HayalOS Sistem Uygulama Değiştirici erişilebilirlik iznini etkinleştir.", Toast.LENGTH_LONG).show()
-                        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                    }
-                    true
+                } else if (native.keyCode == android.view.KeyEvent.KEYCODE_HOME && page != "keytest") {
+                    if (e.type == KeyEventType.KeyDown) {
+                        // Tuş olayı uygulamaya ulaşırsa kısa HOME ve uzun ekran görüntüsü
+                        // ayrımını KEY_UP anında yap; sistem HOME kısayolunu engelleme.
+                        true
+                    } else if (e.type == KeyEventType.KeyUp) {
+                        if (native.eventTime - native.downTime >= 600L) {
+                            if (HayalRemoteAccessibilityService.connected) {
+                                ctx.sendBroadcast(Intent(HayalRemoteAccessibilityService.ACTION_TAKE_SCREENSHOT).setPackage(ctx.packageName))
+                            } else {
+                                Toast.makeText(ctx, "Ekran görüntüsü için HayalOS erişilebilirlik iznini etkinleştir.", Toast.LENGTH_LONG).show()
+                                runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                            }
+                        } else {
+                            page = "home"
+                            sheet = null
+                            quick = false
+                        }
+                        true
+                    } else true
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
                 } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
