@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
@@ -14,6 +15,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.provider.MediaStore
 import android.os.Environment
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -224,22 +226,67 @@ internal object HayalUpdateManager {
             uri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/tag/")
     }
 
-    fun downloadApkToDownloads(context: Context, release: HayalUpdateRelease): Long {
+    suspend fun downloadApkToDownloads(
+        context: Context,
+        release: HayalUpdateRelease,
+        onProgress: (Int) -> Unit = {}
+    ): String = withContext(Dispatchers.IO) {
         require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "APK doğrulama bilgisi eksik." }
         val fileName = "HayalOS-${release.tag}.apk".replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val request = DownloadManager.Request(Uri.parse(release.apkUrl)).apply {
-            setTitle(fileName)
-            setDescription("HayalOS APK • ${release.tag}")
-            setMimeType("application/vnd.android.package-archive")
-            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            setAllowedOverMetered(true)
-            setAllowedOverRoaming(false)
-            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+        val cacheDir = File(context.cacheDir, "hayalos-downloads").apply {
+            if (!exists()) require(mkdirs()) { "İndirme önbelleği oluşturulamadı." }
         }
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        return manager.enqueue(request)
+        val tempFile = File(cacheDir, "$fileName.part")
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                val request = DownloadManager.Request(Uri.parse(release.apkUrl)).apply {
+                    setTitle(fileName)
+                    setDescription("HayalOS APK • ${release.tag}")
+                    setMimeType("application/vnd.android.package-archive")
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    setAllowedOverMetered(true)
+                    setAllowedOverRoaming(false)
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                }
+                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                    ?: throw IllegalStateException("Bu cihazda Android İndirme Yöneticisi kullanılamıyor.")
+                val id = manager.enqueue(request)
+                return@withContext "Android İndirme Yöneticisi başlatıldı (işlem $id)."
+            }
+
+            downloadToFile(release, tempFile, onProgress)
+            require(tempFile.length() == release.apkSize && sha256(tempFile).equals(release.sha256, true)) {
+                "İndirilen APK doğrulanamadı; Dosyalar'a kaydedilmedi."
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/HayalOS")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("İndirilenler klasöründe dosya oluşturulamadı.")
+            try {
+                resolver.openOutputStream(uri, "w")?.use { output ->
+                    FileInputStream(tempFile).use { input -> input.copyTo(output, 64 * 1024) }
+                } ?: throw IllegalStateException("İndirilenler dosyası yazılamadı.")
+                val published = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                require(resolver.update(uri, published, null, null) == 1) {
+                    "APK İndirilenler klasöründe yayımlanamadı."
+                }
+            } catch (error: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw error
+            }
+            onProgress(100)
+            tempFile.delete()
+            "Doğrulanmış APK İndirilenler/HayalOS klasörüne kaydedildi."
+        } finally {
+            tempFile.delete()
+        }
     }
 
     suspend fun downloadAndInstall(
