@@ -236,10 +236,16 @@ private suspend fun downloadAndInstallHayalApk(context: Context, url: String, on
             session.openWrite("hayalos-update.apk", 0, length).use { output ->
                 connection.inputStream.use { input ->
                     val buffer = ByteArray(64 * 1024); var total = 0L
+                    var lastReportedProgress = -1
                     while (true) {
                         val count = input.read(buffer); if (count < 0) break
                         total += count; require(total <= length) { "APK boyutu beklenenden büyük." }
-                        output.write(buffer, 0, count); onProgress(((total * 100L) / length).toInt().coerceIn(0, 99))
+                        output.write(buffer, 0, count)
+                        val progress = ((total * 100L) / length).toInt().coerceIn(0, 99)
+                        if (progress != lastReportedProgress) {
+                            lastReportedProgress = progress
+                            onProgress(progress)
+                        }
                     }
                     require(total == length) { "APK indirmesi tamamlanamadı." }
                 }
@@ -247,13 +253,25 @@ private suspend fun downloadAndInstallHayalApk(context: Context, url: String, on
             }
             val callback = Intent(context, HayalInstallStatusReceiver::class.java).setAction(HayalInstallStatusReceiver.ACTION_INSTALL_STATUS)
             val pending = PendingIntent.getBroadcast(context, sessionId, callback, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            val submittedMessage = "Güncelleme Android'in güvenli kurulum onayına gönderildi. Açılan ekranda onay vererek tamamla."
+            // Durumu commit işleminden önce yaz: Paket Yükleyicisi çok hızlı yanıt verse
+            // bile ekranın gecikmiş kaydı gerçek sonucu ezmesin.
+            context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit()
+                .putString("install_state", "submitted")
+                .putString("install_message", submittedMessage)
+                .apply()
             session.commit(pending.intentSender)
+            onProgress(100)
+            submittedMessage
         }
-        onProgress(100)
-        "Güncelleme Android'in güvenli kurulum onayına gönderildi. Açılan ekranda onay vererek tamamla."
     } catch (e: Exception) {
         if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
-        "Güncelleme başlatılamadı: ${e.message ?: "bilinmeyen hata"}"
+        val failureMessage = "Güncelleme başlatılamadı: ${e.message ?: "bilinmeyen hata"}"
+        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit()
+            .putString("install_state", "failed")
+            .putString("install_message", failureMessage)
+            .apply()
+        failureMessage
     } finally { connection?.disconnect() }
 }
 
@@ -468,17 +486,11 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                                     val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", { progress ->
                                         scope.launch { installProgress = progress }
                                     })
-                                    installMessage = result
-                                    // Kurulum alıcısı, oturum gönderildikten hemen sonra başarı/başarısızlık
-                                    // sonucu yazmış olabilir. Sonucu "submitted" ile ezme.
-                                    val callbackState = prefs.getString("install_state", "").orEmpty()
-                                    if (callbackState == "downloading" || callbackState.isBlank()) {
-                                        prefs.edit().putString("install_state", "submitted")
-                                            .putString("install_message", result).apply()
-                                    }
-                                    installMessage = prefs.getString("install_message", result).orEmpty()
+                                    // Kurulum durumu yardımcı işlev ve Paket Yükleyicisi alıcısı
+                                    // tarafından yazılır; burada tekrar yazmak hızlı bir callback'i ezebilirdi.
+                                    installMessage = prefs.getString("install_message", result).orEmpty().ifBlank { result }
                                     installing = false
-                                    Toast.makeText(ctx, result, Toast.LENGTH_LONG).show()
+                                    Toast.makeText(ctx, installMessage, Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
