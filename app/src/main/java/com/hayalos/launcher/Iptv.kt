@@ -2020,6 +2020,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 // TV rehberi: kanal listesi + yatay EPG zaman çizelgesi.
                                 val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
                                 val now = liveClockMillis
+                                val timelineScrollState = rememberScrollState()
                                 Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("KANAL REHBERİ", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
@@ -2029,13 +2030,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     }
                                     Row(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .045f)),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.width(174.dp).padding(start = 12.dp)) {
+                                        Box(Modifier.width(165.dp).padding(start = 12.dp)) {
                                             Text("KANAL", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                         }
-                                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            (0..4).forEach { slot ->
+                                        Row(Modifier.weight(1f).horizontalScroll(timelineScrollState), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                            (0..7).forEach { slot ->
                                                 val time = now + slot * 30L * 60L * 1000L
-                                                Box(Modifier.width(206.dp), contentAlignment = Alignment.CenterStart) {
+                                                Box(Modifier.width(105.dp), contentAlignment = Alignment.CenterStart) {
                                                     Text(if (slot == 0) "ŞİMDİ • ${timeFormat.format(java.util.Date(time))}" else timeFormat.format(java.util.Date(time)),
                                                         color = if (slot == 0) LocalTheme.current.hues.a else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                                 }
@@ -2084,12 +2085,12 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                             }
                                                         }
                                                     }
-                                                    Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(timelineScrollState),
+                                                        horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
                                                         if (currentProgram != null) {
                                                             val progress = ((now - currentProgram.startMillis).toFloat() /
                                                                 (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                                                            Column(Modifier.width(200.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                                                            Column(Modifier.width(((currentProgram.endMillis - currentProgram.startMillis) / 60_000f * 3.5f).coerceIn(105f, 420f).dp).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                                                                 .background(LocalTheme.current.hues.a.copy(alpha = .14f))
                                                                 .padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2105,7 +2106,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                                 }
                                                             }
                                                         } else {
-                                                            Column(Modifier.width(200.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                                                            Column(Modifier.width(105.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                                                                 .background(Color.White.copy(alpha = .035f)).padding(horizontal = 9.dp, vertical = 7.dp),
                                                                 verticalArrangement = Arrangement.Center) {
                                                                 Text("PROGRAM BİLGİSİ YOK", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
@@ -2114,7 +2115,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                             }
                                                         }
                                                         nextPrograms.forEach { program ->
-                                                            Column(Modifier.width(190.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                                                            Column(Modifier.width(((program.endMillis - program.startMillis) / 60_000f * 3.5f).coerceIn(105f, 420f).dp).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                                                                 .background(Color.White.copy(alpha = .045f)).padding(horizontal = 9.dp, vertical = 7.dp),
                                                                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                                 Text("${timeFormat.format(java.util.Date(program.startMillis))} – ${timeFormat.format(java.util.Date(program.endMillis))}",
