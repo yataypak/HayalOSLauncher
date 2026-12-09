@@ -551,7 +551,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     .putStringSet("tv_catalog_sources", updatedSources).apply()
                 val failedSources = sourceCandidates.size - sourceResults.size
                 catalogMessage = "${result.size} uygulama, ${sourceResults.size} katalog kaynağından yüklendi." +
-                    if (failedSources > 0) " ${failedSources} kaynak yanıt vermedi." else "" +
+                    (if (failedSources > 0) " ${failedSources} kaynak yanıt vermedi." else "") +
                     " APK'lar geliştirici imzası kontrolünden geçer."
             } catch (e: Exception) {
                 catalogMessage = e.message?.take(240) ?: "TV kataloğu alınamadı."
