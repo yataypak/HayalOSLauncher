@@ -196,7 +196,20 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 )
                 if (isNewer) {
                     GlassButton(
-                        if (installing) "Güncelleme hazırlanıyor…" else "Güncellemeyi indir ve kur",
+                        "APK'yı doğrudan İndirilenler'e indir",
+                        Icons.Rounded.SystemUpdate,
+                        Modifier.fillMaxWidth()
+                    ) {
+                        runCatching {
+                            HayalUpdateManager.downloadApkToDownloads(context, release)
+                        }.onSuccess {
+                            Toast.makeText(context, "HayalOS APK indiriliyor. Tamamlandığında İndirilenler klasöründe olacak.", Toast.LENGTH_LONG).show()
+                        }.onFailure {
+                            Toast.makeText(context, "APK indirme başlatılamadı: ${it.message ?: "bilinmeyen hata"}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    GlassButton(
+                        if (installing) "Güncelleme hazırlanıyor…" else "İndir ve Güncelle",
                         Icons.Rounded.SystemUpdate,
                         Modifier.fillMaxWidth()
                     ) {
