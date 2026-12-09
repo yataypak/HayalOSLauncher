@@ -34,13 +34,6 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                 }
                 else -> return
             }
-            /*if (!opened) {
-                Toast.makeText(
-                    this@HayalRemoteAccessibilityService,
-                    "Bu Android TV cihazı sistem uygulama pencerelerini göstermiyor.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }*/
         }
     }
 
@@ -48,7 +41,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         connected = true
         if (!receiverRegistered) {
-            val filter = IntentFilter(ACTION_OPEN_RECENTS)
+            val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_TAKE_SCREENSHOT) }
             if (Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
