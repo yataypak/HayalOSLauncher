@@ -128,7 +128,7 @@ private data class HayStoreReview(
     val createdAt: Long
 )
 
-private data class HayStoreDownloadRow(val id: Long, val title: String, val status: Int, val progress: Float, val downloadedBytes: Long, val totalBytes: Long)
+private data class HayStoreDownloadRow(val id: Long, val title: String, val status: Int, val reason: Int, val progress: Float, val downloadedBytes: Long, val totalBytes: Long, val installedVersion: Long?, val targetVersion: Long, val targetVersionName: String)
 
 internal fun installedHayStoreVersionCode(context: Context, packageName: String): Long? = runCatching {
     if (packageName.isBlank()) return@runCatching null
@@ -441,25 +441,41 @@ fun HayStorePage(onBack: () -> Unit) {
 
     LaunchedEffect(context) {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val downloadPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
         while (true) {
-            val rows = mutableListOf<HayStoreDownloadRow>()
-            runCatching {
-                manager.query(DownloadManager.Query()).use { cursor ->
-                    val idCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
-                    val titleCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)
-                    val statusCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
-                    val doneCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
-                    val totalCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-                    while (cursor.moveToNext()) {
-                        val done = cursor.getLong(doneCol).coerceAtLeast(0L)
-                        val total = cursor.getLong(totalCol).coerceAtLeast(0L)
-                        rows.add(HayStoreDownloadRow(cursor.getLong(idCol), cursor.getString(titleCol).orEmpty(),
-                            cursor.getInt(statusCol), if (total > 0L) (done.toFloat()/total).coerceIn(0f,1f) else 0f, done, total))
+            val rows = withContext(Dispatchers.IO) {
+                val result = mutableListOf<HayStoreDownloadRow>()
+                runCatching {
+                    manager.query(DownloadManager.Query()).use { cursor ->
+                        val idCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+                        val titleCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)
+                        val statusCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
+                        val reasonCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)
+                        val doneCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                        val totalCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                        while (cursor.moveToNext()) {
+                            val id = cursor.getLong(idCol)
+                            val status = cursor.getInt(statusCol)
+                            val done = cursor.getLong(doneCol).coerceAtLeast(0L)
+                            val total = cursor.getLong(totalCol).coerceAtLeast(0L)
+                            val packageName = downloadPrefs.getString("package_$id", "").orEmpty()
+                            val targetVersion = downloadPrefs.getLong("version_$id", 0L)
+                            val installedVersion = if (status == DownloadManager.STATUS_SUCCESSFUL &&
+                                packageName.isNotBlank() && targetVersion > 0L
+                            ) installedHayStoreVersionCode(context, packageName) else null
+                            result.add(HayStoreDownloadRow(
+                                id, cursor.getString(titleCol).orEmpty(), status, cursor.getInt(reasonCol),
+                                if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else 0f,
+                                done, total, installedVersion, targetVersion,
+                                downloadPrefs.getString("version_name_$id", "").orEmpty()
+                            ))
+                        }
                     }
                 }
+                result.sortedByDescending { it.id }
             }
-            downloadRows = rows.sortedByDescending { it.id }
-            delay(1000L)
+            downloadRows = rows
+            delay(2000L)
         }
     }
 
@@ -845,13 +861,11 @@ fun HayStorePage(onBack: () -> Unit) {
                         if (downloadRows.isEmpty()) {
                             Text("Henüz indirme yok. Mağazadan bir uygulama seçip İndir'e bas.", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
                         } else downloadRows.take(30).forEach { item ->
-                            val downloadPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
-                            val targetPackage = downloadPrefs.getString("package_${item.id}", "").orEmpty()
-                            val targetVersion = downloadPrefs.getLong("version_${item.id}", 0L)
-                            val installedVersion = if (item.status == DownloadManager.STATUS_SUCCESSFUL && targetPackage.isNotBlank())
-                                installedHayStoreVersionCode(context, targetPackage) else null
-                            val alreadyInstalled = installedVersion != null && targetVersion > 0L && installedVersion >= targetVersion
-                            val stateLabel = if (alreadyInstalled) "Yüklendi • v${downloadPrefs.getString("version_name_${item.id}", "").orEmpty()}" else when(item.status) {
+                            val pendingPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
+                            val expectedSha = pendingPrefs.getString("sha_${item.id}", "").orEmpty()
+                            val alreadyInstalled = item.installedVersion != null && item.targetVersion > 0L &&
+                                item.installedVersion >= item.targetVersion
+                            val stateLabel = if (alreadyInstalled) "Yüklendi • v${item.targetVersionName}" else when(item.status) {
                                 DownloadManager.STATUS_PENDING -> "Sırada"
                                 DownloadManager.STATUS_RUNNING -> "İndiriliyor"
                                 DownloadManager.STATUS_PAUSED -> "Duraklatıldı"
@@ -871,12 +885,25 @@ fun HayStorePage(onBack: () -> Unit) {
                                     Box(Modifier.fillMaxWidth(item.progress).height(6.dp).clip(RoundedCornerShape(99.dp))
                                         .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF48D7B0), LocalTheme.current), themeColor(Color(0xFFFFD36F), LocalTheme.current)))))
                                 }
+                                if (item.status == DownloadManager.STATUS_FAILED) {
+                                    val failureText = when (item.reason) {
+                                        DownloadManager.ERROR_CANNOT_RESUME -> "İndirme sürdürülemedi"
+                                        DownloadManager.ERROR_DEVICE_NOT_FOUND -> "Depolama alanı bulunamadı"
+                                        DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "Dosya zaten mevcut"
+                                        DownloadManager.ERROR_FILE_ERROR -> "Dosya yazma hatası"
+                                        DownloadManager.ERROR_HTTP_DATA_ERROR -> "Ağ/veri aktarım hatası"
+                                        DownloadManager.ERROR_INSUFFICIENT_SPACE -> "Depolama alanı yetersiz"
+                                        DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "Çok fazla yönlendirme"
+                                        DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "Sunucu indirmeyi reddetti"
+                                        DownloadManager.ERROR_UNKNOWN -> "Bilinmeyen indirme hatası"
+                                        else -> "İndirme hatası (kod ${item.reason})"
+                                    }
+                                    Text(failureText, color = themeColor(Color(0xFFFF9A91), LocalTheme.current), fontSize = 8.sp)
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
                                         color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp,
                                         modifier = Modifier.weight(1f))
-                                    val pendingPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
-                                    val expectedSha = pendingPrefs.getString("sha_${item.id}", "").orEmpty()
                                     if (item.status == DownloadManager.STATUS_SUCCESSFUL && expectedSha.isNotBlank() && !alreadyInstalled) {
                                         GlassButton("Kur", Icons.Rounded.Verified, onClick = {
                                             runCatching {
@@ -1527,16 +1554,13 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         val apkUri = runCatching { manager.getUriForDownloadedFile(id) }.getOrNull()
         if (apkUri == null || !runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)) {
             manager.remove(id)
-            pending.edit().remove("sha_$id").remove("app_$id").apply()
+            pending.edit().remove("sha_$id").remove("app_$id").remove("package_$id").remove("version_$id").remove("version_name_$id").apply()
             return
         }
         val installIntent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(apkUri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
         val channelId = "haystore_download_install"
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
@@ -1556,7 +1580,7 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        NotificationManagerCompat.from(context).notify(id.toInt(), notification)
+        runCatching { NotificationManagerCompat.from(context).notify(id.toInt(), notification) }
         // Keep verified APK metadata until the user explicitly clears the download.
         // This allows retrying installation if the Android package installer is cancelled.
     }
