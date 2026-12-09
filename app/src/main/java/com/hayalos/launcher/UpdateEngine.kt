@@ -114,15 +114,16 @@ internal object HayalUpdateEngine {
             var sessionId = -1
             try {
                 require(trustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
-                c = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
+                val activeConnection = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20000; readTimeout = 60000; instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "HayalOS-Update-Engine/1")
                     setRequestProperty("Accept", "application/vnd.android.package-archive")
                     setRequestProperty("Cache-Control", "no-cache")
                 }
-                val code = c.responseCode
+                c = activeConnection
+                val code = activeConnection.responseCode
                 require(code == 200) { "APK sunucusu yanıt vermedi (HTTP " + code + ")." }
-                val length = c.contentLengthLong
+                val length = activeConnection.contentLengthLong
                 require(length in 1L..MAX_APK) { "APK boyutu geçersiz veya sunucu boyutu bildirmedi." }
                 val installer = context.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -133,7 +134,7 @@ internal object HayalUpdateEngine {
                 sessionId = installer.createSession(params)
                 installer.openSession(sessionId).use { session ->
                     session.openWrite("hayalos-update.apk", 0, length).use { output ->
-                        c.inputStream.use { input ->
+                        activeConnection.inputStream.use { input ->
                             val buffer = ByteArray(64 * 1024); var total = 0L; var old = -1
                             while (true) {
                                 val count = input.read(buffer); if (count < 0) break
