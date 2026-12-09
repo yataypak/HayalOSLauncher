@@ -1659,7 +1659,7 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("$appName kuruluma hazır")
-            .setContentText("İndirme tamamlandı ve geliştirici imzası doğrulandı. Kurmak için seç.")
+            .setContentText("İndirme tamamlandı; APK paket ve sürüm bilgileri kontrol edildi. Kurmak için seç.")
             .setContentIntent(installPending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -1675,9 +1675,13 @@ private fun verifyTvStoreApk(
     uri: Uri,
     expectedSha256: String,
     expectedPackageName: String = "",
-    expectedVersionCode: Long = 0L
+    expectedVersionCode: Long = 0L,
+    expectedVersionName: String = ""
 ): Boolean {
-    if (expectedSha256.length != 64 || expectedSha256.any { it !in "0123456789abcdefABCDEF" }) return false
+    if (expectedSha256.isNotBlank() &&
+        (expectedSha256.length != 64 || expectedSha256.any { it !in "0123456789abcdefABCDEF" })) return false
+    if (expectedSha256.isBlank() &&
+        (expectedPackageName.isBlank() || (expectedVersionCode <= 0L && expectedVersionName.isBlank()))) return false
     val temp = File.createTempFile("haystore-verify-", ".apk", context.cacheDir)
     try {
         context.contentResolver.openInputStream(uri)?.use { input ->
@@ -1694,6 +1698,7 @@ private fun verifyTvStoreApk(
             info.versionCode.toLong()
         }
         if (expectedVersionCode > 0L && actualVersionCode != expectedVersionCode) return false
+        if (expectedVersionName.isNotBlank() && !info.versionName.equals(expectedVersionName, ignoreCase = false)) return false
         val signatures = (if (android.os.Build.VERSION.SDK_INT >= 28) {
             info.signingInfo?.apkContentsSigners
         } else {
