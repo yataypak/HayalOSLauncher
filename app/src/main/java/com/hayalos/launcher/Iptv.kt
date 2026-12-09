@@ -954,10 +954,12 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     if (child is JSONObject || child is JSONArray) walk(child, inheritedGroup, depth + 1)
                 }
                 is JSONObject -> {
-                    val group = field(value, listOf("group-title", "group", "category", "category_name", "genre", "folder", "section")).ifBlank { inheritedGroup }
+                    val group = field(value, listOf("group-title", "group", "category", "category_name", "genre", "folder", "section", "country", "region")).ifBlank { inheritedGroup }
                     val name = field(value, listOf("name", "title", "channel_name", "stream_name", "label", "displayName"))
                     val url = field(value, listOf("url", "stream_url", "streamUrl", "link", "file", "play_url", "playUrl", "src", "source"))
                     val logo = field(value, listOf("tvg-logo", "logo", "icon", "thumbnail", "poster", "cover", "image"))
+                    val quality = field(value, listOf("quality", "resolution", "format"))
+                    val channelId = field(value, listOf("channel", "channel_id", "tvg-id", "tvg_id", "epg_id"))
                     val hint = field(value, listOf("type", "kind", "media_type", "content_type")).lowercase()
                     if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
                         val lower = (hint + " " + group + " " + name).lowercase()
@@ -971,7 +973,8 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                             name = name.ifBlank { url.substringAfterLast('/').substringBefore('?').ifBlank { "İçerik " + (result.size + 1) } },
                             streamUrl = url, group = group, logo = logo, kind = kind,
                             description = field(value, listOf("description", "plot", "overview", "summary")),
-                            epgId = field(value, listOf("tvg-id", "tvg_id", "epg_id", "channel_id"))
+                            versionLabel = quality,
+                            epgId = channelId
                         ))
                     }
                     val keys = value.keys()
