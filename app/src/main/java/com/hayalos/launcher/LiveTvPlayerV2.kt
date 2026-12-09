@@ -400,36 +400,57 @@ internal fun LiveTvCinemaPlayerV2(
 
 @Composable
 private fun PlayerIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Column(Modifier.clip(RoundedCornerShape(8.dp)).background(if (focused) LocalTheme.current.hues.a.copy(alpha = .20f) else Color.White.copy(alpha = .06f))
-        .border(1.dp, if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
-        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).focusable().padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(17.dp))
-        Text(label, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    val accent = LocalTheme.current.hues.a
+    FocusBox(
+        modifier = Modifier,
+        shape = RoundedCornerShape(9.dp),
+        onClick = onClick
+    ) { focused ->
+        Column(
+            Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(icon, null, tint = if (focused) accent else Color.White, modifier = Modifier.size(18.dp))
+            Text(label, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
 
 @Composable
 private fun PlayerAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(Modifier.clip(RoundedCornerShape(9.dp)).background(if (focused) accent.copy(alpha = .20f) else Color.White.copy(alpha = .055f))
-        .border(if (focused) 1.5.dp else .7.dp, if (focused) accent else Color.White.copy(alpha = .08f), RoundedCornerShape(9.dp))
-        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).focusable()
-        .padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Icon(icon, null, tint = if (focused) accent else Color.White, modifier = Modifier.size(15.dp))
-        Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    FocusBox(
+        modifier = Modifier,
+        shape = RoundedCornerShape(9.dp),
+        onClick = onClick
+    ) { focused ->
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(icon, null, tint = if (focused) accent else Color.White, modifier = Modifier.size(16.dp))
+            Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
 @Composable
 private fun MiniPlayerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Column(Modifier.clip(RoundedCornerShape(6.dp)).background(if (focused) LocalTheme.current.hues.a.copy(alpha = .24f) else Color.White.copy(alpha = .10f))
-        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).focusable().padding(horizontal = 5.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(14.dp))
-        Text(label, color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    val accent = LocalTheme.current.hues.a
+    FocusBox(
+        modifier = Modifier,
+        shape = RoundedCornerShape(7.dp),
+        onClick = onClick
+    ) { focused ->
+        Column(
+            Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Icon(icon, null, tint = if (focused) accent else Color.White, modifier = Modifier.size(15.dp))
+            Text(label, color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
 
