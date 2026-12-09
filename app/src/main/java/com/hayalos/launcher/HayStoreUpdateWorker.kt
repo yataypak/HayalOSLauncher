@@ -17,6 +17,7 @@ class HayStoreUpdateWorker(appContext: Context, params: WorkerParameters) : Coro
             val catalog = sources.flatMap { source ->
                 runCatching { TvStoreCatalog.load(applicationContext, source) }.getOrDefault(emptyList())
             }.distinctBy { it.packageName.ifBlank { it.id }.lowercase(java.util.Locale.ROOT) }
+            if (catalog.isEmpty()) error("HayStore katalog kaynaklarına ulaşılamadı.")
             val updates = catalog.filter { app ->
                 val installed = installedHayStoreVersionCode(applicationContext, app.packageName)
                 installed != null && app.versionCode > 0L && app.versionCode > installed
