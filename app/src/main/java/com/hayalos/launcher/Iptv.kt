@@ -3545,12 +3545,23 @@ private fun IptvPlayerScreen(
             (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
     }
     val currentIndex = visibleItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
-    val playerChannelGroups = remember(visibleItems, selectedKind) {
-        listOf("Tümü") + visibleItems.filter { it.kind == "live" }.map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
+    val playerChannelGroups = remember(visibleItems, selectedKind, favorites) {
+        val groups = visibleItems.filter { it.kind == "live" }
+            .map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
+        buildList {
+            add("Tümü")
+            if (visibleItems.any { it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }) add("Favoriler")
+            addAll(groups)
+        }
     }
-    val playerVisibleItems = remember(visibleItems, selectedKind, playerChannelGroup) {
-        if (selectedKind != "live" || playerChannelGroup == "Tümü") visibleItems
-        else visibleItems.filter { it.kind != "live" || it.group.ifBlank { "Diğer" } == playerChannelGroup }
+    val playerVisibleItems = remember(visibleItems, selectedKind, playerChannelGroup, favorites) {
+        when {
+            selectedKind != "live" || playerChannelGroup == "Tümü" -> visibleItems
+            playerChannelGroup == "Favoriler" -> visibleItems.filter {
+                it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId)
+            }
+            else -> visibleItems.filter { it.kind != "live" || it.group.ifBlank { "Diğer" } == playerChannelGroup }
+        }
     }
     val playbackItems = visibleItems.filter { it.streamUrl.isNotBlank() }
     val playbackIndex = playbackItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
