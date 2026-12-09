@@ -26,7 +26,7 @@ data class TvStoreVersion(
         Build.SUPPORTED_ABIS.forEach { abi ->
             byAbi[abi.lowercase(Locale.ROOT)]?.let { return it }
         }
-        return byAbi["universal"] ?: byAbi["any"] ?: apks.firstOrNull()
+        return byAbi["universal"] ?: byAbi["any"]
     }
 }
 
@@ -57,7 +57,7 @@ data class TvStoreCatalogApp(
         Build.SUPPORTED_ABIS.forEach { abi ->
             byAbi[abi.lowercase(Locale.ROOT)]?.let { return it }
         }
-        return byAbi["universal"] ?: byAbi["any"] ?: apks.firstOrNull()
+        return byAbi["universal"] ?: byAbi["any"]
     }
 
     fun storeKind(): String {
