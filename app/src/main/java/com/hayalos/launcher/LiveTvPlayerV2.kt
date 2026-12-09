@@ -93,7 +93,7 @@ internal fun LiveTvCinemaPlayerV2(
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, primaryHttp))).build()
     }
 
-    var secondEntry by rememberSaveable { mutableStateOf<IptvEntry?>(null) }
+    var secondEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var split by rememberSaveable { mutableStateOf(false) }
     var choosingSecond by rememberSaveable { mutableStateOf(false) }
     var activePane by rememberSaveable { mutableIntStateOf(0) }
