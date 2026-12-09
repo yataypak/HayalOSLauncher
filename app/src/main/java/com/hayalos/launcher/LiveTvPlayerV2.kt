@@ -283,15 +283,17 @@ internal fun LiveTvCinemaPlayerV2(
                             Text("EKRAN 1 • ${entry.name}", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(5.dp))
                                 .background(Color.Black.copy(alpha = .7f)).padding(5.dp), color = Color.White, fontSize = 8.sp, maxLines = 1)
                         }
-                        if (split && secondEntry != null) {
-                            Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black)
-                                .border(if (activePane == 1) 2.dp else 0.dp, if (activePane == 1) accent else Color.Transparent, RoundedCornerShape(9.dp))
-                                .clickable { activePane = 1 }) {
-                                AndroidView(factory = { ctx -> PlayerView(ctx).apply {
-                                    useController = false; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); setPlayer(secondPlayer); keepScreenOn = true
-                                } }, update = { it.setPlayer(secondPlayer) }, modifier = Modifier.fillMaxSize())
-                                Text("EKRAN 2 • ${secondEntry.name}", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(5.dp))
-                                    .background(Color.Black.copy(alpha = .7f)).padding(5.dp), color = Color.White, fontSize = 8.sp, maxLines = 1)
+                        if (split) {
+                            secondEntry?.let { selectedSecond ->
+                                Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black)
+                                    .border(if (activePane == 1) 2.dp else 0.dp, if (activePane == 1) accent else Color.Transparent, RoundedCornerShape(9.dp))
+                                    .clickable { activePane = 1 }) {
+                                    AndroidView(factory = { ctx -> PlayerView(ctx).apply {
+                                        useController = false; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); setPlayer(secondPlayer); keepScreenOn = true
+                                    } }, update = { it.setPlayer(secondPlayer) }, modifier = Modifier.fillMaxSize())
+                                    Text("EKRAN 2 • ${selectedSecond.name}", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(5.dp))
+                                        .background(Color.Black.copy(alpha = .7f)).padding(5.dp), color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                }
                             }
                         }
                     }
