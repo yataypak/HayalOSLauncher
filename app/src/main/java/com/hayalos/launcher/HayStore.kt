@@ -109,6 +109,40 @@ private data class HayStoreDetail(
     val downloads: Int
 )
 
+private data class HayStoreReview(
+    val rating: Int,
+    val comment: String,
+    val createdAt: Long
+)
+
+private object HayStoreReviewStore {
+    private fun key(packageName: String) = "local_reviews_" + packageName
+
+    fun read(context: Context, packageName: String): List<HayStoreReview> {
+        val raw = context.getSharedPreferences("haystore_reviews", Context.MODE_PRIVATE)
+            .getString(key(packageName), "[]").orEmpty()
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val rating = item.optInt("rating").coerceIn(1, 5)
+            val comment = item.optString("comment").trim()
+            if (comment.isBlank()) null else HayStoreReview(rating, comment, item.optLong("createdAt"))
+        }
+    }
+
+    fun add(context: Context, packageName: String, rating: Int, comment: String): List<HayStoreReview> {
+        val next = (read(context, packageName) + HayStoreReview(rating.coerceIn(1, 5), comment.trim(), System.currentTimeMillis()))
+            .takeLast(40)
+        val array = JSONArray()
+        next.forEach { review ->
+            array.put(JSONObject().put("rating", review.rating).put("comment", review.comment).put("createdAt", review.createdAt))
+        }
+        context.getSharedPreferences("haystore_reviews", Context.MODE_PRIVATE).edit()
+            .putString(key(packageName), array.toString()).apply()
+        return next
+    }
+}
+
 private object HayStoreApi {
     private fun root(base: String) = base.trim().trimEnd('/').also {
         require(it.startsWith("https://") || it.startsWith("http://")) {
@@ -314,8 +348,16 @@ fun HayStorePage(onBack: () -> Unit) {
     var customCatalogUrl by rememberSaveable { mutableStateOf("") }
     var catalogMessage by remember { mutableStateOf("TV uygulama kataloğu hazır.") }
     var catalogBusy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("HayStore sunucu adresini girerek mağazaya bağlan.") }
-    var tab by rememberSaveable { mutableStateOf("Keşfet") }
+    var selectedCatalogApp by remember { mutableStateOf<TvStoreCatalogApp?>(null) }
+    var catalogVersions by remember { mutableStateOf<List<TvStoreVersion>>(emptyList()) }
+    var catalogScreenshots by remember { mutableStateOf<List<String>>(emptyList()) }
+    var selectedCatalogVersion by rememberSaveable { mutableStateOf("") }
+    var catalogDetailsBusy by remember { mutableStateOf(false) }
+    var reviewRating by rememberSaveable { mutableIntStateOf(0) }
+    var reviewDraft by rememberSaveable { mutableStateOf("") }
+    var storeReviews by remember { mutableStateOf<List<HayStoreReview>>(emptyList()) }
+    var message by remember { mutableStateOf("HayStore kataloğu hazırlanıyor.") }
+    var tab by rememberSaveable { mutableStateOf("TV Kataloğu") }
     var authMode by rememberSaveable { mutableStateOf("Giriş") }
 
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -418,6 +460,24 @@ fun HayStorePage(onBack: () -> Unit) {
         if (catalogApps.isEmpty()) loadTvCatalog()
     }
 
+    LaunchedEffect(selectedCatalogApp?.repo) {
+        val app = selectedCatalogApp ?: return@LaunchedEffect
+        catalogDetailsBusy = true
+        catalogVersions = app.releases
+        catalogScreenshots = listOfNotNull(app.bannerUrl.takeIf { it.startsWith("https://") })
+        try {
+            val extras = withContext(Dispatchers.IO) {
+                TvStoreCatalog.loadGitHubReleases(app.repo) to TvStoreCatalog.loadScreenshots(app.repo)
+            }
+            if (selectedCatalogApp?.id == app.id) {
+                if (extras.first.isNotEmpty()) catalogVersions = extras.first
+                if (extras.second.isNotEmpty()) catalogScreenshots = extras.second
+            }
+        } finally {
+            if (selectedCatalogApp?.id == app.id) catalogDetailsBusy = false
+        }
+    }
+
     fun signInOrUp() {
         if (busy) return
         busy = true
@@ -450,6 +510,53 @@ fun HayStorePage(onBack: () -> Unit) {
         }
     }
 
+    fun openCatalogDetail(app: TvStoreCatalogApp) {
+        selectedCatalogApp = app
+        selectedCatalogVersion = app.versionName.ifBlank { app.releases.firstOrNull()?.tag.orEmpty() }
+        catalogVersions = app.releases
+        catalogScreenshots = listOfNotNull(app.bannerUrl.takeIf { it.startsWith("https://") })
+        storeReviews = HayStoreReviewStore.read(context, app.packageName)
+        reviewRating = 0
+        reviewDraft = ""
+    }
+
+    fun queueCatalogDownload(app: TvStoreCatalogApp, apk: TvStoreApk) {
+        if (app.certificateSha256.length != 64) {
+            catalogMessage = "Geliştirici imza bilgisi eksik; güvenli kurulum için indirme engellendi."
+            return
+        }
+        runCatching {
+            val fileName = apk.name.substringAfterLast('/').ifBlank { "haystore-" + app.packageName + ".apk" }
+            val request = DownloadManager.Request(Uri.parse(apk.url))
+                .setTitle(app.name)
+                .setDescription("HayStore • indirme sonrası geliştirici imzası kontrol edilecek")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+            pendingDownloadSha = app.certificateSha256
+            pendingDownloadApp = app.name
+            pendingDownloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            catalogMessage = app.name + " indiriliyor. Kurulumdan önce imza doğrulanacak."
+        }.onFailure { catalogMessage = it.message ?: "İndirme başlatılamadı." }
+    }
+
+    fun submitCatalogReview() {
+        val app = selectedCatalogApp ?: return
+        val textValue = reviewDraft.trim()
+        if (reviewRating !in 1..5) {
+            catalogMessage = "Yorum göndermeden önce 1–5 yıldız arasında puan ver."
+            return
+        }
+        if (textValue.length < 3) {
+            catalogMessage = "Yorumunu en az 3 karakter olacak şekilde yaz."
+            return
+        }
+        storeReviews = HayStoreReviewStore.add(context, app.packageName, reviewRating, textValue)
+        reviewDraft = ""
+        catalogMessage = "Değerlendirmen bu cihazda kaydedildi."
+    }
+
+
     fun uploadSelected() {
         val uri = uploadUri
         if (uri == null) { message = "Önce paylaşacağın APK dosyasını seç."; return }
@@ -474,21 +581,52 @@ fun HayStorePage(onBack: () -> Unit) {
             .padding(horizontal = 22.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        HayalSectionHeader("HayStore", "Uygulama mağazası • Keşfet, indir ve paylaş", onBack) {
+        HayalSectionHeader("HayStore", "Uygulama • Oyun • Launcher • Keşfet ve indir", onBack) {
             GlassButton(if (busy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF173B4C), LocalTheme.current), themeColor(Color(0xFF20243C), LocalTheme.current), themeColor(Color(0xFF34233B), LocalTheme.current))))
-            .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Uygulamalar herkesle buluşsun", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Kendi uygulamanı paylaş, diğer geliştiricilerin yayınlarını keşfet.", color = themeColor(Color(0xFFC4D2E2), LocalTheme.current), fontSize = 10.sp)
+        val featuredCatalogApp = catalogApps.maxByOrNull { it.stars }
+        Box(Modifier.fillMaxWidth().height(142.dp).clip(RoundedCornerShape(18.dp))) {
+            if (featuredCatalogApp?.bannerUrl?.startsWith("https://") == true) {
+                AsyncImage(model = featuredCatalogApp.bannerUrl, contentDescription = featuredCatalogApp.name,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
-            Icon(Icons.Rounded.Apps, null, tint = themeColor(Color(0xFFFFD36F), LocalTheme.current), modifier = Modifier.size(38.dp))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                listOf(Color(0xF20A1422), Color(0xDC17283B), Color(0xB51D1630))
+            )))
+            Row(Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("HAYSTORE • KEŞFET", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                        fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                    Text(featuredCatalogApp?.name ?: "Uygulama, oyun ve launcher dünyası",
+                        color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(featuredCatalogApp?.let { it.maker.ifBlank { it.repo } + " • " + storeCategoryLabel(it.category) }
+                        ?: "Keşfet • Kategoriler • Sürümler • Geliştirici bilgileri",
+                        color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    GlassButton("Uygulamaları keşfet", Icons.Rounded.Apps, onClick = {
+                        if (featuredCatalogApp != null) openCatalogDetail(featuredCatalogApp) else tab = "TV Kataloğu"
+                    })
+                }
+                if (featuredCatalogApp?.iconUrl?.startsWith("https://") == true) {
+                    AsyncImage(model = featuredCatalogApp.iconUrl, contentDescription = featuredCatalogApp.name,
+                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+                } else {
+                    Icon(Icons.Rounded.Apps, null, tint = themeColor(Color(0xFFFFD36F), LocalTheme.current), modifier = Modifier.size(52.dp))
+                }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("Keşfet", "TV Kataloğu", "Kaynaklar", "Paylaş", "Hesabım").forEach { item ->
-                HayalCategoryChip(item, selected = tab == item, onClick = { tab = item }, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf(
+                "Mağaza" to "TV Kataloğu",
+                "Uygulamalar" to "Uygulamalar",
+                "Oyunlar" to "Oyunlar",
+                "Launcherlar" to "Launcherlar",
+                "Kaynaklar" to "Kaynaklar",
+                "Paylaş" to "Paylaş",
+                "Hesabım" to "Hesabım",
+                "Topluluk" to "Keşfet"
+            ).forEach { (label, value) ->
+                HayalCategoryChip(label, selected = tab == value, onClick = { tab = value })
             }
         }
         if (server.isNotBlank()) {
