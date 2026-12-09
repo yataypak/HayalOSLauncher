@@ -135,6 +135,7 @@ internal fun LiveTvCinemaPlayer(
     var secondaryEntry by rememberSaveable { mutableStateOf<IptvEntry?>(null) }
     val playerRootFocusRequester = remember { FocusRequester() }
     val drawerFirstFocusRequester = remember { FocusRequester() }
+    val controlsFirstFocusRequester = remember { FocusRequester() }
     var playing by remember { mutableStateOf(false) }
     var aspect by rememberSaveable { mutableIntStateOf(if(IptvPreferences.fillScreen(context)) 2 else 0) }
     var muted by remember { mutableStateOf(false) }
@@ -212,19 +213,14 @@ internal fun LiveTvCinemaPlayer(
         delay(120)
         runCatching { playerRootFocusRequester.requestFocus() }
     }
-    LaunchedEffect(drawer) {
-        if (drawer) {
-            delay(120)
-            runCatching { drawerFirstFocusRequester.requestFocus() }
-                .onFailure { runCatching { playerRootFocusRequester.requestFocus() } }
-        } else {
-            runCatching { playerRootFocusRequester.requestFocus() }
-        }
-    }
     LaunchedEffect(overlay, drawer, miniMode) {
-        if (!overlay && !drawer && !miniMode) {
-            delay(80)
-            runCatching { playerRootFocusRequester.requestFocus() }
+        delay(120)
+        when {
+            drawer -> runCatching { drawerFirstFocusRequester.requestFocus() }
+                .onFailure { runCatching { playerRootFocusRequester.requestFocus() } }
+            overlay && !miniMode -> runCatching { controlsFirstFocusRequester.requestFocus() }
+                .onFailure { runCatching { playerRootFocusRequester.requestFocus() } }
+            else -> runCatching { playerRootFocusRequester.requestFocus() }
         }
     }
     BackHandler {
@@ -266,6 +262,8 @@ internal fun LiveTvCinemaPlayer(
                 }
                 Key.MediaPlay -> { player.play(); overlay = true; activity++; return@onPreviewKeyEvent true }
                 Key.MediaPause, Key.MediaStop -> { player.pause(); overlay = true; activity++; return@onPreviewKeyEvent true }
+                Key.MediaFastForward -> { if (entry.kind != "live") seekBy(30_000L); return@onPreviewKeyEvent true }
+                Key.MediaRewind -> { if (entry.kind != "live") seekBy(-30_000L); return@onPreviewKeyEvent true }
                 else -> Unit
             }
 
@@ -465,7 +463,8 @@ internal fun LiveTvCinemaPlayer(
                             Text(entry.name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(entry.group.ifBlank { source?.name ?: "HayalOS Player" }, color = Color(0xFFB5C2D1), fontSize = 11.sp)
                         }
-                        CinemaAction("KANAL LİSTESİ", Icons.Rounded.ViewList, accent) { drawer = !drawer; activity++ }
+                        CinemaAction("KANAL LİSTESİ", Icons.Rounded.ViewList, accent,
+                            modifier = Modifier.focusRequester(controlsFirstFocusRequester)) { drawer = !drawer; activity++ }
                         CinemaAction(if(miniMode) "TAM EKRAN" else "KÜÇÜLT", if(miniMode) Icons.Rounded.Fullscreen else Icons.Rounded.PictureInPictureAlt, accent) { miniMode = !miniMode; drawer=false; overlay=!miniMode; activity++ }
                         CinemaAction(if(splitMode) "TEK EKRAN" else "ÇİFT EKRAN", Icons.Rounded.ViewQuilt, accent) {
                             if(!splitMode) {
@@ -478,7 +477,7 @@ internal fun LiveTvCinemaPlayer(
                         CinemaAction(if(favorite) "FAVORİDE" else "FAVORİ", if(favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
                             onFavorite(entry.id, entry.sourceId); activity++
                         }
-                        CinemaAction("GERİ", Icons.Rounded.ArrowBack, accent, onBack)
+                        CinemaAction("GERİ", Icons.Rounded.ArrowBack, accent, onClick = onBack)
                     }
                     Spacer(Modifier.weight(1f))
                     if(entry.kind != "live" && mediaDuration > 0L) {
@@ -663,9 +662,9 @@ internal fun LiveTvCinemaPlayer(
 }
 
 @Composable
-private fun CinemaAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, onClick: () -> Unit) {
+private fun CinemaAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if(focused) accent.copy(alpha=.22f) else Color.White.copy(alpha=.07f))
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(if(focused) accent.copy(alpha=.22f) else Color.White.copy(alpha=.07f))
         .border(if(focused) 2.dp else 1.dp, if(focused) accent else Color.White.copy(alpha=.1f), RoundedCornerShape(12.dp))
         .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick)
         .heightIn(min = 48.dp).padding(horizontal = 11.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
