@@ -802,54 +802,51 @@ private fun SourceTypeCard(
     title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
     accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .045f))
-            .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Icon(icon, null, tint = accent, modifier = Modifier.size(19.dp))
-        Text(title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
-        Text(subtitle, color = Color(0xFF9EADC2), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    FocusBox(modifier, RoundedCornerShape(12.dp), onClick = onClick) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(icon, null, tint = accent, modifier = Modifier.size(19.dp))
+            Text(title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Text(subtitle, color = Color(0xFF9EADC2), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
+
 @Composable
 private fun CatalogSourceCard(
     title: String, subtitle: String, detail: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color,
     modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xFF17263A), LocalTheme.current))
-            .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+    FocusBox(modifier, RoundedCornerShape(12.dp), onClick = onClick) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            }
+            Text(subtitle, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(detail, color = Color(0xFF9EADC2), fontSize = 7.sp, maxLines = 2)
+            Text("İNCELE  •  EKLE", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
         }
-        Text(subtitle, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(detail, color = Color(0xFF9EADC2), fontSize = 7.sp, maxLines = 2)
-        Text("İNCELE  •  EKLE", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
     }
 }
+
 @Composable
 private fun DestinationCard(
     title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
     accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    Row(
-        modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .045f))
-            .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(icon, null, tint = accent, modifier = Modifier.size(17.dp))
-        Column {
-            Text(title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
-            Text(subtitle, color = Color(0xFF9EADC2), fontSize = 7.sp)
+    FocusBox(modifier, RoundedCornerShape(10.dp), onClick = onClick) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(icon, null, tint = accent, modifier = Modifier.size(17.dp))
+            Column {
+                Text(title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text(subtitle, color = Color(0xFF9EADC2), fontSize = 7.sp)
+            }
         }
     }
 }
@@ -907,17 +904,20 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
     accent: Color,
     onClick: () -> Unit
 ) {
-    var focused by remember { mutableStateOf(false) }
-    Row(Modifier.height(if(compact) 38.dp else 42.dp)
-        .clip(RoundedCornerShape(12.dp))
-        .background(if(selected || focused) accent.copy(alpha=.19f) else Color.White.copy(alpha=.045f))
-        .border(if(selected || focused) 1.5.dp else 1.dp, if(selected || focused) accent else Color.White.copy(alpha=.07f), RoundedCornerShape(12.dp))
-        .onFocusChanged { focused=it.isFocused }
-        .clickable(onClick=onClick)
-        .padding(horizontal=if(compact) 7.dp else 12.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        Icon(icon,null,tint=if(selected || focused) accent else Color(0xFFB1BED0),modifier=Modifier.size(15.dp))
-        if(!compact) Text(label,color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    FocusBox(
+        modifier = Modifier.height(if (compact) 38.dp else 42.dp),
+        shape = RoundedCornerShape(12.dp),
+        selected = selected,
+        onClick = onClick
+    ) { focused ->
+        Row(
+            Modifier.padding(horizontal = if (compact) 7.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(icon, null, tint = if (focused || selected) accent else Color(0xFFB1BED0), modifier = Modifier.size(15.dp))
+            if (!compact) Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
 
@@ -930,51 +930,85 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
     flag: String? = null,
     onClick: () -> Unit
 ) {
-    var focused by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(if(compact) 43.dp else 39.dp)
-        .clip(RoundedCornerShape(10.dp))
-        .background(if(selected || focused) accent.copy(alpha=.17f) else Color.Transparent)
-        .border(if(selected || focused) 1.dp else 0.dp,if(selected || focused) accent else Color.Transparent,RoundedCornerShape(10.dp))
-        .onFocusChanged { focused=it.isFocused }.clickable(onClick=onClick)
-        .padding(horizontal=if(compact) 0.dp else 9.dp),
-        verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=if(compact) Arrangement.Center else Arrangement.spacedBy(9.dp)) {
-        if (flag != null) Text(flag, fontSize = 14.sp)
-        else Icon(icon,null,tint=if(selected || focused) accent else Color(0xFF9EADC2),modifier=Modifier.size(17.dp))
-        if(!compact) Text(label,color=if(selected || focused) Color.White else Color(0xFFB7C4D5),fontSize=9.sp,
-            fontWeight=if(selected) FontWeight.Bold else FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+    FocusBox(
+        modifier = Modifier.fillMaxWidth().height(if (compact) 43.dp else 39.dp),
+        shape = RoundedCornerShape(10.dp),
+        selected = selected,
+        onClick = onClick
+    ) { focused ->
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = if (compact) 0.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.spacedBy(9.dp)
+        ) {
+            if (flag != null) Text(flag, fontSize = 14.sp)
+            else Icon(icon, null, tint = if (selected || focused) accent else Color(0xFF9EADC2), modifier = Modifier.size(17.dp))
+            if (!compact) Text(
+                label, color = if (selected || focused) Color.White else Color(0xFFB7C4D5),
+                fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
-@Composable private fun LiveNav(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, compact: Boolean, accent: Color, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(Modifier.then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-        .fillMaxWidth().height(45.dp).onFocusChanged { focused = it.isFocused }
-        .clip(RoundedCornerShape(11.dp)).background(if(selected || focused) themeColor(Color(0xFF203A51), LocalTheme.current) else Color.Transparent)
-        .border(if(selected || focused) 1.dp else 0.dp, if(selected || focused) accent else Color.Transparent, RoundedCornerShape(11.dp))
-        .clickable(onClick = onClick).padding(horizontal = if(compact) 0.dp else 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if(compact) Arrangement.Center else Arrangement.Start) {
-        Icon(icon, null, tint = if(selected || focused) accent else Color(0xFF9BAABD), modifier = Modifier.size(19.dp))
-        if(!compact) { Spacer(Modifier.width(9.dp)); Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+
+@Composable private fun LiveNav(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    compact: Boolean,
+    accent: Color,
+    focusRequester: FocusRequester? = null,
+    onClick: () -> Unit
+) {
+    val requestModifier = focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
+    FocusBox(
+        modifier = requestModifier.fillMaxWidth().height(45.dp),
+        shape = RoundedCornerShape(11.dp),
+        selected = selected,
+        onClick = onClick
+    ) { focused ->
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = if (compact) 0.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start
+        ) {
+            Icon(icon, null, tint = if (selected || focused) accent else Color(0xFF9BAABD), modifier = Modifier.size(19.dp))
+            if (!compact) { Spacer(Modifier.width(9.dp)); Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+        }
     }
 }
+
 @Composable private fun LiveAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, accent: Color, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(Modifier.height(36.dp).clip(RoundedCornerShape(9.dp)).background(if(focused) accent.copy(alpha=.2f) else Color.White.copy(alpha=.06f))
-        .border(if(focused) 2.dp else 1.dp, if(focused) accent else Color.White.copy(alpha=.08f), RoundedCornerShape(9.dp))
-        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        if(icon != null) Icon(icon, null, tint = accent, modifier = Modifier.size(14.dp))
-        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    FocusBox(
+        modifier = Modifier.height(36.dp),
+        shape = RoundedCornerShape(9.dp),
+        onClick = onClick
+    ) { focused ->
+        Row(
+            Modifier.padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (icon != null) Icon(icon, null, tint = if (focused) accent else accent.copy(alpha = .9f), modifier = Modifier.size(14.dp))
+            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
+
 @Composable private fun LiveChip(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(Modifier.clip(CircleShape).background(if(selected || focused) accent.copy(alpha=.2f) else Color.White.copy(alpha=.05f))
-        .border(1.dp, if(selected || focused) accent else Color.White.copy(alpha=.08f), CircleShape)
-        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp)) {
-        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+    FocusBox(
+        modifier = Modifier,
+        shape = CircleShape,
+        selected = selected,
+        onClick = onClick
+    ) {
+        Box(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
+
 @Composable private fun LiveEmpty(title: String, message: String, action: String?, onAction: () -> Unit) {
     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF111C2A), LocalTheme.current)).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
