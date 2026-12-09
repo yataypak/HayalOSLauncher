@@ -9,6 +9,8 @@ import android.os.Build
 import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,6 +24,7 @@ internal object HayalUpdateEngine {
     private const val API = "https://api.github.com/repos/yataypak/HayalOSLauncher"
     private const val PREFS = "hayalos_update"
     private const val MAX_APK = 350L * 1024L * 1024L
+    private val installMutex = Mutex()
 
     fun compareVersions(left: String, right: String): Int {
         val a = Regex("[0-9]+").findAll(left).mapNotNull { it.value.toLongOrNull() }.toList()
@@ -102,6 +105,7 @@ internal object HayalUpdateEngine {
     }
 
     suspend fun downloadAndInstall(context: Context, release: HayalUpdateRelease, progress: (Int) -> Unit): String =
+        installMutex.withLock {
         withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
@@ -127,6 +131,10 @@ internal object HayalUpdateEngine {
                 val length = activeConnection.contentLengthLong
                 require(length in 1L..MAX_APK) { "APK boyutu geçersiz veya sunucu boyutu bildirmedi." }
                 val installer = context.packageManager.packageInstaller
+                // Önceki başarısız/yarım kalmış HayalOS kurulum oturumları dosyaları kilitli bırakabilir.
+                installer.mySessions
+                    .filter { it.appPackageName == context.packageName }
+                    .forEach { stale -> runCatching { installer.abandonSession(stale.sessionId) } }
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                     setAppPackageName(context.packageName); setSize(length)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
@@ -134,7 +142,7 @@ internal object HayalUpdateEngine {
                 }
                 sessionId = installer.createSession(params)
                 installer.openSession(sessionId).use { session ->
-                    session.openWrite("hayalos-update.apk", 0, length).use { output ->
+                    session.openWrite("base.apk", 0, length).use { output ->
                         activeConnection.inputStream.use { input ->
                             val buffer = ByteArray(64 * 1024); var total = 0L; var old = -1
                             while (true) {
@@ -155,7 +163,9 @@ internal object HayalUpdateEngine {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     val message = "APK hazır. Güncellemeyi tamamlamak için Android kurulum onayını ver."
                     prefs.edit().putString("install_state", "submitted").putString("install_message", message).apply()
-                    session.commit(pending.intentSender); progress(100); message
+                    session.commit(pending.intentSender)
+                    session.close()
+                    progress(100); message
                 }
             } catch (e: Exception) {
                 if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
@@ -163,5 +173,6 @@ internal object HayalUpdateEngine {
                 prefs.edit().putString("install_state", "failed").putString("install_message", message).apply()
                 message
             } finally { c?.disconnect() }
+        }
         }
 }
