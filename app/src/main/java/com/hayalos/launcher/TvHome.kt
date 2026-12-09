@@ -329,14 +329,13 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
                 DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
             }
-            FocusBox(Modifier.size(if (ultraCompact) 15.dp else 17.dp), RoundedCornerShape(50), onClick = { ui.go("notif") }) { focused ->
+            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
                 Box(
-                    Modifier.fillMaxSize().clip(RoundedCornerShape(50))
-                        .background(if (focused) hues.a.copy(alpha = 0.18f) else Color.White.copy(alpha = .035f))
-                        .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(50)),
+                    Modifier.fillMaxSize()
+                        .background(if (focused) hues.a.copy(alpha = 0.16f) else Color.Transparent),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Notifications, null, tint = hues.a, modifier = Modifier.size(11.dp))
+                    Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (ultraCompact) 13.dp else 15.dp))
                     if (ui.live.notifCount > 0) {
                         Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
@@ -349,9 +348,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 @Composable
 private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, compact: Boolean = false, ultraCompact: Boolean = false, tiny: Boolean = false, onClick: () -> Unit) {
     val hues = LocalTheme.current.hues
-    FocusBox(Modifier.size(if (tiny) 17.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .035f)).border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label, tint = hues.a, modifier = Modifier.size(if (tiny) 10.dp else if (ultraCompact) 14.dp else if (compact) 16.dp else 19.dp))
+    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
+        Box(Modifier.fillMaxSize().background(if (focused) hues.a.copy(alpha = .16f) else Color.Transparent), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (tiny) 13.dp else if (ultraCompact) 15.dp else if (compact) 17.dp else 19.dp))
         }
     }
 }
