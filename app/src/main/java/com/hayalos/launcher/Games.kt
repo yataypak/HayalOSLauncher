@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -41,6 +42,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import kotlin.random.Random
 
@@ -72,45 +78,127 @@ private val hayalGames = listOf(
 @Composable
 fun GamesPage(onBack: () -> Unit) {
     val context = LocalContext.current
+    val screenWidth = LocalConfiguration.current.screenWidthDp
     val cardSize = HayalGamePrefs.cardSize(context)
     val showDescriptions = HayalGamePrefs.showDescriptions(context)
     val showCategories = HayalGamePrefs.showCategories(context)
     val showPlayerCount = HayalGamePrefs.showPlayerCount(context)
     var selected by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("Tümü") }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
-    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        HayalSectionHeader("Oyunlar", "Kumanda veya dokunmatik ekranla oyna", onBack = { if (selected.isNotBlank()) selected = "" else onBack() }) {
-            GlassButton("Oyun seç", Icons.Rounded.GridView, onClick = { if (selected.isNotBlank()) selected = "" else onBack() })
-        }
+    val categories = listOf("Tümü") + hayalGames.map { it.category }.distinct()
+    val visibleGames = hayalGames.filter { game ->
+        (category == "Tümü" || game.category == category) &&
+            (query.isBlank() || game.title.contains(query, true) ||
+                game.description.contains(query, true) || game.category.contains(query, true))
+    }
+    val horizontalPadding = if (screenWidth >= 1000) 36.dp else if (screenWidth >= 600) 24.dp else 14.dp
+    val minCardWidth = when {
+        screenWidth >= 1400 -> maxOf(cardSize, 230).dp
+        screenWidth >= 900 -> maxOf(cardSize, 190).dp
+        else -> cardSize.dp
+    }
+    Column(
+        Modifier.fillMaxSize().background(themeColor(Color(0xFF080C14), LocalTheme.current))
+            .padding(horizontal = horizontalPadding, vertical = if (screenWidth >= 900) 22.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 900) 16.dp else 10.dp)
+    ) {
+        GameBoardHeader(
+            if (selected.isBlank()) "Oyun Merkezi" else "Oyun Alanı",
+            if (selected.isBlank()) "Kütüphanen • Kategoriler • Kumanda ve gamepad desteği"
+            else "Tam ekran oyun deneyimi • Kumanda veya dokunmatik kontrol",
+            onExit = { if (selected.isNotBlank()) selected = "" else onBack() }
+        )
         if (selected.isBlank()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GameTag("TEK OYUNCULU")
-                GameTag("2 OYUNCULU")
-                GameTag("KUMANDA + DOKUNMATİK")
-            }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = cardSize.dp),
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Box(
+                Modifier.fillMaxWidth().height(if (screenWidth >= 1000) 164.dp else 112.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.horizontalGradient(listOf(
+                        LocalTheme.current.hues.a.copy(alpha = .32f),
+                        themeColor(Color(0xFF1B2940), LocalTheme.current),
+                        themeColor(Color(0xFF25203B), LocalTheme.current)
+                    )))
+                    .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .28f), RoundedCornerShape(20.dp))
+                    .padding(if (screenWidth >= 900) 22.dp else 14.dp)
             ) {
-                items(hayalGames, key = { it.id }) { game ->
-                    FocusBox(Modifier.fillMaxWidth().aspectRatio(1.34f), androidx.compose.foundation.shape.CutCornerShape(15.dp), onClick = { selected = game.id }) {
-                        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Text(game.symbol, color = LocalTheme.current.hues.a, fontSize = 29.sp, fontWeight = FontWeight.Black)
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(game.title, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                if (showCategories || showPlayerCount) {
-                                    Text(
-                                        listOfNotNull(
-                                            game.category.takeIf { showCategories },
-                                            game.players.takeIf { showPlayerCount }
-                                        ).joinToString("  •  "),
-                                        color = Ink.muted,
-                                        fontSize = 9.sp
-                                    )
+                Column(Modifier.align(Alignment.CenterStart), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("HAYALOS • OYUNLAR", color = LocalTheme.current.hues.a,
+                        fontSize = if (screenWidth >= 900) 11.sp else 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                    Text("Oyun keyfi burada başlar", color = Color.White,
+                        fontSize = if (screenWidth >= 900) 25.sp else 18.sp, fontWeight = FontWeight.Black)
+                    Text("Tek oyunculu ve iki oyunculu oyunları keşfet.",
+                        color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp)
+                }
+            }
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+                singleLine = true, label = { Text("Oyun ara") },
+                placeholder = { Text("Oyun adı veya kategori") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedContainerColor = themeColor(Color(0xFF141E2B), LocalTheme.current),
+                    unfocusedContainerColor = themeColor(Color(0xFF141E2B), LocalTheme.current),
+                    focusedBorderColor = LocalTheme.current.hues.a,
+                    unfocusedBorderColor = themeColor(Color(0xFF40536A), LocalTheme.current)
+                )
+            )
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                categories.forEach { item ->
+                    HayalCategoryChip(item, selected = category == item, onClick = { category = item })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                GameTag("KUMANDA")
+                GameTag("DOKUNMATİK")
+                GameTag("GAMEPAD")
+                GameTag("\${visibleGames.size} OYUN")
+            }
+            if (visibleGames.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("Bu aramada oyun bulunamadı.", color = Ink.muted, fontSize = 13.sp)
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = minCardWidth),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(visibleGames, key = { it.id }) { game ->
+                        FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 900) 1.48f else 1.34f),
+                            RoundedCornerShape(18.dp), onClick = { selected = game.id }) { focused ->
+                            Box(
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                                    .background(Brush.linearGradient(listOf(
+                                        if (focused) LocalTheme.current.hues.a.copy(alpha = .34f) else themeColor(Color(0xFF17283B), LocalTheme.current),
+                                        themeColor(Color(0xFF24213A), LocalTheme.current)
+                                    )))
+                                    .border(if (focused) 2.dp else 1.dp,
+                                        if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .10f),
+                                        RoundedCornerShape(18.dp))
+                                    .padding(if (screenWidth >= 900) 18.dp else 13.dp)
+                            ) {
+                                Text(game.symbol, modifier = Modifier.align(Alignment.TopEnd),
+                                    color = LocalTheme.current.hues.a, fontSize = if (screenWidth >= 900) 42.sp else 30.sp,
+                                    fontWeight = FontWeight.Black)
+                                Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(game.category.uppercase(), color = LocalTheme.current.hues.a,
+                                        fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+                                    Text(game.title, color = Color.White,
+                                        fontSize = if (screenWidth >= 900) 19.sp else 15.sp, fontWeight = FontWeight.Bold)
+                                    if (showCategories || showPlayerCount) {
+                                        Text(listOfNotNull(game.category.takeIf { showCategories },
+                                            game.players.takeIf { showPlayerCount }).joinToString(" • "),
+                                            color = Ink.muted, fontSize = 9.sp)
+                                    }
+                                    if (showDescriptions) Text(game.description, color = Ink.muted,
+                                        fontSize = 10.sp, maxLines = 2)
+                                    Text("OYNA  →", color = LocalTheme.current.hues.a,
+                                        fontSize = 9.sp, fontWeight = FontWeight.Black)
                                 }
-                                if (showDescriptions) Text(game.description, color = Ink.muted, fontSize = 10.sp, maxLines = 2)
                             }
                         }
                     }
@@ -128,7 +216,6 @@ fun GamesPage(onBack: () -> Unit) {
         }
     }
 }
-
 @Composable
 private fun GameTag(label: String) {
     Box(Modifier.clip(androidx.compose.foundation.shape.CutCornerShape(6.dp))
