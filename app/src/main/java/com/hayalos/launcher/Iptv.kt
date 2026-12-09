@@ -3486,17 +3486,17 @@ private fun IptvPlayerScreen(
             // Küçük alt kontrol şeridi: gezinme, ileri/geri sarma, ses ve görüntü ayarları.
             Column(
                 Modifier.align(Alignment.BottomCenter)
-                    .padding(start = 14.dp, end = if (selectedKind == "live") 132.dp else 246.dp, bottom = 12.dp)
+                    .padding(start = if (screenWidth >= 1200) 28.dp else 14.dp, end = if (selectedKind == "live") { if (screenWidth >= 1200) 204.dp else 156.dp } else { if (screenWidth >= 1200) 360.dp else 286.dp }, bottom = if (screenWidth >= 1200) 22.dp else 12.dp)
                     .fillMaxWidth()
-                    .widthIn(max = 820.dp)
+                    .widthIn(max = if (screenWidth >= 1200) 1120.dp else 820.dp)
                     .clip(RoundedCornerShape(15.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xB8101722), Color(0xEE080E17))))
                     .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(15.dp))
-                    .padding(horizontal = 11.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                    .padding(horizontal = if (screenWidth >= 1200) 18.dp else 11.dp, vertical = if (screenWidth >= 1200) 13.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 1200) 10.dp else 7.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(entry.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(entry.name, color = Color.White, fontSize = if (screenWidth >= 1200) 14.sp else 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
                     IptvPlayerAction(if (entry.id in favorites) "★" else "☆", entry.id in favorites) { onFavorite(entry.id) }
                     IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
