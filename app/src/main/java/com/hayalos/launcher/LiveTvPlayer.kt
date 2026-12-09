@@ -106,7 +106,10 @@ internal fun LiveTvCinemaPlayer(
     var overlay by rememberSaveable { mutableStateOf(true) }
     var drawer by rememberSaveable { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
-    var aspect by rememberSaveable { mutableIntStateOf(0) }
+    var aspect by rememberSaveable { mutableIntStateOf(if(IptvPreferences.fillScreen(context)) 2 else 0) }
+    var muted by remember { mutableStateOf(false) }
+    var currentPosition by remember { mutableLongStateOf(0L) }
+    var mediaDuration by remember { mutableLongStateOf(0L) }
     var activity by remember { mutableIntStateOf(0) }
     val channels = remember(entries) { entries.filter { it.kind == "live" } }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
@@ -125,6 +128,13 @@ internal fun LiveTvCinemaPlayer(
         player.playWhenReady = true
         overlay = true
         activity++
+    }
+    LaunchedEffect(player, entry.streamUrl) {
+        while(true) {
+            currentPosition = player.currentPosition.coerceAtLeast(0L)
+            mediaDuration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            delay(500)
+        }
     }
     LaunchedEffect(overlay, activity, playing, drawer) {
         if(overlay && playing && !drawer) {
@@ -210,6 +220,16 @@ internal fun LiveTvCinemaPlayer(
                         CinemaAction("GERİ", Icons.Rounded.ArrowBack, accent, onBack)
                     }
                     Spacer(Modifier.weight(1f))
+                    if(entry.kind != "live" && mediaDuration > 0L) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xB9101926)).padding(horizontal=14.dp, vertical=8.dp),
+                            verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Text(formatPlayerTime(currentPosition), color=Color.White, fontSize=9.sp, fontWeight=FontWeight.Bold)
+                            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha=.18f))) {
+                                Box(Modifier.fillMaxWidth((currentPosition.toFloat()/mediaDuration.toFloat()).coerceIn(0f,1f)).fillMaxHeight().background(accent))
+                            }
+                            Text(formatPlayerTime(mediaDuration), color=Color(0xFFB5C2D1), fontSize=9.sp)
+                        }
+                    }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                         .background(Color(0xD9101926)).border(1.dp, Color.White.copy(alpha=.12f), RoundedCornerShape(20.dp))
                         .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -223,6 +243,14 @@ internal fun LiveTvCinemaPlayer(
                         CinemaAction("SONRAKİ", Icons.Rounded.SkipNext, accent) {
                             if(channelIndex >= 0 && channelIndex < channels.lastIndex) onSelect(channels[channelIndex + 1]); activity++
                         }
+                        if(entry.kind != "live") {
+                            CinemaAction("10 SN GERİ", Icons.Rounded.Replay10, accent) {
+                                player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); activity++
+                            }
+                            CinemaAction("10 SN İLERİ", Icons.Rounded.Forward10, accent) {
+                                player.seekTo((player.currentPosition + 10_000L).coerceAtMost(player.duration.coerceAtLeast(0L))); activity++
+                            }
+                        }
                         Spacer(Modifier.weight(1f))
                         CinemaAction("SES", Icons.Rounded.AudioFile, accent) {
                             runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }; activity++
@@ -230,8 +258,17 @@ internal fun LiveTvCinemaPlayer(
                         CinemaAction("ALTYAZI", Icons.Rounded.Subtitles, accent) {
                             runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }; activity++
                         }
+                        CinemaAction("KALİTE", Icons.Rounded.HighQuality, accent) {
+                            runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }; activity++
+                        }
                         CinemaAction("GÖRÜNTÜ", Icons.Rounded.AspectRatio, accent) {
                             aspect = (aspect + 1) % 3; activity++
+                        }
+                        CinemaAction(if(muted) "SESSİZ" else "SESSİZLEŞTİR", if(muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, accent) {
+                            muted = !muted; player.volume = if(muted) 0f else 1f; activity++
+                        }
+                        CinemaAction("SES −", Icons.Rounded.VolumeDown, accent) {
+                            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0); activity++
                         }
                         CinemaAction("SES +", Icons.Rounded.VolumeUp, accent) {
                             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0); activity++
@@ -281,4 +318,9 @@ private fun CinemaAction(label: String, icon: androidx.compose.ui.graphics.vecto
         Icon(icon, null, tint = if(focused) accent else Color.White, modifier = Modifier.size(19.dp))
         Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
+}
+
+private fun formatPlayerTime(milliseconds: Long): String {
+    val seconds = milliseconds.coerceAtLeast(0L) / 1000L
+    return "%02d:%02d".format(seconds / 60L, seconds % 60L)
 }
