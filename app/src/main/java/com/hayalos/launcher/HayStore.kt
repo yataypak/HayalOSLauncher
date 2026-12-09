@@ -890,6 +890,32 @@ fun HayStorePage(onBack: () -> Unit) {
                 }
             }
         }
+        if (!tvLayout) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    "Mağaza" to "TV Kataloğu", "Yüklüler" to "Yüklüler",
+                    "Kaynaklar" to "Kaynaklar", "Güncellemeler" to "Güncellemeler",
+                    "İndirilenler" to "İndirilenler", "Paylaş" to "Paylaş",
+                    "Hesabım" to "Hesabım", "Keşfet" to "Keşfet"
+                ).forEach { (label, value) ->
+                    FocusBox(Modifier.height(36.dp), RoundedCornerShape(10.dp),
+                        selected = tab == value, onClick = {
+                            tab = value
+                            selectedTvCategory = "Tümü"
+                            selectedCatalogApp = null
+                        }) { focused ->
+                        Box(Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(if (focused || tab == value) Color(0xFF4931A8) else Color(0xFF151C30))
+                            .border(1.dp, if (focused || tab == value) Color(0xFF9B83FF) else Color.White.copy(alpha=.08f),
+                                RoundedCornerShape(10.dp))
+                            .padding(horizontal = 11.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
         if (server.isNotBlank()) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xFF121C29), LocalTheme.current)).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
