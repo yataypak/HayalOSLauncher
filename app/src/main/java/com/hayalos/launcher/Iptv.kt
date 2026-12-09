@@ -1961,7 +1961,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                                                 Text(epgStatus, color = Ink.muted, fontSize = 9.sp)
                                             }
-                                            Text("\${epgPrograms.size} program", color = LocalTheme.current.hues.a,
+                                            Text("${epgPrograms.size} program", color = LocalTheme.current.hues.a,
                                                 fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         }
                                         Text("Kanalı seçerek yayını açabilir, program satırından günlük yayın akışını inceleyebilirsin.",
@@ -1983,7 +1983,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     } else {
                                         LazyColumn(Modifier.weight(1f).fillMaxWidth(),
                                             verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            items(guideItems, key = { "guide-\${it.sourceId}-\${it.id}" }) { channel ->
+                                            items(guideItems, key = { "guide-${it.sourceId}-${it.id}" }) { channel ->
                                                 IptvEntryRow(
                                                     item = channel,
                                                     epgLine = iptvEpgLine(channel, epgPrograms),
