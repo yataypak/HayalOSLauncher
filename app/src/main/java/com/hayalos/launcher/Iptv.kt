@@ -3354,6 +3354,7 @@ private fun IptvPlayerScreen(
     var volumeLevel by remember { mutableStateOf(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)) }
     var volumeVisible by remember { mutableStateOf(false) }
     var showQualityInfo by remember { mutableStateOf(false) }
+    var showProgramInfo by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
     var sleepMinutes by remember { mutableStateOf(0) }
     val maxVolume = remember(audio) { audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
@@ -3668,6 +3669,33 @@ private fun IptvPlayerScreen(
                 confirmButton = { TextButton(onClick = { showQualityInfo = false }) { Text("Tamam") } }
             )
         }
+        if (showProgramInfo && selectedKind == "live") {
+            val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+            AlertDialog(
+                onDismissRequest = { showProgramInfo = false },
+                title = { Text(entry.name, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("ŞİMDİ", color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(currentEpgProgram?.title ?: "Şu anki program bilgisi bulunmuyor.", color = Color.White)
+                        currentEpgProgram?.let { program ->
+                            Text("${timeFormat.format(java.util.Date(program.startMillis))} – ${timeFormat.format(java.util.Date(program.endMillis))}", color = Ink.muted, fontSize = 11.sp)
+                            val progress = ((epgClockMillis - program.startMillis).toFloat() / (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = .14f))) {
+                                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(LocalTheme.current.hues.a, RoundedCornerShape(5.dp)))
+                            }
+                        }
+                        Text("SIRADAKİ PROGRAM", color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(nextEpgProgram?.title ?: "Sıradaki program bilgisi bulunmuyor.", color = Color.White)
+                        nextEpgProgram?.let { program ->
+                            Text("${timeFormat.format(java.util.Date(program.startMillis))} – ${timeFormat.format(java.util.Date(program.endMillis))}", color = Ink.muted, fontSize = 11.sp)
+                        }
+                        if (entry.group.isNotBlank()) Text("Kategori: ${entry.group}", color = Ink.muted, fontSize = 11.sp)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showProgramInfo = false }) { Text("Kapat") } }
+            )
+        }
         if (zapInfoVisible) {
             Row(
                 Modifier.align(Alignment.TopStart).padding(14.dp)
@@ -3929,6 +3957,7 @@ private fun IptvPlayerScreen(
                                         item.kind == "series" && episodeCount > 0 -> "$episodeCount bölüm • Sezonları aç"
                                         item.kind == "series" -> "Sezon ve bölümleri aç"
                                         item.kind == "episode" -> item.group
+                                        item.kind == "live" -> iptvEpgLine(item, epgPrograms).ifBlank { item.group.ifBlank { "Canlı yayın" } }
                                         else -> item.group.ifBlank { item.versionLabel }
                                     }
                                     if (subtitle.isNotBlank()) Text(subtitle, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp, maxLines = 1)
@@ -3955,6 +3984,7 @@ private fun IptvPlayerScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(entry.name, color = Color.White, fontSize = if (screenWidth >= 1200) 14.sp else 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
                     IptvPlayerAction(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★" else "☆", IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) { onFavorite(entry.id, entry.sourceId) }
+                    if (selectedKind == "live") IptvPlayerAction("Program bilgisi", false) { showProgramInfo = true }
                     IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
