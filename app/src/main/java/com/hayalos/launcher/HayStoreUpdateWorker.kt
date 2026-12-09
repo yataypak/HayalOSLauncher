@@ -9,9 +9,14 @@ class HayStoreUpdateWorker(appContext: Context, params: WorkerParameters) : Coro
     override suspend fun doWork(): Result {
         return try {
             val prefs = applicationContext.getSharedPreferences("haystore", Context.MODE_PRIVATE)
-            val source = prefs.getString("tv_catalog_source", TvStoreSourcePresets.firstOrNull()?.url.orEmpty()).orEmpty()
-            if (source.isBlank()) return Result.success()
-            val catalog = TvStoreCatalog.load(applicationContext, source)
+            val activeSource = prefs.getString("tv_catalog_source", TvStoreSourcePresets.firstOrNull()?.url.orEmpty()).orEmpty()
+            val sources = (prefs.getStringSet("tv_catalog_sources", emptySet()).orEmpty() + activeSource)
+                .filter { it.startsWith("https://", true) }
+                .distinct()
+            if (sources.isEmpty()) return Result.success()
+            val catalog = sources.flatMap { source ->
+                runCatching { TvStoreCatalog.load(applicationContext, source) }.getOrDefault(emptyList())
+            }.distinctBy { it.packageName.ifBlank { it.id }.lowercase(java.util.Locale.ROOT) }
             val updates = catalog.filter { app ->
                 val installed = installedHayStoreVersionCode(applicationContext, app.packageName)
                 installed != null && app.versionCode > 0L && app.versionCode > installed
