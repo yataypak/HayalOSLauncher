@@ -672,7 +672,6 @@ private fun PlayerIconButton(icon: androidx.compose.ui.graphics.vector.ImageVect
     }
 }
 
-@Composable
 private val mutedPlayerLabel = Color(0xFFCED8E4)
 
 @Composable
