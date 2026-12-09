@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -111,12 +112,24 @@ internal fun LiveTvCinemaPlayer(
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpFactory)))
             .build()
     }
+    val secondaryPlayer = remember(context, source?.id, source?.userAgent, source?.referer, source?.timeoutSeconds, headers) {
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpFactory)))
+            .setLoadControl(loadControl)
+            .build()
+    }
     var overlay by rememberSaveable { mutableStateOf(true) }
     var drawer by rememberSaveable { mutableStateOf(false) }
     var drawerSearch by rememberSaveable { mutableStateOf("") }
     var drawerFavoritesOnly by rememberSaveable { mutableStateOf(false) }
     var drawerGroup by rememberSaveable { mutableStateOf("Tümü") }
     var seekFeedback by remember { mutableStateOf("") }
+    var miniMode by rememberSaveable { mutableStateOf(false) }
+    var splitMode by rememberSaveable { mutableStateOf(false) }
+    var activePane by rememberSaveable { mutableIntStateOf(0) }
+    var miniOffsetX by rememberSaveable { mutableFloatStateOf(0f) }
+    var miniOffsetY by rememberSaveable { mutableFloatStateOf(0f) }
+    var secondaryEntry by rememberSaveable { mutableStateOf<IptvEntry?>(null) }
     var playing by remember { mutableStateOf(false) }
     var aspect by rememberSaveable { mutableIntStateOf(if(IptvPreferences.fillScreen(context)) 2 else 0) }
     var muted by remember { mutableStateOf(false) }
@@ -125,6 +138,7 @@ internal fun LiveTvCinemaPlayer(
     var activity by remember { mutableIntStateOf(0) }
     val channels = remember(entries) { entries.filter { it.kind == "live" } }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+    val secondaryCandidates = remember(channels, entry.id, entry.sourceId) { channels.filterNot { it.id == entry.id && it.sourceId == entry.sourceId } }
     val drawerGroups = remember(channels) { listOf("Tümü", "Favoriler") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
     val drawerChannels = remember(channels, drawerSearch, drawerFavoritesOnly, drawerGroup, favorites) {
         channels.filter { channel ->
@@ -147,7 +161,24 @@ internal fun LiveTvCinemaPlayer(
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
         }
         player.addListener(listener)
-        onDispose { player.removeListener(listener); player.release() }
+        onDispose { player.removeListener(listener); player.release(); secondaryPlayer.release() }
+    }
+    LaunchedEffect(splitMode, secondaryEntry?.streamUrl) {
+        val item = secondaryEntry
+        if (splitMode && item != null && item.streamUrl.isNotBlank()) {
+            secondaryPlayer.setMediaItem(MediaItem.fromUri(item.streamUrl))
+            secondaryPlayer.prepare()
+            secondaryPlayer.playWhenReady = true
+            secondaryPlayer.volume = if(activePane == 1) 1f else 0f
+        } else {
+            secondaryPlayer.pause()
+        }
+    }
+    LaunchedEffect(activePane, splitMode) {
+        if(splitMode) {
+            player.volume = if(activePane == 0 && !muted) 1f else 0f
+            secondaryPlayer.volume = if(activePane == 1) 1f else 0f
+        }
     }
     LaunchedEffect(entry.streamUrl, entry.id) {
         player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
@@ -172,12 +203,14 @@ internal fun LiveTvCinemaPlayer(
     BackHandler {
         when {
             drawer -> drawer = false
+            miniMode -> { miniMode = false; overlay = true }
+            splitMode -> { splitMode = false; secondaryPlayer.pause(); overlay = true }
             overlay -> onBack()
             else -> overlay = true
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)
+    Box(Modifier.fillMaxSize().background(Color(0xFF07111C))
         .onPreviewKeyEvent { event ->
             if(event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             // Overlay and drawer controls must receive D-pad/OK events themselves.
@@ -213,6 +246,34 @@ internal fun LiveTvCinemaPlayer(
             }
         }) {
         val exoPlayer = player
+        if(miniMode) {
+            Column(Modifier.fillMaxSize().padding(18.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                    Text("KÜÇÜK OYNATICI", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
+                    Spacer(Modifier.weight(1f))
+                    CinemaAction("TAM EKRAN", Icons.Rounded.Fullscreen, accent) { miniMode=false; overlay=true; activity++ }
+                    CinemaAction("KAPAT", Icons.Rounded.Close, accent) { miniMode=false; onBack() }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Oynatma devam ederken içeriklere göz at", color=Color(0xFF9DAFC1), fontSize=11.sp)
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    items(entries.filter { it.streamUrl.isNotBlank() && it.id != entry.id }, key={it.sourceId+"|"+it.id}) { item ->
+                        Row(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha=.06f)).clickable { onSelect(item); miniMode=false; overlay=true }
+                            .padding(horizontal=12.dp), verticalAlignment=Alignment.CenterVertically) {
+                            Icon(if(item.kind=="live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint=accent)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, color=Color.White, fontSize=12.sp, maxLines=1, overflow=TextOverflow.Ellipsis)
+                                Text(item.group.ifBlank { item.kind.uppercase() }, color=Color(0xFF91A2B8), fontSize=9.sp)
+                            }
+                            Text("AÇ", color=accent, fontSize=10.sp, fontWeight=FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -235,8 +296,14 @@ internal fun LiveTvCinemaPlayer(
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
             },
-            modifier = Modifier.fillMaxSize()
-                .pointerInput(entry.kind, channelIndex) {
+            modifier = (when {
+                miniMode -> Modifier.align(Alignment.TopEnd).padding(16.dp).offset(miniOffsetX.dp, miniOffsetY.dp)
+                    .fillMaxWidth(.42f).aspectRatio(16f/9f).clip(RoundedCornerShape(14.dp))
+                    .border(1.dp, Color.White.copy(alpha=.55f), RoundedCornerShape(14.dp))
+                    .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); miniOffsetX += drag.x / density; miniOffsetY += drag.y / density } }
+                splitMode -> Modifier.align(Alignment.CenterStart).fillMaxWidth(.5f).fillMaxHeight()
+                else -> Modifier.fillMaxSize()
+            }).pointerInput(entry.kind, channelIndex) {
                     var totalDrag = 0f
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { change, dragAmount ->
@@ -302,7 +369,24 @@ internal fun LiveTvCinemaPlayer(
                     )
                 }
         )
-        AnimatedVisibility(visible = overlay, enter = fadeIn(), exit = fadeOut()) {
+        if(splitMode && secondaryEntry != null) {
+            AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController=false; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); setPlayer(secondaryPlayer); keepScreenOn=true } },
+                update = { it.setPlayer(secondaryPlayer) },
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(.5f).fillMaxHeight()
+                    .border(if(activePane==1) 3.dp else 1.dp, if(activePane==1) accent else Color.White.copy(alpha=.3f))
+                    .clickable { activePane=1 })
+        }
+        if(splitMode) {
+            Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(.5f).fillMaxHeight()
+                .border(if(activePane==0) 3.dp else 1.dp, if(activePane==0) accent else Color.White.copy(alpha=.3f))
+                .clickable { activePane=0 })
+        }
+        if(miniMode) {
+            Box(Modifier.align(Alignment.TopEnd).padding(16.dp).offset(miniOffsetX.dp, miniOffsetY.dp)
+                .fillMaxWidth(.42f).aspectRatio(16f/9f).clip(RoundedCornerShape(14.dp))
+                .background(Color.Transparent).clickable { miniMode=false; overlay=true })
+        }
+        AnimatedVisibility(visible = overlay && !miniMode, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().height(130.dp).align(Alignment.TopCenter)
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.88f), Color.Transparent))))
@@ -319,6 +403,15 @@ internal fun LiveTvCinemaPlayer(
                             Text(entry.group.ifBlank { source?.name ?: "HayalOS Player" }, color = Color(0xFFB5C2D1), fontSize = 11.sp)
                         }
                         CinemaAction("KANAL LİSTESİ", Icons.Rounded.ViewList, accent) { drawer = !drawer; activity++ }
+                        CinemaAction(if(miniMode) "TAM EKRAN" else "KÜÇÜLT", if(miniMode) Icons.Rounded.Fullscreen else Icons.Rounded.PictureInPictureAlt, accent) { miniMode = !miniMode; drawer=false; overlay=!miniMode; activity++ }
+                        CinemaAction(if(splitMode) "TEK EKRAN" else "ÇİFT EKRAN", Icons.Rounded.ViewQuilt, accent) {
+                            if(!splitMode) {
+                                secondaryEntry = secondaryCandidates.firstOrNull()
+                                splitMode = secondaryCandidates.isNotEmpty()
+                                activePane = 0
+                            } else { splitMode=false; secondaryPlayer.pause() }
+                            activity++
+                        }
                         CinemaAction(if(favorite) "FAVORİDE" else "FAVORİ", if(favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
                             onFavorite(entry.id, entry.sourceId); activity++
                         }
@@ -333,6 +426,16 @@ internal fun LiveTvCinemaPlayer(
                                 Box(Modifier.fillMaxWidth((currentPosition.toFloat()/mediaDuration.toFloat()).coerceIn(0f,1f)).fillMaxHeight().background(accent))
                             }
                             Text(formatPlayerTime(mediaDuration), color=Color(0xFFB5C2D1), fontSize=9.sp)
+                        }
+                    }
+                    if(splitMode && secondaryEntry != null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            CinemaAction("SOL SES", Icons.Rounded.VolumeUp, accent) { activePane=0; activity++ }
+                            CinemaAction("SAĞ SES", Icons.Rounded.VolumeUp, accent) { activePane=1; activity++ }
+                            CinemaAction("DİĞER YAYIN", Icons.Rounded.SwapHoriz, accent) {
+                                secondaryEntry = secondaryCandidates.firstOrNull { it.id != secondaryEntry?.id }
+                                activity++
+                            }
                         }
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(20.dp))
