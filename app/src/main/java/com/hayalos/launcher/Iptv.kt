@@ -1297,6 +1297,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var sourceTestMessage by remember { mutableStateOf("") }
     var epgPrograms by remember { mutableStateOf(emptyList<IptvProgram>()) }
     var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
+    var guideDayOffset by rememberSaveable { mutableStateOf(0) }
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var addError by remember { mutableStateOf("") }
@@ -1967,6 +1968,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         Text("Kanalı seçerek yayını açabilir, program satırından günlük yayın akışını inceleyebilirsin.",
                                             color = Ink.muted, fontSize = 9.sp)
                                     }
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        listOf(0 to "Bugün", 1 to "Yarın", 2 to "Sonraki gün").forEach { (offset, label) ->
+                                            GlassButton(label, Icons.Rounded.Info, selected = guideDayOffset == offset) {
+                                                guideDayOffset = offset
+                                            }
+                                        }
+                                    }
                                     if (epgPrograms.isEmpty()) {
                                         Panel(Modifier.fillMaxWidth()) {
                                             Text("Program bilgisi henüz yok", color = Ink.text,
@@ -1986,8 +1995,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             items(guideItems, key = { "guide-${it.sourceId}-${it.id}" }) { channel ->
                                                 IptvEntryRow(
                                                     item = channel,
-                                                    epgLine = iptvEpgLine(channel, epgPrograms),
+                                                    epgLine = iptvEpgLine(channel, epgPrograms, guideDayOffset),
                                                     epgPrograms = epgPrograms,
+                                                    guideDayOffset = guideDayOffset,
                                                     allEntries = catalogEntries,
                                                     favorite = channel.id in favorites,
                                                     onFavorite = { favorites = IptvVault.toggleFavorite(context, channel.id) },
@@ -2279,18 +2289,35 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
 }
 
 @Composable
-private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>): String {
+private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset: Int = 0): String {
     if (entry.kind != "live" || programs.isEmpty()) return ""
-    val now = System.currentTimeMillis()
+    val calendar = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_YEAR, dayOffset)
+    }
+    val dayStart = calendar.timeInMillis
+    calendar.add(Calendar.DAY_OF_YEAR, 1)
+    val dayEnd = calendar.timeInMillis
     val matching = programs.filter {
-        (entry.epgId.isNotBlank() && it.channelId.equals(entry.epgId, true)) ||
-            (entry.epgId.isBlank() && it.channelId.equals(entry.name.trim(), true))
+        ((entry.epgId.isNotBlank() && it.channelId.equals(entry.epgId, true)) ||
+            (entry.epgId.isBlank() && it.channelId.equals(entry.name.trim(), true))) &&
+            it.startMillis < dayEnd && it.endMillis > dayStart
     }.sortedBy { it.startMillis }
-    val current = matching.firstOrNull { now >= it.startMillis && now < it.endMillis }
-    val next = matching.firstOrNull { it.startMillis >= now }
+    if (dayOffset == 0) {
+        val now = System.currentTimeMillis()
+        val current = matching.firstOrNull { now >= it.startMillis && now < it.endMillis }
+        val next = matching.firstOrNull { it.startMillis >= now }
+        return buildList {
+            current?.let { add("Şimdi: ${it.title}") }
+            next?.let { add("Sonra: ${it.title}") }
+        }.joinToString("  •  ")
+    }
     return buildList {
-        current?.let { add("Şimdi: ${it.title}") }
-        next?.let { add("Sonra: ${it.title}") }
+        matching.getOrNull(0)?.let { add("İlk: ${it.title}") }
+        matching.getOrNull(1)?.let { add("Sonra: ${it.title}") }
     }.joinToString("  •  ")
 }
 
@@ -2299,6 +2326,7 @@ private fun IptvEntryRow(
     item: IptvEntry,
     epgLine: String = "",
     epgPrograms: List<IptvProgram> = emptyList(),
+    guideDayOffset: Int = 0,
     allEntries: List<IptvEntry> = emptyList(),
     favorite: Boolean,
     onFavorite: () -> Unit,
@@ -2308,18 +2336,22 @@ private fun IptvEntryRow(
     val accent = LocalTheme.current.hues.a
     var focused by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
-    val todayPrograms = remember(item.id, epgPrograms) {
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.HOUR_OF_DAY, 0); calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0); calendar.set(Calendar.MILLISECOND, 0)
+    val todayPrograms = remember(item.id, epgPrograms, guideDayOffset) {
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_YEAR, guideDayOffset)
+        }
         val dayStart = calendar.timeInMillis
-        val dayEnd = dayStart + 24L * 60L * 60L * 1000L
+        calendar.add(Calendar.DAY_OF_YEAR, 1)
+        val dayEnd = calendar.timeInMillis
         epgPrograms.filter {
             ((item.epgId.isNotBlank() && it.channelId.equals(item.epgId, true)) ||
                 (item.epgId.isBlank() && it.channelId.equals(item.name.trim(), true))) &&
                 it.startMillis < dayEnd && it.endMillis > dayStart
-        }
-            .sortedBy { it.startMillis }
+        }.sortedBy { it.startMillis }
     }
     val seriesEpisodes = allEntries.filter { it.kind == "episode" && it.seriesId == item.seriesId }
     val seasonCount = seriesEpisodes.map { it.group }.filter { it.isNotBlank() }.distinct().size
