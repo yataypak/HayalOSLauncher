@@ -890,10 +890,21 @@ fun HayStorePage(onBack: () -> Unit) {
                             else -> "TÜM MAĞAZA"
                         }, color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
                             fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        visibleCatalogApps.take(catalogVisibleLimit).forEach { app ->
-                            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp),
-                                onClick = { openCatalogDetail(app) }) { focused ->
-                                HayStoreCatalogCard(app, focused)
+                        val catalogColumns = if (screenWidth >= 1200) 3 else if (screenWidth >= 650) 2 else 1
+                        visibleCatalogApps.take(catalogVisibleLimit).chunked(catalogColumns).forEach { appRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                appRow.forEach { app ->
+                                    Box(Modifier.weight(1f)) {
+                                        FocusBox(
+                                            Modifier.fillMaxWidth().height(if (tvLayout) 112.dp else 96.dp),
+                                            RoundedCornerShape(14.dp),
+                                            onClick = { openCatalogDetail(app) }
+                                        ) { focused ->
+                                            HayStoreCatalogCard(app, focused)
+                                        }
+                                    }
+                                }
+                                repeat(catalogColumns - appRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                         if (visibleCatalogApps.isEmpty()) {
