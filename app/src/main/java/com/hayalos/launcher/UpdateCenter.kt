@@ -217,12 +217,12 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     LaunchedEffect(refresh) {
         loading = true
-        val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) } }
+        val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug"), ctx) } }
         release = check.getOrNull()
         message = when {
             check.isFailure -> "Güncelleme kontrolü başarısız: ${check.exceptionOrNull()?.message ?: "bağlantı hatası"}"
             release == null -> "Bu kanal için APK içeren uygun GitHub yayını bulunamadı."
-            else -> "GitHub sürümü başarıyla alındı."
+            else -> if (prefs.getBoolean("catalog_using_cache", false)) "Son doğrulanmış yayın kataloğu önbellekten açıldı." else "GitHub sürümü başarıyla alındı."
         }
         val now = System.currentTimeMillis()
         prefs.edit().putLong("last_check_time", now).apply()
