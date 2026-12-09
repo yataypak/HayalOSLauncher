@@ -597,7 +597,7 @@ internal fun LiveTvCinemaPlayer(
                         .background(Color(0xD90B1422))
                         .border(1.dp,Color.White.copy(alpha=.14f),RoundedCornerShape(18.dp))
                         .padding(9.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                        Text("OYUNCAK KONTROLLER",color=Color(0xFF9FB0C4),fontSize=8.sp,fontWeight=FontWeight.Black)
+                        Text("OYNATICI KONTROLLER",color=Color(0xFF9FB0C4),fontSize=8.sp,fontWeight=FontWeight.Black)
                         CinemaAction("SES DİLİ",Icons.Rounded.AudioFile,accent,Modifier.fillMaxWidth()) {
                             runCatching { TrackSelectionDialogBuilder(context,"Ses dili",player,C.TRACK_TYPE_AUDIO).build().show() }; activity++
                         }
@@ -627,7 +627,7 @@ internal fun LiveTvCinemaPlayer(
                     }
                 }
                 AnimatedVisibility(drawer, enter = fadeIn(), exit = fadeOut()) {
-                    Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.48f)), horizontalArrangement = Arrangement.Start) {
+                    Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.10f)), horizontalArrangement = Arrangement.Start) {
                         BoxWithConstraints(Modifier.fillMaxHeight()) {
                         Column(Modifier.width(if (maxWidth < 500.dp) maxWidth * .84f else 340.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
