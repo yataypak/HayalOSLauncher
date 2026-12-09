@@ -640,7 +640,12 @@ fun HayStorePage(onBack: () -> Unit) {
         reviewDraft = ""
     }
 
-    fun queueCatalogDownload(app: TvStoreCatalogApp, apk: TvStoreApk) {
+    fun queueCatalogDownload(
+        app: TvStoreCatalogApp,
+        apk: TvStoreApk,
+        targetVersionCode: Long = app.versionCode,
+        targetVersionName: String = app.versionName
+    ) {
         if (!app.packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
             catalogMessage = "Uygulama paket adı eksik veya geçersiz; yanlış APK kurulmasını önlemek için indirme engellendi."
             return
@@ -681,8 +686,8 @@ fun HayStorePage(onBack: () -> Unit) {
                 .putString("sha_$downloadId", app.certificateSha256)
                 .putString("app_$downloadId", app.name)
                 .putString("package_$downloadId", app.packageName)
-                .putLong("version_$downloadId", app.versionCode)
-                .putString("version_name_$downloadId", app.versionName)
+                .putLong("version_$downloadId", targetVersionCode)
+                .putString("version_name_$downloadId", targetVersionName)
                 .putString("url_$downloadId", apk.url)
                 .putString("apk_name_$downloadId", fileName)
                 .apply()
@@ -1145,7 +1150,14 @@ fun HayStorePage(onBack: () -> Unit) {
                                     Text(selectedApk.abi + " • " + ((selectedApk.size / (1024 * 1024)).coerceAtLeast(1)) + " MB",
                                         color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 8.sp)
                                 }
-                                GlassButton("İndir ve kur", Icons.Rounded.Download, onClick = { queueCatalogDownload(detailApp, selectedApk) })
+                                GlassButton("İndir ve kur", Icons.Rounded.Download, onClick = {
+                                    queueCatalogDownload(
+                                        detailApp,
+                                        selectedApk,
+                                        if (currentVersionSelected) detailApp.versionCode else 0L,
+                                        if (currentVersionSelected) detailApp.versionName else ""
+                                    )
+                                })
                             }
                         } else {
                             Text(
