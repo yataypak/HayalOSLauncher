@@ -2035,7 +2035,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                 epgLine = iptvEpgLine(item, epgPrograms),
                                                 epgPrograms = epgPrograms,
                                                 allEntries = catalogEntries,
-                                                favorite = item.id in favorites,
+                                                favorite = IptvVault.isFavorite(favorites, item.id, item.sourceId),
                                                 onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id, item.sourceId) },
                                                 onFocused = { highlightedLiveId = item.sourceId + "|" + item.id },
                                                 onClick = { playerEntry = item }
@@ -2101,7 +2101,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             Spacer(Modifier.weight(1f))
                                             GlassButton("YAYINI AÇ", Icons.Rounded.PlayArrow) { playerEntry = highlighted }
                                             GlassButton(if (IptvVault.isFavorite(favorites, highlighted.id, highlighted.sourceId)) "Favorilerden çıkar" else "Favorilere ekle",
-                                                Icons.Rounded.Favorite, selected = highlighted.id in favorites) {
+                                                Icons.Rounded.Favorite, selected = IptvVault.isFavorite(favorites, highlighted.id, highlighted.sourceId)) {
                                                 favorites = IptvVault.toggleFavorite(context, highlighted.id, highlighted.sourceId)
                                             }
                                         } else {
@@ -2119,7 +2119,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             epgPrograms = epgPrograms,
                                             allEntries = catalogEntries,
                                             favorite = item.id in favorites,
-                                            onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id) },
+                                            onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id, item.sourceId) },
                                             onClick = {
                                                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
                                                 if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
@@ -3577,7 +3577,7 @@ private fun IptvPlayerScreen(
                     }
                 }
                 Text(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★" else "●",
-                    color = if (entry.id in favorites) Color(0xFFFFD36F) else Color(0xFF43D39E),
+                    color = if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) Color(0xFFFFD36F) else Color(0xFF43D39E),
                     fontSize = 12.sp, fontWeight = FontWeight.Black)
             }
             // İnce sağ içerik gezgini: kanal, film, dizi, sezon ve bölüm listesi.
@@ -3768,7 +3768,7 @@ private fun IptvPlayerScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(entry.name, color = Color.White, fontSize = if (screenWidth >= 1200) 14.sp else 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-                    IptvPlayerAction(if (entry.id in favorites) "★" else "☆", entry.id in favorites) { onFavorite(entry.id, entry.sourceId) }
+                    IptvPlayerAction(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★" else "☆", IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) { onFavorite(entry.id, entry.sourceId) }
                     IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
