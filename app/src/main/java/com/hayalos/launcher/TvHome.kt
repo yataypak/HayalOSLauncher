@@ -1691,24 +1691,48 @@ private fun MosaicShelfDivider() {
 private fun turkishPosterKindLabel(rawKind: String): String {
     val key = rawKind.trim().lowercase(Locale.ROOT)
         .replace('-', '_').replace(' ', '_')
+        .replace(Regex("_+"), "_")
     return when {
-        key in setOf("movie", "film", "movies", "feature", "feature_film") -> "FİLM"
-        key in setOf("series", "tv_series", "show", "season", "episode", "tv_episode") -> "DİZİ"
-        key in setOf("live", "channel", "channels", "tv", "live_tv") -> "KANAL"
-        key.contains("documentary") || key == "doc" -> "BELGESEL"
-        key.contains("animation") || key.contains("cartoon") || key == "anime" -> "ANİMASYON"
+        key in setOf("movie", "film", "movies", "feature", "feature_film", "feature_movies") -> "FİLM"
+        key in setOf("series", "tv_series", "show", "shows", "tv_show", "tv_shows",
+            "season", "seasons", "episode", "episodes", "tv_episode", "tv_episodes", "miniseries") -> "DİZİ"
+        key in setOf("live", "channel", "channels", "tv", "live_tv", "live_channel", "live_channels") -> "CANLI YAYIN"
+        key.contains("documentary") || key == "doc" || key == "docs" -> "BELGESEL"
+        key.contains("animation") || key.contains("cartoon") || key == "anime" || key == "animes" -> "ANİMASYON"
         key.contains("sport") -> "SPOR"
-        key.contains("music") || key == "audio" || key == "song" -> "MÜZİK"
+        key.contains("music") || key == "audio" || key == "song" || key == "songs" -> "MÜZİK"
         key.contains("game") -> "OYUN"
         key.contains("news") -> "HABER"
         key.contains("kids") || key.contains("children") -> "ÇOCUK"
         key.contains("trailer") -> "FRAGMAN"
         key.contains("podcast") -> "PODCAST"
         key.contains("concert") -> "KONSER"
-        key.contains("talk") -> "SÖYLEŞİ"
+        key.contains("talk") || key.contains("interview") -> "SÖYLEŞİ"
         key.contains("short") -> "KISA FİLM"
+        key.contains("reality") -> "REALİTY"
+        key.contains("drama") -> "DRAM"
+        key.contains("comedy") -> "KOMEDİ"
+        key.contains("horror") -> "KORKU"
+        key.contains("romance") -> "ROMANTİK"
+        key.contains("action") -> "AKSİYON"
+        key.contains("adventure") -> "MACERA"
+        key.contains("crime") -> "SUÇ"
+        key.contains("fantasy") -> "FANTASTİK"
+        key.contains("science_fiction") || key == "sci_fi" || key == "scifi" -> "BİLİM KURGU"
+        key.contains("thriller") -> "GERİLİM"
+        key.contains("western") -> "VİZYON"
+        key.contains("family") -> "AİLE"
+        key.contains("history") || key.contains("historical") -> "TARİH"
+        key.contains("biography") || key.contains("biopic") -> "BİYOGRAFİ"
+        key.contains("talk") -> "SÖYLEŞİ"
+        key.contains("education") || key.contains("educational") -> "EĞİTİM"
+        key.contains("technology") || key.contains("tech") -> "TEKNOLOJİ"
+        key.contains("travel") -> "GEZİ"
+        key.contains("food") || key.contains("cooking") -> "YEMEK"
+        key.contains("nature") || key.contains("wildlife") -> "DOĞA"
+        key.contains("religion") || key.contains("spiritual") -> "MANEVİYAT"
         key.isBlank() -> "DİĞER"
-        else -> key.replace('_', ' ').uppercase(Locale("tr", "TR"))
+        else -> "İÇERİK"
     }
 }
 
