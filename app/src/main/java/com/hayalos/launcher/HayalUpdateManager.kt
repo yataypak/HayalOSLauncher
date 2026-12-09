@@ -85,8 +85,7 @@ internal object HayalUpdateManager {
             val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
             val channel = if (debugChannel) "debug" else "ci"
             val assetName = if (debugChannel) "app-debug.apk" else "app-release.apk"
-            val baseVersion = BuildConfig.VERSION_NAME.substringBefore("-").ifBlank { "4.4.0" }
-            val tagPattern = Regex("^v${Regex.escape(baseVersion)}-${channel}\\.([0-9]+)$")
+            val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-${channel}\\.([0-9]+)$")
             var newest: HayalUpdateRelease? = null
             var newestRun = -1L
 
@@ -94,7 +93,8 @@ internal object HayalUpdateManager {
                 val item = catalog.optJSONObject(index) ?: continue
                 if (item.optBoolean("draft", false)) continue
                 val tag = item.optString("tag_name").trim()
-                val run = tagPattern.matchEntire(tag)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: continue
+                val match = tagPattern.matchEntire(tag) ?: continue
+                val run = match.groupValues.getOrNull(2)?.toLongOrNull() ?: continue
                 val assets = item.optJSONArray("assets") ?: continue
                 var selected: HayalUpdateRelease? = null
 
@@ -120,7 +120,8 @@ internal object HayalUpdateManager {
                     )
                     break
                 }
-                if (selected != null && run > newestRun) {
+                if (selected != null && (newest == null || compareVersions(selected.tag, newest!!.tag) > 0 ||
+                        (compareVersions(selected.tag, newest!!.tag) == 0 && run > newestRun))) {
                     newest = selected
                     newestRun = run
                 }
