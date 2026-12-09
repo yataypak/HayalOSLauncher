@@ -1304,6 +1304,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var highlightedLiveId by remember { mutableStateOf("") }
+    var liveClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var addError by remember { mutableStateOf("") }
     var pendingCommunitySource by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val displayPrefs = remember(context) { context.getSharedPreferences("hayalos_iptv_display", Context.MODE_PRIVATE) }
@@ -1395,6 +1396,16 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     LaunchedEffect(activeSourceId, sources, sourceDisplayMode, selectedSourceIds) {
         if (sources.isNotEmpty()) refresh() else entries = emptyList()
     }
+
+    LaunchedEffect(tab) {
+        if (tab == "live" || tab == "guide") {
+            while (true) {
+                liveClockMillis = System.currentTimeMillis()
+                delay(30_000L)
+            }
+        }
+    }
+
 
     LaunchedEffect(entries, loading, pendingHomeOpen) {
         val pending = pendingHomeOpen ?: return@LaunchedEffect
@@ -1999,7 +2010,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         else program.channelId.equals(channel.name.trim(), true))
                                     }.sortedBy { it.startMillis }
                                 }.orEmpty()
-                                val nowMillis = System.currentTimeMillis()
+                                val nowMillis = liveClockMillis
                                 val featuredNow = featuredPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
                                 val featuredNext = featuredPrograms.firstOrNull { it.startMillis > nowMillis }
                                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
