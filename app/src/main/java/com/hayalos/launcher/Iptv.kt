@@ -3356,6 +3356,7 @@ private fun IptvPlayerScreen(
     var showQualityInfo by remember { mutableStateOf(false) }
     var showProgramInfo by remember { mutableStateOf(false) }
     var showChannelActions by remember { mutableStateOf(false) }
+    var lastChannel by remember { mutableStateOf<IptvEntry?>(null) }
     var showSleepDialog by remember { mutableStateOf(false) }
     var sleepMinutes by remember { mutableStateOf(0) }
     val maxVolume = remember(audio) { audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
@@ -3462,6 +3463,12 @@ private fun IptvPlayerScreen(
     }
     val playbackItems = visibleItems.filter { it.streamUrl.isNotBlank() }
     val playbackIndex = playbackItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+    val selectChannel: (IptvEntry) -> Unit = { nextEntry ->
+        if (nextEntry.id != entry.id || nextEntry.sourceId != entry.sourceId) {
+            lastChannel = entry.takeIf { it.kind == "live" }
+            onSelect(nextEntry)
+        }
+    }
     val currentEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, epgClockMillis) {
         if (entry.kind != "live") null else epgPrograms.firstOrNull { program ->
             (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
@@ -3482,7 +3489,7 @@ private fun IptvPlayerScreen(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == androidx.media3.common.Player.STATE_ENDED &&
                     entry.kind == "episode" && IptvPreferences.autoNext(context)) {
-                    visibleItems.getOrNull(currentIndex + 1)?.takeIf { it.streamUrl.isNotBlank() }?.let(onSelect)
+                    visibleItems.getOrNull(currentIndex + 1)?.takeIf { it.streamUrl.isNotBlank() }?.let(selectChannel)
                 }
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -3518,7 +3525,7 @@ private fun IptvPlayerScreen(
                             val list = visibleItems.filter { it.streamUrl.isNotBlank() }
                             val index = list.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
                             val next = (index + if (drag < 0) 1 else -1).coerceIn(0, (list.size - 1).coerceAtLeast(0))
-                            list.getOrNull(next)?.let(onSelect)
+                            list.getOrNull(next)?.let(selectChannel)
                             zapInfoVisible = IptvPreferences.zapInfo(context)
                             drag = 0f
                         }
@@ -3547,7 +3554,7 @@ private fun IptvPlayerScreen(
                                 val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionDown) 1 else -1
                                 if (selectedKind == "live" && visibleItems.isNotEmpty()) {
                                     visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let {
-                                        onSelect(it)
+                                        selectChannel(it)
                                         zapInfoVisible = IptvPreferences.zapInfo(context)
                                     }
                                 } else overlayVisible = true
@@ -3561,6 +3568,14 @@ private fun IptvPlayerScreen(
                                 overlayVisible = true
                                 true
                             }
+                        }
+                        androidx.compose.ui.input.key.Key.MediaPrevious -> {
+                            if (selectedKind == "live") {
+                                lastChannel?.let(selectChannel)
+                                overlayVisible = true
+                                zapInfoVisible = IptvPreferences.zapInfo(context)
+                                true
+                            } else false
                         }
                         androidx.compose.ui.input.key.Key.Enter,
                         androidx.compose.ui.input.key.Key.DirectionCenter -> {
@@ -3948,8 +3963,8 @@ private fun IptvPlayerScreen(
                                     selectedSeriesId = item.seriesId
                                     selectedKind = "episode"
                                     selectedSeason = "Tümü"
-                                    onSelect(item)
-                                } else onSelect(item)
+                                    selectChannel(item)
+                                } else selectChannel(item)
                             }
                         ) { focused ->
                             Row(
@@ -4011,6 +4026,9 @@ private fun IptvPlayerScreen(
                     Text(entry.name, color = Color.White, fontSize = if (screenWidth >= 1200) 14.sp else 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
                     IptvPlayerAction(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★" else "☆", IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) { onFavorite(entry.id, entry.sourceId) }
                     if (selectedKind == "live") {
+                        lastChannel?.takeIf { it.kind == "live" }?.let { previous ->
+                            IptvPlayerAction("↶ Son kanal", false) { selectChannel(previous) }
+                        }
                         IptvPlayerAction("Program bilgisi", false) { showProgramInfo = true }
                         IptvPlayerAction("Kanal işlemleri", false) { showChannelActions = true }
                     }
@@ -4018,7 +4036,7 @@ private fun IptvPlayerScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IptvPlayerAction("‹ Önceki", false, Modifier.weight(1f).focusRequester(controlsFocusRequester)) {
-                        playbackItems.getOrNull(playbackIndex - 1)?.let(onSelect)
+                        playbackItems.getOrNull(playbackIndex - 1)?.let(selectChannel)
                     }
                     IptvPlayerAction("−10 sn", false, Modifier.weight(1f)) {
                         if (youtubeVideoId != null) youtubePlayer?.let { player ->
@@ -4037,7 +4055,7 @@ private fun IptvPlayerScreen(
                         } else exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
                     }
                     IptvPlayerAction("Sonraki ›", false, Modifier.weight(1f)) {
-                        playbackItems.getOrNull(playbackIndex + 1)?.let(onSelect)
+                        playbackItems.getOrNull(playbackIndex + 1)?.let(selectChannel)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
