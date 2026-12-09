@@ -299,6 +299,22 @@ fun storeCategoryLabel(raw: String): String {
         "shopping" -> "Alışveriş"
         "weather" -> "Hava Durumu"
         "news" -> "Haber"
+        "launchers", "launcher" -> "Başlatıcılar"
+        "games", "game" -> "Oyunlar"
+        "tools", "utilities" -> "Araçlar"
+        "ai", "artificial intelligence" -> "Yapay Zekâ"
+        "video players", "video player" -> "Video Oynatıcıları"
+        "chat & social", "chat and social" -> "Sohbet ve Sosyal"
+        "browsers", "browser" -> "Tarayıcılar"
+        "screensavers", "screen savers" -> "Ekran Koruyucular"
+        "smart home" -> "Akıllı Ev"
+        "app stores", "app store" -> "Uygulama Mağazaları"
+        "photos", "photo" -> "Fotoğraf"
+        "other", "others" -> "Diğer"
+        "ai & machine learning", "machine learning" -> "Yapay Zekâ ve Makine Öğrenimi"
+        "finance & business", "business" -> "Finans ve İş"
+        "maps & navigation", "maps and navigation" -> "Harita ve Navigasyon"
+        "customization", "personalisation" -> "Kişiselleştirme"
         else -> raw.trim().ifBlank { "Diğer" }
     }
 }
