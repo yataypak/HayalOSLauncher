@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,8 @@ internal fun LiveTvExperience(
     var route by remember { mutableStateOf(if(settingsOnly) LiveRoute.SETTINGS else LiveRoute.LIVE) }
     var search by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("Tümü") }
+    var sourceFilter by remember { mutableStateOf("Tümü") }
+    var sortAscending by remember { mutableStateOf(true) }
     var previewKey by remember { mutableStateOf("") }
     var showSourceWizard by remember { mutableStateOf(false) }
     var editingSource by remember { mutableStateOf<IptvSource?>(null) }
@@ -78,8 +81,8 @@ internal fun LiveTvExperience(
     val active = sources.firstOrNull { it.id == activeSourceId }
     val visible = if(selectedSeries != null) {
         entries.filter { it.kind == "episode" && it.seriesId == selectedSeries?.seriesId && it.sourceId == selectedSeries?.sourceId }
-    } else remember(entries, route, search, group, favorites) {
-        entries.filter { e ->
+    } else remember(entries, route, search, group, favorites, sourceFilter, sortAscending) {
+        val filtered = entries.filter { e ->
             val kind = when(route) {
                 LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
                 LiveRoute.MOVIES -> e.kind == "movie"
@@ -88,8 +91,10 @@ internal fun LiveTvExperience(
                 else -> true
             }
             kind && (search.isBlank() || e.name.contains(search, true) || e.group.contains(search, true)) &&
-                (group == "Tümü" || e.group.equals(group, true))
+                (group == "Tümü" || e.group.equals(group, true)) &&
+                (sourceFilter == "Tümü" || e.sourceId == sourceFilter)
         }
+        if (sortAscending) filtered.sortedBy { it.name.lowercase() } else filtered.sortedByDescending { it.name.lowercase() }
     }
     val groups = remember(entries, route) {
         listOf("Tümü") + entries.filter { e ->
@@ -116,7 +121,7 @@ internal fun LiveTvExperience(
                 }
             }
             LiveRoute.entries.forEach { item ->
-                LiveNav(item.title, item.icon, route == item, compact, accent) { route = item; search = ""; group = "Tümü" }
+                LiveNav(item.title, item.icon, route == item, compact, accent) { route = item; search = ""; group = "Tümü"; sourceFilter = "Tümü" }
             }
             Spacer(Modifier.weight(1f))
             LiveNav("Ana sayfa", Icons.Rounded.ArrowBack, false, compact, accent, onBack)
@@ -214,8 +219,31 @@ internal fun LiveTvExperience(
                             onPlay = onPlay
                         )
                     } else {
-                    if(groups.size > 1) Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        groups.take(if(compact) 5 else 10).forEach { g -> LiveChip(g, group == g, accent) { group = g } }
+                    if(groups.size > 1 || sources.size > 1) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if(groups.size > 1) LazyRow(
+                                modifier = Modifier.fillMaxWidth().focusGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                contentPadding = PaddingValues(end = 8.dp)
+                            ) {
+                                items(groups) { g -> LiveChip(g, group == g, accent) { group = g } }
+                            }
+                            if(sources.size > 1) LazyRow(
+                                modifier = Modifier.fillMaxWidth().focusGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                contentPadding = PaddingValues(end = 8.dp)
+                            ) {
+                                item { LiveChip("Tüm kaynaklar", sourceFilter == "Tümü", accent) { sourceFilter = "Tümü" } }
+                                items(sources, key = { it.id }) { src ->
+                                    LiveChip(src.name, sourceFilter == src.id, accent) { sourceFilter = src.id }
+                                }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        LiveAction(if(sortAscending) "A → Z" else "Z → A", Icons.Rounded.SortByAlpha, accent) {
+                            sortAscending = !sortAscending
+                        }
                     }
                     if(loading) LiveEmpty("Kütüphane yükleniyor", "Kaynak içerikleri hazırlanıyor.", null, {})
                     else if(error.isNotBlank()) LiveEmpty("Bağlantı sorunu", error, "Yeniden dene", onRefresh)
