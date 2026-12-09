@@ -64,7 +64,7 @@ internal fun LiveTvCinemaPlayerV2(
     val mutedText = Color(0xFF9EADC0)
     val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val primarySource = sources.firstOrNull { it.id == entry.sourceId } ?: source
-    val primaryHeaders = remember(primarySource) { primarySource?.let { IptvRepository.requestHeaders(it) }.orEmpty() }
+    val primaryHeaders = remember(primarySource) { playerSourceHeaders(primarySource) }
     val primaryHttp = remember(primarySource?.id, primarySource?.userAgent, primarySource?.timeoutSeconds, primaryHeaders) {
         DefaultHttpDataSource.Factory()
             .setUserAgent(primarySource?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4 AndroidTV")
@@ -107,7 +107,7 @@ internal fun LiveTvCinemaPlayerV2(
     var duration by remember { mutableLongStateOf(0L) }
 
     val secondSource = secondEntry?.let { item -> sources.firstOrNull { it.id == item.sourceId } }
-    val secondHeaders = remember(secondSource) { secondSource?.let { IptvRepository.requestHeaders(it) }.orEmpty() }
+    val secondHeaders = remember(secondSource) { playerSourceHeaders(secondSource) }
     val secondHttp = remember(secondSource?.id, secondSource?.userAgent, secondSource?.timeoutSeconds, secondHeaders) {
         DefaultHttpDataSource.Factory()
             .setUserAgent(secondSource?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4 AndroidTV")
@@ -405,5 +405,18 @@ private fun MiniPlayerButton(icon: androidx.compose.ui.graphics.vector.ImageVect
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(14.dp))
         Text(label, color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+private fun playerSourceHeaders(source: IptvSource?): Map<String, String> = buildMap {
+    source?.referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+    source?.customHeaders?.lineSequence()?.forEach { line ->
+        val separator = line.indexOf(':')
+        if (separator > 0) {
+            val name = line.substring(0, separator).trim()
+            val value = line.substring(separator + 1).trim()
+            if (name.matches(Regex("[A-Za-z0-9-]{1,64}")) && value.length <= 4096 &&
+                !value.contains('\r') && !value.contains('\n')) put(name, value)
+        }
     }
 }
