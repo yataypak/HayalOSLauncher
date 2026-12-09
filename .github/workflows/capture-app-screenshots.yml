@@ -118,7 +118,9 @@ jobs:
             adb shell wm density 240
             adb shell settings put system accelerometer_rotation 0
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell pm grant com.hayalos.launcher.debug android.permission.POST_NOTIFICATIONS || true
+            # POST_NOTIFICATIONS yalnızca Android 13 / API 33 ve üzerinde bulunur.
+            SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+            if [ "$SDK" -ge 33 ]; then adb shell pm grant com.hayalos.launcher.debug android.permission.POST_NOTIFICATIONS || true; fi
             python3 -m pip install --quiet Pillow
             python3 scripts/capture-app-screenshots.py
             # Önceki CI koşusundan kalan instrumentation APK'sı sürüm düşürme hatası çıkarabilir.
@@ -128,6 +130,10 @@ jobs:
             adb uninstall com.hayalos.launcher || true
             # APK'yı az önce ekran görüntüsü için elle kurduk. Gradle test görevi
             # kendi debug APK'sını kurarken sürüm kodu farklı olabileceğinden kaldır.
+            adb uninstall com.hayalos.launcher.debug || true
+            adb uninstall com.hayalos.launcher || true
+            # Elle kurulan uygulamayı ve eski test paketlerini kaldır; Gradle'ın test APK'sı
+            # aynı applicationId ile daha düşük versionCode yüzünden engellenmesin.
             adb uninstall com.hayalos.launcher.debug || true
             adb uninstall com.hayalos.launcher || true
             adb uninstall com.hayalos.launcher.test || true
