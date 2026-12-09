@@ -462,11 +462,20 @@ internal object HayalUpdateManager {
         require(candidateVersion > installedVersion) { "İndirilen sürüm yüklü sürümden yeni değil." }
         val candidateSigners = signerDigests(candidate)
         val installedSigners = signerDigests(installed)
-        if (candidateSigners.isEmpty() || installedSigners.isEmpty() || candidateSigners != installedSigners) {
+        val multipleSigners = Build.VERSION.SDK_INT >= 28 &&
+            (candidate.signingInfo?.hasMultipleSigners() == true || installed.signingInfo?.hasMultipleSigners() == true)
+        // Tek imzalı APK'larda Android'in imza rotasyonu geçmişi geçerli bir ortak
+        // sertifika içerebilir. Çoklu imza kullanan paketlerde ise tam küme eşleşmesi gerekir.
+        val signerCompatible = if (Build.VERSION.SDK_INT >= 28 && !multipleSigners) {
+            candidateSigners.intersect(installedSigners).isNotEmpty()
+        } else {
+            candidateSigners == installedSigners
+        }
+        if (candidateSigners.isEmpty() || installedSigners.isEmpty() || !signerCompatible) {
             val installedFingerprint = installedSigners.sorted().joinToString(", ").ifBlank { "okunamadı" }
             val candidateFingerprint = candidateSigners.sorted().joinToString(", ").ifBlank { "okunamadı" }
             throw IllegalStateException(
-                "APK imzası kurulu HayalOS ile eşleşmiyor. " +
+                "APK imzası kurulu HayalOS ile güvenilir biçimde eşleşmiyor. " +
                     "Kurulu imza SHA-256: $installedFingerprint. " +
                     "İndirilen APK SHA-256: $candidateFingerprint. Kurulum engellendi."
             )
