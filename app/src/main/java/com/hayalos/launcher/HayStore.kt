@@ -525,22 +525,34 @@ fun HayStorePage(onBack: () -> Unit) {
         catalogMessage = "TV uygulamaları yükleniyor…"
         scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { TvStoreCatalog.load(context, safeUrl) }
-                val updates = withContext(Dispatchers.IO) {
-                    result.filter { app ->
-                        val installed = installedHayStoreVersionCode(context, app.packageName)
-                        installed != null && app.versionCode > 0L && app.versionCode > installed
+                val sourceCandidates = (savedCatalogSources + safeUrl)
+                    .map { it.trim() }
+                    .filter { it.startsWith("https://", true) }
+                    .distinct()
+                val sourceResults = withContext(Dispatchers.IO) {
+                    sourceCandidates.mapNotNull { source ->
+                        runCatching { source to TvStoreCatalog.load(context, source) }.getOrNull()
                     }
+                }
+                val result = sourceResults.flatMap { it.second }
+                    .distinctBy { it.packageName.ifBlank { it.id }.lowercase(java.util.Locale.ROOT) }
+                if (result.isEmpty()) error("Kayıtlı katalog kaynaklarından uygulama alınamadı. Kaynak adreslerini kontrol et.")
+                val updates = result.filter { app ->
+                    val installed = installedHayStoreVersionCode(context, app.packageName)
+                    installed != null && app.versionCode > 0L && app.versionCode > installed
                 }
                 catalogApps = result
                 updateApps = updates
                 notifyHayStoreUpdates(context, updates)
                 catalogSourceUrl = safeUrl
-                val updatedSources = (savedCatalogSources + safeUrl).filter { it.startsWith("https://", true) }.toSet()
+                val updatedSources = sourceResults.map { it.first }.toSet()
                 savedCatalogSources = updatedSources
                 prefs.edit().putString("tv_catalog_source", safeUrl)
                     .putStringSet("tv_catalog_sources", updatedSources).apply()
-                catalogMessage = "${result.size} TV uygulaması bulundu. APK'lar geliştirici imzası kontrolünden geçer."
+                val failedSources = sourceCandidates.size - sourceResults.size
+                catalogMessage = "${result.size} uygulama, ${sourceResults.size} katalog kaynağından yüklendi." +
+                    if (failedSources > 0) " ${failedSources} kaynak yanıt vermedi." else "" +
+                    " APK'lar geliştirici imzası kontrolünden geçer."
             } catch (e: Exception) {
                 catalogMessage = e.message?.take(240) ?: "TV kataloğu alınamadı."
             } finally {
@@ -853,8 +865,23 @@ fun HayStorePage(onBack: () -> Unit) {
                                     Box(Modifier.fillMaxWidth(item.progress).height(6.dp).clip(RoundedCornerShape(99.dp))
                                         .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF48D7B0), LocalTheme.current), themeColor(Color(0xFFFFD36F), LocalTheme.current)))))
                                 }
-                                Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
-                                    color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
+                                        color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp,
+                                        modifier = Modifier.weight(1f))
+                                    GlassButton(
+                                        if (item.status == DownloadManager.STATUS_SUCCESSFUL || item.status == DownloadManager.STATUS_FAILED) "Temizle" else "İptal",
+                                        Icons.Rounded.CloudOff,
+                                        onClick = {
+                                            runCatching {
+                                                (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(item.id)
+                                                context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE).edit()
+                                                    .remove("sha_${item.id}").remove("app_${item.id}").apply()
+                                                catalogMessage = if (item.status == DownloadManager.STATUS_SUCCESSFUL) "İndirme geçmişi temizlendi." else "İndirme iptal edildi."
+                                            }.onFailure { catalogMessage = it.message ?: "İndirme kaldırılamadı." }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
