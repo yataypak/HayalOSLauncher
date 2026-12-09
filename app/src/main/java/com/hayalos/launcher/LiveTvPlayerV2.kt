@@ -275,9 +275,9 @@ internal fun LiveTvCinemaPlayerV2(
                     "player_volume_up" -> { changeVolume(true); revealControls() }
                     "player_volume_down" -> { changeVolume(false); revealControls() }
                     "player_mute" -> { toggleMute(); revealControls() }
-                    "player_quality" -> runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() }
-                    "player_audio" -> runCatching { TrackSelectionDialogBuilder(context, "Ses dili", activePlayer(), C.TRACK_TYPE_AUDIO).build().show() }
-                    "player_subtitles" -> runCatching { TrackSelectionDialogBuilder(context, "Altyazı", activePlayer(), C.TRACK_TYPE_TEXT).build().show() }
+                    "player_quality" -> if (hasVideoTrack) runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() }
+                    "player_audio" -> if (hasAudioTrack) runCatching { TrackSelectionDialogBuilder(context, "Ses dili", activePlayer(), C.TRACK_TYPE_AUDIO).build().show() }
+                    "player_subtitles" -> if (hasSubtitleTrack) runCatching { TrackSelectionDialogBuilder(context, "Altyazı", activePlayer(), C.TRACK_TYPE_TEXT).build().show() }
                     "player_aspect" -> { aspect = (aspect + 1) % 3; revealControls() }
                     "player_favorite" -> { onFavorite(entry.id, entry.sourceId); revealControls() }
                     "player_mini" -> { mini = true; controlsVisible = false }
@@ -490,8 +490,6 @@ internal fun LiveTvCinemaPlayerV2(
                                 Text(currentProgram?.title ?: entry.group.ifBlank { primarySource?.name ?: "HayalOS Player" },
                                     color = mutedText, fontSize = 9.sp, maxLines = 1)
                             }
-                            PlayerIconButton(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "FAVORİ") { onFavorite(entry.id, entry.sourceId); revealControls() }
-                            PlayerIconButton(Icons.Rounded.PictureInPictureAlt, "KÜÇÜLT") { mini = true }
                             PlayerIconButton(Icons.Rounded.Close, "ÇIK") { onBack() }
                         }
                     }
@@ -580,6 +578,10 @@ internal fun LiveTvCinemaPlayerV2(
                                 p.prepare()
                                 p.playWhenReady = true
                                 revealControls()
+                            }
+                            PlayerAction(if (favorite) "FAVORİDEN ÇIKAR" else "FAVORİYE EKLE",
+                                if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
+                                onFavorite(entry.id, entry.sourceId); revealControls()
                             }
                             PlayerAction("KÜÇÜLT", Icons.Rounded.PictureInPictureAlt, accent) { mini = true }
                         }
