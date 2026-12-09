@@ -1634,9 +1634,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 760.dp
         Column(Modifier.fillMaxSize().padding(if (compact) 10.dp else 16.dp)) {
-            PageHeader(
-                if (settingsOnly || tab == "settings") "IPTV / Akış Ayarları" else "Canlı TV",
-                "Kendi M3U, M3U8 veya Xtream kaynağını ekle",
+            HayalSectionHeader(
+                if (settingsOnly || tab == "settings") "Canlı TV Ayarları" else "Canlı TV",
+                "M3U, M3U8, Xtream kaynakları • ${entries.size} içerik",
                 onBack
             )
             Spacer(Modifier.height(8.dp))
@@ -1892,14 +1892,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                                 ) {
-                                    item { GlassButton("▦  Tümü", Icons.Rounded.LiveTv, selected = activeGroup == "Tümü") { activeGroup = "Tümü" } }
+                                    item { HayalCategoryChip("▦  Tümü", selected = activeGroup == "Tümü", onClick = { activeGroup = "Tümü" }) }
                                     items(liveGenres, key = { "genre:" + it.id }) { category ->
                                         val key = "genre:" + category.id
-                                        GlassButton(category.emoji + "  " + category.title, Icons.Rounded.LiveTv, selected = activeGroup == key) { activeGroup = key }
+                                        HayalCategoryChip(category.emoji + "  " + category.title, selected = activeGroup == key, onClick = { activeGroup = key })
                                     }
                                     items(liveCountries, key = { "country:" + it.id }) { country ->
                                         val key = "country:" + country.id
-                                        GlassButton(country.flag + "  " + country.title, Icons.Rounded.LiveTv, selected = activeGroup == key) { activeGroup = key }
+                                        HayalCategoryChip(country.flag + "  " + country.title, selected = activeGroup == key, onClick = { activeGroup = key })
                                     }
                                 }
                             } else {
