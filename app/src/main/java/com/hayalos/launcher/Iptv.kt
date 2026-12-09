@@ -2025,9 +2025,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         val isFavorite = IptvVault.isFavorite(favorites, item.id, item.sourceId)
                                         val programLine = iptvEpgLine(item, epgPrograms)
                                         FocusBox(
-                                            Modifier.fillMaxWidth().height(if (compactCards) 142.dp else 166.dp),
+                                            Modifier.fillMaxWidth().height(if (compactCards) 142.dp else 166.dp)
+                                                .onFocusChanged { if (it.isFocused) highlightedLiveId = item.sourceId + "|" + item.id },
                                             RoundedCornerShape(17.dp),
-                                            selected = false,
+                                            selected = highlightedLiveId == item.sourceId + "|" + item.id,
                                             onClick = { playerEntry = item }
                                         ) { focused ->
                                             Column(
