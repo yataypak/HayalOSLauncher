@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -51,6 +53,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import kotlin.random.Random
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.widget.Toast
 
 internal object HayalGamePrefs {
     private const val FILE = "hayalos_games"
@@ -71,6 +76,17 @@ internal object HayalGamePrefs {
 
 private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
 private data class HayalInstalledGame(val packageName: String, val title: String)
+
+private fun loadInstalledGameIcon(context: android.content.Context, packageName: String): Bitmap? = runCatching {
+    val drawable = context.packageManager.getApplicationIcon(packageName)
+    val width = drawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(128) ?: 96
+    val height = drawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(128) ?: 96
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    drawable.setBounds(0, 0, width, height)
+    drawable.draw(canvas)
+    bitmap
+}.getOrNull()
 private val hayalGames = listOf(
     HayalGameInfo("2048", "2048", "Bulmaca", "1 oyuncu", "Sayıları birleştir, 2048'e ulaş.", "²⁰⁴⁸"),
     HayalGameInfo("tic", "XOX Arena", "Masa oyunu", "2 oyuncu", "Aynı ekranda sırayla X ve O.", "✕  ○"),
@@ -193,7 +209,11 @@ fun GamesPage(onBack: () -> Unit) {
                             FocusBox(Modifier.height(if (screenWidth >= 900) 76.dp else 62.dp),
                                 RoundedCornerShape(13.dp), onClick = {
                                     runCatching {
-                                        context.packageManager.getLaunchIntentForPackage(game.packageName)?.let { context.startActivity(it) }
+                                        val launchIntent = context.packageManager.getLaunchIntentForPackage(game.packageName)
+                                            ?: error("Bu oyun için başlatma ekranı bulunamadı.")
+                                        context.startActivity(launchIntent)
+                                    }.onFailure {
+                                        Toast.makeText(context, it.message ?: "Oyun açılamadı.", Toast.LENGTH_SHORT).show()
                                     }
                                 }) { focused ->
                                 Row(Modifier.clip(RoundedCornerShape(13.dp))
@@ -205,11 +225,18 @@ fun GamesPage(onBack: () -> Unit) {
                                     .padding(horizontal = 13.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Box(Modifier.clip(RoundedCornerShape(9.dp))
-                                        .background(themeColor(Color(0xFF26384E), LocalTheme.current))
-                                        .padding(8.dp)) {
-                                        androidx.compose.material3.Icon(Icons.Rounded.SportsEsports, null,
-                                            tint = LocalTheme.current.hues.a, modifier = Modifier.height(22.dp))
+                                    val gameIcon = remember(game.packageName) { loadInstalledGameIcon(context, game.packageName) }
+                                    Box(Modifier.size(if (screenWidth >= 900) 46.dp else 38.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(themeColor(Color(0xFF26384E), LocalTheme.current)),
+                                        contentAlignment = Alignment.Center) {
+                                        if (gameIcon != null) {
+                                            Image(bitmap = gameIcon.asImageBitmap(), contentDescription = game.title,
+                                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)))
+                                        } else {
+                                            androidx.compose.material3.Icon(Icons.Rounded.SportsEsports, null,
+                                                tint = LocalTheme.current.hues.a, modifier = Modifier.size(22.dp))
+                                        }
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(game.title, color = Color.White, fontSize = 11.sp,
@@ -240,7 +267,7 @@ fun GamesPage(onBack: () -> Unit) {
                             Text(lastPlayedGame.symbol, color = LocalTheme.current.hues.a, fontSize = 20.sp)
                             Column(Modifier.weight(1f)) {
                                 Text(lastPlayedGame.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Kaldığın oyuna devam et", color = Ink.muted, fontSize = 8.sp)
+                                Text("Son oynadığın oyunu yeniden aç", color = Ink.muted, fontSize = 8.sp)
                             }
                             Text("DEVAM ET  →", color = LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black)
                         }
