@@ -2658,7 +2658,6 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     }
 }
 
-@Composable
 private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset: Int = 0): String {
     if (entry.kind != "live" || programs.isEmpty()) return ""
     val calendar = Calendar.getInstance().apply {
