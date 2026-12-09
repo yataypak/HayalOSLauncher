@@ -540,7 +540,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                                 pendingMenuAction?.cancel()
                                 pendingMenuAction = null
                                 menuLastTapAt = 0L
-                                page = "recent"
+                                if (HayalRemoteAccessibilityService.connected) {
+                                    ctx.sendBroadcast(Intent(HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName))
+                                } else {
+                                    page = "recent"
+                                    Toast.makeText(ctx, "Gerçek açık pencere ekranı için HayalOS Sistem Uygulama Değiştirici erişilebilirlik iznini etkinleştir.", Toast.LENGTH_LONG).show()
+                                }
                             }
                             else -> {
                                 menuLastTapAt = now
