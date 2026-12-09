@@ -143,6 +143,8 @@ internal fun LiveTvCinemaPlayer(
     var mediaDuration by remember { mutableLongStateOf(0L) }
     var activity by remember { mutableIntStateOf(0) }
     val channels = remember(entries) { entries.filter { it.kind == "live" } }
+    val playableEntries = remember(entries) { entries.filter { it.streamUrl.isNotBlank() && it.kind != "series" } }
+    val playbackIndex = playableEntries.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val secondaryCandidates = remember(channels, entry.id, entry.sourceId) { channels.filterNot { it.id == entry.id && it.sourceId == entry.sourceId } }
     val drawerGroups = remember(channels) { listOf("Tümü", "Favoriler") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
@@ -240,16 +242,28 @@ internal fun LiveTvCinemaPlayer(
 
             // Kanal ve medya tuşları, menü açıkken de çalışır.
             when (event.key) {
-                Key.ChannelUp, Key.MediaNext -> {
+                Key.ChannelUp -> {
                     if (entry.kind == "live") channels.getOrNull(channelIndex + 1)?.let(onSelect)
-                    else if (entry.kind != "live" && player.isCurrentMediaItemSeekable) seekBy(10_000L)
+                    overlay = true
+                    activity++
+                    return@onPreviewKeyEvent entry.kind == "live"
+                }
+                Key.ChannelDown -> {
+                    if (entry.kind == "live") channels.getOrNull(channelIndex - 1)?.let(onSelect)
+                    overlay = true
+                    activity++
+                    return@onPreviewKeyEvent entry.kind == "live"
+                }
+                Key.MediaNext -> {
+                    if (entry.kind == "live") channels.getOrNull(channelIndex + 1)?.let(onSelect)
+                    else playableEntries.getOrNull(playbackIndex + 1)?.let(onSelect)
                     overlay = true
                     activity++
                     return@onPreviewKeyEvent true
                 }
-                Key.ChannelDown, Key.MediaPrevious -> {
+                Key.MediaPrevious -> {
                     if (entry.kind == "live") channels.getOrNull(channelIndex - 1)?.let(onSelect)
-                    else if (entry.kind != "live" && player.isCurrentMediaItemSeekable) seekBy(-10_000L)
+                    else playableEntries.getOrNull(playbackIndex - 1)?.let(onSelect)
                     overlay = true
                     activity++
                     return@onPreviewKeyEvent true
@@ -517,13 +531,19 @@ internal fun LiveTvCinemaPlayer(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CinemaAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) {
-                            if(channelIndex > 0) onSelect(channels[channelIndex - 1]); activity++
+                            if (entry.kind == "live") {
+                                if(channelIndex > 0) onSelect(channels[channelIndex - 1])
+                            } else playableEntries.getOrNull(playbackIndex - 1)?.let(onSelect)
+                            activity++
                         }
                         CinemaAction(if(playing) "DURAKLAT" else "OYNAT", if(playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent) {
                             if(playing) player.pause() else player.play(); activity++
                         }
                         CinemaAction("SONRAKİ", Icons.Rounded.SkipNext, accent) {
-                            if(channelIndex >= 0 && channelIndex < channels.lastIndex) onSelect(channels[channelIndex + 1]); activity++
+                            if (entry.kind == "live") {
+                                if(channelIndex >= 0 && channelIndex < channels.lastIndex) onSelect(channels[channelIndex + 1])
+                            } else playableEntries.getOrNull(playbackIndex + 1)?.let(onSelect)
+                            activity++
                         }
                         if(entry.kind != "live") {
                             CinemaAction("10 SN GERİ", Icons.Rounded.Replay10, accent) {
