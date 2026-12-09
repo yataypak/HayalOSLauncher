@@ -245,7 +245,12 @@ internal fun LiveTvCinemaPlayer(
                     else { overlay = true; activity++ }
                     true
                 }
-                Key.DirectionCenter, Key.Enter -> { overlay = true; activity++; true }
+                Key.DirectionCenter, Key.Enter -> {
+                    if(miniMode) miniMode = false
+                    overlay = true
+                    activity++
+                    true
+                }
                 Key.Menu, Key.Info -> { overlay = true; drawer = true; activity++; true }
                 else -> false
             }
@@ -355,6 +360,7 @@ internal fun LiveTvCinemaPlayer(
                 .pointerInput(entry.kind, mediaDuration) {
                     detectTapGestures(
                         onTap = {
+                            if(miniMode) miniMode = false
                             overlay = true
                             activity++
                         },
