@@ -393,14 +393,52 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
     val h = LocalTheme.current.hues
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        HayalSectionHeader("Uygulama Merkezi", list.size.toString() + " uygulama • uzun bas veya Menü tuşu: seçenekler", onBack) {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                GlassButton("Sıralama: " + sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], Icons.Rounded.Tune) { cfg.cycle("sort", cfg.sort, 7) }
-                GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
+        Row(Modifier.fillMaxWidth().padding(bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("TÜM UYGULAMALAR", color = Ink.text, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                Text("${list.size} uygulama • Kumanda ile gezin, OK ile aç, uzun bas veya Menü ile seçenekler",
+                    color = Ink.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FocusBox(Modifier.size(42.dp), RoundedCornerShape(13.dp), onClick = { ui.go("search") }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, null, tint = if(focused) Color.White else Ink.muted) }
+                }
+                FocusBox(Modifier.size(42.dp), RoundedCornerShape(13.dp), onClick = { cfg.cycle("sort", cfg.sort, 7) }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Sort, null, tint = if(focused) Color.White else Ink.muted) }
+                }
+                FocusBox(Modifier.size(42.dp), RoundedCornerShape(13.dp), onClick = onBack) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ArrowBack, null, tint = if(focused) Color.White else Ink.muted) }
+                }
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp).focusRestorer().focusGroup()) {
-            items(AppTabs) { t -> HayalCategoryChip(t, selected = tab == t, onClick = { tab = t }) }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 13.dp).focusRestorer().focusGroup()) {
+            items(AppTabs) { t ->
+                val categoryIcon = when (t) {
+                    "Tümü" -> Icons.Rounded.Apps
+                    "Kullanıcı" -> Icons.Rounded.Person
+                    "Sistem" -> Icons.Rounded.Settings
+                    "Oyun" -> Icons.Rounded.SportsEsports
+                    "Medya" -> Icons.Rounded.PlayCircle
+                    "Favoriler" -> Icons.Rounded.Star
+                    "Son kullanılan" -> Icons.Rounded.History
+                    "Son yüklenen" -> Icons.Rounded.NewReleases
+                    else -> Icons.Rounded.VisibilityOff
+                }
+                FocusBox(Modifier.height(54.dp), RoundedCornerShape(15.dp), selected = tab == t, onClick = { tab = t }) { focused ->
+                    val active = focused || tab == t
+                    Row(Modifier.clip(RoundedCornerShape(15.dp))
+                        .background(if(active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
+                        .border(1.dp, if(active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
+                        .padding(horizontal=15.dp, vertical=9.dp),
+                        verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Icon(categoryIcon, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
+                        Text(t, color=if(active) Color.White else Ink.muted, fontSize=10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
+                    }
+                }
+            }
         }
         if (list.isEmpty()) Text(
             when (tab) { "Favoriler" -> "Henüz favori yok."; "Son kullanılan" -> "Henüz uygulama açılmadı."; "Gizli" -> "Gizli uygulama yok."; else -> "Bu kategoride uygulama yok." },
