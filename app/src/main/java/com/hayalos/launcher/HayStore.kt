@@ -494,7 +494,15 @@ fun HayStorePage(onBack: () -> Unit) {
                     }
                 }
                 val result = sourceResults.flatMap { it.second }
-                    .distinctBy { it.packageName.ifBlank { it.id }.lowercase(java.util.Locale.ROOT) }
+                    .groupBy { it.packageName.ifBlank { it.id }.lowercase(java.util.Locale.ROOT) }
+                    .values
+                    .mapNotNull { candidates ->
+                        candidates.maxWithOrNull(
+                            compareBy<TvStoreCatalogApp> { it.versionCode }
+                                .thenBy { it.releases.size }
+                                .thenBy { it.apks.size }
+                        )
+                    }
                 if (result.isEmpty()) error("Kayıtlı katalog kaynaklarından uygulama alınamadı. Kaynak adreslerini kontrol et.")
                 val updates = result.filter { app ->
                     val installed = installedHayStoreVersionCode(context, app.packageName)
