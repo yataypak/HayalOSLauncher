@@ -1688,6 +1688,30 @@ private fun MosaicShelfDivider() {
     )
 }
 
+private fun turkishPosterKindLabel(rawKind: String): String {
+    val key = rawKind.trim().lowercase(Locale.ROOT)
+        .replace('-', '_').replace(' ', '_')
+    return when {
+        key in setOf("movie", "film", "movies", "feature", "feature_film") -> "FİLM"
+        key in setOf("series", "tv_series", "show", "season", "episode", "tv_episode") -> "DİZİ"
+        key in setOf("live", "channel", "channels", "tv", "live_tv") -> "KANAL"
+        key.contains("documentary") || key == "doc" -> "BELGESEL"
+        key.contains("animation") || key.contains("cartoon") || key == "anime" -> "ANİMASYON"
+        key.contains("sport") -> "SPOR"
+        key.contains("music") || key == "audio" || key == "song" -> "MÜZİK"
+        key.contains("game") -> "OYUN"
+        key.contains("news") -> "HABER"
+        key.contains("kids") || key.contains("children") -> "ÇOCUK"
+        key.contains("trailer") -> "FRAGMAN"
+        key.contains("podcast") -> "PODCAST"
+        key.contains("concert") -> "KONSER"
+        key.contains("talk") -> "SÖYLEŞİ"
+        key.contains("short") -> "KISA FİLM"
+        key.isBlank() -> "DİĞER"
+        else -> key.replace('_', ' ').uppercase(Locale("tr", "TR"))
+    }
+}
+
 @Composable
 private fun MosaicContentShelf(
     title: String,
@@ -1833,12 +1857,7 @@ private fun MosaicContentShelf(
                                     .padding(horizontal = 5.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    when (item.kind.lowercase(Locale.ROOT)) {
-                                        "movie", "film", "movies" -> "FİLM"
-                                        "series", "tv_series", "show" -> "DİZİ"
-                                        "live", "channel", "channels", "tv" -> "KANAL"
-                                        else -> "İÇERİK"
-                                    },
+                                    turkishPosterKindLabel(item.kind),
                                     color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1
                                 )
