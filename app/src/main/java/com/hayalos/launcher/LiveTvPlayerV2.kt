@@ -254,6 +254,10 @@ internal fun LiveTvCinemaPlayerV2(
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 when (intent?.getStringExtra("command")) {
+                    "player_play_pause" -> { togglePlay(); revealControls() }
+                    "player_volume_up" -> { changeVolume(true); revealControls() }
+                    "player_volume_down" -> { changeVolume(false); revealControls() }
+                    "player_mute" -> { toggleMute(); revealControls() }
                     "player_quality" -> runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() }
                     "player_audio" -> runCatching { TrackSelectionDialogBuilder(context, "Ses dili", activePlayer(), C.TRACK_TYPE_AUDIO).build().show() }
                     "player_subtitles" -> runCatching { TrackSelectionDialogBuilder(context, "Altyazı", activePlayer(), C.TRACK_TYPE_TEXT).build().show() }
