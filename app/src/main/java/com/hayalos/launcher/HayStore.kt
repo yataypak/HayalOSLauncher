@@ -474,13 +474,7 @@ fun HayStorePage(onBack: () -> Unit) {
             .padding(horizontal = 22.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton("Geri", Icons.Rounded.ArrowBack, onClick = onBack)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("HAYSTORE", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 19.sp, fontWeight = FontWeight.Black)
-                Text("Uygulama mağazası • Keşfet, indir ve paylaş", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 10.sp)
-            }
+        HayalSectionHeader("HayStore", "Uygulama mağazası • Keşfet, indir ve paylaş", onBack) {
             GlassButton(if (busy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
@@ -494,13 +488,7 @@ fun HayStorePage(onBack: () -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("Keşfet", "TV Kataloğu", "Kaynaklar", "Paylaş", "Hesabım").forEach { item ->
-                FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(11.dp), selected = tab == item, onClick = { tab = item }) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
-                        .background(if (focused || tab == item) themeColor(Color(0xFF24465A), LocalTheme.current) else themeColor(Color(0xFF151E2A), LocalTheme.current)),
-                        contentAlignment = Alignment.Center) {
-                        Text(item, color = if (focused || tab == item) themeColor(Color(0xFFFFD36F), LocalTheme.current) else themeColor(Color(0xFFD4DFEB), LocalTheme.current), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                HayalCategoryChip(item, selected = tab == item, onClick = { tab = item }, modifier = Modifier.weight(1f))
             }
         }
         if (server.isNotBlank()) {
