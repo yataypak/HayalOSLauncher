@@ -1,6 +1,5 @@
 package com.hayalos.launcher
 
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -8,15 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,11 +16,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,266 +33,156 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class HayalRelease(
-    val tag: String,
-    val title: String,
-    val notes: String,
-    val pageUrl: String,
-    val apkUrl: String,
-    val publishedAt: String,
-    val apkSize: Long,
-    val sha256: String
-)
+private fun updateReleaseNoteLines(body: String): List<String> = body
+    .lineSequence()
+    .map { it.trim() }
+    .filter { line ->
+        line.isNotBlank() &&
+            line !in setOf("---", "___", "***") &&
+            !line.startsWith("Sürüm:", true) &&
+            !line.startsWith("Kaynak commit:", true) &&
+            !line.startsWith("Full Changelog", true) &&
+            !line.startsWith("https://github.com/", true)
+    }
+    .take(40)
+    .toList()
 
-private fun compareVersionLabels(a: String, b: String): Int = HayalUpdateEngine.compareVersions(a, b)
-
-private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): HayalRelease? {
-    val found = HayalUpdateEngine.findLatest(debugBuild, context) ?: return null
-    return HayalRelease(found.tag, found.title, found.notes, found.pageUrl, found.apkUrl, found.publishedAt, found.apkSize, found.sha256)
-}
-
-private fun formatReleaseDate(raw: String): String {
+private fun updateDateLabel(raw: String): String {
     if (raw.isBlank()) return "Yayın tarihi belirtilmemiş"
     return runCatching {
-        val source = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-        source.timeZone = java.util.TimeZone.getTimeZone("UTC")
-        val date = source.parse(raw) ?: return@runCatching "Yayın tarihi belirtilmemiş"
+        val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }
+        val date = parser.parse(raw) ?: return@runCatching "Yayın tarihi belirtilmemiş"
         SimpleDateFormat("dd MMMM yyyy • HH:mm", Locale("tr", "TR")).format(date)
     }.getOrDefault("Yayın tarihi belirtilmemiş")
 }
 
-private fun releaseNoteLines(body: String): List<String> = body
-    .lineSequence()
-    .map { it.trim().replace(Regex("^[-*•]+\\s*"), "").replace(Regex("^\\d+[.)]\\s*"), "") }
-    .map { it.replace(Regex("^#{1,6}\\s*"), "").replace("**", "").replace("`", "").trim() }
-    .filter { line ->
-        line.isNotBlank() &&
-            line !in setOf("---", "___", "***") &&
-            !line.equals("Bu sürümde neler değişti?", ignoreCase = true) &&
-            !line.startsWith("Full Changelog", ignoreCase = true) &&
-            !line.startsWith("Sürüm:", ignoreCase = true) &&
-            !line.startsWith("Kaynak commit:", ignoreCase = true) &&
-            !line.startsWith("https://github.com/", ignoreCase = true)
-    }
-    .distinct()
-    .take(30)
-    .toList()
-
-private suspend fun downloadAndInstallHayalApk(context: Context, release: HayalRelease, onProgress: (Int) -> Unit): String {
-    val update = HayalUpdateRelease(
-        release.tag, release.title, release.notes, release.pageUrl, release.apkUrl,
-        release.publishedAt, release.apkSize, release.sha256
-    )
-    return HayalUpdateEngine.downloadAndInstall(context, update, onProgress)
-}
-
-private fun translateReleaseTerms(value: String): String {
-    val translations = listOf(
-        "swipe" to "kaydırma", "channel" to "kanal", "channels" to "kanallar",
-        "quality" to "kalite", "video" to "video", "player" to "oynatıcı",
-        "playback" to "oynatım", "overlay" to "ekran üstü panel", "remote" to "kumanda",
-        "mobile" to "mobil", "sidebar" to "yan menü", "menu" to "menü",
-        "category" to "kategori", "categories" to "kategoriler", "filter" to "filtre",
-        "horizontal" to "yatay", "scroll" to "kaydırma", "release notes" to "sürüm notları",
-        "changelog" to "değişiklik listesi", "update" to "güncelleme",
-        "startup" to "başlangıç", "performance" to "performans", "bug" to "hata",
-        "crash" to "çökme", "error" to "hata", "fix" to "düzeltme",
-        "feature" to "özellik", "settings" to "ayarlar", "favorites" to "favoriler",
-        "movie" to "film", "movies" to "filmler", "series" to "diziler",
-        "episode" to "bölüm", "game" to "oyun", "games" to "oyunlar",
-        "theme" to "tema", "design" to "tasarım", "layout" to "yerleşim",
-        "icon" to "simge", "icons" to "simgeler", "build" to "derleme",
-        "compile" to "derleme", "navigation" to "gezinme", "gesture" to "hareket",
-        "gestures" to "hareketler", "support" to "desteği", "improved" to "iyileştirildi"
-    )
-    var result = value
-    translations.sortedByDescending { it.first.length }.forEach { (english, turkish) ->
-        result = result.replace(english, turkish, ignoreCase = true)
-    }
-    return result.trim().replaceFirstChar { it.uppercase(Locale("tr", "TR")) }
-}
-
-private fun localizeReleaseLine(raw: String): Pair<String, String> {
-    val value = raw.lowercase(Locale.ROOT)
-    val group = when {
-        listOf("fix", "bug", "crash", "error", "resolve", "hata", "düzelt").any(value::contains) -> "DÜZELTMELER"
-        listOf("performance", "optim", "speed", "startup", "cache", "performans", "hız").any(value::contains) -> "PERFORMANS"
-        listOf("theme", "design", "interface", "layout", "visual", "arayüz", "tema", "tasarım").any(value::contains) -> "TASARIM"
-        listOf("add", "feature", "implement", "introduc", "new ", "ekle", "özellik").any(value::contains) -> "YENİ ÖZELLİKLER"
-        else -> "DİĞER GELİŞTİRMELER"
-    }
-    val description = when {
-        listOf("iptv", "live tv", "live television").any(value::contains) ->
-            when {
-                listOf("epg", "guide", "program").any(value::contains) ->
-                    "Canlı TV: Elektronik yayın rehberi ve program bilgilerinin gösterimi geliştirildi."
-                listOf("player", "playback", "stream", "channel", "zap").any(value::contains) ->
-                    "Canlı TV: Kanal listesi, yayın açma ve oynatıcı kullanım deneyimi iyileştirildi."
-                listOf("source", "playlist", "m3u", "xtream").any(value::contains) ->
-                    "Canlı TV: Yayın kaynağı ekleme, yönetme ve liste yenileme işlemleri geliştirildi."
-                else -> "Canlı TV: IPTV bölümünde kullanım ve kararlılık iyileştirmeleri yapıldı."
-            }
-        listOf("haystore", "app store", "application store").any(value::contains) ->
-            "HayStore: Uygulama kataloğu, kategori gezinmesi ve uygulama yönetimi geliştirildi."
-        listOf("game", "games", "game center", "xox", "connect four").any(value::contains) ->
-            "Oyunlar: Oyun kütüphanesi, kumanda ile gezinme ve oyun açma deneyimi geliştirildi."
-        listOf("widget", "widgets").any(value::contains) ->
-            "Widget'lar: Yerleşim, düzenleme ve kullanım davranışları iyileştirildi."
-        listOf("update center", "updater", "release", "download", "install", "update").any(value::contains) ->
-            "Güncelleme Merkezi: Sürüm kontrolü, indirme ve güvenli kurulum adımları geliştirildi."
-        listOf("focus", "d-pad", "remote", "navigation", "key event").any(value::contains) ->
-            "TV kumandası: Odak yönetimi ve yön tuşlarıyla gezinme davranışı iyileştirildi."
-        listOf("theme", "design", "interface", "layout", "visual", "ui").any(value::contains) ->
-            "Arayüz: Ekran düzeni, görsel bütünlük ve kullanım kolaylığı geliştirildi."
-        listOf("startup", "performance", "memory", "cache", "speed", "optim").any(value::contains) ->
-            "Performans: Bellek kullanımı, açılış süresi ve genel akıcılık iyileştirildi."
-        listOf("security", "permission", "keystore", "signature", "sha-256").any(value::contains) ->
-            "Güvenlik: İzin ve doğrulama kontrolleri güçlendirildi."
-        listOf("build", "compile", "gradle", "dependency").any(value::contains) ->
-            "Sistem: Derleme ve bileşen uyumluluğu iyileştirildi."
-        listOf("fix", "bug", "crash", "error", "resolve").any(value::contains) ->
-            "Hata düzeltmesi: Kararlılığı etkileyen sorunlar giderildi."
-        listOf("add", "feature", "implement", "introduc", "new ").any(value::contains) ->
-            "Yeni özellik: Uygulamanın kullanımını geliştiren yenilikler eklendi."
-        else -> "Genel iyileştirme: Uygulamanın kararlılığı ve kullanım deneyimi geliştirildi."
-    }
-    return group to description
-}
-
 @Composable
 fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
-    val ctx = LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    var release by remember { mutableStateOf<HayalRelease?>(null) }
-    var message by remember { mutableStateOf("GitHub yayınları kontrol ediliyor…") }
-    var lastCheck by remember { mutableLongStateOf(maxOf(prefs.getLong("last_check_time", 0L), prefs.getLong("last_auto_check", 0L))) }
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var checking by remember { mutableStateOf(true) }
+    var check by remember { mutableStateOf<HayalUpdateCheck?>(null) }
+    var lastCheck by remember { mutableLongStateOf(prefs.getLong("last_check_time", 0L)) }
+    var installing by remember { mutableStateOf(false) }
+    var progress by remember { mutableIntStateOf(0) }
+    var installState by remember { mutableStateOf(prefs.getString("install_state", "").orEmpty()) }
+    var installMessage by remember { mutableStateOf(prefs.getString("install_message", "").orEmpty()) }
     var contentChecking by remember { mutableStateOf(false) }
     var contentMessage by remember { mutableStateOf("İçerik katalogları kontrol edilmeyi bekliyor.") }
-    var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(ctx)) }
-    var installing by remember { mutableStateOf(false) }
-    var installProgress by remember { mutableIntStateOf(0) }
-    var installMessage by remember { mutableStateOf(prefs.getString("install_message", "").orEmpty()) }
-    var installState by remember { mutableStateOf(prefs.getString("install_state", "").orEmpty()) }
-    val scope = rememberCoroutineScope()
+    var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(context)) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            val latestMessage = prefs.getString("install_message", "").orEmpty()
-            val latestState = prefs.getString("install_state", "").orEmpty()
-            if (latestMessage != installMessage) installMessage = latestMessage
-            if (latestState != installState) installState = latestState
-            delay(800)
-        }
+    LaunchedEffect(refreshKey) {
+        checking = true
+        check = withContext(Dispatchers.IO) { HayalUpdateManager.checkForUpdate(context) }
+        lastCheck = prefs.getLong("last_check_time", System.currentTimeMillis())
+        checking = false
     }
 
-    LaunchedEffect(refresh) {
-        loading = true
-        val check = runCatching { withContext(Dispatchers.IO) { fetchLatestHayalRelease(BuildConfig.DEBUG || ctx.packageName.endsWith(".debug"), ctx) } }
-        release = check.getOrNull()
-        message = when {
-            check.isFailure -> "Güncelleme kontrolü başarısız: ${check.exceptionOrNull()?.message ?: "bağlantı hatası"}"
-            release == null -> "Bu kanal için APK içeren uygun GitHub yayını bulunamadı."
-            else -> if (prefs.getBoolean("catalog_using_cache", false)) "Son doğrulanmış yayın kataloğu önbellekten açıldı." else "GitHub sürümü başarıyla alındı."
-        }
-        val now = System.currentTimeMillis()
-        prefs.edit().putLong("last_check_time", now).apply()
-        lastCheck = now; loading = false
-    }
-    val current = BuildConfig.VERSION_NAME
-    val isNewer = release?.tag?.let { compareVersionLabels(it, current) > 0 } == true
-    val notes = remember(release?.notes) { release?.notes?.let(::releaseNoteLines).orEmpty().map(::localizeReleaseLine).groupBy({ it.first }, { it.second }) }
-    val checkedText = if (lastCheck > 0L) SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("tr", "TR")).format(Date(lastCheck)) else "Henüz kontrol edilmedi"
+    val release = check?.release
+    val isNewer = release?.let { HayalUpdateManager.compareVersions(it.tag, BuildConfig.VERSION_NAME) > 0 } == true
+    val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
+    val currentVersion = BuildConfig.VERSION_NAME
+    val checkedText = if (lastCheck > 0L) {
+        SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("tr", "TR")).format(Date(lastCheck))
+    } else "Henüz kontrol edilmedi"
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        PageHeader("Güncelleme Merkezi", "Yeni sürümler • yenilikler • güvenli kurulum", onBack)
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(
-                    themeColor(Color(0xFF101E31), LocalTheme.current),
-                    themeColor(Color(0xFF17243A), LocalTheme.current),
-                    themeColor(Color(0xFF102C32), LocalTheme.current)
-                )))
-                .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .30f), RoundedCornerShape(26.dp))
-                .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("HAYALOS  /  GÜNCELLEME MERKEZİ", color = LocalTheme.current.hues.a, fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                    Text("Sistemin güncel kalsın.", color = Color.White, fontSize = 25.sp,
-                        fontWeight = FontWeight.ExtraBold)
-                    Text("Güvenli sürüm kontrolü ve tek noktadan kurulum", color = Color(0xFFB9C7D8),
-                        fontSize = 11.sp)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        PageHeader("Güncelleme Merkezi", "Sürüm kontrolü • güvenli indirme • Android kurulum onayı", onBack)
+
+        Panel(Modifier.fillMaxWidth(), "HayalOS sürüm durumu") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("YÜKLÜ SÜRÜM", color = Ink.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(currentVersion, color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(if (debugChannel) "Geliştirme kanalı" else "Dağıtım kanalı", color = Ink.muted, fontSize = 11.sp)
                 }
-                Box(Modifier.size(62.dp).clip(CircleShape)
-                    .background(LocalTheme.current.hues.a.copy(alpha = .14f))
-                    .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .48f), CircleShape),
-                    contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    androidx.compose.material3.Icon(Icons.Rounded.SystemUpdate, null,
-                        tint = LocalTheme.current.hues.a, modifier = Modifier.size(31.dp))
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(54.dp).clip(CircleShape).background(LocalTheme.current.hues.a.copy(alpha = .13f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.material3.Icon(
+                        Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = LocalTheme.current.hues.a,
+                        modifier = Modifier.size(28.dp)
+                    )
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .13f)))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                    .background(Color.White.copy(alpha = .055f)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("YÜKLÜ SÜRÜM", color = Color(0xFF9EADC1), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text(current, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                    .background(Color.White.copy(alpha = .055f)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("GÜNCELLEME KANALI", color = Color(0xFF9EADC1), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text(if (BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) "GELİŞTİRME SÜRÜMÜ" else "KARARLI SÜRÜM",
-                        color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(
-                    when { loading -> Color(0xFFFFC857); isNewer -> Color(0xFF69D99A); release != null -> Color(0xFF69D99A); else -> Color(0xFFFF8A80) }
-                ))
-                Text(
-                    when { loading -> "Yayın sunucusu kontrol ediliyor"; isNewer -> "Yeni sürüm indirilmeye hazır"; release != null -> "Bu kanal için en güncel yayın bulundu"; else -> "Yayın bilgisine ulaşılamadı" },
-                    color = Color(0xFFE3EAF3), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(7.dp).clip(CircleShape).background(
+                        when {
+                            checking -> Color(0xFFFFC857)
+                            check?.failed == true -> Color(0xFFFF8A80)
+                            isNewer -> Color(0xFF69D99A)
+                            else -> Color(0xFF69D99A)
+                        }
+                    )
                 )
-                Spacer(Modifier.weight(1f))
-                Text("Son kontrol: $checkedText", color = Color(0xFF9EADC1), fontSize = 8.sp)
+                Text(
+                    when {
+                        checking -> "GitHub yayınları kontrol ediliyor"
+                        check?.failed == true -> "Sürüm kontrolünde bağlantı hatası"
+                        isNewer -> "Yeni sürüm bulundu"
+                        release != null -> "HayalOS güncel"
+                        else -> check?.message ?: "Yayın bilgisi bekleniyor"
+                    },
+                    color = Ink.text,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)
+                )
+                Text("Son kontrol: $checkedText", color = Ink.muted, fontSize = 9.sp)
             }
-            GlassButton(if (loading) "Sürümler kontrol ediliyor…" else "Güncellemeleri kontrol et",
-                Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { if (!loading && !installing) refresh++ }
+            if (check?.message?.isNotBlank() == true) {
+                Text(check!!.message, color = Ink.muted, fontSize = 10.sp)
+            }
+            GlassButton(
+                if (checking) "Sürümler kontrol ediliyor…" else "Güncellemeleri kontrol et",
+                Icons.Rounded.Refresh,
+                Modifier.fillMaxWidth()
+            ) {
+                if (!checking && !installing) refreshKey++
+            }
         }
 
-        Panel(Modifier.fillMaxWidth(), "Sürüm bilgisi") {
-            if (loading) Text("Uyumlu sürüm ve değişiklik notları getiriliyor…", color = Ink.muted, fontSize = 11.sp)
-            else if (release == null) {
-                Text(message, color = Ink.muted, fontSize = 12.sp)
-                Text("Son kontrol: $checkedText", color = Ink.muted, fontSize = 10.sp)
+        Panel(Modifier.fillMaxWidth(), "Yayın bilgisi") {
+            if (checking) {
+                Text("Sürüm bilgileri güvenli bağlantı üzerinden alınıyor…", color = Ink.muted, fontSize = 11.sp)
+            } else if (release == null) {
+                Text(check?.message ?: "Bu kanal için uygun yayın bulunamadı.", color = Ink.muted, fontSize = 11.sp)
             } else {
-                val r = release!!
                 Text(if (isNewer) "YENİ SÜRÜM" else "SON YAYIN", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text("HayalOS güncellemesi", color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text(r.tag, color = Ink.muted, fontSize = 11.sp)
-                Text("Yayın tarihi: ${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
-                Text(if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni." else "Cihazındaki sürüm bu yayınla aynı veya daha yeni.", color = Ink.text, fontSize = 11.sp)
+                Text(release.title, color = Ink.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(release.tag, color = Ink.muted, fontSize = 11.sp)
+                Text("Yayın tarihi: ${updateDateLabel(release.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
+                Text(
+                    if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni." else "Cihazındaki sürüm bu yayından daha yeni veya aynı.",
+                    color = Ink.text,
+                    fontSize = 11.sp
+                )
                 if (isNewer) {
                     GlassButton(
                         if (installing) "Güncelleme hazırlanıyor…" else "Güncellemeyi indir ve kur",
@@ -309,115 +191,117 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     ) {
                         if (!installing) {
                             installing = true
-                            installProgress = 0
+                            progress = 0
                             installMessage = "Güncelleme indiriliyor ve doğrulanıyor…"
-                            prefs.edit().putString("install_state", "downloading")
-                                .putString("install_message", installMessage).apply()
+                            installState = "downloading"
+                            prefs.edit().putString("install_state", installState).putString("install_message", installMessage).apply()
                             scope.launch {
-                                val result = downloadAndInstallHayalApk(ctx, r, { value ->
-                                    scope.launch { installProgress = value }
-                                })
+                                val result = HayalUpdateManager.downloadAndInstall(context, release) { value ->
+                                    scope.launch { progress = value }
+                                }
                                 installMessage = prefs.getString("install_message", result).orEmpty().ifBlank { result }
+                                installState = prefs.getString("install_state", "failed").orEmpty()
                                 installing = false
-                                Toast.makeText(ctx, installMessage, Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, installMessage, Toast.LENGTH_LONG).show()
                             }
                         }
                     }
                     if (installing) {
-                        androidx.compose.material3.LinearProgressIndicator(
-                            progress = { installProgress / 100f },
+                        LinearProgressIndicator(
+                            progress = { progress / 100f },
                             modifier = Modifier.fillMaxWidth(),
                             color = LocalTheme.current.hues.a
                         )
-                        Text("%$installProgress • İndirme, dosya doğrulama ve Android kurulum hazırlığı",
-                            color = Ink.muted, fontSize = 10.sp)
+                        Text("%$progress • İndirme ve güvenlik doğrulaması", color = Ink.muted, fontSize = 10.sp)
                     }
-                    if (installMessage.isNotBlank()) Text(installMessage, color = LocalTheme.current.hues.a, fontSize = 11.sp)
                 }
             }
         }
 
         if (installState.isNotBlank() && installState !in setOf("idle", "none")) {
             Panel(Modifier.fillMaxWidth(), "Kurulum durumu") {
-                val statusText = when (installState) {
+                val label = when (installState) {
                     "downloading" -> "Güncelleme indiriliyor ve hazırlanıyor."
-                    "submitted" -> "Güncelleme Android kurulum sistemine gönderildi."
+                    "submitted" -> "APK doğrulandı ve Android kurulum sistemine gönderildi."
                     "awaiting_confirmation" -> "Android kurulum onayı bekleniyor."
-                    "confirmation_blocked" -> "Android onay ekranı otomatik açılamadı."
-                    "confirmation_missing" -> "Android kurulum onayı alınamadı. Güncellemeyi yeniden başlat."
-                    "permission_required" -> "Android ayarlarından HayalOS'a APK yükleme izni vermen gerekiyor."
+                    "confirmation_blocked" -> "Android kurulum ekranı otomatik açılamadı."
+                    "confirmation_missing" -> "Android kurulum onayı alınamadı."
+                    "permission_required" -> "HayalOS için APK yükleme izni gerekli."
                     "completed" -> "Güncelleme başarıyla tamamlandı."
                     "failed" -> "Güncelleme kurulamadı."
                     else -> installMessage.ifBlank { "Kurulum durumu: $installState" }
                 }
-                Text(statusText, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 if (installMessage.isNotBlank()) Text(installMessage, color = Ink.muted, fontSize = 11.sp)
                 if (installState == "permission_required") {
                     GlassButton("APK yükleme iznini aç", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
-                        val permissionIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
+                        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        runCatching { ctx.startActivity(permissionIntent) }
-                            .onFailure { Toast.makeText(ctx, "Android APK yükleme ayarları açılamadı.", Toast.LENGTH_LONG).show() }
+                        runCatching { context.startActivity(intent) }
+                            .onFailure { Toast.makeText(context, "Android APK yükleme ayarları açılamadı.", Toast.LENGTH_LONG).show() }
                     }
                 }
                 if (installState == "awaiting_confirmation" || installState == "confirmation_blocked") {
                     GlassButton("Android kurulum onayını aç", Icons.Rounded.SystemUpdate, Modifier.fillMaxWidth()) {
-                        val savedIntent = prefs.getString("install_confirmation_intent", null)
-                        val opened = runCatching {
-                            require(!savedIntent.isNullOrBlank()) { "Bekleyen kurulum onayı bulunamadı. Güncellemeyi yeniden indir." }
-                            val confirmation = Intent.parseUri(savedIntent, Intent.URI_INTENT_SCHEME)
+                        val saved = prefs.getString("install_confirmation_intent", null)
+                        val result = runCatching {
+                            require(!saved.isNullOrBlank()) { "Bekleyen kurulum onayı bulunamadı. Güncellemeyi yeniden indir." }
+                            val confirmation = Intent.parseUri(saved, Intent.URI_INTENT_SCHEME)
                             confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                            ctx.startActivity(confirmation)
+                            context.startActivity(confirmation)
                         }
-                        if (opened.isFailure) {
-                            val detail = opened.exceptionOrNull()?.message ?: "bilinmeyen hata"
-                            installMessage = "Android kurulum ekranı açılamadı: $detail"
+                        if (result.isFailure) {
+                            installMessage = "Kurulum ekranı açılamadı: ${result.exceptionOrNull()?.message ?: "bilinmeyen hata"}"
                             prefs.edit().putString("install_message", installMessage).apply()
-                            Toast.makeText(ctx, installMessage, Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, installMessage, Toast.LENGTH_LONG).show()
                         }
-                    }
-                    GlassButton("HayalOS bildirim ayarları", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
-                        val settingsIntent = if (Build.VERSION.SDK_INT >= 26) {
-                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                        } else {
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
-                        }
-                        runCatching { ctx.startActivity(settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            .onFailure { Toast.makeText(ctx, "Bildirim ayarları açılamadı.", Toast.LENGTH_LONG).show() }
                     }
                 }
             }
         }
 
-        if (notes.isNotEmpty()) Panel(Modifier.fillMaxWidth(), "Bu güncellemede neler değişti?") {
-            listOf("YENİ ÖZELLİKLER", "DÜZELTMELER", "PERFORMANS", "TASARIM", "DİĞER GELİŞTİRMELER").filter { notes[it]?.isNotEmpty() == true }.forEach { heading ->
-                Text(heading, color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                notes[heading].orEmpty().forEach { line ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text("✦", color = LocalTheme.current.hues.a, fontSize = 13.sp)
-                        Text(line, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    }
+        val notes = remember(release?.notes) { release?.notes?.let(::updateReleaseNoteLines).orEmpty() }
+        if (notes.isNotEmpty()) {
+            Panel(Modifier.fillMaxWidth(), "Bu sürümde neler değişti?") {
+                notes.forEach { line ->
+                    Text(line, color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(vertical = 3.dp))
                 }
             }
         }
 
-        Panel(Modifier.fillMaxWidth(), "İçerik güncellemeleri") {
-            Text("Duvar kâğıdı kategorileri ve çevrim içi kataloglar, uygulamanın tamamını güncellemeden yenilenebilir.", color = Ink.muted, fontSize = 11.sp)
+        Panel(Modifier.fillMaxWidth(), "İçerik katalogları") {
+            Text(
+                "Duvar kâğıdı kategorileri gibi uygulama kodu içermeyen kataloglar ayrı ve doğrulanmış veri akışıyla güncellenir.",
+                color = Ink.muted,
+                fontSize = 11.sp
+            )
             Text(contentMessage, color = LocalTheme.current.hues.a, fontSize = 10.sp)
-            if (contentLastCheck > 0L) Text("Son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck)), color = Ink.muted, fontSize = 9.sp)
-            GlassButton(if (contentChecking) "Kataloglar kontrol ediliyor…" else "İçerikleri şimdi kontrol et", Icons.Rounded.Refresh) {
+            if (contentLastCheck > 0L) {
+                Text(
+                    "Son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck)),
+                    color = Ink.muted,
+                    fontSize = 9.sp
+                )
+            }
+            GlassButton(if (contentChecking) "Kataloglar kontrol ediliyor…" else "Katalogları şimdi kontrol et", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
                 if (!contentChecking) {
-                    contentChecking = true;
+                    contentChecking = true
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { RemoteContentUpdates.checkAndInstall(ctx) } }
-                        contentMessage = result.fold({ it.message }, { "İçerik güncellemesi başarısız: ${it.message ?: "bağlantı hatası"}" })
-                        contentLastCheck = RemoteContentUpdates.lastCheck(ctx); contentChecking = false
+                        val result = withContext(Dispatchers.IO) { runCatching { RemoteContentUpdates.checkAndInstall(context) } }
+                        contentMessage = result.fold({ it.message }, { "Katalog güncellemesi başarısız: ${it.message ?: "bağlantı hatası"}" })
+                        contentLastCheck = RemoteContentUpdates.lastCheck(context)
+                        contentChecking = false
                     }
                 }
             }
         }
+
         Panel(Modifier.fillMaxWidth(), "Güvenli kurulum") {
-            Text("APK, ortak İndirilenler klasörüne kaydedilmez; HayalOS'un özel kurulum oturumuna aktarılır. Son onayı Android'in güvenli paket yükleyicisi verir.", color = Ink.muted, fontSize = 10.sp)
+            Text(
+                "İndirilen dosyanın boyutu ve SHA-256 özeti kontrol edilir. Ardından paket adı, sürüm numarası ve kurulu HayalOS imzası doğrulanır. Son kurulum onayını Android verir.",
+                color = Ink.muted,
+                fontSize = 10.sp
+            )
         }
     }
 }
