@@ -1303,6 +1303,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var guideDayOffset by rememberSaveable { mutableStateOf(0) }
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var highlightedLiveId by remember { mutableStateOf("") }
     var addError by remember { mutableStateOf("") }
     var pendingCommunitySource by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val displayPrefs = remember(context) { context.getSharedPreferences("hayalos_iptv_display", Context.MODE_PRIVATE) }
@@ -1989,8 +1990,106 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                     Text("Bu kategoride içerik bulunamadı.", color = Ink.muted, fontSize = 12.sp)
                                 }
+                            } else if (tab == "live") {
+                                val highlighted = matching.firstOrNull { it.sourceId + "|" + it.id == highlightedLiveId }
+                                    ?: matching.firstOrNull()
+                                val featuredPrograms = highlighted?.let { channel ->
+                                    epgPrograms.filter { program ->
+                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
+                                        else program.channelId.equals(channel.name.trim(), true))
+                                    }.sortedBy { it.startMillis }
+                                }.orEmpty()
+                                val nowMillis = System.currentTimeMillis()
+                                val featuredNow = featuredPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
+                                val featuredNext = featuredPrograms.firstOrNull { it.startMillis > nowMillis }
+                                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    LazyColumn(
+                                        modifier = Modifier.weight(1.18f).fillMaxHeight(),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        items(matching, key = { it.sourceId + "|" + it.id }) { item ->
+                                            IptvEntryRow(
+                                                item = item,
+                                                epgLine = iptvEpgLine(item, epgPrograms),
+                                                epgPrograms = epgPrograms,
+                                                allEntries = catalogEntries,
+                                                favorite = item.id in favorites,
+                                                onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id) },
+                                                onFocused = { highlightedLiveId = item.sourceId + "|" + item.id },
+                                                onClick = { playerEntry = item }
+                                            )
+                                        }
+                                    }
+                                    Panel(Modifier.weight(.82f).fillMaxHeight()) {
+                                        Text("KANAL ÖNİZLEMESİ", color = LocalTheme.current.hues.a,
+                                            fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                        if (highlighted != null) {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                if (highlighted.logo.isNotBlank()) {
+                                                    AsyncImage(model = highlighted.logo, contentDescription = highlighted.name,
+                                                        modifier = Modifier.size(66.dp).clip(RoundedCornerShape(13.dp))
+                                                            .background(Color(0xFF101A29)),
+                                                        contentScale = ContentScale.Fit)
+                                                } else {
+                                                    Box(Modifier.size(66.dp).clip(RoundedCornerShape(13.dp))
+                                                        .background(Color(0xFF101A29)), contentAlignment = Alignment.Center) {
+                                                        androidx.compose.material3.Icon(Icons.Rounded.LiveTv, null,
+                                                            tint = LocalTheme.current.hues.a, modifier = Modifier.size(30.dp))
+                                                    }
+                                                }
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text(highlighted.name, color = Ink.text, fontSize = 17.sp,
+                                                        fontWeight = FontWeight.Bold, maxLines = 2)
+                                                    Text(highlighted.group.ifBlank { "Canlı yayın" }, color = Ink.muted, fontSize = 10.sp)
+                                                }
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Box(Modifier.size(7.dp).clip(RoundedCornerShape(8.dp))
+                                                    .background(Color(0xFF43D39E)))
+                                                Text("CANLI KANAL", color = Color(0xFF43D39E), fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold)
+                                            }
+                                            Text("ŞİMDİ YAYINDA", color = Ink.muted, fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold)
+                                            Text(featuredNow?.title ?: "Program bilgisi bulunmuyor",
+                                                color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                                maxLines = 3)
+                                            if (featuredNow != null) {
+                                                val progress = ((nowMillis - featuredNow.startMillis).toFloat() /
+                                                    (featuredNow.endMillis - featuredNow.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(featuredNow.startMillis)),
+                                                        color = Ink.muted, fontSize = 9.sp)
+                                                    Spacer(Modifier.weight(1f))
+                                                    Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(featuredNow.endMillis)),
+                                                        color = Ink.muted, fontSize = 9.sp)
+                                                }
+                                                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(6.dp))
+                                                    .background(Color.White.copy(alpha = .12f))) {
+                                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
+                                                        .background(LocalTheme.current.hues.a, RoundedCornerShape(6.dp)))
+                                                }
+                                            }
+                                            Text("SIRADAKİ PROGRAM", color = Ink.muted, fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold)
+                                            Text(featuredNext?.title ?: "Sonraki program bilgisi bulunmuyor",
+                                                color = Ink.text, fontSize = 11.sp, maxLines = 2)
+                                            Spacer(Modifier.weight(1f))
+                                            GlassButton("YAYINI AÇ", Icons.Rounded.PlayArrow) { playerEntry = highlighted }
+                                            GlassButton(if (highlighted.id in favorites) "Favorilerden çıkar" else "Favorilere ekle",
+                                                Icons.Rounded.Favorite, selected = highlighted.id in favorites) {
+                                                favorites = IptvVault.toggleFavorite(context, highlighted.id)
+                                            }
+                                        } else {
+                                            Text("Bu filtrede gösterilecek kanal yok.", color = Ink.muted, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
                             } else {
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                LazyColumn(Modifier.weight(1f).fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     items(matching, key = { it.sourceId + "|" + it.id }) { item ->
                                         IptvEntryRow(
                                             item = item,
@@ -2302,6 +2401,7 @@ private fun IptvEntryRow(
     allEntries: List<IptvEntry> = emptyList(),
     favorite: Boolean,
     onFavorite: () -> Unit,
+    onFocused: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val poster = item.kind == "movie" || item.kind == "series"
@@ -2332,7 +2432,7 @@ private fun IptvEntryRow(
             .clip(androidx.compose.foundation.shape.CutCornerShape(12.dp))
             .background(if (focused) accent.copy(alpha = .24f) else themeColor(Color(0xAA172438), LocalTheme.current))
             .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .10f), androidx.compose.foundation.shape.CutCornerShape(12.dp))
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
             .clickable(onClick = onClick)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
