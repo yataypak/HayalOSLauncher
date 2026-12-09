@@ -79,6 +79,9 @@ import coil.compose.AsyncImage
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -129,7 +132,7 @@ private data class HayStoreReview(
 
 private data class HayStoreDownloadRow(val id: Long, val title: String, val status: Int, val progress: Float, val downloadedBytes: Long, val totalBytes: Long)
 
-private fun installedHayStoreVersionCode(context: Context, packageName: String): Long? = runCatching {
+internal fun installedHayStoreVersionCode(context: Context, packageName: String): Long? = runCatching {
     if (packageName.isBlank()) return@runCatching null
     val info = if (Build.VERSION.SDK_INT >= 33) {
         context.packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
@@ -143,7 +146,7 @@ private fun installedHayStoreVersionCode(context: Context, packageName: String):
     }
 }.getOrNull()
 
-private fun notifyHayStoreUpdates(context: Context, apps: List<TvStoreCatalogApp>) {
+internal fun notifyHayStoreUpdates(context: Context, apps: List<TvStoreCatalogApp>) {
     if (apps.isEmpty()) return
     if (Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -565,6 +568,10 @@ fun HayStorePage(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
+        val periodic = PeriodicWorkRequestBuilder<HayStoreUpdateWorker>(12, java.util.concurrent.TimeUnit.HOURS).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "haystore_catalog_update_check", ExistingPeriodicWorkPolicy.KEEP, periodic
+        )
         if (server.isNotBlank()) refreshCatalog()
         if (catalogApps.isEmpty()) loadTvCatalog()
     }
