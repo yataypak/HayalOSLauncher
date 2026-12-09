@@ -1740,25 +1740,26 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     entries = emptyList()
                 }
             },
-            onPlay = { item ->
+            onLoadEpisodes = { item ->
                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
+                if(itemSource != null && item.seriesId.isNotBlank()) {
                     scope.launch {
                         loading = true
+                        error = ""
                         runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
                             .onSuccess { episodes ->
-                                if (episodes.isEmpty()) error = "Bu dizi için sezon veya bölüm bulunamadı."
-                                else {
-                                    entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } +
-                                        episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
-                                    playerEntry = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
-                                    activeGroup = "Tümü"
-                                }
+                                if(episodes.isEmpty()) error = "Bu dizi için sezon veya bölüm bulunamadı."
+                                else entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId } +
+                                    episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
                             }
                             .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
                         loading = false
                     }
-                } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
+                }
+            },
+            onPlay = { item ->
+                val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
+                if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
                     scope.launch {
                         loading = true
                         runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
@@ -1768,6 +1769,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     }
                 } else if (item.streamUrl.isNotBlank()) playerEntry = item
             },
+
             onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) }
         )
     } else {

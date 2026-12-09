@@ -52,6 +52,7 @@ internal fun LiveTvExperience(
     var previewKey by remember { mutableStateOf("") }
     var showSourceWizard by remember { mutableStateOf(false) }
     var editingSource by remember { mutableStateOf<IptvSource?>(null) }
+    var pendingDeleteSource by remember { mutableStateOf<IptvSource?>(null) }
     var sourceKind by remember { mutableStateOf("m3u") }
     var sourceTitle by remember { mutableStateOf("") }
     var sourceUrl by remember { mutableStateOf("") }
@@ -151,7 +152,7 @@ internal fun LiveTvExperience(
                                 LiveAction(if(src.id == activeSourceId) "Etkin" else "Kullan", null, accent) { onSelectSource(src.id) }
                                 LiveAction("Test", null, accent) { onTestSource(src) }
                                 LiveAction("Düzenle", null, accent) { editingSource = src; sourceKind = src.type; sourceTitle = src.name; sourceUrl = src.address; sourceUser = src.username; sourcePass = src.password; sourceEpg = src.epgUrl; sourceError = ""; showSourceWizard = true }
-                                LiveAction("Sil", null, Color(0xFFFF8989)) { onRemoveSource(src.id) }
+                                LiveAction("Sil", null, Color(0xFFFF8989)) { pendingDeleteSource = src }
                             }
                         }
                     }
@@ -272,6 +273,21 @@ internal fun LiveTvExperience(
                     }
                 }
                     }
+            }
+            if(pendingDeleteSource != null) {
+                val target = pendingDeleteSource!!
+                AlertDialog(
+                    onDismissRequest = { pendingDeleteSource = null },
+                    containerColor = Color(0xFF111C2A),
+                    title = { Text("Kaynağı sil?", color = Color.White, fontWeight = FontWeight.Bold) },
+                    text = { Text("${target.name} kaynağı ve bu kaynağa bağlı kayıtlı yayın listesi kaldırılacak. Bu işlem geri alınamaz.", color = Color(0xFFB7C5D5)) },
+                    confirmButton = {
+                        TextButton(onClick = { onRemoveSource(target.id); pendingDeleteSource = null }) {
+                            Text("Kaynağı sil", color = Color(0xFFFF8989))
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { pendingDeleteSource = null }) { Text("Vazgeç", color = Color.White) } }
+                )
             }
             if(showSourceWizard) {
                 AlertDialog(
