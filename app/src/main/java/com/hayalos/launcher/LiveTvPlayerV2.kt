@@ -199,6 +199,7 @@ internal fun LiveTvCinemaPlayerV2(
             delay(4000)
             controlsVisible = false
             sourceInfoVisible = false
+            runCatching { playerFocusRequester.requestFocus() }
         }
     }
     BackHandler {
