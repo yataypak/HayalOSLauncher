@@ -207,13 +207,17 @@ internal fun LiveTvCinemaPlayerV2(
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = .86f)).padding(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(entry.name, color = Color.White, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                            MiniPlayerButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "DURDUR" else "DEVAM") { togglePlay() }
-                            MiniPlayerButton(Icons.Rounded.VolumeDown, "SES −") { changeVolume(false) }
-                            MiniPlayerButton(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, "SESSİZ") { toggleMute() }
-                            MiniPlayerButton(Icons.Rounded.VolumeUp, "SES +") { changeVolume(true) }
-                            MiniPlayerButton(Icons.Rounded.Fullscreen, "BÜYÜT") { mini = false }
-                            MiniPlayerButton(Icons.Rounded.Close, "KAPAT") { mini = false; onBack() }
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                MiniPlayerButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "DURDUR" else "DEVAM") { togglePlay() }
+                                MiniPlayerButton(Icons.Rounded.VolumeDown, "SES −") { changeVolume(false) }
+                                MiniPlayerButton(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, "SESSİZ") { toggleMute() }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                MiniPlayerButton(Icons.Rounded.VolumeUp, "SES +") { changeVolume(true) }
+                                MiniPlayerButton(Icons.Rounded.Fullscreen, "BÜYÜT") { mini = false }
+                                MiniPlayerButton(Icons.Rounded.Close, "KAPAT") { mini = false; onBack() }
+                            }
                         }
                     }
                 }
@@ -351,19 +355,38 @@ internal fun LiveTvCinemaPlayerV2(
                     PlayerIconButton(Icons.Rounded.Close, "KAPAT") { onBack() }
                 }
                 Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(11.dp)).background(Color.Black)) {
-                    AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = false; setPlayer(player); keepScreenOn = true } },
-                        update = { it.setPlayer(player) }, modifier = Modifier.fillMaxSize())
+                    if (split && secondEntry != null) {
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f).fillMaxHeight().border(if (activePane == 0) 2.dp else 0.dp, if (activePane == 0) accent else Color.Transparent)
+                                .clickable { activePane = 0 }) {
+                                AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = false; setPlayer(player); keepScreenOn = true } },
+                                    update = { it.setPlayer(player) }, modifier = Modifier.fillMaxSize())
+                            }
+                            Box(Modifier.weight(1f).fillMaxHeight().border(if (activePane == 1) 2.dp else 0.dp, if (activePane == 1) accent else Color.Transparent)
+                                .clickable { activePane = 1 }) {
+                                AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = false; setPlayer(secondPlayer); keepScreenOn = true } },
+                                    update = { it.setPlayer(secondPlayer) }, modifier = Modifier.fillMaxSize())
+                            }
+                        }
+                    } else {
+                        AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = false; setPlayer(player); keepScreenOn = true } },
+                            update = { it.setPlayer(player) }, modifier = Modifier.fillMaxSize())
+                    }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PlayerAction(if (playing) "DURDUR" else "DEVAM ET", if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent) { togglePlay() }
                     PlayerAction("SES −", Icons.Rounded.VolumeDown, accent) { changeVolume(false) }
                     PlayerAction(if (muted) "SESİ AÇ" else "SESSİZ", Icons.Rounded.VolumeOff, accent) { toggleMute() }
                     PlayerAction("SES +", Icons.Rounded.VolumeUp, accent) { changeVolume(true) }
+                    PlayerAction(if (choosingSecond) "İPTAL" else "İKİNCİ EKRAN", Icons.Rounded.ViewQuilt, accent) { choosingSecond = !choosingSecond }
                     PlayerAction("KÜÇÜLT", Icons.Rounded.PictureInPictureAlt, accent) { mini = true }
                 }
                 LazyColumn(Modifier.heightIn(max = 150.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    item {
+                        Text(if (choosingSecond) "İKİNCİ EKRAN İÇİN YAYIN SEÇ" else "KANAL LİSTESİ", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
                     items(channels, key = { it.sourceId + "|" + it.id }) { item ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(surface).clickable { onSelect(item) }.padding(8.dp)) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(surface).clickable { chooseChannel(item) }.padding(8.dp)) {
                             Text(item.name, color = Color.White, fontSize = 10.sp)
                         }
                     }
