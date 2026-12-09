@@ -1953,6 +1953,17 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 val guideItems = liveItems.filter { item ->
                                     query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)
                                 }
+                                val dayStart = remember(guideDayOffset) {
+                                    java.util.Calendar.getInstance().apply {
+                                        set(java.util.Calendar.HOUR_OF_DAY, 0)
+                                        set(java.util.Calendar.MINUTE, 0)
+                                        set(java.util.Calendar.SECOND, 0)
+                                        set(java.util.Calendar.MILLISECOND, 0)
+                                        add(java.util.Calendar.DAY_OF_YEAR, guideDayOffset)
+                                    }.timeInMillis
+                                }
+                                val dayEnd = dayStart + 24L * 60L * 60L * 1000L
+                                val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
                                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Panel(Modifier.fillMaxWidth()) {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1964,16 +1975,16 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             Text("${epgPrograms.size} program", color = LocalTheme.current.hues.a,
                                                 fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         }
-                                        Text("Kanalı seçerek yayını açabilir, program satırından günlük yayın akışını inceleyebilirsin.",
-                                            color = Ink.muted, fontSize = 9.sp)
                                     }
-                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         listOf(0 to "Bugün", 1 to "Yarın", 2 to "Sonraki gün").forEach { (offset, label) ->
                                             GlassButton(label, Icons.Rounded.Info, selected = guideDayOffset == offset) {
                                                 guideDayOffset = offset
                                             }
                                         }
+                                        Spacer(Modifier.weight(1f))
+                                        Text(timeFormat.format(java.util.Date(dayStart)) + " • 24 SAAT",
+                                            color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                     }
                                     if (epgPrograms.isEmpty()) {
                                         Panel(Modifier.fillMaxWidth()) {
@@ -1983,25 +1994,112 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                 color = Ink.muted, fontSize = 10.sp)
                                             GlassButton("Kaynak ayarları", Icons.Rounded.Settings) { tab = "settings" }
                                         }
-                                    }
-                                    if (guideItems.isEmpty()) {
-                                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                            Text("Rehberde gösterilecek kanal bulunamadı.", color = Ink.muted, fontSize = 11.sp)
-                                        }
                                     } else {
-                                        LazyColumn(Modifier.weight(1f).fillMaxWidth(),
-                                            verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            items(guideItems, key = { "guide-${it.sourceId}-${it.id}" }) { channel ->
-                                                IptvEntryRow(
-                                                    item = channel,
-                                                    epgLine = iptvEpgLine(channel, epgPrograms, guideDayOffset),
-                                                    epgPrograms = epgPrograms,
-                                                    guideDayOffset = guideDayOffset,
-                                                    allEntries = catalogEntries,
-                                                    favorite = IptvVault.isFavorite(favorites, channel.id, channel.sourceId),
-                                                    onFavorite = { favorites = IptvVault.toggleFavorite(context, channel.id, channel.sourceId) },
-                                                    onClick = { playerEntry = channel }
-                                                )
+                                        Row(Modifier.fillMaxWidth().height(30.dp)
+                                            .clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .045f)),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.width(165.dp).padding(start = 12.dp)) {
+                                                Text("KANAL", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                                (0..12).forEach { slot ->
+                                                    val time = dayStart + slot * 2L * 60L * 60L * 1000L
+                                                    Box(Modifier.width(84.dp), contentAlignment = Alignment.CenterStart) {
+                                                        Text(timeFormat.format(java.util.Date(time)),
+                                                            color = if (slot == 0) LocalTheme.current.hues.a else Ink.muted,
+                                                            fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (guideItems.isEmpty()) {
+                                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                                Text("Rehberde gösterilecek kanal bulunamadı.", color = Ink.muted, fontSize = 11.sp)
+                                            }
+                                        } else {
+                                            LazyColumn(Modifier.weight(1f).fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                                contentPadding = PaddingValues(bottom = 16.dp)) {
+                                                items(guideItems, key = { "epg-grid-${it.sourceId}-${it.id}" }) { channel ->
+                                                    val channelPrograms = epgPrograms.filter { program ->
+                                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
+                                                            else program.channelId.equals(channel.name.trim(), true)) &&
+                                                            program.startMillis < dayEnd && program.endMillis > dayStart
+                                                    }.sortedBy { it.startMillis }
+                                                    Row(Modifier.fillMaxWidth().height(76.dp)
+                                                        .clip(RoundedCornerShape(9.dp))
+                                                        .background(Color(0xFF111E2D))
+                                                        .border(1.dp, Color.White.copy(alpha = .06f), RoundedCornerShape(9.dp)),
+                                                        verticalAlignment = Alignment.CenterVertically) {
+                                                        Row(Modifier.width(165.dp).fillMaxHeight().padding(horizontal = 8.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                            if (channel.logo.isNotBlank()) {
+                                                                AsyncImage(model = channel.logo, contentDescription = channel.name,
+                                                                    modifier = Modifier.size(35.dp).clip(RoundedCornerShape(7.dp)),
+                                                                    contentScale = ContentScale.Fit)
+                                                            } else {
+                                                                Box(Modifier.size(35.dp).clip(RoundedCornerShape(7.dp))
+                                                                    .background(Color(0xFF0A1420)), contentAlignment = Alignment.Center) {
+                                                                    androidx.compose.material3.Icon(Icons.Rounded.LiveTv, null,
+                                                                        tint = LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
+                                                                }
+                                                            }
+                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                Text(channel.name, color = Color.White, fontSize = 9.sp,
+                                                                    fontWeight = FontWeight.Bold, maxLines = 2,
+                                                                    overflow = TextOverflow.Ellipsis)
+                                                                Text(channel.group.ifBlank { "Canlı yayın" }, color = Ink.muted,
+                                                                    fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                            }
+                                                        }
+                                                        if (channelPrograms.isEmpty()) {
+                                                            Box(Modifier.weight(1f).fillMaxHeight().padding(5.dp)
+                                                                .clip(RoundedCornerShape(7.dp))
+                                                                .background(Color.White.copy(alpha = .035f)),
+                                                                contentAlignment = Alignment.CenterStart) {
+                                                                Text("Bu gün için yayın akışı bulunamadı",
+                                                                    color = Ink.muted, fontSize = 8.sp,
+                                                                    modifier = Modifier.padding(horizontal = 9.dp))
+                                                            }
+                                                        } else {
+                                                            Row(Modifier.weight(1f).fillMaxHeight()
+                                                                .horizontalScroll(rememberScrollState()),
+                                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                                verticalAlignment = Alignment.CenterVertically) {
+                                                                channelPrograms.forEach { program ->
+                                                                    val duration = ((program.endMillis - program.startMillis) / 60_000f * 1.35f)
+                                                                        .coerceIn(78f, 300f)
+                                                                    val isNow = System.currentTimeMillis() >= program.startMillis &&
+                                                                        System.currentTimeMillis() < program.endMillis
+                                                                    FocusBox(Modifier.width(duration.dp).fillMaxHeight(.88f),
+                                                                        RoundedCornerShape(7.dp), selected = isNow,
+                                                                        onClick = { playerEntry = channel }) { focused ->
+                                                                        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                                                                            .background(if (focused || isNow)
+                                                                                LocalTheme.current.hues.a.copy(alpha = .20f)
+                                                                                else Color.White.copy(alpha = .045f))
+                                                                            .border(if (focused) 2.dp else 1.dp,
+                                                                                if (focused) LocalTheme.current.hues.a
+                                                                                else Color.White.copy(alpha = .06f),
+                                                                                RoundedCornerShape(7.dp))
+                                                                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                                                                            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                                            Text(timeFormat.format(java.util.Date(program.startMillis)) + " – " +
+                                                                                timeFormat.format(java.util.Date(program.endMillis)),
+                                                                                color = if (isNow) LocalTheme.current.hues.a else Ink.muted,
+                                                                                fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                                                            Text(program.title, color = Color.White, fontSize = 8.sp,
+                                                                                fontWeight = if (focused || isNow) FontWeight.Bold else FontWeight.Medium,
+                                                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
