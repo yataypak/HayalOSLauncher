@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -119,6 +120,8 @@ private data class HayStoreReview(
     val comment: String,
     val createdAt: Long
 )
+
+private data class HayStoreDownloadRow(val id: Long, val title: String, val status: Int, val progress: Float, val downloadedBytes: Long, val totalBytes: Long)
 
 private fun loadHayStoreAppIcon(context: Context, appInfo: android.content.pm.ApplicationInfo): Bitmap? = runCatching {
     val drawable = context.packageManager.getApplicationIcon(appInfo)
@@ -354,6 +357,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var pendingDownloadId by remember { mutableLongStateOf(-1L) }
     var pendingDownloadSha by remember { mutableStateOf("") }
     var pendingDownloadApp by remember { mutableStateOf("") }
+    var downloadRows by remember { mutableStateOf<List<HayStoreDownloadRow>>(emptyList()) }
     var catalogApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
     var selectedTvCategory by rememberSaveable { mutableStateOf("Tümü") }
@@ -376,6 +380,30 @@ fun HayStorePage(onBack: () -> Unit) {
     var message by remember { mutableStateOf("HayStore kataloğu hazırlanıyor.") }
     var tab by rememberSaveable { mutableStateOf("TV Kataloğu") }
     var authMode by rememberSaveable { mutableStateOf("Giriş") }
+
+    LaunchedEffect(context) {
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        while (true) {
+            val rows = mutableListOf<HayStoreDownloadRow>()
+            runCatching {
+                manager.query(DownloadManager.Query()).use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+                    val titleCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)
+                    val statusCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
+                    val doneCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    val totalCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                    while (cursor.moveToNext()) {
+                        val done = cursor.getLong(doneCol).coerceAtLeast(0L)
+                        val total = cursor.getLong(totalCol).coerceAtLeast(0L)
+                        rows.add(HayStoreDownloadRow(cursor.getLong(idCol), cursor.getString(titleCol).orEmpty(),
+                            cursor.getInt(statusCol), if (total > 0L) (done.toFloat()/total).coerceIn(0f,1f) else 0f, done, total))
+                    }
+                }
+            }
+            downloadRows = rows.sortedByDescending { it.id }
+            delay(1000L)
+        }
+    }
 
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uploadUri = uri
@@ -554,6 +582,7 @@ fun HayStorePage(onBack: () -> Unit) {
             pendingDownloadApp = app.name
             pendingDownloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
             catalogMessage = app.name + " indiriliyor. Kurulumdan önce imza doğrulanacak."
+            tab = "İndirilenler"
         }.onFailure { catalogMessage = it.message ?: "İndirme başlatılamadı." }
     }
 
@@ -641,6 +670,7 @@ fun HayStorePage(onBack: () -> Unit) {
                 "Oyunlar" to "Oyunlar",
                 "Launcherlar" to "Launcherlar",
                 "Kaynaklar" to "Kaynaklar",
+                "İndirilenler" to "İndirilenler",
                 "Paylaş" to "Paylaş",
                 "Hesabım" to "Hesabım",
                 "Topluluk" to "Keşfet"
@@ -680,6 +710,48 @@ fun HayStorePage(onBack: () -> Unit) {
             }
         }
         when (tab) {
+                "İndirilenler" -> {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
+                        .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(18.dp))
+                        .padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Download, null, tint=themeColor(Color(0xFFFFD36F), LocalTheme.current), modifier=Modifier.size(22.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("İndirme yöneticisi", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
+                                Text("${downloadRows.size} indirme • ilerleme ve durum", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=9.sp)
+                            }
+                        }
+                        if (downloadRows.isEmpty()) {
+                            Text("Henüz indirme yok. Mağazadan bir uygulama seçip İndir'e bas.", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
+                        } else downloadRows.take(30).forEach { item ->
+                            val stateLabel = when(item.status) {
+                                DownloadManager.STATUS_PENDING -> "Sırada"
+                                DownloadManager.STATUS_RUNNING -> "İndiriliyor"
+                                DownloadManager.STATUS_PAUSED -> "Duraklatıldı"
+                                DownloadManager.STATUS_SUCCESSFUL -> "Tamamlandı"
+                                DownloadManager.STATUS_FAILED -> "Başarısız"
+                                else -> "Hazırlanıyor"
+                            }
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(themeColor(Color(0xFF192638), LocalTheme.current)).padding(11.dp),
+                                verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text(item.title.ifBlank { "Uygulama" }, color=Color.White, fontSize=10.sp, fontWeight=FontWeight.Bold,
+                                        modifier=Modifier.weight(1f), maxLines=1, overflow=TextOverflow.Ellipsis)
+                                    Text(stateLabel, color=themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize=8.sp, fontWeight=FontWeight.Bold)
+                                }
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha=.10f))) {
+                                    Box(Modifier.fillMaxWidth(item.progress).height(6.dp).clip(RoundedCornerShape(99.dp))
+                                        .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF48D7B0), LocalTheme.current), themeColor(Color(0xFFFFD36F), LocalTheme.current)))))
+                                }
+                                Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
+                                    color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp)
+                            }
+                        }
+                    }
+                }
                 "TV Kataloğu", "Uygulamalar", "Oyunlar", "Launcherlar" -> {
                     val detailApp = selectedCatalogApp
                     if (detailApp != null) {
