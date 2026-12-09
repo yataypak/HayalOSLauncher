@@ -1538,7 +1538,8 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
         NotificationManagerCompat.from(context).notify(id.toInt(), notification)
-        pending.edit().remove("sha_$id").remove("app_$id").apply()
+        // Keep verified APK metadata until the user explicitly clears the download.
+        // This allows retrying installation if the Android package installer is cancelled.
     }
 }
 
