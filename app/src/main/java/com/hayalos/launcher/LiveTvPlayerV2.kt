@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material3.Slider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -105,6 +114,23 @@ internal fun LiveTvCinemaPlayerV2(
     var secondPlaying by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    var controlsVisible by rememberSaveable { mutableStateOf(true) }
+    var channelListVisible by rememberSaveable { mutableStateOf(false) }
+    var sourceInfoVisible by rememberSaveable { mutableStateOf(false) }
+    var selectedChannelCategory by rememberSaveable { mutableStateOf("Tümü") }
+    var interactionTick by remember { mutableIntStateOf(0) }
+    val playerFocusRequester = remember { FocusRequester() }
+    val isLive = entry.kind == "live"
+    val episodes = remember(entries, entry.seriesId) {
+        entries.filter { it.kind == "episode" && (entry.seriesId.isBlank() || it.seriesId == entry.seriesId) }
+    }
+    val channelCategories = remember(channels) {
+        listOf("Tümü") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
+    }
+    val visibleChannels = remember(channels, selectedChannelCategory) {
+        if (selectedChannelCategory == "Tümü") channels
+        else channels.filter { (it.group.ifBlank { "Diğer" }) == selectedChannelCategory }
+    }
 
     val secondSource = secondEntry?.let { item -> sources.firstOrNull { it.id == item.sourceId } }
     val secondHeaders = remember(secondSource) { playerSourceHeaders(secondSource) }
@@ -162,10 +188,23 @@ internal fun LiveTvCinemaPlayerV2(
             delay(500)
         }
     }
+    fun revealControls() {
+        controlsVisible = true
+        interactionTick++
+    }
+    LaunchedEffect(interactionTick, controlsVisible, channelListVisible) {
+        if (controlsVisible && !channelListVisible) {
+            delay(4000)
+            controlsVisible = false
+            sourceInfoVisible = false
+        }
+    }
     BackHandler {
         when {
+            channelListVisible -> { channelListVisible = false; revealControls() }
+            sourceInfoVisible -> { sourceInfoVisible = false; revealControls() }
             mini -> mini = false
-            choosingSecond -> choosingSecond = false
+            choosingSecond -> { choosingSecond = false; channelListVisible = false }
             split -> { split = false; secondEntry = null; secondPlayer.pause(); activePane = 0 }
             else -> onBack()
         }
@@ -177,9 +216,30 @@ internal fun LiveTvCinemaPlayerV2(
         audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
     }
     fun chooseChannel(item: IptvEntry) {
-        if (choosingSecond) { secondEntry = item; split = true; choosingSecond = false; activePane = 1 }
-        else onSelect(item)
+        if (choosingSecond) {
+            secondEntry = item; split = true; choosingSecond = false; activePane = 1
+        } else {
+            onSelect(item)
+        }
+        channelListVisible = false
+        revealControls()
     }
+    fun selectAdjacentChannel(step: Int) {
+        val index = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+        channels.getOrNull(index + step)?.let { onSelect(it); revealControls() }
+    }
+    fun seekBy(deltaMs: Long) {
+        if (!isLive) {
+            val p = activePlayer()
+            val max = p.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: Long.MAX_VALUE
+            p.seekTo((p.currentPosition + deltaMs).coerceIn(0L, max))
+            revealControls()
+        } else {
+            // Linear live streams are not seekable unless the source explicitly provides catch-up support.
+            revealControls()
+        }
+    }
+
 
     BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
         val wide = maxWidth >= 880.dp
@@ -222,174 +282,230 @@ internal fun LiveTvCinemaPlayerV2(
                     }
                 }
             }
-        } else if (wide) {
-            Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.width(238.dp).fillMaxHeight().clip(RoundedCornerShape(15.dp)).background(surface)
-                    .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(15.dp)).padding(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("KANALLAR", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                            Text(if (choosingSecond) "İkinci ekrana yayın seç" else "${channels.size} yayın", color = mutedText, fontSize = 9.sp)
-                        }
-                        PlayerIconButton(Icons.Rounded.ArrowBack, "GERİ") { onBack() }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        items(channels, key = { it.sourceId + "|" + it.id }) { item ->
-                            val selected = if (choosingSecond) secondEntry?.id == item.id && secondEntry?.sourceId == item.sourceId
-                                else entry.id == item.id && entry.sourceId == item.sourceId
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                                .background(if (selected) accent.copy(alpha = .20f) else Color.White.copy(alpha = .035f))
-                                .border(if (selected) 1.dp else .5.dp, if (selected) accent else Color.White.copy(alpha = .07f), RoundedCornerShape(9.dp))
-                                .clickable { chooseChannel(item) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(34.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha = .35f)), contentAlignment = Alignment.Center) {
-                                    if (item.logo.isNotBlank()) coil.compose.AsyncImage(item.logo, item.name, Modifier.fillMaxSize().padding(3.dp))
-                                    else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(17.dp))
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.name, color = Color.White, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(item.group.ifBlank { item.sourceId }, color = mutedText, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                if (selected) Icon(Icons.Rounded.Equalizer, null, tint = accent, modifier = Modifier.size(14.dp))
+        } else {
+            Box(
+                Modifier.fillMaxSize()
+                    .focusRequester(playerFocusRequester)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        if (channelListVisible) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionUp -> {
+                                if (isLive) { selectAdjacentChannel(-1); true }
+                                else { revealControls(); false }
                             }
+                            Key.DirectionDown -> {
+                                if (isLive) { selectAdjacentChannel(1); true }
+                                else { revealControls(); false }
+                            }
+                            Key.DirectionLeft -> {
+                                if (!controlsVisible && !isLive) { seekBy(-10_000L); true }
+                                else { revealControls(); false }
+                            }
+                            Key.DirectionRight -> {
+                                if (!controlsVisible && !isLive) { seekBy(10_000L); true }
+                                else { revealControls(); false }
+                            }
+                            Key.Enter, Key.DirectionCenter, Key.NumPadEnter -> {
+                                revealControls()
+                                if (isLive) channelListVisible = true else togglePlay()
+                                true
+                            }
+                            else -> false
                         }
                     }
-                }
-
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(surface).padding(horizontal = 13.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(if (entry.kind == "live") "CANLI YAYIN" else "ŞİMDİ OYNATILIYOR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
-                            Text(entry.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(currentProgram?.title ?: entry.group.ifBlank { primarySource?.name ?: "HayalOS Player" }, color = mutedText, fontSize = 9.sp, maxLines = 1)
-                        }
-                        PlayerIconButton(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "FAVORİ") { onFavorite(entry.id, entry.sourceId) }
-                        PlayerIconButton(Icons.Rounded.PictureInPictureAlt, "KÜÇÜLT") { mini = true }
-                        PlayerIconButton(Icons.Rounded.Close, "ÇIK") { onBack() }
-                    }
-                    Row(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.Black)
-                        .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(13.dp))) {
-                        Box(Modifier.weight(if (split) 1f else 2f).fillMaxHeight().background(Color.Black)
-                            .border(if (activePane == 0) 2.dp else 0.dp, if (activePane == 0) accent else Color.Transparent, RoundedCornerShape(9.dp))
-                            .clickable { activePane = 0 }) {
+                    .focusable()
+                    .clickable { revealControls() }
+                    .background(Color.Black)
+            ) {
+                if (split && secondEntry != null) {
+                    Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxHeight()
+                            .border(if (activePane == 0) 2.dp else 0.dp, if (activePane == 0) accent else Color.Transparent)
+                            .clickable { activePane = 0; revealControls() }) {
                             AndroidView(factory = { ctx -> PlayerView(ctx).apply {
-                                useController = false; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                                useController = false
+                                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                                 resizeMode = when (aspect) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT }
                                 setPlayer(player); keepScreenOn = true
                             } }, update = { it.setPlayer(player); it.resizeMode = when (aspect) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT } }, modifier = Modifier.fillMaxSize())
-                            Text("EKRAN 1 • ${entry.name}", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(5.dp))
-                                .background(Color.Black.copy(alpha = .7f)).padding(5.dp), color = Color.White, fontSize = 8.sp, maxLines = 1)
                         }
-                        if (split) {
-                            secondEntry?.let { selectedSecond ->
-                                Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black)
-                                    .border(if (activePane == 1) 2.dp else 0.dp, if (activePane == 1) accent else Color.Transparent, RoundedCornerShape(9.dp))
-                                    .clickable { activePane = 1 }) {
-                                    AndroidView(factory = { ctx -> PlayerView(ctx).apply {
-                                        useController = false; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); setPlayer(secondPlayer); keepScreenOn = true
-                                    } }, update = { it.setPlayer(secondPlayer) }, modifier = Modifier.fillMaxSize())
-                                    Text("EKRAN 2 • ${selectedSecond.name}", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(5.dp))
-                                        .background(Color.Black.copy(alpha = .7f)).padding(5.dp), color = Color.White, fontSize = 8.sp, maxLines = 1)
-                                }
+                        Box(Modifier.weight(1f).fillMaxHeight()
+                            .border(if (activePane == 1) 2.dp else 0.dp, if (activePane == 1) accent else Color.Transparent)
+                            .clickable { activePane = 1; revealControls() }) {
+                            AndroidView(factory = { ctx -> PlayerView(ctx).apply {
+                                useController = false; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); setPlayer(secondPlayer); keepScreenOn = true
+                            } }, update = { it.setPlayer(secondPlayer) }, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                } else {
+                    AndroidView(factory = { ctx -> PlayerView(ctx).apply {
+                        useController = false
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        resizeMode = when (aspect) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT }
+                        setPlayer(player); keepScreenOn = true
+                    } }, update = { it.setPlayer(player); it.resizeMode = when (aspect) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT } }, modifier = Modifier.fillMaxSize())
+                }
+
+                if (controlsVisible) {
+                    Column(
+                        Modifier.align(Alignment.TopStart).fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = .78f), Color.Transparent)))
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(if (isLive) "CANLI YAYIN" else if (entry.kind == "episode") "DİZİ BÖLÜMÜ" else "ŞİMDİ OYNATILIYOR",
+                                    color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                                Text(entry.name, color = Color.White, fontSize = if (maxWidth < 600.dp) 13.sp else 17.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(currentProgram?.title ?: entry.group.ifBlank { primarySource?.name ?: "HayalOS Player" },
+                                    color = mutedText, fontSize = 9.sp, maxLines = 1)
                             }
+                            PlayerIconButton(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "FAVORİ") { onFavorite(entry.id, entry.sourceId); revealControls() }
+                            PlayerIconButton(Icons.Rounded.PictureInPictureAlt, "KÜÇÜLT") { mini = true }
+                            PlayerIconButton(Icons.Rounded.Close, "ÇIK") { onBack() }
                         }
-                    }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(surface).padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PlayerAction(if (activePlayer().isPlaying) "DURDUR" else "DEVAM ET", if (activePlayer().isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent) { togglePlay() }
-                        PlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) {
-                            val i = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }; channels.getOrNull(i - 1)?.let(onSelect)
-                        }
-                        PlayerAction("SONRAKİ", Icons.Rounded.SkipNext, accent) {
-                            val i = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }; channels.getOrNull(i + 1)?.let(onSelect)
-                        }
-                        PlayerAction(if (if (activePane == 1 && split) secondMuted else muted) "SESİ AÇ" else "SESSİZ", Icons.Rounded.VolumeUp, accent) { toggleMute() }
-                        PlayerAction("SES −", Icons.Rounded.VolumeDown, accent) { changeVolume(false) }
-                        PlayerAction("SES +", Icons.Rounded.VolumeUp, accent) { changeVolume(true) }
-                        Spacer(Modifier.weight(1f))
-                        Text(if (activePlayer().isPlaying) "YAYIN AKTİF" else "DURAKLATILDI", color = if (activePlayer().isPlaying) accent else mutedText, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(currentProgram?.title ?: "Şu an: EPG bilgisi yok", color = Color.White, fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(nextProgram?.let { "Sonraki: ${it.title}" } ?: "Sonraki program bilgisi yok", color = mutedText, fontSize = 9.sp,
-                            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
-                Column(Modifier.width(218.dp).fillMaxHeight().clip(RoundedCornerShape(15.dp)).background(surface)
-                    .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(15.dp)).padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("PLAYER AYARLARI", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                    Text("Yayın ve ses kontrolleri", color = mutedText, fontSize = 9.sp)
-                    PlayerAction("SES DİLİ", Icons.Rounded.Headphones, accent) { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", activePlayer(), C.TRACK_TYPE_AUDIO).build().show() } }
-                    PlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent) { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", activePlayer(), C.TRACK_TYPE_TEXT).build().show() } }
-                    PlayerAction("GÖRÜNTÜ KALİTESİ", Icons.Rounded.HighQuality, accent) { runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() } }
-                    PlayerAction("GÖRÜNTÜ ORANI", Icons.Rounded.AspectRatio, accent) { aspect = (aspect + 1) % 3 }
-                    PlayerAction(if (if (activePane == 1 && split) secondMuted else muted) "SESİ AÇ" else "SESSİZ", Icons.Rounded.VolumeOff, accent) { toggleMute() }
-                    Spacer(Modifier.height(2.dp))
-                    Text("ÇOKLU EKRAN", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                    if (!split) {
-                        PlayerAction(if (choosingSecond) "İPTAL ET" else "İKİNCİ EKRANI AÇ", Icons.Rounded.AddToQueue, accent) { choosingSecond = !choosingSecond }
-                        Text(if (choosingSecond) "Soldaki listeden ikinci yayını seç." else "İki farklı yayını aynı anda oynat.", color = mutedText, fontSize = 8.sp)
-                    } else {
-                        Text(secondEntry?.name ?: "İkinci yayın", color = Color.White, fontSize = 9.sp, maxLines = 1)
-                        PlayerAction("2. EKRANI DEĞİŞTİR", Icons.Rounded.SwapHoriz, accent) { choosingSecond = true }
-                        PlayerAction(if (activePane == 0) "2. EKRAN SESİNİ SEÇ" else "1. EKRAN SESİNİ SEÇ", Icons.Rounded.VolumeUp, accent) { activePane = if (activePane == 0) 1 else 0 }
-                        PlayerAction("İKİNCİ EKRANI KAPAT", Icons.Rounded.Close, accent) { split = false; secondEntry = null; secondPlayer.pause(); activePane = 0 }
+                if (isLive && controlsVisible && currentProgram != null) {
+                    Column(Modifier.align(Alignment.TopEnd).padding(top = 82.dp, end = 14.dp)
+                        .widthIn(max = 260.dp).clip(RoundedCornerShape(9.dp))
+                        .background(Color.Black.copy(alpha = .58f)).padding(9.dp)) {
+                        Text("ŞİMDİ", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                        Text(currentProgram.title, color = Color.White, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(nextProgram?.let { "SONRA: ${it.title}" } ?: "Sonraki program bilgisi yok",
+                            color = mutedText, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text("KAYNAK", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
-                    Text(primarySource?.name ?: "Varsayılan kaynak", color = Color.White, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("Ses çıkışı: ekran ${activePane + 1}", color = mutedText, fontSize = 8.sp)
                 }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(surface).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(entry.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(currentProgram?.title ?: "Canlı yayın", color = mutedText, fontSize = 9.sp, maxLines = 1)
-                    }
-                    PlayerIconButton(Icons.Rounded.PictureInPictureAlt, "KÜÇÜLT") { mini = true }
-                    PlayerIconButton(Icons.Rounded.Close, "KAPAT") { onBack() }
-                }
-                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(11.dp)).background(Color.Black)) {
-                    if (split && secondEntry != null) {
-                        Row(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f).fillMaxHeight().border(if (activePane == 0) 2.dp else 0.dp, if (activePane == 0) accent else Color.Transparent)
-                                .clickable { activePane = 0 }) {
-                                AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = false; setPlayer(player); keepScreenOn = true } },
-                                    update = { it.setPlayer(player) }, modifier = Modifier.fillMaxSize())
-                            }
-                            Box(Modifier.weight(1f).fillMaxHeight().border(if (activePane == 1) 2.dp else 0.dp, if (activePane == 1) accent else Color.Transparent)
-                                .clickable { activePane = 1 }) {
-                                AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = false; setPlayer(secondPlayer); keepScreenOn = true } },
-                                    update = { it.setPlayer(secondPlayer) }, modifier = Modifier.fillMaxSize())
+
+                if (controlsVisible) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .88f))))
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (!isLive && duration > 0L) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(playerClock(position), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Slider(
+                                    value = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
+                                    onValueChange = { player.seekTo((duration * it).toLong()) },
+                                    modifier = Modifier.weight(1f).height(24.dp)
+                                )
+                                Text(playerClock(duration), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                    } else {
-                        AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = false; setPlayer(player); keepScreenOn = true } },
-                            update = { it.setPlayer(player) }, modifier = Modifier.fillMaxSize())
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PlayerAction(if (activePlayer().isPlaying) "DURDUR" else "OYNAT", if (activePlayer().isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent) { togglePlay(); revealControls() }
+                            if (!isLive) {
+                                PlayerAction("−10 SN", Icons.Rounded.Replay10, accent) { seekBy(-10_000L) }
+                                PlayerAction("+10 SN", Icons.Rounded.Forward10, accent) { seekBy(10_000L) }
+                                if (episodes.isNotEmpty()) {
+                                    PlayerAction("ÖNCEKİ BÖLÜM", Icons.Rounded.SkipPrevious, accent) {
+                                        val i = episodes.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+                                        episodes.getOrNull(i - 1)?.let(onSelect)
+                                    }
+                                    PlayerAction("SONRAKİ BÖLÜM", Icons.Rounded.SkipNext, accent) {
+                                        val i = episodes.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+                                        episodes.getOrNull(i + 1)?.let(onSelect)
+                                    }
+                                    PlayerAction("BÖLÜMLER", Icons.Rounded.VideoLibrary, accent) { channelListVisible = true; revealControls() }
+                                }
+                            } else {
+                                PlayerAction("KANALLAR", Icons.Rounded.LiveTv, accent) { channelListVisible = true; revealControls() }
+                            }
+                            PlayerAction(if (if (activePane == 1 && split) secondMuted else muted) "SESİ AÇ" else "SESSİZ", Icons.Rounded.VolumeOff, accent) { toggleMute(); revealControls() }
+                            PlayerAction("SES −", Icons.Rounded.VolumeDown, accent) { changeVolume(false); revealControls() }
+                            PlayerAction("SES +", Icons.Rounded.VolumeUp, accent) { changeVolume(true); revealControls() }
+                            PlayerAction("SES DİLİ", Icons.Rounded.Headphones, accent) { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", activePlayer(), C.TRACK_TYPE_AUDIO).build().show() }; revealControls() }
+                            PlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent) { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", activePlayer(), C.TRACK_TYPE_TEXT).build().show() }; revealControls() }
+                            PlayerAction("KALİTE", Icons.Rounded.HighQuality, accent) { runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() }; revealControls() }
+                            PlayerAction("EKRAN ORANI", Icons.Rounded.AspectRatio, accent) { aspect = (aspect + 1) % 3; revealControls() }
+                            PlayerAction(if (choosingSecond) "İKİNCİ YAYINI İPTAL" else if (split) "ÇOKLU EKRAN AÇIK" else "İKİNCİ YAYIN", Icons.Rounded.ViewQuilt, accent) {
+                                if (split) { split = false; secondEntry = null; secondPlayer.pause(); activePane = 0 }
+                                else { choosingSecond = true; channelListVisible = true }
+                                revealControls()
+                            }
+                            if (split) {
+                                PlayerAction("EKRAN DEĞİŞTİR", Icons.Rounded.SwapHoriz, accent) { activePane = if (activePane == 0) 1 else 0; revealControls() }
+                                PlayerAction("2. EKRANI KAPAT", Icons.Rounded.Close, accent) { split = false; secondEntry = null; secondPlayer.pause(); activePane = 0; revealControls() }
+                            }
+                            PlayerAction("KAYNAK", Icons.Rounded.Storage, accent) { sourceInfoVisible = !sourceInfoVisible; revealControls() }
+                            PlayerAction("YENİDEN BAĞLAN", Icons.Rounded.Refresh, accent) {
+                                val p = activePlayer()
+                                p.prepare()
+                                p.playWhenReady = true
+                                revealControls()
+                            }
+                            PlayerAction("KÜÇÜLT", Icons.Rounded.PictureInPictureAlt, accent) { mini = true }
+                        }
+                        if (sourceInfoVisible) {
+                            Text("Kaynak: ${primarySource?.name ?: "Varsayılan kaynak"}  •  Ses çıkışı: ekran ${activePane + 1}",
+                                color = Color.White, fontSize = 8.sp, modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha = .62f)).padding(8.dp))
+                        }
+                        if (isLive && nextProgram != null) {
+                            Text("SONRAKİ: ${nextProgram.title}", color = mutedText, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PlayerAction(if (playing) "DURDUR" else "DEVAM ET", if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent) { togglePlay() }
-                    PlayerAction("SES −", Icons.Rounded.VolumeDown, accent) { changeVolume(false) }
-                    PlayerAction(if (muted) "SESİ AÇ" else "SESSİZ", Icons.Rounded.VolumeOff, accent) { toggleMute() }
-                    PlayerAction("SES +", Icons.Rounded.VolumeUp, accent) { changeVolume(true) }
-                    PlayerAction(if (choosingSecond) "İPTAL" else "İKİNCİ EKRAN", Icons.Rounded.ViewQuilt, accent) { choosingSecond = !choosingSecond }
-                    PlayerAction("KÜÇÜLT", Icons.Rounded.PictureInPictureAlt, accent) { mini = true }
-                }
-                LazyColumn(Modifier.heightIn(max = 150.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    item {
-                        Text(if (choosingSecond) "İKİNCİ EKRAN İÇİN YAYIN SEÇ" else "KANAL LİSTESİ", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                    items(channels, key = { it.sourceId + "|" + it.id }) { item ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(surface).clickable { chooseChannel(item) }.padding(8.dp)) {
-                            Text(item.name, color = Color.White, fontSize = 10.sp)
+
+                if (channelListVisible) {
+                    Row(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(.82f)
+                        .background(Color.Black.copy(alpha = .86f)).padding(10.dp)) {
+                        Column(Modifier.fillMaxSize().weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (choosingSecond) "İKİNCİ YAYINI SEÇ" else if (isLive) "KANALLAR" else "BÖLÜMLER",
+                                        color = accent, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                    Text(if (isLive) "${channels.size} yayın • ${primarySource?.name ?: "Tüm kaynaklar"}" else "${episodes.size} bölüm",
+                                        color = mutedText, fontSize = 8.sp)
+                                }
+                                PlayerIconButton(Icons.Rounded.Close, "KAPAT") { channelListVisible = false; choosingSecond = false; revealControls() }
+                            }
+                            if (isLive && !choosingSecond) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    channelCategories.forEach { category ->
+                                        PlayerAction(category.uppercase(), Icons.Rounded.FilterList, accent) {
+                                            selectedChannelCategory = category
+                                            revealControls()
+                                        }
+                                    }
+                                }
+                            }
+                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                val listItems = if (isLive || choosingSecond) visibleChannels else episodes
+                                items(listItems, key = { it.sourceId + "|" + it.id }) { item ->
+                                    val selected = item.id == entry.id && item.sourceId == entry.sourceId
+                                    FocusBox(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(9.dp),
+                                        selected = selected,
+                                        onClick = { chooseChannel(item) }
+                                    ) { focused ->
+                                        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(35.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha = .35f)), contentAlignment = Alignment.Center) {
+                                                if (item.logo.isNotBlank()) coil.compose.AsyncImage(item.logo, item.name, Modifier.fillMaxSize().padding(3.dp))
+                                                else Icon(if (isLive) Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint = accent, modifier = Modifier.size(17.dp))
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(item.name, color = Color.White, fontSize = 10.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(item.group.ifBlank { item.versionLabel }, color = mutedText, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            if (selected) Icon(Icons.Rounded.Equalizer, null, tint = accent, modifier = Modifier.size(14.dp))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -452,6 +568,15 @@ private fun MiniPlayerButton(icon: androidx.compose.ui.graphics.vector.ImageVect
             Text(label, color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
+}
+
+private fun playerClock(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L)
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%02d:%02d".format(minutes, seconds)
 }
 
 private fun playerSourceHeaders(source: IptvSource?): Map<String, String> = buildMap {
