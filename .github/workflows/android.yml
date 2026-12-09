@@ -183,7 +183,21 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          CERT_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\n' "$CERT_REPORT"
+          EXPECTED_CERT_SHA256="e47adab4008198103adbf5db1e635a818ff4b0c1dcfddcb1b74824099b01e7bc"
+          ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_REPORT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}')"
+          if [ -z "$ACTUAL_CERT_SHA256" ]; then
+            echo "::error::APK imza sertifikası SHA-256 parmak izi okunamadı."
+            exit 1
+          fi
+          if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::Beklenmeyen HayalOS imza anahtarı. Beklenen: $EXPECTED_CERT_SHA256"
+            echo "::error::Bulunan: $ACTUAL_CERT_SHA256"
+            echo "::error::Uyumsuz APK yayımlanmayacak."
+            exit 1
+          fi
+          echo "HayalOS kalıcı imza sertifikası doğrulandı: $ACTUAL_CERT_SHA256"
 
       - uses: actions/upload-artifact@v4
         if: ${{ steps.signing.outputs.available == 'true' }}
