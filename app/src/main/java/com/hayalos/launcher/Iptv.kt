@@ -3250,6 +3250,7 @@ private fun IptvPlayerScreen(
     var zapInfoVisible by remember { mutableStateOf(false) }
     LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
     var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
+    var playerChannelGroup by remember(entry.id) { mutableStateOf("Tümü") }
     var selectedSeason by remember { mutableStateOf("Tümü") }
     var selectedSeriesId by remember(entry.id) { mutableStateOf(entry.seriesId) }
     var muted by remember { mutableStateOf(false) }
@@ -3353,6 +3354,13 @@ private fun IptvPlayerScreen(
             (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
     }
     val currentIndex = visibleItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
+    val playerChannelGroups = remember(visibleItems, selectedKind) {
+        listOf("Tümü") + visibleItems.filter { it.kind == "live" }.map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
+    }
+    val playerVisibleItems = remember(visibleItems, selectedKind, playerChannelGroup) {
+        if (selectedKind != "live" || playerChannelGroup == "Tümü") visibleItems
+        else visibleItems.filter { it.kind != "live" || it.group.ifBlank { "Diğer" } == playerChannelGroup }
+    }
     val playbackItems = visibleItems.filter { it.streamUrl.isNotBlank() }
     val playbackIndex = playbackItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val currentEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, epgClockMillis) {
@@ -3361,6 +3369,13 @@ private fun IptvPlayerScreen(
                 else program.channelId.equals(entry.name.trim(), true)) &&
                 epgClockMillis >= program.startMillis && epgClockMillis < program.endMillis
         }
+    }
+    val nextEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, currentEpgProgram) {
+        if (entry.kind != "live") null else epgPrograms.filter { program ->
+            (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
+                else program.channelId.equals(entry.name.trim(), true)) &&
+                program.startMillis >= (currentEpgProgram?.endMillis ?: System.currentTimeMillis())
+        }.minByOrNull { it.startMillis }
     }
     var retryCount by remember(entry.streamUrl) { mutableStateOf(0) }
     DisposableEffect(exoPlayer, entry.id, visibleItems) {
@@ -3674,8 +3689,27 @@ private fun IptvPlayerScreen(
                                 .background(LocalTheme.current.hues.a, RoundedCornerShape(5.dp)))
                         }
                     }
-                } else if (selectedKind == "live") {
+                }
+                if (selectedKind == "live" && nextEpgProgram != null) {
+                    val nextProgram = nextEpgProgram
+                    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                            .background(Color.White.copy(alpha = .055f))
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text("SIRADAKİ PROGRAM", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
+                            fontSize = 7.sp, fontWeight = FontWeight.Black)
+                        Text(nextProgram.title, color = Color.White, fontSize = 8.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(timeFormat.format(java.util.Date(nextProgram.startMillis)) + " – " +
+                            timeFormat.format(java.util.Date(nextProgram.endMillis)),
+                            color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
+                    }
+                } else if (selectedKind == "live" && currentEpgProgram == null) {
                     Text("Şu anda yayınlanan program bilgisi bulunamadı.",
+
                         color = themeColor(Color(0xFF9EADBF), LocalTheme.current), fontSize = 7.sp,
                         maxLines = 2)
                 }
@@ -3730,11 +3764,25 @@ private fun IptvPlayerScreen(
                     }
                     Text("BÖLÜM SEÇ", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
+                if (selectedKind == "live" && playerChannelGroups.size > 1) {
+                    Text("KANAL GRUPLARI", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
+                        fontSize = 7.sp, fontWeight = FontWeight.Black)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.fillMaxWidth()) {
+                        items(playerChannelGroups) { group ->
+                            IptvPlayerAction(group, playerChannelGroup == group) {
+                                playerChannelGroup = group
+                            }
+                        }
+                    }
+                    Text("${playerVisibleItems.count { it.kind == "live" }} kanal",
+                        color = themeColor(Color(0xFF9EADBF), LocalTheme.current), fontSize = 7.sp)
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(visibleItems, key = { it.sourceId + "|" + it.id }) { item ->
+                    items(playerVisibleItems, key = { it.sourceId + "|" + it.id }) { item ->
                         val selected = item.id == entry.id && item.sourceId == entry.sourceId
                         val episodeCount = if (item.kind == "series") entries.count {
                             it.kind == "episode" && it.seriesId == item.seriesId
