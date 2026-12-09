@@ -1629,7 +1629,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     BackHandler(enabled = playerEntry != null) { playerEntry = null }
 
     if (playerEntry != null) {
-        IptvPlayerScreen(
+        if (extractYouTubeVideoId(playerEntry!!.streamUrl) != null) {
+            IptvPlayerScreen(
             entry = playerEntry!!,
             entries = entries,
             source = playerSource,
@@ -1669,6 +1670,36 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             },
             onBack = { playerEntry = null }
         )
+        } else {
+            LiveTvCinemaPlayer(
+                entry = playerEntry!!,
+                entries = entries,
+                source = playerSource,
+                favorites = favorites,
+                onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
+                onSelect = { item ->
+                    val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
+                    if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
+                        scope.launch {
+                            loading = true
+                            runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
+                                .onSuccess { episodes ->
+                                    if (episodes.isEmpty()) error = "Bu dizi için kaynakta sezon veya bölüm bulunamadı."
+                                    else {
+                                        entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } +
+                                            episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
+                                        playerEntry = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
+                                        activeGroup = "Tümü"
+                                    }
+                                }
+                                .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
+                            loading = false
+                        }
+                    } else if (item.streamUrl.isNotBlank()) playerEntry = item
+                },
+                onBack = { playerEntry = null }
+            )
+        }
         return
     }
 

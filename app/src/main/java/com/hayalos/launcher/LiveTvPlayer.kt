@@ -1,0 +1,285 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.hayalos.launcher
+
+import android.content.Context
+import android.media.AudioManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun LiveTvCinemaPlayer(
+    entry: IptvEntry,
+    entries: List<IptvEntry>,
+    source: IptvSource?,
+    favorites: Set<String>,
+    onFavorite: (String, String) -> Unit,
+    onSelect: (IptvEntry) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val accent = LocalTheme.current.hues.a
+    val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val trackSelector = remember(context) {
+        DefaultTrackSelector(context).apply {
+            setParameters(buildUponParameters()
+                .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
+                .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
+                .build())
+        }
+    }
+    val headers = remember(source) {
+        buildMap {
+            source?.referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+            source?.customHeaders?.lineSequence()?.forEach { line ->
+                val p = line.split(":", limit = 2)
+                if(p.size == 2 && p[0].isNotBlank()) put(p[0].trim(), p[1].trim())
+            }
+        }
+    }
+    val httpFactory = remember(source?.userAgent, source?.timeoutSeconds, headers) {
+        DefaultHttpDataSource.Factory()
+            .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4 AndroidTV")
+            .setConnectTimeoutMs((source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000)
+            .setReadTimeoutMs((source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000)
+            .setDefaultRequestProperties(headers)
+    }
+    val loadControl = remember(IptvPreferences.bufferProfile(context)) {
+        val values = when(IptvPreferences.bufferProfile(context)) {
+            "fast" -> intArrayOf(2000, 12000, 500, 1000)
+            "stable" -> intArrayOf(30000, 90000, 2500, 5000)
+            else -> intArrayOf(15000, 50000, 1500, 3000)
+        }
+        DefaultLoadControl.Builder().setBufferDurationsMs(values[0], values[1], values[2], values[3]).build()
+    }
+    val player = remember(context, source?.id, source?.userAgent, source?.referer, source?.timeoutSeconds, headers) {
+        ExoPlayer.Builder(context).setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpFactory)))
+            .build()
+    }
+    var overlay by rememberSaveable { mutableStateOf(true) }
+    var drawer by rememberSaveable { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var aspect by rememberSaveable { mutableIntStateOf(0) }
+    var activity by remember { mutableIntStateOf(0) }
+    val channels = remember(entries) { entries.filter { it.kind == "live" } }
+    val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+    val favorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener); player.release() }
+    }
+    LaunchedEffect(entry.streamUrl, entry.id) {
+        player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
+        player.prepare()
+        player.playWhenReady = true
+        overlay = true
+        activity++
+    }
+    LaunchedEffect(overlay, activity, playing, drawer) {
+        if(overlay && playing && !drawer) {
+            delay(6500)
+            overlay = false
+        }
+    }
+    BackHandler {
+        when {
+            drawer -> drawer = false
+            overlay -> onBack()
+            else -> overlay = true
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)
+        .onPreviewKeyEvent { event ->
+            if(event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val code = event.nativeKeyEvent.keyCode
+            when(code) {
+                android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                    if(channels.isNotEmpty()) onSelect(channels[(channelIndex - 1).coerceAtLeast(0)])
+                    true
+                }
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if(channels.isNotEmpty()) onSelect(channels[(channelIndex + 1).coerceAtMost(channels.lastIndex)])
+                    true
+                }
+                android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { overlay = true; drawer = true; activity++; true }
+                android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { overlay = true; drawer = false; activity++; true }
+                android.view.KeyEvent.KEYCODE_MENU, android.view.KeyEvent.KEYCODE_INFO -> { overlay = true; drawer = !drawer; activity++; true }
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> {
+                    if(!overlay) overlay = true else if(playing) player.pause() else player.play()
+                    activity++; true
+                }
+                else -> { overlay = true; activity++; false }
+            }
+        }) {
+        val exoPlayer = player
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    resizeMode = when(aspect) {
+                        1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                    player = exoPlayer
+                    keepScreenOn = true
+                    playerView = this
+                }
+            },
+            update = { view ->
+                view.player = exoPlayer
+                view.resizeMode = when(aspect) {
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+        AnimatedVisibility(visible = overlay, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().height(130.dp).align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.88f), Color.Transparent))))
+                Box(Modifier.fillMaxWidth().height(180.dp).align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha=.94f)))))
+                Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFF535D)))
+                                Text(if(entry.kind == "live") "CANLI YAYIN" else "ŞİMDİ OYNATILIYOR", color = Color(0xFFFF727B), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                            }
+                            Text(entry.name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.group.ifBlank { source?.name ?: "HayalOS Player" }, color = Color(0xFFB5C2D1), fontSize = 11.sp)
+                        }
+                        CinemaAction("KANAL LİSTESİ", Icons.Rounded.ViewList, accent) { drawer = !drawer; activity++ }
+                        CinemaAction(if(favorite) "FAVORİDE" else "FAVORİ", if(favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
+                            onFavorite(entry.id, entry.sourceId); activity++
+                        }
+                        CinemaAction("GERİ", Icons.Rounded.ArrowBack, accent, onBack)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xD9101926)).border(1.dp, Color.White.copy(alpha=.12f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CinemaAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) {
+                            if(channelIndex > 0) onSelect(channels[channelIndex - 1]); activity++
+                        }
+                        CinemaAction(if(playing) "DURAKLAT" else "OYNAT", if(playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent) {
+                            if(playing) player.pause() else player.play(); activity++
+                        }
+                        CinemaAction("SONRAKİ", Icons.Rounded.SkipNext, accent) {
+                            if(channelIndex >= 0 && channelIndex < channels.lastIndex) onSelect(channels[channelIndex + 1]); activity++
+                        }
+                        Spacer(Modifier.weight(1f))
+                        CinemaAction("SES", Icons.Rounded.AudioFile, accent) {
+                            runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }; activity++
+                        }
+                        CinemaAction("ALTYAZI", Icons.Rounded.Subtitles, accent) {
+                            runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }; activity++
+                        }
+                        CinemaAction("GÖRÜNTÜ", Icons.Rounded.AspectRatio, accent) {
+                            aspect = (aspect + 1) % 3; activity++
+                        }
+                        CinemaAction("SES +", Icons.Rounded.VolumeUp, accent) {
+                            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0); activity++
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if(player.isLoading) "Yayın yükleniyor…" else if(playing) "Oynatılıyor" else "Duraklatıldı",
+                            color = Color.White.copy(alpha=.7f), fontSize = 10.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("↑↓ Kanal değiştir   ← Kanal listesi   OK Kontroller", color = Color.White.copy(alpha=.55f), fontSize = 9.sp)
+                    }
+                }
+                AnimatedVisibility(drawer, enter = fadeIn(), exit = fadeOut()) {
+                    Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.48f)), horizontalArrangement = Arrangement.Start) {
+                        Column(Modifier.width(340.dp).fillMaxHeight().background(Color(0xF20C1522)).padding(15.dp)) {
+                            Text("KANAL GEZGİNİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                            Text(channels.size.toString() + " kanal", color = Color(0xFF91A2B8), fontSize = 10.sp)
+                            Spacer(Modifier.height(10.dp))
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                items(channels, key = { it.sourceId + "|" + it.id }) { channel ->
+                                    val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
+                                    Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(9.dp))
+                                        .background(if(selected) accent.copy(alpha=.22f) else Color.White.copy(alpha=.045f))
+                                        .border(if(selected) 1.dp else 0.dp, if(selected) accent else Color.Transparent, RoundedCornerShape(9.dp))
+                                        .clickable { onSelect(channel); drawer = false; overlay = true; activity++ }
+                                        .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(channel.name, color = Color.White, fontSize = 11.sp, fontWeight = if(selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CinemaAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if(focused) accent.copy(alpha=.22f) else Color.White.copy(alpha=.07f))
+        .border(if(focused) 2.dp else 1.dp, if(focused) accent else Color.White.copy(alpha=.1f), RoundedCornerShape(12.dp))
+        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick)
+        .padding(horizontal = 11.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, null, tint = if(focused) accent else Color.White, modifier = Modifier.size(19.dp))
+        Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
