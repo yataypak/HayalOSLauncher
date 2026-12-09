@@ -493,8 +493,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Arka plan ve son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama") {
-            GlassButton("Açık pencereleri yönet", Icons.Rounded.Apps, onClick = openSystemRecents)
+        PageHeader("Arka plan ve son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama", onBack) {
+            GlassButton("Açık pencereleri yönet", Icons.Rounded.Apps) { openSystemRecents() }
             if (recent.isNotEmpty()) GlassButton("Geçmişi temizle", Icons.Rounded.Delete) { store.clearUsage() }
         }
         Panel(Modifier.fillMaxWidth()) {
