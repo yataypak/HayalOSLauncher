@@ -474,6 +474,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                         runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             .onFailure { Toast.makeText(ctx, "Bu ayar cihazda desteklenmiyor.", Toast.LENGTH_SHORT).show() }
                     }
+                    "player_play_pause", "player_volume_up", "player_volume_down", "player_mute",
                     "player_quality", "player_audio", "player_subtitles", "player_aspect", "player_favorite",
                     "player_mini", "player_fullscreen", "player_split", "player_switch_pane", "player_channels",
                     "player_next_channel", "player_prev_channel", "player_seek_back", "player_seek_forward" -> {
