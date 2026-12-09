@@ -566,6 +566,8 @@ private val remoteActions = listOf(
     "media_play" to "Medya oynat", "media_pause" to "Medya duraklat", "media_stop" to "Medya durdur",
     "media_next" to "Sonraki medya", "media_previous" to "Önceki medya",
     "media_rewind" to "Geri sar", "media_fast_forward" to "İleri sar",
+    "player_play_pause" to "Oynatıcı • Oynat / duraklat", "player_volume_up" to "Oynatıcı • Ses artır",
+    "player_volume_down" to "Oynatıcı • Ses azalt", "player_mute" to "Oynatıcı • Sessize al",
     "player_quality" to "Oynatıcı • Görüntü kalitesi", "player_audio" to "Oynatıcı • Ses dili",
     "player_subtitles" to "Oynatıcı • Altyazı", "player_aspect" to "Oynatıcı • Ekran oranı",
     "player_favorite" to "Oynatıcı • Favoriye ekle", "player_mini" to "Oynatıcı • Küçült",
@@ -617,8 +619,8 @@ fun performRemoteAction(
             "sound_settings", "network_settings", "app_settings", "accessibility_settings", "storage_settings",
             "date_settings", "language_settings", "keyboard_settings", "developer_settings", "notification_shade",
             "volume_up", "volume_down", "mute", "media_play", "media_pause", "media_stop", "media_next",
-            "media_previous", "media_rewind", "media_fast_forward", "player_quality", "player_audio",
-            "player_subtitles", "player_aspect", "player_favorite", "player_mini", "player_fullscreen",
+            "media_previous", "media_rewind", "media_fast_forward", "player_play_pause", "player_volume_up", "player_volume_down", "player_mute",
+            "player_quality", "player_audio", "player_subtitles", "player_aspect", "player_favorite", "player_mini", "player_fullscreen",
             "player_split", "player_switch_pane", "player_channels", "player_next_channel", "player_prev_channel",
             "player_seek_back", "player_seek_forward", "refresh_apps", "clear_cache"
         ) -> systemAction?.invoke(action)
