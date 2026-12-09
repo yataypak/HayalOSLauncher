@@ -31,6 +31,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusable
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -130,6 +133,8 @@ internal fun LiveTvCinemaPlayer(
     var miniOffsetX by rememberSaveable { mutableFloatStateOf(0f) }
     var miniOffsetY by rememberSaveable { mutableFloatStateOf(0f) }
     var secondaryEntry by rememberSaveable { mutableStateOf<IptvEntry?>(null) }
+    val playerRootFocusRequester = remember { FocusRequester() }
+    val drawerFirstFocusRequester = remember { FocusRequester() }
     var playing by remember { mutableStateOf(false) }
     var aspect by rememberSaveable { mutableIntStateOf(if(IptvPreferences.fillScreen(context)) 2 else 0) }
     var muted by remember { mutableStateOf(false) }
@@ -203,6 +208,19 @@ internal fun LiveTvCinemaPlayer(
             overlay = false
         }
     }
+    LaunchedEffect(Unit) {
+        delay(120)
+        runCatching { playerRootFocusRequester.requestFocus() }
+    }
+    LaunchedEffect(drawer) {
+        if (drawer) {
+            delay(120)
+            runCatching { drawerFirstFocusRequester.requestFocus() }
+                .onFailure { runCatching { playerRootFocusRequester.requestFocus() } }
+        } else {
+            runCatching { playerRootFocusRequester.requestFocus() }
+        }
+    }
     BackHandler {
         when {
             drawer -> drawer = false
@@ -214,12 +232,39 @@ internal fun LiveTvCinemaPlayer(
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07111C))
+        .focusRequester(playerRootFocusRequester)
         .onPreviewKeyEvent { event ->
-            if(event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            // Overlay and drawer controls must receive D-pad/OK events themselves.
-            // Global shortcuts are only active while the player chrome is hidden.
-            if(drawer || overlay) {
-                if(event.key == Key.Menu || event.key == Key.Info) {
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+
+            // Kanal ve medya tuşları, menü açıkken de çalışır.
+            when (event.key) {
+                Key.ChannelUp, Key.MediaNext -> {
+                    if (entry.kind == "live") channels.getOrNull(channelIndex + 1)?.let(onSelect)
+                    else if (entry.kind != "live" && player.isCurrentMediaItemSeekable) seekBy(10_000L)
+                    overlay = true
+                    activity++
+                    return@onPreviewKeyEvent true
+                }
+                Key.ChannelDown, Key.MediaPrevious -> {
+                    if (entry.kind == "live") channels.getOrNull(channelIndex - 1)?.let(onSelect)
+                    else if (entry.kind != "live" && player.isCurrentMediaItemSeekable) seekBy(-10_000L)
+                    overlay = true
+                    activity++
+                    return@onPreviewKeyEvent true
+                }
+                Key.MediaPlayPause -> {
+                    if (playing) player.pause() else player.play()
+                    overlay = true
+                    activity++
+                    return@onPreviewKeyEvent true
+                }
+                Key.MediaPlay -> { player.play(); overlay = true; activity++; return@onPreviewKeyEvent true }
+                Key.MediaPause, Key.MediaStop -> { player.pause(); overlay = true; activity++; return@onPreviewKeyEvent true }
+                else -> Unit
+            }
+
+            if (drawer || overlay) {
+                if (event.key == Key.Menu || event.key == Key.Info) {
                     drawer = !drawer
                     overlay = true
                     activity++
@@ -227,16 +272,21 @@ internal fun LiveTvCinemaPlayer(
                 } else false
             } else when(event.key) {
                 Key.DirectionUp, Key.DirectionDown -> {
-                    drawer = true
-                    overlay = true
-                    drawerGroup = "Tümü"
-                    activity++
+                    if (entry.kind == "live") {
+                        val step = if (event.key == Key.DirectionDown) 1 else -1
+                        channels.getOrNull(channelIndex + step)?.let(onSelect)
+                        overlay = true
+                        activity++
+                    } else {
+                        overlay = true
+                        activity++
+                    }
                     true
                 }
                 Key.DirectionLeft -> {
                     if(splitMode) { activePane = 0; activity++ }
                     else if(entry.kind != "live" || player.isCurrentMediaItemSeekable) seekBy(-10_000L)
-                    else { drawer = true; overlay = true; activity++ }
+                    else { drawer = true; overlay = true; drawerGroup = "Tümü"; activity++ }
                     true
                 }
                 Key.DirectionRight -> {
@@ -251,10 +301,11 @@ internal fun LiveTvCinemaPlayer(
                     activity++
                     true
                 }
-                Key.Menu, Key.Info -> { overlay = true; drawer = true; activity++; true }
+                Key.Menu, Key.Info -> { overlay = true; drawer = true; drawerGroup = "Tümü"; activity++; true }
                 else -> false
             }
-        }) {
+        }
+        .focusable()) {
         val exoPlayer = player
         if(miniMode) {
             Column(Modifier.fillMaxSize().padding(18.dp)) {
@@ -568,7 +619,8 @@ internal fun LiveTvCinemaPlayer(
                                     val current = programs.firstOrNull { it.channelId.equals(epgKey, true) && now >= it.startMillis && now < it.endMillis }
                                     val upcoming = programs.filter { it.channelId.equals(epgKey, true) && it.startMillis >= (current?.endMillis ?: now) }
                                         .minByOrNull { it.startMillis }
-                                    Row(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(9.dp))
+                                    Row(Modifier.then(if (channel == drawerChannels.firstOrNull()) Modifier.focusRequester(drawerFirstFocusRequester) else Modifier)
+                                        .fillMaxWidth().height(62.dp).clip(RoundedCornerShape(9.dp))
                                         .background(if(selected) accent.copy(alpha=.22f) else Color.White.copy(alpha=.045f))
                                         .border(if(selected) 1.5.dp else 0.dp, if(selected) accent else Color.Transparent, RoundedCornerShape(9.dp))
                                         .onFocusChanged { if(it.isFocused) { overlay = true; activity++ } }
