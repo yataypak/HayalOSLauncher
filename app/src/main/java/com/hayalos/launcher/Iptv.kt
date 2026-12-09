@@ -4105,7 +4105,31 @@ private fun IptvPlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 1200) 10.dp else 7.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(entry.name, color = Color.White, fontSize = if (screenWidth >= 1200) 14.sp else 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(entry.name, color = Color.White, fontSize = if (screenWidth >= 1200) 14.sp else 11.sp,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            if (selectedKind == "live") {
+                                Text("CANLI", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black,
+                                    modifier = Modifier.clip(RoundedCornerShape(4.dp))
+                                        .background(Color(0xFFB83C48)).padding(horizontal = 5.dp, vertical = 2.dp))
+                            }
+                        }
+                        if (selectedKind == "live") {
+                            Text(currentEpgProgram?.title ?: "Canlı yayın",
+                                color = Color.White.copy(alpha = .78f), fontSize = 8.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                            if (currentEpgProgram != null) {
+                                val programProgress = ((epgClockMillis - currentEpgProgram.startMillis).toFloat() /
+                                    (currentEpgProgram.endMillis - currentEpgProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
+                                    .background(Color.White.copy(alpha = .13f))) {
+                                    Box(Modifier.fillMaxWidth(programProgress).fillMaxHeight()
+                                        .background(LocalTheme.current.hues.a, CircleShape))
+                                }
+                            }
+                        }
+                    }
                     IptvPlayerAction(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★" else "☆", IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) { onFavorite(entry.id, entry.sourceId) }
                     if (selectedKind == "live") {
                         lastChannel?.takeIf { it.kind == "live" }?.let { previous ->
