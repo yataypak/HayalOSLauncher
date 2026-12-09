@@ -104,10 +104,12 @@ fun GamesPage(onBack: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
+    val gamePrefs = remember(context) { context.getSharedPreferences("hayal_games", android.content.Context.MODE_PRIVATE) }
+    var favoriteGames by remember { mutableStateOf(gamePrefs.getStringSet("favorite_games", emptySet())?.toSet().orEmpty()) }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
-    val categories = listOf("Tümü") + hayalGames.map { it.category }.distinct()
+    val categories = listOf("Tümü", "Favoriler") + hayalGames.map { it.category }.distinct()
     val visibleGames = hayalGames.filter { game ->
-        (category == "Tümü" || game.category == category) &&
+        (category == "Tümü" || (category == "Favoriler" && game.id in favoriteGames) || game.category == category) &&
             (query.isBlank() || game.title.contains(query, true) ||
                 game.description.contains(query, true) || game.category.contains(query, true))
     }
@@ -244,9 +246,23 @@ fun GamesPage(onBack: () -> Unit) {
                                         RoundedCornerShape(18.dp))
                                     .padding(if (screenWidth >= 900) 18.dp else 13.dp)
                             ) {
-                                Text(game.symbol, modifier = Modifier.align(Alignment.TopEnd),
+                                Text(game.symbol, modifier = Modifier.align(Alignment.TopEnd).padding(top = 42.dp),
                                     color = LocalTheme.current.hues.a, fontSize = if (screenWidth >= 1200) 58.sp else if (screenWidth >= 900) 48.sp else 32.sp,
                                     fontWeight = FontWeight.Black)
+                                FocusBox(Modifier.align(Alignment.TopEnd).size(34.dp), RoundedCornerShape(10.dp),
+                                    selected = game.id in favoriteGames, onClick = {
+                                        favoriteGames = if (game.id in favoriteGames) favoriteGames - game.id else favoriteGames + game.id
+                                        gamePrefs.edit().putStringSet("favorite_games", favoriteGames).apply()
+                                    }) { focused ->
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                                        .background(if (focused || game.id in favoriteGames) LocalTheme.current.hues.a.copy(alpha = .24f) else Color.Black.copy(alpha = .22f))
+                                        .border(1.dp, if (focused) Color.White else LocalTheme.current.hues.a.copy(alpha = .42f), RoundedCornerShape(10.dp)),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(if (game.id in favoriteGames) "★" else "☆",
+                                            color = if (game.id in favoriteGames) LocalTheme.current.hues.a else Color.White,
+                                            fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                                 Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(game.category.uppercase(), color = LocalTheme.current.hues.a,
                                         fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
