@@ -406,11 +406,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
                 FocusBox(Modifier.size(42.dp), RoundedCornerShape(13.dp), onClick = { cfg.cycle("sort", cfg.sort, 7) }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)),
-                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Sort, null, tint = if(focused) Color.White else Ink.muted) }
+                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Tune, null, tint = if(focused) Color.White else Ink.muted) }
                 }
                 FocusBox(Modifier.size(42.dp), RoundedCornerShape(13.dp), onClick = onBack) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)),
-                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ArrowBack, null, tint = if(focused) Color.White else Ink.muted) }
+                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, tint = if(focused) Color.White else Ink.muted) }
                 }
             }
         }
@@ -418,13 +418,13 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             items(AppTabs) { t ->
                 val categoryIcon = when (t) {
                     "Tümü" -> Icons.Rounded.Apps
-                    "Kullanıcı" -> Icons.Rounded.Person
+                    "Kullanıcı" -> Icons.Rounded.Info
                     "Sistem" -> Icons.Rounded.Settings
-                    "Oyun" -> Icons.Rounded.SportsEsports
-                    "Medya" -> Icons.Rounded.PlayCircle
+                    "Oyun" -> Icons.Rounded.Dashboard
+                    "Medya" -> Icons.Rounded.PlayArrow
                     "Favoriler" -> Icons.Rounded.Star
-                    "Son kullanılan" -> Icons.Rounded.History
-                    "Son yüklenen" -> Icons.Rounded.NewReleases
+                    "Son kullanılan" -> Icons.Rounded.Refresh
+                    "Son yüklenen" -> Icons.Rounded.Notifications
                     else -> Icons.Rounded.VisibilityOff
                 }
                 FocusBox(Modifier.height(54.dp), RoundedCornerShape(15.dp), selected = tab == t, onClick = { tab = t }) { focused ->
