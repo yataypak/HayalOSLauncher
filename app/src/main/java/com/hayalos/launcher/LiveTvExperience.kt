@@ -1,0 +1,250 @@
+package com.hayalos.launcher
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+
+private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    LIVE("Canlı TV", Icons.Rounded.LiveTv), GUIDE("TV Rehberi", Icons.Rounded.Tv),
+    MOVIES("Filmler", Icons.Rounded.Movie), SERIES("Diziler", Icons.Rounded.VideoLibrary),
+    FAVORITES("Favoriler", Icons.Rounded.Favorite), SOURCES("Kaynak Merkezi", Icons.Rounded.Storage),
+    SETTINGS("Ayarlar", Icons.Rounded.Settings)
+}
+
+@Composable
+internal fun LiveTvExperience(
+    entries: List<IptvEntry>, sources: List<IptvSource>, activeSourceId: String,
+    favorites: Set<String>, loading: Boolean, error: String, onBack: () -> Unit,
+    onAddSource: () -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
+    onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
+    onRemoveSource: (String) -> Unit, onPlay: (IptvEntry) -> Unit,
+    onFavorite: (String, String) -> Unit
+) {
+    var route by remember { mutableStateOf(LiveRoute.LIVE) }
+    var search by remember { mutableStateOf("") }
+    var group by remember { mutableStateOf("Tümü") }
+    var previewKey by remember { mutableStateOf("") }
+    val accent = LocalTheme.current.hues.a
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 700
+    val active = sources.firstOrNull { it.id == activeSourceId }
+    val visible = remember(entries, route, search, group, favorites) {
+        entries.filter { e ->
+            val kind = when(route) {
+                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
+                LiveRoute.MOVIES -> e.kind == "movie"
+                LiveRoute.SERIES -> e.kind == "series"
+                LiveRoute.FAVORITES -> IptvVault.isFavorite(favorites, e.id, e.sourceId)
+                else -> true
+            }
+            kind && (search.isBlank() || e.name.contains(search, true) || e.group.contains(search, true)) &&
+                (group == "Tümü" || e.group.equals(group, true))
+        }
+    }
+    val groups = remember(entries, route) {
+        listOf("Tümü") + entries.filter { e ->
+            when(route) {
+                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
+                LiveRoute.MOVIES -> e.kind == "movie"
+                LiveRoute.SERIES -> e.kind == "series"
+                else -> false
+            }
+        }.map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
+    }
+
+    Row(Modifier.fillMaxSize().background(Color(0xFF070B12))
+        .background(Brush.horizontalGradient(listOf(Color(0xFF102034), Color(0xFF070B12))))
+        .padding(if (compact) 8.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.width(if (compact) 58.dp else 205.dp).fillMaxHeight()
+            .clip(RoundedCornerShape(20.dp)).background(Color(0xFF101A28)).padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth().height(65.dp), contentAlignment = Alignment.Center) {
+                if (compact) Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(27.dp))
+                else Column(Modifier.fillMaxWidth().padding(start = 8.dp)) {
+                    Text("HAYAL", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("LIVE EXPERIENCE", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                }
+            }
+            LiveRoute.entries.forEach { item ->
+                LiveNav(item.title, item.icon, route == item, compact, accent) { route = item; search = ""; group = "Tümü" }
+            }
+            Spacer(Modifier.weight(1f))
+            LiveNav("Ana sayfa", Icons.Rounded.ArrowBack, false, compact, accent, onBack)
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(route.title.uppercase(), color = Color.White, fontSize = if(compact) 17.sp else 23.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text(active?.name ?: "Yayın kütüphanen", color = Color(0xFF91A2B8), fontSize = 10.sp)
+                }
+                if(route != LiveRoute.SOURCES && route != LiveRoute.SETTINGS) {
+                    OutlinedTextField(search, { search = it }, Modifier.width(if(compact) 145.dp else 250.dp).height(52.dp),
+                        singleLine = true, placeholder = { Text("Ara...", fontSize = 11.sp) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(17.dp)) })
+                }
+                LiveAction("Yenile", Icons.Rounded.Refresh, accent, onRefresh)
+            }
+            when(route) {
+                LiveRoute.SOURCES -> {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("KAYNAK KÜTÜPHANESİ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(sources.size.toString() + " bağlantı", color = Color(0xFF91A2B8), fontSize = 10.sp)
+                        }
+                        LiveAction("Kaynak ekle", Icons.Rounded.Add, accent, onAddSource)
+                    }
+                    if(sources.isEmpty()) LiveEmpty("Kaynak bulunamadı", "M3U veya Xtream bağlantını ekleyerek yayın kütüphaneni oluştur.", "Kaynak ekle", onAddSource)
+                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        items(sources, key = { it.id }) { src ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                .background(if(src.id == activeSourceId) Color(0xFF1B3044) else Color(0xFF111C2A))
+                                .border(1.dp, if(src.id == activeSourceId) accent else Color.White.copy(alpha=.08f), RoundedCornerShape(15.dp))
+                                .padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Icon(Icons.Rounded.Storage, null, tint = accent, modifier = Modifier.size(25.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(src.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(src.type.uppercase() + " • " + src.address, color = Color(0xFF91A2B8), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                LiveAction(if(src.id == activeSourceId) "Etkin" else "Kullan", null, accent) { onSelectSource(src.id) }
+                                LiveAction("Test", null, accent) { onTestSource(src) }
+                                LiveAction("Düzenle", null, accent) { onEditSource(src) }
+                                LiveAction("Sil", null, Color(0xFFFF8989)) { onRemoveSource(src.id) }
+                            }
+                        }
+                    }
+                }
+                LiveRoute.SETTINGS -> Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF111C2A)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("YAYIN SİSTEMİ", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Etkin kaynak: " + (active?.name ?: "Seçilmedi"), color = Color(0xFFB8C5D5), fontSize = 12.sp)
+                    Text("Kaynak adresi, EPG bağlantısı, kullanıcı bilgileri, istek başlıkları ve bağlantı zaman aşımı Kaynak Merkezi üzerinden yönetilir.",
+                        color = Color(0xFF91A2B8), fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiveAction("Kaynak merkezi", Icons.Rounded.Storage, accent) { route = LiveRoute.SOURCES }
+                        LiveAction("Yeni kaynak", Icons.Rounded.Add, accent, onAddSource)
+                    }
+                }
+                else -> {
+                    if(groups.size > 1) Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        groups.take(if(compact) 5 else 10).forEach { g -> LiveChip(g, group == g, accent) { group = g } }
+                    }
+                    if(loading) LiveEmpty("Kütüphane yükleniyor", "Kaynak içerikleri hazırlanıyor.", null, {})
+                    else if(error.isNotBlank()) LiveEmpty("Bağlantı sorunu", error, "Yeniden dene", onRefresh)
+                    else if(visible.isEmpty()) LiveEmpty(
+                        if(route == LiveRoute.GUIDE) "EPG programı bulunamadı" else "İçerik bulunamadı",
+                        if(route == LiveRoute.GUIDE) "Program akışını görüntülemek için EPG bağlantısı eklenmiş bir kaynak seç." else "Seçili kaynakta bu bölüm için içerik bulunamadı.",
+                        if(sources.isEmpty()) "Kaynak ekle" else null, onAddSource)
+                    else Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(when(route) {
+                                LiveRoute.LIVE -> "KANALLAR"
+                                LiveRoute.GUIDE -> "YAYIN AKIŞI"
+                                LiveRoute.MOVIES -> "FİLM KÜTÜPHANESİ"
+                                LiveRoute.SERIES -> "DİZİ KÜTÜPHANESİ"
+                                else -> "FAVORİLER"
+                            }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                items(visible, key = { it.sourceId + "|" + it.id }) { e ->
+                                    val selected = previewKey == e.sourceId + "|" + e.id
+                                    Row(Modifier.fillMaxWidth().height(if(compact) 58.dp else 68.dp)
+                                        .onFocusChanged { if(it.isFocused) previewKey = e.sourceId + "|" + e.id }
+                                        .clip(RoundedCornerShape(13.dp)).background(if(selected) Color(0xFF1A3045) else Color(0xFF111C2A))
+                                        .border(if(selected) 2.dp else 1.dp, if(selected) accent else Color.White.copy(alpha=.06f), RoundedCornerShape(13.dp))
+                                        .clickable { onPlay(e) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Box(Modifier.size(43.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF08121D)), contentAlignment = Alignment.Center) {
+                                            if(e.logo.isNotBlank()) AsyncImage(e.logo, e.name, Modifier.fillMaxSize().padding(4.dp))
+                                            else Icon(if(e.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint = accent)
+                                        }
+                                        Column(Modifier.weight(1f)) {
+                                            Text(e.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(e.group.ifBlank { e.kind.uppercase() }, color = Color(0xFF91A2B8), fontSize = 9.sp, maxLines = 1)
+                                        }
+                                        LiveAction(if(IptvVault.isFavorite(favorites, e.id, e.sourceId)) "★" else "☆", null, Color(0xFFFFD36F)) { onFavorite(e.id, e.sourceId) }
+                                    }
+                                }
+                            }
+                        }
+                        if(!compact) {
+                            val item = visible.firstOrNull { it.sourceId + "|" + it.id == previewKey } ?: visible.first()
+                            Column(Modifier.weight(.9f).fillMaxHeight().clip(RoundedCornerShape(19.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xFF20364C), Color(0xFF101A28))))
+                                .padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(if(item.kind == "live") "ŞİMDİ YAYINDA" else "İÇERİK DETAYI", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(13.dp)).background(Color(0xFF08121D)), contentAlignment = Alignment.Center) {
+                                    if(item.logo.isNotBlank()) AsyncImage(item.logo, item.name, Modifier.fillMaxSize().padding(24.dp))
+                                    else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(48.dp))
+                                }
+                                Text(item.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                Text(item.description.ifBlank { item.group.ifBlank { "HayalOS yayın kütüphanesi" } }, color = Color(0xFFB0BDCC), fontSize = 10.sp, maxLines = 3)
+                                LiveAction(if(item.kind == "live") "Şimdi izle" else "Oynat", Icons.Rounded.PlayArrow, accent) { onPlay(item) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun LiveNav(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, compact: Boolean, accent: Color, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().height(45.dp).onFocusChanged { focused = it.isFocused }
+        .clip(RoundedCornerShape(11.dp)).background(if(selected || focused) Color(0xFF203A51) else Color.Transparent)
+        .border(if(selected || focused) 1.dp else 0.dp, if(selected || focused) accent else Color.Transparent, RoundedCornerShape(11.dp))
+        .clickable(onClick = onClick).padding(horizontal = if(compact) 0.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if(compact) Arrangement.Center else Arrangement.Start) {
+        Icon(icon, null, tint = if(selected || focused) accent else Color(0xFF9BAABD), modifier = Modifier.size(19.dp))
+        if(!compact) { Spacer(Modifier.width(9.dp)); Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+    }
+}
+@Composable private fun LiveAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, accent: Color, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.height(36.dp).clip(RoundedCornerShape(9.dp)).background(if(focused) accent.copy(alpha=.2f) else Color.White.copy(alpha=.06f))
+        .border(if(focused) 2.dp else 1.dp, if(focused) accent else Color.White.copy(alpha=.08f), RoundedCornerShape(9.dp))
+        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if(icon != null) Icon(icon, null, tint = accent, modifier = Modifier.size(14.dp))
+        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+@Composable private fun LiveChip(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(Modifier.clip(CircleShape).background(if(selected || focused) accent.copy(alpha=.2f) else Color.White.copy(alpha=.05f))
+        .border(1.dp, if(selected || focused) accent else Color.White.copy(alpha=.08f), CircleShape)
+        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp)) {
+        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+@Composable private fun LiveEmpty(title: String, message: String, action: String?, onAction: () -> Unit) {
+    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color(0xFF111C2A)).padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Rounded.LiveTv, null, tint = Color(0xFF64D9C7), modifier = Modifier.size(40.dp))
+        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(message, color = Color(0xFF91A2B8), fontSize = 10.sp)
+        if(action != null) LiveAction(action, Icons.Rounded.Add, Color(0xFF64D9C7), onAction)
+    }
+}

@@ -1672,6 +1672,62 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         return
     }
 
+    if (!settingsOnly) {
+        LiveTvExperience(
+            entries = entries,
+            sources = sources,
+            activeSourceId = activeSourceId,
+            favorites = favorites,
+            loading = loading,
+            error = error,
+            onBack = onBack,
+            onAddSource = { showAddDialog = true },
+            onRefresh = { refresh() },
+            onSelectSource = { activeSourceId = it },
+            onEditSource = { beginEditSource(it) },
+            onTestSource = { testSource(it) },
+            onRemoveSource = { id ->
+                sources = sources.filterNot { it.id == id }
+                selectedSourceIds = selectedSourceIds - id
+                displayPrefs.edit().putStringSet("selected_sources", selectedSourceIds).apply()
+                IptvVault.save(context, sources)
+                IptvHomeContentRepository.removeSource(context, id)
+                if (activeSourceId == id) {
+                    activeSourceId = sources.firstOrNull()?.id.orEmpty()
+                    entries = emptyList()
+                }
+            },
+            onPlay = { item ->
+                val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
+                if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
+                    scope.launch {
+                        loading = true
+                        runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
+                            .onSuccess { episodes ->
+                                if (episodes.isEmpty()) error = "Bu dizi için sezon veya bölüm bulunamadı."
+                                else {
+                                    entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } +
+                                        episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
+                                    playerEntry = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
+                                    activeGroup = "Tümü"
+                                }
+                            }
+                            .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
+                        loading = false
+                    }
+                } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
+                    scope.launch {
+                        loading = true
+                        runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
+                            .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
+                            .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
+                        loading = false
+                    }
+                } else if (item.streamUrl.isNotBlank()) playerEntry = item
+            },
+            onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) }
+        )
+    } else {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 760.dp
         Column(Modifier.fillMaxSize().padding(if (compact) 10.dp else 16.dp)) {
@@ -2496,6 +2552,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         }
     }
 
+    }
     selectedGuideProgram?.let { (guideChannel, guideProgram) ->
         val guideTimeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
         val guideDateFormat = remember { SimpleDateFormat("d MMMM yyyy", Locale.getDefault()) }
