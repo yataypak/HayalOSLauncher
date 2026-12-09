@@ -67,14 +67,16 @@ private data class HayalRelease(
     val notes: String,
     val pageUrl: String,
     val apkUrl: String?,
-    val publishedAt: String
+    val publishedAt: String,
+    val apkSize: Long,
+    val sha256: String
 )
 
 private fun compareVersionLabels(a: String, b: String): Int = HayalUpdateEngine.compareVersions(a, b)
 
 private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
     val found = HayalUpdateEngine.findLatest(debugBuild) ?: return null
-    return HayalRelease(found.tag, found.title, found.notes, found.pageUrl, found.apkUrl, found.publishedAt)
+    return HayalRelease(found.tag, found.title, found.notes, found.pageUrl, found.apkUrl, found.publishedAt, found.apkSize, found.sha256)
 }
 
 private fun formatReleaseDate(raw: String): String {
@@ -104,27 +106,12 @@ private fun releaseNoteLines(body: String): List<String> = body
     .take(30)
     .toList()
 
-private fun downloadHayalApk(context: Context, url: String, version: String): String {
-    return runCatching {
-        require(url.startsWith("https://")) { "Güvenli APK indirme bağlantısı bulunamadı." }
-        val fileVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle("HayalOS $version")
-            .setDescription("HayalOS APK dosyası indiriliyor")
-            .setMimeType("application/vnd.android.package-archive")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setAllowedOverMetered(true)
-            .setAllowedOverRoaming(false)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "HayalOS-$fileVersion.apk")
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        manager.enqueue(request)
-        "HayalOS APK indiriliyor. İndirme tamamlandığında Bildirimler veya İndirilenler klasöründen açabilirsin."
-    }.getOrElse { "APK indirme başlatılamadı: ${it.message ?: "bilinmeyen hata"}" }
-}
-
-private suspend fun downloadAndInstallHayalApk(context: Context, url: String, version: String, onProgress: (Int) -> Unit): String {
-    val release = HayalUpdateRelease(version, version, "", "https://github.com/yataypak/HayalOSLauncher/releases/tag/" + version, url, "")
-    return HayalUpdateEngine.downloadAndInstall(context, release, onProgress)
+private suspend fun downloadAndInstallHayalApk(context: Context, release: HayalRelease, onProgress: (Int) -> Unit): String {
+    val update = HayalUpdateRelease(
+        release.tag, release.title, release.notes, release.pageUrl, release.apkUrl,
+        release.publishedAt, release.apkSize, release.sha256
+    )
+    return HayalUpdateEngine.downloadAndInstall(context, update, onProgress)
 }
 
 private fun translateReleaseTerms(value: String): String {
@@ -322,33 +309,35 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text("Yayın tarihi: ${formatReleaseDate(r.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
                 Text(if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni." else "Cihazındaki sürüm bu yayınla aynı veya daha yeni.", color = Ink.text, fontSize = 11.sp)
                 if (isNewer) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton("APK'yı indir", Icons.Rounded.Download, Modifier.weight(1f)) {
-                            val result = downloadHayalApk(ctx, r.apkUrl ?: "", r.tag)
-                            Toast.makeText(ctx, result, Toast.LENGTH_LONG).show()
-                            installMessage = result
-                        }
-                        GlassButton(if (installing) "Hazırlanıyor…" else "İndir ve güncelle", Icons.Rounded.SystemUpdate, Modifier.weight(1f)) {
-                            if (!installing) {
-                                installing = true; installProgress = 0; installMessage = "Güncelleme güvenli biçimde indiriliyor…"
-                                prefs.edit().putString("install_state", "downloading")
-                                    .putString("install_message", installMessage).apply()
-                                scope.launch {
-                                    val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", r.tag, { progress ->
-                                        scope.launch { installProgress = progress }
-                                    })
-                                    // Kurulum durumu yardımcı işlev ve Paket Yükleyicisi alıcısı
-                                    // tarafından yazılır; burada tekrar yazmak hızlı bir callback'i ezebilirdi.
-                                    installMessage = prefs.getString("install_message", result).orEmpty().ifBlank { result }
-                                    installing = false
-                                    Toast.makeText(ctx, installMessage, Toast.LENGTH_LONG).show()
-                                }
+                    GlassButton(
+                        if (installing) "Güncelleme hazırlanıyor…" else "Güncellemeyi indir ve kur",
+                        Icons.Rounded.SystemUpdate,
+                        Modifier.fillMaxWidth()
+                    ) {
+                        if (!installing) {
+                            installing = true
+                            installProgress = 0
+                            installMessage = "Güncelleme indiriliyor ve doğrulanıyor…"
+                            prefs.edit().putString("install_state", "downloading")
+                                .putString("install_message", installMessage).apply()
+                            scope.launch {
+                                val result = downloadAndInstallHayalApk(ctx, r, { value ->
+                                    scope.launch { installProgress = value }
+                                })
+                                installMessage = prefs.getString("install_message", result).orEmpty().ifBlank { result }
+                                installing = false
+                                Toast.makeText(ctx, installMessage, Toast.LENGTH_LONG).show()
                             }
                         }
                     }
                     if (installing) {
-                        androidx.compose.material3.LinearProgressIndicator(progress = { installProgress / 100f }, modifier = Modifier.fillMaxWidth(), color = LocalTheme.current.hues.a)
-                        Text("%$installProgress • Uygulamanın özel alanına aktarılıyor", color = Ink.muted, fontSize = 10.sp)
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { installProgress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = LocalTheme.current.hues.a
+                        )
+                        Text("%$installProgress • İndirme, dosya doğrulama ve Android kurulum hazırlığı",
+                            color = Ink.muted, fontSize = 10.sp)
                     }
                     if (installMessage.isNotBlank()) Text(installMessage, color = LocalTheme.current.hues.a, fontSize = 11.sp)
                 }
