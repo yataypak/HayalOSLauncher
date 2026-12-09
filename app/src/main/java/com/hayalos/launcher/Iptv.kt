@@ -2108,7 +2108,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 }.orEmpty()
                                 Column(Modifier.weight(1f).fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(Modifier.weight(0.73f).fillMaxWidth(),
+                                    Row(Modifier.weight(0.45f).fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Column(Modifier.weight(0.92f).fillMaxHeight(),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2261,64 +2261,122 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             }
                                         }
                                     }
-                                    Column(Modifier.weight(0.27f).fillMaxWidth()
+                                    Column(Modifier.weight(0.55f).fillMaxWidth()
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(Color(0xFF0C1724))
                                         .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(14.dp))
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                         verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        val guideStart = liveClockMillis - (liveClockMillis % 3_600_000L)
+                                        val guideEnd = guideStart + 4L * 60L * 60L * 1000L
+                                        val guideChannels = matching.take(10)
+                                        val guideClock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("YAYIN AKIŞI", color = Ink.text, fontSize = 8.sp,
-                                                fontWeight = FontWeight.Black, letterSpacing = .8.sp)
-                                            Spacer(Modifier.weight(1f))
-                                            Text("Şimdi ve sıradaki programlar", color = Ink.muted, fontSize = 7.sp)
+                                            Column(Modifier.weight(1f)) {
+                                                Text("ÇOK KANALLI YAYIN REHBERİ", color = Ink.text, fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Black, letterSpacing = .7.sp)
+                                                Text("Kanallar ve programlar • 4 saatlik canlı zaman çizelgesi",
+                                                    color = Ink.muted, fontSize = 7.sp)
+                                            }
+                                            Text("ŞİMDİ", color = LocalTheme.current.hues.a,
+                                                fontSize = 8.sp, fontWeight = FontWeight.Black)
                                         }
-                                        if (featuredSchedule.isEmpty()) {
-                                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                                                Text("Bu kanal için EPG zaman çizelgesi bulunamadı.",
+                                        Row(Modifier.fillMaxWidth().height(22.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.width(112.dp).padding(start = 5.dp)) {
+                                                Text("KANAL", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                                                (0..4).forEach { hour ->
+                                                    Box(Modifier.width(170.dp), contentAlignment = Alignment.CenterStart) {
+                                                        Text(guideClock.format(java.util.Date(guideStart + hour * 3_600_000L)),
+                                                            color = if (hour == 0) LocalTheme.current.hues.a else Ink.muted,
+                                                            fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (epgPrograms.isEmpty()) {
+                                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                                Text("Çok kanallı rehber için XMLTV / EPG kaynağı ekleyin.",
                                                     color = Ink.muted, fontSize = 8.sp)
                                             }
                                         } else {
-                                            val scheduleTime = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-                                            LazyRow(Modifier.weight(1f).fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                contentPadding = PaddingValues(end = 4.dp)) {
-                                                items(featuredSchedule, key = { "epg-${it.channelId}-${it.startMillis}" }) { program ->
-                                                    val isNow = liveClockMillis >= program.startMillis && liveClockMillis < program.endMillis
-                                                    val duration = ((program.endMillis - program.startMillis) / 60_000L).coerceAtLeast(1L)
-                                                    val cardWidth = (duration * 2L).coerceIn(118L, 230L).toInt()
-                                                    FocusBox(Modifier.width(cardWidth.dp).fillMaxHeight(),
-                                                        RoundedCornerShape(9.dp), selected = isNow,
-                                                        onClick = { featuredChannel?.let { playerEntry = it } }) { focused ->
-                                                        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                                                            .background(if (focused || isNow)
-                                                                LocalTheme.current.hues.a.copy(alpha = .18f)
-                                                                else Color.White.copy(alpha = .045f))
-                                                            .border(if (focused) 2.dp else 1.dp,
-                                                                if (focused) LocalTheme.current.hues.a
-                                                                else if (isNow) LocalTheme.current.hues.a.copy(alpha = .55f)
-                                                                else Color.White.copy(alpha = .07f),
-                                                                RoundedCornerShape(9.dp))
-                                                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                                                            verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                                Text(if (isNow) "ŞİMDİ" else "PROGRAM",
-                                                                    color = if (isNow) LocalTheme.current.hues.a else Ink.muted,
-                                                                    fontSize = 6.sp, fontWeight = FontWeight.Black)
-                                                                Spacer(Modifier.weight(1f))
-                                                                Text(scheduleTime.format(java.util.Date(program.startMillis)),
-                                                                    color = Ink.muted, fontSize = 7.sp)
+                                            LazyColumn(Modifier.weight(1f).fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                items(guideChannels, key = { "timeline-${it.sourceId}-${it.id}" }) { channel ->
+                                                    val channelPrograms = epgPrograms.filter { program ->
+                                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
+                                                            else program.channelId.equals(channel.name.trim(), true)) &&
+                                                            program.endMillis > guideStart && program.startMillis < guideEnd
+                                                    }.sortedBy { it.startMillis }
+                                                    Row(Modifier.fillMaxWidth().height(43.dp),
+                                                        verticalAlignment = Alignment.CenterVertically) {
+                                                        Row(Modifier.width(112.dp).padding(end = 6.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                            Box(Modifier.size(25.dp).clip(RoundedCornerShape(5.dp))
+                                                                .background(Color(0xFF09131F)), contentAlignment = Alignment.Center) {
+                                                                if (channel.logo.isNotBlank()) AsyncImage(
+                                                                    model = channel.logo, contentDescription = channel.name,
+                                                                    modifier = Modifier.fillMaxSize().padding(3.dp),
+                                                                    contentScale = ContentScale.Fit
+                                                                ) else androidx.compose.material3.Icon(Icons.Rounded.LiveTv, null,
+                                                                    tint = LocalTheme.current.hues.a, modifier = Modifier.size(13.dp))
                                                             }
-                                                            Text(program.title, color = Color.White, fontSize = 8.sp,
-                                                                fontWeight = if (isNow || focused) FontWeight.Bold else FontWeight.Medium,
-                                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                            if (isNow) {
-                                                                val progress = ((liveClockMillis - program.startMillis).toFloat() /
-                                                                    (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                                                                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
-                                                                    .background(Color.White.copy(alpha = .12f))) {
-                                                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
-                                                                        .background(LocalTheme.current.hues.a, CircleShape))
+                                                            Text(channel.name, color = Color.White, fontSize = 7.sp,
+                                                                fontWeight = FontWeight.Bold, maxLines = 2,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f))
+                                                        }
+                                                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                                            horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                            if (channelPrograms.isEmpty()) {
+                                                                Box(Modifier.width(160.dp).height(36.dp)
+                                                                    .clip(RoundedCornerShape(6.dp))
+                                                                    .background(Color.White.copy(alpha = .035f)),
+                                                                    contentAlignment = Alignment.CenterStart) {
+                                                                    Text("EPG bilgisi yok", color = Ink.muted,
+                                                                        fontSize = 7.sp, modifier = Modifier.padding(horizontal = 7.dp))
+                                                                }
+                                                            } else channelPrograms.forEach { program ->
+                                                                val clippedStart = maxOf(program.startMillis, guideStart)
+                                                                val clippedEnd = minOf(program.endMillis, guideEnd)
+                                                                val durationMinutes = ((clippedEnd - clippedStart) / 60_000L).coerceAtLeast(1L)
+                                                                val blockWidth = (durationMinutes * 170L / 60L).coerceIn(58L, 340L).toInt()
+                                                                val isNow = liveClockMillis >= program.startMillis && liveClockMillis < program.endMillis
+                                                                FocusBox(Modifier.width(blockWidth.dp).height(36.dp),
+                                                                    RoundedCornerShape(6.dp), selected = isNow,
+                                                                    onClick = {
+                                                                        highlightedLiveId = channel.sourceId + "|" + channel.id
+                                                                        playerEntry = channel
+                                                                    }) { focused ->
+                                                                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
+                                                                        .background(if (focused || isNow)
+                                                                            LocalTheme.current.hues.a.copy(alpha = .20f)
+                                                                            else Color.White.copy(alpha = .055f))
+                                                                        .border(if (focused) 2.dp else 1.dp,
+                                                                            if (focused) LocalTheme.current.hues.a
+                                                                            else if (isNow) LocalTheme.current.hues.a.copy(alpha = .5f)
+                                                                            else Color.White.copy(alpha = .06f),
+                                                                            RoundedCornerShape(6.dp))
+                                                                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                                                                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                        Text(guideClock.format(java.util.Date(program.startMillis)) +
+                                                                            "  " + program.title,
+                                                                            color = Color.White, fontSize = 7.sp,
+                                                                            fontWeight = if (isNow || focused) FontWeight.Bold else FontWeight.Medium,
+                                                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                                        if (isNow) {
+                                                                            val progress = ((liveClockMillis - program.startMillis).toFloat() /
+                                                                                (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                                                            Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape)
+                                                                                .background(Color.White.copy(alpha = .14f))) {
+                                                                                Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
+                                                                                    .background(LocalTheme.current.hues.a, CircleShape))
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                         }
