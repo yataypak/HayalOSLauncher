@@ -381,8 +381,14 @@ private object HayStoreApi {
         }
     }
 
-    fun downloadUrl(base: String, fileName: String): String =
-        root(base) + "/fdroid/repo/" + Uri.encode(fileName, "/")
+    fun downloadUrl(base: String, fileName: String): String {
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+        require(safeName.isNotBlank() && safeName != "." && safeName != ".." &&
+            safeName.endsWith(".apk", ignoreCase = true)) {
+            "Mağaza sunucusundan geçerli bir APK dosya adı alınamadı."
+        }
+        return root(base) + "/fdroid/repo/" + Uri.encode(safeName)
+    }
 
     private fun queryDisplayName(context: Context, uri: Uri): String = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
