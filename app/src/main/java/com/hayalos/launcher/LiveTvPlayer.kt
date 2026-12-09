@@ -168,7 +168,16 @@ internal fun LiveTvCinemaPlayer(
     Box(Modifier.fillMaxSize().background(Color.Black)
         .onPreviewKeyEvent { event ->
             if(event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            when(event.key) {
+            // Overlay and drawer controls must receive D-pad/OK events themselves.
+            // Global shortcuts are only active while the player chrome is hidden.
+            if(drawer || overlay) {
+                if(event.key == Key.Menu || event.key == Key.Info) {
+                    drawer = !drawer
+                    overlay = true
+                    activity++
+                    true
+                } else false
+            } else when(event.key) {
                 Key.DirectionUp -> {
                     if(channels.isNotEmpty()) onSelect(channels[(channelIndex - 1).coerceAtLeast(0)])
                     true
@@ -178,13 +187,9 @@ internal fun LiveTvCinemaPlayer(
                     true
                 }
                 Key.DirectionLeft -> { overlay = true; drawer = true; activity++; true }
-                Key.DirectionRight -> { overlay = true; drawer = false; activity++; true }
-                Key.Menu, Key.Info -> { overlay = true; drawer = !drawer; activity++; true }
-                Key.DirectionCenter, Key.Enter -> {
-                    if(!overlay) overlay = true else if(playing) player.pause() else player.play()
-                    activity++; true
-                }
-                else -> { overlay = true; activity++; false }
+                Key.DirectionRight, Key.DirectionCenter, Key.Enter -> { overlay = true; activity++; true }
+                Key.Menu, Key.Info -> { overlay = true; drawer = true; activity++; true }
+                else -> false
             }
         }) {
         val exoPlayer = player
