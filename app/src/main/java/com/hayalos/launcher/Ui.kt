@@ -147,9 +147,6 @@ fun FocusBox(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                shadowElevation = if (focused) 18.dp.toPx() else 0f
-                shape = surfaceShape
-                clip = false
             }
             .drawBehind {
                 if (focused) {
