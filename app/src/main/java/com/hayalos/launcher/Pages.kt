@@ -393,13 +393,14 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
     val h = LocalTheme.current.hues
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Uygulama merkezi", list.size.toString() + " uygulama • uzun bas veya Menü tuşu: seçenekler", onBack) {
-            GlassButton("Sıralama: " + sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], Icons.Rounded.Tune) { cfg.cycle("sort", cfg.sort, 7) }
-            Spacer(Modifier.width(8.dp))
-            GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
+        HayalSectionHeader("Uygulama Merkezi", list.size.toString() + " uygulama • uzun bas veya Menü tuşu: seçenekler", onBack) {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                GlassButton("Sıralama: " + sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], Icons.Rounded.Tune) { cfg.cycle("sort", cfg.sort, 7) }
+                GlassButton("Ara", Icons.Rounded.Search) { ui.go("search") }
+            }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp).focusRestorer().focusGroup()) {
-            items(AppTabs) { t -> GlassButton(t, Icons.Rounded.Apps, selected = tab == t) { tab = t } }
+            items(AppTabs) { t -> HayalCategoryChip(t, selected = tab == t, onClick = { tab = t }) }
         }
         if (list.isEmpty()) Text(
             when (tab) { "Favoriler" -> "Henüz favori yok."; "Son kullanılan" -> "Henüz uygulama açılmadı."; "Gizli" -> "Gizli uygulama yok."; else -> "Bu kategoride uygulama yok." },
