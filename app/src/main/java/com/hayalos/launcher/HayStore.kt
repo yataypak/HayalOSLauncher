@@ -623,6 +623,7 @@ fun HayStorePage(onBack: () -> Unit) {
             listOf(
                 "Mağaza" to "TV Kataloğu",
                 "Uygulamalar" to "Uygulamalar",
+                "Yüklüler" to "Yüklüler",
                 "Oyunlar" to "Oyunlar",
                 "Launcherlar" to "Launcherlar",
                 "Kaynaklar" to "Kaynaklar",
@@ -933,6 +934,62 @@ fun HayStorePage(onBack: () -> Unit) {
                         } else {
                             Text("Toplam " + visibleCatalogApps.size + " kayıt listelendi.",
                                 color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        }
+                    }
+                }
+                "Yüklüler" -> {
+                    val installedApps = remember(context) {
+                        runCatching {
+                            val pm = context.packageManager
+                            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                            pm.queryIntentActivities(intent, 0)
+                                .distinctBy { it.activityInfo.packageName }
+                                .filter { it.activityInfo.packageName != context.packageName }
+                                .sortedBy { pm.getApplicationLabel(it.activityInfo.applicationInfo).toString().lowercase() }
+                        }.getOrDefault(emptyList())
+                    }
+                    Text("CİHAZDA YÜKLÜ UYGULAMALAR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                        fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("${installedApps.size} uygulama • Açmak için kartı seç", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                    if (installedApps.isEmpty()) {
+                        Text("Cihazda listelenebilen uygulama bulunamadı.", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 11.sp)
+                    } else {
+                        installedApps.forEach { resolve ->
+                            val appInfo = resolve.activityInfo.applicationInfo
+                            val appLabel = context.packageManager.getApplicationLabel(appInfo).toString()
+                            val version = runCatching {
+                                context.packageManager.getPackageInfo(resolve.activityInfo.packageName, 0).versionName.orEmpty()
+                            }.getOrDefault("")
+                            FocusBox(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 78.dp else 64.dp),
+                                RoundedCornerShape(13.dp), onClick = {
+                                    runCatching {
+                                        context.packageManager.getLaunchIntentForPackage(resolve.activityInfo.packageName)?.let { context.startActivity(it) }
+                                    }
+                                }) { focused ->
+                                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                                    .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .20f)
+                                        else themeColor(Color(0xFF141E2B), LocalTheme.current))
+                                    .border(if (focused) 2.dp else 1.dp,
+                                        if (focused) LocalTheme.current.hues.a else themeColor(Color(0xFF26384A), LocalTheme.current),
+                                        RoundedCornerShape(13.dp))
+                                    .padding(horizontal = 13.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                                    Box(Modifier.size(if (screenWidth >= 1200) 52.dp else 42.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(themeColor(Color(0xFF203249), LocalTheme.current)),
+                                        contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Apps, null, tint = LocalTheme.current.hues.a,
+                                            modifier = Modifier.size(22.dp))
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(appLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text(resolve.activityInfo.packageName + if (version.isNotBlank()) " • v$version" else "",
+                                            color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 8.sp, maxLines = 1)
+                                    }
+                                    Text("AÇ  →", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
                         }
                     }
                 }
