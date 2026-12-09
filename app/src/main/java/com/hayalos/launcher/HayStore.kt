@@ -1579,6 +1579,11 @@ private fun storeAppCard(app: HayStoreApp, downloads: Int?, server: String, focu
 @Composable
 private fun HayStoreCatalogCard(app: TvStoreCatalogApp, focused: Boolean) {
     val screenWidth = LocalConfiguration.current.screenWidthDp
+    val context = LocalContext.current
+    val installedVersion = remember(app.packageName) {
+        installedHayStoreVersionCode(context, app.packageName)
+    }
+    val hasUpdate = installedVersion != null && app.versionCode > 0L && app.versionCode > installedVersion
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
         .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .20f) else themeColor(Color(0xFF141E2B), LocalTheme.current))
         .border(if (focused) 2.dp else 1.dp,
@@ -1606,6 +1611,14 @@ private fun HayStoreCatalogCard(app: TvStoreCatalogApp, focused: Boolean) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("★ " + app.stars + " GitHub yıldızı • v" + app.versionName,
                 color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 8.sp, maxLines = 1)
+            if (installedVersion != null) {
+                Text(
+                    if (hasUpdate) "● GÜNCELLEME VAR" else "● CİHAZDA YÜKLÜ",
+                    color = if (hasUpdate) themeColor(Color(0xFFFFC46B), LocalTheme.current)
+                        else themeColor(Color(0xFF72D6B1), LocalTheme.current),
+                    fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1
+                )
+            }
         }
         Text("İNCELE", color = if (focused) themeColor(Color(0xFFFFD36F), LocalTheme.current)
             else themeColor(Color(0xFF9DAFC4), LocalTheme.current),
