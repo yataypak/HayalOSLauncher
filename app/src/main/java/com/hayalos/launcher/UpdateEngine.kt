@@ -51,13 +51,15 @@ internal object HayalUpdateEngine {
         return 0
     }
 
-    fun findLatest(debug: Boolean): HayalUpdateRelease? {
+    fun findLatest(debug: Boolean, context: Context): HayalUpdateRelease? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("catalog_using_cache", false).apply()
         val channel = if (debug) "debug" else "ci"
         val assetName = if (debug) "app-debug.apk" else "app-release.apk"
         val pattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-" + channel + "\\.(\\d+)$", RegexOption.IGNORE_CASE)
         var best: HayalUpdateRelease? = null
-        for (page in 1..5) {
-            val releases = requestPage(page)
+        for (page in 1..1) {
+            val releases = requestPage(page, context)
             if (releases.length() == 0) break
             for (i in 0 until releases.length()) {
                 val item = releases.optJSONObject(i) ?: continue
@@ -104,28 +106,66 @@ internal object HayalUpdateEngine {
         return best
     }
 
-    private fun requestPage(page: Int): JSONArray {
+    /**
+     * Tek sayfalık, ETag destekli yayın kataloğu.
+     * GitHub API anonim istek sınırı 60/saat olduğundan eski tasarımdaki
+     * beş sayfalı tarama her kontrolü gereksiz yere 5 isteğe çıkarıyordu.
+     * 100 son yayın, CI/debug kanallarımızın en güncel derlemesini bulmak için yeterlidir.
+     */
+    private fun requestPage(page: Int, context: Context): JSONArray {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cacheKey = "release_catalog_page_$page"
+        val etagKey = "release_catalog_etag_$page"
+        val cached = prefs.getString(cacheKey, null)
         var connection: HttpURLConnection? = null
         try {
             val active = (URL("$API/releases?per_page=100&page=$page").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000
-                readTimeout = 25000
+                connectTimeout = 12000
+                readTimeout = 18000
                 instanceFollowRedirects = false
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                setRequestProperty("User-Agent", "HayalOS-Update-Engine/2")
+                setRequestProperty("User-Agent", "HayalOS-Update-Center/3")
                 setRequestProperty("Cache-Control", "no-cache")
+                prefs.getString(etagKey, null)?.takeIf { it.isNotBlank() }?.let {
+                    setRequestProperty("If-None-Match", it)
+                }
             }
             connection = active
-            val code = active.responseCode
-            if (code != 200) throw IllegalStateException(when (code) {
-                403, 429 -> "GitHub istek sınırı doldu; birkaç dakika sonra tekrar dene."
-                404 -> "HayalOS yayın deposu bulunamadı."
-                else -> "Sürüm sunucusu yanıt vermedi (HTTP $code)."
-            })
-            val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            require(body.length <= 8 * 1024 * 1024) { "Sürüm listesi beklenenden büyük." }
-            return JSONArray(body)
+            when (val code = active.responseCode) {
+                HttpURLConnection.HTTP_NOT_MODIFIED -> {
+                    require(!cached.isNullOrBlank()) { "GitHub kataloğu 304 döndürdü ancak yerel sürüm önbelleği bulunamadı." }
+                    prefs.edit().putBoolean("catalog_using_cache", true).apply()
+                    return JSONArray(cached)
+                }
+                HttpURLConnection.HTTP_OK -> {
+                    val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    require(body.length in 2..(8 * 1024 * 1024)) { "Sürüm kataloğu boş veya beklenenden büyük." }
+                    val parsed = JSONArray(body)
+                    prefs.edit()
+                        .putString(cacheKey, body)
+                        .putString(etagKey, active.getHeaderField("ETag").orEmpty())
+                        .putLong("release_catalog_saved_at", System.currentTimeMillis())
+                        .putBoolean("catalog_using_cache", false)
+                        .apply()
+                    return parsed
+                }
+                403, 429 -> {
+                    if (!cached.isNullOrBlank()) {
+                        prefs.edit().putBoolean("catalog_using_cache", true).apply()
+                        return JSONArray(cached)
+                    }
+                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı. İnternet bağlantını kontrol edip daha sonra yeniden dene.")
+                }
+                404 -> throw IllegalStateException("HayalOS yayın deposu bulunamadı.")
+                else -> {
+                    if (!cached.isNullOrBlank()) {
+                        prefs.edit().putBoolean("catalog_using_cache", true).apply()
+                        return JSONArray(cached)
+                    }
+                    throw IllegalStateException("Sürüm sunucusu yanıt vermedi (HTTP $code).")
+                }
+            }
         } finally {
             connection?.disconnect()
         }
