@@ -1720,6 +1720,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 activeSourceId = source.id
                 tab = "live"
             },
+            onUpdateSource = { updated ->
+                sources = sources.map { if(it.id == updated.id) updated else it }
+                IptvVault.save(context, sources)
+            },
             onRefresh = { refresh() },
             onSelectSource = { activeSourceId = it },
             onEditSource = { beginEditSource(it) },

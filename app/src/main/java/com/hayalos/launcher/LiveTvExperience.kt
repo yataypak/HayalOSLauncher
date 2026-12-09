@@ -41,7 +41,7 @@ private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.gr
 internal fun LiveTvExperience(
     entries: List<IptvEntry>, sources: List<IptvSource>, programs: List<IptvProgram>, nowMillis: Long, activeSourceId: String,
     favorites: Set<String>, loading: Boolean, error: String, onBack: () -> Unit,
-    onAddSource: () -> Unit, onCreateSource: (IptvSource) -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
+    onAddSource: () -> Unit, onCreateSource: (IptvSource) -> Unit, onUpdateSource: (IptvSource) -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
     onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
     onRemoveSource: (String) -> Unit, onPlay: (IptvEntry) -> Unit,
     onFavorite: (String, String) -> Unit
@@ -51,6 +51,7 @@ internal fun LiveTvExperience(
     var group by remember { mutableStateOf("Tümü") }
     var previewKey by remember { mutableStateOf("") }
     var showSourceWizard by remember { mutableStateOf(false) }
+    var editingSource by remember { mutableStateOf<IptvSource?>(null) }
     var sourceKind by remember { mutableStateOf("m3u") }
     var sourceTitle by remember { mutableStateOf("") }
     var sourceUrl by remember { mutableStateOf("") }
@@ -149,7 +150,7 @@ internal fun LiveTvExperience(
                                 }
                                 LiveAction(if(src.id == activeSourceId) "Etkin" else "Kullan", null, accent) { onSelectSource(src.id) }
                                 LiveAction("Test", null, accent) { onTestSource(src) }
-                                LiveAction("Düzenle", null, accent) { onEditSource(src) }
+                                LiveAction("Düzenle", null, accent) { editingSource = src; sourceKind = src.type; sourceTitle = src.name; sourceUrl = src.address; sourceUser = src.username; sourcePass = src.password; sourceEpg = src.epgUrl; sourceError = ""; showSourceWizard = true }
                                 LiveAction("Sil", null, Color(0xFFFF8989)) { onRemoveSource(src.id) }
                             }
                         }
@@ -264,9 +265,9 @@ internal fun LiveTvExperience(
             }
             if(showSourceWizard) {
                 AlertDialog(
-                    onDismissRequest = { showSourceWizard = false; sourceError = "" },
+                    onDismissRequest = { showSourceWizard = false; editingSource = null; sourceError = "" },
                     containerColor = Color(0xFF111C2A),
-                    title = { Text("Yeni yayın kaynağı", color = Color.White, fontWeight = FontWeight.Bold) },
+                    title = { Text(if(editingSource == null) "Yeni yayın kaynağı" else "Kaynağı düzenle", color = Color.White, fontWeight = FontWeight.Bold) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Bağlantı türü", color = Color(0xFFB7C5D5), fontSize = 11.sp)
@@ -301,13 +302,20 @@ internal fun LiveTvExperience(
                                             android.net.Uri.Builder().scheme(uri.scheme).encodedAuthority(uri.encodedAuthority).encodedPath(path).build().toString().trimEnd('/')
                                         } else address.trimEnd('/')
                                     } else address
-                                    onCreateSource(IptvSource(
-                                        id = java.util.UUID.randomUUID().toString(),
+                                    val previous = editingSource
+                                    val updated = IptvSource(
+                                        id = previous?.id ?: java.util.UUID.randomUUID().toString(),
                                         name = sourceTitle.trim().ifBlank { sourceKind.uppercase() + " kaynağı" },
                                         type = sourceKind, address = cleanAddress,
                                         username = sourceUser.trim(), password = sourcePass,
-                                        epgUrl = sourceEpg.trim()
-                                    ))
+                                        epgUrl = sourceEpg.trim(),
+                                        userAgent = previous?.userAgent.orEmpty(),
+                                        referer = previous?.referer.orEmpty(),
+                                        customHeaders = previous?.customHeaders.orEmpty(),
+                                        timeoutSeconds = previous?.timeoutSeconds ?: 20
+                                    )
+                                    if(previous == null) onCreateSource(updated) else onUpdateSource(updated)
+                                    editingSource = null
                                     sourceTitle = ""; sourceUrl = ""; sourceUser = ""; sourcePass = ""; sourceEpg = ""; sourceError = ""
                                     showSourceWizard = false
                                 }
