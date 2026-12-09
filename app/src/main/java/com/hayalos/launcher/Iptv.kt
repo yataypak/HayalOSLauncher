@@ -1676,6 +1676,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 entries = entries,
                 source = playerSource,
                 favorites = favorites,
+                programs = epgPrograms,
                 onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
                 onSelect = { item ->
                     val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource

@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
@@ -63,6 +64,7 @@ internal fun LiveTvCinemaPlayer(
     entries: List<IptvEntry>,
     source: IptvSource?,
     favorites: Set<String>,
+    programs: List<IptvProgram>,
     onFavorite: (String, String) -> Unit,
     onSelect: (IptvEntry) -> Unit,
     onBack: () -> Unit
@@ -110,6 +112,8 @@ internal fun LiveTvCinemaPlayer(
     }
     var overlay by rememberSaveable { mutableStateOf(true) }
     var drawer by rememberSaveable { mutableStateOf(false) }
+    var drawerSearch by rememberSaveable { mutableStateOf("") }
+    var drawerFavoritesOnly by rememberSaveable { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var aspect by rememberSaveable { mutableIntStateOf(if(IptvPreferences.fillScreen(context)) 2 else 0) }
     var muted by remember { mutableStateOf(false) }
@@ -118,6 +122,12 @@ internal fun LiveTvCinemaPlayer(
     var activity by remember { mutableIntStateOf(0) }
     val channels = remember(entries) { entries.filter { it.kind == "live" } }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+    val drawerChannels = remember(channels, drawerSearch, drawerFavoritesOnly, favorites) {
+        channels.filter { channel ->
+            (drawerSearch.isBlank() || channel.name.contains(drawerSearch, true) || channel.group.contains(drawerSearch, true)) &&
+                (!drawerFavoritesOnly || IptvVault.isFavorite(favorites, channel.id, channel.sourceId))
+        }
+    }
     val favorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
 
     DisposableEffect(player) {
@@ -340,17 +350,63 @@ internal fun LiveTvCinemaPlayer(
                         Column(Modifier.width(if (maxWidth < 500.dp) maxWidth * .84f else 340.dp).fillMaxHeight()
                             .background(Color(0xF20C1522)).padding(15.dp)) {
                             Text("KANAL GEZGİNİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
-                            Text(channels.size.toString() + " kanal", color = Color(0xFF91A2B8), fontSize = 10.sp)
-                            Spacer(Modifier.height(10.dp))
+                            Text("${drawerChannels.size} / ${channels.size} kanal", color = Color(0xFF91A2B8), fontSize = 10.sp)
+                            Spacer(Modifier.height(9.dp))
+                            BasicTextField(
+                                value = drawerSearch,
+                                onValueChange = { drawerSearch = it },
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
+                                decorationBox = { inner ->
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha=.07f)).padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.Search, null, tint=Color(0xFF91A2B8), modifier=Modifier.size(16.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Box(Modifier.weight(1f)) {
+                                            if(drawerSearch.isBlank()) Text("Kanal veya kategori ara", color=Color(0xFF718399), fontSize=11.sp)
+                                            inner()
+                                        }
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(7.dp))
+                            CinemaAction(if(drawerFavoritesOnly) "TÜM KANALLAR" else "SADECE FAVORİLER",
+                                if(drawerFavoritesOnly) Icons.Rounded.LiveTv else Icons.Rounded.Favorite, accent) {
+                                drawerFavoritesOnly = !drawerFavoritesOnly
+                            }
+                            Spacer(Modifier.height(8.dp))
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                items(channels, key = { it.sourceId + "|" + it.id }) { channel ->
+                                items(drawerChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                                     val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
-                                    Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(9.dp))
+                                    val epgKey = channel.epgId.ifBlank { channel.name.trim() }
+                                    val now = System.currentTimeMillis()
+                                    val current = programs.firstOrNull { it.channelId.equals(epgKey, true) && now >= it.startMillis && now < it.endMillis }
+                                    val upcoming = programs.filter { it.channelId.equals(epgKey, true) && it.startMillis >= (current?.endMillis ?: now) }
+                                        .minByOrNull { it.startMillis }
+                                    Row(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(9.dp))
                                         .background(if(selected) accent.copy(alpha=.22f) else Color.White.copy(alpha=.045f))
-                                        .border(if(selected) 1.dp else 0.dp, if(selected) accent else Color.Transparent, RoundedCornerShape(9.dp))
+                                        .border(if(selected) 1.5.dp else 0.dp, if(selected) accent else Color.Transparent, RoundedCornerShape(9.dp))
+                                        .onFocusChanged { if(it.isFocused) { overlay = true; activity++ } }
                                         .clickable { onSelect(channel); drawer = false; overlay = true; activity++ }
-                                        .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(channel.name, color = Color.White, fontSize = 11.sp, fontWeight = if(selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                        .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF08121D)),
+                                            contentAlignment = Alignment.Center) {
+                                            if(channel.logo.isNotBlank()) coil.compose.AsyncImage(channel.logo, channel.name, Modifier.fillMaxSize().padding(3.dp))
+                                            else Icon(Icons.Rounded.LiveTv, null, tint=accent, modifier=Modifier.size(18.dp))
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(channel.name, color = Color.White, fontSize = 11.sp,
+                                                fontWeight = if(selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow=TextOverflow.Ellipsis)
+                                            Text(current?.title ?: channel.group.ifBlank { "Program bilgisi yok" },
+                                                color = if(current != null) accent else Color(0xFF91A2B8), fontSize = 8.sp,
+                                                maxLines = 1, overflow=TextOverflow.Ellipsis)
+                                            if(upcoming != null) Text("Sonraki: ${upcoming.title}", color=Color(0xFF8195AA),
+                                                fontSize=7.sp, maxLines=1, overflow=TextOverflow.Ellipsis)
+                                        }
+                                        if(IptvVault.isFavorite(favorites, channel.id, channel.sourceId))
+                                            Icon(Icons.Rounded.Favorite, null, tint=Color(0xFFFFD36F), modifier=Modifier.size(13.dp))
+                                        if(selected) Icon(Icons.Rounded.Equalizer, null, tint=accent, modifier=Modifier.size(15.dp))
                                     }
                                 }
                             }
