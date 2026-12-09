@@ -82,78 +82,8 @@ private fun compareVersionLabels(a: String, b: String): Int {
 }
 
 private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
-    val channel = if (debugBuild) "debug" else "ci"
-    val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-$channel\\.(\\d+)$", RegexOption.IGNORE_CASE)
-    val expectedAsset = if (debugBuild) "app-debug.apk" else "app-release.apk"
-    var connection: HttpURLConnection? = null
-    val releases = try {
-        connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page=1").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12000
-            readTimeout = 20000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            setRequestProperty("User-Agent", "HayalOS-UpdateCenter/12")
-            setRequestProperty("Cache-Control", "no-cache")
-        }
-        val status = connection.responseCode
-        if (status != HttpURLConnection.HTTP_OK) {
-            val detail = when {
-                status == 403 && connection.getHeaderField("X-RateLimit-Remaining") == "0" ->
-                    "GitHub sürüm sorgulama sınırına ulaşıldı. Bir süre sonra yeniden dene."
-                status == HttpURLConnection.HTTP_NOT_FOUND -> "HayalOS GitHub yayın deposu bulunamadı."
-                else -> "GitHub yayınları alınamadı (HTTP $status)."
-            }
-            throw IllegalStateException(detail)
-        }
-        val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        require(body.length <= 5 * 1024 * 1024) { "GitHub yayın yanıtı beklenenden büyük." }
-        JSONArray(body)
-    } finally {
-        connection?.disconnect()
-    }
-
-    var best: HayalRelease? = null
-    for (index in 0 until releases.length()) {
-        val item = releases.optJSONObject(index) ?: continue
-        if (item.optBoolean("draft", false)) continue
-        val tag = item.optString("tag_name").trim()
-        if (!tagPattern.matches(tag)) continue
-
-        val assets = item.optJSONArray("assets") ?: continue
-        var apkUrl: String? = null
-        for (assetIndex in 0 until assets.length()) {
-            val asset = assets.optJSONObject(assetIndex) ?: continue
-            if (asset.optString("name") != expectedAsset ||
-                asset.optString("state") != "uploaded" ||
-                asset.optLong("size", 0L) <= 0L) continue
-            val candidateUrl = asset.optString("browser_download_url")
-            val uri = runCatching { Uri.parse(candidateUrl) }.getOrNull()
-            if (uri != null && uri.scheme == "https" &&
-                uri.host.equals("github.com", ignoreCase = true) &&
-                uri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/download/")) {
-                apkUrl = candidateUrl
-                break
-            }
-        }
-        if (apkUrl == null) continue
-
-        val pageUrl = item.optString("html_url")
-        val pageUri = runCatching { Uri.parse(pageUrl) }.getOrNull()
-        if (pageUri == null || pageUri.scheme != "https" || !pageUri.host.equals("github.com", ignoreCase = true) ||
-            !pageUri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/tag/")) continue
-
-        val found = HayalRelease(
-            tag = tag,
-            title = item.optString("name").ifBlank { tag },
-            notes = item.optString("body"),
-            pageUrl = pageUrl,
-            apkUrl = apkUrl,
-            publishedAt = item.optString("published_at")
-        )
-        if (best == null || compareVersionLabels(found.tag, best!!.tag) > 0) best = found
-    }
-    return best
+    val found = HayalUpdateEngine.findLatest(debugBuild) ?: return null
+    return HayalRelease(found.tag, found.title, found.notes, found.pageUrl, found.apkUrl, found.publishedAt)
 }
 
 private fun formatReleaseDate(raw: String): String {
@@ -201,80 +131,10 @@ private fun downloadHayalApk(context: Context, url: String, version: String): St
     }.getOrElse { "APK indirme başlatılamadı: ${it.message ?: "bilinmeyen hata"}" }
 }
 
-private suspend fun downloadAndInstallHayalApk(context: Context, url: String, onProgress: (Int) -> Unit): String = withContext(Dispatchers.IO) {
-    if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-        val message = "APK yükleme izni gerekli. Android ayarlarından HayalOS için izin ver, ardından yeniden dene."
-        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit()
-            .putString("install_state", "permission_required")
-            .putString("install_message", message)
-            .apply()
-        runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        return@withContext message
-    }
-    var connection: HttpURLConnection? = null
-    var sessionId = -1
-    return@withContext try {
-        connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "HayalOS-UpdateCenter/5")
-            setRequestProperty("Accept", "application/vnd.android.package-archive")
-            setRequestProperty("Cache-Control", "no-cache")
-        }
-        require(connection.responseCode == HttpURLConnection.HTTP_OK) { "APK sunucusuna ulaşılamadı (${connection.responseCode})." }
-        val length = connection.contentLengthLong
-        require(length in 1..(300L * 1024L * 1024L)) { "APK dosya boyutu geçersiz." }
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            setSize(length)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
-            }
-        }
-        sessionId = installer.createSession(params)
-        installer.openSession(sessionId).use { session ->
-            session.openWrite("hayalos-update.apk", 0, length).use { output ->
-                connection.inputStream.use { input ->
-                    val buffer = ByteArray(64 * 1024); var total = 0L
-                    var lastReportedProgress = -1
-                    while (true) {
-                        val count = input.read(buffer); if (count < 0) break
-                        total += count; require(total <= length) { "APK boyutu beklenenden büyük." }
-                        output.write(buffer, 0, count)
-                        val progress = ((total * 100L) / length).toInt().coerceIn(0, 99)
-                        if (progress != lastReportedProgress) {
-                            lastReportedProgress = progress
-                            onProgress(progress)
-                        }
-                    }
-                    require(total == length) { "APK indirmesi tamamlanamadı." }
-                }
-                session.fsync(output)
-            }
-            val callback = Intent(context, HayalInstallStatusReceiver::class.java).setAction(HayalInstallStatusReceiver.ACTION_INSTALL_STATUS)
-            val pending = PendingIntent.getBroadcast(context, sessionId, callback, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-            val submittedMessage = "Güncelleme Android'in güvenli kurulum onayına gönderildi. Açılan ekranda onay vererek tamamla."
-            // Durumu commit işleminden önce yaz: Paket Yükleyicisi çok hızlı yanıt verse
-            // bile ekranın gecikmiş kaydı gerçek sonucu ezmesin.
-            context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit()
-                .putString("install_state", "submitted")
-                .putString("install_message", submittedMessage)
-                .apply()
-            session.commit(pending.intentSender)
-            onProgress(100)
-            submittedMessage
-        }
-    } catch (e: Exception) {
-        if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
-        val failureMessage = "Güncelleme başlatılamadı: ${e.message ?: "bilinmeyen hata"}"
-        context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).edit()
-            .putString("install_state", "failed")
-            .putString("install_message", failureMessage)
-            .apply()
-        failureMessage
-    } finally { connection?.disconnect() }
+private suspend fun downloadAndInstallHayalApk(context: Context, url: String, version: String, onProgress: (Int) -> Unit): String {
+    val release = HayalUpdateRelease(version, version, "", "https://github.com/yataypak/HayalOSLauncher/releases/tag/" + version, url, "")
+    return HayalUpdateEngine.downloadAndInstall(context, release, onProgress)
 }
-
 
 private fun translateReleaseTerms(value: String): String {
     val translations = listOf(
@@ -483,7 +343,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                                 prefs.edit().putString("install_state", "downloading")
                                     .putString("install_message", installMessage).apply()
                                 scope.launch {
-                                    val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", { progress ->
+                                    val result = downloadAndInstallHayalApk(ctx, r.apkUrl ?: "", r.tag, { progress ->
                                         scope.launch { installProgress = progress }
                                     })
                                     // Kurulum durumu yardımcı işlev ve Paket Yükleyicisi alıcısı
