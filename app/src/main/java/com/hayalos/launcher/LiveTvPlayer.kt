@@ -428,8 +428,20 @@ internal fun LiveTvCinemaPlayer(
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xB9101926)).padding(horizontal=14.dp, vertical=8.dp),
                             verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             Text(formatPlayerTime(currentPosition), color=Color.White, fontSize=9.sp, fontWeight=FontWeight.Bold)
-                            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha=.18f))) {
-                                Box(Modifier.fillMaxWidth((currentPosition.toFloat()/mediaDuration.toFloat()).coerceIn(0f,1f)).fillMaxHeight().background(accent))
+                            Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(8.dp))
+                                .background(Color.White.copy(alpha=.14f))
+                                .pointerInput(mediaDuration) {
+                                    detectTapGestures { point ->
+                                        if(mediaDuration > 0L) {
+                                            val ratio = (point.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                            player.seekTo((mediaDuration * ratio).toLong())
+                                            seekFeedback = formatPlayerTime((mediaDuration * ratio).toLong())
+                                            activity++
+                                        }
+                                    }
+                                }, contentAlignment=Alignment.CenterStart) {
+                                Box(Modifier.fillMaxWidth((currentPosition.toFloat()/mediaDuration.toFloat()).coerceIn(0f,1f))
+                                    .height(4.dp).clip(RoundedCornerShape(4.dp)).background(accent))
                             }
                             Text(formatPlayerTime(mediaDuration), color=Color(0xFFB5C2D1), fontSize=9.sp)
                         }
