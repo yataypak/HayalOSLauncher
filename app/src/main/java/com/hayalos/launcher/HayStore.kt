@@ -792,15 +792,15 @@ private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String)
 
 @Composable
 private fun storeAppCard(app: HayStoreApp, downloads: Int?, server: String, focused: Boolean = false) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-        .background(if (focused) themeColor(Color(0xFF21384B), LocalTheme.current) else themeColor(Color(0xFF141E2B), LocalTheme.current))
-        .border(1.dp, if (focused) themeColor(Color(0xFFFFD36F), LocalTheme.current) else themeColor(Color(0xFF26384A), LocalTheme.current), RoundedCornerShape(13.dp))
+    Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.CutCornerShape(12.dp))
+        .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .22f) else themeColor(Color(0xFF141E2B), LocalTheme.current))
+        .border(1.dp, if (focused) LocalTheme.current.hues.a else LocalTheme.current.border1.copy(alpha = .72f), androidx.compose.foundation.shape.CutCornerShape(12.dp))
         .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val iconUrl = app.iconPath.takeIf { it.isNotBlank() }?.let {
             if (it.startsWith("https://") || it.startsWith("http://")) it
             else server.trimEnd('/') + "/" + it.trimStart('/')
         }
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+        Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CutCornerShape(8.dp))
             .background(Brush.linearGradient(listOf(themeColor(Color(0xFF1B9B8A), LocalTheme.current), themeColor(Color(0xFF5354A3), LocalTheme.current)))),
             contentAlignment = Alignment.Center) {
             Text(app.name.take(1).uppercase(), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
