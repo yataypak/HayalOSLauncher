@@ -4101,18 +4101,149 @@ private fun IptvPlayerScreen(
                 }
             }
 
-            // Küçük alt kontrol şeridi: gezinme, ileri/geri sarma, ses ve görüntü ayarları.
+            // Sinematik alt kontrol paneli: yayın bilgisi, oynatma ve ses/görüntü araçları.
             Column(
                 Modifier.align(Alignment.BottomCenter)
-                    .padding(start = if (selectedKind == "live") { if (screenWidth >= 1200) 330.dp else 270.dp } else { if (screenWidth >= 1200) 360.dp else 286.dp }, end = if (screenWidth >= 1200) 28.dp else 14.dp, bottom = if (screenWidth >= 1200) 22.dp else 12.dp)
+                    .padding(
+                        start = if (selectedKind == "live") { if (screenWidth >= 1200) 330.dp else 270.dp } else { if (screenWidth >= 1200) 360.dp else 286.dp },
+                        end = if (screenWidth >= 1200) 28.dp else 14.dp,
+                        bottom = if (screenWidth >= 1200) 22.dp else 12.dp
+                    )
                     .fillMaxWidth()
                     .widthIn(max = if (screenWidth >= 1200) 1120.dp else 820.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xCC0B1724), Color(0xF5081019))))
-                    .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(15.dp))
-                    .padding(horizontal = if (screenWidth >= 1200) 18.dp else 11.dp, vertical = if (screenWidth >= 1200) 13.dp else 8.dp),
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xD9101D2B), Color(0xF5081019))))
+                    .border(1.dp, Color.White.copy(alpha = .17f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = if (screenWidth >= 1200) 20.dp else 12.dp,
+                        vertical = if (screenWidth >= 1200) 14.dp else 9.dp),
                 verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 1200) 10.dp else 7.dp)
             ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(6.dp))
+                            .background(if (selectedKind == "live") Color(0xFFB83C48) else LocalTheme.current.hues.a)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                    ) {
+                        Text(if (selectedKind == "live") "CANLI" else "ŞİMDİ OYNATILIYOR",
+                            color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(entry.name, color = Color.White,
+                            fontSize = if (screenWidth >= 1200) 14.sp else 11.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (selectedKind == "live") currentEpgProgram?.title ?: "Canlı yayın"
+                            else entry.description.ifBlank { entry.group.ifBlank { "Oynatılıyor" } },
+                            color = Color.White.copy(alpha = .76f), fontSize = 8.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (selectedKind == "live" && nextEpgProgram != null) {
+                        Column(Modifier.widthIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("SIRADAKİ", color = LocalTheme.current.hues.a,
+                                fontSize = 6.sp, fontWeight = FontWeight.Black)
+                            Text(nextEpgProgram.title, color = Color.White.copy(alpha = .82f),
+                                fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    IptvPlayerAction(
+                        if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★ Favori" else "☆ Favori",
+                        IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+                    ) { onFavorite(entry.id, entry.sourceId) }
+                    if (selectedKind == "live") {
+                        lastChannel?.takeIf { it.kind == "live" }?.let { previous ->
+                            IptvPlayerAction("↶ Son kanal", false) { selectChannel(previous) }
+                        }
+                        IptvPlayerAction("Bilgi", false) { showProgramInfo = true }
+                        IptvPlayerAction("⋯", false) { showChannelActions = true }
+                    }
+                    IptvPlayerAction("✕", false) { overlayVisible = false }
+                }
+                if (selectedKind == "live" && currentEpgProgram != null) {
+                    val program = currentEpgProgram
+                    val progress = ((epgClockMillis - program.startMillis).toFloat() /
+                        (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = .14f))) {
+                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
+                            .background(LocalTheme.current.hues.a, CircleShape))
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (selectedKind == "live") {
+                        IptvPlayerAction("◀ Önceki kanal", false,
+                            Modifier.weight(1.15f).focusRequester(controlsFocusRequester)) {
+                            playbackItems.getOrNull(playbackIndex - 1)?.let(selectChannel)
+                        }
+                        IptvPlayerAction("Kanal listesi", false, Modifier.weight(1f)) {
+                            overlayVisible = true
+                            listFocusRequester.requestFocus()
+                        }
+                        IptvPlayerAction("Sonraki kanal ▶", false, Modifier.weight(1.15f)) {
+                            playbackItems.getOrNull(playbackIndex + 1)?.let(selectChannel)
+                        }
+                    } else {
+                        IptvPlayerAction("−10 sn", false, Modifier.weight(1f)) {
+                            if (youtubeVideoId != null) youtubePlayer?.let { it.seekTo((youtubeCurrentSecond - 10f).coerceAtLeast(0f)) }
+                            else exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                        }
+                        IptvPlayerAction("▶ Oynat", false, Modifier.weight(1f)) {
+                            if (youtubeVideoId != null) youtubePlayer?.play() else exoPlayer.play()
+                        }
+                        IptvPlayerAction("Duraklat", false, Modifier.weight(1f)) {
+                            if (youtubeVideoId != null) youtubePlayer?.pause() else exoPlayer.pause()
+                        }
+                        IptvPlayerAction("+10 sn", false, Modifier.weight(1f)) {
+                            if (youtubeVideoId != null) youtubePlayer?.let { it.seekTo(youtubeCurrentSecond + 10f) }
+                            else exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
+                        }
+                        IptvPlayerAction("Sonraki içerik", false, Modifier.weight(1f)) {
+                            playbackItems.getOrNull(playbackIndex + 1)?.let(selectChannel)
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IptvPlayerAction(if (muted) "Sesi aç" else "Sessiz", muted, Modifier.weight(1f)) {
+                        muted = !muted
+                        audio.adjustStreamVolume(
+                            android.media.AudioManager.STREAM_MUSIC,
+                            if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
+                            android.media.AudioManager.FLAG_SHOW_UI
+                        )
+                        volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                        volumeVisible = true
+                    }
+                    IptvPlayerAction("CC  Altyazı", false, Modifier.weight(1f)) {
+                        TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
+                            .setShowDisableOption(true).build().show()
+                    }
+                    IptvPlayerAction("♫  Ses dili", false, Modifier.weight(1f)) {
+                        TrackSelectionDialogBuilder(context, "Ses dili", exoPlayer, C.TRACK_TYPE_AUDIO)
+                            .setShowDisableOption(false).build().show()
+                    }
+                    IptvPlayerAction("HD  Kalite", false, Modifier.weight(1f)) {
+                        val videoGroups = trackSelector.currentMappedTrackInfo?.getTrackGroups(C.TRACK_TYPE_VIDEO)
+                        if (videoGroups == null || videoGroups.length == 0) showQualityInfo = true
+                        else TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
+                            .setShowDisableOption(false).build().show()
+                    }
+                    IptvPlayerAction("Uyku zamanlayıcı", sleepMinutes > 0, Modifier.weight(1.15f)) {
+                        showSleepDialog = true
+                    }
+                }
+            } {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
