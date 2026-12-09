@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -276,9 +278,9 @@ internal fun LiveTvCinemaPlayer(
                             Text(formatPlayerTime(mediaDuration), color=Color(0xFFB5C2D1), fontSize=9.sp)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(20.dp))
                         .background(Color(0xD9101926)).border(1.dp, Color.White.copy(alpha=.12f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CinemaAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) {
                             if(channelIndex > 0) onSelect(channels[channelIndex - 1]); activity++
@@ -334,7 +336,9 @@ internal fun LiveTvCinemaPlayer(
                 }
                 AnimatedVisibility(drawer, enter = fadeIn(), exit = fadeOut()) {
                     Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.48f)), horizontalArrangement = Arrangement.Start) {
-                        Column(Modifier.width(340.dp).fillMaxHeight().background(Color(0xF20C1522)).padding(15.dp)) {
+                        BoxWithConstraints(Modifier.fillMaxHeight()) {
+                        Column(Modifier.width(if (maxWidth < 500.dp) maxWidth * .84f else 340.dp).fillMaxHeight()
+                            .background(Color(0xF20C1522)).padding(15.dp)) {
                             Text("KANAL GEZGİNİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
                             Text(channels.size.toString() + " kanal", color = Color(0xFF91A2B8), fontSize = 10.sp)
                             Spacer(Modifier.height(10.dp))
@@ -351,6 +355,7 @@ internal fun LiveTvCinemaPlayer(
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
@@ -364,7 +369,7 @@ private fun CinemaAction(label: String, icon: androidx.compose.ui.graphics.vecto
     Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if(focused) accent.copy(alpha=.22f) else Color.White.copy(alpha=.07f))
         .border(if(focused) 2.dp else 1.dp, if(focused) accent else Color.White.copy(alpha=.1f), RoundedCornerShape(12.dp))
         .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick)
-        .padding(horizontal = 11.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        .heightIn(min = 48.dp).padding(horizontal = 11.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(icon, null, tint = if(focused) accent else Color.White, modifier = Modifier.size(19.dp))
         Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
