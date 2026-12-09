@@ -174,7 +174,7 @@ fun GamesPage(onBack: () -> Unit) {
                 GameTag("KUMANDA")
                 GameTag("DOKUNMATİK")
                 GameTag("GAMEPAD")
-                GameTag("\${visibleGames.size} OYUN")
+                GameTag("${visibleGames.size} OYUN")
             }
             if (installedGames.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
