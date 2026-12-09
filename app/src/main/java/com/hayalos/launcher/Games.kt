@@ -93,7 +93,7 @@ fun GamesPage(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(hayalGames, key = { it.id }) { game ->
-                    FocusBox(Modifier.fillMaxWidth().aspectRatio(1.34f), RoundedCornerShape(20.dp), onClick = { selected = game.id }) {
+                    FocusBox(Modifier.fillMaxWidth().aspectRatio(1.34f), androidx.compose.foundation.shape.CutCornerShape(15.dp), onClick = { selected = game.id }) {
                         Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Text(game.symbol, color = LocalTheme.current.hues.a, fontSize = 29.sp, fontWeight = FontWeight.Black)
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
