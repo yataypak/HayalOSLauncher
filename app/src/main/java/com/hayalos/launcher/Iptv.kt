@@ -65,6 +65,8 @@ import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -2267,26 +2269,34 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(14.dp))
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                         verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        val guideStart = liveClockMillis - (liveClockMillis % 3_600_000L)
+                                        var guideDayOffset by remember { mutableStateOf(0) }
+                                        val guideTimelineScroll = rememberScrollState()
+                                        val guideHourStart = liveClockMillis - (liveClockMillis % 3_600_000L)
+                                        val guideStart = guideHourStart + guideDayOffset.toLong() * 24L * 60L * 60L * 1000L
                                         val guideEnd = guideStart + 4L * 60L * 60L * 1000L
                                         val guideChannels = matching.take(10)
                                         val guideClock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+                                        val guideDate = remember { SimpleDateFormat("EEE, d MMM", Locale.getDefault()) }
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
                                                 Text("ÇOK KANALLI YAYIN REHBERİ", color = Ink.text, fontSize = 9.sp,
                                                     fontWeight = FontWeight.Black, letterSpacing = .7.sp)
-                                                Text("Kanallar ve programlar • 4 saatlik canlı zaman çizelgesi",
+                                                Text("${guideDate.format(java.util.Date(guideStart))} • 4 saatlik yayın akışı",
                                                     color = Ink.muted, fontSize = 7.sp)
                                             }
-                                            Text("ŞİMDİ", color = LocalTheme.current.hues.a,
-                                                fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                            GlassButton("ÖNCEKİ", Icons.Rounded.ChevronLeft,
+                                                onClick = { guideDayOffset-- })
+                                            GlassButton("BUGÜN", Icons.Rounded.Refresh, selected = guideDayOffset == 0,
+                                                onClick = { guideDayOffset = 0; guideTimelineScroll.animateScrollTo(0) })
+                                            GlassButton("SONRAKİ", Icons.Rounded.ChevronRight,
+                                                onClick = { guideDayOffset++ })
                                         }
                                         Row(Modifier.fillMaxWidth().height(22.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.width(112.dp).padding(start = 5.dp)) {
                                                 Text("KANAL", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                             }
-                                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                                            Row(Modifier.weight(1f).horizontalScroll(guideTimelineScroll)) {
                                                 (0..4).forEach { hour ->
                                                     Box(Modifier.width(170.dp), contentAlignment = Alignment.CenterStart) {
                                                         Text(guideClock.format(java.util.Date(guideStart + hour * 3_600_000L)),
@@ -2329,7 +2339,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier.weight(1f))
                                                         }
-                                                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                                        Row(Modifier.weight(1f).horizontalScroll(guideTimelineScroll),
                                                             horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                                             if (channelPrograms.isEmpty()) {
                                                                 Box(Modifier.width(160.dp).height(36.dp)
@@ -2339,9 +2349,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                                     Text("EPG bilgisi yok", color = Ink.muted,
                                                                         fontSize = 7.sp, modifier = Modifier.padding(horizontal = 7.dp))
                                                                 }
-                                                            } else channelPrograms.forEach { program ->
+                                                            } else channelPrograms.forEachIndexed { programIndex, program ->
                                                                 val clippedStart = maxOf(program.startMillis, guideStart)
                                                                 val clippedEnd = minOf(program.endMillis, guideEnd)
+                                                                val previousEnd = if (programIndex == 0) guideStart else
+                                                                    channelPrograms.take(programIndex).maxOf { minOf(it.endMillis, guideEnd) }
+                                                                val gapMinutes = ((clippedStart - previousEnd).coerceAtLeast(0L) / 60_000L)
+                                                                if (gapMinutes > 0L) Spacer(Modifier.width((gapMinutes * 170L / 60L).dp))
                                                                 val durationMinutes = ((clippedEnd - clippedStart) / 60_000L).coerceAtLeast(1L)
                                                                 val blockWidth = (durationMinutes * 170L / 60L).coerceIn(58L, 340L).toInt()
                                                                 val isNow = liveClockMillis >= program.startMillis && liveClockMillis < program.endMillis
