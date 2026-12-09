@@ -67,8 +67,8 @@ private data class HayalRelease(
 
 private fun compareVersionLabels(a: String, b: String): Int = HayalUpdateEngine.compareVersions(a, b)
 
-private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
-    val found = HayalUpdateEngine.findLatest(debugBuild) ?: return null
+private fun fetchLatestHayalRelease(debugBuild: Boolean, context: Context): HayalRelease? {
+    val found = HayalUpdateEngine.findLatest(debugBuild, context) ?: return null
     return HayalRelease(found.tag, found.title, found.notes, found.pageUrl, found.apkUrl, found.publishedAt, found.apkSize, found.sha256)
 }
 
