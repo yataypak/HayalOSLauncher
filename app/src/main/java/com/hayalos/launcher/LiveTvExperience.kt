@@ -36,7 +36,7 @@ private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.gr
 
 @Composable
 internal fun LiveTvExperience(
-    entries: List<IptvEntry>, sources: List<IptvSource>, activeSourceId: String,
+    entries: List<IptvEntry>, sources: List<IptvSource>, programs: List<IptvProgram>, nowMillis: Long, activeSourceId: String,
     favorites: Set<String>, loading: Boolean, error: String, onBack: () -> Unit,
     onAddSource: () -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
     onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
@@ -181,7 +181,23 @@ internal fun LiveTvExperience(
                                         }
                                         Column(Modifier.weight(1f)) {
                                             Text(e.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(e.group.ifBlank { e.kind.uppercase() }, color = Color(0xFF91A2B8), fontSize = 9.sp, maxLines = 1)
+                                            val currentProgram = if(route == LiveRoute.GUIDE) programs.firstOrNull { p ->
+                                                (if(e.epgId.isNotBlank()) p.channelId.equals(e.epgId, true) else p.channelId.equals(e.name.trim(), true)) &&
+                                                    nowMillis >= p.startMillis && nowMillis < p.endMillis
+                                            } else null
+                                            val nextProgram = if(route == LiveRoute.GUIDE) programs.filter { p ->
+                                                (if(e.epgId.isNotBlank()) p.channelId.equals(e.epgId, true) else p.channelId.equals(e.name.trim(), true)) &&
+                                                    p.startMillis >= (currentProgram?.endMillis ?: nowMillis)
+                                            }.minByOrNull { it.startMillis } else null
+                                            Text(if(route == LiveRoute.GUIDE) currentProgram?.title ?: "Şu anda program bilgisi yok" else e.group.ifBlank { e.kind.uppercase() },
+                                                color = Color(0xFF91A2B8), fontSize = 9.sp, maxLines = 1)
+                                            if(route == LiveRoute.GUIDE && currentProgram != null) {
+                                                val progress = ((nowMillis - currentProgram.startMillis).toFloat() /
+                                                    (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha=.12f))) {
+                                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent, CircleShape))
+                                                }
+                                            }
                                         }
                                         LiveAction(if(IptvVault.isFavorite(favorites, e.id, e.sourceId)) "★" else "☆", null, Color(0xFFFFD36F)) { onFavorite(e.id, e.sourceId) }
                                     }

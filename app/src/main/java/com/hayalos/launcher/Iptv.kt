@@ -158,7 +158,7 @@ internal data class IptvSource(
     val timeoutSeconds: Int = 20
 )
 
-private data class IptvProgram(
+internal data class IptvProgram(
     val channelId: String,
     val title: String,
     val startMillis: Long,
