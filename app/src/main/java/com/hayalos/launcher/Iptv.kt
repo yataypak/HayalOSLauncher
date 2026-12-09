@@ -1640,8 +1640,38 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 onBack
             )
             Spacer(Modifier.height(8.dp))
+            if (!settingsOnly && compact) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf(
+                        Triple("Canlı", Icons.Rounded.LiveTv, "live"),
+                        Triple("Filmler", Icons.Rounded.Movie, "movie"),
+                        Triple("Diziler", Icons.Rounded.Movie, "series"),
+                        Triple("Favoriler", Icons.Rounded.Favorite, "favorites"),
+                        Triple("Kaynaklar", Icons.Rounded.FolderOpen, "sources"),
+                        Triple("Ayarlar", Icons.Rounded.Settings, "settings")
+                    ).forEach { (label, icon, key) ->
+                        FocusBox(Modifier.height(42.dp).widthIn(min = 82.dp),
+                            RoundedCornerShape(11.dp), selected = tab == key,
+                            onClick = { tab = key; activeGroup = "Tümü" }) { focused ->
+                            Row(Modifier.fillMaxSize().padding(horizontal = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                androidx.compose.material3.Icon(icon, null,
+                                    tint = if (focused || tab == key) LocalTheme.current.hues.a else Ink.muted,
+                                    modifier = Modifier.size(15.dp))
+                                Text(label, color = if (focused || tab == key) Ink.text else Ink.muted,
+                                    fontSize = 8.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+            }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!settingsOnly) {
+                if (!settingsOnly && !compact) {
                     Column(
                         Modifier.width(68.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(16.dp))
