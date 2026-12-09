@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
@@ -114,6 +115,8 @@ internal fun LiveTvCinemaPlayer(
     var drawer by rememberSaveable { mutableStateOf(false) }
     var drawerSearch by rememberSaveable { mutableStateOf("") }
     var drawerFavoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var drawerGroup by rememberSaveable { mutableStateOf("Tümü") }
+    var seekFeedback by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
     var aspect by rememberSaveable { mutableIntStateOf(if(IptvPreferences.fillScreen(context)) 2 else 0) }
     var muted by remember { mutableStateOf(false) }
@@ -122,11 +125,20 @@ internal fun LiveTvCinemaPlayer(
     var activity by remember { mutableIntStateOf(0) }
     val channels = remember(entries) { entries.filter { it.kind == "live" } }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
-    val drawerChannels = remember(channels, drawerSearch, drawerFavoritesOnly, favorites) {
+    val drawerGroups = remember(channels) { listOf("Tümü", "Favoriler") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
+    val drawerChannels = remember(channels, drawerSearch, drawerFavoritesOnly, drawerGroup, favorites) {
         channels.filter { channel ->
             (drawerSearch.isBlank() || channel.name.contains(drawerSearch, true) || channel.group.contains(drawerSearch, true)) &&
+                (drawerGroup == "Tümü" || drawerGroup == "Favoriler" && IptvVault.isFavorite(favorites, channel.id, channel.sourceId) || channel.group.ifBlank { "Diğer" } == drawerGroup) &&
                 (!drawerFavoritesOnly || IptvVault.isFavorite(favorites, channel.id, channel.sourceId))
         }
+    }
+    fun seekBy(delta: Long) {
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: Long.MAX_VALUE
+        player.seekTo((player.currentPosition + delta).coerceIn(0L, duration))
+        seekFeedback = if(delta < 0) "−" + kotlin.math.abs(delta) / 1000 + " SANİYE" else "+" + delta / 1000 + " SANİYE"
+        overlay = true
+        activity++
     }
     val favorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
 
@@ -178,16 +190,24 @@ internal fun LiveTvCinemaPlayer(
                     true
                 } else false
             } else when(event.key) {
-                Key.DirectionUp -> {
-                    if(channels.isNotEmpty()) onSelect(channels[(channelIndex - 1).coerceAtLeast(0)])
+                Key.DirectionUp, Key.DirectionDown -> {
+                    drawer = true
+                    overlay = true
+                    drawerGroup = "Tümü"
+                    activity++
                     true
                 }
-                Key.DirectionDown -> {
-                    if(channels.isNotEmpty()) onSelect(channels[(channelIndex + 1).coerceAtMost(channels.lastIndex)])
+                Key.DirectionLeft -> {
+                    if(entry.kind != "live" || player.isCurrentMediaItemSeekable) seekBy(-10_000L)
+                    else { drawer = true; overlay = true; activity++ }
                     true
                 }
-                Key.DirectionLeft -> { overlay = true; drawer = true; activity++; true }
-                Key.DirectionRight, Key.DirectionCenter, Key.Enter -> { overlay = true; activity++; true }
+                Key.DirectionRight -> {
+                    if(entry.kind != "live" || player.isCurrentMediaItemSeekable) seekBy(10_000L)
+                    else { overlay = true; activity++ }
+                    true
+                }
+                Key.DirectionCenter, Key.Enter -> { overlay = true; activity++; true }
                 Key.Menu, Key.Info -> { overlay = true; drawer = true; activity++; true }
                 else -> false
             }
@@ -241,6 +261,25 @@ internal fun LiveTvCinemaPlayer(
                         onDragCancel = { totalDrag = 0f }
                     )
                 }
+                .pointerInput(entry.kind) {
+                    var totalDrag = 0f
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, dragAmount ->
+                            totalDrag += dragAmount
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            if (kotlin.math.abs(totalDrag) > 70f) {
+                                drawer = true
+                                overlay = true
+                                drawerGroup = "Tümü"
+                                activity++
+                            }
+                            totalDrag = 0f
+                        },
+                        onDragCancel = { totalDrag = 0f }
+                    )
+                }
                 .pointerInput(entry.kind, mediaDuration) {
                     detectTapGestures(
                         onTap = {
@@ -251,10 +290,7 @@ internal fun LiveTvCinemaPlayer(
                             if (entry.kind != "live") {
                                 val forward = point.x >= size.width / 2f
                                 val offset = if (forward) 10_000L else -10_000L
-                                val target = (player.currentPosition + offset).coerceAtLeast(0L)
-                                player.seekTo(if (player.duration > 0L) target.coerceAtMost(player.duration) else target)
-                                overlay = true
-                                activity++
+                                seekBy(offset)
                             }
                         }
                     )
@@ -339,8 +375,8 @@ internal fun LiveTvCinemaPlayer(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if(player.isLoading) "Yayın yükleniyor…" else if(playing) "Oynatılıyor" else "Duraklatıldı",
-                            color = Color.White.copy(alpha=.7f), fontSize = 10.sp)
+                        Text(if(seekFeedback.isNotBlank()) seekFeedback else if(player.isLoading) "Yayın yükleniyor…" else if(playing) "Oynatılıyor" else "Duraklatıldı",
+                            color = if(seekFeedback.isNotBlank()) accent else Color.White.copy(alpha=.7f), fontSize = 10.sp)
                         Spacer(Modifier.weight(1f))
                         Text(
                             if (entry.kind == "live") "Kumanda: yukarı/aşağı kanal • sol: liste | Dokunmatik: yatay kaydır kanal değiştir"
@@ -353,7 +389,10 @@ internal fun LiveTvCinemaPlayer(
                     Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.48f)), horizontalArrangement = Arrangement.Start) {
                         BoxWithConstraints(Modifier.fillMaxHeight()) {
                         Column(Modifier.width(if (maxWidth < 500.dp) maxWidth * .84f else 340.dp).fillMaxHeight()
-                            .background(Color(0xF20C1522)).padding(15.dp)) {
+                            .clip(RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
+                            .background(Color(0xD90C1522))
+                            .border(1.dp, Color.White.copy(alpha=.16f), RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
+                            .padding(15.dp)) {
                             Text("KANAL GEZGİNİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
                             Text("${drawerChannels.size} / ${channels.size} kanal", color = Color(0xFF91A2B8), fontSize = 10.sp)
                             Spacer(Modifier.height(9.dp))
@@ -374,10 +413,24 @@ internal fun LiveTvCinemaPlayer(
                                     }
                                 }
                             )
-                            Spacer(Modifier.height(7.dp))
-                            CinemaAction(if(drawerFavoritesOnly) "TÜM KANALLAR" else "SADECE FAVORİLER",
-                                if(drawerFavoritesOnly) Icons.Rounded.LiveTv else Icons.Rounded.Favorite, accent) {
-                                drawerFavoritesOnly = !drawerFavoritesOnly
+                            Spacer(Modifier.height(9.dp))
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                drawerGroups.forEach { category ->
+                                    val activeCategory = drawerGroup == category
+                                    Box(Modifier.clip(RoundedCornerShape(50))
+                                        .background(if(activeCategory) accent.copy(alpha=.24f) else Color.White.copy(alpha=.055f))
+                                        .border(if(activeCategory) 1.dp else .6.dp,
+                                            if(activeCategory) accent.copy(alpha=.85f) else Color.White.copy(alpha=.16f), RoundedCornerShape(50))
+                                        .clickable {
+                                            drawerGroup = category
+                                            drawerFavoritesOnly = category == "Favoriler"
+                                        }
+                                        .padding(horizontal=12.dp, vertical=8.dp)) {
+                                        Text(category.uppercase(), color=if(activeCategory) Color.White else Color(0xFFB8C5D3),
+                                            fontSize=9.sp, fontWeight=FontWeight.Bold, maxLines=1)
+                                    }
+                                }
                             }
                             Spacer(Modifier.height(8.dp))
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
