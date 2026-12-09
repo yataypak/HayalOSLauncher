@@ -11,6 +11,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +34,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -196,6 +199,49 @@ internal fun LiveTvCinemaPlayer(
                 }
             },
             modifier = Modifier.fillMaxSize()
+                .pointerInput(entry.kind, channelIndex) {
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, dragAmount ->
+                            totalDrag += dragAmount
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            if (kotlin.math.abs(totalDrag) > 80f) {
+                                if (entry.kind == "live") {
+                                    val target = if (totalDrag < 0f) channelIndex + 1 else channelIndex - 1
+                                    channels.getOrNull(target)?.let(onSelect)
+                                } else {
+                                    val offset = if (totalDrag < 0f) 30_000L else -30_000L
+                                    val target = (player.currentPosition + offset).coerceAtLeast(0L)
+                                    player.seekTo(if (player.duration > 0L) target.coerceAtMost(player.duration) else target)
+                                }
+                                overlay = true
+                                activity++
+                            }
+                            totalDrag = 0f
+                        },
+                        onDragCancel = { totalDrag = 0f }
+                    )
+                }
+                .pointerInput(entry.kind, mediaDuration) {
+                    detectTapGestures(
+                        onTap = {
+                            overlay = true
+                            activity++
+                        },
+                        onDoubleTap = { point ->
+                            if (entry.kind != "live") {
+                                val forward = point.x >= size.width / 2f
+                                val offset = if (forward) 10_000L else -10_000L
+                                val target = (player.currentPosition + offset).coerceAtLeast(0L)
+                                player.seekTo(if (player.duration > 0L) target.coerceAtMost(player.duration) else target)
+                                overlay = true
+                                activity++
+                            }
+                        }
+                    )
+                }
         )
         AnimatedVisibility(visible = overlay, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
@@ -279,7 +325,11 @@ internal fun LiveTvCinemaPlayer(
                         Text(if(player.isLoading) "Yayın yükleniyor…" else if(playing) "Oynatılıyor" else "Duraklatıldı",
                             color = Color.White.copy(alpha=.7f), fontSize = 10.sp)
                         Spacer(Modifier.weight(1f))
-                        Text("↑↓ Kanal değiştir   ← Kanal listesi   OK Kontroller", color = Color.White.copy(alpha=.55f), fontSize = 9.sp)
+                        Text(
+                            if (entry.kind == "live") "Kumanda: yukarı/aşağı kanal • sol: liste | Dokunmatik: yatay kaydır kanal değiştir"
+                            else "Kumanda: OK kontroller | Dokunmatik: çift dokun geri/ileri, yatay kaydır sar",
+                            color = Color.White.copy(alpha=.55f), fontSize = 9.sp
+                        )
                     }
                 }
                 AnimatedVisibility(drawer, enter = fadeIn(), exit = fadeOut()) {
