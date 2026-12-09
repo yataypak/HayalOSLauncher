@@ -1650,6 +1650,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 ) {
                     listOf(
                         Triple("Canlı", Icons.Rounded.LiveTv, "live"),
+                            Triple("Rehber", Icons.Rounded.Info, "guide"),
                         Triple("Filmler", Icons.Rounded.Movie, "movie"),
                         Triple("Diziler", Icons.Rounded.Movie, "series"),
                         Triple("Favoriler", Icons.Rounded.Favorite, "favorites"),
@@ -1690,6 +1691,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     ) {
                         listOf(
                             Triple("Canlı", Icons.Rounded.LiveTv, "live"),
+                            Triple("Rehber", Icons.Rounded.Info, "guide"),
                             Triple("Filmler", Icons.Rounded.Movie, "movie"),
                             Triple("Diziler", Icons.Rounded.Movie, "series"),
                             Triple("Favori", Icons.Rounded.Favorite, "favorites"),
@@ -1947,7 +1949,55 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     }
                                 }
                             }
-                            if (loading) {
+                            if (tab == "guide") {
+                                val guideItems = liveItems.filter { item ->
+                                    query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)
+                                }
+                                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Panel(Modifier.fillMaxWidth()) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text("ELEKTRONİK TV REHBERİ", color = Ink.text,
+                                                    fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                                Text(epgStatus, color = Ink.muted, fontSize = 9.sp)
+                                            }
+                                            Text("\${epgPrograms.size} program", color = LocalTheme.current.hues.a,
+                                                fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text("Kanalı seçerek yayını açabilir, program satırından günlük yayın akışını inceleyebilirsin.",
+                                            color = Ink.muted, fontSize = 9.sp)
+                                    }
+                                    if (epgPrograms.isEmpty()) {
+                                        Panel(Modifier.fillMaxWidth()) {
+                                            Text("Program bilgisi henüz yok", color = Ink.text,
+                                                fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("Kaynak ayarlarından XMLTV / EPG adresi ekle ve listeyi yenile.",
+                                                color = Ink.muted, fontSize = 10.sp)
+                                            GlassButton("Kaynak ayarları", Icons.Rounded.Settings) { tab = "settings" }
+                                        }
+                                    }
+                                    if (guideItems.isEmpty()) {
+                                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            Text("Rehberde gösterilecek kanal bulunamadı.", color = Ink.muted, fontSize = 11.sp)
+                                        }
+                                    } else {
+                                        LazyColumn(Modifier.weight(1f).fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            items(guideItems, key = { "guide-\${it.sourceId}-\${it.id}" }) { channel ->
+                                                IptvEntryRow(
+                                                    item = channel,
+                                                    epgLine = iptvEpgLine(channel, epgPrograms),
+                                                    epgPrograms = epgPrograms,
+                                                    allEntries = catalogEntries,
+                                                    favorite = channel.id in favorites,
+                                                    onFavorite = { favorites = IptvVault.toggleFavorite(context, channel.id) },
+                                                    onClick = { playerEntry = channel }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (loading) {
                                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator(color = LocalTheme.current.hues.a)
                                 }
