@@ -418,6 +418,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var updateApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
     var selectedTvCategory by rememberSaveable { mutableStateOf("Tümü") }
+    var catalogSort by rememberSaveable { mutableStateOf("Önerilen") }
     var catalogVisibleLimit by rememberSaveable { mutableIntStateOf(48) }
     var catalogSourceUrl by rememberSaveable { mutableStateOf(prefs.getString("tv_catalog_source", TvStoreSourcePresets.first().url).orEmpty()) }
     var savedCatalogSources by remember {
@@ -1136,7 +1137,37 @@ fun HayStorePage(onBack: () -> Unit) {
                                     app.summary.contains(catalogQuery, true) || app.description.contains(catalogQuery, true) ||
                                     app.category.contains(catalogQuery, true) || app.packageName.contains(catalogQuery, true) ||
                                     app.maker.contains(catalogQuery, true) || app.topics.any { it.contains(catalogQuery, true) })
-                        }.sortedByDescending { it.stars }
+                        }.let { filtered ->
+                            when (catalogSort) {
+                                "İndirme" -> filtered.sortedByDescending { it.downloads }
+                                "A-Z" -> filtered.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
+                                "Popüler" -> filtered.sortedByDescending { it.stars }
+                                else -> filtered.sortedWith(
+                                    compareByDescending<TvStoreCatalogApp> { it.stars }
+                                        .thenByDescending { it.downloads }
+                                )
+                            }
+                        }
+
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("Önerilen", "Popüler", "İndirme", "A-Z").forEach { sort ->
+                                FocusBox(Modifier.height(32.dp), RoundedCornerShape(9.dp),
+                                    selected = catalogSort == sort, onClick = { catalogSort = sort }) { focused ->
+                                    Box(Modifier.clip(RoundedCornerShape(9.dp))
+                                        .background(if (focused || catalogSort == sort)
+                                            themeColor(Color(0xFF24465A), LocalTheme.current)
+                                        else themeColor(Color(0xFF151F2C), LocalTheme.current))
+                                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(sort, color = if (focused || catalogSort == sort)
+                                            themeColor(Color(0xFFFFD36F), LocalTheme.current)
+                                        else themeColor(Color(0xFFB7C7D9), LocalTheme.current),
+                                            fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
 
                         if (tab == "TV Kataloğu" && catalogQuery.isBlank() && selectedTvCategory == "Tümü") {
                             HayStoreCatalogShelf("ÖNE ÇIKANLAR", visibleCatalogApps.take(10), { openCatalogDetail(it) })
