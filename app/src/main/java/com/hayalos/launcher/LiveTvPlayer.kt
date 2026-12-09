@@ -286,6 +286,12 @@ internal fun LiveTvCinemaPlayer(
                             overlay = true
                             activity++
                         },
+                        onLongPress = {
+                            drawer = true
+                            overlay = true
+                            drawerGroup = "Tümü"
+                            activity++
+                        },
                         onDoubleTap = { point ->
                             if (entry.kind != "live") {
                                 val forward = point.x >= size.width / 2f
