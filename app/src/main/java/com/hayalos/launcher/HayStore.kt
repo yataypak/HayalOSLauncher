@@ -838,14 +838,34 @@ fun HayStorePage(onBack: () -> Unit) {
                                     Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
                                         color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp,
                                         modifier = Modifier.weight(1f))
+                                    val pendingPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
+                                    val expectedSha = pendingPrefs.getString("sha_${item.id}", "").orEmpty()
+                                    if (item.status == DownloadManager.STATUS_SUCCESSFUL && expectedSha.isNotBlank()) {
+                                        GlassButton("Kur", Icons.Rounded.Verified, onClick = {
+                                            runCatching {
+                                                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                                val uri = manager.getUriForDownloadedFile(item.id) ?: error("İndirilen APK bulunamadı.")
+                                                if (!verifyTvStoreApk(context, uri, expectedSha)) {
+                                                    manager.remove(item.id)
+                                                    error("APK imzası doğrulanamadı; kurulum güvenlik nedeniyle engellendi.")
+                                                }
+                                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(uri, "application/vnd.android.package-archive")
+                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(installIntent)
+                                                pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}").apply()
+                                                catalogMessage = "APK doğrulandı. Android kurulum ekranı açıldı."
+                                            }.onFailure { catalogMessage = it.message ?: "Kurulum başlatılamadı." }
+                                        })
+                                    }
                                     GlassButton(
                                         if (item.status == DownloadManager.STATUS_SUCCESSFUL || item.status == DownloadManager.STATUS_FAILED) "Temizle" else "İptal",
                                         Icons.Rounded.CloudOff,
                                         onClick = {
                                             runCatching {
                                                 (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(item.id)
-                                                context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE).edit()
-                                                    .remove("sha_${item.id}").remove("app_${item.id}").apply()
+                                                pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}").apply()
                                                 catalogMessage = if (item.status == DownloadManager.STATUS_SUCCESSFUL) "İndirme geçmişi temizlendi." else "İndirme iptal edildi."
                                             }.onFailure { catalogMessage = it.message ?: "İndirme kaldırılamadı." }
                                         }
