@@ -874,8 +874,9 @@ fun HayStorePage(onBack: () -> Unit) {
                                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 }
                                                 context.startActivity(installIntent)
-                                                pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}").apply()
-                                                catalogMessage = "APK doğrulandı. Android kurulum ekranı açıldı."
+                                                // Keep the verified APK record until the user clears it.
+                                                // If Android's installer is cancelled, the user can retry from Download Manager.
+                                                catalogMessage = "APK doğrulandı. Android kurulum ekranı açıldı; kurulum iptal edilirse yeniden deneyebilirsin."
                                             }.onFailure { catalogMessage = it.message ?: "Kurulum başlatılamadı." }
                                         })
                                     }
