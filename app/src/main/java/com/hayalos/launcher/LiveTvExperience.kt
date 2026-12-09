@@ -507,8 +507,6 @@ internal fun LiveTvExperience(
                 )
             }
         }
-    }
-}
 
 
 @Composable private fun LiveTopTab(
