@@ -123,11 +123,24 @@ jobs:
             echo "## Bu sürümde neler değişti?"
             echo
             if [ -n "$PREVIOUS_TAG" ]; then
-              gh api "repos/$GITHUB_REPOSITORY/compare/${PREVIOUS_TAG}...${GITHUB_SHA}" --jq '.commits[] | "- " + (.commit.message | split("\\n")[0])' | head -30
+              mapfile -t COMMIT_MESSAGES < <(gh api "repos/$GITHUB_REPOSITORY/compare/${PREVIOUS_TAG}...${GITHUB_SHA}" --jq '.commits[].commit.message | split("\\n")[0]' | head -30)
             else
-              git log -20 --pretty=format:'- %s'
-              echo
+              mapfile -t COMMIT_MESSAGES < <(git log -20 --pretty=format:'%s')
             fi
+            for MESSAGE in "${COMMIT_MESSAGES[@]}"; do
+              LOWER=$(printf '%s' "$MESSAGE" | tr '[:upper:]' '[:lower:]')
+              case "$LOWER" in
+                *iptv*|*"canlı tv"*|*"live tv"*) echo "- Canlı TV: Kanal gezintisi, yayın rehberi ve oynatıcı deneyimi geliştirildi." ;;
+                *haystore*|*"app store"*) echo "- HayStore: Uygulama kataloğu, kategori gezinmesi ve uygulama yönetimi iyileştirildi." ;;
+                *game*|*"oyun"*) echo "- Oyunlar: Oyun kütüphanesi ve kumanda ile kullanım deneyimi geliştirildi." ;;
+                *update*|*"güncelleme"*) echo "- Güncelleme Merkezi: Sürüm kontrolü, yenilik açıklamaları ve güvenli kurulum geliştirildi." ;;
+                *fix*|*bug*|*error*|*"hata"*|*crash*) echo "- Hata düzeltmeleri: Kararlılığı etkileyen sorunlar giderildi." ;;
+                *performance*|*optim*|*speed*|*cache*|*"performans"*) echo "- Performans: Açılış süresi, bellek kullanımı ve genel akıcılık iyileştirildi." ;;
+                *theme*|*design*|*layout*|*visual*|*"tasarım"*|*"arayüz"*) echo "- Tasarım: Ekran düzeni ve görsel kullanım kolaylığı geliştirildi." ;;
+                *focus*|*remote*|*d-pad*|*navigation*) echo "- TV kumandası: Odak yönetimi ve yön tuşlarıyla gezinme iyileştirildi." ;;
+                *) echo "- Genel iyileştirmeler: Uygulamanın kararlılığı ve kullanım deneyimi geliştirildi." ;;
+              esac
+            done | awk '!seen[$0]++'
             echo
             echo "---"
             echo "Sürüm: $TAG"
@@ -137,7 +150,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "HayalOS 4.4.0 debug build ${GITHUB_RUN_NUMBER}" \
+            --title "HayalOS 4.4.0 - Geliştirme Sürümü ${GITHUB_RUN_NUMBER}" \
             --notes-file "$NOTES_FILE"; then
             echo "Debug Release yayımlandı: $TAG"
           else
@@ -187,11 +200,24 @@ jobs:
             echo "## Bu sürümde neler değişti?"
             echo
             if [ -n "$PREVIOUS_TAG" ]; then
-              gh api "repos/$GITHUB_REPOSITORY/compare/${PREVIOUS_TAG}...${GITHUB_SHA}" --jq '.commits[] | "- " + (.commit.message | split("\\n")[0])' | head -30
+              mapfile -t COMMIT_MESSAGES < <(gh api "repos/$GITHUB_REPOSITORY/compare/${PREVIOUS_TAG}...${GITHUB_SHA}" --jq '.commits[].commit.message | split("\\n")[0]' | head -30)
             else
-              git log -20 --pretty=format:'- %s'
-              echo
+              mapfile -t COMMIT_MESSAGES < <(git log -20 --pretty=format:'%s')
             fi
+            for MESSAGE in "${COMMIT_MESSAGES[@]}"; do
+              LOWER=$(printf '%s' "$MESSAGE" | tr '[:upper:]' '[:lower:]')
+              case "$LOWER" in
+                *iptv*|*"canlı tv"*|*"live tv"*) echo "- Canlı TV: Kanal gezintisi, yayın rehberi ve oynatıcı deneyimi geliştirildi." ;;
+                *haystore*|*"app store"*) echo "- HayStore: Uygulama kataloğu, kategori gezinmesi ve uygulama yönetimi iyileştirildi." ;;
+                *game*|*"oyun"*) echo "- Oyunlar: Oyun kütüphanesi ve kumanda ile kullanım deneyimi geliştirildi." ;;
+                *update*|*"güncelleme"*) echo "- Güncelleme Merkezi: Sürüm kontrolü, yenilik açıklamaları ve güvenli kurulum geliştirildi." ;;
+                *fix*|*bug*|*error*|*"hata"*|*crash*) echo "- Hata düzeltmeleri: Kararlılığı etkileyen sorunlar giderildi." ;;
+                *performance*|*optim*|*speed*|*cache*|*"performans"*) echo "- Performans: Açılış süresi, bellek kullanımı ve genel akıcılık iyileştirildi." ;;
+                *theme*|*design*|*layout*|*visual*|*"tasarım"*|*"arayüz"*) echo "- Tasarım: Ekran düzeni ve görsel kullanım kolaylığı geliştirildi." ;;
+                *focus*|*remote*|*d-pad*|*navigation*) echo "- TV kumandası: Odak yönetimi ve yön tuşlarıyla gezinme iyileştirildi." ;;
+                *) echo "- Genel iyileştirmeler: Uygulamanın kararlılığı ve kullanım deneyimi geliştirildi." ;;
+              esac
+            done | awk '!seen[$0]++'
             echo
             echo "---"
             echo "Sürüm: $TAG"
@@ -201,7 +227,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "HayalOS 4.4.0 CI build ${GITHUB_RUN_NUMBER}" \
+            --title "HayalOS 4.4.0 - Derleme Sürümü ${GITHUB_RUN_NUMBER}" \
             --notes-file "$NOTES_FILE"; then
             echo "İmzalı Release yayımlandı: $TAG"
           else
