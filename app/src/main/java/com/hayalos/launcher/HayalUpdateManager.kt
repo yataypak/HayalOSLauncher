@@ -381,9 +381,12 @@ internal object HayalUpdateManager {
                         }
                         session.fsync(output)
                     }
-                    val callback = Intent(context, HayalUpdateInstallReceiver::class.java)
-                        .setAction(HayalUpdateInstallReceiver.ACTION_INSTALL_STATUS)
-                    val pendingIntent = PendingIntent.getBroadcast(
+                    // PackageInstaller can launch this explicit Activity as its
+                    // user-action callback. This avoids starting the installer UI
+                    // from a background BroadcastReceiver on Android TV.
+                    val callback = Intent(context, HayalUpdateInstallActivity::class.java)
+                        .setAction(HayalUpdateInstallActivity.ACTION_INSTALL_STATUS)
+                    val pendingIntent = PendingIntent.getActivity(
                         context, sessionId, callback,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
                     )
