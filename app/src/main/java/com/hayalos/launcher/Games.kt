@@ -69,6 +69,7 @@ internal object HayalGamePrefs {
 }
 
 private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
+private data class HayalInstalledGame(val packageName: String, val title: String)
 private val hayalGames = listOf(
     HayalGameInfo("2048", "2048", "Bulmaca", "1 oyuncu", "Sayıları birleştir, 2048'e ulaş.", "²⁰⁴⁸"),
     HayalGameInfo("tic", "XOX Arena", "Masa oyunu", "2 oyuncu", "Aynı ekranda sırayla X ve O.", "✕  ○"),
@@ -80,6 +81,22 @@ private val hayalGames = listOf(
 fun GamesPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val screenWidth = LocalConfiguration.current.screenWidthDp
+    val installedGames = remember(context) {
+        runCatching {
+            val pm = context.packageManager
+            val launcherIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(launcherIntent, 0)
+                .mapNotNull { resolve ->
+                    val app = resolve.activityInfo.applicationInfo
+                    if (android.os.Build.VERSION.SDK_INT >= 26 && app.category == android.content.pm.ApplicationInfo.CATEGORY_GAME) {
+                        HayalInstalledGame(resolve.activityInfo.packageName, pm.getApplicationLabel(app).toString())
+                    } else null
+                }
+                .distinctBy { it.packageName }
+                .sortedBy { it.title.lowercase() }
+        }.getOrDefault(emptyList())
+    }
     val cardSize = HayalGamePrefs.cardSize(context)
     val showDescriptions = HayalGamePrefs.showDescriptions(context)
     val showCategories = HayalGamePrefs.showCategories(context)
@@ -155,6 +172,51 @@ fun GamesPage(onBack: () -> Unit) {
                 GameTag("DOKUNMATİK")
                 GameTag("GAMEPAD")
                 GameTag("\${visibleGames.size} OYUN")
+            }
+            if (installedGames.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("CİHAZDA YÜKLÜ OYUNLAR", color = LocalTheme.current.hues.a,
+                            fontSize = if (screenWidth >= 1200) 14.sp else 10.sp,
+                            fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("${installedGames.size} oyun", color = Ink.muted, fontSize = 9.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        installedGames.forEach { game ->
+                            FocusBox(Modifier.height(if (screenWidth >= 900) 76.dp else 62.dp),
+                                RoundedCornerShape(13.dp), onClick = {
+                                    runCatching {
+                                        context.packageManager.getLaunchIntentForPackage(game.packageName)?.let { context.startActivity(it) }
+                                    }
+                                }) { focused ->
+                                Row(Modifier.clip(RoundedCornerShape(13.dp))
+                                    .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .22f)
+                                        else themeColor(Color(0xFF142235), LocalTheme.current))
+                                    .border(if (focused) 2.dp else 1.dp,
+                                        if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .10f),
+                                        RoundedCornerShape(13.dp))
+                                    .padding(horizontal = 13.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Box(Modifier.clip(RoundedCornerShape(9.dp))
+                                        .background(themeColor(Color(0xFF26384E), LocalTheme.current))
+                                        .padding(8.dp)) {
+                                        androidx.compose.material3.Icon(Icons.Rounded.SportsEsports, null,
+                                            tint = LocalTheme.current.hues.a, modifier = Modifier.height(22.dp))
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(game.title, color = Color.White, fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("AÇ  →", color = LocalTheme.current.hues.a,
+                                            fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             if (visibleGames.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
