@@ -3374,7 +3374,7 @@ private fun IptvPlayerScreen(
         if (entry.kind != "live") null else epgPrograms.filter { program ->
             (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
                 else program.channelId.equals(entry.name.trim(), true)) &&
-                program.startMillis >= (currentEpgProgram?.endMillis ?: System.currentTimeMillis())
+                program.startMillis >= (currentEpgProgram?.endMillis ?: epgClockMillis)
         }.minByOrNull { it.startMillis }
     }
     var retryCount by remember(entry.streamUrl) { mutableStateOf(0) }
@@ -3789,7 +3789,7 @@ private fun IptvPlayerScreen(
                         } else 0
                         FocusBox(
                             Modifier.fillMaxWidth().height(if (item.kind == "series") 64.dp else if (screenWidth >= 1200) 58.dp else 50.dp)
-                                .then(if (item == visibleItems.firstOrNull()) Modifier.focusRequester(listFocusRequester) else Modifier),
+                                .then(if (item == playerVisibleItems.firstOrNull()) Modifier.focusRequester(listFocusRequester) else Modifier),
                             RoundedCornerShape(8.dp),
                             selected = selected,
                             onClick = {
