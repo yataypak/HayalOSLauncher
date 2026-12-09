@@ -3521,6 +3521,54 @@ private fun IptvPlayerScreen(
             }
         }
         if (overlayVisible) {
+            // Yayın bilgisi HUD'u: video kapanmadan kanal ve program bilgisi görünür.
+            Row(
+                Modifier.align(Alignment.TopStart)
+                    .padding(start = 18.dp, top = 16.dp, end = if (selectedKind == "live") 196.dp else 350.dp)
+                    .widthIn(max = if (screenWidth >= 1200) 620.dp else 430.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xE6101926), Color(0xB8101722))))
+                    .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(15.dp))
+                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                if (entry.logo.isNotBlank()) {
+                    AsyncImage(model = entry.logo, contentDescription = entry.name,
+                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(9.dp))
+                            .background(Color(0xFF101A29)), contentScale = ContentScale.Fit)
+                } else {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(Icons.Rounded.LiveTv, null,
+                            tint = LocalTheme.current.hues.a, modifier = Modifier.size(22.dp))
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(if (entry.kind == "live") "CANLI YAYIN" else "ŞİMDİ OYNATILIYOR",
+                            color = LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                        Text(entry.name, color = Color.White, fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(currentEpgProgram?.title ?: iptvEpgLine(entry, epgPrograms).ifBlank { "Program bilgisi bulunmuyor" },
+                        color = themeColor(Color(0xFFD4DCE7), LocalTheme.current), fontSize = 9.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (currentEpgProgram != null) {
+                        val program = currentEpgProgram
+                        val progress = ((epgClockMillis - program.startMillis).toFloat() /
+                            (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(5.dp))
+                            .background(Color.White.copy(alpha = .16f))) {
+                            Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
+                                .background(LocalTheme.current.hues.a, RoundedCornerShape(5.dp)))
+                        }
+                    }
+                }
+                Text(if (entry.id in favorites) "★" else "●",
+                    color = if (entry.id in favorites) Color(0xFFFFD36F) else Color(0xFF43D39E),
+                    fontSize = 12.sp, fontWeight = FontWeight.Black)
+            }
             // İnce sağ içerik gezgini: kanal, film, dizi, sezon ve bölüm listesi.
             Column(
                 Modifier.align(Alignment.CenterEnd)
