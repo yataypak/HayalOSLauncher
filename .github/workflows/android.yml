@@ -152,7 +152,8 @@ jobs:
             echo "Sürüm: $TAG"
             echo "Kaynak commit: $GITHUB_SHA"
           } > "$NOTES_FILE"
-          if gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
+          cp "app/build/outputs/apk/debug/HayalOS-debug-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" "$RUNNER_TEMP/app-debug.apk"
+          if gh release create "$TAG" app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/app-debug.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
@@ -275,7 +276,8 @@ jobs:
             echo "Sürüm: $TAG"
             echo "Kaynak commit: $GITHUB_SHA"
           } > "$NOTES_FILE"
-          if gh release create "$TAG" app/build/outputs/apk/release/*.apk \
+          cp "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" "$RUNNER_TEMP/app-release.apk"
+          if gh release create "$TAG" app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/app-release.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
