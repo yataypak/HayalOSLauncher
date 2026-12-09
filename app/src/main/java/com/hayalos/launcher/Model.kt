@@ -386,7 +386,6 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     fun cycle(key: String, s: MutableIntState, n: Int) {
         s.intValue = (s.intValue + 1) % n
         persist(key, s.intValue)
-        if (key == "theme") 
     }
 
     fun flip(key: String, s: MutableState<Boolean>) {
