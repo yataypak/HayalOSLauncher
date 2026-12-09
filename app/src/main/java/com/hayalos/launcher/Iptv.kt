@@ -565,13 +565,13 @@ private object IptvRepository {
     /** Convert repository web-view links to direct raw files before downloading playlists. */
     private fun normalizeRepositoryRawUrl(address: String): String {
         val value = address.trim()
-        val github = Regex("""^https?://github\\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+?)(?:\\?.*)?$""", RegexOption.IGNORE_CASE)
+        val github = Regex("""^https?://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+?)(?:\?.*)?$""", RegexOption.IGNORE_CASE)
             .matchEntire(value)
         if (github != null) {
             val (owner, repo, branch, file) = github.destructured
             return "https://raw.githubusercontent.com/$owner/$repo/$branch/$file"
         }
-        val gitlab = Regex("""^https?://gitlab\\.com/(.+?)/-/blob/([^/]+)/(.+?)(?:\\?.*)?$""", RegexOption.IGNORE_CASE)
+        val gitlab = Regex("""^https?://gitlab\.com/(.+?)/-/blob/([^/]+)/(.+?)(?:\?.*)?$""", RegexOption.IGNORE_CASE)
             .matchEntire(value)
         if (gitlab != null) {
             val (project, branch, file) = gitlab.destructured
