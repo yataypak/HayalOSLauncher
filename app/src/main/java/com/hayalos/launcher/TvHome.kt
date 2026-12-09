@@ -333,7 +333,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 ) {
                     Icon(Icons.Rounded.Notifications, null, tint = hues.a, modifier = Modifier.size(11.dp))
                     if (ui.live.notifCount > 0) {
-                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(CircleShape).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
+                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
                 }
             }
