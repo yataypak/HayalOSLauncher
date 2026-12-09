@@ -3355,6 +3355,7 @@ private fun IptvPlayerScreen(
     var volumeVisible by remember { mutableStateOf(false) }
     var showQualityInfo by remember { mutableStateOf(false) }
     var showProgramInfo by remember { mutableStateOf(false) }
+    var showChannelActions by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
     var sleepMinutes by remember { mutableStateOf(0) }
     val maxVolume = remember(audio) { audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
@@ -3667,6 +3668,31 @@ private fun IptvPlayerScreen(
                 title = { Text("Görüntü kalitesi") },
                 text = { Text("Bu yayında ayrı kalite seçenekleri sunulmuyor. Kalite seçenekleri yayın kaynağının sağladığı görüntü izlerine bağlıdır.") },
                 confirmButton = { TextButton(onClick = { showQualityInfo = false }) { Text("Tamam") } }
+            )
+        }
+        if (showChannelActions && selectedKind == "live") {
+            AlertDialog(
+                onDismissRequest = { showChannelActions = false },
+                title = { Text("Kanal işlemleri") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(entry.name, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(entry.group.ifBlank { "Kategori bilgisi yok" }, color = Ink.muted, fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = {
+                            onFavorite(entry.id, entry.sourceId)
+                            showChannelActions = false
+                        }) { Text(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "Favorilerden çıkar" else "Favorilere ekle") }
+                        TextButton(onClick = {
+                            showChannelActions = false
+                            showProgramInfo = true
+                        }) { Text("Program rehberi") }
+                    }
+                },
+                dismissButton = { TextButton(onClick = { showChannelActions = false }) { Text("Kapat") } }
             )
         }
         if (showProgramInfo && selectedKind == "live") {
@@ -3984,7 +4010,10 @@ private fun IptvPlayerScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(entry.name, color = Color.White, fontSize = if (screenWidth >= 1200) 14.sp else 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
                     IptvPlayerAction(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★" else "☆", IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) { onFavorite(entry.id, entry.sourceId) }
-                    if (selectedKind == "live") IptvPlayerAction("Program bilgisi", false) { showProgramInfo = true }
+                    if (selectedKind == "live") {
+                        IptvPlayerAction("Program bilgisi", false) { showProgramInfo = true }
+                        IptvPlayerAction("Kanal işlemleri", false) { showChannelActions = true }
+                    }
                     IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
