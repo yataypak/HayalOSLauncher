@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +76,7 @@ internal fun LiveTvExperience(
     var sourceHeaders by remember { mutableStateOf("") }
     var sourceTimeout by remember { mutableStateOf("20") }
     var sourceError by remember { mutableStateOf("") }
+    var catalogFilter by remember { mutableStateOf("Tümü") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
     val sideNavFocusRequester = remember { FocusRequester() }
@@ -259,52 +261,52 @@ internal fun LiveTvExperience(
                                         Text("HAZIR KAYNAK KATALOĞU", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
                                         Text("Açık yayın listeleri • GitHub ve GitLab depolarından içe aktar", color = mutedText, fontSize = 8.sp)
                                     }
-                                    LiveChip("TÜMÜ", true, accent) { }
-                                    LiveChip("GITHUB", false, accent) { }
-                                    LiveChip("GITLAB", false, accent) { }
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    CatalogSourceCard(
-                                        "IPTV-ORG", "Dünya kanalları", "Açık yayın listesi • M3U",
-                                        Icons.Rounded.Public, accent, Modifier.weight(1f)
-                                    ) {
-                                        val ready = IptvSource(
-                                            id = java.util.UUID.randomUUID().toString(),
-                                            name = "IPTV-ORG • Dünya",
-                                            type = "m3u",
-                                            address = "https://iptv-org.github.io/iptv/index.m3u"
-                                        )
-                                        onCreateSource(ready)
-                                        onSelectSource(ready.id)
-                                        route = LiveRoute.SOURCES
-                                    }
-                                    CatalogSourceCard(
-                                        "IPTV-ORG TÜRKİYE", "Türkiye kanalları", "Ülke listesi • M3U",
-                                        Icons.Rounded.LiveTv, accent, Modifier.weight(1f)
-                                    ) {
-                                        val ready = IptvSource(
-                                            id = java.util.UUID.randomUUID().toString(),
-                                            name = "IPTV-ORG • Türkiye",
-                                            type = "m3u",
-                                            address = "https://iptv-org.github.io/iptv/countries/tr.m3u"
-                                        )
-                                        onCreateSource(ready)
-                                        onSelectSource(ready.id)
-                                        route = LiveRoute.SOURCES
+                                    listOf("Tümü", "GitHub", "GitLab", "Açık yayınlar").forEach { filter ->
+                                        LiveChip(filter.uppercase(), catalogFilter == filter, accent) { catalogFilter = filter }
                                     }
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    CatalogSourceCard(
-                                        "GITHUB / GITLAB", "Depodan içe aktar", "Raw M3U, M3U8 veya JSON bağlantısı",
-                                        Icons.Rounded.Code, accent, Modifier.weight(1f)
-                                    ) {
-                                        sourceKind = "m3u"; sourceTitle = "Topluluk listesi"; sourceUrl = ""
-                                        editingSource = null; showSourceWizard = true
+                                if (catalogFilter in setOf("Tümü", "GitHub", "Açık yayınlar")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CatalogSourceCard(
+                                            "IPTV-ORG", "Dünya kanalları", "Açık yayın listesi • M3U",
+                                            Icons.Rounded.Public, accent, Modifier.weight(1f)
+                                        ) {
+                                            val ready = IptvSource(
+                                                id = java.util.UUID.randomUUID().toString(),
+                                                name = "IPTV-ORG • Dünya",
+                                                type = "m3u",
+                                                address = "https://iptv-org.github.io/iptv/index.m3u"
+                                            )
+                                            onCreateSource(ready); onSelectSource(ready.id); route = LiveRoute.SOURCES
+                                        }
+                                        CatalogSourceCard(
+                                            "IPTV-ORG TÜRKİYE", "Türkiye kanalları", "Ülke listesi • M3U",
+                                            Icons.Rounded.LiveTv, accent, Modifier.weight(1f)
+                                        ) {
+                                            val ready = IptvSource(
+                                                id = java.util.UUID.randomUUID().toString(),
+                                                name = "IPTV-ORG • Türkiye",
+                                                type = "m3u",
+                                                address = "https://iptv-org.github.io/iptv/countries/tr.m3u"
+                                            )
+                                            onCreateSource(ready); onSelectSource(ready.id); route = LiveRoute.SOURCES
+                                        }
                                     }
-                                    CatalogSourceCard(
-                                        "YEREL DOSYA", "Cihazdan seç", ".m3u • .m3u8 • .json • .xml",
-                                        Icons.Rounded.FolderOpen, accent, Modifier.weight(1f)
-                                    ) { sourceFilePicker.launch(arrayOf("*/*")) }
+                                }
+                                if (catalogFilter in setOf("Tümü", "GitHub", "GitLab")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CatalogSourceCard(
+                                            "GITHUB / GITLAB", "Depodan içe aktar", "Raw M3U, M3U8 veya JSON bağlantısı",
+                                            Icons.Rounded.Code, accent, Modifier.weight(1f)
+                                        ) {
+                                            sourceKind = "m3u"; sourceTitle = "Depo listesi"; sourceUrl = ""
+                                            editingSource = null; showSourceWizard = true
+                                        }
+                                        CatalogSourceCard(
+                                            "YEREL DOSYA", "Cihazdan seç", ".m3u • .m3u8 • .json • .xml",
+                                            Icons.Rounded.FolderOpen, accent, Modifier.weight(1f)
+                                        ) { sourceFilePicker.launch(arrayOf("*/*")) }
+                                    }
                                 }
                                 Text("Not: Katalogdaki açık yayınlar kaynağın kendi erişilebilirliğine bağlıdır. Ücretli/özel yayın listeleri eklenmez.",
                                     color = mutedText, fontSize = 8.sp)
