@@ -44,6 +44,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -1888,19 +1889,19 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                 ) {
                                     item {
-                                        HayalCategoryChip("Tüm kanallar", selected = activeGroup == "Tümü") {
+                                        HayalCategoryChip("Tüm kanallar", selected = activeGroup == "Tümü", onClick = {
                                             activeGroup = "Tümü"
-                                        }
+                                        })
                                     }
                                     items(liveGenres, key = { "genre:" + it.id }) { category ->
                                         val key = "genre:" + category.id
                                         HayalCategoryChip(category.emoji + "  " + category.title,
-                                            selected = activeGroup == key) { activeGroup = key }
+                                            selected = activeGroup == key, onClick = { activeGroup = key })
                                     }
                                     items(liveCountries, key = { "country:" + it.id }) { country ->
                                         val key = "country:" + country.id
                                         HayalCategoryChip(country.flag + "  " + country.title,
-                                            selected = activeGroup == key) { activeGroup = key }
+                                            selected = activeGroup == key, onClick = { activeGroup = key })
                                     }
                                 }
                             } else {
@@ -2203,7 +2204,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                         color = Ink.muted, fontSize = 9.sp, maxLines = 2)
                                                 }
                                             }
-                                            Divider(color = Color.White.copy(alpha = .10f))
+                                            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .10f)))
                                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Text("ŞU ANDA", color = LocalTheme.current.hues.a,
                                                     fontSize = 8.sp, fontWeight = FontWeight.Black)
