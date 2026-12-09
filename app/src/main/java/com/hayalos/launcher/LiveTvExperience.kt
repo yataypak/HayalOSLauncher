@@ -480,6 +480,51 @@ internal fun LiveTvExperience(
     }
 }
 
+
+@Composable private fun LiveTopTab(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    compact: Boolean,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.height(if(compact) 38.dp else 42.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .background(if(selected || focused) accent.copy(alpha=.19f) else Color.White.copy(alpha=.045f))
+        .border(if(selected || focused) 1.5.dp else 1.dp, if(selected || focused) accent else Color.White.copy(alpha=.07f), RoundedCornerShape(12.dp))
+        .onFocusChanged { focused=it.isFocused }
+        .clickable(onClick=onClick)
+        .padding(horizontal=if(compact) 7.dp else 12.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Icon(icon,null,tint=if(selected || focused) accent else Color(0xFFB1BED0),modifier=Modifier.size(15.dp))
+        if(!compact) Text(label,color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    }
+}
+
+@Composable private fun LiveCategoryItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    compact: Boolean,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().height(if(compact) 43.dp else 39.dp)
+        .clip(RoundedCornerShape(10.dp))
+        .background(if(selected || focused) accent.copy(alpha=.17f) else Color.Transparent)
+        .border(if(selected || focused) 1.dp else 0.dp,if(selected || focused) accent else Color.Transparent,RoundedCornerShape(10.dp))
+        .onFocusChanged { focused=it.isFocused }.clickable(onClick=onClick)
+        .padding(horizontal=if(compact) 0.dp else 9.dp),
+        verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=if(compact) Arrangement.Center else Arrangement.spacedBy(9.dp)) {
+        Icon(icon,null,tint=if(selected || focused) accent else Color(0xFF9EADC2),modifier=Modifier.size(17.dp))
+        if(!compact) Text(label,color=if(selected || focused) Color.White else Color(0xFFB7C4D5),fontSize=9.sp,
+            fontWeight=if(selected) FontWeight.Bold else FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+}
 @Composable private fun LiveNav(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, compact: Boolean, accent: Color, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(Modifier.then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
