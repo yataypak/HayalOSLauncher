@@ -640,6 +640,10 @@ fun HayStorePage(onBack: () -> Unit) {
     }
 
     fun queueCatalogDownload(app: TvStoreCatalogApp, apk: TvStoreApk) {
+        if (!app.packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
+            catalogMessage = "Uygulama paket adı eksik veya geçersiz; yanlış APK kurulmasını önlemek için indirme engellendi."
+            return
+        }
         if (app.minSdk > 0 && Build.VERSION.SDK_INT < app.minSdk) {
             catalogMessage = "Bu uygulama Android API ${app.minSdk} veya üzerini gerektiriyor. Cihaz API: ${Build.VERSION.SDK_INT}."
             return
@@ -914,7 +918,8 @@ fun HayStorePage(onBack: () -> Unit) {
                                             runCatching {
                                                 val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                                                 val uri = manager.getUriForDownloadedFile(item.id) ?: error("İndirilen APK bulunamadı.")
-                                                if (!verifyTvStoreApk(context, uri, expectedSha)) {
+                                                val expectedPackage = pendingPrefs.getString("package_${item.id}", "").orEmpty()
+                                                if (!verifyTvStoreApk(context, uri, expectedSha, expectedPackage, item.targetVersion)) {
                                                     manager.remove(item.id)
                                                     error("APK imzası doğrulanamadı; kurulum güvenlik nedeniyle engellendi.")
                                                 }
@@ -1588,6 +1593,8 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         if (id < 0L) return
         val pending = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
         val expectedSha = pending.getString("sha_$id", "").orEmpty()
+        val expectedPackage = pending.getString("package_$id", "").orEmpty()
+        val expectedVersion = pending.getLong("version_$id", 0L)
         val appName = pending.getString("app_$id", "Uygulama").orEmpty()
         if (expectedSha.isBlank()) return
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -1601,7 +1608,7 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         if (downloadStatus == DownloadManager.STATUS_FAILED || downloadStatus == DownloadManager.STATUS_PAUSED) return
         if (downloadStatus != DownloadManager.STATUS_SUCCESSFUL) return
         val apkUri = runCatching { manager.getUriForDownloadedFile(id) }.getOrNull()
-        if (apkUri == null || !runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)) {
+        if (apkUri == null || !runCatching { verifyTvStoreApk(context, apkUri, expectedSha, expectedPackage, expectedVersion) }.getOrDefault(false)) {
             manager.remove(id)
             pending.edit().remove("sha_$id").remove("app_$id").remove("package_$id").remove("version_$id").remove("version_name_$id").remove("url_$id").remove("apk_name_$id").apply()
             return
@@ -1635,7 +1642,13 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
     }
 }
 
-private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String): Boolean {
+private fun verifyTvStoreApk(
+    context: Context,
+    uri: Uri,
+    expectedSha256: String,
+    expectedPackageName: String = "",
+    expectedVersionCode: Long = 0L
+): Boolean {
     if (expectedSha256.length != 64 || expectedSha256.any { it !in "0123456789abcdefABCDEF" }) return false
     val temp = File.createTempFile("haystore-verify-", ".apk", context.cacheDir)
     try {
@@ -1647,6 +1660,12 @@ private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String)
             PackageManager.GET_SIGNATURES
         }
         val info = context.packageManager.getPackageArchiveInfo(temp.absolutePath, flags) ?: return false
+        if (expectedPackageName.isNotBlank() && !info.packageName.equals(expectedPackageName, ignoreCase = false)) return false
+        val actualVersionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+        if (expectedVersionCode > 0L && actualVersionCode != expectedVersionCode) return false
         val signatures = (if (android.os.Build.VERSION.SDK_INT >= 28) {
             info.signingInfo?.apkContentsSigners
         } else {
