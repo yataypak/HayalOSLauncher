@@ -544,9 +544,9 @@ private val remoteProfiles = listOf(
 private val remoteActions = listOf(
     "none" to "Atanmadı", "home" to "Ana ekran", "apps" to "Uygulamalar",
     "settings" to "Ayarlar", "search" to "Ara", "control" to "Kontrol merkezi",
-    "widgets" to "Widget Studio", "favorites" to "Favoriler", "recent" to "Son uygulamalar",
+    "widgets" to "Widget Studio", "favorites" to "Favoriler", "recent" to "Son kullanılan uygulamalar",
     "nowplaying" to "Medya oynatıcı", "notif" to "Bildirim merkezi",
-    "open_apps" to "Sistem açık uygulamalar",
+    "open_apps" to "Gerçek açık pencere yöneticisi",
     "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sessize al",
     "media_play" to "Oynat", "media_pause" to "Duraklat", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
 )
@@ -671,7 +671,8 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         })
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
-        add(SRow("Tuş eşleştirme", "Her tuşa kısa, uzun, çift veya üç kez basma işlemi ata", "Aşağıda") {})
+        add(SRow("Tuş eşleştirme", "Button Mapper tarzında kısa, uzun, çift ve üçlü basışlara ayrı komut ata", "Aşağıda") {})
+        add(SRow("Arka plan uygulamaları", "Açık pencere yöneticisini aç; uygulamaları sistem ekranından tek tek veya destekleniyorsa topluca kapat", "Pencereleri yönet") { ui.go("recent") })
         add(SRow("Eşlemeleri varsayılana döndür", "Özel komutları ve kombinasyonları temizler; seçili kumandanın varsayılanlarını yükler", "Sıfırla") { resetRemoteMappingsDialog = true })
         configuredRemoteKeys.forEach { (key, label) ->
             listOf("short", "long", "double", "triple").forEach { pressType ->
@@ -720,11 +721,11 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     var remoteSearchQuery by remember { mutableStateOf("") }
-    val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
+    val sectionNames = listOf("Profiller", "Tuş Atama", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
     val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
         advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
-        setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
+        setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür", "Arka plan uygulamaları")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         val inSection = when (section) {
@@ -739,7 +740,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             row.value.contains(query, ignoreCase = true))
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Gelişmiş özellikler", "Profiller • kumanda • cihaz güvenliği", onBack)
+        PageHeader("Gelişmiş özellikler", "Profiller • tuş atama • arka plan pencereleri • cihaz güvenliği", onBack)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             sectionNames.forEachIndexed { index, name ->
                 GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index) { section = index }
