@@ -40,7 +40,7 @@ private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.gr
 @Composable
 internal fun LiveTvExperience(
     entries: List<IptvEntry>, sources: List<IptvSource>, programs: List<IptvProgram>, nowMillis: Long, activeSourceId: String, settingsOnly: Boolean = false,
-    favorites: Set<String>, loading: Boolean, error: String, onBack: () -> Unit,
+    favorites: Set<String>, loading: Boolean, error: String, sourceTestId: String, sourceTestMessage: String, onBack: () -> Unit,
     onAddSource: () -> Unit, onCreateSource: (IptvSource) -> Unit, onUpdateSource: (IptvSource) -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
     onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
     onRemoveSource: (String) -> Unit, onPlay: (IptvEntry) -> Unit,
@@ -59,6 +59,10 @@ internal fun LiveTvExperience(
     var sourceUser by remember { mutableStateOf("") }
     var sourcePass by remember { mutableStateOf("") }
     var sourceEpg by remember { mutableStateOf("") }
+    var sourceUserAgent by remember { mutableStateOf("") }
+    var sourceReferer by remember { mutableStateOf("") }
+    var sourceHeaders by remember { mutableStateOf("") }
+    var sourceTimeout by remember { mutableStateOf("20") }
     var sourceError by remember { mutableStateOf("") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
@@ -134,6 +138,7 @@ internal fun LiveTvExperience(
                         Column(Modifier.weight(1f)) {
                             Text("KAYNAK KÜTÜPHANESİ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text(sources.size.toString() + " bağlantı", color = Color(0xFF91A2B8), fontSize = 10.sp)
+                            if(sourceTestMessage.isNotBlank()) Text(sourceTestMessage, color = if(sourceTestMessage.contains("başarılı", true)) Color(0xFF6FCDBB) else Color(0xFFFFB0A8), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         LiveAction("Kaynak ekle", Icons.Rounded.Add, accent) { showSourceWizard = true }
                     }
@@ -150,8 +155,8 @@ internal fun LiveTvExperience(
                                     Text(src.type.uppercase() + " • " + src.address, color = Color(0xFF91A2B8), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 LiveAction(if(src.id == activeSourceId) "Etkin" else "Kullan", null, accent) { onSelectSource(src.id) }
-                                LiveAction("Test", null, accent) { onTestSource(src) }
-                                LiveAction("Düzenle", null, accent) { editingSource = src; sourceKind = src.type; sourceTitle = src.name; sourceUrl = src.address; sourceUser = src.username; sourcePass = src.password; sourceEpg = src.epgUrl; sourceError = ""; showSourceWizard = true }
+                                LiveAction(if(sourceTestId == src.id) "Test ediliyor…" else "Bağlantıyı test et", null, accent) { onTestSource(src) }
+                                LiveAction("Düzenle", null, accent) { editingSource = src; sourceKind = src.type; sourceTitle = src.name; sourceUrl = src.address; sourceUser = src.username; sourcePass = src.password; sourceEpg = src.epgUrl; sourceUserAgent = src.userAgent; sourceReferer = src.referer; sourceHeaders = src.customHeaders; sourceTimeout = src.timeoutSeconds.toString(); sourceError = ""; showSourceWizard = true }
                                 LiveAction("Sil", null, Color(0xFFFF8989)) { pendingDeleteSource = src }
                             }
                         }
@@ -298,7 +303,7 @@ internal fun LiveTvExperience(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Bağlantı türü", color = Color(0xFFB7C5D5), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("m3u" to "M3U", "xtream" to "Xtream", "stalker" to "Stalker", "json" to "JSON").forEach { pair ->
+                                listOf("m3u" to "M3U", "xtream" to "Xtream", "json" to "JSON").forEach { pair ->
                                     LiveAction(pair.second, null, accent) { sourceKind = pair.first }
                                 }
                             }
@@ -309,6 +314,10 @@ internal fun LiveTvExperience(
                                 OutlinedTextField(sourcePass, { sourcePass = it }, label = { Text("Şifre") }, singleLine = true)
                             }
                             OutlinedTextField(sourceEpg, { sourceEpg = it }, label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
+                            OutlinedTextField(sourceUserAgent, { sourceUserAgent = it }, label = { Text("User-Agent (isteğe bağlı)") }, singleLine = true)
+                            OutlinedTextField(sourceReferer, { sourceReferer = it }, label = { Text("Referer (isteğe bağlı)") }, singleLine = true)
+                            OutlinedTextField(sourceHeaders, { sourceHeaders = it }, label = { Text("Ek HTTP başlıkları (Her satıra bir başlık)") }, minLines = 2, maxLines = 3)
+                            OutlinedTextField(sourceTimeout, { sourceTimeout = it.filter(Char::isDigit).take(2) }, label = { Text("Bağlantı zaman aşımı (saniye)") }, singleLine = true)
                             if(sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9696), fontSize = 10.sp)
                         }
                     },
@@ -335,14 +344,14 @@ internal fun LiveTvExperience(
                                         type = sourceKind, address = cleanAddress,
                                         username = sourceUser.trim(), password = sourcePass,
                                         epgUrl = sourceEpg.trim(),
-                                        userAgent = previous?.userAgent.orEmpty(),
-                                        referer = previous?.referer.orEmpty(),
-                                        customHeaders = previous?.customHeaders.orEmpty(),
-                                        timeoutSeconds = previous?.timeoutSeconds ?: 20
+                                        userAgent = sourceUserAgent.trim(),
+                                        referer = sourceReferer.trim(),
+                                        customHeaders = sourceHeaders.trim(),
+                                        timeoutSeconds = (sourceTimeout.toIntOrNull() ?: 20).coerceIn(5, 60)
                                     )
                                     if(previous == null) onCreateSource(updated) else onUpdateSource(updated)
                                     editingSource = null
-                                    sourceTitle = ""; sourceUrl = ""; sourceUser = ""; sourcePass = ""; sourceEpg = ""; sourceError = ""
+                                    sourceTitle = ""; sourceUrl = ""; sourceUser = ""; sourcePass = ""; sourceEpg = ""; sourceUserAgent = ""; sourceReferer = ""; sourceHeaders = ""; sourceTimeout = "20"; sourceError = ""
                                     showSourceWizard = false
                                 }
                             }

@@ -1714,6 +1714,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             favorites = favorites,
             loading = loading,
             error = error,
+            sourceTestId = sourceTestId,
+            sourceTestMessage = sourceTestMessage,
             onBack = onBack,
             onAddSource = { showAddDialog = true },
             onCreateSource = { source ->
