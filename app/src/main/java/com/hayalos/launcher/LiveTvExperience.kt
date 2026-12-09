@@ -187,6 +187,15 @@ internal fun LiveTvExperience(
                     }
                 }
                 else -> {
+                    if(route == LiveRoute.GUIDE) {
+                        LiveGuideTimeline(
+                            entries = visible,
+                            programs = programs,
+                            nowMillis = nowMillis,
+                            accent = accent,
+                            onPlay = onPlay
+                        )
+                    } else {
                     if(groups.size > 1) Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         groups.take(if(compact) 5 else 10).forEach { g -> LiveChip(g, group == g, accent) { group = g } }
                     }
@@ -262,6 +271,7 @@ internal fun LiveTvExperience(
                         }
                     }
                 }
+                    }
             }
             if(showSourceWizard) {
                 AlertDialog(

@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -143,20 +143,19 @@ internal fun LiveTvCinemaPlayer(
     Box(Modifier.fillMaxSize().background(Color.Black)
         .onPreviewKeyEvent { event ->
             if(event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            val code = event.nativeKeyEvent.keyCode
-            when(code) {
-                android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+            when(event.key) {
+                Key.DirectionUp -> {
                     if(channels.isNotEmpty()) onSelect(channels[(channelIndex - 1).coerceAtLeast(0)])
                     true
                 }
-                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                Key.DirectionDown -> {
                     if(channels.isNotEmpty()) onSelect(channels[(channelIndex + 1).coerceAtMost(channels.lastIndex)])
                     true
                 }
-                android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { overlay = true; drawer = true; activity++; true }
-                android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { overlay = true; drawer = false; activity++; true }
-                android.view.KeyEvent.KEYCODE_MENU, android.view.KeyEvent.KEYCODE_INFO -> { overlay = true; drawer = !drawer; activity++; true }
-                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> {
+                Key.DirectionLeft -> { overlay = true; drawer = true; activity++; true }
+                Key.DirectionRight -> { overlay = true; drawer = false; activity++; true }
+                Key.Menu, Key.Info -> { overlay = true; drawer = !drawer; activity++; true }
+                Key.DirectionCenter, Key.Enter -> {
                     if(!overlay) overlay = true else if(playing) player.pause() else player.play()
                     activity++; true
                 }
