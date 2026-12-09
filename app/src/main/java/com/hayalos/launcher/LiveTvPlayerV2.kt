@@ -2,6 +2,10 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -20,6 +24,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +58,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import kotlinx.coroutines.delay
+
+internal const val ACTION_REMOTE_PLAYER_COMMAND = "com.hayalos.launcher.action.REMOTE_PLAYER_COMMAND"
 
 @Composable
 internal fun LiveTvCinemaPlayerV2(
@@ -243,6 +250,36 @@ internal fun LiveTvCinemaPlayerV2(
         }
     }
 
+    DisposableEffect(context, entry.id, entry.sourceId) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                when (intent?.getStringExtra("command")) {
+                    "player_quality" -> runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() }
+                    "player_audio" -> runCatching { TrackSelectionDialogBuilder(context, "Ses dili", activePlayer(), C.TRACK_TYPE_AUDIO).build().show() }
+                    "player_subtitles" -> runCatching { TrackSelectionDialogBuilder(context, "Altyazı", activePlayer(), C.TRACK_TYPE_TEXT).build().show() }
+                    "player_aspect" -> { aspect = (aspect + 1) % 3; revealControls() }
+                    "player_favorite" -> { onFavorite(entry.id, entry.sourceId); revealControls() }
+                    "player_mini" -> { mini = true; controlsVisible = false }
+                    "player_fullscreen" -> { mini = false; revealControls() }
+                    "player_split" -> {
+                        if (split) { split = false; secondEntry = null; secondPlayer.pause(); activePane = 0; choosingSecond = false }
+                        else { choosingSecond = true; channelListVisible = true }
+                        revealControls()
+                    }
+                    "player_switch_pane" -> if (split) { activePane = if (activePane == 0) 1 else 0; revealControls() }
+                    "player_channels" -> { channelListVisible = true; revealControls() }
+                    "player_next_channel" -> selectAdjacentChannel(1)
+                    "player_prev_channel" -> selectAdjacentChannel(-1)
+                    "player_seek_back" -> seekBy(-10_000L)
+                    "player_seek_forward" -> seekBy(10_000L)
+                }
+            }
+        }
+        val filter = IntentFilter(ACTION_REMOTE_PLAYER_COMMAND)
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") context.registerReceiver(receiver, filter)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
         val compactPlayer = maxWidth < 600.dp
