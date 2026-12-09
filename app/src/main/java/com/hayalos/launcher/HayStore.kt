@@ -589,7 +589,7 @@ fun HayStorePage(onBack: () -> Unit) {
             GlassButton(if (busy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
         }
         val featuredCatalogApp = catalogApps.maxByOrNull { it.stars }
-        Box(Modifier.fillMaxWidth().height(if (tvLayout) 190.dp else 142.dp).clip(RoundedCornerShape(18.dp))) {
+        Box(Modifier.fillMaxWidth().height(if (screenWidth >= 1400) 268.dp else if (tvLayout) 228.dp else if (screenWidth >= 650) 184.dp else 148.dp).clip(RoundedCornerShape(18.dp))) {
             if (featuredCatalogApp?.bannerUrl?.startsWith("https://") == true) {
                 AsyncImage(model = featuredCatalogApp.bannerUrl, contentDescription = featuredCatalogApp.name,
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -597,12 +597,12 @@ fun HayStorePage(onBack: () -> Unit) {
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
                 listOf(Color(0xF20A1422), Color(0xDC17283B), Color(0xB51D1630))
             )))
-            Row(Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxSize().padding(if (screenWidth >= 1200) 28.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("HAYSTORE • KEŞFET", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
                         fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                     Text(featuredCatalogApp?.name ?: "Uygulama, oyun ve launcher dünyası",
-                        color = Color.White, fontSize = if (tvLayout) 24.sp else 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = Color.White, fontSize = if (screenWidth >= 1200) 34.sp else if (tvLayout) 28.sp else 20.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(featuredCatalogApp?.let { it.maker.ifBlank { it.repo } + " • " + storeCategoryLabel(it.category) }
                         ?: "Keşfet • Kategoriler • Sürümler • Geliştirici bilgileri",
                         color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -612,7 +612,7 @@ fun HayStorePage(onBack: () -> Unit) {
                 }
                 if (featuredCatalogApp?.iconUrl?.startsWith("https://") == true) {
                     AsyncImage(model = featuredCatalogApp.iconUrl, contentDescription = featuredCatalogApp.name,
-                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+                        modifier = Modifier.size(if (screenWidth >= 1200) 112.dp else if (tvLayout) 88.dp else 68.dp).clip(RoundedCornerShape(20.dp)), contentScale = ContentScale.Crop)
                 } else {
                     Icon(Icons.Rounded.Apps, null, tint = themeColor(Color(0xFFFFD36F), LocalTheme.current), modifier = Modifier.size(52.dp))
                 }
@@ -662,7 +662,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             ?: if (currentVersionSelected) detailApp.compatibleApk() else null
 
                         GlassButton("Mağazaya dön", Icons.Rounded.ArrowBack, onClick = { selectedCatalogApp = null })
-                        Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp))
+                        Box(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 236.dp else if (tvLayout) 200.dp else 150.dp).clip(RoundedCornerShape(20.dp))
                             .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF173B4C), LocalTheme.current),
                                 themeColor(Color(0xFF20243C), LocalTheme.current), themeColor(Color(0xFF34233B), LocalTheme.current))))) {
                             if (detailApp.bannerUrl.startsWith("https://")) {
@@ -896,7 +896,7 @@ fun HayStorePage(onBack: () -> Unit) {
                                 appRow.forEach { app ->
                                     Box(Modifier.weight(1f)) {
                                         FocusBox(
-                                            Modifier.fillMaxWidth().height(if (tvLayout) 112.dp else 96.dp),
+                                            Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 156.dp else if (tvLayout) 138.dp else 108.dp),
                                             RoundedCornerShape(14.dp),
                                             onClick = { openCatalogDetail(app) }
                                         ) { focused ->
@@ -1159,13 +1159,14 @@ private fun storeAppCard(app: HayStoreApp, downloads: Int?, server: String, focu
 
 @Composable
 private fun HayStoreCatalogCard(app: TvStoreCatalogApp, focused: Boolean) {
+    val screenWidth = LocalConfiguration.current.screenWidthDp
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
         .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .20f) else themeColor(Color(0xFF141E2B), LocalTheme.current))
         .border(if (focused) 2.dp else 1.dp,
             if (focused) themeColor(Color(0xFFFFD36F), LocalTheme.current) else themeColor(Color(0xFF26384A), LocalTheme.current),
             RoundedCornerShape(14.dp))
-        .padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(54.dp).clip(RoundedCornerShape(12.dp))
+        .padding(if (screenWidth >= 1200) 16.dp else 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(if (screenWidth >= 1200) 76.dp else if (screenWidth >= 700) 64.dp else 54.dp).clip(RoundedCornerShape(12.dp))
             .background(Brush.linearGradient(listOf(themeColor(Color(0xFF1B9B8A), LocalTheme.current),
                 themeColor(Color(0xFF5354A3), LocalTheme.current))))) {
             Text(app.name.take(1).uppercase(), modifier = Modifier.align(Alignment.Center),
@@ -1177,7 +1178,7 @@ private fun HayStoreCatalogCard(app: TvStoreCatalogApp, focused: Boolean) {
         }
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(app.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            Text(app.name, color = Color.White, fontSize = if (screenWidth >= 1200) 16.sp else 12.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(app.summary.ifBlank { app.description }, color = themeColor(Color(0xFFA7B7C9), LocalTheme.current),
                 fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1206,7 +1207,7 @@ private fun HayStoreCatalogShelf(
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             apps.forEach { app ->
-                FocusBox(Modifier.width(if (LocalConfiguration.current.screenWidthDp >= 1200) 236.dp else if (LocalConfiguration.current.screenWidthDp >= 700) 190.dp else 166.dp).height(if (LocalConfiguration.current.screenWidthDp >= 900) 148.dp else 116.dp), RoundedCornerShape(12.dp),
+                FocusBox(Modifier.width(if (LocalConfiguration.current.screenWidthDp >= 1400) 292.dp else if (LocalConfiguration.current.screenWidthDp >= 900) 254.dp else if (LocalConfiguration.current.screenWidthDp >= 700) 210.dp else 174.dp).height(if (LocalConfiguration.current.screenWidthDp >= 1200) 184.dp else if (LocalConfiguration.current.screenWidthDp >= 900) 164.dp else 126.dp), RoundedCornerShape(12.dp),
                     onClick = { onSelect(app) }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                         .background(Brush.linearGradient(listOf(themeColor(Color(0xFF1B3346), LocalTheme.current),
