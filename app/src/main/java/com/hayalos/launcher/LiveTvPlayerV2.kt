@@ -295,20 +295,42 @@ internal fun LiveTvCinemaPlayerV2(
                         if (channelListVisible) return@onPreviewKeyEvent false
                         when (event.key) {
                             Key.DirectionUp -> {
-                                if (isLive) { selectAdjacentChannel(-1); true }
-                                else { revealControls(); false }
+                                if (controlsVisible) {
+                                    // Kumanda odağı açıkken Compose odağı kalite/ses/ekran
+                                    // kontrolleri arasında yukarı-aşağı taşısın.
+                                    false
+                                } else if (isLive) {
+                                    selectAdjacentChannel(-1); true
+                                } else {
+                                    revealControls(); false
+                                }
                             }
                             Key.DirectionDown -> {
-                                if (isLive) { selectAdjacentChannel(1); true }
-                                else { revealControls(); false }
+                                if (controlsVisible) {
+                                    false
+                                } else if (isLive) {
+                                    selectAdjacentChannel(1); true
+                                } else {
+                                    revealControls(); false
+                                }
                             }
                             Key.DirectionLeft -> {
-                                if (!controlsVisible && !isLive) { seekBy(-10_000L); true }
-                                else { revealControls(); false }
+                                if (controlsVisible) {
+                                    false
+                                } else if (isLive) {
+                                    selectAdjacentChannel(-1); true
+                                } else {
+                                    seekBy(-10_000L); true
+                                }
                             }
                             Key.DirectionRight -> {
-                                if (!controlsVisible && !isLive) { seekBy(10_000L); true }
-                                else { revealControls(); false }
+                                if (controlsVisible) {
+                                    false
+                                } else if (isLive) {
+                                    selectAdjacentChannel(1); true
+                                } else {
+                                    seekBy(10_000L); true
+                                }
                             }
                             Key.Enter, Key.DirectionCenter, Key.NumPadEnter -> {
                                 revealControls()
