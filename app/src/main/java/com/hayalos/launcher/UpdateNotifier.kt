@@ -137,71 +137,18 @@ object HayalUpdateNotifier {
 
 class HayalReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val prefs = applicationContext.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
-        val debugBuild = BuildConfig.DEBUG || applicationContext.packageName.endsWith(".debug")
-        val channel = if (debugBuild) "debug" else "ci"
-        val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-$channel\\.(\\d+)$", RegexOption.IGNORE_CASE)
+        val app = applicationContext
+        val prefs = app.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("auto_check", true)) return@withContext Result.success()
         try {
-            var matchingRelease: JSONObject? = null
-            fun compareTags(left: String, right: String): Int {
-                val a = Regex("[0-9]+").findAll(left).mapNotNull { it.value.toIntOrNull() }.toList()
-                val b = Regex("[0-9]+").findAll(right).mapNotNull { it.value.toIntOrNull() }.toList()
-                for (index in 0 until maxOf(a.size, b.size)) {
-                    val x = a.getOrElse(index) { 0 }; val y = b.getOrElse(index) { 0 }
-                    if (x != y) return x.compareTo(y)
-                }
-                return 0
-            }
-            // Sabit baseVersion filtresi kaldırıldı; 4.4.x kurulumları 4.5.x yayınlarını da bulur.
-            for (page in 1..10) {
-                var connection: HttpURLConnection? = null
-                val releases = try {
-                    connection = (URL("https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page=$page").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 12000; readTimeout = 20000; instanceFollowRedirects = true
-                        setRequestProperty("Accept", "application/vnd.github+json")
-                        setRequestProperty("User-Agent", "HayalOS-Update-Notifier/4")
-                        setRequestProperty("Cache-Control", "no-cache")
-                    }
-                    if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext Result.retry()
-                    JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-                } finally { connection?.disconnect() }
-                if (releases.length() == 0) break
-                for (index in 0 until releases.length()) {
-                    val candidate = releases.optJSONObject(index) ?: continue
-                    if (candidate.optBoolean("draft", false)) continue
-                    val tag = candidate.optString("tag_name")
-                    if (!tagPattern.matches(tag)) continue
-                    val assets = candidate.optJSONArray("assets") ?: continue
-                    val hasApk = (0 until assets.length()).any { assetIndex ->
-                        val asset = assets.optJSONObject(assetIndex) ?: return@any false
-                        asset.optString("state") == "uploaded" &&
-                            asset.optString("name").endsWith(".apk", true) &&
-                            asset.optString("name").contains("debug", true) == debugBuild &&
-                            asset.optLong("size", 0L) > 0L
-                    }
-                    if (!hasApk) continue
-                    val oldTag = matchingRelease?.optString("tag_name").orEmpty()
-                    if (matchingRelease == null || compareTags(tag, oldTag) > 0) matchingRelease = candidate
-                }
-                // Yayınlar yenilerden eskiye sıralanır; uygun kanal bulunduğunda taramayı bitir.
-                if (matchingRelease != null) break
-            }
+            val debug = BuildConfig.DEBUG || app.packageName.endsWith(".debug")
+            val release = HayalUpdateEngine.findLatest(debug) ?: return@withContext Result.success()
             prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
-            val release = matchingRelease ?: return@withContext Result.success()
-            val tag = release.optString("tag_name")
-            val current = BuildConfig.VERSION_NAME
-            val numbers = Regex("[0-9]+")
-            fun version(value: String) = numbers.findAll(value).mapNotNull { it.value.toIntOrNull() }.toList()
-            val remote = version(tag); val installed = version(current)
-            var newer = false
-            for (i in 0 until maxOf(remote.size, installed.size)) {
-                val a = remote.getOrElse(i) { 0 }; val b = installed.getOrElse(i) { 0 }
-                if (a != b) { newer = a > b; break }
-            }
-            val notified = prefs.getString("last_notified_tag", "") ?: ""
-            if (newer && tag != notified) {
-                val posted = HayalUpdateNotifier.notifyUpdate(applicationContext, tag, release.optString("name", tag))
-                if (posted) prefs.edit().putString("last_notified_tag", tag).apply()
+            val newer = HayalUpdateEngine.compareVersions(release.tag, BuildConfig.VERSION_NAME) > 0
+            val notified = prefs.getString("last_notified_tag", "").orEmpty()
+            if (newer && release.tag != notified &&
+                HayalUpdateNotifier.notifyUpdate(app, release.tag, release.title)) {
+                prefs.edit().putString("last_notified_tag", release.tag).apply()
             }
             Result.success()
         } catch (_: Exception) {
