@@ -19,15 +19,28 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
 
     private val commandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != ACTION_OPEN_RECENTS) return
-            val opened = runCatching { performGlobalAction(GLOBAL_ACTION_RECENTS) }.getOrDefault(false)
-            if (!opened) {
+            when (intent?.action) {
+                ACTION_OPEN_RECENTS -> {
+                    val opened = runCatching { performGlobalAction(GLOBAL_ACTION_RECENTS) }.getOrDefault(false)
+                    if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService,
+                        "Bu Android TV cihazı sistem uygulama pencerelerini göstermiyor.", Toast.LENGTH_LONG).show()
+                }
+                ACTION_TAKE_SCREENSHOT -> {
+                    val taken = if (Build.VERSION.SDK_INT >= 28) {
+                        runCatching { performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) }.getOrDefault(false)
+                    } else false
+                    if (!taken) Toast.makeText(this@HayalRemoteAccessibilityService,
+                        "Ekran görüntüsü bu Android sürümünde veya cihazda desteklenmiyor.", Toast.LENGTH_LONG).show()
+                }
+                else -> return
+            }
+            /*if (!opened) {
                 Toast.makeText(
                     this@HayalRemoteAccessibilityService,
                     "Bu Android TV cihazı sistem uygulama pencerelerini göstermiyor.",
                     Toast.LENGTH_LONG
                 ).show()
-            }
+            }*/
         }
     }
 
@@ -61,6 +74,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
 
     companion object {
         const val ACTION_OPEN_RECENTS = "com.hayalos.launcher.action.OPEN_SYSTEM_RECENTS"
+        const val ACTION_TAKE_SCREENSHOT = "com.hayalos.launcher.action.TAKE_SCREENSHOT"
         @Volatile var connected: Boolean = false
             private set
     }
