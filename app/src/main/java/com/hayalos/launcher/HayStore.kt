@@ -613,6 +613,17 @@ fun HayStorePage(onBack: () -> Unit) {
     }
 
     fun queueCatalogDownload(app: TvStoreCatalogApp, apk: TvStoreApk) {
+        if (app.minSdk > 0 && Build.VERSION.SDK_INT < app.minSdk) {
+            catalogMessage = "Bu uygulama Android API ${app.minSdk} veya üzerini gerektiriyor. Cihaz API: ${Build.VERSION.SDK_INT}."
+            return
+        }
+        val requestedAbi = apk.abi.lowercase(java.util.Locale.ROOT)
+        val abiSupported = requestedAbi == "universal" || requestedAbi == "any" ||
+            Build.SUPPORTED_ABIS.any { it.equals(requestedAbi, ignoreCase = true) }
+        if (!abiSupported) {
+            catalogMessage = "Seçilen APK cihazının işlemci mimarisiyle uyumlu değil (${apk.abi}). Uygun APK seçilmeden indirme başlatılmadı."
+            return
+        }
         if (app.certificateSha256.length != 64) {
             catalogMessage = "Geliştirici imza bilgisi eksik; güvenli kurulum için indirme engellendi."
             return
