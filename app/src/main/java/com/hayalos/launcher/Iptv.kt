@@ -3220,6 +3220,7 @@ private fun IptvPlayerScreen(
     var youtubeCurrentSecond by remember(entry.id) { mutableStateOf(0f) }
     var youtubePlaybackError by remember(entry.id) { mutableStateOf("") }
     var overlayVisible by remember { mutableStateOf(false) }
+    var overlayActivity by remember { mutableStateOf(0) }
     var epgClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     val controlsFocusRequester = remember { FocusRequester() }
     val listFocusRequester = remember { FocusRequester() }
@@ -3236,6 +3237,13 @@ private fun IptvPlayerScreen(
             delay(180)
             runCatching { listFocusRequester.requestFocus() }
                 .onFailure { runCatching { controlsFocusRequester.requestFocus() } }
+        }
+    }
+    // Oynatıcı bilgi ve kontrol katmanı, kumanda etkileşimi kesilince kendini gizler.
+    LaunchedEffect(overlayVisible, overlayActivity, entry.id) {
+        if (overlayVisible) {
+            delay(7_000L)
+            overlayVisible = false
         }
     }
     var zapInfoVisible by remember { mutableStateOf(false) }
@@ -3405,6 +3413,7 @@ private fun IptvPlayerScreen(
             }
             .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
                 if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                    if (overlayVisible) overlayActivity++
                     when (event.key) {
                         androidx.compose.ui.input.key.Key.VolumeUp -> { adjustVolume(1); true }
                         androidx.compose.ui.input.key.Key.VolumeDown -> { adjustVolume(-1); true }
@@ -3420,20 +3429,21 @@ private fun IptvPlayerScreen(
                         androidx.compose.ui.input.key.Key.DirectionUp,
                         androidx.compose.ui.input.key.Key.DirectionDown -> {
                             if (overlayVisible) false else {
-                                overlayVisible = true
+                                val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionDown) 1 else -1
+                                if (selectedKind == "live" && visibleItems.isNotEmpty()) {
+                                    visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let {
+                                        onSelect(it)
+                                        zapInfoVisible = IptvPreferences.zapInfo(context)
+                                    }
+                                } else overlayVisible = true
                                 true
                             }
                         }
                         androidx.compose.ui.input.key.Key.DirectionLeft,
                         androidx.compose.ui.input.key.Key.DirectionRight -> {
                             if (overlayVisible) false else {
-                                if (visibleItems.isNotEmpty()) {
-                                    val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionRight) 1 else -1
-                                    visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let {
-                                        onSelect(it)
-                                        zapInfoVisible = IptvPreferences.zapInfo(context)
-                                    }
-                                } else overlayVisible = true
+                                // Sol/sağ, video üzerindeki kanal listesi ve kontrol katmanını açar.
+                                overlayVisible = true
                                 true
                             }
                         }
