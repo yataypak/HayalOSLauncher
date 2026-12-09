@@ -293,7 +293,7 @@ class HayalFeedRepository(context: Context) {
         val forexItems = listOf(
             "USD" to "Dolar",
             "EUR" to "Euro",
-            "GBP" to "Döviz"
+            "GBP" to "Sterlin"
         ).mapNotNull { (code, title) ->
             val foreignPerTry = rates.optDouble(code, 0.0)
             if (foreignPerTry <= 0.0) null else {
