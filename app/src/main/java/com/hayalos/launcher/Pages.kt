@@ -1952,6 +1952,13 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Hızlı Ayarlar paneli, etkinse genişletilmiş hava durumu kartını da gösterir. Kontrol Merkezi; Wi‑Fi, Bluetooth, ses, ekran, depolama, bildirimler, Rahatsız Etmeyin, RAM ve performans, TV girişleri ve kumanda ayarlarına hızlı erişim sağlar. Bazı işlemler Android sistem ayarlarına yönlendirir.",
             "Ayarlar ekranında özellikler kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir."
         ),
+        "Ana ekran, büyük afiş ve raflarda gezinme" to listOf(
+            "Ana ekrandaki büyük afiş, öne çıkan medya veya uygulamayı gösterir. Afişin üzerine kumandayla geldiğinde Sol ve Sağ yön tuşları önceki/sonraki afişe geçer; OK/Enter seçili içeriği açar.",
+            "Afişin sağ ve sol kenarındaki oklar aynı geçişi yapar. Alt bölümdeki küçük göstergeler seçili afişin sırasını belirtir.",
+            "Ana ekran raflarında Sol/Sağ ile aynı rafın kartları arasında, Yukarı/Aşağı ile raflar ve üst menü arasında gezin. Odak çerçevesi hangi kartın seçili olduğunu gösterir.",
+            "Bir uygulama kartında OK/Enter ile aç; desteklenen kartlarda uzun basma veya MENU tuşuyla favori, Dock, gizleme ve diğer işlemleri aç.",
+            "Üst gezinme alanındaki Ana, Canlı TV, Uygulamalar, HayStore, Oyun ve Ayarlar kısayolları ilgili bölümlere geçiş sağlar. Menü ve odak davranışı cihaz kumandasına göre farklılık gösterebilir."
+        ),
         "Ayarlar kategorileri ve kullanım" to listOf(
             "Ayarlar ekranında TV kumandasıyla kategori listesine ilerle; OK/Enter seçer, BACK önceki ekrana döner. Dar ekranda kategori başlıkları yatay kaydırma şeridinde görünür.",
             "Görünüm: tema, panel/cam yoğunluğu, odak büyümesi, yazı ölçeği ve animasyon tercihlerini değiştir.",
@@ -2072,10 +2079,19 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
     )
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PageHeader("HAYALOS • KULLANIM KILAVUZU", "Özellikler, ayarlar, gizlilik ve kumanda kullanımı", onBack)
-        Panel(Modifier.fillMaxWidth(), "Hoş geldin") {
-            Text("Bu kılavuz HayalOS'un güncel özelliklerini ve kullanım adımlarını açıklar. Yeni özellikler eklendikçe ve mevcut davranışlar değiştikçe ilgili başlıkların açıklamaları da sürümle birlikte güncellenir.", color = Ink.text, fontSize = 12.sp)
-            Text("İpucu: TV kumandasında OK seçer, BACK geri döner, HOME ana ekrana gider. Menü tuşu hızlı kontrol merkezini açar.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
+        Panel(Modifier.fillMaxWidth(), "HayalOS'u keşfet") {
+            Text("HayalOS; ana ekran raflarını, uygulama merkezini, medya ve Canlı TV alanlarını, widget kartlarını ve cihaz araçlarını tek bir kumanda odaklı arayüzde birleştirir. Bu rehberde gerçek uygulama ekranlarını inceleyebilir ve her özelliğin nereden açıldığını öğrenebilirsin.", color = Ink.text, fontSize = 12.sp)
+            Text("HIZLI BAŞLANGIÇ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            listOf(
+                "01  Ana ekranda rafları ve büyük afişi yön tuşlarıyla keşfet.",
+                "02  Ayarlar → Görünüm bölümünden tema ve ana ekran karakterini seç.",
+                "03  Ayarlar → Widget'ler, Dock ve Kumanda bölümlerinden kullanımını kişiselleştir."
+            ).forEach { step ->
+                Text(step, color = Ink.text, fontSize = 10.sp, modifier = Modifier.padding(vertical = 2.dp))
+            }
+            Text("KUMANDA: OK/Enter seçer • Sol/Sağ yatay gezinir • Yukarı/Aşağı raflar arasında ilerler • BACK geri döner • HOME ana ekrana gider.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
         }
+        Text("GERÇEK UYGULAMA EKRANLARI", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val screenshotWidth = if (maxWidth < 600.dp) maxWidth else 500.dp
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
