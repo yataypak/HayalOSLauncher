@@ -565,6 +565,24 @@ private object IptvRepository {
     suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
         withContext(Dispatchers.IO) {
             when (source.type) {
+                "url" -> {
+                    val address = source.address.trim()
+                    require(address.startsWith("http://", true) || address.startsWith("https://", true)) {
+                        "Yayın adresi http:// veya https:// ile başlamalı."
+                    }
+                    val name = Uri.parse(address).lastPathSegment
+                        ?.substringBefore('?')?.substringBeforeLast('.')
+                        ?.replace(Regex("[-_]+"), " ")?.ifBlank { "Tekil yayın" } ?: "Tekil yayın"
+                    listOf(IptvEntry(
+                        id = "url-" + address.hashCode(),
+                        name = name,
+                        streamUrl = address,
+                        group = "Tekil yayınlar",
+                        kind = "live",
+                        versionLabel = Uri.parse(address).lastPathSegment.orEmpty()
+                            .substringAfterLast('.', "").uppercase(Locale.ROOT).ifBlank { "AKIŞ" }
+                    ))
+                }
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
                 "file" -> {
