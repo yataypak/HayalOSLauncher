@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,14 @@ internal fun LiveTvExperience(
     var sourceEpg by remember { mutableStateOf("") }
     var sourceError by remember { mutableStateOf("") }
     val accent = LocalTheme.current.hues.a
+    val context = LocalContext.current
+    var autoPlay by remember { mutableStateOf(IptvPreferences.autoPlay(context)) }
+    var autoNext by remember { mutableStateOf(IptvPreferences.autoNext(context)) }
+    var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
+    var fillScreen by remember { mutableStateOf(IptvPreferences.fillScreen(context)) }
+    var hideAdult by remember { mutableStateOf(IptvPreferences.hideAdult(context)) }
+    var zapInfo by remember { mutableStateOf(IptvPreferences.zapInfo(context)) }
+    var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 700
     val active = sources.firstOrNull { it.id == activeSourceId }
     val visible = remember(entries, route, search, group, favorites) {
@@ -150,8 +159,27 @@ internal fun LiveTvExperience(
                     .background(Color(0xFF111C2A)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("YAYIN SİSTEMİ", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("Etkin kaynak: " + (active?.name ?: "Seçilmedi"), color = Color(0xFFB8C5D5), fontSize = 12.sp)
-                    Text("Kaynak adresi, EPG bağlantısı, kullanıcı bilgileri, istek başlıkları ve bağlantı zaman aşımı Kaynak Merkezi üzerinden yönetilir.",
-                        color = Color(0xFF91A2B8), fontSize = 11.sp)
+                    Text("OYNATMA DAVRANIŞI", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiveAction("Otomatik oynat: " + if(autoPlay) "Açık" else "Kapalı", null, accent) { autoPlay = !autoPlay; IptvPreferences.setAutoPlay(context, autoPlay) }
+                        LiveAction("Sonraki bölüm: " + if(autoNext) "Açık" else "Kapalı", null, accent) { autoNext = !autoNext; IptvPreferences.setAutoNext(context, autoNext) }
+                        LiveAction("Otomatik bağlan: " + if(autoReconnect) "Açık" else "Kapalı", null, accent) { autoReconnect = !autoReconnect; IptvPreferences.setAutoReconnect(context, autoReconnect) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiveAction("Ekrana sığdır: " + if(fillScreen) "Açık" else "Kapalı", null, accent) { fillScreen = !fillScreen; IptvPreferences.setFillScreen(context, fillScreen) }
+                        LiveAction("Yetişkin içeriği gizle: " + if(hideAdult) "Açık" else "Kapalı", null, accent) { hideAdult = !hideAdult; IptvPreferences.setHideAdult(context, hideAdult) }
+                        LiveAction("Kanal bilgisi: " + if(zapInfo) "Açık" else "Kapalı", null, accent) { zapInfo = !zapInfo; IptvPreferences.setZapInfo(context, zapInfo) }
+                    }
+                    Text("ARABELLEK PROFİLİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("fast" to "Hızlı", "balanced" to "Dengeli", "stable" to "Kararlı").forEach { item ->
+                            LiveAction(item.second + if(bufferProfile == item.first) " ✓" else "", null, accent) {
+                                bufferProfile = item.first; IptvPreferences.setBufferProfile(context, bufferProfile)
+                            }
+                        }
+                    }
+                    Text("Kaynak adresi, EPG bağlantısı, kullanıcı bilgileri ve istek başlıkları Kaynak Merkezi üzerinden yönetilir.",
+                        color = Color(0xFF91A2B8), fontSize = 10.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LiveAction("Kaynak merkezi", Icons.Rounded.Storage, accent) { route = LiveRoute.SOURCES }
                         LiveAction("Yeni kaynak", Icons.Rounded.Add, accent) { showSourceWizard = true }
@@ -201,6 +229,8 @@ internal fun LiveTvExperience(
                                             }.minByOrNull { it.startMillis } else null
                                             Text(if(route == LiveRoute.GUIDE) currentProgram?.title ?: "Şu anda program bilgisi yok" else e.group.ifBlank { e.kind.uppercase() },
                                                 color = Color(0xFF91A2B8), fontSize = 9.sp, maxLines = 1)
+                                            if(route == LiveRoute.GUIDE && nextProgram != null) Text("Sonraki: " + nextProgram.title,
+                                                color = Color(0xFF6FCDBB), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             if(route == LiveRoute.GUIDE && currentProgram != null) {
                                                 val progress = ((nowMillis - currentProgram.startMillis).toFloat() /
                                                     (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
