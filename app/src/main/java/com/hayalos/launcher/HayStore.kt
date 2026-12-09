@@ -461,7 +461,6 @@ fun HayStorePage(onBack: () -> Unit) {
                             val status = cursor.getInt(statusCol)
                             val done = cursor.getLong(doneCol).coerceAtLeast(0L)
                             val total = cursor.getLong(totalCol).coerceAtLeast(0L)
-                            if (!downloadPrefs.contains("sha_$id") && !downloadPrefs.getBoolean("api_$id", false)) continue
                             val packageName = downloadPrefs.getString("package_$id", "").orEmpty()
                             val targetVersion = downloadPrefs.getLong("version_$id", 0L)
                             val installedVersion = if (status == DownloadManager.STATUS_SUCCESSFUL &&
@@ -914,15 +913,13 @@ fun HayStorePage(onBack: () -> Unit) {
                                     Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
                                         color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp,
                                         modifier = Modifier.weight(1f))
-                                    val apiDownload = pendingPrefs.getBoolean("api_${item.id}", false)
-                                    if (item.status == DownloadManager.STATUS_SUCCESSFUL && (expectedSha.isNotBlank() || apiDownload) && !alreadyInstalled) {
+                                    if (item.status == DownloadManager.STATUS_SUCCESSFUL && expectedSha.isNotBlank() && !alreadyInstalled) {
                                         GlassButton("Kur", Icons.Rounded.Verified, onClick = {
                                             runCatching {
                                                 val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                                                 val uri = manager.getUriForDownloadedFile(item.id) ?: error("İndirilen APK bulunamadı.")
                                                 val expectedPackage = pendingPrefs.getString("package_${item.id}", "").orEmpty()
-                                                val expectedVersionName = pendingPrefs.getString("version_name_${item.id}", "").orEmpty()
-                                                if (!verifyTvStoreApk(context, uri, expectedSha, expectedPackage, item.targetVersion, expectedVersionName)) {
+                                                if (!verifyTvStoreApk(context, uri, expectedSha, expectedPackage, item.targetVersion)) {
                                                     manager.remove(item.id)
                                                     error("APK imzası doğrulanamadı; kurulum güvenlik nedeniyle engellendi.")
                                                 }
@@ -933,7 +930,7 @@ fun HayStorePage(onBack: () -> Unit) {
                                                 context.startActivity(installIntent)
                                                 // Keep the verified APK record until the user clears it.
                                                 // If Android's installer is cancelled, the user can retry from Download Manager.
-                                                catalogMessage = if (apiDownload) "APK paket ve sürüm bilgileri doğrulandı. Android kurulum ekranı açıldı." else "APK imzası, paket adı ve sürümü doğrulandı. Android kurulum ekranı açıldı."
+                                                catalogMessage = "APK doğrulandı. Android kurulum ekranı açıldı; kurulum iptal edilirse yeniden deneyebilirsin."
                                             }.onFailure { catalogMessage = it.message ?: "Kurulum başlatılamadı." }
                                         })
                                     }
@@ -957,19 +954,16 @@ fun HayStorePage(onBack: () -> Unit) {
                                                 val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                                                 val newId = manager.enqueue(request)
                                                 val editor = pendingPrefs.edit()
-                                                listOf("sha_", "app_", "package_", "version_", "version_name_", "url_", "apk_name_", "api_").forEach { key ->
-                                                    when (key) {
-                                                        "version_" -> editor.putLong(key + newId, pendingPrefs.getLong(key + item.id, 0L))
-                                                        "api_" -> editor.putBoolean(key + newId, pendingPrefs.getBoolean(key + item.id, false))
-                                                        else -> editor.putString(key + newId, pendingPrefs.getString(key + item.id, "").orEmpty())
-                                                    }
+                                                listOf("sha_", "app_", "package_", "version_", "version_name_", "url_", "apk_name_").forEach { key ->
+                                                    if (key == "version_") editor.putLong(key + newId, pendingPrefs.getLong(key + item.id, 0L))
+                                                    else editor.putString(key + newId, pendingPrefs.getString(key + item.id, "").orEmpty())
                                                 }
                                                 editor.apply()
                                                 manager.remove(item.id)
                                                 pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
                                                     .remove("package_${item.id}").remove("version_${item.id}")
                                                     .remove("version_name_${item.id}").remove("url_${item.id}")
-                                                    .remove("apk_name_${item.id}").remove("api_${item.id}").apply()
+                                                    .remove("apk_name_${item.id}").apply()
                                                 catalogMessage = "${item.title} yeniden indiriliyor."
                                             }.onFailure { catalogMessage = it.message ?: "İndirme yeniden başlatılamadı." }
                                         })
@@ -982,7 +976,7 @@ fun HayStorePage(onBack: () -> Unit) {
                                                 (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(item.id)
                                                 pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
                                                     .remove("package_${item.id}").remove("version_${item.id}")
-                                                    .remove("version_name_${item.id}").remove("url_${item.id}").remove("apk_name_${item.id}").remove("api_${item.id}").apply()
+                                                    .remove("version_name_${item.id}").remove("url_${item.id}").remove("apk_name_${item.id}").apply()
                                                 catalogMessage = if (item.status == DownloadManager.STATUS_SUCCESSFUL) "İndirme geçmişi temizlendi." else "İndirme iptal edildi."
                                             }.onFailure { catalogMessage = it.message ?: "İndirme kaldırılamadı." }
                                         }
@@ -1166,38 +1160,211 @@ fun HayStorePage(onBack: () -> Unit) {
                                         Text("${variant.abi} • ${(variant.size / (1024 * 1024)).coerceAtLeast(1)} MB",
                                             color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp)
                                     }
-                                    GlassButton("İndir", Icons.Rounded.Download, onClick = {
+                                    GlassButton("İndir", Icons.Rounded.Download, onClick = { queueCatalogDownload(detailApp, variant) })
+                                }
+                            }
+                        }
+                        Text("İndirme sonrasında APK geliştirici sertifikası doğrulanır; imza uyuşmazsa kurulum durdurulur.",
+                            color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
+
+                        Text("PUAN VE YORUMLAR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        if (storeReviews.isNotEmpty()) {
+                            val averageRating = storeReviews.map { it.rating }.average()
+                            Text(String.format(java.util.Locale.getDefault(), "%.1f / 5 • %d bu cihazdaki değerlendirme", averageRating, storeReviews.size),
+                                color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("Henüz bu cihazda değerlendirme yok. İlk puanı sen verebilirsin.",
+                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            (1..5).forEach { value ->
+                                FocusBox(Modifier.size(34.dp), RoundedCornerShape(8.dp),
+                                    selected = reviewRating == value, onClick = { reviewRating = value }) { focused ->
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                        .background(if (focused || reviewRating == value) themeColor(Color(0xFF604A20), LocalTheme.current)
+                                            else themeColor(Color(0xFF172333), LocalTheme.current)),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(if (value <= reviewRating) "★" else "☆",
+                                            color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 19.sp)
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedTextField(value = reviewDraft, onValueChange = { reviewDraft = it },
+                            modifier = Modifier.fillMaxWidth(), label = { Text("Yorumunu yaz") },
+                            placeholder = { Text("Uygulama hakkındaki deneyimin…") }, minLines = 2, maxLines = 4,
+                            colors = hayStoreFieldColors())
+                        GlassButton("Puanı ve yorumu kaydet", Icons.Rounded.Verified, onClick = { submitCatalogReview() })
+                        storeReviews.asReversed().take(5).forEach { review ->
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("★".repeat(review.rating) + " • Bu cihaz", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                                    fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(review.comment, color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp)
+                            }
+                        }
+                        Text("Not: Bu sürümde yorumlar cihazında saklanır. Herkese açık ortak puan ve yorum akışı için HayStore sunucusunda değerlendirme API'si gerekir.",
+                            color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
+                    } else {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = 48 },
+                                modifier = Modifier.weight(1f), singleLine = true, label = { Text("Uygulama, oyun veya launcher ara") },
+                                colors = hayStoreFieldColors())
+                            Spacer(Modifier.width(8.dp))
+                            GlassButton(if (catalogBusy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { loadTvCatalog() })
+                        }
+                        Text(catalogMessage, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+
+                        val scopedApps = when (tab) {
+                            "Oyunlar" -> catalogApps.filter { it.storeKind() == "Oyun" }
+                            "Launcherlar" -> catalogApps.filter { it.storeKind() == "Launcher" }
+                            "Uygulamalar" -> catalogApps.filter { it.storeKind() == "Uygulama" }
+                            else -> catalogApps
+                        }
+                        val catalogCategories = listOf("Tümü") + scopedApps.map { storeCategoryLabel(it.category) }
+                            .distinct().sorted()
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            catalogCategories.forEach { category ->
+                                FocusBox(Modifier.height(34.dp), RoundedCornerShape(10.dp),
+                                    selected = selectedTvCategory == category,
+                                    onClick = { selectedTvCategory = category; catalogVisibleLimit = 48 }) { focused ->
+                                    Box(Modifier.clip(RoundedCornerShape(10.dp))
+                                        .background(if (focused || selectedTvCategory == category)
+                                            themeColor(Color(0xFF24465A), LocalTheme.current)
+                                        else themeColor(Color(0xFF151F2C), LocalTheme.current))
+                                        .padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                                        Text(category, color = if (focused || selectedTvCategory == category)
+                                            themeColor(Color(0xFFFFD36F), LocalTheme.current)
+                                        else themeColor(Color(0xFFB7C7D9), LocalTheme.current),
+                                            fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                        val visibleCatalogApps = scopedApps.filter { app ->
+                            (selectedTvCategory == "Tümü" || storeCategoryLabel(app.category).equals(selectedTvCategory, true)) &&
+                                (catalogQuery.isBlank() || app.name.contains(catalogQuery, true) ||
+                                    app.summary.contains(catalogQuery, true) || app.description.contains(catalogQuery, true) ||
+                                    app.category.contains(catalogQuery, true) || app.packageName.contains(catalogQuery, true) ||
+                                    app.maker.contains(catalogQuery, true) || app.topics.any { it.contains(catalogQuery, true) })
+                        }.let { filtered ->
+                            when (catalogSort) {
+                                "İndirme" -> filtered.sortedByDescending { it.downloads }
+                                "A-Z" -> filtered.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
+                                "Popüler" -> filtered.sortedByDescending { it.stars }
+                                else -> filtered.sortedWith(
+                                    compareByDescending<TvStoreCatalogApp> { it.stars }
+                                        .thenByDescending { it.downloads }
+                                )
+                            }
+                        }
+
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("Önerilen", "Popüler", "İndirme", "A-Z").forEach { sort ->
+                                FocusBox(Modifier.height(32.dp), RoundedCornerShape(9.dp),
+                                    selected = catalogSort == sort, onClick = { catalogSort = sort }) { focused ->
+                                    Box(Modifier.clip(RoundedCornerShape(9.dp))
+                                        .background(if (focused || catalogSort == sort)
+                                            themeColor(Color(0xFF24465A), LocalTheme.current)
+                                        else themeColor(Color(0xFF151F2C), LocalTheme.current))
+                                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(sort, color = if (focused || catalogSort == sort)
+                                            themeColor(Color(0xFFFFD36F), LocalTheme.current)
+                                        else themeColor(Color(0xFFB7C7D9), LocalTheme.current),
+                                            fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (tab == "TV Kataloğu" && catalogQuery.isBlank() && selectedTvCategory == "Tümü") {
+                            HayStoreCatalogShelf("ÖNE ÇIKANLAR", visibleCatalogApps.take(10), { openCatalogDetail(it) })
+                            HayStoreCatalogShelf("EN ÇOK İNDİRİLENLER",
+                                visibleCatalogApps.sortedByDescending { it.downloads }.take(10), { openCatalogDetail(it) })
+                            HayStoreCatalogShelf("POPÜLER OYUNLAR",
+                                catalogApps.filter { it.storeKind() == "Oyun" }.sortedByDescending { it.stars }.take(10), { openCatalogDetail(it) })
+                            HayStoreCatalogShelf("LAUNCHERLAR",
+                                catalogApps.filter { it.storeKind() == "Launcher" }.sortedByDescending { it.stars }.take(10), { openCatalogDetail(it) })
+                        }
+                        Text(when (tab) {
+                            "Oyunlar" -> "OYUNLAR"
+                            "Launcherlar" -> "ANDROID LAUNCHERLARI"
+                            "Uygulamalar" -> "UYGULAMALAR"
+                            else -> "TÜM MAĞAZA"
+                        }, color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        val catalogColumns = if (screenWidth >= 1200) 3 else if (screenWidth >= 650) 2 else 1
+                        visibleCatalogApps.take(catalogVisibleLimit).chunked(catalogColumns).forEach { appRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                appRow.forEach { app ->
+                                    Box(Modifier.weight(1f)) {
+                                        FocusBox(
+                                            Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 156.dp else if (tvLayout) 138.dp else 108.dp),
+                                            RoundedCornerShape(14.dp),
+                                            onClick = { openCatalogDetail(app) }
+                                        ) { focused ->
+                                            HayStoreCatalogCard(app, focused)
+                                        }
+                                    }
+                                }
+                                repeat(catalogColumns - appRow.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                        if (visibleCatalogApps.isEmpty()) {
+                            Text("Bu kategori veya arama için uygulama bulunamadı.",
+                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 10.sp)
+                        } else if (visibleCatalogApps.size > catalogVisibleLimit) {
+                            Text(catalogVisibleLimit.toString() + " / " + visibleCatalogApps.size + " uygulama gösteriliyor.",
+                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                            GlassButton("60 uygulama daha göster", Icons.Rounded.Apps, onClick = {
+                                catalogVisibleLimit = (catalogVisibleLimit + 60).coerceAtMost(visibleCatalogApps.size)
+                            })
+                        } else {
+                            Text("Toplam " + visibleCatalogApps.size + " kayıt listelendi.",
+                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        }
+                    }
+                }
+                "Yüklüler" -> {
+                    val installedApps = remember(context) {
+                        runCatching {
+                            val pm = context.packageManager
+                            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                            pm.queryIntentActivities(intent, 0)
+                                .distinctBy { it.activityInfo.packageName }
+                                .filter { it.activityInfo.packageName != context.packageName }
+                                .sortedBy { pm.getApplicationLabel(it.activityInfo.applicationInfo).toString().lowercase() }
+                        }.getOrDefault(emptyList())
+                    }
+                    Text("CİHAZDA YÜKLÜ UYGULAMALAR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                        fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("${installedApps.size} uygulama • Açmak için kartı seç", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                    if (installedApps.isEmpty()) {
+                        Text("Cihazda listelenebilen uygulama bulunamadı.", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 11.sp)
+                    } else {
+                        installedApps.forEach { resolve ->
+                            val appInfo = resolve.activityInfo.applicationInfo
+                            val appLabel = context.packageManager.getApplicationLabel(appInfo).toString()
+                            val version = runCatching {
+                                context.packageManager.getPackageInfo(resolve.activityInfo.packageName, 0).versionName.orEmpty()
+                            }.getOrDefault("")
+                            val appIcon = remember(resolve.activityInfo.packageName) {
+                                loadHayStoreAppIcon(context, appInfo)
+                            }
+                            FocusBox(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 78.dp else 64.dp),
+                                RoundedCornerShape(13.dp), onClick = {
                                     runCatching {
-                                        require(detail.app.packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
-                                            "Uygulamanın paket adı eksik veya geçersiz; güvenli kurulum başlatılamadı."
-                                        }
-                                        val url = HayStoreApi.downloadUrl(server, apk.fileName)
-                                        val downloadUri = Uri.parse(url)
-                                        require(downloadUri.scheme.equals("https", true) && !downloadUri.host.isNullOrBlank()) {
-                                            "Mağaza indirme adresi güvenli HTTPS değil."
-                                        }
-                                        val fileName = apk.fileName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
-                                            .ifBlank { "haystore-${detail.app.packageName}.apk" }
-                                        val request = DownloadManager.Request(downloadUri)
-                                            .setTitle(detail.app.name)
-                                            .setDescription("HayStore • paket ve sürüm kontrolünden sonra kurulum")
-                                            .setMimeType("application/vnd.android.package-archive")
-                                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
-                                        val id = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                                        context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE).edit()
-                                            .putBoolean("api_$id", true)
-                                            .putString("app_$id", detail.app.name)
-                                            .putString("package_$id", detail.app.packageName)
-                                            .putLong("version_$id", apk.versionCode)
-                                            .putString("version_name_$id", apk.versionName)
-                                            .putString("url_$id", url)
-                                            .putString("apk_name_$id", fileName)
-                                            .apply()
-                                        pendingDownloadId = id
-                                        message = "${detail.app.name} indiriliyor. Tamamlanınca APK kimliği doğrulanıp Android kurulum ekranı açılacak."
-                                        tab = "İndirilenler"
-                                    }.onFailure { message = it.message ?: "İndirme başlatılamadı." }
+                                        val launchIntent = context.packageManager.getLaunchIntentForPackage(resolve.activityInfo.packageName)
+                                            ?: error("Bu uygulama için başlatma ekranı bulunamadı.")
+                                        context.startActivity(launchIntent)
+                                    }.onFailure {
+                                        Toast.makeText(context, it.message ?: "Uygulama açılamadı.", Toast.LENGTH_SHORT).show()
+                                    }
                                 }) { focused ->
                                 Row(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                                     .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .20f)
@@ -1428,10 +1595,8 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         val expectedSha = pending.getString("sha_$id", "").orEmpty()
         val expectedPackage = pending.getString("package_$id", "").orEmpty()
         val expectedVersion = pending.getLong("version_$id", 0L)
-        val expectedVersionName = pending.getString("version_name_$id", "").orEmpty()
-        val apiDownload = pending.getBoolean("api_$id", false)
         val appName = pending.getString("app_$id", "Uygulama").orEmpty()
-        if (expectedSha.isBlank() && !apiDownload) return
+        if (expectedSha.isBlank()) return
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val downloadStatus = runCatching {
             manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
@@ -1443,9 +1608,9 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         if (downloadStatus == DownloadManager.STATUS_FAILED || downloadStatus == DownloadManager.STATUS_PAUSED) return
         if (downloadStatus != DownloadManager.STATUS_SUCCESSFUL) return
         val apkUri = runCatching { manager.getUriForDownloadedFile(id) }.getOrNull()
-        if (apkUri == null || !runCatching { verifyTvStoreApk(context, apkUri, expectedSha, expectedPackage, expectedVersion, expectedVersionName) }.getOrDefault(false)) {
+        if (apkUri == null || !runCatching { verifyTvStoreApk(context, apkUri, expectedSha, expectedPackage, expectedVersion) }.getOrDefault(false)) {
             manager.remove(id)
-            pending.edit().remove("sha_$id").remove("app_$id").remove("package_$id").remove("version_$id").remove("version_name_$id").remove("url_$id").remove("apk_name_$id").remove("api_$id").apply()
+            pending.edit().remove("sha_$id").remove("app_$id").remove("package_$id").remove("version_$id").remove("version_name_$id").remove("url_$id").remove("apk_name_$id").apply()
             return
         }
         val installIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -1466,7 +1631,7 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("$appName kuruluma hazır")
-            .setContentText("İndirme tamamlandı; APK paket ve sürüm bilgileri kontrol edildi. Kurmak için seç.")
+            .setContentText("İndirme tamamlandı ve geliştirici imzası doğrulandı. Kurmak için seç.")
             .setContentIntent(installPending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -1482,13 +1647,9 @@ private fun verifyTvStoreApk(
     uri: Uri,
     expectedSha256: String,
     expectedPackageName: String = "",
-    expectedVersionCode: Long = 0L,
-    expectedVersionName: String = ""
+    expectedVersionCode: Long = 0L
 ): Boolean {
-    if (expectedSha256.isNotBlank() &&
-        (expectedSha256.length != 64 || expectedSha256.any { it !in "0123456789abcdefABCDEF" })) return false
-    if (expectedSha256.isBlank() &&
-        (expectedPackageName.isBlank() || (expectedVersionCode <= 0L && expectedVersionName.isBlank()))) return false
+    if (expectedSha256.length != 64 || expectedSha256.any { it !in "0123456789abcdefABCDEF" }) return false
     val temp = File.createTempFile("haystore-verify-", ".apk", context.cacheDir)
     try {
         context.contentResolver.openInputStream(uri)?.use { input ->
@@ -1505,14 +1666,13 @@ private fun verifyTvStoreApk(
             info.versionCode.toLong()
         }
         if (expectedVersionCode > 0L && actualVersionCode != expectedVersionCode) return false
-        if (expectedVersionName.isNotBlank() && !info.versionName.equals(expectedVersionName, ignoreCase = false)) return false
         val signatures = (if (android.os.Build.VERSION.SDK_INT >= 28) {
             info.signingInfo?.apkContentsSigners
         } else {
             @Suppress("DEPRECATION")
             info.signatures
         }) ?: return false
-        return expectedSha256.isBlank() || signatures.any { signature ->
+        return signatures.any { signature ->
             val digest = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
                 .joinToString("") { byte -> "%02x".format(byte) }
             digest.equals(expectedSha256, ignoreCase = true)
