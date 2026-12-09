@@ -794,8 +794,13 @@ fun HayStorePage(onBack: () -> Unit) {
                                         color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp, modifier=Modifier.weight(1f))
                                     GlassButton("Güncelle", Icons.Rounded.Download, onClick = {
                                         openCatalogDetail(app)
-                                        app.compatibleApk()?.let { queueCatalogDownload(app, it) }
-                                            ?: run { catalogMessage = "Bu cihaz için uyumlu APK bulunamadı." }
+                                        when {
+                                            app.minSdk > 0 && Build.VERSION.SDK_INT < app.minSdk ->
+                                                catalogMessage = "Bu güncelleme Android API ${app.minSdk} veya üzerini gerektiriyor."
+                                            app.compatibleApk() == null ->
+                                                catalogMessage = "Bu cihazın işlemci mimarisi için uygun APK bulunamadı."
+                                            else -> app.compatibleApk()?.let { queueCatalogDownload(app, it) }
+                                        }
                                     })
                                 }
                             }
