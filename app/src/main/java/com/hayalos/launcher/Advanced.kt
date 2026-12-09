@@ -671,6 +671,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val soundNames = mapOf("standard" to "Standart", "cinema" to "Sinema", "night" to "Gece", "dialogue" to "Diyalog", "music" to "Müzik")
     val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
     val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
+    var section by remember { mutableStateOf(initialSection.coerceIn(0, 3)) }
     val rows = buildList {
         add(SRow("Aktif profil", "Ana kullanıcı / çocuk / misafir", advanced.profile.title) {})
         HayalProfile.values().forEach { mode ->
@@ -720,7 +721,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         })
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
-        add(SRow("Tuş eşleştirme", "Button Mapper tarzında kısa, uzun, çift ve üçlü basışlara ayrı komut ata", "Aşağıda") {})
+        add(SRow("Kısayol Ayarları", "70+ komutu kumandadaki tuşlara kısa, uzun, çift veya üçlü basış olarak ata", "Kısayolları düzenle") { section = 2 })
         add(SRow("Arka plan uygulamaları", "Açık pencere yöneticisini aç; uygulamaları sistem ekranından tek tek veya destekleniyorsa topluca kapat", "Pencereleri yönet") { ui.go("recent") })
         add(SRow("Eşlemeleri varsayılana döndür", "Özel komutları ve kombinasyonları temizler; seçili kumandanın varsayılanlarını yükler", "Sıfırla") { resetRemoteMappingsDialog = true })
         configuredRemoteKeys.forEach { (key, label) ->
@@ -768,22 +769,24 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         }
     }
 
-    var section by remember { mutableStateOf(initialSection.coerceIn(0, 2)) }
     var remoteSearchQuery by remember { mutableStateOf("") }
-    val sectionNames = listOf("Profiller", "Tuş Atama", "Cihaz güvenliği")
+    val sectionNames = listOf("Profiller", "Tuş Atama", "Kısayol Ayarları", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
-        advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
-        setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür", "Arka plan uygulamaları")
+    val keyAssignmentNames = configuredRemoteKeys.flatMap { (_, label) ->
+        listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma")
+    }.toSet()
+    val customKeyNames = advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet()
+    val remoteSettingsNames = setOf("Kısayol Ayarları", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür", "Arka plan uygulamaları")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         val inSection = when (section) {
             0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "PIN hatalı deneme sınırı", "PIN bekleme süresi", "Çocuk profili izin listesi", "Misafir gizlilik koruması") || all.any { it.label == row.title }
-            1 -> row.title in remoteNames
+            1 -> row.title in remoteSettingsNames
+            2 -> row.title in keyAssignmentNames || row.title in customKeyNames
             else -> row.title in securityNames || row.title.contains("HDMI")
         }
         val query = remoteSearchQuery.trim()
-        inSection && (section != 1 || query.isBlank() ||
+        inSection && (section !in setOf(1, 2) || query.isBlank() ||
             row.title.contains(query, ignoreCase = true) ||
             row.desc.contains(query, ignoreCase = true) ||
             row.value.contains(query, ignoreCase = true))
@@ -803,7 +806,17 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 value = remoteSearchQuery,
                 onValueChange = { remoteSearchQuery = it },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                label = { Text("Kumanda tuşu veya işlem ara") },
+                label = { Text("Kumanda tuşu veya ayar ara") },
+                singleLine = true
+            )
+        } else if (section == 2) {
+            Text("KISAYOL AYARLARI", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Black)
+            Text("Kısa / uzun / çift / üçlü basışlara 70'ten fazla komut atanabilir. Bir satırı seçerek komut listesini aç.", color = Ink.muted, fontSize = 10.sp, modifier = Modifier.padding(bottom = 7.dp))
+            OutlinedTextField(
+                value = remoteSearchQuery,
+                onValueChange = { remoteSearchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                label = { Text("Tuş veya kısayol ara") },
                 singleLine = true
             )
         }
