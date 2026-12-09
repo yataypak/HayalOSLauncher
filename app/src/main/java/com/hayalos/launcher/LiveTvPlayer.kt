@@ -226,10 +226,10 @@ internal fun LiveTvCinemaPlayer(
     BackHandler {
         when {
             drawer -> drawer = false
+            overlay -> overlay = false
             miniMode -> { miniMode = false; overlay = true }
             splitMode -> { splitMode = false; secondaryPlayer.pause(); overlay = true }
-            overlay -> onBack()
-            else -> overlay = true
+            else -> onBack()
         }
     }
 
