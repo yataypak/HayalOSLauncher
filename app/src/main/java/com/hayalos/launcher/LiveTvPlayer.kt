@@ -385,8 +385,8 @@ internal fun LiveTvCinemaPlayer(
                             color = if(seekFeedback.isNotBlank()) accent else Color.White.copy(alpha=.7f), fontSize = 10.sp)
                         Spacer(Modifier.weight(1f))
                         Text(
-                            if (entry.kind == "live") "Kumanda: yukarı/aşağı kanal • sol: liste | Dokunmatik: yatay kaydır kanal değiştir"
-                            else "Kumanda: OK kontroller | Dokunmatik: çift dokun geri/ileri, yatay kaydır sar",
+                            if (entry.kind == "live") "Kumanda: OK kontrol • ↑/↓ kanal menüsü • ←/→ destekleniyorsa sar | Dokunmatik: yukarı/aşağı kaydır menü, yatay kaydır kanal"
+                            else "Kumanda: OK kontrol • ←/→ 10 sn sar | Dokunmatik: çift dokun ±10 sn, yatay kaydır ±30 sn, dikey kaydır kanal menüsü",
                             color = Color.White.copy(alpha=.55f), fontSize = 9.sp
                         )
                     }
