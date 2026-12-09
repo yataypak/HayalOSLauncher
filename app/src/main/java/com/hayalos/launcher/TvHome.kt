@@ -294,7 +294,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onClick = { showWeatherForecast = true }
         )
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
-            Text(fx?.title?.take(1) ?: "₺", color = hues.a, fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text(when (fx?.title?.lowercase(Locale("tr", "TR"))) { "dolar" -> "$"; "euro" -> "€"; "sterlin" -> "£"; else -> fx?.title?.take(1) ?: "₺" }, color = hues.a, fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
         CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
             Text("☪", color = hues.a, fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
@@ -1827,6 +1827,22 @@ private fun MosaicContentShelf(
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
+                            Box(
+                                Modifier.align(Alignment.TopStart).padding(5.dp)
+                                    .background(Color(0xCC101820), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 5.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    when (item.kind.lowercase(Locale.ROOT)) {
+                                        "movie", "film", "movies" -> "FİLM"
+                                        "series", "tv_series", "show" -> "DİZİ"
+                                        "live", "channel", "channels", "tv" -> "KANAL"
+                                        else -> "İÇERİK"
+                                    },
+                                    color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                            }
                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp)) {
                                 Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
