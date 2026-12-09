@@ -66,7 +66,7 @@ private data class HayalRelease(
     val title: String,
     val notes: String,
     val pageUrl: String,
-    val apkUrl: String?,
+    val apkUrl: String,
     val publishedAt: String,
     val apkSize: Long,
     val sha256: String
