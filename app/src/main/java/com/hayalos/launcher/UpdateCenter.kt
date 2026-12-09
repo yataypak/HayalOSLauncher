@@ -70,16 +70,7 @@ private data class HayalRelease(
     val publishedAt: String
 )
 
-private fun compareVersionLabels(a: String, b: String): Int {
-    val left = Regex("[0-9]+").findAll(a).mapNotNull { it.value.toIntOrNull() }.toList()
-    val right = Regex("[0-9]+").findAll(b).mapNotNull { it.value.toIntOrNull() }.toList()
-    for (i in 0 until maxOf(left.size, right.size)) {
-        val x = left.getOrElse(i) { 0 }
-        val y = right.getOrElse(i) { 0 }
-        if (x != y) return x.compareTo(y)
-    }
-    return 0
-}
+private fun compareVersionLabels(a: String, b: String): Int = HayalUpdateEngine.compareVersions(a, b)
 
 private fun fetchLatestHayalRelease(debugBuild: Boolean): HayalRelease? {
     val found = HayalUpdateEngine.findLatest(debugBuild) ?: return null
