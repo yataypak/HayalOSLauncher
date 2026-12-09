@@ -1,6 +1,10 @@
 package com.hayalos.launcher
 
 import android.app.DownloadManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.content.Context
@@ -73,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -122,6 +128,55 @@ private data class HayStoreReview(
 )
 
 private data class HayStoreDownloadRow(val id: Long, val title: String, val status: Int, val progress: Float, val downloadedBytes: Long, val totalBytes: Long)
+
+private fun installedHayStoreVersionCode(context: Context, packageName: String): Long? = runCatching {
+    if (packageName.isBlank()) return@runCatching null
+    val info = if (Build.VERSION.SDK_INT >= 33) {
+        context.packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(packageName, 0)
+    }
+    if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toLong()
+    }
+}.getOrNull()
+
+private fun notifyHayStoreUpdates(context: Context, apps: List<TvStoreCatalogApp>) {
+    if (apps.isEmpty()) return
+    if (Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) return
+    val channelId = "haystore_app_updates"
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= 26) {
+        manager.createNotificationChannel(NotificationChannel(
+            channelId, "HayStore uygulama güncellemeleri", NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = "Yüklü uygulamalar için yeni sürüm bildirimleri" })
+    }
+    val prefs = context.getSharedPreferences("haystore_update_notices", Context.MODE_PRIVATE)
+    val fresh = apps.filter { app ->
+        app.versionCode > 0L && prefs.getLong(app.packageName, -1L) != app.versionCode
+    }
+    if (fresh.isEmpty()) return
+    fresh.forEach { prefs.edit().putLong(it.packageName, it.versionCode).apply() }
+    val openStore = PendingIntent.getActivity(
+        context, 4412, Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val lines = fresh.take(5).map { "${it.name} • v${it.versionName}" }
+    val notification = NotificationCompat.Builder(context, channelId)
+        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+        .setContentTitle(if (fresh.size == 1) "HayStore'de güncelleme hazır" else "${fresh.size} uygulama için güncelleme hazır")
+        .setContentText(lines.firstOrNull() ?: "Yeni uygulama sürümleri yayınlandı.")
+        .setStyle(NotificationCompat.InboxStyle().also { style -> lines.forEach(style::addLine) })
+        .setContentIntent(openStore)
+        .setAutoCancel(true)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .build()
+    NotificationManagerCompat.from(context).notify(4412, notification)
+}
 
 private fun loadHayStoreAppIcon(context: Context, appInfo: android.content.pm.ApplicationInfo): Bitmap? = runCatching {
     val drawable = context.packageManager.getApplicationIcon(appInfo)
@@ -359,6 +414,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var pendingDownloadApp by remember { mutableStateOf("") }
     var downloadRows by remember { mutableStateOf<List<HayStoreDownloadRow>>(emptyList()) }
     var catalogApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
+    var updateApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
     var selectedTvCategory by rememberSaveable { mutableStateOf("Tümü") }
     var catalogVisibleLimit by rememberSaveable { mutableIntStateOf(48) }
@@ -468,7 +524,15 @@ fun HayStorePage(onBack: () -> Unit) {
         scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { TvStoreCatalog.load(context, safeUrl) }
+                val updates = withContext(Dispatchers.IO) {
+                    result.filter { app ->
+                        val installed = installedHayStoreVersionCode(context, app.packageName)
+                        installed != null && app.versionCode > 0L && app.versionCode > installed
+                    }
+                }
                 catalogApps = result
+                updateApps = updates
+                notifyHayStoreUpdates(context, updates)
                 catalogSourceUrl = safeUrl
                 val updatedSources = (savedCatalogSources + safeUrl).filter { it.startsWith("https://", true) }.toSet()
                 savedCatalogSources = updatedSources
@@ -670,6 +734,7 @@ fun HayStorePage(onBack: () -> Unit) {
                 "Oyunlar" to "Oyunlar",
                 "Launcherlar" to "Launcherlar",
                 "Kaynaklar" to "Kaynaklar",
+                "Güncellemeler" to "Güncellemeler",
                 "İndirilenler" to "İndirilenler",
                 "Paylaş" to "Paylaş",
                 "Hesabım" to "Hesabım",
@@ -710,6 +775,39 @@ fun HayStorePage(onBack: () -> Unit) {
             }
         }
         when (tab) {
+                "Güncellemeler" -> {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
+                        .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(18.dp))
+                        .padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("UYGULAMA GÜNCELLEMELERİ", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
+                                Text("${updateApps.size} yüklü uygulama için yeni sürüm bulundu", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=9.sp)
+                            }
+                            GlassButton("Kataloğu tara", Icons.Rounded.Refresh, onClick = { loadTvCatalog() })
+                        }
+                        if (updateApps.isEmpty()) {
+                            Text("Şu anda katalogda yüklü uygulamalarından daha yeni bir sürüm görünmüyor. Yeni sürümler yayımlandığında HayStore bildirir.",
+                                color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
+                        } else updateApps.forEach { app ->
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                .background(themeColor(Color(0xFF192638), LocalTheme.current)).padding(10.dp),
+                                verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                HayStoreCatalogCard(app, false)
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text("Yüklü: ${installedHayStoreVersionCode(context, app.packageName) ?: 0}  →  Yeni: ${app.versionName}",
+                                        color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp, modifier=Modifier.weight(1f))
+                                    GlassButton("Güncelle", Icons.Rounded.Download, onClick = {
+                                        openCatalogDetail(app)
+                                        app.compatibleApk()?.let { queueCatalogDownload(app, it) }
+                                            ?: run { catalogMessage = "Bu cihaz için uyumlu APK bulunamadı." }
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
                 "İndirilenler" -> {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                         .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
