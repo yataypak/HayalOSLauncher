@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
         // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
         // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
         runCatching { PrayerReminderScheduler.scheduleNext(this) }
-        runCatching { HayalUpdateNotifier.schedule(this) }
+        runCatching { HayalUpdateManager.schedule(this) }
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val lastContentCheck = RemoteContentUpdates.lastCheck(applicationContext)
