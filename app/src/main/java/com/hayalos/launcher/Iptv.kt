@@ -1257,6 +1257,7 @@ private fun iptvMatchesCountry(entry: IptvEntry, country: IptvCountry?): Boolean
 @Composable
 fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     val context = LocalContext.current
+    val screenWidth = LocalConfiguration.current.screenWidthDp
     val scope = rememberCoroutineScope()
     var pendingHomeOpen by remember(context) { mutableStateOf(IptvHomeContentRepository.consumePendingOpen(context)) }
     var sources by remember { mutableStateOf(IptvVault.load(context)) }
@@ -1675,7 +1676,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!settingsOnly && !compact) {
                     Column(
-                        Modifier.width(if (maxWidth >= 1400.dp) 104.dp else 88.dp).fillMaxHeight()
+                        Modifier.width(if (screenWidth >= 1400) 104.dp else 88.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(16.dp))
                             .background(Brush.verticalGradient(listOf(
                                 LocalTheme.current.hues.a.copy(alpha = .17f),
