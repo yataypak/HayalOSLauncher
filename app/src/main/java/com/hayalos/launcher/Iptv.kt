@@ -3763,8 +3763,8 @@ private fun IptvPlayerScreen(
         if (overlayVisible) {
             // Yayın bilgisi HUD'u: video kapanmadan kanal ve program bilgisi görünür.
             Row(
-                Modifier.align(Alignment.TopStart)
-                    .padding(start = 18.dp, top = 16.dp, end = if (selectedKind == "live") 196.dp else 350.dp)
+                Modifier.align(Alignment.TopEnd)
+                    .padding(start = if (selectedKind == "live") 204.dp else 350.dp, top = 16.dp, end = 18.dp)
                     .widthIn(max = if (screenWidth >= 1200) 620.dp else 430.dp)
                     .clip(RoundedCornerShape(15.dp))
                     .background(Brush.horizontalGradient(listOf(Color(0xE6101926), Color(0xB8101722))))
@@ -3811,12 +3811,12 @@ private fun IptvPlayerScreen(
             }
             // İnce sağ içerik gezgini: kanal, film, dizi, sezon ve bölüm listesi.
             Column(
-                Modifier.align(Alignment.CenterEnd)
-                    .padding(end = 9.dp, top = 8.dp, bottom = 8.dp)
-                    .width(if (selectedKind == "live") { if (screenWidth >= 1200) 184.dp else 144.dp } else { if (screenWidth >= 1200) 340.dp else 270.dp })
+                Modifier.align(Alignment.CenterStart)
+                    .padding(start = 9.dp, top = 8.dp, bottom = 8.dp)
+                    .width(if (selectedKind == "live") { if (screenWidth >= 1200) 316.dp else 258.dp } else { if (screenWidth >= 1200) 340.dp else 270.dp })
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(if (selectedKind == "live") 14.dp else 20.dp))
-                    .background(if (selectedKind == "live") Color(0xA6101722) else themeColor(Color(0xD91A2636), LocalTheme.current))
+                    .background(if (selectedKind == "live") Brush.horizontalGradient(listOf(Color(0xF20A1420), Color(0xD9142232))) else themeColor(Color(0xD91A2636), LocalTheme.current))
                     .border(1.dp, LocalTheme.current.hues.a.copy(alpha = if (selectedKind == "live") .68f else .34f), RoundedCornerShape(if (selectedKind == "live") 10.dp else 16.dp))
                     .padding(horizontal = if (selectedKind == "live") 10.dp else 14.dp, vertical = 12.dp)
                     .focusGroup(),
@@ -4020,11 +4020,11 @@ private fun IptvPlayerScreen(
             // Küçük alt kontrol şeridi: gezinme, ileri/geri sarma, ses ve görüntü ayarları.
             Column(
                 Modifier.align(Alignment.BottomCenter)
-                    .padding(start = if (screenWidth >= 1200) 28.dp else 14.dp, end = if (selectedKind == "live") { if (screenWidth >= 1200) 204.dp else 156.dp } else { if (screenWidth >= 1200) 360.dp else 286.dp }, bottom = if (screenWidth >= 1200) 22.dp else 12.dp)
+                    .padding(start = if (selectedKind == "live") { if (screenWidth >= 1200) 330.dp else 270.dp } else { if (screenWidth >= 1200) 360.dp else 286.dp }, end = if (screenWidth >= 1200) 28.dp else 14.dp, bottom = if (screenWidth >= 1200) 22.dp else 12.dp)
                     .fillMaxWidth()
                     .widthIn(max = if (screenWidth >= 1200) 1120.dp else 820.dp)
                     .clip(RoundedCornerShape(15.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xB8101722), Color(0xEE080E17))))
+                    .background(Brush.verticalGradient(listOf(Color(0xCC0B1724), Color(0xF5081019))))
                     .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(15.dp))
                     .padding(horizontal = if (screenWidth >= 1200) 18.dp else 11.dp, vertical = if (screenWidth >= 1200) 13.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 1200) 10.dp else 7.dp)
