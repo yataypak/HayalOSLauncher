@@ -1676,6 +1676,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         LiveTvExperience(
             entries = entries,
             sources = sources,
+            programs = epgPrograms,
+            nowMillis = liveClockMillis,
             activeSourceId = activeSourceId,
             favorites = favorites,
             loading = loading,
