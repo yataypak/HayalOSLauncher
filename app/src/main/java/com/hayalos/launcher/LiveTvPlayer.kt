@@ -174,13 +174,12 @@ internal fun LiveTvCinemaPlayer(
                         2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                         else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
-                    player = exoPlayer
+                    setPlayer(exoPlayer)
                     keepScreenOn = true
-                    playerView = this
                 }
             },
             update = { view ->
-                view.player = exoPlayer
+                view.setPlayer(exoPlayer)
                 view.resizeMode = when(aspect) {
                     1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
