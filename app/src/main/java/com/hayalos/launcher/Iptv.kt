@@ -562,6 +562,24 @@ private object IptvRepository {
         }
     }.getOrNull()
 
+    /** Convert repository web-view links to direct raw files before downloading playlists. */
+    private fun normalizeRepositoryRawUrl(address: String): String {
+        val value = address.trim()
+        val github = Regex("""^https?://github\\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+?)(?:\\?.*)?$""", RegexOption.IGNORE_CASE)
+            .matchEntire(value)
+        if (github != null) {
+            val (owner, repo, branch, file) = github.destructured
+            return "https://raw.githubusercontent.com/$owner/$repo/$branch/$file"
+        }
+        val gitlab = Regex("""^https?://gitlab\\.com/(.+?)/-/blob/([^/]+)/(.+?)(?:\\?.*)?$""", RegexOption.IGNORE_CASE)
+            .matchEntire(value)
+        if (gitlab != null) {
+            val (project, branch, file) = gitlab.destructured
+            return "https://gitlab.com/$project/-/raw/$branch/$file"
+        }
+        return value
+    }
+
     suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
         withContext(Dispatchers.IO) {
             when (source.type) {
@@ -594,12 +612,12 @@ private object IptvRepository {
                 "json" -> {
                     val value = source.address.trim()
                     if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
-                        parsePlaylist(downloadText(value, source))
+                        parsePlaylist(downloadText(normalizeRepositoryRawUrl(value), source))
                     } else {
                         parseJsonPlaylist(value)
                     }
                 }
-                else -> parsePlaylist(downloadText(source.address, source))
+                else -> parsePlaylist(downloadText(normalizeRepositoryRawUrl(source.address), source))
             }
         }
 
