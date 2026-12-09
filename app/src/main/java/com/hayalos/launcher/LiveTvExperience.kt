@@ -384,10 +384,7 @@ internal fun LiveTvExperience(
                         Icon(Icons.Rounded.Backup,null,tint=accent,modifier=Modifier.size(34.dp))
                         Text("YEDEKLEME MERKEZİ",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Black)
                         Text("Kaynak bağlantıları cihazda Android Keystore ile şifrelenerek saklanır. Yedek dışa/içe aktarma için güvenli dosya aktarımı bu ekranda yönetilecek.",color=mutedText,fontSize=11.sp)
-                        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                            LiveAction("KAYNAKLARI YÖNET",Icons.Rounded.Storage,accent) { route=LiveRoute.SOURCES }
-                            LiveAction("KAYNAK EKLE",Icons.Rounded.Add,accent) { showSourceWizard=true }
-                        }
+                        LiveAction("KAYNAKLARI YÖNET",Icons.Rounded.Storage,accent) { route=LiveRoute.SOURCES }
                         Text("Kayıtlı kaynak: ${sources.size}   •   İçerik: ${entries.size}   •   Favori: ${favorites.size}",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold)
                         Text("Not: Kaynak parolaları dışa aktarım yapılmadan önce ayrıca korunmalıdır.",color=Color(0xFFFFD17A),fontSize=9.sp)
                     }
@@ -454,7 +451,7 @@ internal fun LiveTvExperience(
                         else if(error.isNotBlank()) LiveEmpty("Bağlantı sorunu",error,"YENİDEN DENE",onRefresh)
                         else if(visible.isEmpty()) LiveEmpty("İçerik bulunamadı",
                             if(sources.isEmpty()) "Önce Kaynak bölümünden bir IPTV kaynağı ekle." else "Bu kategori için içerik bulunamadı.",
-                            if(sources.isEmpty()) "KAYNAK EKLE" else null) { showSourceWizard=true }
+                            if(sources.isEmpty()) "KAYNAKLARI AÇ" else null) { route=LiveRoute.SOURCES }
                         else if(route==LiveRoute.LIVE) {
                             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 items(visible,key={it.sourceId+"|"+it.id}) { item ->
