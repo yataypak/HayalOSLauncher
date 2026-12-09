@@ -235,27 +235,41 @@ internal object HayalUpdateManager {
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "APK doğrulama bilgisi eksik." }
         val fileName = "HayalOS-${release.tag}.apk".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val targetDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "HayalOS"
+            ).apply {
+                if (!exists()) require(mkdirs()) { "İndirilenler/HayalOS klasörü oluşturulamadı." }
+                require(isDirectory && canWrite()) { "İndirilenler klasörüne yazma izni yok." }
+            }
+            val targetFile = File(targetDir, fileName)
+            val tempFile = File(targetDir, "$fileName.part")
+            try {
+                downloadToFile(release, tempFile, onProgress)
+                require(tempFile.length() == release.apkSize && sha256(tempFile).equals(release.sha256, true)) {
+                    "İndirilen APK doğrulanamadı; dosya kaydedilmedi."
+                }
+                if (targetFile.exists()) require(targetFile.delete()) { "Önceki APK dosyası değiştirilemedi." }
+                require(tempFile.renameTo(targetFile)) { "Doğrulanmış APK İndirilenler klasörüne taşınamadı." }
+                android.media.MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(targetFile.absolutePath),
+                    arrayOf("application/vnd.android.package-archive"),
+                    null
+                )
+                onProgress(100)
+                return@withContext "Doğrulanmış APK İndirilenler/HayalOS klasörüne kaydedildi."
+            } finally {
+                tempFile.delete()
+            }
+        }
+
         val cacheDir = File(context.cacheDir, "hayalos-downloads").apply {
             if (!exists()) require(mkdirs()) { "İndirme önbelleği oluşturulamadı." }
         }
         val tempFile = File(cacheDir, "$fileName.part")
         try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                val request = DownloadManager.Request(Uri.parse(release.apkUrl)).apply {
-                    setTitle(fileName)
-                    setDescription("HayalOS APK • ${release.tag}")
-                    setMimeType("application/vnd.android.package-archive")
-                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    setAllowedOverMetered(true)
-                    setAllowedOverRoaming(false)
-                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                }
-                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-                    ?: throw IllegalStateException("Bu cihazda Android İndirme Yöneticisi kullanılamıyor.")
-                val id = manager.enqueue(request)
-                return@withContext "Android İndirme Yöneticisi başlatıldı (işlem $id)."
-            }
-
             downloadToFile(release, tempFile, onProgress)
             require(tempFile.length() == release.apkSize && sha256(tempFile).equals(release.sha256, true)) {
                 "İndirilen APK doğrulanamadı; Dosyalar'a kaydedilmedi."
