@@ -37,6 +37,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.Slider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +76,7 @@ internal fun LiveTvCinemaPlayerV2(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val accent = LocalTheme.current.hues.a
     val bg = themeColor(Color(0xFF07111C), LocalTheme.current)
     val surface = themeColor(Color(0xFF101D2B), LocalTheme.current)
@@ -119,6 +122,7 @@ internal fun LiveTvCinemaPlayerV2(
     var aspect by rememberSaveable { mutableIntStateOf(if (IptvPreferences.fillScreen(context)) 2 else 0) }
     var playing by remember { mutableStateOf(false) }
     var secondPlaying by remember { mutableStateOf(false) }
+    var trackRevision by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     val channels = remember(entries) { entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() } }
@@ -163,6 +167,13 @@ internal fun LiveTvCinemaPlayerV2(
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, secondHttp))).build()
     }
 
+    val activeTracks = if (split && activePane == 1) secondPlayer.currentTracks else player.currentTracks
+    val supportedTrackTypes = remember(trackRevision, split, activePane) {
+        activeTracks.groups.filter { it.isSupported }.map { it.type }.toSet()
+    }
+    val hasAudioTrack = C.TRACK_TYPE_AUDIO in supportedTrackTypes
+    val hasSubtitleTrack = C.TRACK_TYPE_TEXT in supportedTrackTypes
+    val hasVideoTrack = C.TRACK_TYPE_VIDEO in supportedTrackTypes
     val favorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
     val now = System.currentTimeMillis()
     val epgKey = entry.epgId.ifBlank { entry.name }
@@ -170,8 +181,14 @@ internal fun LiveTvCinemaPlayerV2(
     val nextProgram = programs.filter { it.channelId.equals(epgKey, true) && it.startMillis >= (currentProgram?.endMillis ?: now) }.minByOrNull { it.startMillis }
 
     DisposableEffect(player, secondPlayer) {
-        val l1 = object : Player.Listener { override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying } }
-        val l2 = object : Player.Listener { override fun onIsPlayingChanged(isPlaying: Boolean) { secondPlaying = isPlaying } }
+        val l1 = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { trackRevision++ }
+        }
+        val l2 = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { secondPlaying = isPlaying }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { trackRevision++ }
+        }
         player.addListener(l1); secondPlayer.addListener(l2)
         onDispose { player.removeListener(l1); secondPlayer.removeListener(l2); player.release(); secondPlayer.release() }
     }
@@ -298,6 +315,18 @@ internal fun LiveTvCinemaPlayerV2(
                     return@onPreviewKeyEvent false
                 }
                 when (event.key) {
+                    Key.DirectionUp -> {
+                        if (controlsVisible) focusManager.moveFocus(FocusDirection.Up)
+                        else if (isLive) selectAdjacentChannel(-1)
+                        else revealControls()
+                        true
+                    }
+                    Key.DirectionDown -> {
+                        if (controlsVisible) focusManager.moveFocus(FocusDirection.Down)
+                        else if (isLive) selectAdjacentChannel(1)
+                        else revealControls()
+                        true
+                    }
                     Key.DirectionLeft -> {
                         if (split) activePane = 0
                         else if (isLive) selectAdjacentChannel(-1)
@@ -523,9 +552,15 @@ internal fun LiveTvCinemaPlayerV2(
                             PlayerAction(if (if (activePane == 1 && split) secondMuted else muted) "SESİ AÇ" else "SESSİZ", Icons.Rounded.VolumeOff, accent) { toggleMute(); revealControls() }
                             PlayerAction("SES −", Icons.Rounded.VolumeDown, accent) { changeVolume(false); revealControls() }
                             PlayerAction("SES +", Icons.Rounded.VolumeUp, accent) { changeVolume(true); revealControls() }
-                            PlayerAction("SES DİLİ", Icons.Rounded.Headphones, accent) { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", activePlayer(), C.TRACK_TYPE_AUDIO).build().show() }; revealControls() }
-                            PlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent) { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", activePlayer(), C.TRACK_TYPE_TEXT).build().show() }; revealControls() }
-                            PlayerAction("KALİTE", Icons.Rounded.HighQuality, accent) { runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() }; revealControls() }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (hasAudioTrack) PlayerAction("SES DİLİ", Icons.Rounded.Headphones, accent) { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", activePlayer(), C.TRACK_TYPE_AUDIO).build().show() }; revealControls() }
+                            if (hasSubtitleTrack) PlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent) { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", activePlayer(), C.TRACK_TYPE_TEXT).build().show() }; revealControls() }
+                            if (hasVideoTrack) PlayerAction("KALİTE", Icons.Rounded.HighQuality, accent) { runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", activePlayer(), C.TRACK_TYPE_VIDEO).build().show() }; revealControls() }
                             PlayerAction("EKRAN ORANI", Icons.Rounded.AspectRatio, accent) { aspect = (aspect + 1) % 3; revealControls() }
                             PlayerAction(if (choosingSecond) "İKİNCİ YAYINI İPTAL" else if (split) "ÇOKLU EKRAN AÇIK" else "İKİNCİ YAYIN", Icons.Rounded.ViewQuilt, accent) {
                                 when {
@@ -636,19 +671,22 @@ private fun PlayerIconButton(icon: androidx.compose.ui.graphics.vector.ImageVect
 }
 
 @Composable
+private val mutedPlayerLabel = Color(0xFFCED8E4)
+
+@Composable
 private fun PlayerAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, onClick: () -> Unit) {
     FocusBox(
-        modifier = Modifier,
+        modifier = Modifier.height(46.dp),
         shape = RoundedCornerShape(9.dp),
         onClick = onClick
     ) { focused ->
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        Column(
+            Modifier.widthIn(min = 58.dp).padding(horizontal = 8.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Icon(icon, null, tint = if (focused) accent else Color.White, modifier = Modifier.size(16.dp))
-            Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(icon, null, tint = if (focused) accent else Color.White, modifier = Modifier.size(17.dp))
+            Text(label, color = if (focused) Color.White else mutedPlayerLabel, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
