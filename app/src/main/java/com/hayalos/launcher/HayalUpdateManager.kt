@@ -87,7 +87,6 @@ internal object HayalUpdateManager {
             val (catalog, fromCache) = requestCatalog(context)
             val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
             val channel = if (debugChannel) "debug" else "ci"
-            val assetName = if (debugChannel) "app-debug.apk" else "app-release.apk"
             val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-${channel}\\.([0-9]+)$")
             var newest: HayalUpdateRelease? = null
             var newestRun = -1L
@@ -99,11 +98,17 @@ internal object HayalUpdateManager {
                 val match = tagPattern.matchEntire(tag) ?: continue
                 val run = match.groupValues.getOrNull(2)?.toLongOrNull() ?: continue
                 val assets = item.optJSONArray("assets") ?: continue
+                val releaseVersion = match.groupValues.getOrNull(1) ?: continue
+                // CI publishes APKs under the HayalOS product filename; retain legacy names too.
+                val expectedAssetNames = setOf(
+                    if (debugChannel) "HayalOS-debug-$releaseVersion-ci.$run.apk" else "HayalOS-$releaseVersion-ci.$run.apk",
+                    if (debugChannel) "app-debug.apk" else "app-release.apk"
+                )
                 var selected: HayalUpdateRelease? = null
 
                 for (assetIndex in 0 until assets.length()) {
                     val asset = assets.optJSONObject(assetIndex) ?: continue
-                    if (asset.optString("name") != assetName) continue
+                    if (asset.optString("name") !in expectedAssetNames) continue
                     if (asset.optString("state") != "uploaded") continue
                     val size = asset.optLong("size", 0L)
                     val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
