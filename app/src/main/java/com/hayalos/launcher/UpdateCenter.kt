@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -95,6 +96,16 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         check = withContext(Dispatchers.IO) { HayalUpdateManager.checkForUpdate(context) }
         lastCheck = prefs.getLong("last_check_time", System.currentTimeMillis())
         checking = false
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val latestState = prefs.getString("install_state", "").orEmpty()
+            val latestMessage = prefs.getString("install_message", "").orEmpty()
+            if (latestState != installState) installState = latestState
+            if (latestMessage != installMessage) installMessage = latestMessage
+            delay(900)
+        }
     }
 
     val release = check?.release
