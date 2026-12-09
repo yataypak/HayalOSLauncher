@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -3665,6 +3666,7 @@ private fun IptvPlayerScreen(
     var epgClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     val controlsFocusRequester = remember { FocusRequester() }
     val listFocusRequester = remember { FocusRequester() }
+    val playerRootFocusRequester = remember { FocusRequester() }
     var playerFocusTarget by remember { mutableStateOf("list") }
     LaunchedEffect(entry.id, entry.kind, epgPrograms, overlayVisible) {
         if (entry.kind == "live" && overlayVisible && epgPrograms.isNotEmpty()) {
@@ -3673,6 +3675,10 @@ private fun IptvPlayerScreen(
                 delay(30_000L)
             }
         }
+    }
+    LaunchedEffect(Unit) {
+        delay(120)
+        runCatching { playerRootFocusRequester.requestFocus() }
     }
     LaunchedEffect(overlayVisible, playerFocusTarget) {
         if (overlayVisible) {
@@ -3844,6 +3850,13 @@ private fun IptvPlayerScreen(
             onSelect(nextEntry)
         }
     }
+    val stepPlayback: (Int) -> Unit = { step ->
+        val candidates = if (selectedKind == "live") {
+            visibleItems.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+        } else playbackItems
+        val index = candidates.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+        if (index >= 0) candidates.getOrNull(index + step)?.let(selectChannel)
+    }
     val currentEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, epgClockMillis) {
         if (entry.kind != "live") null else epgPrograms.firstOrNull { program ->
             (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
@@ -3890,6 +3903,8 @@ private fun IptvPlayerScreen(
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black)
+            .focusRequester(playerRootFocusRequester)
+            .focusable()
             .pointerInput(entry.id) {
                 var drag = 0f
                 detectDragGestures(
@@ -3909,7 +3924,9 @@ private fun IptvPlayerScreen(
                 )
             }
             .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
-                if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                    false
+                } else {
                     if (overlayVisible) overlayActivity++
                     when (event.key) {
                         androidx.compose.ui.input.key.Key.VolumeUp -> { adjustVolume(1); true }
@@ -3923,49 +3940,111 @@ private fun IptvPlayerScreen(
                             volumeVisible = true
                             true
                         }
+                        androidx.compose.ui.input.key.Key.ChannelUp,
+                        androidx.compose.ui.input.key.Key.MediaNext -> {
+                            if (selectedKind == "live") {
+                                stepPlayback(1)
+                                overlayVisible = true
+                                playerFocusTarget = "controls"
+                                zapInfoVisible = IptvPreferences.zapInfo(context)
+                                true
+                            } else {
+                                stepPlayback(1)
+                                true
+                            }
+                        }
+                        androidx.compose.ui.input.key.Key.ChannelDown,
+                        androidx.compose.ui.input.key.Key.MediaPrevious -> {
+                            if (selectedKind == "live") {
+                                if (lastChannel != null) selectChannel(lastChannel!!)
+                                else stepPlayback(-1)
+                                overlayVisible = true
+                                playerFocusTarget = "controls"
+                                zapInfoVisible = IptvPreferences.zapInfo(context)
+                                true
+                            } else {
+                                stepPlayback(-1)
+                                true
+                            }
+                        }
                         androidx.compose.ui.input.key.Key.DirectionUp,
                         androidx.compose.ui.input.key.Key.DirectionDown -> {
-                            if (overlayVisible) false else {
-                                val step = if (event.key == androidx.compose.ui.input.key.Key.DirectionDown) 1 else -1
-                                if (selectedKind == "live" && visibleItems.isNotEmpty()) {
-                                    visibleItems.getOrNull((currentIndex + step).coerceIn(0, visibleItems.lastIndex))?.let {
-                                        selectChannel(it)
-                                        zapInfoVisible = IptvPreferences.zapInfo(context)
-                                    }
-                                } else overlayVisible = true
+                            if (overlayVisible) false
+                            else if (selectedKind == "live") {
+                                stepPlayback(if (event.key == androidx.compose.ui.input.key.Key.DirectionDown) 1 else -1)
+                                zapInfoVisible = IptvPreferences.zapInfo(context)
+                                true
+                            } else {
+                                overlayVisible = true
+                                playerFocusTarget = "controls"
                                 true
                             }
                         }
                         androidx.compose.ui.input.key.Key.DirectionLeft -> {
-                            // Sol tuşu her zaman kanal gezginine odaklanır.
+                            if (overlayVisible) false
+                            else if (selectedKind == "live") {
+                                playerFocusTarget = "list"
+                                overlayVisible = true
+                                true
+                            } else {
+                                playerFocusTarget = "controls"
+                                seekBy(-10_000L)
+                                true
+                            }
+                        }
+                        androidx.compose.ui.input.key.Key.DirectionRight -> {
+                            if (overlayVisible) false
+                            else if (selectedKind == "live") {
+                                playerFocusTarget = "controls"
+                                overlayVisible = true
+                                true
+                            } else {
+                                playerFocusTarget = "controls"
+                                seekBy(10_000L)
+                                true
+                            }
+                        }
+                        androidx.compose.ui.input.key.Key.MediaPlayPause -> {
+                            if (youtubeVideoId != null) {
+                                if (youtubePlayer != null) {
+                                    if (exoPlayer.isPlaying) youtubePlayer?.pause() else youtubePlayer?.play()
+                                }
+                            } else if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                            overlayVisible = true
+                            playerFocusTarget = "controls"
+                            true
+                        }
+                        androidx.compose.ui.input.key.Key.MediaPlay -> {
+                            if (youtubeVideoId != null) youtubePlayer?.play() else exoPlayer.play()
+                            overlayVisible = true
+                            playerFocusTarget = "controls"
+                            true
+                        }
+                        androidx.compose.ui.input.key.Key.MediaPause,
+                        androidx.compose.ui.input.key.Key.MediaStop -> {
+                            if (youtubeVideoId != null) youtubePlayer?.pause() else exoPlayer.pause()
+                            overlayVisible = true
+                            playerFocusTarget = "controls"
+                            true
+                        }
+                        androidx.compose.ui.input.key.Key.Enter,
+                        androidx.compose.ui.input.key.Key.DirectionCenter -> {
+                            if (overlayVisible) false
+                            else {
+                                overlayVisible = true
+                                playerFocusTarget = "controls"
+                                true
+                            }
+                        }
+                        androidx.compose.ui.input.key.Key.Menu,
+                        androidx.compose.ui.input.key.Key.Info -> {
                             playerFocusTarget = "list"
                             overlayVisible = true
                             true
                         }
-                        androidx.compose.ui.input.key.Key.DirectionRight -> {
-                            // Sağ tuşu oynatıcı kumanda çubuğuna odaklanır.
-                            playerFocusTarget = "controls"
-                            overlayVisible = true
-                            true
-                        }
-                        androidx.compose.ui.input.key.Key.MediaPrevious -> {
-                            if (selectedKind == "live") {
-                                lastChannel?.let(selectChannel)
-                                overlayVisible = true
-                                zapInfoVisible = IptvPreferences.zapInfo(context)
-                                true
-                            } else false
-                        }
-                        androidx.compose.ui.input.key.Key.Enter,
-                        androidx.compose.ui.input.key.Key.DirectionCenter -> {
-                            if (overlayVisible) false else {
-                                overlayVisible = true
-                                true
-                            }
-                        }
                         else -> false
                     }
-                } else false
+                }
             }
     ) {
         if (youtubeVideoId != null) {
