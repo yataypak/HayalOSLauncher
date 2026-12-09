@@ -142,7 +142,7 @@ class HayalReleaseWorker(context: Context, params: WorkerParameters) : Coroutine
         if (!prefs.getBoolean("auto_check", true)) return@withContext Result.success()
         try {
             val debug = BuildConfig.DEBUG || app.packageName.endsWith(".debug")
-            val release = HayalUpdateEngine.findLatest(debug) ?: return@withContext Result.success()
+            val release = HayalUpdateEngine.findLatest(debug, app) ?: return@withContext Result.success()
             prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
             val newer = HayalUpdateEngine.compareVersions(release.tag, BuildConfig.VERSION_NAME) > 0
             val notified = prefs.getString("last_notified_tag", "").orEmpty()
