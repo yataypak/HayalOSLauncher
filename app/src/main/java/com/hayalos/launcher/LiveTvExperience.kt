@@ -202,11 +202,11 @@ internal fun LiveTvExperience(
                                 localized.first.contains("yemek",true) -> Icons.Rounded.Restaurant
                                 localized.first.contains("teknoloji",true) -> Icons.Rounded.Memory
                                 localized.first.contains("tarih",true) || localized.first.contains("kültür",true) -> Icons.Rounded.AccountBalance
-                                localized.first.contains("komedi",true) || localized.first.contains("eğlence",true) -> Icons.Rounded.TheaterComedy
+                                localized.first.contains("komedi",true) || localized.first.contains("eğlence",true) -> Icons.Rounded.EmojiEmotions
                                 localized.first.contains("aksiyon",true) || localized.first.contains("gerilim",true) -> Icons.Rounded.LocalFireDepartment
                                 localized.first.contains("romantik",true) -> Icons.Rounded.Favorite
                                 localized.first.contains("korku",true) -> Icons.Rounded.Warning
-                                localized.first.contains("dini",true) -> Icons.Rounded.Mosque
+                                localized.first.contains("dini",true) -> Icons.Rounded.AccountBalance
                                 localized.second != null -> Icons.Rounded.Public
                                 else -> Icons.Rounded.Folder
                             }
