@@ -56,7 +56,7 @@ internal data class HayalUpdateCheck(
     val failed: Boolean = false
 )
 
-object HayalUpdateManager {
+internal object HayalUpdateManager {
     private const val PREFS = "hayalos_update"
     private const val API_URL = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100"
     private const val MAX_APK_BYTES = 350L * 1024L * 1024L
