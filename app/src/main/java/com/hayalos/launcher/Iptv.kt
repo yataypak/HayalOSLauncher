@@ -3363,7 +3363,7 @@ private fun IptvPlayerScreen(
                         drag += amount.x
                         if (kotlin.math.abs(drag) > 72f) {
                             val list = visibleItems.filter { it.streamUrl.isNotBlank() }
-                            val index = list.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
+                            val index = list.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
                             val next = (index + if (drag < 0) 1 else -1).coerceIn(0, (list.size - 1).coerceAtLeast(0))
                             list.getOrNull(next)?.let(onSelect)
                             zapInfoVisible = IptvPreferences.zapInfo(context)
