@@ -155,7 +155,7 @@ internal fun LiveTvExperience(
     Row(Modifier.fillMaxSize().background(pageBg)
         .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF101D32), LocalTheme.current), pageBg)))
         .padding(if(compact) 8.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.width(if(compact) 62.dp else if(sidebarCollapsed) 72.dp else 218.dp).fillMaxHeight()
+        Column(Modifier.width(if(sidebarCollapsed) 54.dp else if(compact) 62.dp else 218.dp).fillMaxHeight()
             .clip(RoundedCornerShape(20.dp)).background(panelBg).padding(if(sidebarCompact) 7.dp else 12.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically,
