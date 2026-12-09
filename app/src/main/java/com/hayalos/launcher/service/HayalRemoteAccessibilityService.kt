@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -19,6 +22,9 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
 
     private var receiverRegistered = false
     private var homeKeyDownAt = 0L
+    private var menuLastTapAt = 0L
+    private val keyHandler = Handler(Looper.getMainLooper())
+    private var pendingMenuAction: Runnable? = null
 
     private val commandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -71,24 +77,56 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
-        return when (event.action) {
-            KeyEvent.ACTION_DOWN -> {
-                if (event.repeatCount == 0) homeKeyDownAt = event.downTime
-                true
-            }
-            KeyEvent.ACTION_UP -> {
-                val heldFor = event.eventTime - (if (homeKeyDownAt > 0L) homeKeyDownAt else event.downTime)
-                homeKeyDownAt = 0L
-                if (heldFor >= 600L && Build.VERSION.SDK_INT >= 28) {
-                    runCatching { performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) }
-                } else {
-                    runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }
+        if (event.keyCode == KeyEvent.KEYCODE_HOME) {
+            return when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    if (event.repeatCount == 0) homeKeyDownAt = event.downTime
+                    true
                 }
-                true
+                KeyEvent.ACTION_UP -> {
+                    val heldFor = event.eventTime - (if (homeKeyDownAt > 0L) homeKeyDownAt else event.downTime)
+                    homeKeyDownAt = 0L
+                    if (heldFor >= 600L && Build.VERSION.SDK_INT >= 28) {
+                        runCatching { performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) }
+                    } else {
+                        runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }
+                    }
+                    true
+                }
+                else -> true
             }
-            else -> true
         }
+        if (event.keyCode == KeyEvent.KEYCODE_MENU) {
+            if (event.action == KeyEvent.ACTION_DOWN) return true
+            if (event.action == KeyEvent.ACTION_UP) {
+                val now = SystemClock.elapsedRealtime()
+                if (menuLastTapAt > 0L && now - menuLastTapAt <= 430L) {
+                    pendingMenuAction?.let(keyHandler::removeCallbacks)
+                    pendingMenuAction = null
+                    menuLastTapAt = 0L
+                    runCatching { performGlobalAction(GLOBAL_ACTION_RECENTS) }
+                } else {
+                    menuLastTapAt = now
+                    val action = Runnable {
+                        if (menuLastTapAt == now) {
+                            val launch = Intent(this, com.hayalos.launcher.MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                putExtra("open_apps", true)
+                            }
+                            runCatching { startActivity(launch) }
+                            menuLastTapAt = 0L
+                        }
+                        pendingMenuAction = null
+                    }
+                    pendingMenuAction?.let(keyHandler::removeCallbacks)
+                    pendingMenuAction = action
+                    keyHandler.postDelayed(action, 440L)
+                }
+                return true
+            }
+            return true
+        }
+        return false
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -96,6 +134,8 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        pendingMenuAction?.let(keyHandler::removeCallbacks)
+        pendingMenuAction = null
         connected = false
         if (receiverRegistered) {
             runCatching { unregisterReceiver(commandReceiver) }
