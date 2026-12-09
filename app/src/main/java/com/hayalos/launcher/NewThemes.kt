@@ -82,8 +82,8 @@ private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: 
                         Modifier.width(154.dp).fillMaxHeight()
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(13.dp))
-                            .background(if (focused) themeColor(Color(0xCC314C68), LocalTheme.current) else themeColor(Color(0x99131E2D), LocalTheme.current))
-                            .border(if (focused) 2.dp else 1.dp, if (focused) LocalTheme.current.hues.a else themeColor(Color(0x334FFFFFFF), LocalTheme.current), RoundedCornerShape(13.dp))
+                            .background(if (focused) themeColor(Color(0xEE42688C), LocalTheme.current) else themeColor(Color(0x99131E2D), LocalTheme.current))
+                            .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else themeColor(Color(0x334FFFFFFF), LocalTheme.current), RoundedCornerShape(13.dp))
                             .clickable {
                                 IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
                                 ui.go("iptv")
@@ -294,8 +294,8 @@ private fun TvOsActionChip(label: String, icon: androidx.compose.ui.graphics.vec
     Row(
         Modifier.onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(22.dp))
-            .background(if (focused) themeColor(Color(0xAA527BA8), LocalTheme.current) else themeColor(Color(0x663B4B62), LocalTheme.current))
-            .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFE6F3FF), LocalTheme.current) else themeColor(Color(0x55FFFFFF), LocalTheme.current), RoundedCornerShape(22.dp))
+            .background(if (focused) themeColor(Color(0xDD527BA8), LocalTheme.current) else themeColor(Color(0x663B4B62), LocalTheme.current))
+            .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else themeColor(Color(0x55FFFFFF), LocalTheme.current), RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
             .focusable()
             .padding(horizontal = 13.dp, vertical = 9.dp),
@@ -315,7 +315,7 @@ private fun TvOsAppTile(app: TvApp, ui: UiCtx, compact: Boolean = false) {
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(if (compact) 19.dp else 25.dp))
             .background(Brush.linearGradient(if (focused) listOf(themeColor(Color(0xCC527BA8), LocalTheme.current), themeColor(Color(0xAA385C82), LocalTheme.current)) else listOf(themeColor(Color(0xAA526783), LocalTheme.current), themeColor(Color(0x66304058), LocalTheme.current))))
-            .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFE6F3FF), LocalTheme.current) else themeColor(Color(0x44FFFFFF), LocalTheme.current), RoundedCornerShape(if (compact) 19.dp else 25.dp))
+            .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else themeColor(Color(0x44FFFFFF), LocalTheme.current), RoundedCornerShape(if (compact) 19.dp else 25.dp))
             .clickable { ui.open(app) }
             .focusable()
             .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 11.dp),
