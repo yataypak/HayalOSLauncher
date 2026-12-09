@@ -480,12 +480,25 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         .filter { (store.last[it.pkg] ?: 0L) > 0L }
         .sortedWith(compareByDescending<TvApp> { store.last[it.pkg] ?: 0L }.thenBy { it.label.lowercase(TrLocale) })
     val timeFormat = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
+    val openSystemRecents = {
+        if (com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected) {
+            runCatching {
+                ctx.sendBroadcast(Intent(com.hayalos.launcher.service.HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName))
+            }.onFailure {
+                Toast.makeText(ctx, "Sistem açık pencere ekranı açılamadı.", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Toast.makeText(ctx, "Gerçek açık pencere listesi için Erişilebilirlik ayarlarından HayalOS Sistem Uygulama Değiştirici'ni etkinleştir.", Toast.LENGTH_LONG).show()
+            runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Açık / son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama", onBack) {
+        PageHeader("Arka plan ve son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama") {
+            GlassButton("Açık pencereleri yönet", Icons.Rounded.Apps, onClick = openSystemRecents)
             if (recent.isNotEmpty()) GlassButton("Geçmişi temizle", Icons.Rounded.Delete) { store.clearUsage() }
         }
         Panel(Modifier.fillMaxWidth()) {
-            Text("Bu liste HayalOS üzerinden açılan son uygulamaları gösterir. Android TV güvenlik kuralları diğer uygulamaları arka plandan zorla kapatmaya izin vermez; Durdur düğmesi ilgili uygulamanın sistem bilgi ekranını açar. Buradan 'Zorla durdur' seçebilirsin.", color = Ink.muted, fontSize = 10.sp)
+            Text("Açık pencereleri yönet düğmesi Android TV'nin gerçek Son Uygulamalar ekranını açar. Orada sistemin izin verdiği uygulama kartlarını tek tek kapatabilir veya cihaz sunuyorsa 'Tümünü temizle' komutunu kullanabilirsin. Aşağıdaki liste HayalOS kullanım geçmişidir; bir uygulamayı yönetmek için uygulama bilgi ekranını açıp Android'in 'Zorla durdur' seçeneğini kullan.", color = Ink.muted, fontSize = 10.sp)
         }
         if (recent.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -513,7 +526,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                                 Icon(Icons.Rounded.PlayArrow, null, tint = if (focused) LocalTheme.current.hues.a else Ink.muted)
                             }
                         }
-                        GlassButton("Durdur", Icons.Rounded.Settings) {
+                        GlassButton("Yönet", Icons.Rounded.Settings) {
                             runCatching {
                                 ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                                     .setData(android.net.Uri.parse("package:${app.pkg}"))
