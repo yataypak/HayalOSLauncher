@@ -123,6 +123,8 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -2272,9 +2274,25 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                         verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         var guideDayOffset by remember { mutableStateOf(0) }
+                                        val guideHeaderScroll = rememberScrollState()
                                         val guideTimelineScroll = rememberScrollState()
+                                        LaunchedEffect(guideHeaderScroll, guideTimelineScroll) {
+                                            snapshotFlow { guideHeaderScroll.value }.collect { value ->
+                                                if (guideTimelineScroll.value != value) guideTimelineScroll.scrollTo(value)
+                                            }
+                                        }
+                                        LaunchedEffect(guideTimelineScroll, guideHeaderScroll) {
+                                            snapshotFlow { guideTimelineScroll.value }.collect { value ->
+                                                if (guideHeaderScroll.value != value) guideHeaderScroll.scrollTo(value)
+                                            }
+                                        }
                                         val guideHourStart = liveClockMillis - (liveClockMillis % 3_600_000L)
-                                        val guideStart = guideHourStart + guideDayOffset.toLong() * 24L * 60L * 60L * 1000L
+                                        val guideStart = remember(guideHourStart, guideDayOffset) {
+                                            java.util.Calendar.getInstance().apply {
+                                                timeInMillis = guideHourStart
+                                                add(java.util.Calendar.DAY_OF_YEAR, guideDayOffset)
+                                            }.timeInMillis
+                                        }
                                         val guideEnd = guideStart + 4L * 60L * 60L * 1000L
                                         val guideChannels = matching.take(10)
                                         val guideClock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -2298,7 +2316,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             Box(Modifier.width(112.dp).padding(start = 5.dp)) {
                                                 Text("KANAL", color = Ink.muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                             }
-                                            Row(Modifier.weight(1f).horizontalScroll(guideTimelineScroll)) {
+                                            Row(Modifier.weight(1f).horizontalScroll(guideHeaderScroll)) {
                                                 (0..4).forEach { hour ->
                                                     Box(Modifier.width(170.dp), contentAlignment = Alignment.CenterStart) {
                                                         Text(guideClock.format(java.util.Date(guideStart + hour * 3_600_000L)),
