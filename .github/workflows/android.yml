@@ -163,6 +163,22 @@ jobs:
             echo "::warning::Debug Release yayımlanamadı. İmzalı Release APK derlemesine devam ediliyor."
           fi
 
+      - name: Update permanent latest debug APK link
+        if: ${{ steps.signing.outputs.available == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Sabit debug APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
+            exit 0
+          fi
+          cp "app/build/outputs/apk/debug/HayalOS-debug-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" "$RUNNER_TEMP/HayalOS-latest-debug.apk"
+          if gh release view latest-debug --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS - En Güncel Debug APK" --notes "En son başarılı geliştirme derlemesi. Test sürümüdür."
+          fi
+
       - name: Build signed release APK
         if: ${{ steps.signing.outputs.available == 'true' }}
         env:
@@ -268,6 +284,22 @@ jobs:
             echo "İmzalı Release yayımlandı: $TAG"
           else
             echo "::warning::İmzalı Release yayımlanamadı. İmzalı APK Actions artifact olarak korundu."
+          fi
+
+      - name: Update permanent latest signed APK link
+        if: ${{ steps.signing.outputs.available == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Sabit imzalı APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
+            exit 0
+          fi
+          cp "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" "$RUNNER_TEMP/HayalOS-latest.apk"
+          if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload latest "$RUNNER_TEMP/HayalOS-latest.apk" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create latest "$RUNNER_TEMP/HayalOS-latest.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS - En Güncel İmzalı APK" --notes "En son başarılı ve imza sertifikası doğrulanmış HayalOS APK'sı. Mevcut sürümün üzerine kurulum içindir."
           fi
 
       - name: Preserve build history and published releases
