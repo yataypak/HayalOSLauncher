@@ -96,8 +96,8 @@ fun GamesPage(onBack: () -> Unit) {
     }
     val horizontalPadding = if (screenWidth >= 1000) 36.dp else if (screenWidth >= 600) 24.dp else 14.dp
     val minCardWidth = when {
-        screenWidth >= 1400 -> maxOf(cardSize, 230).dp
-        screenWidth >= 900 -> maxOf(cardSize, 190).dp
+        screenWidth >= 1400 -> maxOf(cardSize, 270).dp
+        screenWidth >= 900 -> maxOf(cardSize, 220).dp
         else -> cardSize.dp
     }
     Column(
@@ -113,7 +113,7 @@ fun GamesPage(onBack: () -> Unit) {
         )
         if (selected.isBlank()) {
             Box(
-                Modifier.fillMaxWidth().height(if (screenWidth >= 1000) 164.dp else 112.dp)
+                Modifier.fillMaxWidth().height(if (screenWidth >= 1400) 244.dp else if (screenWidth >= 1000) 204.dp else if (screenWidth >= 600) 154.dp else 124.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Brush.horizontalGradient(listOf(
                         LocalTheme.current.hues.a.copy(alpha = .32f),
@@ -125,9 +125,9 @@ fun GamesPage(onBack: () -> Unit) {
             ) {
                 Column(Modifier.align(Alignment.CenterStart), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("HAYALOS • OYUNLAR", color = LocalTheme.current.hues.a,
-                        fontSize = if (screenWidth >= 900) 11.sp else 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                        fontSize = if (screenWidth >= 900) 12.sp else 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
                     Text("Oyun keyfi burada başlar", color = Color.White,
-                        fontSize = if (screenWidth >= 900) 25.sp else 18.sp, fontWeight = FontWeight.Black)
+                        fontSize = if (screenWidth >= 1200) 36.sp else if (screenWidth >= 900) 29.sp else 20.sp, fontWeight = FontWeight.Black)
                     Text("Tek oyunculu ve iki oyunculu oyunları keşfet.",
                         color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp)
                 }
@@ -169,7 +169,7 @@ fun GamesPage(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     items(visibleGames, key = { it.id }) { game ->
-                        FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 900) 1.48f else 1.34f),
+                        FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 1200) 1.34f else if (screenWidth >= 900) 1.42f else 1.28f),
                             RoundedCornerShape(18.dp), onClick = { selected = game.id }) { focused ->
                             Box(
                                 Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
@@ -183,7 +183,7 @@ fun GamesPage(onBack: () -> Unit) {
                                     .padding(if (screenWidth >= 900) 18.dp else 13.dp)
                             ) {
                                 Text(game.symbol, modifier = Modifier.align(Alignment.TopEnd),
-                                    color = LocalTheme.current.hues.a, fontSize = if (screenWidth >= 900) 42.sp else 30.sp,
+                                    color = LocalTheme.current.hues.a, fontSize = if (screenWidth >= 1200) 58.sp else if (screenWidth >= 900) 48.sp else 32.sp,
                                     fontWeight = FontWeight.Black)
                                 Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(game.category.uppercase(), color = LocalTheme.current.hues.a,
