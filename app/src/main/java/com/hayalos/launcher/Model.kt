@@ -171,7 +171,6 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         val safeValue = if (key == "theme") v.coerceIn(0, Themes.lastIndex) else v
         s.intValue = safeValue
         persist(key, safeValue)
-        if (key == "theme") 
     }
     fun setBool(key: String, s: MutableState<Boolean>, v: Boolean) {
         s.value = v
