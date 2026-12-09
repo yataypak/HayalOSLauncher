@@ -350,6 +350,10 @@ internal fun LiveTvCinemaPlayerV2(
                     } }, update = { it.setPlayer(player); it.resizeMode = when (aspect) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT } }, modifier = Modifier.fillMaxSize())
                 }
 
+                if (!split) {
+                    Box(Modifier.fillMaxSize().clickable { revealControls() })
+                }
+
                 if (controlsVisible) {
                     Column(
                         Modifier.align(Alignment.TopStart).fillMaxWidth()
