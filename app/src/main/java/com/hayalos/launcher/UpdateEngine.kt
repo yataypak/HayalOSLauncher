@@ -69,20 +69,21 @@ internal object HayalUpdateEngine {
     private fun requestPage(page: Int): JSONArray {
         var c: HttpURLConnection? = null
         try {
-            c = (URL(API + "/releases?per_page=100&page=" + page).openConnection() as HttpURLConnection).apply {
+            val active = (URL(API + "/releases?per_page=100&page=" + page).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = false
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 setRequestProperty("User-Agent", "HayalOS-Update-Engine/1")
                 setRequestProperty("Cache-Control", "no-cache")
             }
-            val code = c.responseCode
+            c = active
+            val code = active.responseCode
             if (code != 200) throw IllegalStateException(when (code) {
                 403, 429 -> "GitHub istek sınırı doldu; birkaç dakika sonra tekrar dene."
                 404 -> "HayalOS yayın deposu bulunamadı."
                 else -> "Sürüm sunucusu yanıt vermedi (HTTP " + code + ")."
             })
-            val body = c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             require(body.length <= 8 * 1024 * 1024) { "Sürüm listesi beklenenden büyük." }
             return JSONArray(body)
         } finally { c?.disconnect() }
