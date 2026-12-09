@@ -11,7 +11,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -38,7 +40,7 @@ private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.gr
 internal fun LiveTvExperience(
     entries: List<IptvEntry>, sources: List<IptvSource>, programs: List<IptvProgram>, nowMillis: Long, activeSourceId: String,
     favorites: Set<String>, loading: Boolean, error: String, onBack: () -> Unit,
-    onAddSource: () -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
+    onAddSource: () -> Unit, onCreateSource: (IptvSource) -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
     onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
     onRemoveSource: (String) -> Unit, onPlay: (IptvEntry) -> Unit,
     onFavorite: (String, String) -> Unit
@@ -47,6 +49,14 @@ internal fun LiveTvExperience(
     var search by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("Tümü") }
     var previewKey by remember { mutableStateOf("") }
+    var showSourceWizard by remember { mutableStateOf(false) }
+    var sourceKind by remember { mutableStateOf("m3u") }
+    var sourceTitle by remember { mutableStateOf("") }
+    var sourceUrl by remember { mutableStateOf("") }
+    var sourceUser by remember { mutableStateOf("") }
+    var sourcePass by remember { mutableStateOf("") }
+    var sourceEpg by remember { mutableStateOf("") }
+    var sourceError by remember { mutableStateOf("") }
     val accent = LocalTheme.current.hues.a
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 700
     val active = sources.firstOrNull { it.id == activeSourceId }
@@ -114,9 +124,9 @@ internal fun LiveTvExperience(
                             Text("KAYNAK KÜTÜPHANESİ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text(sources.size.toString() + " bağlantı", color = Color(0xFF91A2B8), fontSize = 10.sp)
                         }
-                        LiveAction("Kaynak ekle", Icons.Rounded.Add, accent, onAddSource)
+                        LiveAction("Kaynak ekle", Icons.Rounded.Add, accent) { showSourceWizard = true }
                     }
-                    if(sources.isEmpty()) LiveEmpty("Kaynak bulunamadı", "M3U veya Xtream bağlantını ekleyerek yayın kütüphaneni oluştur.", "Kaynak ekle", onAddSource)
+                    if(sources.isEmpty()) LiveEmpty("Kaynak bulunamadı", "M3U veya Xtream bağlantını ekleyerek yayın kütüphaneni oluştur.", "Kaynak ekle") { showSourceWizard = true }
                     else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         items(sources, key = { it.id }) { src ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
@@ -144,7 +154,7 @@ internal fun LiveTvExperience(
                         color = Color(0xFF91A2B8), fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LiveAction("Kaynak merkezi", Icons.Rounded.Storage, accent) { route = LiveRoute.SOURCES }
-                        LiveAction("Yeni kaynak", Icons.Rounded.Add, accent, onAddSource)
+                        LiveAction("Yeni kaynak", Icons.Rounded.Add, accent) { showSourceWizard = true }
                     }
                 }
                 else -> {
@@ -156,7 +166,7 @@ internal fun LiveTvExperience(
                     else if(visible.isEmpty()) LiveEmpty(
                         if(route == LiveRoute.GUIDE) "EPG programı bulunamadı" else "İçerik bulunamadı",
                         if(route == LiveRoute.GUIDE) "Program akışını görüntülemek için EPG bağlantısı eklenmiş bir kaynak seç." else "Seçili kaynakta bu bölüm için içerik bulunamadı.",
-                        if(sources.isEmpty()) "Kaynak ekle" else null, onAddSource)
+                        if(sources.isEmpty()) "Kaynak ekle" else null) { showSourceWizard = true }
                     else Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(when(route) {
@@ -221,6 +231,61 @@ internal fun LiveTvExperience(
                         }
                     }
                 }
+            }
+            if(showSourceWizard) {
+                AlertDialog(
+                    onDismissRequest = { showSourceWizard = false; sourceError = "" },
+                    containerColor = Color(0xFF111C2A),
+                    title = { Text("Yeni yayın kaynağı", color = Color.White, fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Bağlantı türü", color = Color(0xFFB7C5D5), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("m3u" to "M3U", "xtream" to "Xtream", "stalker" to "Stalker", "json" to "JSON").forEach { pair ->
+                                    LiveAction(pair.second, null, accent) { sourceKind = pair.first }
+                                }
+                            }
+                            OutlinedTextField(sourceTitle, { sourceTitle = it }, label = { Text("Kaynak adı") }, singleLine = true)
+                            OutlinedTextField(sourceUrl, { sourceUrl = it }, label = { Text(if(sourceKind == "xtream") "Sunucu adresi" else if(sourceKind == "stalker") "Portal adresi" else "M3U / JSON adresi") }, singleLine = true)
+                            if(sourceKind == "xtream") {
+                                OutlinedTextField(sourceUser, { sourceUser = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
+                                OutlinedTextField(sourcePass, { sourcePass = it }, label = { Text("Şifre") }, singleLine = true)
+                            }
+                            OutlinedTextField(sourceEpg, { sourceEpg = it }, label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
+                            if(sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9696), fontSize = 10.sp)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val address = sourceUrl.trim()
+                            val validUrl = address.startsWith("http://", true) || address.startsWith("https://", true)
+                            when {
+                                address.isBlank() || (!validUrl && sourceKind != "json") -> sourceError = "Geçerli bir http:// veya https:// adresi gir."
+                                sourceKind == "xtream" && (sourceUser.isBlank() || sourcePass.isBlank()) -> sourceError = "Xtream kullanıcı adı ve şifresi gerekli."
+                                sourceEpg.isNotBlank() && !(sourceEpg.startsWith("http://", true) || sourceEpg.startsWith("https://", true)) -> sourceError = "EPG adresi http:// veya https:// ile başlamalı."
+                                else -> {
+                                    val cleanAddress = if(sourceKind == "xtream") {
+                                        val uri = runCatching { android.net.Uri.parse(address) }.getOrNull()
+                                        if(uri != null && uri.host != null) {
+                                            val path = uri.path.orEmpty().removeSuffix("/player_api.php").removeSuffix("/get.php").trimEnd('/')
+                                            android.net.Uri.Builder().scheme(uri.scheme).encodedAuthority(uri.encodedAuthority).encodedPath(path).build().toString().trimEnd('/')
+                                        } else address.trimEnd('/')
+                                    } else address
+                                    onCreateSource(IptvSource(
+                                        id = java.util.UUID.randomUUID().toString(),
+                                        name = sourceTitle.trim().ifBlank { sourceKind.uppercase() + " kaynağı" },
+                                        type = sourceKind, address = cleanAddress,
+                                        username = sourceUser.trim(), password = sourcePass,
+                                        epgUrl = sourceEpg.trim()
+                                    ))
+                                    sourceTitle = ""; sourceUrl = ""; sourceUser = ""; sourcePass = ""; sourceEpg = ""; sourceError = ""
+                                    showSourceWizard = false
+                                }
+                            }
+                        }) { Text("Kaynağı ekle", color = accent) }
+                    },
+                    dismissButton = { TextButton(onClick = { showSourceWizard = false }) { Text("Vazgeç", color = Color.White) } }
+                )
             }
         }
     }

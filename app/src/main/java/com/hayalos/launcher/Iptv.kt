@@ -1715,6 +1715,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             error = error,
             onBack = onBack,
             onAddSource = { showAddDialog = true },
+            onCreateSource = { source ->
+                sources = IptvVault.add(context, sources, source)
+                activeSourceId = source.id
+                tab = "live"
+            },
             onRefresh = { refresh() },
             onSelectSource = { activeSourceId = it },
             onEditSource = { beginEditSource(it) },
