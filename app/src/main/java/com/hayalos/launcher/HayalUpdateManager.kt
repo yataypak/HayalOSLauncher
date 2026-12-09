@@ -24,6 +24,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -137,6 +138,8 @@ internal object HayalUpdateManager {
                 message = if (newest == null) "Bu kanal için uygun APK yayını bulunamadı." else if (fromCache) "Son doğrulanmış yayın kataloğu kullanıldı." else "GitHub yayın kataloğu doğrulandı.",
                 fromCache = fromCache
             )
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (error: Exception) {
             val message = error.message?.takeIf { it.isNotBlank() } ?: "Bağlantı kurulamadı."
             HayalUpdateCheck(null, "Güncelleme kontrol edilemedi: $message", failed = true)
@@ -301,6 +304,9 @@ internal object HayalUpdateManager {
                     onProgress(100)
                     "APK doğrulandı ve Android kurulum sistemine gönderildi."
                 }
+            } catch (cancel: CancellationException) {
+                if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+                throw cancel
             } catch (error: Exception) {
                 if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
                 val message = "Güncelleme başarısız: ${error.message ?: "beklenmeyen hata"}"
