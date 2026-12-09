@@ -3786,6 +3786,18 @@ private fun IptvPlayerScreen(
         if (overlayVisible) overlayVisible = false else onBack()
     }
 
+    fun seekBy(deltaMillis: Long) {
+        if (youtubeVideoId != null) {
+            youtubePlayer?.seekTo((youtubeCurrentSecond + deltaMillis / 1000f).coerceAtLeast(0f))
+        } else {
+            val target = (exoPlayer.currentPosition + deltaMillis).coerceAtLeast(0L)
+            val duration = exoPlayer.duration
+            exoPlayer.seekTo(if (duration > 0L) target.coerceAtMost(duration) else target)
+        }
+        overlayVisible = true
+        overlayActivity++
+    }
+
     val availableKinds = listOf("live", "movie", "series", "episode")
         .filter { kind -> entries.any { it.kind == kind } }
     val selectedSeriesEpisodes = entries.filter {
