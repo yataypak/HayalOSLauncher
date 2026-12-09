@@ -11,6 +11,11 @@ import android.os.Environment
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -373,20 +378,65 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeader("Güncelleme Merkezi", "Yeni sürümler • yenilikler • güvenli kurulum", onBack)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(listOf(themeColor(Color(0xFF132A46), LocalTheme.current), themeColor(Color(0xFF171A32), LocalTheme.current), themeColor(Color(0xFF102D35), LocalTheme.current))))
-            .padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("HAYALOS GÜNCELLEME", color = themeColor(Color(0xFF8BDFFF), LocalTheme.current), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text("Her zaman güncel.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("Yüklü sürüm  $current", color = themeColor(Color(0xFFCBD7E8), LocalTheme.current), fontSize = 12.sp)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                .background(Brush.linearGradient(listOf(
+                    themeColor(Color(0xFF101E31), LocalTheme.current),
+                    themeColor(Color(0xFF17243A), LocalTheme.current),
+                    themeColor(Color(0xFF102C32), LocalTheme.current)
+                )))
+                .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .30f), RoundedCornerShape(26.dp))
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("HAYALOS  /  UPDATE CENTER", color = LocalTheme.current.hues.a, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("Sistemin güncel kalsın.", color = Color.White, fontSize = 25.sp,
+                        fontWeight = FontWeight.ExtraBold)
+                    Text("Güvenli sürüm kontrolü ve tek noktadan kurulum", color = Color(0xFFB9C7D8),
+                        fontSize = 11.sp)
                 }
-                androidx.compose.material3.Icon(Icons.Rounded.SystemUpdate, null, tint = themeColor(Color(0xFF8BDFFF), LocalTheme.current), modifier = Modifier.size(36.dp))
+                Box(Modifier.size(62.dp).clip(CircleShape)
+                    .background(LocalTheme.current.hues.a.copy(alpha = .14f))
+                    .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .48f), CircleShape),
+                    contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.material3.Icon(Icons.Rounded.SystemUpdate, null,
+                        tint = LocalTheme.current.hues.a, modifier = Modifier.size(31.dp))
+                }
             }
-            Text(if (loading) "Sürüm aranıyor…" else if (isNewer) "● Yeni güncelleme hazır" else if (release != null) "✓ En güncel sürümdesin" else "○ Sürüm bulunamadı",
-                color = if (isNewer) themeColor(Color(0xFF8FF0B5), LocalTheme.current) else themeColor(Color(0xFFD7E3F3), LocalTheme.current), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            GlassButton(if (loading) "Kontrol ediliyor…" else "Güncellemeleri kontrol et", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { if (!loading && !installing) refresh++ }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .13f)))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                    .background(Color.White.copy(alpha = .055f)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("YÜKLÜ SÜRÜM", color = Color(0xFF9EADC1), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(current, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                    .background(Color.White.copy(alpha = .055f)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("GÜNCELLEME KANALI", color = Color(0xFF9EADC1), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(if (BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) "DEBUG" else "STABLE / CI",
+                        color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(
+                    when { loading -> Color(0xFFFFC857); isNewer -> Color(0xFF69D99A); release != null -> Color(0xFF69D99A); else -> Color(0xFFFF8A80) }
+                ))
+                Text(
+                    when { loading -> "Yayın sunucusu kontrol ediliyor"; isNewer -> "Yeni sürüm indirilmeye hazır"; release != null -> "Bu kanal için en güncel yayın bulundu"; else -> "Yayın bilgisine ulaşılamadı" },
+                    color = Color(0xFFE3EAF3), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                Text("Son kontrol: $checkedText", color = Color(0xFF9EADC1), fontSize = 8.sp)
+            }
+            GlassButton(if (loading) "Sürümler kontrol ediliyor…" else "Güncellemeleri kontrol et",
+                Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { if (!loading && !installing) refresh++ }
         }
 
         Panel(Modifier.fillMaxWidth(), "Sürüm bilgisi") {
