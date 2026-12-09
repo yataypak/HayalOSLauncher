@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import android.Manifest
+import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,6 +14,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.os.Environment
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
@@ -220,6 +222,24 @@ internal object HayalUpdateManager {
         val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
         return uri.scheme == "https" && uri.host.equals("github.com", true) &&
             uri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/tag/")
+    }
+
+    fun downloadApkToDownloads(context: Context, release: HayalUpdateRelease): Long {
+        require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
+        require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
+        require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "APK doğrulama bilgisi eksik." }
+        val fileName = "HayalOS-${release.tag}.apk".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val request = DownloadManager.Request(Uri.parse(release.apkUrl)).apply {
+            setTitle(fileName)
+            setDescription("HayalOS APK • ${release.tag}")
+            setMimeType("application/vnd.android.package-archive")
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            setAllowedOverMetered(true)
+            setAllowedOverRoaming(false)
+            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+        }
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        return manager.enqueue(request)
     }
 
     suspend fun downloadAndInstall(
