@@ -503,7 +503,9 @@ fun HayStorePage(onBack: () -> Unit) {
                 updateApps = updates
                 notifyHayStoreUpdates(context, updates)
                 catalogSourceUrl = safeUrl
-                val updatedSources = sourceResults.map { it.first }.toSet()
+                val validatedSources = sourceResults.map { it.first }.toSet()
+                // Keep previously saved sources even when temporarily offline; only add new sources after a successful parse.
+                val updatedSources = savedCatalogSources + validatedSources
                 savedCatalogSources = updatedSources
                 prefs.edit().putString("tv_catalog_source", safeUrl)
                     .putStringSet("tv_catalog_sources", updatedSources).apply()
