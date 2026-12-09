@@ -630,7 +630,21 @@ fun HayStorePage(onBack: () -> Unit) {
                 "Hesabım" to "Hesabım",
                 "Topluluk" to "Keşfet"
             ).forEach { (label, value) ->
-                HayalCategoryChip(label, selected = tab == value, onClick = { tab = value; selectedTvCategory = "Tümü"; selectedCatalogApp = null })
+                FocusBox(Modifier.height(if (screenWidth >= 900) 48.dp else 40.dp), RoundedCornerShape(12.dp),
+                    selected = tab == value,
+                    onClick = { tab = value; selectedTvCategory = "Tümü"; selectedCatalogApp = null }) { focused ->
+                    Box(Modifier.clip(RoundedCornerShape(12.dp))
+                        .background(if (focused || tab == value) LocalTheme.current.hues.a.copy(alpha = .20f)
+                            else themeColor(Color(0xFF121D2A), LocalTheme.current))
+                        .border(if (focused || tab == value) 1.5.dp else 1.dp,
+                            if (focused || tab == value) LocalTheme.current.hues.a.copy(alpha = .72f)
+                            else Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = if (screenWidth >= 900) 20.dp else 13.dp, vertical = 9.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(label, color = if (focused || tab == value) Color.White else themeColor(Color(0xFFB7C7D9), LocalTheme.current),
+                            fontSize = if (screenWidth >= 900) 11.sp else 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
             }
         }
         if (server.isNotBlank()) {
