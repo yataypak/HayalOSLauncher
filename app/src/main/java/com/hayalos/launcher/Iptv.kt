@@ -2355,7 +2355,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                                 val previousEnd = if (programIndex == 0) guideStart else
                                                                     channelPrograms.take(programIndex).maxOf { minOf(it.endMillis, guideEnd) }
                                                                 val gapMinutes = ((clippedStart - previousEnd).coerceAtLeast(0L) / 60_000L)
-                                                                if (gapMinutes > 0L) Spacer(Modifier.width((gapMinutes * 170L / 60L).dp))
+                                                                if (gapMinutes > 0L) Spacer(Modifier.width((gapMinutes * 170L / 60L).toInt().dp))
                                                                 val durationMinutes = ((clippedEnd - clippedStart) / 60_000L).coerceAtLeast(1L)
                                                                 val blockWidth = (durationMinutes * 170L / 60L).coerceIn(58L, 340L).toInt()
                                                                 val isNow = liveClockMillis >= program.startMillis && liveClockMillis < program.endMillis
