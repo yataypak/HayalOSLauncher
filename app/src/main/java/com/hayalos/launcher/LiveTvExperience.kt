@@ -158,8 +158,8 @@ internal fun LiveTvExperience(
     Row(Modifier.fillMaxSize().background(pageBg)
         .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF101D32), LocalTheme.current), pageBg)))
         .padding(if(compact) 8.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.width(if(sidebarCollapsed) 54.dp else if(compact) 62.dp else 218.dp).fillMaxHeight()
-            .clip(RoundedCornerShape(20.dp)).background(panelBg).padding(if(sidebarCompact) 7.dp else 12.dp),
+        Column(Modifier.width(if(sidebarCollapsed) 54.dp else if(compact) 62.dp else 112.dp).fillMaxHeight()
+            .clip(RoundedCornerShape(18.dp)).background(panelBg).padding(if(sidebarCompact) 6.dp else 7.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
@@ -924,6 +924,16 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
         "pt" to ("Portekiz" to "🇵🇹"), "portugal" to ("Portekiz" to "🇵🇹")
     )
     countries[key]?.let { return it }
+    // IPTV kaynakları ülkeyi bazen iki harfli ISO koduyla verir. Bilinmeyen
+    // kodları da cihaz dilinden bağımsız Türkçe ülke adına ve bayrağa çevir.
+    val isoCode = key.uppercase(java.util.Locale.ROOT)
+    if (isoCode.length == 2 && isoCode in java.util.Locale.getISOCountries()) {
+        val countryName = java.util.Locale("", isoCode).getDisplayCountry(java.util.Locale("tr"))
+        if (countryName.isNotBlank()) {
+            val flag = isoCode.map { Character.toChars(0x1F1E6 + (it.code - 'A'.code)) }.joinToString("") { String(it) }
+            return countryName to flag
+        }
+    }
     val categories = mapOf(
         "news" to "Haber", "sports" to "Spor", "sport" to "Spor", "movies" to "Filmler",
         "movie" to "Filmler", "series" to "Diziler", "kids" to "Çocuk", "children" to "Çocuk",
@@ -933,7 +943,15 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
         "weather" to "Hava Durumu", "classic" to "Klasik", "animation" to "Animasyon",
         "comedy" to "Komedi", "drama" to "Dram", "action" to "Aksiyon",
         "thriller" to "Gerilim", "romance" to "Romantik", "horror" to "Korku",
-        "religious" to "Dini", "science" to "Bilim", "family" to "Aile"
+        "religious" to "Dini", "science" to "Bilim", "family" to "Aile",
+        "local" to "Yerel", "regional" to "Bölgesel", "international" to "Uluslararası",
+        "premium" to "Premium", "free" to "Ücretsiz", "entertainment" to "Eğlence",
+        "reality" to "Reality", "food" to "Yemek", "cooking" to "Yemek", "health" to "Sağlık",
+        "fitness" to "Spor ve Fitness", "technology" to "Teknoloji", "culture" to "Kültür",
+        "history" to "Tarih", "nature" to "Doğa", "wildlife" to "Vahşi Yaşam",
+        "kids & family" to "Çocuk ve Aile", "cartoons" to "Çizgi Film", "anime" to "Anime",
+        "stand-up" to "Stand-up", "western" to "Western", "romance" to "Romantik",
+        "shorts" to "Kısa Filmler", "series" to "Diziler", "radio" to "Radyo"
     )
     categories[key]?.let { return it to null }
     val flagCode = Regex("(?i)\\b([a-z]{2})\\b").find(key)?.groupValues?.get(1)
