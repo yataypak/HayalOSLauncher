@@ -107,6 +107,8 @@ fun GamesPage(onBack: () -> Unit) {
     var category by rememberSaveable { mutableStateOf("Tümü") }
     val gamePrefs = remember(context) { context.getSharedPreferences("hayal_games", android.content.Context.MODE_PRIVATE) }
     var favoriteGames by remember { mutableStateOf(gamePrefs.getStringSet("favorite_games", emptySet())?.toSet().orEmpty()) }
+    var lastPlayedGameId by remember { mutableStateOf(gamePrefs.getString("last_played_game", "").orEmpty()) }
+    val lastPlayedGame = hayalGames.firstOrNull { it.id == lastPlayedGameId }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
     val categories = listOf("Tümü", "Favoriler") + hayalGames.map { it.category }.distinct()
     val visibleGames = hayalGames.filter { game ->
@@ -221,6 +223,30 @@ fun GamesPage(onBack: () -> Unit) {
                     }
                 }
             }
+            if (lastPlayedGame != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SON OYNANAN", color = LocalTheme.current.hues.a,
+                        fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    FocusBox(Modifier.fillMaxWidth().height(58.dp), RoundedCornerShape(12.dp),
+                        onClick = { selected = lastPlayedGame.id }) { focused ->
+                        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                            .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .20f) else themeColor(Color(0xFF142235), LocalTheme.current))
+                            .border(if (focused) 2.dp else 1.dp,
+                                if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .10f),
+                                RoundedCornerShape(12.dp))
+                            .padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(lastPlayedGame.symbol, color = LocalTheme.current.hues.a, fontSize = 20.sp)
+                            Column(Modifier.weight(1f)) {
+                                Text(lastPlayedGame.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Kaldığın oyuna devam et", color = Ink.muted, fontSize = 8.sp)
+                            }
+                            Text("DEVAM ET  →", color = LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
             if (visibleGames.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text("Bu aramada oyun bulunamadı.", color = Ink.muted, fontSize = 13.sp)
@@ -235,7 +261,11 @@ fun GamesPage(onBack: () -> Unit) {
                 ) {
                     items(visibleGames, key = { it.id }) { game ->
                         FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 1200) 1.34f else if (screenWidth >= 900) 1.42f else 1.28f),
-                            RoundedCornerShape(18.dp), onClick = { selected = game.id }) { focused ->
+                            RoundedCornerShape(18.dp), onClick = {
+                                selected = game.id
+                                lastPlayedGameId = game.id
+                                gamePrefs.edit().putString("last_played_game", game.id).apply()
+                            }) { focused ->
                             Box(
                                 Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
                                     .background(Brush.linearGradient(listOf(
