@@ -1220,10 +1220,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         mutableStateOf(ctx.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).getBoolean("auto_check", true))
     }
     var updateSettingsRevision by remember { mutableIntStateOf(0) }
-    val updateCheckInterval = remember(updateSettingsRevision) { HayalUpdateNotifier.checkIntervalMinutes(ctx) }
-    val updateWifiOnly = remember(updateSettingsRevision) { HayalUpdateNotifier.wifiOnly(ctx) }
-    val updateNotifications = remember(updateSettingsRevision) { HayalUpdateNotifier.notificationsEnabled(ctx) }
-    val updateCheckOnStartup = remember(updateSettingsRevision) { HayalUpdateNotifier.checkOnStartup(ctx) }
+    val updateCheckInterval = remember(updateSettingsRevision) { HayalUpdateManager.checkIntervalMinutes(ctx) }
+    val updateWifiOnly = remember(updateSettingsRevision) { HayalUpdateManager.wifiOnly(ctx) }
+    val updateNotifications = remember(updateSettingsRevision) { HayalUpdateManager.notificationsEnabled(ctx) }
+    val updateCheckOnStartup = remember(updateSettingsRevision) { HayalUpdateManager.checkOnStartup(ctx) }
     val notificationPrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_notifications", Context.MODE_PRIVATE) }
     var notificationSettingsRevision by remember { mutableIntStateOf(0) }
     val headsUpEnabled = remember(notificationSettingsRevision) { notificationPrefs.getBoolean("heads_up_enabled", true) }
@@ -1603,24 +1603,24 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Güncelleme Merkezi", "Yeni sürümleri uygulama içinden kontrol et, yenilikleri incele ve güvenli biçimde güncelle", "Aç") { ui.go("update") },
             SRow("Otomatik güncelleme kontrolü", "İnternet varken yeni HayalOS yayınlarını arka planda kontrol eder", onOff(automaticUpdateCheck)) {
                 automaticUpdateCheck = !automaticUpdateCheck
-                HayalUpdateNotifier.setAutomaticCheck(ctx, automaticUpdateCheck)
+                HayalUpdateManager.setAutomaticCheck(ctx, automaticUpdateCheck)
             },
             SRow("Güncelleme kontrol sıklığı", "Yeni sürüm kontrolünü WorkManager ile seçilen aralıkta planlar", "$updateCheckInterval dakika") {
                 val options = listOf(15, 30, 60, 180, 360, 720, 1440)
                 val index = options.indexOf(updateCheckInterval).coerceAtLeast(0)
-                HayalUpdateNotifier.setCheckIntervalMinutes(ctx, options[(index + 1) % options.size])
+                HayalUpdateManager.setCheckIntervalMinutes(ctx, options[(index + 1) % options.size])
                 updateSettingsRevision++
             },
             SRow("Yalnızca Wi-Fi ile denetle", "Etkinse güncelleme kontrolü ölçülü/mobil bağlantıda çalışmaz", onOff(updateWifiOnly)) {
-                HayalUpdateNotifier.setWifiOnly(ctx, !updateWifiOnly)
+                HayalUpdateManager.setWifiOnly(ctx, !updateWifiOnly)
                 updateSettingsRevision++
             },
             SRow("Yeni sürüm bildirimi", "Yeni HayalOS sürümü bulunduğunda bildirim gösterir", onOff(updateNotifications)) {
-                HayalUpdateNotifier.setNotificationsEnabled(ctx, !updateNotifications)
+                HayalUpdateManager.setNotificationsEnabled(ctx, !updateNotifications)
                 updateSettingsRevision++
             },
             SRow("Uygulama açılışında kontrol", "Otomatik kontrol açıkken launcher başlarken bir kez sürüm arar", onOff(updateCheckOnStartup)) {
-                HayalUpdateNotifier.setCheckOnStartup(ctx, !updateCheckOnStartup)
+                HayalUpdateManager.setCheckOnStartup(ctx, !updateCheckOnStartup)
                 updateSettingsRevision++
             },
         )
