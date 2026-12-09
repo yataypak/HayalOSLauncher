@@ -1,4 +1,4 @@
-name: HayalOS Android APK
+name: HayalOS
 
 on:
   push:
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: HayalOS APK Derlemesi
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -100,10 +100,16 @@ jobs:
         run: |
           grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
 
+      - name: Name debug APK as HayalOS
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          mv "$APK" "app/build/outputs/apk/debug/HayalOS-debug-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: HayalOS-debug-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: HayalOS-debug-APK-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/HayalOS-debug-*.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -176,10 +182,17 @@ jobs:
           done
           exit 1
 
-      - name: Verify and report release signing certificate
+      - name: Name signed release APK as HayalOS
         if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          mv "$APK" "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
+
+      - name: Verify and report release signing certificate
+        if: ${{ steps.signing.outputs.available == 'true' }}
+        run: |
+          APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           test -x "$APKSIGNER"
@@ -202,8 +215,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ steps.signing.outputs.available == 'true' }}
         with:
-          name: HayalOS-signed-release-APK
-          path: app/build/outputs/apk/release/*.apk
+          name: HayalOS-signed-release-APK-${{ github.run_number }}
+          path: app/build/outputs/apk/release/HayalOS-*.apk
           if-no-files-found: error
           retention-days: 30
 
