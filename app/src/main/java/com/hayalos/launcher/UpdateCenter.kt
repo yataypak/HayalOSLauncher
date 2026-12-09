@@ -134,48 +134,48 @@ private fun translateReleaseTerms(value: String): String {
 }
 
 private fun localizeReleaseLine(raw: String): Pair<String, String> {
-    val line = raw.trim().removePrefix("-").removePrefix("*").trim()
-    val lower = line.lowercase(Locale.ROOT)
+    val value = raw.lowercase(Locale.ROOT)
     val group = when {
-        listOf("fix", "bug", "crash", "error", "hata", "düzelt").any { lower.contains(it) } -> "DÜZELTMELER"
-        listOf("add", "feature", "implement", "introduc", "new ", "ekle", "özellik").any { lower.contains(it) } -> "YENİ ÖZELLİKLER"
-        listOf("performance", "optim", "speed", "startup", "cache", "performans", "hız").any { lower.contains(it) } -> "PERFORMANS"
-        listOf("theme", "design", "ui", "layout", "visual", "arayüz", "tema", "tasarım").any { lower.contains(it) } -> "TASARIM"
+        listOf("fix", "bug", "crash", "error", "resolve", "hata", "düzelt").any(value::contains) -> "DÜZELTMELER"
+        listOf("performance", "optim", "speed", "startup", "cache", "performans", "hız").any(value::contains) -> "PERFORMANS"
+        listOf("theme", "design", "interface", "layout", "visual", "arayüz", "tema", "tasarım").any(value::contains) -> "TASARIM"
+        listOf("add", "feature", "implement", "introduc", "new ", "ekle", "özellik").any(value::contains) -> "YENİ ÖZELLİKLER"
         else -> "DİĞER GELİŞTİRMELER"
     }
     val description = when {
-        lower.contains("games") || lower.contains("game center") || lower.contains("xox") || lower.contains("connect four") ->
-            "Oyunlar merkezi: 2048, XOX, Dört Sırada ve Hafıza Kartları oyunları eklendi; oyunlar dokunmatik ve TV kumandasıyla oynanabilir."
-        lower.contains("iptv") && (lower.contains("genre") || lower.contains("country") || lower.contains("channel")) ->
-            "IPTV: Canlı TV kanalları tür ve ülke gruplarına ayrıldı; ülke filtrelerinde bayraklar, tür filtrelerinde ikonlar kullanılıyor."
-        lower.contains("iptv") && (lower.contains("toolbar") || lower.contains("tab") || lower.contains("category")) ->
-            "IPTV: Canlı TV, Filmler, Diziler ve Favoriler sekmelerinin araç çubuğu düzeni iyileştirildi."
-        lower.contains("sidebar") || lower.contains("side menu") || lower.contains("navigation menu") ->
-            "Ana ekran: Mobil yan menünün açma/kapatma kontrolü düzenlendi; kapalı menüyü yeniden açmak için üstte Menü düğmesi gösterilir."
-        lower.contains("horizontal") && (lower.contains("category") || lower.contains("filter") || lower.contains("scroll")) ->
-            "Mobil arayüz: Kategori filtreleri tek satırda sağa-sola kaydırılabilir hale getirildi."
-        lower.contains("release note") || lower.contains("changelog") ->
-            "Güncelleme Merkezi: Sürüm notları yapılan değişikliklerin gerçek başlıklarını ve içeriklerini gösterir."
-        lower.contains("focusgroup") || lower.contains("focus group") || lower.contains("focus navigation") ->
-            "TV kumandası: Odak grupları ve yön tuşlarıyla gezinme davranışı düzenlendi."
-        lower.contains("guest") || lower.contains("child profile") || lower.contains("parental") ->
-            "Profiller: Misafir ve çocuk profillerinin erişim ve gizlilik kontrolleri güncellendi."
-        lower.contains("media history") || lower.contains("recent") || lower.contains("most used") ->
-            "Ana ekran: Son kullanılan uygulamalar ve medya geçmişi alanı güncellendi."
-        lower.contains("thumbnail") || lower.contains("image") || lower.contains("rss") || lower.contains("espn") ->
-            "Haber ve spor: Akış kartlarının görsel ve küçük resim desteği güncellendi."
-        lower.contains("prayer") || lower.contains("quran") || lower.contains("adhan") ->
-            "Namaz ve Kur’an: İlgili widget ve bildirim özellikleri güncellendi."
-        lower.contains("widget") -> "Widget değişikliği: " + line
-        lower.contains("theme") || lower.contains("design") || lower.contains("interface") || lower.contains("ui ") -> "Görünüm değişikliği: " + line
-        lower.contains("pin") || lower.contains("security") || lower.contains("secure") -> "Güvenlik değişikliği: " + line
-        lower.contains("update") || lower.contains("release") || lower.contains("download") || lower.contains("install") -> "Güncelleme işlemi: " + line
-        lower.contains("cache") || lower.contains("startup") || lower.contains("performance") || lower.contains("optim") -> "Performans değişikliği: " + line
-        lower.startsWith("fix ") || lower.startsWith("bug ") || lower.startsWith("resolve ") -> "Düzeltildi: " + translateReleaseTerms(line.substringAfter(' '))
-        lower.startsWith("add ") || lower.startsWith("implement ") || lower.startsWith("introduce ") -> "Eklendi: " + translateReleaseTerms(line.substringAfter(' '))
-        lower.startsWith("remove ") || lower.startsWith("delete ") -> "Kaldırıldı: " + translateReleaseTerms(line.substringAfter(' '))
-        lower.startsWith("improve ") || lower.startsWith("update ") || lower.startsWith("refactor ") -> "İyileştirildi: " + translateReleaseTerms(line.substringAfter(' '))
-        else -> "Güncelleme ayrıntısı: " + translateReleaseTerms(line)
+        listOf("iptv", "live tv", "live television").any(value::contains) ->
+            when {
+                listOf("epg", "guide", "program").any(value::contains) ->
+                    "Canlı TV: Elektronik yayın rehberi ve program bilgilerinin gösterimi geliştirildi."
+                listOf("player", "playback", "stream", "channel", "zap").any(value::contains) ->
+                    "Canlı TV: Kanal listesi, yayın açma ve oynatıcı kullanım deneyimi iyileştirildi."
+                listOf("source", "playlist", "m3u", "xtream").any(value::contains) ->
+                    "Canlı TV: Yayın kaynağı ekleme, yönetme ve liste yenileme işlemleri geliştirildi."
+                else -> "Canlı TV: IPTV bölümünde kullanım ve kararlılık iyileştirmeleri yapıldı."
+            }
+        listOf("haystore", "app store", "application store").any(value::contains) ->
+            "HayStore: Uygulama kataloğu, kategori gezinmesi ve uygulama yönetimi geliştirildi."
+        listOf("game", "games", "game center", "xox", "connect four").any(value::contains) ->
+            "Oyunlar: Oyun kütüphanesi, kumanda ile gezinme ve oyun açma deneyimi geliştirildi."
+        listOf("widget", "widgets").any(value::contains) ->
+            "Widget'lar: Yerleşim, düzenleme ve kullanım davranışları iyileştirildi."
+        listOf("update center", "updater", "release", "download", "install", "update").any(value::contains) ->
+            "Güncelleme Merkezi: Sürüm kontrolü, indirme ve güvenli kurulum adımları geliştirildi."
+        listOf("focus", "d-pad", "remote", "navigation", "key event").any(value::contains) ->
+            "TV kumandası: Odak yönetimi ve yön tuşlarıyla gezinme davranışı iyileştirildi."
+        listOf("theme", "design", "interface", "layout", "visual", "ui").any(value::contains) ->
+            "Arayüz: Ekran düzeni, görsel bütünlük ve kullanım kolaylığı geliştirildi."
+        listOf("startup", "performance", "memory", "cache", "speed", "optim").any(value::contains) ->
+            "Performans: Bellek kullanımı, açılış süresi ve genel akıcılık iyileştirildi."
+        listOf("security", "permission", "keystore", "signature", "sha-256").any(value::contains) ->
+            "Güvenlik: İzin ve doğrulama kontrolleri güçlendirildi."
+        listOf("build", "compile", "gradle", "dependency").any(value::contains) ->
+            "Sistem: Derleme ve bileşen uyumluluğu iyileştirildi."
+        listOf("fix", "bug", "crash", "error", "resolve").any(value::contains) ->
+            "Hata düzeltmesi: Kararlılığı etkileyen sorunlar giderildi."
+        listOf("add", "feature", "implement", "introduc", "new ").any(value::contains) ->
+            "Yeni özellik: Uygulamanın kullanımını geliştiren yenilikler eklendi."
+        else -> "Genel iyileştirme: Uygulamanın kararlılığı ve kullanım deneyimi geliştirildi."
     }
     return group to description
 }
@@ -242,7 +242,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("HAYALOS  /  UPDATE CENTER", color = LocalTheme.current.hues.a, fontSize = 9.sp,
+                    Text("HAYALOS  /  GÜNCELLEME MERKEZİ", color = LocalTheme.current.hues.a, fontSize = 9.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                     Text("Sistemin güncel kalsın.", color = Color.White, fontSize = 25.sp,
                         fontWeight = FontWeight.ExtraBold)
@@ -269,7 +269,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     .background(Color.White.copy(alpha = .055f)).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("GÜNCELLEME KANALI", color = Color(0xFF9EADC1), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text(if (BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) "DEBUG" else "STABLE / CI",
+                    Text(if (BuildConfig.DEBUG || ctx.packageName.endsWith(".debug")) "GELİŞTİRME SÜRÜMÜ" else "KARARLI SÜRÜM",
                         color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
