@@ -3497,6 +3497,8 @@ private fun IptvPlayerScreen(
     LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
     var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
     var playerChannelGroup by remember(entry.id) { mutableStateOf("Tümü") }
+    var playerChannelQuery by remember(entry.id) { mutableStateOf("") }
+    val recentLiveChannels = remember { androidx.compose.runtime.mutableStateListOf<IptvEntry>() }
     var selectedSeason by remember { mutableStateOf("Tümü") }
     var selectedSeriesId by remember(entry.id) { mutableStateOf(entry.seriesId) }
     var muted by remember { mutableStateOf(false) }
@@ -3621,11 +3623,24 @@ private fun IptvPlayerScreen(
             else -> visibleItems.filter { it.kind != "live" || it.group.ifBlank { "Diğer" } == playerChannelGroup }
         }
     }
+    val playerFilteredItems = remember(playerVisibleItems, playerChannelQuery) {
+        if (playerChannelQuery.isBlank()) playerVisibleItems
+        else playerVisibleItems.filter { item ->
+            item.name.contains(playerChannelQuery.trim(), ignoreCase = true) ||
+                item.group.contains(playerChannelQuery.trim(), ignoreCase = true) ||
+                iptvEpgLine(item, epgPrograms).contains(playerChannelQuery.trim(), ignoreCase = true)
+        }
+    }
     val playbackItems = visibleItems.filter { it.streamUrl.isNotBlank() }
     val playbackIndex = playbackItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val selectChannel: (IptvEntry) -> Unit = { nextEntry ->
         if (nextEntry.id != entry.id || nextEntry.sourceId != entry.sourceId) {
-            lastChannel = entry.takeIf { it.kind == "live" }
+            if (entry.kind == "live") {
+                lastChannel = entry
+                recentLiveChannels.removeAll { it.id == entry.id && it.sourceId == entry.sourceId }
+                recentLiveChannels.add(0, entry)
+                while (recentLiveChannels.size > 8) recentLiveChannels.removeAt(recentLiveChannels.lastIndex)
+            }
             onSelect(nextEntry)
         }
     }
@@ -4090,6 +4105,35 @@ private fun IptvPlayerScreen(
                     }
                     Text("BÖLÜM SEÇ", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
+                if (selectedKind == "live") {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = playerChannelQuery,
+                        onValueChange = { playerChannelQuery = it },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        singleLine = true,
+                        placeholder = { Text("Kanal veya program ara", fontSize = 9.sp, color = Ink.muted) },
+                        leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null,
+                            tint = LocalTheme.current.hues.a, modifier = Modifier.size(15.dp)) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 10.sp),
+                        shape = RoundedCornerShape(9.dp),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = LocalTheme.current.hues.a,
+                            unfocusedBorderColor = Color.White.copy(alpha = .12f),
+                            focusedContainerColor = Color.White.copy(alpha = .045f),
+                            unfocusedContainerColor = Color.White.copy(alpha = .035f),
+                            cursorColor = LocalTheme.current.hues.a
+                        )
+                    )
+                    if (playerChannelQuery.isBlank() && recentLiveChannels.isNotEmpty()) {
+                        Text("SON KANALLAR", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
+                            fontSize = 7.sp, fontWeight = FontWeight.Black)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            items(recentLiveChannels, key = { "recent-${it.sourceId}-${it.id}" }) { recent ->
+                                IptvPlayerAction(recent.name, false) { selectChannel(recent) }
+                            }
+                        }
+                    }
+                }
                 if (selectedKind == "live" && playerChannelGroups.size > 1) {
                     Text("KANAL GRUPLARI", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
                         fontSize = 7.sp, fontWeight = FontWeight.Black)
@@ -4101,21 +4145,21 @@ private fun IptvPlayerScreen(
                             }
                         }
                     }
-                    Text("${playerVisibleItems.count { it.kind == "live" }} kanal",
+                    Text("${playerFilteredItems.count { it.kind == "live" }} kanal",
                         color = themeColor(Color(0xFF9EADBF), LocalTheme.current), fontSize = 7.sp)
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(playerVisibleItems, key = { it.sourceId + "|" + it.id }) { item ->
+                    items(playerFilteredItems, key = { it.sourceId + "|" + it.id }) { item ->
                         val selected = item.id == entry.id && item.sourceId == entry.sourceId
                         val episodeCount = if (item.kind == "series") entries.count {
                             it.kind == "episode" && it.seriesId == item.seriesId
                         } else 0
                         FocusBox(
                             Modifier.fillMaxWidth().height(if (item.kind == "series") 64.dp else if (screenWidth >= 1200) 58.dp else 50.dp)
-                                .then(if (item == playerVisibleItems.firstOrNull()) Modifier.focusRequester(listFocusRequester) else Modifier),
+                                .then(if (item == playerFilteredItems.firstOrNull()) Modifier.focusRequester(listFocusRequester) else Modifier),
                             RoundedCornerShape(8.dp),
                             selected = selected,
                             onClick = {
