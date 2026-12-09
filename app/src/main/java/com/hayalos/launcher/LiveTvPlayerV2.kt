@@ -120,6 +120,8 @@ internal fun LiveTvCinemaPlayerV2(
     var selectedChannelCategory by rememberSaveable { mutableStateOf("Tümü") }
     var interactionTick by remember { mutableIntStateOf(0) }
     val playerFocusRequester = remember { FocusRequester() }
+    var playerRootFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { playerFocusRequester.requestFocus() } }
     val isLive = entry.kind == "live"
     val episodes = remember(entries, entry.seriesId) {
         entries.filter { it.kind == "episode" && (entry.seriesId.isBlank() || it.seriesId == entry.seriesId) }
@@ -286,8 +288,9 @@ internal fun LiveTvCinemaPlayerV2(
             Box(
                 Modifier.fillMaxSize()
                     .focusRequester(playerFocusRequester)
+                    .onFocusChanged { playerRootFocused = it.isFocused }
                     .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        if (event.type != KeyEventType.KeyDown || !playerRootFocused) return@onPreviewKeyEvent false
                         if (channelListVisible) return@onPreviewKeyEvent false
                         when (event.key) {
                             Key.DirectionUp -> {
