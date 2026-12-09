@@ -63,6 +63,7 @@ internal fun LiveTvExperience(
     var sortAscending by remember { mutableStateOf(true) }
     var previewKey by remember { mutableStateOf("") }
     var showSourceWizard by remember { mutableStateOf(false) }
+    var showReadySourcePicker by remember { mutableStateOf(false) }
     var editingSource by remember { mutableStateOf<IptvSource?>(null) }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var selectedChannelDetail by remember { mutableStateOf<IptvEntry?>(null) }
@@ -244,7 +245,10 @@ internal fun LiveTvExperience(
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text("${sources.size} KAYNAK BAĞLI", color = Color(0xFF8FE5CE), fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                LiveAction("YENİ KAYNAK", Icons.Rounded.Add, accent) { showSourceWizard = true }
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    LiveAction("HAZIR EKLE", Icons.Rounded.Bolt, accent) { showReadySourcePicker = true }
+                                    LiveAction("YENİ KAYNAK", Icons.Rounded.Add, accent) { showSourceWizard = true }
+                                }
                             }
                         }
 
@@ -724,6 +728,49 @@ internal fun LiveTvExperience(
                         }
                     },
                     dismissButton = { TextButton(onClick = { pendingDeleteSource = null }) { Text("Vazgeç", color = Color.White) } }
+                )
+            }
+            if (showReadySourcePicker) {
+                val readySources = listOf(
+                    Triple("IPTV-ORG • Dünya", "Dünya kanalları • M3U", "https://iptv-org.github.io/iptv/index.m3u"),
+                    Triple("IPTV-ORG • Türkiye", "Türkiye kanalları • M3U", "https://iptv-org.github.io/iptv/countries/tr.m3u"),
+                    Triple("IPTV-ORG • Kategoriler", "Türlere göre kanallar • M3U", "https://iptv-org.github.io/iptv/index.category.m3u"),
+                    Triple("IPTV-ORG • Diller", "Dillere göre kanallar • M3U", "https://iptv-org.github.io/iptv/index.language.m3u")
+                )
+                AlertDialog(
+                    onDismissRequest = { showReadySourcePicker = false },
+                    containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
+                    title = { Text("Hazır kaynak ekle", color = Color.White, fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("Kaynağı seçtiğinde doğrudan listeye eklenir ve etkinleştirilir.", color = Color(0xFF9EADC2), fontSize = 10.sp)
+                            readySources.forEach { item ->
+                                FocusBox(Modifier.fillMaxWidth().height(52.dp), RoundedCornerShape(11.dp), onClick = {
+                                    val ready = IptvSource(
+                                        id = java.util.UUID.randomUUID().toString(),
+                                        name = item.first, type = "m3u", address = item.third
+                                    )
+                                    onCreateSource(ready)
+                                    onSelectSource(ready.id)
+                                    showReadySourcePicker = false
+                                }) { focused ->
+                                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                                        .background(if (focused) accent.copy(alpha=.18f) else Color.White.copy(alpha=.045f))
+                                        .border(1.dp, if (focused) accent else Color.White.copy(alpha=.08f), RoundedCornerShape(11.dp))
+                                        .padding(horizontal=11.dp), verticalAlignment=Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.PlaylistAdd, null, tint=accent, modifier=Modifier.size(19.dp))
+                                        Spacer(Modifier.width(9.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(item.first, color=Color.White, fontSize=10.sp, fontWeight=FontWeight.Bold)
+                                            Text(item.second, color=Color(0xFF9EADC2), fontSize=8.sp)
+                                        }
+                                        Icon(Icons.Rounded.AddCircle, null, tint=accent, modifier=Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showReadySourcePicker = false }) { Text("Kapat", color = accent) } }
                 )
             }
             if(showSourceWizard) {
