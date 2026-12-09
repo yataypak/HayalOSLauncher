@@ -1317,6 +1317,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var sourceTestId by remember { mutableStateOf("") }
     var sourceTestMessage by remember { mutableStateOf("") }
     var epgPrograms by remember { mutableStateOf(emptyList<IptvProgram>()) }
+    var selectedGuideProgram by remember { mutableStateOf<Pair<IptvEntry, IptvProgram>?>(null) }
     var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
     var guideDayOffset by rememberSaveable { mutableStateOf(0) }
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
@@ -2363,7 +2364,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                                     RoundedCornerShape(6.dp), selected = isNow,
                                                                     onClick = {
                                                                         highlightedLiveId = channel.sourceId + "|" + channel.id
-                                                                        playerEntry = channel
+                                                                        selectedGuideProgram = channel to program
                                                                     }) { focused ->
                                                                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
                                                                         .background(if (focused || isNow)
@@ -2474,6 +2475,62 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 }
             }
         }
+    }
+
+    selectedGuideProgram?.let { (guideChannel, guideProgram) ->
+        val guideTimeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+        val guideDateFormat = remember { SimpleDateFormat("d MMMM yyyy", Locale.getDefault()) }
+        val programDuration = (guideProgram.endMillis - guideProgram.startMillis).coerceAtLeast(1L)
+        val programProgress = ((liveClockMillis - guideProgram.startMillis).toFloat() / programDuration.toFloat()).coerceIn(0f, 1f)
+        val isProgramLive = liveClockMillis in guideProgram.startMillis until guideProgram.endMillis
+        AlertDialog(
+            onDismissRequest = { selectedGuideProgram = null },
+            containerColor = Color(0xFF142235),
+            title = {
+                Text(guideProgram.title, color = Color.White, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(guideChannel.name, color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${guideDateFormat.format(java.util.Date(guideProgram.startMillis))} • ${guideTimeFormat.format(java.util.Date(guideProgram.startMillis))} – ${guideTimeFormat.format(java.util.Date(guideProgram.endMillis))}",
+                        color = Color.White.copy(alpha = .78f), fontSize = 13.sp
+                    )
+                    if (isProgramLive) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF5252)))
+                            Text("ŞU ANDA YAYINDA", color = Color(0xFFFF7777), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        }
+                        LinearProgressIndicator(
+                            progress = { programProgress },
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(8.dp)),
+                            color = LocalTheme.current.hues.a,
+                            trackColor = Color.White.copy(alpha = .12f)
+                        )
+                    } else {
+                        Text(
+                            if (liveClockMillis < guideProgram.startMillis) "Yayın henüz başlamadı"
+                            else "Bu program sona erdi",
+                            color = Color.White.copy(alpha = .65f), fontSize = 11.sp
+                        )
+                    }
+                    Text("Program açıklaması bu EPG kaynağında sağlanmıyor.", color = Color.White.copy(alpha = .48f), fontSize = 10.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    playerEntry = guideChannel
+                    selectedGuideProgram = null
+                }) {
+                    Text("KANALI AÇ", color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedGuideProgram = null }) {
+                    Text("KAPAT", color = Color.White.copy(alpha = .75f))
+                }
+            }
+        )
     }
 
     if (editingSource != null) {
