@@ -2242,9 +2242,9 @@ private fun IptvEntryRow(
     val seasonCount = seriesEpisodes.map { it.group }.filter { it.isNotBlank() }.distinct().size
     Row(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(androidx.compose.foundation.shape.CutCornerShape(12.dp))
             .background(if (focused) accent.copy(alpha = .24f) else themeColor(Color(0xAA172438), LocalTheme.current))
-            .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
+            .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .10f), androidx.compose.foundation.shape.CutCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(10.dp),
