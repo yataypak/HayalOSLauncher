@@ -221,6 +221,12 @@ internal fun LiveTvCinemaPlayer(
             runCatching { playerRootFocusRequester.requestFocus() }
         }
     }
+    LaunchedEffect(overlay, drawer, miniMode) {
+        if (!overlay && !drawer && !miniMode) {
+            delay(80)
+            runCatching { playerRootFocusRequester.requestFocus() }
+        }
+    }
     BackHandler {
         when {
             drawer -> drawer = false
