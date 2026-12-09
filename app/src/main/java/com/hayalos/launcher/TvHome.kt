@@ -1738,9 +1738,14 @@ private fun turkishPosterKindLabel(rawKind: String): String {
         key.contains("food") || key.contains("cooking") -> "YEMEK"
         key.contains("nature") || key.contains("wildlife") -> "DOĞA"
         key.contains("religion") || key.contains("spiritual") -> "MANEVİYAT"
-        key.isBlank() -> "DİĞER"
-        else -> "DİĞER"
+        key.isBlank() -> ""
+        else -> rawKind.trim()
     }
+}
+
+private fun turkishShelfCardLabel(rawLabel: String, fallbackKind: String): String {
+    val translated = turkishPosterKindLabel(rawLabel)
+    return translated.ifBlank { turkishPosterKindLabel(fallbackKind) }
 }
 
 @Composable
@@ -1882,22 +1887,21 @@ private fun MosaicContentShelf(
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
-                            Box(
-                                Modifier.align(Alignment.BottomEnd).padding(5.dp)
-                                    .background(Color(0xCC101820), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 5.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    turkishPosterKindLabel(item.kind),
-                                    color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1
-                                )
-                            }
-                            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp)) {
+                            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(item.subtitle, color = themeColor(Color(0xFFCBD6E5), LocalTheme.current), fontSize = 6.sp,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
+                                if (cardLabel.isNotBlank()) {
+                                    Box(
+                                        Modifier.align(Alignment.Start)
+                                            .background(Color(0xCC101820), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 5.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(cardLabel, color = Color.White, fontSize = 6.sp,
+                                            fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                                    }
+                                }
                             }
                         }
                     }
