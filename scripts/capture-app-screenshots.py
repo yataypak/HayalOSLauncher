@@ -55,6 +55,11 @@ def scroll_column(attempt):
          str(x), str(int(HEIGHT*.33)), "300"], check=False, timeout=8)
 
 def tap(label, timeout=7):
+    current = foreground_component()
+    if not current.startswith(PKG + "/"):
+        adb(["shell", "input", "keyevent", "4"], check=False, timeout=8)
+        adb(["shell", "am", "start", "-W", "-n", COMPONENT], check=False, timeout=30)
+        time.sleep(1.5)
     deadline = time.monotonic() + timeout
     attempt = 0
     while time.monotonic() < deadline:
@@ -136,6 +141,10 @@ def launch():
         if current.startswith(PKG + "/"):
             print("VERIFIED_FOREGROUND", current)
             return
+        if "permissioncontroller" in current.lower() or "grantpermissions" in current.lower():
+            adb(["shell", "input", "keyevent", "4"], check=False, timeout=8)
+            time.sleep(1)
+            adb(["shell", "am", "start", "-W", "-n", component], check=False, timeout=30)
         time.sleep(2)
 
     current = foreground_component()
