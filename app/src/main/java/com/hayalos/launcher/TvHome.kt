@@ -1260,9 +1260,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
-    var liveChannels by remember { mutableStateOf(emptyList<IptvHomeItem>()) }
-    var selectedLiveIds by remember { mutableStateOf<Set<String>?>(null) }
-    var showLiveEditor by remember { mutableStateOf(false) }
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
 
@@ -1339,22 +1336,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     .sortedByDescending { it.timestamp }.take(36)
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
-                val chosen = IptvHomeContentRepository.selectedHomeLiveChannels(context)
-                val filteredLive = if (chosen.isNullOrEmpty()) allLive else allLive.filter { (it.sourceId + "|" + it.id) in chosen }
-                val shownLive = if (filteredLive.isEmpty()) allLive.take(1) else filteredLive
-                val effectiveLiveSelection = if (chosen.isNullOrEmpty()) null
-                    else if (filteredLive.isEmpty() && shownLive.isNotEmpty()) setOf(shownLive.first().sourceId + "|" + shownLive.first().id)
-                    else chosen
-                if (effectiveLiveSelection != chosen) {
-                    IptvHomeContentRepository.saveHomeLiveChannels(context, effectiveLiveSelection.orEmpty())
-                }
+                // Ana sayfadaki Kanallar rafı yalnızca IPTV oynatıcısında favoriye alınan kanalları gösterir.
+                val favoriteIds = IptvVault.favorites(context)
+                val shownLive = allLive.filter { it.id in favoriteIds }
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
-                liveChannels = allLive
-                selectedLiveIds = effectiveLiveSelection
                 liveItems = shownLive.map { item ->
-                    MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
+                    MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
                         sourceId = item.sourceId, sourceItemId = item.id)
                 }
@@ -1408,7 +1397,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     Column(
         modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compact) 11.dp else 16.dp)
     ) {
         Row(
             Modifier.fillMaxWidth().height(if (compact) 96.dp else 154.dp),
@@ -1549,81 +1538,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
         MosaicShelfDivider()
-        MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", actionLabel = "DÜZENLE",
+        MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live",
             onEntryClick = { item ->
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
                     ui.go("iptv")
                 } else ui.go("iptv")
-            }) {
-            showLiveEditor = true
-        }
-    }
-
-    if (showLiveEditor) {
-        Dialog(onDismissRequest = { showLiveEditor = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(
-                Modifier.fillMaxWidth(.78f).heightIn(max = 520.dp).clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFF111D2D)).border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(18.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("ANA SAYFA KANALLARINI DÜZENLE", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                Text("Seçtiğin kanallar Canlı Kanallar Rafı'nda gösterilir. İlk kullanımda tüm kanallar açıktır.",
-                    color = Color(0xFFAFBDD0), fontSize = 9.sp)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    liveChannels.forEach { channel ->
-                        val channelKey = channel.sourceId + "|" + channel.id
-                        val current = selectedLiveIds ?: liveChannels.map { it.sourceId + "|" + it.id }.toSet()
-                        val checked = channelKey in current
-                        FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(8.dp),
-                            onClick = {
-                                val updated = current.toMutableSet().apply {
-                                    if (checked) remove(channelKey) else add(channelKey)
-                                }
-                                val effective = if (updated.isEmpty()) {
-                                    liveChannels.map { it.sourceId + "|" + it.id }.toSet()
-                                } else updated
-                                selectedLiveIds = if (updated.isEmpty()) null else effective
-                                IptvHomeContentRepository.saveHomeLiveChannels(context, updated)
-                                liveItems = liveChannels.filter { (it.sourceId + "|" + it.id) in effective }.map {
-                                    MosaicMediaEntry("iptv:${it.sourceId}:${it.id}", it.title,
-                                        it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L,
-                                        sourceId = it.sourceId, sourceItemId = it.id)
-                                }
-                            }) { focused ->
-                            Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (checked) "✓" else "○", color = if (checked || focused) accent else Color(0xFF9AA9BC), fontSize = 14.sp)
-                                Text(channel.title, Modifier.weight(1f).padding(start = 9.dp), color = Color.White,
-                                    fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(channel.sourceName, color = Color(0xFF8797AC), fontSize = 7.sp, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(9.dp),
-                        onClick = {
-                            val all = liveChannels.map { it.sourceId + "|" + it.id }.toSet()
-                            selectedLiveIds = all
-                            IptvHomeContentRepository.saveHomeLiveChannels(context, all)
-                            liveItems = liveChannels.map { MosaicMediaEntry("iptv:${it.sourceId}:${it.id}", it.title,
-                                it.group.ifBlank { it.sourceName }, it.logo, "", "live", 0L,
-                                sourceId = it.sourceId, sourceItemId = it.id) }
-                        }) { focused ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("TÜMÜNÜ EKLE", color = if (focused) accent else Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(9.dp), onClick = { showLiveEditor = false }) { focused ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("BİTTİ", color = if (focused) accent else Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
+            }) { ui.go("iptv") }
     }
 }
 
@@ -1848,7 +1769,7 @@ private fun MosaicContentShelf(
         if (filteredEntries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
                 .background(themeColor(Color(0x441B2738), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
-                Text(if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
+                Text(if (entries.isEmpty() && categoryType == "live") "Favoriye eklediğin kanallar burada görünecek. Canlı TV bölümünden yıldız simgesiyle favori ekleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
