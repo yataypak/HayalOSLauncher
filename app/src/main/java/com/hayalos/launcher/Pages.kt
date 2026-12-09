@@ -411,7 +411,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             contentPadding = PaddingValues(5.dp)
         ) {
             items(list, key = { it.pkg }) { app ->
-                FocusBox(Modifier.fillMaxWidth().aspectRatio(1.05f), LocalTheme.current.shape(-6.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { f ->
+                FocusBox(Modifier.fillMaxWidth().aspectRatio(1.05f), androidx.compose.foundation.shape.CutCornerShape(13.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { f ->
                     Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Image(app.icon, null, Modifier.size(appIconDp))
                         if (cfg.appShowLabels.value) {
