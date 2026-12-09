@@ -64,6 +64,8 @@ internal object HayalUpdateManager {
     private const val MAX_CATALOG_BYTES = 8 * 1024 * 1024
     private const val WORK_NAME = "hayalos_update_check_v2"
     private const val STARTUP_WORK_NAME = "hayalos_update_startup_v2"
+    private const val LEGACY_WORK_NAME = "hayalos_github_release_watch"
+    private const val LEGACY_STARTUP_WORK_NAME = "hayalos_github_release_watch_startup"
     private const val NOTIFICATION_CHANNEL = "hayalos_updates_v2"
     private const val INSTALL_NOTIFICATION_CHANNEL = "hayalos_install_v2"
     private val installMutex = Mutex()
@@ -433,6 +435,8 @@ internal object HayalUpdateManager {
     fun schedule(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val manager = WorkManager.getInstance(context)
+        manager.cancelUniqueWork(LEGACY_WORK_NAME)
+        manager.cancelUniqueWork(LEGACY_STARTUP_WORK_NAME)
         if (!prefs.getBoolean("auto_check", true)) {
             manager.cancelUniqueWork(WORK_NAME)
             manager.cancelUniqueWork(STARTUP_WORK_NAME)
@@ -461,6 +465,8 @@ internal object HayalUpdateManager {
         if (enabled) schedule(context) else {
             WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
             WorkManager.getInstance(context).cancelUniqueWork(STARTUP_WORK_NAME)
+            WorkManager.getInstance(context).cancelUniqueWork(LEGACY_WORK_NAME)
+            WorkManager.getInstance(context).cancelUniqueWork(LEGACY_STARTUP_WORK_NAME)
         }
     }
 
