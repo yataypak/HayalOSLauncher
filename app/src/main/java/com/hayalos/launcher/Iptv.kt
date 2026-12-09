@@ -2005,7 +2005,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                 horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                                                 (0..12).forEach { slot ->
                                                     val time = dayStart + slot * 2L * 60L * 60L * 1000L
-                                                    Box(Modifier.width(84.dp), contentAlignment = Alignment.CenterStart) {
+                                                    Box(Modifier.width(162.dp), contentAlignment = Alignment.CenterStart) {
                                                         Text(timeFormat.format(java.util.Date(time)),
                                                             color = if (slot == 0) LocalTheme.current.hues.a else Ink.muted,
                                                             fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -2071,8 +2071,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                                 channelPrograms.forEach { program ->
                                                                     val duration = ((program.endMillis - program.startMillis) / 60_000f * 1.35f)
                                                                         .coerceIn(78f, 300f)
-                                                                    val isNow = System.currentTimeMillis() >= program.startMillis &&
-                                                                        System.currentTimeMillis() < program.endMillis
+                                                                    val isNow = liveClockMillis >= program.startMillis && liveClockMillis < program.endMillis
                                                                     FocusBox(Modifier.width(duration.dp).fillMaxHeight(.88f),
                                                                         RoundedCornerShape(7.dp), selected = isNow,
                                                                         onClick = { playerEntry = channel }) { focused ->
