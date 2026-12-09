@@ -122,7 +122,7 @@ internal fun LiveTvCinemaPlayer(
             .build()
     }
     var overlay by rememberSaveable { mutableStateOf(true) }
-    var drawer by rememberSaveable { mutableStateOf(false) }
+    var drawer by rememberSaveable { mutableStateOf(true) }
     var drawerSearch by rememberSaveable { mutableStateOf("") }
     var drawerFavoritesOnly by rememberSaveable { mutableStateOf(false) }
     var drawerGroup by rememberSaveable { mutableStateOf("Tümü") }
@@ -590,6 +590,42 @@ internal fun LiveTvCinemaPlayer(
                         )
                     }
                 }
+
+                if(entry.kind == "live") {
+                    Column(Modifier.align(Alignment.CenterEnd).padding(end=18.dp, top=104.dp, bottom=130.dp)
+                        .width(154.dp).clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xD90B1422))
+                        .border(1.dp,Color.White.copy(alpha=.14f),RoundedCornerShape(18.dp))
+                        .padding(9.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                        Text("OYUNCAK KONTROLLER",color=Color(0xFF9FB0C4),fontSize=8.sp,fontWeight=FontWeight.Black)
+                        CinemaAction("SES DİLİ",Icons.Rounded.AudioFile,accent,Modifier.fillMaxWidth()) {
+                            runCatching { TrackSelectionDialogBuilder(context,"Ses dili",player,C.TRACK_TYPE_AUDIO).build().show() }; activity++
+                        }
+                        CinemaAction("ALTYAZI",Icons.Rounded.Subtitles,accent,Modifier.fillMaxWidth()) {
+                            runCatching { TrackSelectionDialogBuilder(context,"Altyazı",player,C.TRACK_TYPE_TEXT).build().show() }; activity++
+                        }
+                        CinemaAction("KALİTE",Icons.Rounded.HighQuality,accent,Modifier.fillMaxWidth()) {
+                            runCatching { TrackSelectionDialogBuilder(context,"Görüntü kalitesi",player,C.TRACK_TYPE_VIDEO).build().show() }; activity++
+                        }
+                        CinemaAction("GÖRÜNTÜ ORANI",Icons.Rounded.AspectRatio,accent,Modifier.fillMaxWidth()) { aspect=(aspect+1)%3; activity++ }
+                        CinemaAction(if(muted) "SESİ AÇ" else "SESSİZ",if(muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,accent,Modifier.fillMaxWidth()) {
+                            muted=!muted; player.volume=if(muted) 0f else 1f; activity++
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            CinemaAction("SES −",Icons.Rounded.VolumeDown,accent,Modifier.weight(1f)) { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,AudioManager.ADJUST_LOWER,0); activity++ }
+                            CinemaAction("SES +",Icons.Rounded.VolumeUp,accent,Modifier.weight(1f)) { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,AudioManager.ADJUST_RAISE,0); activity++ }
+                        }
+                        Text("YAYIN KAYNAĞI",color=Color(0xFF9FB0C4),fontSize=8.sp,fontWeight=FontWeight.Black)
+                        Text(source?.name ?: entry.sourceId.ifBlank { "Varsayılan kaynak" },color=Color.White,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        entries.filter { it.kind=="live" && it.streamUrl.isNotBlank() }.distinctBy { it.sourceId }
+                            .filter { it.sourceId.isNotBlank() }.forEach { sourceEntry ->
+                                LiveSourcePill(sourceEntry.sourceId,sourceEntry.sourceId==entry.sourceId,accent) {
+                                    channels.firstOrNull { it.sourceId==sourceEntry.sourceId }?.let(onSelect)
+                                    drawer=true; overlay=true; activity++
+                                }
+                            }
+                    }
+                }
                 AnimatedVisibility(drawer, enter = fadeIn(), exit = fadeOut()) {
                     Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.48f)), horizontalArrangement = Arrangement.Start) {
                         BoxWithConstraints(Modifier.fillMaxHeight()) {
@@ -651,7 +687,7 @@ internal fun LiveTvCinemaPlayer(
                                         .background(if(selected) accent.copy(alpha=.22f) else Color.White.copy(alpha=.045f))
                                         .border(if(selected) 1.5.dp else 0.dp, if(selected) accent else Color.Transparent, RoundedCornerShape(9.dp))
                                         .onFocusChanged { if(it.isFocused) { overlay = true; activity++ } }
-                                        .clickable { onSelect(channel); drawer = false; overlay = true; activity++ }
+                                        .clickable { onSelect(channel); drawer = true; overlay = true; activity++ }
                                         .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Box(Modifier.size(36.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF08121D)),
@@ -699,3 +735,16 @@ private fun formatPlayerTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0L) / 1000L
     return "%02d:%02d".format(seconds / 60L, seconds % 60L)
 }
+@Composable
+private fun LiveSourcePill(label:String,selected:Boolean,accent:Color,onClick:()->Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+        .background(if(selected) accent.copy(alpha=.2f) else Color.White.copy(alpha=.045f))
+        .border(1.dp,if(selected) accent else Color.White.copy(alpha=.08f),RoundedCornerShape(8.dp))
+        .clickable(onClick=onClick).padding(horizontal=8.dp,vertical=7.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Storage,null,tint=if(selected) accent else Color(0xFF9FB0C4),modifier=Modifier.size(12.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label.take(18),color=Color.White,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+}
+
