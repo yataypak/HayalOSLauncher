@@ -317,7 +317,7 @@ internal object HayalUpdateEngine {
                 output.fd.sync()
             }
             require(total == release.apkSize) { "APK eksik indirildi. Yeniden dene." }
-            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             require(actualHash.equals(release.sha256, ignoreCase = true)) {
                 "APK SHA-256 doğrulaması başarısız. Dosya kurulmayacak."
             }
@@ -336,7 +336,7 @@ internal object HayalUpdateEngine {
                 digest.update(buffer, 0, count)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     @Suppress("DEPRECATION")
@@ -376,7 +376,7 @@ internal object HayalUpdateEngine {
         }
         return signatures.map { signature ->
             MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
-                .joinToString("") { "%02x".format(it) }
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }.toSet()
     }
 }
