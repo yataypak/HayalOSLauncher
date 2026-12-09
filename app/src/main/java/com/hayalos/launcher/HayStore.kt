@@ -656,6 +656,9 @@ fun HayStorePage(onBack: () -> Unit) {
             context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE).edit()
                 .putString("sha_$downloadId", app.certificateSha256)
                 .putString("app_$downloadId", app.name)
+                .putString("package_$downloadId", app.packageName)
+                .putLong("version_$downloadId", app.versionCode)
+                .putString("version_name_$downloadId", app.versionName)
                 .apply()
             pendingDownloadId = downloadId
             catalogMessage = app.name + " indiriliyor. Kurulumdan önce imza doğrulanacak."
@@ -842,11 +845,17 @@ fun HayStorePage(onBack: () -> Unit) {
                         if (downloadRows.isEmpty()) {
                             Text("Henüz indirme yok. Mağazadan bir uygulama seçip İndir'e bas.", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
                         } else downloadRows.take(30).forEach { item ->
-                            val stateLabel = when(item.status) {
+                            val downloadPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
+                            val targetPackage = downloadPrefs.getString("package_${item.id}", "").orEmpty()
+                            val targetVersion = downloadPrefs.getLong("version_${item.id}", 0L)
+                            val installedVersion = if (item.status == DownloadManager.STATUS_SUCCESSFUL && targetPackage.isNotBlank())
+                                installedHayStoreVersionCode(context, targetPackage) else null
+                            val alreadyInstalled = installedVersion != null && targetVersion > 0L && installedVersion >= targetVersion
+                            val stateLabel = if (alreadyInstalled) "Yüklendi • v${downloadPrefs.getString("version_name_${item.id}", "").orEmpty()}" else when(item.status) {
                                 DownloadManager.STATUS_PENDING -> "Sırada"
                                 DownloadManager.STATUS_RUNNING -> "İndiriliyor"
                                 DownloadManager.STATUS_PAUSED -> "Duraklatıldı"
-                                DownloadManager.STATUS_SUCCESSFUL -> "Tamamlandı"
+                                DownloadManager.STATUS_SUCCESSFUL -> "İndirme tamamlandı"
                                 DownloadManager.STATUS_FAILED -> "Başarısız"
                                 else -> "Hazırlanıyor"
                             }
@@ -868,7 +877,7 @@ fun HayStorePage(onBack: () -> Unit) {
                                         modifier = Modifier.weight(1f))
                                     val pendingPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
                                     val expectedSha = pendingPrefs.getString("sha_${item.id}", "").orEmpty()
-                                    if (item.status == DownloadManager.STATUS_SUCCESSFUL && expectedSha.isNotBlank()) {
+                                    if (item.status == DownloadManager.STATUS_SUCCESSFUL && expectedSha.isNotBlank() && !alreadyInstalled) {
                                         GlassButton("Kur", Icons.Rounded.Verified, onClick = {
                                             runCatching {
                                                 val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -894,7 +903,9 @@ fun HayStorePage(onBack: () -> Unit) {
                                         onClick = {
                                             runCatching {
                                                 (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(item.id)
-                                                pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}").apply()
+                                                pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
+                                                    .remove("package_${item.id}").remove("version_${item.id}")
+                                                    .remove("version_name_${item.id}").apply()
                                                 catalogMessage = if (item.status == DownloadManager.STATUS_SUCCESSFUL) "İndirme geçmişi temizlendi." else "İndirme iptal edildi."
                                             }.onFailure { catalogMessage = it.message ?: "İndirme kaldırılamadı." }
                                         }
