@@ -931,6 +931,13 @@ fun HayStorePage(onBack: () -> Unit) {
                                 }
                             }
                         }
+                        Text("PAKET VE CİHAZ UYUMLULUĞU", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text(
+                            detailApp.packageName.ifBlank { "Paket adı belirtilmemiş" } +
+                                " • Minimum Android API " + if (detailApp.minSdk > 0) detailApp.minSdk else "bilinmiyor",
+                            color = themeColor(Color(0xFFB7C7D9), LocalTheme.current), fontSize = 9.sp
+                        )
                         Text("AÇIKLAMA", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
                             fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                         Text(detailApp.description.ifBlank { detailApp.summary.ifBlank { "Geliştirici açıklama eklememiş." } },
@@ -994,6 +1001,20 @@ fun HayStorePage(onBack: () -> Unit) {
                         } else {
                             Text("Sürüm geçmişi bulunamadı. Güncel sürüm: " + detailApp.versionName,
                                 color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        }
+                        if (chosenRelease?.date?.isNotBlank() == true) {
+                            Text("Yayın tarihi: " + chosenRelease.date,
+                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        }
+                        if (!chosenRelease?.notes.isNullOrBlank()) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                                .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(11.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("BU SÜRÜMDEKİ YENİLİKLER", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                                    fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                Text(chosenRelease?.notes.orEmpty().take(2400),
+                                    color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp)
+                            }
                         }
                         if (selectedApk != null) {
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
