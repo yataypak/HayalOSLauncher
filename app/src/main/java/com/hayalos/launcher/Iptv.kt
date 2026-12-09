@@ -3096,8 +3096,17 @@ private fun IptvPlayerScreen(
     var youtubeCurrentSecond by remember(entry.id) { mutableStateOf(0f) }
     var youtubePlaybackError by remember(entry.id) { mutableStateOf("") }
     var overlayVisible by remember { mutableStateOf(false) }
+    var epgClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     val controlsFocusRequester = remember { FocusRequester() }
     val listFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(entry.id, entry.kind, epgPrograms, overlayVisible) {
+        if (entry.kind == "live" && overlayVisible && epgPrograms.isNotEmpty()) {
+            while (true) {
+                epgClockMillis = System.currentTimeMillis()
+                delay(30_000L)
+            }
+        }
+    }
     LaunchedEffect(overlayVisible) {
         if (overlayVisible) {
             delay(180)
@@ -3213,6 +3222,13 @@ private fun IptvPlayerScreen(
     val currentIndex = visibleItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
     val playbackItems = visibleItems.filter { it.streamUrl.isNotBlank() }
     val playbackIndex = playbackItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+    val currentEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, epgClockMillis) {
+        if (entry.kind != "live") null else epgPrograms.firstOrNull { program ->
+            (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
+                else program.channelId.equals(entry.name.trim(), true)) &&
+                epgClockMillis >= program.startMillis && epgClockMillis < program.endMillis
+        }
+    }
     var retryCount by remember(entry.streamUrl) { mutableStateOf(0) }
     DisposableEffect(exoPlayer, entry.id, visibleItems) {
         val listener = object : androidx.media3.common.Player.Listener {
@@ -3450,6 +3466,36 @@ private fun IptvPlayerScreen(
                         color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 7.sp)
                 }
                 Text(entry.name, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 8.sp, maxLines = 1)
+                if (selectedKind == "live" && currentEpgProgram != null) {
+                    val program = currentEpgProgram
+                    val progress = ((epgClockMillis - program.startMillis).toFloat() /
+                        (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                            .background(LocalTheme.current.hues.a.copy(alpha = .12f))
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("ŞİMDİ", color = LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                        Text(program.title, color = Color.White, fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(timeFormat.format(java.util.Date(program.startMillis)), color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text(timeFormat.format(java.util.Date(program.endMillis)), color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
+                        }
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(5.dp))
+                            .background(Color.White.copy(alpha = .14f))) {
+                            Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
+                                .background(LocalTheme.current.hues.a, RoundedCornerShape(5.dp)))
+                        }
+                    }
+                } else if (selectedKind == "live") {
+                    Text("Şu anda yayınlanan program bilgisi bulunamadı.",
+                        color = themeColor(Color(0xFF9EADBF), LocalTheme.current), fontSize = 7.sp,
+                        maxLines = 2)
+                }
                 if (selectedKind == "movie" || selectedKind == "series" || selectedKind == "episode") {
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
@@ -3584,7 +3630,7 @@ private fun IptvPlayerScreen(
                     IptvPlayerAction("Kapat", false) { overlayVisible = false }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IptvPlayerAction("‹ Önceki", false, Modifier.weight(1f)) {
+                    IptvPlayerAction("‹ Önceki", false, Modifier.weight(1f).focusRequester(controlsFocusRequester)) {
                         playbackItems.getOrNull(playbackIndex - 1)?.let(onSelect)
                     }
                     IptvPlayerAction("−10 sn", false, Modifier.weight(1f)) {
