@@ -174,17 +174,19 @@ internal fun LiveTvExperience(
             if(route == LiveRoute.LIVE || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
                 LazyColumn(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     items(categoryGroups) { category ->
+                        val localized = localizedLiveCategory(category)
                         val icon = when {
-                            category.contains("spor",true) -> Icons.Rounded.SportsSoccer
-                            category.contains("haber",true) -> Icons.Rounded.Newspaper
-                            category.contains("belgesel",true) -> Icons.Rounded.Public
-                            category.contains("çocuk",true) -> Icons.Rounded.ChildCare
-                            category.contains("film",true) -> Icons.Rounded.Movie
-                            category.contains("dizi",true) -> Icons.Rounded.VideoLibrary
-                            category.contains("müzik",true) -> Icons.Rounded.MusicNote
+                            localized.first.contains("spor",true) -> Icons.Rounded.SportsSoccer
+                            localized.first.contains("haber",true) -> Icons.Rounded.Newspaper
+                            localized.first.contains("belgesel",true) -> Icons.Rounded.Public
+                            localized.first.contains("çocuk",true) -> Icons.Rounded.ChildCare
+                            localized.first.contains("film",true) -> Icons.Rounded.Movie
+                            localized.first.contains("dizi",true) -> Icons.Rounded.VideoLibrary
+                            localized.first.contains("müzik",true) -> Icons.Rounded.MusicNote
+                            localized.second != null -> Icons.Rounded.Public
                             else -> Icons.Rounded.Folder
                         }
-                        LiveCategoryItem(category, icon, group==category, sidebarCompact, accent) { group=category }
+                        LiveCategoryItem(localized.first, icon, group==category, sidebarCompact, accent, flag = localized.second) { group=category }
                     }
                 }
             } else Spacer(Modifier.weight(1f))
@@ -241,7 +243,7 @@ internal fun LiveTvExperience(
                             SourceTypeCard("XTREAM CODES", "Sunucu + hesap", Icons.Rounded.Dns, accent, Modifier.weight(1f)) {
                                 sourceKind = "xtream"; sourceTitle = ""; sourceUrl = ""; editingSource = null; showSourceWizard = true
                             }
-                            SourceTypeCard("JSON", "Katalog / API", Icons.Rounded.DataObject, accent, Modifier.weight(1f)) {
+                            SourceTypeCard("JSON", "Katalog / API", Icons.Rounded.Code, accent, Modifier.weight(1f)) {
                                 sourceKind = "json"; sourceTitle = ""; sourceUrl = ""; editingSource = null; showSourceWizard = true
                             }
                             SourceTypeCard("TEKİL YAYIN URL", "HLS / DASH / MP4", Icons.Rounded.Link, accent, Modifier.weight(1f)) {
@@ -303,7 +305,7 @@ internal fun LiveTvExperience(
                                             editingSource = null; showSourceWizard = true
                                         }
                                         CatalogSourceCard(
-                                            "YEREL DOSYA", "Cihazdan seç", ".m3u • .m3u8 • .json • .xml",
+                                            "YEREL DOSYA", "Cihazdan seç", ".m3u • .m3u8 • .json",
                                             Icons.Rounded.FolderOpen, accent, Modifier.weight(1f)
                                         ) { sourceFilePicker.launch(arrayOf("*/*")) }
                                     }
@@ -713,6 +715,51 @@ private fun DestinationCard(
     }
 }
 
+private fun localizedLiveCategory(raw: String): Pair<String, String?> {
+    val key = raw.trim().lowercase()
+    val countries = mapOf(
+        "tr" to ("Türkiye" to "🇹🇷"), "turkey" to ("Türkiye" to "🇹🇷"), "türkiye" to ("Türkiye" to "🇹🇷"),
+        "us" to ("ABD" to "🇺🇸"), "usa" to ("ABD" to "🇺🇸"), "united states" to ("ABD" to "🇺🇸"),
+        "gb" to ("Birleşik Krallık" to "🇬🇧"), "uk" to ("Birleşik Krallık" to "🇬🇧"), "united kingdom" to ("Birleşik Krallık" to "🇬🇧"),
+        "de" to ("Almanya" to "🇩🇪"), "germany" to ("Almanya" to "🇩🇪"),
+        "fr" to ("Fransa" to "🇫🇷"), "france" to ("Fransa" to "🇫🇷"),
+        "it" to ("İtalya" to "🇮🇹"), "italy" to ("İtalya" to "🇮🇹"),
+        "es" to ("İspanya" to "🇪🇸"), "spain" to ("İspanya" to "🇪🇸"),
+        "ru" to ("Rusya" to "🇷🇺"), "russia" to ("Rusya" to "🇷🇺"),
+        "nl" to ("Hollanda" to "🇳🇱"), "netherlands" to ("Hollanda" to "🇳🇱"),
+        "gr" to ("Yunanistan" to "🇬🇷"), "greece" to ("Yunanistan" to "🇬🇷"),
+        "az" to ("Azerbaycan" to "🇦🇿"), "azerbaijan" to ("Azerbaycan" to "🇦🇿"),
+        "jp" to ("Japonya" to "🇯🇵"), "japan" to ("Japonya" to "🇯🇵"),
+        "kr" to ("Güney Kore" to "🇰🇷"), "south korea" to ("Güney Kore" to "🇰🇷"),
+        "cn" to ("Çin" to "🇨🇳"), "china" to ("Çin" to "🇨🇳"),
+        "br" to ("Brezilya" to "🇧🇷"), "brazil" to ("Brezilya" to "🇧🇷"),
+        "ca" to ("Kanada" to "🇨🇦"), "canada" to ("Kanada" to "🇨🇦"),
+        "au" to ("Avustralya" to "🇦🇺"), "australia" to ("Avustralya" to "🇦🇺"),
+        "in" to ("Hindistan" to "🇮🇳"), "india" to ("Hindistan" to "🇮🇳"),
+        "pk" to ("Pakistan" to "🇵🇰"), "pakistan" to ("Pakistan" to "🇵🇰"),
+        "ua" to ("Ukrayna" to "🇺🇦"), "ukraine" to ("Ukrayna" to "🇺🇦"),
+        "pt" to ("Portekiz" to "🇵🇹"), "portugal" to ("Portekiz" to "🇵🇹")
+    )
+    countries[key]?.let { return it }
+    val categories = mapOf(
+        "news" to "Haber", "sports" to "Spor", "sport" to "Spor", "movies" to "Filmler",
+        "movie" to "Filmler", "series" to "Diziler", "kids" to "Çocuk", "children" to "Çocuk",
+        "documentary" to "Belgesel", "documentaries" to "Belgesel", "music" to "Müzik",
+        "entertainment" to "Eğlence", "education" to "Eğitim", "general" to "Genel",
+        "lifestyle" to "Yaşam", "travel" to "Gezi", "business" to "İş Dünyası",
+        "weather" to "Hava Durumu", "classic" to "Klasik", "animation" to "Animasyon",
+        "comedy" to "Komedi", "drama" to "Dram", "action" to "Aksiyon",
+        "thriller" to "Gerilim", "romance" to "Romantik", "horror" to "Korku",
+        "religious" to "Dini", "science" to "Bilim", "family" to "Aile"
+    )
+    categories[key]?.let { return it to null }
+    val flagCode = Regex("(?i)\\b([a-z]{2})\\b").find(key)?.groupValues?.get(1)
+    if (flagCode != null && countries[flagCode] != null) return countries.getValue(flagCode)
+    val title = raw.replace('_', ' ').replace('-', ' ').trim()
+        .replace(Regex("\\s+"), " ")
+    return title to null
+}
+
 @Composable private fun LiveTopTab(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -741,6 +788,7 @@ private fun DestinationCard(
     selected: Boolean,
     compact: Boolean,
     accent: Color,
+    flag: String? = null,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -752,7 +800,8 @@ private fun DestinationCard(
         .padding(horizontal=if(compact) 0.dp else 9.dp),
         verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=if(compact) Arrangement.Center else Arrangement.spacedBy(9.dp)) {
-        Icon(icon,null,tint=if(selected || focused) accent else Color(0xFF9EADC2),modifier=Modifier.size(17.dp))
+        if (flag != null) Text(flag, fontSize = 14.sp)
+        else Icon(icon,null,tint=if(selected || focused) accent else Color(0xFF9EADC2),modifier=Modifier.size(17.dp))
         if(!compact) Text(label,color=if(selected || focused) Color.White else Color(0xFFB7C4D5),fontSize=9.sp,
             fontWeight=if(selected) FontWeight.Bold else FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
