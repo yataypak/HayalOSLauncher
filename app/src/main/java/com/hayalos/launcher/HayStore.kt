@@ -220,8 +220,10 @@ private object HayStoreReviewStore {
 
 private object HayStoreApi {
     private fun root(base: String) = base.trim().trimEnd('/').also {
-        require(it.startsWith("https://") || it.startsWith("http://")) {
-            "Geçerli bir mağaza sunucu adresi gir."
+        val parsed = runCatching { Uri.parse(it) }.getOrNull()
+        require(parsed?.scheme.equals("https", true) && !parsed?.host.isNullOrBlank() &&
+            parsed?.userInfo == null && parsed?.fragment == null) {
+            "Mağaza hesabı ve indirmeler için geçerli, güvenli bir HTTPS sunucu adresi gir."
         }
     }
 
@@ -1589,6 +1591,15 @@ class HayStoreDownloadReceiver : BroadcastReceiver() {
         val appName = pending.getString("app_$id", "Uygulama").orEmpty()
         if (expectedSha.isBlank()) return
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val downloadStatus = runCatching {
+            manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                else DownloadManager.STATUS_FAILED
+            }
+        }.getOrDefault(DownloadManager.STATUS_FAILED)
+        // Keep retry metadata for network/storage failures; the download screen offers a retry action.
+        if (downloadStatus == DownloadManager.STATUS_FAILED || downloadStatus == DownloadManager.STATUS_PAUSED) return
+        if (downloadStatus != DownloadManager.STATUS_SUCCESSFUL) return
         val apkUri = runCatching { manager.getUriForDownloadedFile(id) }.getOrNull()
         if (apkUri == null || !runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)) {
             manager.remove(id)
