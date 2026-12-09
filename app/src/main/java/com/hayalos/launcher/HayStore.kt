@@ -988,12 +988,15 @@ fun HayStorePage(onBack: () -> Unit) {
                                             color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 8.sp, maxLines = 1)
                                     }
                                     Text("AÇ  →", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                    GlassButton("Yönet", Icons.Rounded.Apps, onClick = {
-                                        runCatching {
-                                            context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                Uri.fromParts("package", resolve.activityInfo.packageName, null)))
-                                        }.onFailure { message = "Uygulama ayarları açılamadı." }
-                                    })
+                                    Text("YÖNET", color = LocalTheme.current.hues.a, fontSize = 8.sp,
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                runCatching {
+                                                    context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                        Uri.fromParts("package", resolve.activityInfo.packageName, null)))
+                                                }.onFailure { message = "Uygulama ayarları açılamadı." }
+                                            }.padding(horizontal = 8.dp, vertical = 9.dp))
                                 }
                             }
                         }
