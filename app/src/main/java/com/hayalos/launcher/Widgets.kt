@@ -179,6 +179,71 @@ fun tileShape(kind: Int, r: Dp): androidx.compose.ui.graphics.Shape = when (kind
     else -> RoundedCornerShape(r)
 }
 
+/** HayalOS ortak bölüm başlığı: kesik kenar, tema rengi ve kumanda uyumlu geri kontrolü. */
+@Composable
+fun HayalSectionHeader(
+    title: String,
+    subtitle: String,
+    onBack: () -> Unit,
+    trailing: @Composable () -> Unit = {}
+) {
+    val theme = LocalTheme.current
+    val shape = androidx.compose.foundation.shape.CutCornerShape(10.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        FocusBox(Modifier.size(width = 42.dp, height = 38.dp), shape, onClick = onBack) { focused ->
+            Box(
+                Modifier.fillMaxSize().clip(shape)
+                    .background(if (focused) theme.hues.a.copy(alpha = .30f) else theme.panelFill)
+                    .border(if (focused) 2.dp else 1.dp, if (focused) theme.hues.a else theme.border1.copy(alpha = .72f), shape),
+                contentAlignment = Alignment.Center
+            ) { Text("‹", color = if (focused) Color.White else theme.hues.a, fontSize = 28.sp, fontWeight = FontWeight.Light) }
+        }
+        Column(
+            Modifier.weight(1f).clip(shape)
+                .background(Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = .18f), theme.panelFill, theme.hues.b.copy(alpha = .12f))))
+                .border(1.dp, theme.hues.a.copy(alpha = .42f), shape)
+                .padding(horizontal = 13.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(title.uppercase(Locale("tr")), color = theme.hues.a, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp, maxLines = 1)
+            Text(subtitle, color = if (theme.light) Color(0xFF526174) else Color(0xFF9EACC0), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        trailing()
+    }
+}
+
+/** Kesik kenarlı, tema paletine bağlı kategori/sekme düğmesi. */
+@Composable
+fun HayalCategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val theme = LocalTheme.current
+    val shape = androidx.compose.foundation.shape.CutCornerShape(7.dp)
+    FocusBox(modifier.height(34.dp).widthIn(min = 54.dp), shape, selected = selected, onClick = onClick) { focused ->
+        Box(
+            Modifier.fillMaxSize().clip(shape)
+                .background(
+                    if (selected || focused) Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = .92f), theme.hues.b.copy(alpha = .78f)))
+                    else Brush.horizontalGradient(listOf(theme.panelFill.copy(alpha = .96f), theme.hues.b.copy(alpha = .13f)))
+                )
+                .border(if (focused) 2.dp else 1.dp, if (selected || focused) theme.hues.a else theme.border1.copy(alpha = .58f), shape)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(label, color = if (selected || focused) Color.White else if (theme.light) Color(0xFF344255) else Color(0xFFD5DFEC),
+                fontSize = 9.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
 fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true) {
@@ -1052,7 +1117,10 @@ private fun ReferenceDockTile(
         Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
         Color(0xFF267C9B), Color(0xFF8A315B)
     )
-    val accent = referenceDockPalette[tileIndex.mod(referenceDockPalette.size)]
+    // Referans renkleri yalnızca özgün Mosaic temasında kullanılır.
+    // Diğer temalarda bütün dock kutuları seçili temanın ana/ikincil renklerinden üretilir.
+    val accent = if (activeTheme.id == "midnight") referenceDockPalette[tileIndex.mod(referenceDockPalette.size)]
+        else if (tileIndex % 2 == 0) activeTheme.hues.a else activeTheme.hues.b
     val secondary = Color(
         red = (accent.red * .72f).coerceIn(0f, 1f),
         green = (accent.green * .72f).coerceIn(0f, 1f),
@@ -1119,6 +1187,9 @@ private fun ReferenceDockTile(
 @Composable
 private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
     val shape = remember { ReferenceDockTileShape() }
+    val theme = LocalTheme.current
+    val accent = if (theme.id == "midnight") Color(0xFFE4B93F) else theme.hues.a
+    val deep = if (theme.id == "midnight") Color(0xFF8D6418) else theme.hues.b
     FocusBox(
         Modifier.width(tileWidth).height(34.dp),
         shape,
@@ -1128,13 +1199,13 @@ private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
             Modifier.fillMaxSize().clip(shape)
                 .background(
                     Brush.verticalGradient(
-                        if (focused) listOf(Color(0xFFFFE7A0), Color(0xFFD9A52D))
-                        else listOf(Color(0xFFE4B93F), Color(0xFF8D6418))
+                        if (focused) listOf(accent.copy(alpha = 1f), theme.hues.c)
+                        else listOf(accent.copy(alpha = .94f), deep.copy(alpha = .96f))
                     )
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
-                    Color(0xFFFFE9A6).copy(alpha = if (focused) 1f else .82f),
+                    if (focused) Color.White else accent.copy(alpha = .9f),
                     shape
                 )
                 .padding(vertical = 1.dp),
@@ -1144,12 +1215,12 @@ private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
             Icon(
                 Icons.Rounded.Apps,
                 contentDescription = "Tüm uygulamalar",
-                tint = Color(0xFF211B0D),
+                tint = Color.White,
                 modifier = Modifier.size(iconSize.coerceIn(18.dp, 22.dp))
             )
             Text(
                 "TÜMÜ",
-                color = Color(0xFF211B0D),
+                color = Color.White,
                 fontSize = 6.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1
