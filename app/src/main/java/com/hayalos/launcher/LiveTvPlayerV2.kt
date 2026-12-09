@@ -289,7 +289,31 @@ internal fun LiveTvCinemaPlayerV2(
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(bg)
+            // Kumanda sol/sağ tuşları, odak alt kontrol çubuğundaki bir düğmedeyken
+            // bile kanal değiştirmeye devam eder. Çift ekranda ise önce aktif panel seçilir.
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || channelListVisible || mini) {
+                    return@onPreviewKeyEvent false
+                }
+                when (event.key) {
+                    Key.DirectionLeft -> {
+                        if (split) activePane = 0
+                        else if (isLive) selectAdjacentChannel(-1)
+                        else seekBy(-10_000L)
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        if (split) activePane = 1
+                        else if (isLive) selectAdjacentChannel(1)
+                        else seekBy(10_000L)
+                        true
+                    }
+                    else -> false
+                }
+            }
+    ) {
         val compactPlayer = maxWidth < 600.dp
         if (mini) {
             Box(Modifier.fillMaxSize().background(bg)) {
