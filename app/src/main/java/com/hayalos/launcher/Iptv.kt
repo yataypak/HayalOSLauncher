@@ -3470,6 +3470,7 @@ private fun IptvPlayerScreen(
     var epgClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     val controlsFocusRequester = remember { FocusRequester() }
     val listFocusRequester = remember { FocusRequester() }
+    var playerFocusTarget by remember { mutableStateOf("list") }
     LaunchedEffect(entry.id, entry.kind, epgPrograms, overlayVisible) {
         if (entry.kind == "live" && overlayVisible && epgPrograms.isNotEmpty()) {
             while (true) {
@@ -3478,11 +3479,16 @@ private fun IptvPlayerScreen(
             }
         }
     }
-    LaunchedEffect(overlayVisible) {
+    LaunchedEffect(overlayVisible, playerFocusTarget) {
         if (overlayVisible) {
             delay(180)
-            runCatching { listFocusRequester.requestFocus() }
-                .onFailure { runCatching { controlsFocusRequester.requestFocus() } }
+            if (playerFocusTarget == "controls") {
+                runCatching { controlsFocusRequester.requestFocus() }
+                    .onFailure { runCatching { listFocusRequester.requestFocus() } }
+            } else {
+                runCatching { listFocusRequester.requestFocus() }
+                    .onFailure { runCatching { controlsFocusRequester.requestFocus() } }
+            }
         }
     }
     // Oynatıcı bilgi ve kontrol katmanı, kumanda etkileşimi kesilince kendini gizler.
@@ -3735,13 +3741,17 @@ private fun IptvPlayerScreen(
                                 true
                             }
                         }
-                        androidx.compose.ui.input.key.Key.DirectionLeft,
+                        androidx.compose.ui.input.key.Key.DirectionLeft -> {
+                            // Sol tuşu her zaman kanal gezginine odaklanır.
+                            playerFocusTarget = "list"
+                            overlayVisible = true
+                            true
+                        }
                         androidx.compose.ui.input.key.Key.DirectionRight -> {
-                            if (overlayVisible) false else {
-                                // Sol/sağ, video üzerindeki kanal listesi ve kontrol katmanını açar.
-                                overlayVisible = true
-                                true
-                            }
+                            // Sağ tuşu oynatıcı kumanda çubuğuna odaklanır.
+                            playerFocusTarget = "controls"
+                            overlayVisible = true
+                            true
                         }
                         androidx.compose.ui.input.key.Key.MediaPrevious -> {
                             if (selectedKind == "live") {
