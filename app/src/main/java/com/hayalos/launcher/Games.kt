@@ -229,10 +229,11 @@ private fun GameTag(label: String) {
 
 @Composable
 private fun GameBoardHeader(title: String, status: String, onExit: () -> Unit) {
+    val screenWidth = LocalConfiguration.current.screenWidthDp
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Ink.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(status, color = Ink.muted, fontSize = 10.sp)
+            Text(title, color = Ink.text, fontSize = if (screenWidth >= 1200) 28.sp else 19.sp, fontWeight = FontWeight.Bold)
+            Text(status, color = Ink.muted, fontSize = if (screenWidth >= 1200) 13.sp else 10.sp)
         }
         GlassButton("Oyun seç", Icons.Rounded.GridView, onClick = onExit)
     }
