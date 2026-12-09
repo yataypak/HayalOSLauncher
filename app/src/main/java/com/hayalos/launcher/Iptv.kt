@@ -2166,6 +2166,15 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                                     color = themeColor(Color(0xFFB8C4D3), LocalTheme.current),
                                                                     fontSize = 8.sp, maxLines = 1,
                                                                     overflow = TextOverflow.Ellipsis)
+                                                                if (now != null) {
+                                                                    val channelProgress = ((liveClockMillis - now.startMillis).toFloat() /
+                                                                        (now.endMillis - now.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                                                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
+                                                                        .background(Color.White.copy(alpha = .12f))) {
+                                                                        Box(Modifier.fillMaxWidth(channelProgress).fillMaxHeight()
+                                                                            .background(LocalTheme.current.hues.a, CircleShape))
+                                                                    }
+                                                                }
                                                             }
                                                             if (IptvVault.isFavorite(favorites, channel.id, channel.sourceId)) {
                                                                 Text("★", color = Color(0xFFFFD36F), fontSize = 11.sp)
