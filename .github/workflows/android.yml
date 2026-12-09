@@ -1,4 +1,5 @@
 name: HayalOS Android APK
+# Rebuild the restored pre-new-sections baseline.
 
 on:
   push:
