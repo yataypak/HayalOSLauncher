@@ -43,7 +43,7 @@ internal fun LiveTvExperience(
     favorites: Set<String>, loading: Boolean, error: String, sourceTestId: String, sourceTestMessage: String, onBack: () -> Unit,
     onAddSource: () -> Unit, onCreateSource: (IptvSource) -> Unit, onUpdateSource: (IptvSource) -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
     onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
-    onRemoveSource: (String) -> Unit, onPlay: (IptvEntry) -> Unit,
+    onRemoveSource: (String) -> Unit, onLoadEpisodes: (IptvEntry) -> Unit, onPlay: (IptvEntry) -> Unit,
     onFavorite: (String, String) -> Unit
 ) {
     var route by remember { mutableStateOf(if(settingsOnly) LiveRoute.SETTINGS else LiveRoute.LIVE) }
@@ -52,6 +52,7 @@ internal fun LiveTvExperience(
     var previewKey by remember { mutableStateOf("") }
     var showSourceWizard by remember { mutableStateOf(false) }
     var editingSource by remember { mutableStateOf<IptvSource?>(null) }
+    var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var pendingDeleteSource by remember { mutableStateOf<IptvSource?>(null) }
     var sourceKind by remember { mutableStateOf("m3u") }
     var sourceTitle by remember { mutableStateOf("") }
@@ -75,7 +76,9 @@ internal fun LiveTvExperience(
     var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 700
     val active = sources.firstOrNull { it.id == activeSourceId }
-    val visible = remember(entries, route, search, group, favorites) {
+    val visible = if(selectedSeries != null) {
+        entries.filter { it.kind == "episode" && it.seriesId == selectedSeries?.seriesId && it.sourceId == selectedSeries?.sourceId }
+    } else remember(entries, route, search, group, favorites) {
         entries.filter { e ->
             val kind = when(route) {
                 LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
@@ -193,7 +196,16 @@ internal fun LiveTvExperience(
                     }
                 }
                 else -> {
-                    if(route == LiveRoute.GUIDE) {
+                    if(selectedSeries != null) {
+                        LiveSeriesDetail(
+                            series = selectedSeries!!,
+                            episodes = visible,
+                            loading = loading,
+                            accent = accent,
+                            onBack = { selectedSeries = null },
+                            onPlay = onPlay
+                        )
+                    } else if(route == LiveRoute.GUIDE) {
                         LiveGuideTimeline(
                             entries = visible,
                             programs = programs,
@@ -272,7 +284,13 @@ internal fun LiveTvExperience(
                                 }
                                 Text(item.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                 Text(item.description.ifBlank { item.group.ifBlank { "HayalOS yayın kütüphanesi" } }, color = Color(0xFFB0BDCC), fontSize = 10.sp, maxLines = 3)
-                                LiveAction(if(item.kind == "live") "Şimdi izle" else "Oynat", Icons.Rounded.PlayArrow, accent) { onPlay(item) }
+                                LiveAction(if(item.kind == "live") "Şimdi izle" else if(item.kind == "series") "Dizi detayları" else "Oynat",
+                                    Icons.Rounded.PlayArrow, accent) {
+                                    if(item.kind == "series" && item.seriesId.isNotBlank()) {
+                                        selectedSeries = item
+                                        onLoadEpisodes(item)
+                                    } else onPlay(item)
+                                }
                             }
                         }
                     }
