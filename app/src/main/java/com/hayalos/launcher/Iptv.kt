@@ -3690,6 +3690,9 @@ private fun IptvPlayerScreen(
                 runCatching { listFocusRequester.requestFocus() }
                     .onFailure { runCatching { controlsFocusRequester.requestFocus() } }
             }
+        } else {
+            delay(80)
+            runCatching { playerRootFocusRequester.requestFocus() }
         }
     }
     // Oynatıcı bilgi ve kontrol katmanı, kumanda etkileşimi kesilince kendini gizler.
