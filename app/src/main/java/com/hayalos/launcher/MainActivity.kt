@@ -315,6 +315,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     var remoteTapCounts by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
+    var menuDownAt by remember { mutableStateOf(0L) }
+    var menuLastTapAt by remember { mutableStateOf(0L) }
+    var pendingMenuAction by remember { mutableStateOf<Job?>(null) }
 
 
     LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
@@ -384,7 +387,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
-    BackHandler(enabled = true) {
+    BackHandler(enabled = page != "home" || renaming != null || noteEdit || quick || sheet != null) {
         when {
             // Kapatma sırası, aşağıdaki çizim sırasıyla aynı olmalı:
             // yeniden adlandırma > not düzenleme > hızlı ayarlar > uygulama menüsü.
@@ -471,16 +474,48 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         Box(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && native.repeatCount == 0 && page != "keytest") {
-                    when {
-                        renaming != null -> renaming = null
-                        noteEdit -> noteEdit = false
-                        quick -> quick = false
-                        sheet != null -> sheet = null
-                        page == "home" -> page = "control"
-                        page == "control" -> page = "home"
-                        // Diğer ekranlarda Menu tuşu FocusBox uzun basma davranışına ulaşabilsin.
-                        else -> return@onPreviewKeyEvent false
+                if (e.key == Key.Menu && page != "keytest") {
+                    if (e.type == KeyEventType.KeyDown) {
+                        if (native.repeatCount == 0) menuDownAt = native.downTime
+                        true
+                    } else if (e.type == KeyEventType.KeyUp) {
+                        val now = SystemClock.elapsedRealtime()
+                        when {
+                            renaming != null -> { renaming = null; pendingMenuAction?.cancel() }
+                            noteEdit -> { noteEdit = false; pendingMenuAction?.cancel() }
+                            quick -> { quick = false; pendingMenuAction?.cancel() }
+                            sheet != null -> { sheet = null; pendingMenuAction?.cancel() }
+                            menuLastTapAt > 0L && now - menuLastTapAt <= 430L -> {
+                                pendingMenuAction?.cancel()
+                                pendingMenuAction = null
+                                menuLastTapAt = 0L
+                                page = "recent"
+                            }
+                            else -> {
+                                menuLastTapAt = now
+                                pendingMenuAction?.cancel()
+                                pendingMenuAction = remoteScope.launch {
+                                    delay(440L)
+                                    if (menuLastTapAt == now) {
+                                        appsTab = "Tümü"
+                                        page = "apps"
+                                        menuLastTapAt = 0L
+                                    }
+                                    pendingMenuAction = null
+                                }
+                            }
+                        }
+                        true
+                    } else true
+                } else if (native.keyCode == android.view.KeyEvent.KEYCODE_HOME &&
+                    e.type == KeyEventType.KeyUp && native.eventTime - native.downTime >= 600L) {
+                    // Bazı TV kumandaları HOME olayını işletim sistemine ayırır; olay
+                    // uygulamaya ulaştığında uzun basış ekran görüntüsü kısayolunu çalıştır.
+                    if (HayalRemoteAccessibilityService.connected) {
+                        ctx.sendBroadcast(Intent(HayalRemoteAccessibilityService.ACTION_TAKE_SCREENSHOT).setPackage(ctx.packageName))
+                    } else {
+                        Toast.makeText(ctx, "Ekran görüntüsü için HayalOS Sistem Uygulama Değiştirici erişilebilirlik iznini etkinleştir.", Toast.LENGTH_LONG).show()
+                        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                     }
                     true
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
