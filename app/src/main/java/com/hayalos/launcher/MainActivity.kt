@@ -62,6 +62,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
+    private val remoteShortcutSignal = mutableIntStateOf(0)
+    private val remoteShortcutAction = mutableStateOf("")
     private val suMicrophonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
             .edit().putBoolean("voice_allowed", granted).apply()
@@ -97,7 +99,7 @@ class MainActivity : ComponentActivity() {
         }
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
-        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
+        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue, remoteShortcutSignal.intValue, remoteShortcutAction.value) }
         // TV açılışında SU sesli komutları için mikrofon iznini kullanıcıdan iste.
         // İzin verilmesi tek başına mikrofonu dinlemeye başlatmaz; SU içindeki dinleme tercihi ayrıca açılır.
         if (isTvDevice && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -124,13 +126,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra("open_update_center", false)) updateSignal.intValue++
-        else if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
+        when {
+            intent.getBooleanExtra("open_update_center", false) -> updateSignal.intValue++
+            intent.getBooleanExtra("open_apps", false) -> {
+                remoteShortcutAction.value = "apps"
+                remoteShortcutSignal.intValue++
+            }
+            intent.hasCategory(Intent.CATEGORY_HOME) -> homeSignal.intValue++
+        }
     }
 }
 
 @Composable
-fun HayalApp(homeSignal: Int, updateSignal: Int) {
+fun HayalApp(homeSignal: Int, updateSignal: Int, remoteShortcutSignal: Int, remoteShortcutAction: String) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
@@ -387,6 +395,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
+    LaunchedEffect(remoteShortcutSignal) {
+        if (remoteShortcutSignal > 0) {
+            when (remoteShortcutAction) {
+                "apps" -> { appsTab = "Tümü"; page = "apps"; sheet = null }
+            }
+        }
+    }
     BackHandler(enabled = page != "home" || renaming != null || noteEdit || quick || sheet != null) {
         when {
             // Kapatma sırası, aşağıdaki çizim sırasıyla aynı olmalı:
