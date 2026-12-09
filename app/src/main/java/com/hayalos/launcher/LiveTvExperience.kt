@@ -21,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 
 private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     LIVE("Canlı TV", Icons.Rounded.LiveTv), GUIDE("TV Rehberi", Icons.Rounded.Tv),
@@ -71,6 +74,11 @@ internal fun LiveTvExperience(
     var sourceError by remember { mutableStateOf("") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
+    val sideNavFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(120)
+        runCatching { sideNavFocusRequester.requestFocus() }
+    }
     var autoPlay by remember { mutableStateOf(IptvPreferences.autoPlay(context)) }
     var autoNext by remember { mutableStateOf(IptvPreferences.autoNext(context)) }
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
@@ -121,11 +129,14 @@ internal fun LiveTvExperience(
                     Text("LIVE EXPERIENCE", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 }
             }
-            LiveRoute.entries.forEach { item ->
-                LiveNav(item.title, item.icon, route == item, compact, accent) { route = item; search = ""; group = "Tümü"; sourceFilter = "Tümü" }
+            LiveRoute.entries.forEachIndexed { index, item ->
+                LiveNav(item.title, item.icon, route == item, compact, accent,
+                    focusRequester = if (index == 0) sideNavFocusRequester else null) {
+                    route = item; search = ""; group = "Tümü"; sourceFilter = "Tümü"
+                }
             }
             Spacer(Modifier.weight(1f))
-            LiveNav("Ana sayfa", Icons.Rounded.ArrowBack, false, compact, accent, onBack)
+            LiveNav("Ana sayfa", Icons.Rounded.ArrowBack, false, compact, accent, onClick = onBack)
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -491,9 +502,10 @@ internal fun LiveTvExperience(
     }
 }
 
-@Composable private fun LiveNav(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, compact: Boolean, accent: Color, onClick: () -> Unit) {
+@Composable private fun LiveNav(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, compact: Boolean, accent: Color, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(45.dp).onFocusChanged { focused = it.isFocused }
+    Row(Modifier.then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+        .fillMaxWidth().height(45.dp).onFocusChanged { focused = it.isFocused }
         .clip(RoundedCornerShape(11.dp)).background(if(selected || focused) Color(0xFF203A51) else Color.Transparent)
         .border(if(selected || focused) 1.dp else 0.dp, if(selected || focused) accent else Color.Transparent, RoundedCornerShape(11.dp))
         .clickable(onClick = onClick).padding(horizontal = if(compact) 0.dp else 10.dp),
