@@ -2287,7 +2287,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             GlassButton("ÖNCEKİ", Icons.Rounded.ChevronLeft,
                                                 onClick = { guideDayOffset-- })
                                             GlassButton("BUGÜN", Icons.Rounded.Refresh, selected = guideDayOffset == 0,
-                                                onClick = { guideDayOffset = 0; guideTimelineScroll.animateScrollTo(0) })
+                                                onClick = { guideDayOffset = 0 })
                                             GlassButton("SONRAKİ", Icons.Rounded.ChevronRight,
                                                 onClick = { guideDayOffset++ })
                                         }
