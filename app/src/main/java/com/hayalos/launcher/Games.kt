@@ -77,12 +77,8 @@ fun GamesPage(onBack: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("OYUNLAR", color = Ink.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("Kumanda veya dokunmatik ekranla oyna", color = Ink.muted, fontSize = 11.sp)
-            }
-            GlassButton("Ana ekrana dön", Icons.Rounded.ArrowBack, onClick = { if (selected.isNotBlank()) selected = "" else onBack() })
+        HayalSectionHeader("Oyunlar", "Kumanda veya dokunmatik ekranla oyna", onBack = { if (selected.isNotBlank()) selected = "" else onBack() }) {
+            GlassButton("Oyun seç", Icons.Rounded.GridView, onClick = { if (selected.isNotBlank()) selected = "" else onBack() })
         }
         if (selected.isBlank()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,8 +129,11 @@ fun GamesPage(onBack: () -> Unit) {
 
 @Composable
 private fun GameTag(label: String) {
-    Box(Modifier.background(themeColor(Color(0x332D9CDB), LocalTheme.current), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-        Text(label, color = themeColor(Color(0xFFB9D8F7), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    Box(Modifier.clip(androidx.compose.foundation.shape.CutCornerShape(6.dp))
+        .background(LocalTheme.current.hues.a.copy(alpha = .14f))
+        .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .52f), androidx.compose.foundation.shape.CutCornerShape(6.dp))
+        .padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Text(label, color = LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = .45.sp)
     }
 }
 
