@@ -176,6 +176,15 @@ jobs:
           done
           exit 1
 
+      - name: Verify and report release signing certificate
+        if: ${{ steps.signing.outputs.available == 'true' }}
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
       - uses: actions/upload-artifact@v4
         if: ${{ steps.signing.outputs.available == 'true' }}
         with:
