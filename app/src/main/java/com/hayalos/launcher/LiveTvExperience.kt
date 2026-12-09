@@ -945,6 +945,14 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
             return countryName to flag
         }
     }
+    val englishCountryCode = java.util.Locale.getISOCountries().firstOrNull { code ->
+        java.util.Locale("", code).getDisplayCountry(java.util.Locale.ENGLISH).equals(raw.trim(), ignoreCase = true)
+    }
+    if (englishCountryCode != null) {
+        val countryName = java.util.Locale("", englishCountryCode).getDisplayCountry(java.util.Locale("tr"))
+        val flag = englishCountryCode.map { Character.toChars(0x1F1E6 + (it.code - 'A'.code)) }.joinToString("") { String(it) }
+        return countryName to flag
+    }
     val categories = mapOf(
         "news" to "Haber", "sports" to "Spor", "sport" to "Spor", "movies" to "Filmler",
         "movie" to "Filmler", "series" to "Diziler", "kids" to "Çocuk", "children" to "Çocuk",
@@ -955,7 +963,8 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
         "comedy" to "Komedi", "drama" to "Dram", "action" to "Aksiyon",
         "thriller" to "Gerilim", "romance" to "Romantik", "horror" to "Korku",
         "religious" to "Dini", "science" to "Bilim", "family" to "Aile",
-        "local" to "Yerel", "regional" to "Bölgesel", "international" to "Uluslararası",
+        "all" to "Tümü", "all channels" to "Tüm Kanallar", "favorites" to "Favoriler", "other" to "Diğer",
+        "channels" to "Kanallar", "local" to "Yerel", "regional" to "Bölgesel", "international" to "Uluslararası",
         "premium" to "Premium", "free" to "Ücretsiz", "entertainment" to "Eğlence",
         "reality" to "Reality", "food" to "Yemek", "cooking" to "Yemek", "health" to "Sağlık",
         "fitness" to "Spor ve Fitness", "technology" to "Teknoloji", "culture" to "Kültür",
@@ -969,7 +978,19 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
     if (flagCode != null && countries[flagCode] != null) return countries.getValue(flagCode)
     val title = raw.replace('_', ' ').replace('-', ' ').trim()
         .replace(Regex("\\s+"), " ")
-    return title to null
+    val wordTranslations = mapOf(
+        "news" to "Haber", "sports" to "Spor", "sport" to "Spor", "movies" to "Filmler",
+        "movie" to "Film", "series" to "Diziler", "kids" to "Çocuk", "children" to "Çocuk",
+        "documentary" to "Belgesel", "documentaries" to "Belgesel", "music" to "Müzik",
+        "entertainment" to "Eğlence", "education" to "Eğitim", "general" to "Genel",
+        "local" to "Yerel", "regional" to "Bölgesel", "international" to "Uluslararası",
+        "radio" to "Radyo", "channels" to "Kanallar", "channel" to "Kanal"
+    )
+    var translated = title
+    wordTranslations.forEach { (english, turkish) ->
+        translated = translated.replace(Regex("(?i)\\b${Regex.escape(english)}\\b"), turkish)
+    }
+    return translated to null
 }
 
 @Composable private fun LiveTopTab(
