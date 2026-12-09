@@ -95,6 +95,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var contentChecking by remember { mutableStateOf(false) }
     var contentMessage by remember { mutableStateOf("İçerik katalogları kontrol edilmeyi bekliyor.") }
     var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(context)) }
+    val release = check?.release
 
     val startDownloadToDownloads: () -> Unit = {
         val selectedRelease = release
@@ -140,7 +141,6 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
 
-    val release = check?.release
     val isNewer = release?.let { HayalUpdateManager.compareVersions(it.tag, BuildConfig.VERSION_NAME) > 0 } == true
     val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
     val currentVersion = BuildConfig.VERSION_NAME
