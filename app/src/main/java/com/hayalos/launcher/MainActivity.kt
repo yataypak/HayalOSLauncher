@@ -432,8 +432,59 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                     "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
                     "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
                     "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
+                    "media_stop" -> runCatching { ui.live.media?.controller?.transportControls?.stop() }
                     "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
                     "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
+                    "media_rewind" -> runCatching { ui.live.media?.controller?.transportControls?.rewind() }
+                    "media_fast_forward" -> runCatching { ui.live.media?.controller?.transportControls?.fastForward() }
+                    "screenshot" -> {
+                        if (HayalRemoteAccessibilityService.connected) {
+                            ctx.sendBroadcast(Intent(HayalRemoteAccessibilityService.ACTION_TAKE_SCREENSHOT).setPackage(ctx.packageName))
+                        } else {
+                            Toast.makeText(ctx, "Ekran görüntüsü için HayalOS erişilebilirlik iznini etkinleştir.", Toast.LENGTH_LONG).show()
+                            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        }
+                    }
+                    "quick_settings" -> {
+                        if (HayalRemoteAccessibilityService.connected) ctx.sendBroadcast(Intent(HayalRemoteAccessibilityService.ACTION_OPEN_QUICK_SETTINGS).setPackage(ctx.packageName))
+                        else runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    "notification_shade" -> {
+                        if (HayalRemoteAccessibilityService.connected) ctx.sendBroadcast(Intent(HayalRemoteAccessibilityService.ACTION_OPEN_NOTIFICATIONS).setPackage(ctx.packageName))
+                        else page = "notif"
+                    }
+                    "system_settings", "wifi_settings", "bluetooth_settings", "display_settings", "sound_settings",
+                    "network_settings", "app_settings", "accessibility_settings", "storage_settings",
+                    "date_settings", "language_settings", "keyboard_settings", "developer_settings" -> {
+                        val action = when (operation) {
+                            "wifi_settings" -> android.provider.Settings.ACTION_WIFI_SETTINGS
+                            "bluetooth_settings" -> android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
+                            "display_settings" -> android.provider.Settings.ACTION_DISPLAY_SETTINGS
+                            "sound_settings" -> android.provider.Settings.ACTION_SOUND_SETTINGS
+                            "network_settings" -> android.provider.Settings.ACTION_WIRELESS_SETTINGS
+                            "app_settings" -> android.provider.Settings.ACTION_APPLICATION_SETTINGS
+                            "accessibility_settings" -> android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
+                            "storage_settings" -> android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS
+                            "date_settings" -> android.provider.Settings.ACTION_DATE_SETTINGS
+                            "language_settings" -> android.provider.Settings.ACTION_LOCALE_SETTINGS
+                            "keyboard_settings" -> android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS
+                            "developer_settings" -> android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS
+                            else -> android.provider.Settings.ACTION_SETTINGS
+                        }
+                        runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { Toast.makeText(ctx, "Bu ayar cihazda desteklenmiyor.", Toast.LENGTH_SHORT).show() }
+                    }
+                    "player_quality", "player_audio", "player_subtitles", "player_aspect", "player_favorite",
+                    "player_mini", "player_fullscreen", "player_split", "player_switch_pane", "player_channels",
+                    "player_next_channel", "player_prev_channel", "player_seek_back", "player_seek_forward" -> {
+                        ctx.sendBroadcast(Intent(LiveTvCinemaPlayerV2.ACTION_REMOTE_PLAYER_COMMAND)
+                            .setPackage(ctx.packageName).putExtra("command", operation))
+                    }
+                    "refresh_apps" -> tick++
+                    "clear_cache" -> {
+                        AppCache.clear()
+                        Toast.makeText(ctx, "HayalOS önbelleği temizlendi.", Toast.LENGTH_SHORT).show()
+                    }
                     "open_apps" -> {
                         if (HayalRemoteAccessibilityService.connected) {
                             runCatching {
@@ -649,7 +700,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "perf" -> PerfLabPage(ui) { page = perfReturnPage }
                 "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
-                "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
+                "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 3)
                 "keytest" -> KeyTestPage { page = "settings" }
                     else -> HomeLayout(ui, theme)
                 }
