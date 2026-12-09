@@ -390,8 +390,14 @@ internal object HayalUpdateManager {
         require(candidateVersion > installedVersion) { "İndirilen sürüm yüklü sürümden yeni değil." }
         val candidateSigners = signerDigests(candidate)
         val installedSigners = signerDigests(installed)
-        require(candidateSigners.isNotEmpty() && candidateSigners == installedSigners) {
-            "APK imzası kurulu HayalOS ile eşleşmiyor. Kurulum engellendi."
+        if (candidateSigners.isEmpty() || installedSigners.isEmpty() || candidateSigners != installedSigners) {
+            val installedFingerprint = installedSigners.sorted().joinToString(", ").ifBlank { "okunamadı" }
+            val candidateFingerprint = candidateSigners.sorted().joinToString(", ").ifBlank { "okunamadı" }
+            throw IllegalStateException(
+                "APK imzası kurulu HayalOS ile eşleşmiyor. " +
+                    "Kurulu imza SHA-256: $installedFingerprint. " +
+                    "İndirilen APK SHA-256: $candidateFingerprint. Kurulum engellendi."
+            )
         }
     }
 
