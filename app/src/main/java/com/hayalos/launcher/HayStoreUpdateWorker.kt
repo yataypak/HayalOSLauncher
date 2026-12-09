@@ -16,7 +16,15 @@ class HayStoreUpdateWorker(appContext: Context, params: WorkerParameters) : Coro
             if (sources.isEmpty()) return Result.success()
             val catalog = sources.flatMap { source ->
                 runCatching { TvStoreCatalog.load(applicationContext, source) }.getOrDefault(emptyList())
-            }.distinctBy { it.packageName.ifBlank { it.id }.lowercase(java.util.Locale.ROOT) }
+            }.groupBy { it.packageName.ifBlank { it.id }.lowercase(java.util.Locale.ROOT) }
+                .values
+                .mapNotNull { candidates ->
+                    candidates.maxWithOrNull(
+                        compareBy<TvStoreCatalogApp> { it.versionCode }
+                            .thenBy { it.releases.size }
+                            .thenBy { it.apks.size }
+                    )
+                }
             if (catalog.isEmpty()) error("HayStore katalog kaynaklarına ulaşılamadı.")
             val updates = catalog.filter { app ->
                 val installed = installedHayStoreVersionCode(applicationContext, app.packageName)
