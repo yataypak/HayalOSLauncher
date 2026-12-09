@@ -579,7 +579,11 @@ fun HayStorePage(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        val periodic = PeriodicWorkRequestBuilder<HayStoreUpdateWorker>(12, java.util.concurrent.TimeUnit.HOURS).build()
+        val periodic = PeriodicWorkRequestBuilder<HayStoreUpdateWorker>(12, java.util.concurrent.TimeUnit.HOURS)
+            .setConstraints(androidx.work.Constraints.Builder()
+                .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+                .build())
+            .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             "haystore_catalog_update_check", ExistingPeriodicWorkPolicy.KEEP, periodic
         )
