@@ -276,7 +276,7 @@ internal fun LiveTvExperience(
                                         Text("HAZIR KAYNAK KATALOĞU", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
                                         Text("Açık yayın listeleri • GitHub ve GitLab depolarından içe aktar", color = mutedText, fontSize = 8.sp)
                                     }
-                                    listOf("Tümü", "GitHub", "GitLab", "Stremio", "Cloudstream", "Açık yayınlar").forEach { filter ->
+                                    listOf("Tümü", "GitHub", "GitLab", "Stremio", "Cloudstream", "JSON", "İş akışları", "Açık yayınlar").forEach { filter ->
                                         LiveChip(filter.uppercase(), catalogFilter == filter, accent) { catalogFilter = filter }
                                     }
                                 }
@@ -403,17 +403,51 @@ internal fun LiveTvExperience(
                                 if (catalogFilter in setOf("Tümü", "GitHub", "GitLab", "JSON")) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         CatalogSourceCard(
+                                            "IPTV-ORG JSON STREAMS", "Hazır yayın verisi", "api/streams.json • başlık + yayın URL + kalite",
+                                            Icons.Rounded.Code, accent, Modifier.weight(1f)
+                                        ) {
+                                            val ready = IptvSource(java.util.UUID.randomUUID().toString(), "IPTV-ORG • JSON Streams", "json", "https://iptv-org.github.io/api/streams.json")
+                                            onCreateSource(ready); onSelectSource(ready.id); route = LiveRoute.SOURCES
+                                        }
+                                        CatalogSourceCard(
                                             "JSON KATALOG / API", "Kendi JSON adresini ekle", "name, title, url, stream_url, group alanları",
                                             Icons.Rounded.Code, accent, Modifier.weight(1f)
                                         ) {
                                             sourceKind = "json"; sourceTitle = "JSON katalog"; sourceUrl = ""
                                             editingSource = null; showSourceWizard = true
                                         }
+                                    }
+                                }
+                                if (catalogFilter in setOf("Tümü", "İş akışları")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CatalogSourceCard(
+                                            "GITHUB • IPTV-ORG", "Kaynak ve otomasyon iş akışları", "Depo, liste üretimi ve CI geçmişi",
+                                            Icons.Rounded.AccountTree, accent, Modifier.weight(1f)
+                                        ) {
+                                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/iptv-org/iptv/actions"))) }
+                                        }
+                                        CatalogSourceCard(
+                                            "GITLAB • IPTV-ORG", "Depo ve pipeline geçmişi", "GitLab aynası • M3U üretim akışları",
+                                            Icons.Rounded.AccountTree, accent, Modifier.weight(1f)
+                                        ) {
+                                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://gitlab.com/iptv-org/iptv/-/pipelines"))) }
+                                        }
+                                    }
+                                }
+                                if (catalogFilter in setOf("Tümü", "GitHub", "GitLab")) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         CatalogSourceCard(
                                             "XTREAM HESABI", "Kendi sağlayıcı bilgilerin", "Sunucu + kullanıcı adı + parola • özel hesap",
                                             Icons.Rounded.VpnKey, accent, Modifier.weight(1f)
                                         ) {
                                             sourceKind = "xtream"; sourceTitle = "Xtream hesabım"; sourceUrl = ""
+                                            editingSource = null; showSourceWizard = true
+                                        }
+                                        CatalogSourceCard(
+                                            "HAZIR M3U / M3U8", "URL veya dosyadan içe aktar", "GitHub, GitLab, web adresi veya yerel dosya",
+                                            Icons.Rounded.PlaylistPlay, accent, Modifier.weight(1f)
+                                        ) {
+                                            sourceKind = "m3u"; sourceTitle = "M3U listesi"; sourceUrl = ""
                                             editingSource = null; showSourceWizard = true
                                         }
                                     }
