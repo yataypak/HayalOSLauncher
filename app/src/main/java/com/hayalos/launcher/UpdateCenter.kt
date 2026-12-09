@@ -1,11 +1,15 @@
 package com.hayalos.launcher
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,6 +95,33 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var contentChecking by remember { mutableStateOf(false) }
     var contentMessage by remember { mutableStateOf("İçerik katalogları kontrol edilmeyi bekliyor.") }
     var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(context)) }
+
+    val startDownloadToDownloads: () -> Unit = {
+        val selectedRelease = release
+        if (selectedRelease != null && !downloadingToDownloads) {
+            downloadingToDownloads = true
+            progress = 0
+            scope.launch {
+                try {
+                    val message = HayalUpdateManager.downloadApkToDownloads(context, selectedRelease) { value ->
+                        scope.launch { progress = value }
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } catch (error: Exception) {
+                    Toast.makeText(context, "APK indirilemedi: ${error.message ?: "bilinmeyen hata"}", Toast.LENGTH_LONG).show()
+                } finally {
+                    downloadingToDownloads = false
+                    progress = 0
+                }
+            }
+        }
+    }
+    val legacyStoragePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startDownloadToDownloads()
+        else Toast.makeText(context, "APK'yı İndirilenler'e kaydetmek için depolama izni gerekli.", Toast.LENGTH_LONG).show()
+    }
 
     LaunchedEffect(refreshKey) {
         checking = true
@@ -203,20 +234,12 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         selected = downloadingToDownloads
                     ) {
                         if (!downloadingToDownloads) {
-                            downloadingToDownloads = true
-                            progress = 0
-                            scope.launch {
-                                try {
-                                    val message = HayalUpdateManager.downloadApkToDownloads(context, release) { value ->
-                                        scope.launch { progress = value }
-                                    }
-                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                                } catch (error: Exception) {
-                                    Toast.makeText(context, "APK indirilemedi: ${error.message ?: "bilinmeyen hata"}", Toast.LENGTH_LONG).show()
-                                } finally {
-                                    downloadingToDownloads = false
-                                    progress = 0
-                                }
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                legacyStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            } else {
+                                startDownloadToDownloads()
                             }
                         }
                     }
