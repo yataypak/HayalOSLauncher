@@ -114,6 +114,7 @@ internal fun LiveTvCinemaPlayerV2(
     var secondPlaying by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    val channels = remember(entries) { entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() } }
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var channelListVisible by rememberSaveable { mutableStateOf(false) }
     var sourceInfoVisible by rememberSaveable { mutableStateOf(false) }
@@ -155,7 +156,6 @@ internal fun LiveTvCinemaPlayerV2(
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, secondHttp))).build()
     }
 
-    val channels = remember(entries) { entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() } }
     val favorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
     val now = System.currentTimeMillis()
     val epgKey = entry.epgId.ifBlank { entry.name }
@@ -244,7 +244,7 @@ internal fun LiveTvCinemaPlayerV2(
 
 
     BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
-        val wide = maxWidth >= 880.dp
+        val compactPlayer = maxWidth < 600.dp
         if (mini) {
             Box(Modifier.fillMaxSize().background(bg)) {
                 LazyColumn(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -364,7 +364,7 @@ internal fun LiveTvCinemaPlayerV2(
                             Column(Modifier.weight(1f)) {
                                 Text(if (isLive) "CANLI YAYIN" else if (entry.kind == "episode") "DİZİ BÖLÜMÜ" else "ŞİMDİ OYNATILIYOR",
                                     color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
-                                Text(entry.name, color = Color.White, fontSize = if (maxWidth < 600.dp) 13.sp else 17.sp,
+                                Text(entry.name, color = Color.White, fontSize = if (compactPlayer) 13.sp else 17.sp,
                                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(currentProgram?.title ?: entry.group.ifBlank { primarySource?.name ?: "HayalOS Player" },
                                     color = mutedText, fontSize = 9.sp, maxLines = 1)
