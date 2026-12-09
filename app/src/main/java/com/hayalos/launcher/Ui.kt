@@ -41,7 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -142,11 +144,32 @@ fun FocusBox(
     }
     Box(
         modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                shadowElevation = if (focused) 18.dp.toPx() else 0f
+                shape = surfaceShape
+                clip = false
+            }
+            .drawBehind {
+                if (focused) {
+                    val glow = h.a.copy(alpha = 0.42f)
+                    drawRoundRect(
+                        color = glow,
+                        cornerRadius = CornerRadius(20.dp.toPx()),
+                        style = Stroke(width = 10.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = h.a.copy(alpha = 0.95f),
+                        cornerRadius = CornerRadius(18.dp.toPx()),
+                        style = Stroke(width = 3.dp.toPx())
+                    )
+                }
+            }
             .clip(surfaceShape)
             .background(fill)
             .border(
-                if (focused) 3.5.dp else 1.dp,
+                if (focused) 4.dp else 1.dp,
                 if (focused) (if (LocalTheme.current.id == "midnight") Color.White else h.a.copy(alpha = 1f)) else if (selected) h.a.copy(alpha = 0.88f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.id == "midnight") Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
