@@ -129,12 +129,12 @@ internal fun LiveTvExperience(
     }
     val categoryGroups = remember(groups, route) { groups.filter { it != "Tümü" } }
     val selectedItem = visible.firstOrNull { it.sourceId + "|" + it.id == previewKey } ?: visible.firstOrNull()
-    val pageBg = Color(0xFF080D18)
-    val panelBg = Color(0xFF111B2B)
+    val pageBg = themeColor(Color(0xFF080D18), LocalTheme.current)
+    val panelBg = themeColor(Color(0xFF111B2B), LocalTheme.current)
     val mutedText = Color(0xFF9EADC2)
 
     Row(Modifier.fillMaxSize().background(pageBg)
-        .background(Brush.horizontalGradient(listOf(Color(0xFF101D32), pageBg)))
+        .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF101D32), LocalTheme.current), pageBg)))
         .padding(if(compact) 8.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.width(if(compact) 62.dp else 218.dp).fillMaxHeight()
             .clip(RoundedCornerShape(20.dp)).background(panelBg).padding(if(compact) 7.dp else 12.dp),
@@ -204,7 +204,7 @@ internal fun LiveTvExperience(
                     else LazyColumn(verticalArrangement=Arrangement.spacedBy(9.dp)) {
                         items(sources,key={it.id}) { src ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                                .background(if(src.id==activeSourceId) Color(0xFF1C3049) else panelBg)
+                                .background(if(src.id==activeSourceId) themeColor(Color(0xFF1C3049), LocalTheme.current) else panelBg)
                                 .border(1.dp,if(src.id==activeSourceId) accent else Color.White.copy(alpha=.07f),RoundedCornerShape(15.dp))
                                 .padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Rounded.Storage,null,tint=accent,modifier=Modifier.size(27.dp))
@@ -267,14 +267,14 @@ internal fun LiveTvExperience(
                             val heroItem = selectedItem!!
                             Row(Modifier.fillMaxWidth().height(if(compact) 82.dp else 112.dp)
                                 .clip(RoundedCornerShape(17.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFF263B58),Color(0xFF111B2B))))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF263B58),themeColor(Color(0xFF111B2B), LocalTheme.current))))
                                 .border(1.dp,Color.White.copy(alpha=.10f),RoundedCornerShape(17.dp))
                                 .clickable {
                                     if(heroItem.kind=="series") { selectedSeries=heroItem; onLoadEpisodes(heroItem) }
                                     else onPlay(heroItem)
                                 }.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
                                 Box(Modifier.width(if(compact) 62.dp else 118.dp).fillMaxHeight()
-                                    .clip(RoundedCornerShape(11.dp)).background(Color(0xFF07111E)),contentAlignment=Alignment.Center) {
+                                    .clip(RoundedCornerShape(11.dp)).background(themeColor(Color(0xFF07111E), LocalTheme.current)),contentAlignment=Alignment.Center) {
                                     if(heroItem.logo.isNotBlank()) AsyncImage(heroItem.logo,heroItem.name,Modifier.fillMaxSize(),
                                         contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                                     else Icon(if(heroItem.kind=="live") Icons.Rounded.LiveTv else Icons.Rounded.Movie,null,tint=accent,modifier=Modifier.size(30.dp))
@@ -309,11 +309,11 @@ internal fun LiveTvExperience(
                                             p.startMillis >= (current?.endMillis ?: nowMillis)
                                     }.minByOrNull { it.startMillis }
                                     Row(Modifier.fillMaxWidth().height(if(compact) 66.dp else 76.dp)
-                                        .clip(RoundedCornerShape(13.dp)).background(if(previewKey==item.sourceId+"|"+item.id) Color(0xFF20344D) else panelBg)
+                                        .clip(RoundedCornerShape(13.dp)).background(if(previewKey==item.sourceId+"|"+item.id) themeColor(Color(0xFF20344D), LocalTheme.current) else panelBg)
                                         .border(if(previewKey==item.sourceId+"|"+item.id) 1.5.dp else 1.dp,if(previewKey==item.sourceId+"|"+item.id) accent else Color.White.copy(alpha=.06f),RoundedCornerShape(13.dp))
                                         .clickable { previewKey=item.sourceId+"|"+item.id; selectedChannelDetail=item }
                                         .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF08121D)),contentAlignment=Alignment.Center) {
+                                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),contentAlignment=Alignment.Center) {
                                             if(item.logo.isNotBlank()) AsyncImage(item.logo,item.name,Modifier.fillMaxSize().padding(5.dp))
                                             else Icon(Icons.Rounded.LiveTv,null,tint=accent,modifier=Modifier.size(23.dp))
                                         }
@@ -343,7 +343,7 @@ internal fun LiveTvExperience(
                                             previewKey=item.sourceId+"|"+item.id
                                             if(item.kind=="series") { selectedSeries=item; onLoadEpisodes(item) } else onPlay(item)
                                         }.padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                                        Box(Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF08121D)),contentAlignment=Alignment.Center) {
+                                        Box(Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),contentAlignment=Alignment.Center) {
                                             if(item.logo.isNotBlank()) AsyncImage(item.logo,item.name,Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                                             else Icon(if(item.kind=="series") Icons.Rounded.VideoLibrary else Icons.Rounded.Movie,null,tint=accent,modifier=Modifier.size(32.dp))
                                         }
@@ -372,10 +372,10 @@ internal fun LiveTvExperience(
                 val sourceName = sources.firstOrNull { it.id == channel.sourceId }?.name ?: "Kaynak bilgisi yok"
                 AlertDialog(
                     onDismissRequest = { selectedChannelDetail = null },
-                    containerColor = Color(0xFF111C2A),
+                    containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF08121D)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)), contentAlignment = Alignment.Center) {
                                 if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.fillMaxSize().padding(4.dp))
                                 else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(24.dp))
                             }
@@ -429,7 +429,7 @@ internal fun LiveTvExperience(
                 val target = pendingDeleteSource!!
                 AlertDialog(
                     onDismissRequest = { pendingDeleteSource = null },
-                    containerColor = Color(0xFF111C2A),
+                    containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
                     title = { Text("Kaynağı sil?", color = Color.White, fontWeight = FontWeight.Bold) },
                     text = { Text("${target.name} kaynağı ve bu kaynağa bağlı kayıtlı yayın listesi kaldırılacak. Bu işlem geri alınamaz.", color = Color(0xFFB7C5D5)) },
                     confirmButton = {
@@ -443,7 +443,7 @@ internal fun LiveTvExperience(
             if(showSourceWizard) {
                 AlertDialog(
                     onDismissRequest = { showSourceWizard = false; editingSource = null; sourceError = "" },
-                    containerColor = Color(0xFF111C2A),
+                    containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
                     title = { Text(if(editingSource == null) "Yeni yayın kaynağı" else "Kaynağı düzenle", color = Color.White, fontWeight = FontWeight.Bold) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -557,7 +557,7 @@ internal fun LiveTvExperience(
     var focused by remember { mutableStateOf(false) }
     Row(Modifier.then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
         .fillMaxWidth().height(45.dp).onFocusChanged { focused = it.isFocused }
-        .clip(RoundedCornerShape(11.dp)).background(if(selected || focused) Color(0xFF203A51) else Color.Transparent)
+        .clip(RoundedCornerShape(11.dp)).background(if(selected || focused) themeColor(Color(0xFF203A51), LocalTheme.current) else Color.Transparent)
         .border(if(selected || focused) 1.dp else 0.dp, if(selected || focused) accent else Color.Transparent, RoundedCornerShape(11.dp))
         .clickable(onClick = onClick).padding(horizontal = if(compact) 0.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if(compact) Arrangement.Center else Arrangement.Start) {
@@ -584,7 +584,7 @@ internal fun LiveTvExperience(
     }
 }
 @Composable private fun LiveEmpty(title: String, message: String, action: String?, onAction: () -> Unit) {
-    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color(0xFF111C2A)).padding(22.dp),
+    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF111C2A), LocalTheme.current)).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Rounded.LiveTv, null, tint = Color(0xFF64D9C7), modifier = Modifier.size(40.dp))
         Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
