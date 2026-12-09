@@ -166,6 +166,16 @@ internal object HayalUpdateEngine {
                     throw IllegalStateException("Sürüm sunucusu yanıt vermedi (HTTP $code).")
                 }
             }
+        } catch (error: Exception) {
+            val cachedAt = prefs.getLong("release_catalog_saved_at", 0L)
+            val cacheIsUsable = !cached.isNullOrBlank() &&
+                cachedAt > 0L &&
+                System.currentTimeMillis() - cachedAt < 30L * 24L * 60L * 60L * 1000L
+            if (cacheIsUsable) {
+                prefs.edit().putBoolean("catalog_using_cache", true).apply()
+                return JSONArray(cached)
+            }
+            throw error
         } finally {
             connection?.disconnect()
         }
