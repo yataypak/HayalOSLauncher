@@ -1693,10 +1693,13 @@ private fun turkishPosterKindLabel(rawKind: String): String {
         .replace('-', '_').replace(' ', '_')
         .replace(Regex("_+"), "_")
     return when {
-        key in setOf("movie", "film", "movies", "feature", "feature_film", "feature_movies") -> "FİLM"
+        key in setOf("movie", "film", "movies", "feature", "feature_film", "feature_movies") -> "FİLMLER"
+        key in setOf("classic_movie", "classic_movies", "classic_film", "classic_films", "classics") -> "KLASİK FİLM"
         key in setOf("series", "tv_series", "show", "shows", "tv_show", "tv_shows",
-            "season", "seasons", "episode", "episodes", "tv_episode", "tv_episodes", "miniseries") -> "DİZİ"
-        key in setOf("live", "channel", "channels", "tv", "live_tv", "live_channel", "live_channels") -> "CANLI YAYIN"
+            "season", "seasons", "episode", "episodes", "tv_episode", "tv_episodes", "miniseries") -> "DİZİLER"
+        key in setOf("live", "channel", "channels", "tv", "live_tv", "live_channel", "live_channels") -> "TV KANALI"
+        key in setOf("news", "new", "breaking_news", "news_channel") || key.contains("news") -> "HABER"
+        key in setOf("general", "generic", "default", "misc", "miscellaneous", "other", "others") -> "GENEL"
         key.contains("documentary") || key == "doc" || key == "docs" -> "BELGESEL"
         key.contains("animation") || key.contains("cartoon") || key == "anime" || key == "animes" -> "ANİMASYON"
         key.contains("sport") || key == "sports_event" || key == "match" -> "SPOR"
@@ -1704,7 +1707,6 @@ private fun turkishPosterKindLabel(rawKind: String): String {
         key.contains("music") || key == "audio" || key == "song" || key == "songs" -> "MÜZİK"
         key.contains("game_show") || key == "gameshow" -> "YARIŞMA"
         key.contains("game") -> "OYUN"
-        key.contains("news") -> "HABER"
         key.contains("kids") || key.contains("children") -> "ÇOCUK"
         key.contains("trailer") || key.contains("teaser") -> "FRAGMAN"
         key.contains("podcast") -> "PODCAST"
@@ -1731,15 +1733,13 @@ private fun turkishPosterKindLabel(rawKind: String): String {
         key.contains("family") -> "AİLE"
         key.contains("history") || key.contains("historical") -> "TARİH"
         key.contains("biography") || key.contains("biopic") -> "BİYOGRAFİ"
-        key.contains("talk") -> "SÖYLEŞİ"
-        key.contains("education") || key.contains("educational") -> "EĞİTİM"
         key.contains("technology") || key.contains("tech") -> "TEKNOLOJİ"
         key.contains("travel") -> "GEZİ"
         key.contains("food") || key.contains("cooking") -> "YEMEK"
         key.contains("nature") || key.contains("wildlife") -> "DOĞA"
         key.contains("religion") || key.contains("spiritual") -> "MANEVİYAT"
         key.isBlank() -> "DİĞER"
-        else -> "İÇERİK"
+        else -> "DİĞER"
     }
 }
 
@@ -1883,7 +1883,7 @@ private fun MosaicContentShelf(
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
                             Box(
-                                Modifier.align(Alignment.TopStart).padding(5.dp)
+                                Modifier.align(Alignment.BottomEnd).padding(5.dp)
                                     .background(Color(0xCC101820), RoundedCornerShape(4.dp))
                                     .padding(horizontal = 5.dp, vertical = 3.dp)
                             ) {
