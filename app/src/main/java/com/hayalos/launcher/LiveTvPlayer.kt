@@ -243,16 +243,18 @@ internal fun LiveTvCinemaPlayer(
             // Kanal ve medya tuşları, menü açıkken de çalışır.
             when (event.key) {
                 Key.ChannelUp -> {
-                    if (entry.kind == "live") channels.getOrNull(channelIndex + 1)?.let(onSelect)
+                    if (entry.kind != "live") return@onPreviewKeyEvent false
+                    channels.getOrNull(channelIndex + 1)?.let(onSelect)
                     overlay = true
                     activity++
-                    return@onPreviewKeyEvent entry.kind == "live"
+                    return@onPreviewKeyEvent true
                 }
                 Key.ChannelDown -> {
-                    if (entry.kind == "live") channels.getOrNull(channelIndex - 1)?.let(onSelect)
+                    if (entry.kind != "live") return@onPreviewKeyEvent false
+                    channels.getOrNull(channelIndex - 1)?.let(onSelect)
                     overlay = true
                     activity++
-                    return@onPreviewKeyEvent entry.kind == "live"
+                    return@onPreviewKeyEvent true
                 }
                 Key.MediaNext -> {
                     if (entry.kind == "live") channels.getOrNull(channelIndex + 1)?.let(onSelect)
