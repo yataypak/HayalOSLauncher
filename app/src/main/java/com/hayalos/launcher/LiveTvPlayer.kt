@@ -235,7 +235,7 @@ internal fun LiveTvCinemaPlayer(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF07111C))
+    Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF07111C), LocalTheme.current))
         .focusRequester(playerRootFocusRequester)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -497,7 +497,7 @@ internal fun LiveTvCinemaPlayer(
                     }
                     Spacer(Modifier.weight(1f))
                     if(entry.kind != "live" && mediaDuration > 0L) {
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xB9101926)).padding(horizontal=14.dp, vertical=8.dp),
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xB9101926), LocalTheme.current)).padding(horizontal=14.dp, vertical=8.dp),
                             verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             Text(formatPlayerTime(currentPosition), color=Color.White, fontSize=9.sp, fontWeight=FontWeight.Bold)
                             Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(8.dp))
@@ -529,7 +529,7 @@ internal fun LiveTvCinemaPlayer(
                         }
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xD9101926)).border(1.dp, Color.White.copy(alpha=.12f), RoundedCornerShape(20.dp))
+                        .background(themeColor(Color(0xD9101926), LocalTheme.current)).border(1.dp, Color.White.copy(alpha=.12f), RoundedCornerShape(20.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CinemaAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) {
@@ -594,7 +594,7 @@ internal fun LiveTvCinemaPlayer(
                 if(entry.kind == "live") {
                     Column(Modifier.align(Alignment.CenterEnd).padding(end=18.dp, top=104.dp, bottom=130.dp)
                         .width(154.dp).clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xD90B1422))
+                        .background(themeColor(Color(0xD90B1422), LocalTheme.current))
                         .border(1.dp,Color.White.copy(alpha=.14f),RoundedCornerShape(18.dp))
                         .padding(9.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                         Text("OYNATICI KONTROLLER",color=Color(0xFF9FB0C4),fontSize=8.sp,fontWeight=FontWeight.Black)
@@ -631,7 +631,7 @@ internal fun LiveTvCinemaPlayer(
                         BoxWithConstraints(Modifier.fillMaxHeight()) {
                         Column(Modifier.width(if (maxWidth < 500.dp) maxWidth * .84f else 340.dp).fillMaxHeight()
                             .clip(RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
-                            .background(Color(0xD90C1522))
+                            .background(themeColor(Color(0xD90C1522), LocalTheme.current))
                             .border(1.dp, Color.White.copy(alpha=.16f), RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
                             .padding(15.dp)) {
                             Text("KANAL GEZGİNİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
@@ -690,7 +690,7 @@ internal fun LiveTvCinemaPlayer(
                                         .clickable { onSelect(channel); drawer = true; overlay = true; activity++ }
                                         .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF08121D)),
+                                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(7.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),
                                             contentAlignment = Alignment.Center) {
                                             if(channel.logo.isNotBlank()) coil.compose.AsyncImage(channel.logo, channel.name, Modifier.fillMaxSize().padding(3.dp))
                                             else Icon(Icons.Rounded.LiveTv, null, tint=accent, modifier=Modifier.size(18.dp))
