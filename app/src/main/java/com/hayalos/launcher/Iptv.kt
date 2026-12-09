@@ -4604,14 +4604,14 @@ private fun IptvPlayerScreen(
                     if (selectedKind == "live") {
                         IptvPlayerAction("◀ Önceki kanal", false,
                             Modifier.weight(1.15f).focusRequester(controlsFocusRequester)) {
-                            playbackItems.getOrNull(playbackIndex - 1)?.let(selectChannel)
+                            stepPlayback(-1)
                         }
                         IptvPlayerAction("Kanal listesi", false, Modifier.weight(1f)) {
                             overlayVisible = true
                             listFocusRequester.requestFocus()
                         }
                         IptvPlayerAction("Sonraki kanal ▶", false, Modifier.weight(1.15f)) {
-                            playbackItems.getOrNull(playbackIndex + 1)?.let(selectChannel)
+                            stepPlayback(1)
                         }
                     } else {
                         IptvPlayerAction("−10 sn", false, Modifier.weight(1f)) {
