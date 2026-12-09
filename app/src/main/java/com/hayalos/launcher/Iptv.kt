@@ -4157,6 +4157,16 @@ private fun IptvPlayerScreen(
                         val episodeCount = if (item.kind == "series") entries.count {
                             it.kind == "episode" && it.seriesId == item.seriesId
                         } else 0
+                        val rowNowProgram = if (item.kind == "live") epgPrograms.firstOrNull { program ->
+                            (if (item.epgId.isNotBlank()) program.channelId.equals(item.epgId, true)
+                                else program.channelId.equals(item.name.trim(), true)) &&
+                                epgClockMillis >= program.startMillis && epgClockMillis < program.endMillis
+                        } else null
+                        val rowNextProgram = if (item.kind == "live") epgPrograms.filter { program ->
+                            (if (item.epgId.isNotBlank()) program.channelId.equals(item.epgId, true)
+                                else program.channelId.equals(item.name.trim(), true)) &&
+                                program.startMillis >= (rowNowProgram?.endMillis ?: epgClockMillis)
+                        }.minByOrNull { it.startMillis } else null
                         FocusBox(
                             Modifier.fillMaxWidth().height(if (item.kind == "series") 64.dp else if (screenWidth >= 1200) 58.dp else 50.dp)
                                 .then(if (item == playerFilteredItems.firstOrNull()) Modifier.focusRequester(listFocusRequester) else Modifier),
@@ -4205,7 +4215,24 @@ private fun IptvPlayerScreen(
                                         item.kind == "live" -> iptvEpgLine(item, epgPrograms).ifBlank { item.group.ifBlank { "Canlı yayın" } }
                                         else -> item.group.ifBlank { item.versionLabel }
                                     }
-                                    if (subtitle.isNotBlank()) Text(subtitle, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp, maxLines = 1)
+                                    if (subtitle.isNotBlank()) Text(
+                                        if (item.kind == "live" && rowNowProgram != null) rowNowProgram.title else subtitle,
+                                        color = if (item.kind == "live" && rowNowProgram != null)
+                                            themeColor(Color(0xFF8DE1D2), LocalTheme.current)
+                                        else themeColor(Color(0xFFB8C4D3), LocalTheme.current),
+                                        fontSize = 7.sp, maxLines = 1)
+                                    if (item.kind == "live" && rowNowProgram != null) {
+                                        val rowProgress = ((epgClockMillis - rowNowProgram.startMillis).toFloat() /
+                                            (rowNowProgram.endMillis - rowNowProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                        Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape)
+                                            .background(Color.White.copy(alpha = .12f))) {
+                                            Box(Modifier.fillMaxWidth(rowProgress).fillMaxHeight()
+                                                .background(LocalTheme.current.hues.a, CircleShape))
+                                        }
+                                    } else if (item.kind == "live" && rowNextProgram != null) {
+                                        Text("Sıradaki: ${rowNextProgram.title}", color = Ink.muted,
+                                            fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                                 if (selected) Text("▶", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 9.sp)
                             }
