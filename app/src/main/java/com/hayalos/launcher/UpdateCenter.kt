@@ -84,6 +84,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var check by remember { mutableStateOf<HayalUpdateCheck?>(null) }
     var lastCheck by remember { mutableLongStateOf(prefs.getLong("last_check_time", 0L)) }
     var installing by remember { mutableStateOf(false) }
+    var downloadingToDownloads by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
     var installState by remember { mutableStateOf(prefs.getString("install_state", "").orEmpty()) }
     var installMessage by remember { mutableStateOf(prefs.getString("install_message", "").orEmpty()) }
@@ -196,17 +197,36 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 )
                 if (isNewer) {
                     GlassButton(
-                        "APK'yı doğrudan İndirilenler'e indir",
+                        if (downloadingToDownloads) "APK İndiriliyor… %$progress" else "APK'yı İndirilenler'e Kaydet",
                         Icons.Rounded.SystemUpdate,
-                        Modifier.fillMaxWidth()
+                        Modifier.fillMaxWidth(),
+                        selected = downloadingToDownloads
                     ) {
-                        runCatching {
-                            HayalUpdateManager.downloadApkToDownloads(context, release)
-                        }.onSuccess {
-                            Toast.makeText(context, "HayalOS APK indiriliyor. Tamamlandığında İndirilenler klasöründe olacak.", Toast.LENGTH_LONG).show()
-                        }.onFailure {
-                            Toast.makeText(context, "APK indirme başlatılamadı: ${it.message ?: "bilinmeyen hata"}", Toast.LENGTH_LONG).show()
+                        if (!downloadingToDownloads) {
+                            downloadingToDownloads = true
+                            progress = 0
+                            scope.launch {
+                                try {
+                                    val message = HayalUpdateManager.downloadApkToDownloads(context, release) { value ->
+                                        scope.launch { progress = value }
+                                    }
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                } catch (error: Exception) {
+                                    Toast.makeText(context, "APK indirilemedi: ${error.message ?: "bilinmeyen hata"}", Toast.LENGTH_LONG).show()
+                                } finally {
+                                    downloadingToDownloads = false
+                                    progress = 0
+                                }
+                            }
                         }
+                    }
+                    if (downloadingToDownloads) {
+                        LinearProgressIndicator(
+                            progress = { progress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = LocalTheme.current.hues.a
+                        )
+                        Text("%$progress • APK doğrulanıp İndirilenler'e kaydediliyor", color = Ink.muted, fontSize = 10.sp)
                     }
                     GlassButton(
                         if (installing) "Güncelleme hazırlanıyor…" else "İndir ve Güncelle",
