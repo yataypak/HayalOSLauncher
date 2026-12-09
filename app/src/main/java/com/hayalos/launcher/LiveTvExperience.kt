@@ -262,6 +262,36 @@ internal fun LiveTvExperience(
                             sources.forEach { src -> if(sources.size>1) LiveChip(src.name,sourceFilter==src.id,accent) { sourceFilter=src.id } }
                             LiveAction(if(sortAscending) "A–Z" else "Z–A",Icons.Rounded.SortByAlpha,accent) { sortAscending=!sortAscending }
                         }
+
+                        if(selectedItem != null) {
+                            val heroItem = selectedItem!!
+                            Row(Modifier.fillMaxWidth().height(if(compact) 82.dp else 112.dp)
+                                .clip(RoundedCornerShape(17.dp))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF263B58),Color(0xFF111B2B))))
+                                .border(1.dp,Color.White.copy(alpha=.10f),RoundedCornerShape(17.dp))
+                                .clickable {
+                                    if(heroItem.kind=="series") { selectedSeries=heroItem; onLoadEpisodes(heroItem) }
+                                    else onPlay(heroItem)
+                                }.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
+                                Box(Modifier.width(if(compact) 62.dp else 118.dp).fillMaxHeight()
+                                    .clip(RoundedCornerShape(11.dp)).background(Color(0xFF07111E)),contentAlignment=Alignment.Center) {
+                                    if(heroItem.logo.isNotBlank()) AsyncImage(heroItem.logo,heroItem.name,Modifier.fillMaxSize(),
+                                        contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                    else Icon(if(heroItem.kind=="live") Icons.Rounded.LiveTv else Icons.Rounded.Movie,null,tint=accent,modifier=Modifier.size(30.dp))
+                                }
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                    Text(if(heroItem.kind=="live") "ŞİMDİ CANLI" else "ÖNE ÇIKAN İÇERİK",
+                                        color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+                                    Text(heroItem.name,color=Color.White,fontSize=if(compact) 12.sp else 16.sp,fontWeight=FontWeight.Black,
+                                        maxLines=1,overflow=TextOverflow.Ellipsis)
+                                    Text(heroItem.description.ifBlank { heroItem.group.ifBlank { active?.name ?: "HayalOS içerik kütüphanesi" } },
+                                        color=mutedText,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }
+                                LiveAction(if(heroItem.kind=="live") "İZLE" else "AÇ",Icons.Rounded.PlayArrow,accent) {
+                                    if(heroItem.kind=="series") { selectedSeries=heroItem; onLoadEpisodes(heroItem) } else onPlay(heroItem)
+                                }
+                            }
+                        }
                         if(loading) LiveEmpty("Kütüphane hazırlanıyor","Kaynak içerikleri yükleniyor.",null,{})
                         else if(error.isNotBlank()) LiveEmpty("Bağlantı sorunu",error,"YENİDEN DENE",onRefresh)
                         else if(visible.isEmpty()) LiveEmpty("İçerik bulunamadı",
