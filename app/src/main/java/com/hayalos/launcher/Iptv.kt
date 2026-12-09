@@ -1703,13 +1703,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         return
     }
 
-    if (!settingsOnly) {
+    if (true) {
         LiveTvExperience(
             entries = entries,
             sources = sources,
             programs = epgPrograms,
             nowMillis = liveClockMillis,
             activeSourceId = activeSourceId,
+            settingsOnly = settingsOnly,
             favorites = favorites,
             loading = loading,
             error = error,

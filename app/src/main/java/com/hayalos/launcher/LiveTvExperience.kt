@@ -39,14 +39,14 @@ private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.gr
 
 @Composable
 internal fun LiveTvExperience(
-    entries: List<IptvEntry>, sources: List<IptvSource>, programs: List<IptvProgram>, nowMillis: Long, activeSourceId: String,
+    entries: List<IptvEntry>, sources: List<IptvSource>, programs: List<IptvProgram>, nowMillis: Long, activeSourceId: String, settingsOnly: Boolean = false,
     favorites: Set<String>, loading: Boolean, error: String, onBack: () -> Unit,
     onAddSource: () -> Unit, onCreateSource: (IptvSource) -> Unit, onUpdateSource: (IptvSource) -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
     onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
     onRemoveSource: (String) -> Unit, onPlay: (IptvEntry) -> Unit,
     onFavorite: (String, String) -> Unit
 ) {
-    var route by remember { mutableStateOf(LiveRoute.LIVE) }
+    var route by remember { mutableStateOf(if(settingsOnly) LiveRoute.SETTINGS else LiveRoute.LIVE) }
     var search by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("Tümü") }
     var previewKey by remember { mutableStateOf("") }
