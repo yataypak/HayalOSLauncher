@@ -66,6 +66,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -1412,6 +1415,21 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             )
             FocusBox(
                 Modifier.weight(.92f).fillMaxHeight()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
+                            when (event.key) {
+                                Key.DirectionLeft -> {
+                                    featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    featuredIndex = (featuredIndex + 1) % featuredItems.size
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else false
+                    }
                     .pointerInput(featuredItems.size) {
                         var dragDistance = 0f
                         detectHorizontalDragGestures(
@@ -1462,13 +1480,32 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             Text("İzle", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
+                    FocusBox(
+                        Modifier.align(Alignment.CenterStart).padding(start = 7.dp).size(30.dp),
+                        RoundedCornerShape(50),
+                        onClick = { if (featuredItems.size > 1) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }
+                    ) { arrowFocused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50))
+                            .background(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))
+                            .border(1.dp, Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
+                            contentAlignment = Alignment.Center) {
+                            Text("‹", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    FocusBox(
+                        Modifier.align(Alignment.CenterEnd).padding(end = 7.dp).size(30.dp),
+                        RoundedCornerShape(50),
+                        onClick = { if (featuredItems.size > 1) featuredIndex = (featuredIndex + 1) % featuredItems.size }
+                    ) { arrowFocused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50))
+                            .background(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))
+                            .border(1.dp, Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
+                            contentAlignment = Alignment.Center) {
+                            Text("›", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Row(Modifier.align(Alignment.BottomEnd).padding(start = 4.dp, end = 8.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
-                            onClick = { if (featuredItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }) { focusedArrow ->
-                            Text("‹", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
-                                fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        }
                         repeat(featuredItems.size.coerceAtLeast(1).coerceAtMost(15)) { dot ->
                             Box(Modifier.width(if (dot == featuredIndex % featuredItems.size.coerceAtLeast(1)) 13.dp else 4.dp)
                                 .height(4.dp).clip(RoundedCornerShape(4.dp))
@@ -1476,11 +1513,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         }
                         Text("${if (featuredItems.isEmpty()) 1 else featuredIndex % featuredItems.size + 1} / ${featuredItems.size.coerceAtLeast(1).coerceAtMost(15)}",
                             color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Medium)
-                        FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp),
-                            onClick = { if (featuredItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % featuredItems.size }) { focusedArrow ->
-                            Text("›", color = if (focusedArrow) Color.White else Color.White.copy(alpha = .75f),
-                                fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        }
                     }
                 }
             }
