@@ -608,3 +608,32 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
         const val ACTION_INSTALL_STATUS = "com.hayalos.launcher.UPDATE_INSTALL_STATUS_V2"
     }
 }
+
+
+/**
+ * Geçiş uyumluluğu: önceki sürümden WorkManager veritabanında kalmış işler
+ * yeni zamanlayıcı tarafından iptal edilene kadar güvenli biçimde tamamlanır.
+ */
+@Deprecated("Eski zamanlanmış işleri karşılamak için geçici uyumluluk sınıfı.")
+class HayalReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = Result.success()
+}
+
+/**
+ * Önceki sürümde açık kalmış PackageInstaller oturumlarının callback hedefi.
+ * Yeni alıcıya aktarır; eski güncelleme motorunu yeniden çalıştırmaz.
+ */
+@Deprecated("Eski kurulum oturumları için geçici uyumluluk alıcısı.")
+class HayalInstallStatusReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_INSTALL_STATUS) return
+        val forwarded = Intent(intent)
+            .setClass(context, HayalUpdateInstallReceiver::class.java)
+            .setAction(HayalUpdateInstallReceiver.ACTION_INSTALL_STATUS)
+        HayalUpdateInstallReceiver().onReceive(context, forwarded)
+    }
+
+    companion object {
+        const val ACTION_INSTALL_STATUS = "com.hayalos.launcher.UPDATE_INSTALL_STATUS"
+    }
+}
