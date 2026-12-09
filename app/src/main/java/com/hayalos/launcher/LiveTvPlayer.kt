@@ -174,10 +174,13 @@ internal fun LiveTvCinemaPlayer(
             secondaryPlayer.pause()
         }
     }
-    LaunchedEffect(activePane, splitMode) {
+    LaunchedEffect(activePane, splitMode, muted) {
         if(splitMode) {
             player.volume = if(activePane == 0 && !muted) 1f else 0f
             secondaryPlayer.volume = if(activePane == 1) 1f else 0f
+        } else {
+            player.volume = if(muted) 0f else 1f
+            secondaryPlayer.volume = 0f
         }
     }
     LaunchedEffect(entry.streamUrl, entry.id) {
@@ -231,12 +234,14 @@ internal fun LiveTvCinemaPlayer(
                     true
                 }
                 Key.DirectionLeft -> {
-                    if(entry.kind != "live" || player.isCurrentMediaItemSeekable) seekBy(-10_000L)
+                    if(splitMode) { activePane = 0; activity++ }
+                    else if(entry.kind != "live" || player.isCurrentMediaItemSeekable) seekBy(-10_000L)
                     else { drawer = true; overlay = true; activity++ }
                     true
                 }
                 Key.DirectionRight -> {
-                    if(entry.kind != "live" || player.isCurrentMediaItemSeekable) seekBy(10_000L)
+                    if(splitMode) { activePane = 1; activity++ }
+                    else if(entry.kind != "live" || player.isCurrentMediaItemSeekable) seekBy(10_000L)
                     else { overlay = true; activity++ }
                     true
                 }
@@ -380,11 +385,6 @@ internal fun LiveTvCinemaPlayer(
             Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(.5f).fillMaxHeight()
                 .border(if(activePane==0) 3.dp else 1.dp, if(activePane==0) accent else Color.White.copy(alpha=.3f))
                 .clickable { activePane=0 })
-        }
-        if(miniMode) {
-            Box(Modifier.align(Alignment.TopEnd).padding(16.dp).offset(miniOffsetX.dp, miniOffsetY.dp)
-                .fillMaxWidth(.42f).aspectRatio(16f/9f).clip(RoundedCornerShape(14.dp))
-                .background(Color.Transparent).clickable { miniMode=false; overlay=true })
         }
         AnimatedVisibility(visible = overlay && !miniMode, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
