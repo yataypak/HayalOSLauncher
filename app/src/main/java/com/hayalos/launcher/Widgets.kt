@@ -1307,7 +1307,13 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val roundness = dockPrefs.getInt("roundness", -1).coerceIn(-1, 44)
     val dockPadding = dockPrefs.getInt("dockPadding", -1).coerceIn(-1, 32)
     val dockRows = advanced.dockRowsFor(t.id)
-    val shape = if (angledTiles) androidx.compose.foundation.shape.CutCornerShape(12.dp) else if (roundness >= 0) RoundedCornerShape(roundness.dp) else when (visualStyle) {
+    val shape = if (angledTiles) when (t.visualStyle) {
+        1 -> RoundedCornerShape(22.dp)
+        2 -> RoundedCornerShape(50)
+        3 -> RoundedCornerShape(10.dp)
+        4 -> androidx.compose.foundation.shape.CutCornerShape(12.dp)
+        else -> androidx.compose.foundation.shape.CutCornerShape(12.dp)
+    } else if (roundness >= 0) RoundedCornerShape(roundness.dp) else when (visualStyle) {
         1 -> RoundedCornerShape(28.dp)
         2 -> RoundedCornerShape(18.dp)
         3 -> RoundedCornerShape(8.dp)
@@ -1324,7 +1330,13 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         }
     }
     val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
-    val borderBrush = if (angledTiles) Brush.horizontalGradient(listOf(themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0xFF8D681A), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current))) else when (visualStyle) {
+    val borderBrush = if (angledTiles) when (t.visualStyle) {
+        1 -> Brush.horizontalGradient(listOf(Color(0xFFFFD98A), Color(0xFF8E5A32), Color(0xFFFFD98A)))
+        2 -> Brush.horizontalGradient(listOf(Color.White.copy(alpha = .68f), t.hues.a.copy(alpha = .62f), Color.White.copy(alpha = .42f)))
+        3 -> Brush.horizontalGradient(listOf(Color(0x55717F90), Color(0x887D8A9B)))
+        4 -> Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.a))
+        else -> Brush.horizontalGradient(listOf(themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0xFF8D681A), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current)))
+    } else when (visualStyle) {
         1 -> Brush.verticalGradient(listOf(Color.White.copy(alpha = .55f), t.border1.copy(alpha = .35f)))
         2 -> Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDF7FAFF), LocalTheme.current), themeColor(Color(0x88AAB8CC), LocalTheme.current)))
@@ -1336,7 +1348,13 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         10 -> Brush.horizontalGradient(listOf(themeColor(Color(0xFFB7C6D8), LocalTheme.current), themeColor(Color(0xFF64748B), LocalTheme.current)))
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
-    val dockBackground = if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
+    val dockBackground = if (angledTiles) when (t.visualStyle) {
+        1 -> Brush.verticalGradient(listOf(Color(0xE8302220), Color(0xF0080D17)))
+        2 -> Brush.horizontalGradient(listOf(Color(0xAA9BB7C9), Color(0x88627F95), Color(0xAA3D596F)))
+        3 -> Brush.verticalGradient(listOf(Color(0xEE343B47), Color(0xEE252D38)))
+        4 -> Brush.horizontalGradient(listOf(Color(0xEE071D2D), Color(0xEE080D1F), Color(0xEE1B1032)))
+        else -> Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current)))
+    } else when (visualStyle) {
         2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
         5 -> Brush.linearGradient(listOf(themeColor(Color(0xDD173B38), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD1B2C59), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD40265C), LocalTheme.current).copy(alpha = backgroundAlpha)))
@@ -1348,14 +1366,19 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         10 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE6EDF5), LocalTheme.current), themeColor(Color(0xAAC5D0DF), LocalTheme.current)))
         else -> Brush.verticalGradient(listOf(fill, fill))
     }
-    BoxWithConstraints(
-        if (angledTiles) modifier else modifier.clip(shape).background(dockBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && !angledTiles) Modifier.border(if (visualStyle == 2 || macStyle) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
+    val dockModifier = when {
+        angledTiles && t.visualStyle in 1..4 -> modifier.clip(shape).background(dockBackground)
+            .border(if (t.visualStyle == 2 || t.visualStyle == 4) 1.5.dp else 1.dp, borderBrush, shape)
+            .padding(horizontal = 3.dp, vertical = 2.dp)
+        angledTiles -> modifier
+        else -> modifier.clip(shape).background(dockBackground)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3) Modifier.border(if (visualStyle == 2 || macStyle) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
             .padding(
-                horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
-                vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
+                horizontal = if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
+                vertical = if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
             )
-    ) {
+    }
+    BoxWithConstraints(dockModifier) {
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
         val tilesPerRow = if (dockRows == 1) uniqueDockItems.size else
             (uniqueDockItems.size + dockRows.coerceIn(2, 3) - 1) / dockRows.coerceIn(2, 3)
