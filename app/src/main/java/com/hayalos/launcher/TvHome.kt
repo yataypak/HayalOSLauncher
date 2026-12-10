@@ -1871,7 +1871,7 @@ private fun MosaicContentShelf(
                     Box(Modifier.fillMaxSize().background(mosaicCardFill(theme, focused), mosaicShape(theme, 6.dp))
                         .border(1.dp, mosaicCardBorder(theme, focused), mosaicShape(theme, 6.dp))
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else themeColor(Color(0xFFB9C7D9), LocalTheme.current), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                        Text(actionLabel, color = if (focused) { if (theme.visualStyle == 0) themeColor(Color(0xFFFFC400), theme) else theme.hues.a } else themeColor(Color(0xFFB9C7D9), theme), fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
