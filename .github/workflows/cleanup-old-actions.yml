@@ -1,11 +1,6 @@
 name: HayalOS Old Actions Cleanup
 
 on:
-  push:
-    branches:
-      - 4.2.0
-    paths:
-      - .github/workflows/cleanup-old-actions.yml
   workflow_dispatch:
     inputs:
       dry_run:
@@ -34,14 +29,7 @@ jobs:
             const repo = context.repo.repo;
             const screenshotWorkflowId = 441064110;
             const apkWorkflowId = 437474121;
-
-            // A manual run defaults to preview. The explicitly authorized repair commit
-            // runs the scoped cleanup once on push.
-            const isManual = context.eventName === "workflow_dispatch";
-            const dryRun = isManual
-              ? String(context.payload.inputs?.dry_run ?? "true") === "true"
-              : false;
-
+            const dryRun = String(context.payload.inputs?.dry_run ?? "true") === "true";
             const explicitKeep = new Set(["48495645139", "48524212567"]);
 
             async function allRuns(workflow_id) {
@@ -86,7 +74,7 @@ jobs:
                 core.info(`Would delete #${item.id} [${item.workflow}] ${item.title} — ${item.conclusion}`);
               }
               if (targets.length > 200) core.info(`Additional selected runs not printed: ${targets.length - 200}`);
-              core.notice("Preview only. No workflow runs were deleted.");
+              core.notice("Preview only. No workflow runs were deleted. Review this report, then rerun with dry_run=false to delete.");
               return;
             }
 
