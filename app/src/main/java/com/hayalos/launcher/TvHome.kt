@@ -1825,19 +1825,10 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
 
 @Composable
 private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact: Boolean) {
+    // Dock yalnızca cihazda gerçekten yüklü uygulamalardan oluşur; sabit marka listesi yoktur.
     val quickApps = (ui.favorites + ui.top + ui.recents + ui.apps)
-        .filter { app ->
-            val label = app.label.lowercase(Locale.ROOT).replace(" ", "")
-            listOf("youtube", "netflix", "disney+", "disneyplus", "primevideo", "amazonprimevideo", "blutv", "exxen")
-                .any { label.contains(it.replace(" ", "")) }
-        }
         .distinctBy { it.pkg }
-        .sortedBy { app ->
-            val label = app.label.lowercase(Locale.ROOT)
-            listOf("youtube", "netflix", "disney", "prime video", "amazon", "blutv", "exxen")
-                .indexOfFirst { label.contains(it) }.let { if (it < 0) Int.MAX_VALUE else it }
-        }
-        .take(6)
+        .take(7)
     Row(
         modifier.clip(RoundedCornerShape(22.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xEE07142A), Color(0xF20B1830), Color(0xEE160B35))))
