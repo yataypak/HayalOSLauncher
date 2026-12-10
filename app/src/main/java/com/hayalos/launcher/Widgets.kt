@@ -1112,17 +1112,28 @@ private fun ReferenceDockTile(
     focusScaleFactor: Float,
     tileIndex: Int
 ) {
-    val shape = remember { ReferenceDockTileShape() }
     val activeTheme = LocalTheme.current
+    val shape = when (activeTheme.visualStyle) {
+        1 -> RoundedCornerShape(8.dp)
+        2 -> RoundedCornerShape(12.dp)
+        3 -> RoundedCornerShape(6.dp)
+        4 -> androidx.compose.foundation.shape.CutCornerShape(7.dp)
+        else -> remember { ReferenceDockTileShape() }
+    }
     val referenceDockPalette = listOf(
         Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
         Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
         Color(0xFF267C9B), Color(0xFF8A315B)
     )
-    // Referans renkleri yalnızca özgün Mosaic temasında kullanılır.
-    // Diğer temalarda bütün dock kutuları seçili temanın ana/ikincil renklerinden üretilir.
-    val accent = if (activeTheme.id == "midnight") referenceDockPalette[tileIndex.mod(referenceDockPalette.size)]
-        else if (tileIndex % 2 == 0) activeTheme.hues.a else activeTheme.hues.b
+    // İlk beş tema için eski Mosaic renkleri aynen korunur.
+    val accent = when (activeTheme.visualStyle) {
+        1 -> if (tileIndex % 2 == 0) Color(0xFFE7B65E) else Color(0xFFB87942)
+        2 -> if (tileIndex % 2 == 0) Color(0xFF8CAFC5) else Color(0xFF6D879B)
+        3 -> if (tileIndex % 2 == 0) Color(0xFF65758A) else Color(0xFF4B596B)
+        4 -> if (tileIndex % 2 == 0) activeTheme.hues.a else activeTheme.hues.b
+        else -> if (activeTheme.id == "midnight") referenceDockPalette[tileIndex.mod(referenceDockPalette.size)]
+            else if (tileIndex % 2 == 0) activeTheme.hues.a else activeTheme.hues.b
+    }
     val secondary = Color(
         red = (accent.red * .72f).coerceIn(0f, 1f),
         green = (accent.green * .72f).coerceIn(0f, 1f),
@@ -1151,19 +1162,43 @@ private fun ReferenceDockTile(
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(shape)
                 .background(
-                    Brush.verticalGradient(
-                        if (focused) listOf(accent.copy(red = (accent.red * 1.12f).coerceAtMost(1f),
-                            green = (accent.green * 1.12f).coerceAtMost(1f),
-                            blue = (accent.blue * 1.12f).coerceAtMost(1f)), secondary)
-                        else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .96f))
-                    )
+                    when (activeTheme.visualStyle) {
+                        1 -> Brush.verticalGradient(
+                            if (focused) listOf(Color(0xFFFFD889), Color(0xFF9A592E))
+                            else listOf(Color(0xDD6A4A30), Color(0xEE181923))
+                        )
+                        2 -> Brush.linearGradient(
+                            if (focused) listOf(Color(0x99E9F7FF), Color(0x887FA6BF))
+                            else listOf(Color(0x776E8FA7), Color(0x6650687E))
+                        )
+                        3 -> Brush.verticalGradient(
+                            if (focused) listOf(Color(0xFF626E7E), Color(0xFF394555))
+                            else listOf(Color(0xFF343D49), Color(0xFF252D38))
+                        )
+                        4 -> Brush.linearGradient(
+                            if (focused) listOf(Color(0xFF0D526B), Color(0xFF33205D))
+                            else listOf(Color(0xE90A3145), Color(0xEE130E2D))
+                        )
+                        else -> Brush.verticalGradient(
+                            if (focused) listOf(accent.copy(red = (accent.red * 1.12f).coerceAtMost(1f),
+                                green = (accent.green * 1.12f).coerceAtMost(1f),
+                                blue = (accent.blue * 1.12f).coerceAtMost(1f)), secondary)
+                            else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .96f))
+                        )
+                    }
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
-                    Brush.horizontalGradient(
-                        if (focused) listOf(Color.White.copy(alpha = .95f), accent, Color.White.copy(alpha = .95f))
-                        else listOf(accent, secondary.copy(alpha = .92f), accent)
-                    ),
+                    when (activeTheme.visualStyle) {
+                        1 -> Brush.horizontalGradient(listOf(Color(0xFFFFD98A), Color(0xFF8E5A32), Color(0xFFFFD98A)))
+                        2 -> Brush.horizontalGradient(listOf(Color.White.copy(alpha = .78f), activeTheme.hues.a.copy(alpha = .72f), Color.White.copy(alpha = .48f)))
+                        3 -> Brush.horizontalGradient(listOf(Color(0x55717F90), Color(0x887D8A9B)))
+                        4 -> Brush.horizontalGradient(listOf(activeTheme.hues.a, activeTheme.hues.b, activeTheme.hues.a))
+                        else -> Brush.horizontalGradient(
+                            if (focused) listOf(Color.White.copy(alpha = .95f), accent, Color.White.copy(alpha = .95f))
+                            else listOf(accent, secondary.copy(alpha = .92f), accent)
+                        )
+                    },
                     shape
                 )
                 .padding(horizontal = 2.dp, vertical = 2.dp),
@@ -1188,10 +1223,28 @@ private fun ReferenceDockTile(
 
 @Composable
 private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
-    val shape = remember { ReferenceDockTileShape() }
     val theme = LocalTheme.current
-    val accent = if (theme.id == "midnight") Color(0xFFE4B93F) else theme.hues.a
-    val deep = if (theme.id == "midnight") Color(0xFF8D6418) else theme.hues.b
+    val shape = when (theme.visualStyle) {
+        1 -> RoundedCornerShape(8.dp)
+        2 -> RoundedCornerShape(12.dp)
+        3 -> RoundedCornerShape(6.dp)
+        4 -> androidx.compose.foundation.shape.CutCornerShape(7.dp)
+        else -> remember { ReferenceDockTileShape() }
+    }
+    val accent = when (theme.visualStyle) {
+        1 -> Color(0xFFE7B65E)
+        2 -> Color(0xFF8CAFC5)
+        3 -> Color(0xFF65758A)
+        4 -> theme.hues.a
+        else -> if (theme.id == "midnight") Color(0xFFE4B93F) else theme.hues.a
+    }
+    val deep = when (theme.visualStyle) {
+        1 -> Color(0xFF8D552D)
+        2 -> Color(0xFF536E83)
+        3 -> Color(0xFF3B4655)
+        4 -> theme.hues.b
+        else -> if (theme.id == "midnight") Color(0xFF8D6418) else theme.hues.b
+    }
     FocusBox(
         Modifier.width(tileWidth).height(34.dp),
         shape,
