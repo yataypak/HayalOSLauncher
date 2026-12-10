@@ -2,7 +2,7 @@ name: HayalOS
 
 on:
   push:
-    branches: [ "main", "4.2.0", "work/1619-isteklerin-aktarimi" ]
+    branches: [ "4.2.0", "fix/**" ]
     paths:
       - "app/**"
       - "build.gradle.kts"
@@ -10,7 +10,6 @@ on:
       - "gradle/**"
       - "gradle.properties"
       - "gradlew"
-      - "*.zip"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [ "4.2.0" ]
@@ -33,22 +32,6 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-
-      - name: Zip varsa kaynak kodu aç ve depoya yerleştir
-        run: |
-          Z=$(ls *.zip 2>/dev/null | head -n1 || true)
-          if [ -n "$Z" ]; then
-            mkdir -p /tmp/src
-            unzip -q "$Z" -d /tmp/src
-            D=$(find /tmp/src -maxdepth 3 -name settings.gradle.kts -printf '%h\n' | head -n1)
-            rsync -a --exclude '.github' "$D"/ ./
-            git rm -q "$Z"
-            git config user.name "github-actions"
-            git config user.email "github-actions@users.noreply.github.com"
-            git add -A
-            git commit -m "HayalOS 4.1.0 kaynak kodu zip'ten açıldı"
-            git push
-          fi
 
       - uses: actions/setup-java@v4
         with:
