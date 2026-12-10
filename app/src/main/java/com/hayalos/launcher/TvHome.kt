@@ -1485,7 +1485,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         if (homeTheme.visualStyle == 0) Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19)))
                         else Brush.linearGradient(listOf(mosaicCardFill(homeTheme, focused), homeTheme.hues.b.copy(alpha = .16f), Color(0xFF090F19)))
                     )
-                    .border(if (focused) 2.dp else 1.dp, mosaicCardBorder(homeTheme, focused), heroShape)) {
+                    .border(if (focused) 2.dp else 1.dp,
+                        if (homeTheme.visualStyle == 0) { if (focused) accent else Color.White.copy(alpha = .12f) }
+                        else mosaicCardBorder(homeTheme, focused), heroShape)) {
                     if (featured?.artwork?.isNotBlank() == true) {
                         AsyncImage(model = featured.artwork, contentDescription = featured.title,
                             modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -1569,7 +1571,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(mosaicShape(homeTheme, 7.dp))
                                         .background(if (homeTheme.visualStyle == 0) { if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738) } else mosaicCardFill(homeTheme, focused))
-                                        .border(if (focused) 2.dp else 1.dp, mosaicCardBorder(homeTheme, focused), mosaicShape(homeTheme, 7.dp))
+                                        .border(if (focused) 2.dp else 1.dp,
+                                            if (homeTheme.visualStyle == 0) { if (focused) accent else Color.White.copy(alpha = .10f) }
+                                            else mosaicCardBorder(homeTheme, focused), mosaicShape(homeTheme, 7.dp))
                                         .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(mosaicShape(homeTheme, 5.dp))
                                             .background(if (homeTheme.visualStyle == 2) Color(0x557A9BB3) else Color(0xFF26364A)), contentAlignment = Alignment.Center) {
@@ -1722,12 +1726,25 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 @Composable
 private fun MosaicShelfDivider() {
     val theme = LocalTheme.current
-    val lineAccent = if (theme.visualStyle in 1..4) theme.hues.a else themeColor(Color(0xFFFFD45A), theme)
-    val lineSoft = lineAccent.copy(alpha = when (theme.visualStyle) { 2 -> .34f; 3 -> .12f; else -> .42f })
-    Box(
-        Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent, lineSoft, lineAccent.copy(alpha = if (theme.visualStyle == 3) .24f else .88f), lineSoft, Color.Transparent)))
-    )
+    if (theme.visualStyle == 0) {
+        Box(
+            Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
+                .background(Brush.horizontalGradient(listOf(
+                    Color.Transparent,
+                    themeColor(Color(0x66B88618), theme),
+                    themeColor(Color(0xFFFFD45A), theme),
+                    themeColor(Color(0x66B88618), theme),
+                    Color.Transparent
+                )))
+        )
+    } else {
+        val lineAccent = theme.hues.a
+        val lineSoft = lineAccent.copy(alpha = when (theme.visualStyle) { 2 -> .34f; 3 -> .12f; else -> .42f })
+        Box(
+            Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, lineSoft, lineAccent.copy(alpha = if (theme.visualStyle == 3) .24f else .88f), lineSoft, Color.Transparent)))
+        )
+    }
 }
 
 private fun turkishPosterKindLabel(rawKind: String): String {
