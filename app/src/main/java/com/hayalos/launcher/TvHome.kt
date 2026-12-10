@@ -1928,26 +1928,39 @@ private fun HayalTopNavItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), RoundedCornerShape(9.dp), onClick = onClick) { focused ->
+    val currentTheme = LocalTheme.current
+    val style = currentTheme.visualStyle
+    val navShape = mosaicShape(currentTheme, 9.dp)
+    val navAccent = if (style in 1..4) currentTheme.hues.a else themeColor(Color(0xFFFFD52E), currentTheme)
+    val navSurface = when {
+        suStyle -> Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
+        style == 2 -> Brush.linearGradient(listOf(Color(0x667E9FB5), Color(0x44718AA0)))
+        style == 3 -> Brush.verticalGradient(listOf(Color(0xFF343B47), Color(0xFF2B323E)))
+        style == 4 -> Brush.linearGradient(listOf(Color(0xCC0C2A3A), Color(0xCC11122B)))
+        style == 1 -> Brush.verticalGradient(listOf(Color(0x442C3038), Color(0x22090D16)))
+        else -> Brush.verticalGradient(listOf(Color(0x332C3A42), Color.Transparent))
+    }
+    val navOutline = when {
+        suStyle -> Color(0xFF62E6D0)
+        focused && style in 1..4 -> navAccent
+        style == 2 -> Color.White.copy(alpha = 0.24f)
+        style == 4 -> navAccent.copy(alpha = 0.65f)
+        else -> Color.White.copy(alpha = .18f)
+    }
+    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), navShape, onClick = onClick) { focused ->
         val active = selected || focused
         Column(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                .background(
-                    if (suStyle) Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
-                    else Brush.verticalGradient(listOf(
-                        if (focused) Color(0x332C3A42) else Color(0x001A1712),
-                        Color.Transparent
-                    ))
-                )
-                .border(if (suStyle) 1.dp else if (focused) 1.dp else 0.dp,
-                    if (suStyle) Color(0xFF62E6D0) else Color.White.copy(alpha = .18f), RoundedCornerShape(9.dp))
+            Modifier.fillMaxSize().clip(navShape)
+                .background(navSurface)
+                .border(if (suStyle || (focused && style in 1..4)) 1.5.dp else if (focused) 1.dp else if (style == 2) .75.dp else 0.dp,
+                    navOutline, navShape)
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp), contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) themeColor(Color(0xFFFFD52E), LocalTheme.current) else themeColor(Color(0xFFE5E8ED), LocalTheme.current),
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), currentTheme) else if (active) navAccent else themeColor(Color(0xFFE5E8ED), currentTheme),
                     modifier = Modifier.size(if (ultraCompact) 15.dp else if (compact) 17.dp else 20.dp))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
@@ -1959,12 +1972,12 @@ private fun HayalTopNavItem(
                 "CANLI TV" -> "TV"
                 else -> label
             } else label
-            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
+            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) navAccent else Color.White.copy(alpha = .88f),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                .background(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))
+                .background(if (active) navAccent else Color.Transparent))
         }
     }
 }
