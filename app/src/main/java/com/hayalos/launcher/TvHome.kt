@@ -1333,7 +1333,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val publishedSeries = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "series" }.map { item ->
                     MosaicMediaEntry("tv:${item.id}", item.title,
                         item.genres.ifBlank { item.packageName.substringAfterLast('.') },
-                        item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri)
+                        item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri,
+                        genres = item.genres)
                 }
                 val movies = (catalog("movie") + publishedMovies)
                     .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
