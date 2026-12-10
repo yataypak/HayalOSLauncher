@@ -444,6 +444,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var catalogScreenshots by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedCatalogVersion by rememberSaveable { mutableStateOf("") }
     var catalogDetailsBusy by remember { mutableStateOf(false) }
+    var githubStats by remember { mutableStateOf<TvStoreGitHubStats?>(null) }
     var reviewRating by rememberSaveable { mutableIntStateOf(0) }
     var reviewDraft by rememberSaveable { mutableStateOf("") }
     var storeReviews by remember { mutableStateOf<List<HayStoreReview>>(emptyList()) }
@@ -592,15 +593,26 @@ fun HayStorePage(onBack: () -> Unit) {
     LaunchedEffect(selectedCatalogApp?.repo) {
         val app = selectedCatalogApp ?: return@LaunchedEffect
         catalogDetailsBusy = true
+        githubStats = null
         catalogVersions = app.releases
         catalogScreenshots = listOfNotNull(app.bannerUrl.takeIf { it.startsWith("https://") })
         try {
             val extras = withContext(Dispatchers.IO) {
-                TvStoreCatalog.loadGitHubReleases(app.repo) to TvStoreCatalog.loadScreenshots(app.repo)
+                Triple(
+                    TvStoreCatalog.loadGitHubReleases(app.repo),
+                    TvStoreCatalog.loadScreenshots(app.repo),
+                    TvStoreCatalog.loadGitHubStats(app.repo)
+                )
             }
             if (selectedCatalogApp?.id == app.id) {
                 if (extras.first.isNotEmpty()) catalogVersions = extras.first
                 if (extras.second.isNotEmpty()) catalogScreenshots = extras.second
+                githubStats = extras.third
+                extras.third?.let { stats ->
+                    val refreshed = app.copy(stars = stats.stars, downloads = stats.downloads)
+                    selectedCatalogApp = refreshed
+                    catalogApps = catalogApps.map { if (it.id == app.id) refreshed else it }
+                }
             }
         } finally {
             if (selectedCatalogApp?.id == app.id) catalogDetailsBusy = false
@@ -645,6 +657,7 @@ fun HayStorePage(onBack: () -> Unit) {
         catalogVersions = app.releases
         catalogScreenshots = listOfNotNull(app.bannerUrl.takeIf { it.startsWith("https://") })
         storeReviews = HayStoreReviewStore.read(context, app.packageName)
+        githubStats = null
         reviewRating = 0
         reviewDraft = ""
     }
@@ -1312,13 +1325,87 @@ fun HayStorePage(onBack: () -> Unit) {
                         Text("İndirme sonrasında APK geliştirici sertifikası doğrulanır; imza uyuşmazsa kurulum durdurulur.",
                             color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
 
-                        Text("PUAN VE YORUMLAR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                        Text("GITHUB TOPLULUK VERİLERİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        val liveGithub = githubStats
+                        if (liveGithub != null) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    "★ ${liveGithub.stars} GitHub yıldızı",
+                                    "↓ ${liveGithub.downloads} APK indirmesi"
+                                ).forEach { value ->
+                                    Box(Modifier.clip(RoundedCornerShape(9.dp))
+                                        .background(themeColor(Color(0xFF172333), LocalTheme.current))
+                                        .padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                        Text(value, color = themeColor(Color(0xFFBBD8D0), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            Text("Yıldız sayısı GitHub topluluk ilgisini gösterir; 5 yıldızlı mağaza puanı değildir.",
+                                color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
+                            Text("GITHUB YORUMLARI", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                                fontSize = 9.sp, fontWeight = FontWeight.Black)
+                            if (liveGithub.feedback.isEmpty()) {
+                                Text("Bu depoda herkese açık issue yorumu bulunamadı.",
+                                    color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                            } else liveGithub.feedback.take(8).forEach { feedback ->
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(feedback.author + " • " + feedback.createdAt,
+                                        color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    Text(feedback.issueTitle, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(feedback.body, color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp,
+                                        maxLines = 5, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        } else if (catalogDetailsBusy) {
+                            Text("GitHub indirme ve topluluk verileri yükleniyor…",
+                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        } else {
+                            Text("Bu uygulamanın GitHub deposundan doğrulanabilir istatistik alınamadı.",
+                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        }
+                        Text("HAYSTORE KULLANICI PUANI VE YORUMU", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
                             fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                         if (storeReviews.isNotEmpty()) {
                             val averageRating = storeReviews.map { it.rating }.average()
                             Text(String.format(java.util.Locale.getDefault(), "%.1f / 5 • %d bu cihazdaki değerlendirme", averageRating, storeReviews.size),
                                 color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         } else {
+                            Text("HayStore hesabına bağlı ortak puanlama servisi bulunmadığından bu puanlar yalnızca bu cihazda tutulur.",
+                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            (1..5).forEach { value ->
+                                FocusBox(Modifier.size(34.dp), RoundedCornerShape(8.dp),
+                                    selected = reviewRating == value, onClick = { reviewRating = value }) { focused ->
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                        .background(if (focused || reviewRating == value) themeColor(Color(0xFF604A20), LocalTheme.current)
+                                            else themeColor(Color(0xFF172333), LocalTheme.current)),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(if (value <= reviewRating) "★" else "☆",
+                                            color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 19.sp)
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedTextField(value = reviewDraft, onValueChange = { reviewDraft = it },
+                            modifier = Modifier.fillMaxWidth(), label = { Text("Yorumunu yaz") },
+                            placeholder = { Text("Uygulama hakkındaki deneyimin…") }, minLines = 2, maxLines = 4,
+                            colors = hayStoreFieldColors())
+                        GlassButton("Puanı ve yorumu kaydet", Icons.Rounded.Verified, onClick = { submitCatalogReview() })
+                        storeReviews.asReversed().take(5).forEach { review ->
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("★".repeat(review.rating) + " • Bu cihaz", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                                    fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(review.comment, color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp)
+                            }
+                        }
+                    } else {
                             Text("Henüz bu cihazda değerlendirme yok. İlk puanı sen verebilirsin.",
                                 color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
                         }
