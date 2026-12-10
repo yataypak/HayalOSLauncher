@@ -1721,9 +1721,12 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 
 @Composable
 private fun MosaicShelfDivider() {
+    val theme = LocalTheme.current
+    val lineAccent = if (theme.visualStyle in 1..4) theme.hues.a else themeColor(Color(0xFFFFD45A), theme)
+    val lineSoft = lineAccent.copy(alpha = when (theme.visualStyle) { 2 -> .34f; 3 -> .12f; else -> .42f })
     Box(
         Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent, themeColor(Color(0x66B88618), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0x66B88618), LocalTheme.current), Color.Transparent)))
+            .background(Brush.horizontalGradient(listOf(Color.Transparent, lineSoft, lineAccent.copy(alpha = if (theme.visualStyle == 3) .24f else .88f), lineSoft, Color.Transparent)))
     )
 }
 
@@ -1762,8 +1765,9 @@ private fun MosaicContentShelf(
     onEntryClick: ((MosaicMediaEntry) -> Unit)? = null,
     onAction: () -> Unit
 ) {
+    val theme = LocalTheme.current
     val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
-    val shelfAccent = when (categoryType) {
+    val shelfAccent = if (theme.visualStyle in 1..4) theme.hues.a else when (categoryType) {
         "movie" -> Color(0xFFFFC85A)
         "series" -> Color(0xFF65DAD4)
         "live" -> Color(0xFFFFA66B)
@@ -1825,24 +1829,35 @@ private fun MosaicContentShelf(
                 val categoryColor = themeColor(palette[index % palette.size], LocalTheme.current)
                 val categoryWidth = (category.length * (if (compact) 5.2f else 6.8f) +
                     (if (compact) 18f else 24f)).coerceIn(if (compact) 46f else 54f, if (compact) 108f else 132f)
+                val chipShape = when (theme.visualStyle) {
+                    1 -> RoundedCornerShape(10.dp)
+                    2 -> RoundedCornerShape(50)
+                    3 -> RoundedCornerShape(8.dp)
+                    4 -> CutCornerShape(5.dp)
+                    else -> HayalCategoryRibbonShape()
+                }
+                val chipBorder = when {
+                    focused || selected -> shelfAccent
+                    theme.visualStyle == 2 -> Color.White.copy(alpha = .24f)
+                    theme.visualStyle == 3 -> Color.White.copy(alpha = .08f)
+                    theme.visualStyle == 4 -> shelfAccent.copy(alpha = .58f)
+                    else -> Color.White.copy(alpha = .24f)
+                }
                 FocusBox(Modifier.height(if (compact) 16.dp else 24.dp).width(categoryWidth.dp),
-                    HayalCategoryRibbonShape(),
+                    chipShape,
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
-                        Modifier.fillMaxSize().clip(HayalCategoryRibbonShape())
-                            .background(
-                                if (selected || focused) categoryColor
-                                else categoryColor.copy(alpha = .86f)
-                            )
+                        Modifier.fillMaxSize().clip(chipShape)
+                            .background(mosaicChipFill(theme, categoryColor, selected, focused))
                             .border(
-                                if (focused) 2.dp else if (selected) 1.5.dp else .5.dp,
-                                if (focused) Color.White else Color.White.copy(alpha = .24f),
-                                HayalCategoryRibbonShape()
+                                if (focused) 2.dp else if (selected) 1.5.dp else .75.dp,
+                                chipBorder,
+                                chipShape
                             )
                             .padding(start = 7.dp, end = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(category, color = Color.White,
+                        Text(category, color = if (theme.visualStyle == 2 && (selected || focused)) Color(0xFF112638) else Color.White,
                             fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
                             maxLines = 1)
                     }
@@ -1852,9 +1867,9 @@ private fun MosaicContentShelf(
             }
             if (actionLabel != null) {
                 FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
-                    RoundedCornerShape(6.dp), onClick = onAction) { focused ->
-                    Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF171D28), LocalTheme.current), RoundedCornerShape(6.dp))
-                        .border(1.dp, if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
+                    mosaicShape(theme, 6.dp), onClick = onAction) { focused ->
+                    Box(Modifier.fillMaxSize().background(mosaicCardFill(theme, focused), mosaicShape(theme, 6.dp))
+                        .border(1.dp, mosaicCardBorder(theme, focused), mosaicShape(theme, 6.dp))
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
                         Text(actionLabel, color = if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else themeColor(Color(0xFFB9C7D9), LocalTheme.current), fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
@@ -1871,20 +1886,20 @@ private fun MosaicContentShelf(
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    val posterShape = mosaicShape(theme, 7.dp)
                     FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
-                        RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
+                        posterShape, onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current))
-                                )
-                            )
-                            .border(
-                                if (focused) 2.dp else 1.dp,
-                                if (focused) themeColor(Color(0xFFFFD45A), LocalTheme.current) else themeColor(Color(0x55D5A62A), LocalTheme.current),
-                                RoundedCornerShape(7.dp)
-                            )) {
+                        val posterBackground = when (theme.visualStyle) {
+                            2 -> Brush.verticalGradient(listOf(Color(0xFF647F95), Color(0xFF344D63)))
+                            3 -> Brush.verticalGradient(listOf(Color(0xFF343C49), Color(0xFF252C37)))
+                            4 -> Brush.verticalGradient(listOf(Color(0xFF12324A), Color(0xFF071523)))
+                            else -> Brush.verticalGradient(listOf(themeColor(Color(0xFF1C2A3D), theme), themeColor(Color(0xFF080F1B), theme)))
+                        }
+                        Box(Modifier.fillMaxSize().clip(posterShape)
+                            .background(posterBackground)
+                            .border(when { focused && theme.visualStyle == 4 -> 2.5.dp; focused -> 2.dp; else -> 1.dp },
+                                mosaicCardBorder(theme, focused), posterShape)) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
@@ -1911,7 +1926,7 @@ private fun MosaicContentShelf(
                     }
                     if (index < filteredEntries.lastIndex) {
                         Box(Modifier.width(1.dp).height(if (compact) 50.dp else 76.dp)
-                            .background(themeColor(Color(0x66D5A62A), LocalTheme.current)))
+                            .background(shelfAccent.copy(alpha = if (theme.visualStyle == 3) .14f else .42f)))
                     }
                     }
                 }
