@@ -1704,15 +1704,15 @@ private fun HayalTopNavItem(
         val active = selected || focused
         Column(
             Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CutCornerShape(9.dp))
-                .background(if (suStyle) Brush.linearGradient(listOf(Color(0xFF123B42), Color(0xFF174B58), Color(0xFF20264B))) else if (active) Brush.verticalGradient(listOf(Color(0xFFFFD65A), Color(0xFFB47A08))) else Brush.verticalGradient(listOf(Color(0x221A1712), Color.Transparent)))
-                .border(if (active || suStyle) 1.4.dp else .6.dp, if (suStyle) Color(0xFF62E6D0) else if (active) Color(0xFFFFE39A) else Color.White.copy(alpha = .10f), androidx.compose.foundation.shape.CutCornerShape(9.dp))
+                .background(if (suStyle) Brush.linearGradient(listOf(Color(0xFF123B42), Color(0xFF174B58), Color(0xFF20264B))) else if (active) Brush.verticalGradient(listOf(Color(0xFF126FFF), Color(0xFF073A9C))) else Brush.verticalGradient(listOf(Color(0x221A1712), Color.Transparent)))
+                .border(if (active || suStyle) 1.4.dp else .6.dp, if (suStyle) Color(0xFF62E6D0) else if (active) Color(0xFF25B8FF) else Color.White.copy(alpha = .10f), androidx.compose.foundation.shape.CutCornerShape(9.dp))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 4.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp), contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) Color(0xFF79F0DC) else if (active) Color(0xFFFFD52E) else Color(0xFFE5E8ED),
+                    tint = if (suStyle) Color(0xFF79F0DC) else if (active) Color(0xFFEAF8FF) else Color(0xFFE5E8ED),
                     modifier = Modifier.size(if (ultraCompact) 15.dp else if (compact) 17.dp else 20.dp))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFD66B),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
@@ -1724,7 +1724,7 @@ private fun HayalTopNavItem(
                 "CANLI TV" -> "TV"
                 else -> label
             } else label
-            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) Color(0xFFFFE08A) else Color.White,
+            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (active) Color(0xFFEAF8FF) else Color.White,
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
         }
