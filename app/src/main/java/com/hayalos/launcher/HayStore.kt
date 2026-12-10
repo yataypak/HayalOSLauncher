@@ -988,271 +988,27 @@ fun HayStorePage(onBack: () -> Unit) {
                 "TV Kataloğu", "Uygulamalar", "Oyunlar", "Launcherlar" -> {
                     val detailApp = selectedCatalogApp
                     if (detailApp != null) {
-                        val availableVersions = catalogVersions.ifEmpty { detailApp.releases }
-                        val chosenRelease = availableVersions.firstOrNull { it.tag.equals(selectedCatalogVersion, true) }
-                        val currentVersionSelected = selectedCatalogVersion.removePrefix("v")
-                            .equals(detailApp.versionName.removePrefix("v"), true) || selectedCatalogVersion.isBlank()
-                        val deviceSdkCompatible = detailApp.minSdk <= 0 || Build.VERSION.SDK_INT >= detailApp.minSdk
-                        val selectedApk = if (!deviceSdkCompatible) null else {
-                            chosenRelease?.compatibleApk()
-                                ?: if (currentVersionSelected) detailApp.compatibleApk() else null
-                        }
-
-                        GlassButton("Mağazaya dön", Icons.Rounded.ArrowBack, onClick = { selectedCatalogApp = null })
-                        Box(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 236.dp else if (tvLayout) 200.dp else 150.dp).clip(RoundedCornerShape(20.dp))
-                            .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF173B4C), LocalTheme.current),
-                                themeColor(Color(0xFF20243C), LocalTheme.current), themeColor(Color(0xFF34233B), LocalTheme.current))))) {
-                            if (detailApp.bannerUrl.startsWith("https://")) {
-                                AsyncImage(model = detailApp.bannerUrl, contentDescription = detailApp.name,
-                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            }
-                            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                                listOf(Color(0xEE091522), Color(0xBA101B2B), Color(0x66101420))
-                            )))
-                            Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(76.dp).clip(RoundedCornerShape(15.dp))
-                                    .background(themeColor(Color(0xFF1B9B8A), LocalTheme.current))) {
-                                    if (detailApp.iconUrl.startsWith("https://")) {
-                                        AsyncImage(model = detailApp.iconUrl, contentDescription = detailApp.name,
-                                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    } else Text(detailApp.name.take(1).uppercase(), modifier = Modifier.align(Alignment.Center),
-                                        color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                                }
-                                Spacer(Modifier.width(13.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(detailApp.name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black,
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(detailApp.summary, color = themeColor(Color(0xFFE0E7F0), LocalTheme.current),
-                                        fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(detailApp.maker.ifBlank { detailApp.repo } + " • " + storeCategoryLabel(detailApp.category),
-                                        color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                "★ " + detailApp.stars + " GitHub yıldızı",
-                                "↓ " + detailApp.downloads + " indirme",
-                                "v" + detailApp.versionName,
-                                detailApp.license.ifBlank { "Lisans bilgisi yok" }
-                            ).forEach { value ->
-                                Box(Modifier.clip(RoundedCornerShape(9.dp))
-                                    .background(themeColor(Color(0xFF172333), LocalTheme.current))
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)) {
-                                    Text(value, color = themeColor(Color(0xFFBBD8D0), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        Text("PAKET VE CİHAZ UYUMLULUĞU", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text(
-                            detailApp.packageName.ifBlank { "Paket adı belirtilmemiş" } +
-                                " • Minimum Android API " + (if (detailApp.minSdk > 0) detailApp.minSdk.toString() else "bilinmiyor"),
-                            color = themeColor(Color(0xFFB7C7D9), LocalTheme.current), fontSize = 9.sp
+                        HayStoreCatalogDetailContent(
+                            context = context,
+                            screenWidth = screenWidth,
+                            tvLayout = tvLayout,
+                            detailApp = detailApp,
+                            catalogVersions = catalogVersions,
+                            selectedCatalogVersion = selectedCatalogVersion,
+                            catalogScreenshots = catalogScreenshots,
+                            catalogDetailsBusy = catalogDetailsBusy,
+                            githubStats = githubStats,
+                            storeReviews = storeReviews,
+                            reviewRating = reviewRating,
+                            reviewDraft = reviewDraft,
+                            onBack = { selectedCatalogApp = null },
+                            onMessage = { catalogMessage = it },
+                            onSelectVersion = { selectedCatalogVersion = it },
+                            onQueueDownload = { app, apk, version, name -> queueCatalogDownload(app, apk, version, name) },
+                            onReviewRatingChange = { reviewRating = it },
+                            onReviewDraftChange = { reviewDraft = it },
+                            onSubmitReview = { submitCatalogReview() }
                         )
-                        Text("AÇIKLAMA", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text(detailApp.description.ifBlank { detailApp.summary.ifBlank { "Geliştirici açıklama eklememiş." } },
-                            color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("GELİŞTİRİCİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                fontSize = 9.sp, fontWeight = FontWeight.Black)
-                            Text(detailApp.maker.ifBlank { "Belirtilmemiş" }, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("• " + detailApp.repo, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 8.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        GlassButton("Geliştirici deposunu aç", Icons.Rounded.Verified, onClick = {
-                            if (detailApp.repo.matches(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + detailApp.repo))) }
-                                    .onFailure { catalogMessage = "Geliştirici sayfası açılamadı." }
-                            }
-                        })
-
-                        if (catalogScreenshots.isNotEmpty()) {
-                            Text("UYGULAMA GÖRSELLERİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                catalogScreenshots.forEachIndexed { index, imageUrl ->
-                                    Box(Modifier.width(190.dp).height(108.dp).clip(RoundedCornerShape(10.dp))
-                                        .background(themeColor(Color(0xFF172333), LocalTheme.current))) {
-                                        AsyncImage(model = imageUrl, contentDescription = detailApp.name + " görsel " + (index + 1),
-                                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    }
-                                }
-                            }
-                        } else if (catalogDetailsBusy) {
-                            Text("Geliştirici görselleri aranıyor…", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                        }
-
-                        Text("SÜRÜM SEÇİMİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        if (catalogDetailsBusy) {
-                            Text("Sürüm geçmişi yükleniyor…", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                        }
-                        if (availableVersions.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                availableVersions.forEach { release ->
-                                    FocusBox(Modifier.height(34.dp), RoundedCornerShape(9.dp),
-                                        selected = selectedCatalogVersion.equals(release.tag, true),
-                                        onClick = { selectedCatalogVersion = release.tag }) { focused ->
-                                        Box(Modifier.clip(RoundedCornerShape(9.dp))
-                                            .background(if (focused || selectedCatalogVersion.equals(release.tag, true))
-                                                themeColor(Color(0xFF24465A), LocalTheme.current)
-                                            else themeColor(Color(0xFF151F2C), LocalTheme.current))
-                                            .padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                                            Text(release.tag, color = if (focused || selectedCatalogVersion.equals(release.tag, true))
-                                                themeColor(Color(0xFFFFD36F), LocalTheme.current)
-                                            else themeColor(Color(0xFFB7C7D9), LocalTheme.current),
-                                                fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Text("Sürüm geçmişi bulunamadı. Güncel sürüm: " + detailApp.versionName,
-                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                        }
-                        if (chosenRelease?.date?.isNotBlank() == true) {
-                            Text("Yayın tarihi: " + chosenRelease.date,
-                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                        }
-                        if (!chosenRelease?.notes.isNullOrBlank()) {
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
-                                .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(11.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("BU SÜRÜMDEKİ YENİLİKLER", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                    fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                Text(chosenRelease?.notes.orEmpty().take(2400),
-                                    color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp)
-                            }
-                        }
-                        if (selectedApk != null) {
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(themeColor(Color(0xFF142538), LocalTheme.current))
-                                .padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Cihazına uygun APK", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text(selectedApk.abi + " • " + ((selectedApk.size / (1024 * 1024)).coerceAtLeast(1)) + " MB",
-                                        color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 8.sp)
-                                }
-                                GlassButton("İndir ve kur", Icons.Rounded.Download, onClick = {
-                                    queueCatalogDownload(
-                                        detailApp,
-                                        selectedApk,
-                                        if (currentVersionSelected) detailApp.versionCode else 0L,
-                                        if (currentVersionSelected) detailApp.versionName else ""
-                                    )
-                                })
-                            }
-                        } else {
-                            Text(
-                                if (!deviceSdkCompatible) "Bu uygulama Android API ${detailApp.minSdk} veya üzerini gerektiriyor. Cihaz API: ${Build.VERSION.SDK_INT}."
-                                else "Cihazının işlemci mimarisiyle uyumlu APK bulunamadı. Yanlış mimarideki dosya indirmeye sunulmaz.",
-                                color = themeColor(Color(0xFFFFC46B), LocalTheme.current), fontSize = 9.sp
-                            )
-                        }
-                        if (detailApp.apks.size > 1) {
-                            Text("DİĞER APK İNDİRME SEÇENEKLERİ", color=themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                fontSize=10.sp, fontWeight=FontWeight.Black, letterSpacing=1.sp)
-                            detailApp.apks.forEach { variant ->
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                    .background(themeColor(Color(0xFF172333), LocalTheme.current)).padding(horizontal=10.dp, vertical=8.dp),
-                                    verticalAlignment=Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                                        Text(variant.name.ifBlank { variant.abi }, color=Color.White, fontSize=9.sp, fontWeight=FontWeight.Bold)
-                                        Text("${variant.abi} • ${(variant.size / (1024 * 1024)).coerceAtLeast(1)} MB",
-                                            color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp)
-                                    }
-                                    GlassButton("İndir", Icons.Rounded.Download, onClick = { queueCatalogDownload(detailApp, variant) })
-                                }
-                            }
-                        }
-                        Text("İndirme sonrasında APK geliştirici sertifikası doğrulanır; imza uyuşmazsa kurulum durdurulur.",
-                            color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
-
-                        Text("GITHUB TOPLULUK VERİLERİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        val liveGithub = githubStats
-                        if (liveGithub != null) {
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(
-                                    "★ ${liveGithub.stars} GitHub yıldızı",
-                                    "↓ ${liveGithub.downloads} APK indirmesi"
-                                ).forEach { value ->
-                                    Box(Modifier.clip(RoundedCornerShape(9.dp))
-                                        .background(themeColor(Color(0xFF172333), LocalTheme.current))
-                                        .padding(horizontal = 10.dp, vertical = 7.dp)) {
-                                        Text(value, color = themeColor(Color(0xFFBBD8D0), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                            Text("Yıldız sayısı GitHub topluluk ilgisini gösterir; 5 yıldızlı mağaza puanı değildir.",
-                                color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
-                            Text("GITHUB YORUMLARI", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                fontSize = 9.sp, fontWeight = FontWeight.Black)
-                            if (liveGithub.feedback.isEmpty()) {
-                                Text("Bu depoda herkese açık issue yorumu bulunamadı.",
-                                    color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                            } else liveGithub.feedback.take(8).forEach { feedback ->
-                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                    .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(feedback.author + " • " + feedback.createdAt,
-                                        color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                    Text(feedback.issueTitle, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    Text(feedback.body, color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp,
-                                        maxLines = 5, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        } else if (catalogDetailsBusy) {
-                            Text("GitHub indirme ve topluluk verileri yükleniyor…",
-                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                        } else {
-                            Text("Bu uygulamanın GitHub deposundan doğrulanabilir istatistik alınamadı.",
-                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                        }
-                        Text("HAYSTORE KULLANICI PUANI VE YORUMU", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        if (storeReviews.isNotEmpty()) {
-                            val averageRating = storeReviews.map { it.rating }.average()
-                            Text(String.format(java.util.Locale.getDefault(), "%.1f / 5 • %d bu cihazdaki değerlendirme", averageRating, storeReviews.size),
-                                color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        } else {
-                            Text("HayStore hesabına bağlı ortak puanlama servisi bulunmadığından bu puanlar yalnızca bu cihazda tutulur.",
-                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            (1..5).forEach { value ->
-                                FocusBox(Modifier.size(34.dp), RoundedCornerShape(8.dp),
-                                    selected = reviewRating == value, onClick = { reviewRating = value }) { focused ->
-                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
-                                        .background(if (focused || reviewRating == value) themeColor(Color(0xFF604A20), LocalTheme.current)
-                                            else themeColor(Color(0xFF172333), LocalTheme.current)),
-                                        contentAlignment = Alignment.Center) {
-                                        Text(if (value <= reviewRating) "★" else "☆",
-                                            color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 19.sp)
-                                    }
-                                }
-                            }
-                        }
-                        OutlinedTextField(value = reviewDraft, onValueChange = { reviewDraft = it },
-                            modifier = Modifier.fillMaxWidth(), label = { Text("Yorumunu yaz") },
-                            placeholder = { Text("Uygulama hakkındaki deneyimin…") }, minLines = 2, maxLines = 4,
-                            colors = hayStoreFieldColors())
-                        GlassButton("Puanı ve yorumu kaydet", Icons.Rounded.Verified, onClick = { submitCatalogReview() })
-                        storeReviews.asReversed().take(5).forEach { review ->
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("★".repeat(review.rating) + " • Bu cihaz", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                    fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text(review.comment, color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp)
-                            }
-                        }
                     } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(catalogMessage, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current),
@@ -1829,6 +1585,297 @@ Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                 })
             }
         }
+    }
+}
+}
+
+
+
+@Composable
+private fun HayStoreCatalogDetailContent(
+    context: Context,
+    screenWidth: Int,
+    tvLayout: Boolean,
+    detailApp: TvStoreCatalogApp,
+    catalogVersions: List<TvStoreVersion>,
+    selectedCatalogVersion: String,
+    catalogScreenshots: List<String>,
+    catalogDetailsBusy: Boolean,
+    githubStats: TvStoreGitHubStats?,
+    storeReviews: List<HayStoreReview>,
+    reviewRating: Int,
+    reviewDraft: String,
+    onBack: () -> Unit,
+    onMessage: (String) -> Unit,
+    onSelectVersion: (String) -> Unit,
+    onQueueDownload: (TvStoreCatalogApp, TvStoreApk, Long, String) -> Unit,
+    onReviewRatingChange: (Int) -> Unit,
+    onReviewDraftChange: (String) -> Unit,
+    onSubmitReview: () -> Unit
+) {
+val availableVersions = catalogVersions.ifEmpty { detailApp.releases }
+val chosenRelease = availableVersions.firstOrNull { it.tag.equals(selectedCatalogVersion, true) }
+val currentVersionSelected = selectedCatalogVersion.removePrefix("v")
+    .equals(detailApp.versionName.removePrefix("v"), true) || selectedCatalogVersion.isBlank()
+val deviceSdkCompatible = detailApp.minSdk <= 0 || Build.VERSION.SDK_INT >= detailApp.minSdk
+val selectedApk = if (!deviceSdkCompatible) null else {
+    chosenRelease?.compatibleApk()
+        ?: if (currentVersionSelected) detailApp.compatibleApk() else null
+}
+
+GlassButton("Mağazaya dön", Icons.Rounded.ArrowBack, onClick = { onBack() })
+Box(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 236.dp else if (tvLayout) 200.dp else 150.dp).clip(RoundedCornerShape(20.dp))
+    .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF173B4C), LocalTheme.current),
+        themeColor(Color(0xFF20243C), LocalTheme.current), themeColor(Color(0xFF34233B), LocalTheme.current))))) {
+    if (detailApp.bannerUrl.startsWith("https://")) {
+        AsyncImage(model = detailApp.bannerUrl, contentDescription = detailApp.name,
+            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+        listOf(Color(0xEE091522), Color(0xBA101B2B), Color(0x66101420))
+    )))
+    Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(76.dp).clip(RoundedCornerShape(15.dp))
+            .background(themeColor(Color(0xFF1B9B8A), LocalTheme.current))) {
+            if (detailApp.iconUrl.startsWith("https://")) {
+                AsyncImage(model = detailApp.iconUrl, contentDescription = detailApp.name,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else Text(detailApp.name.take(1).uppercase(), modifier = Modifier.align(Alignment.Center),
+                color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(detailApp.name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(detailApp.summary, color = themeColor(Color(0xFFE0E7F0), LocalTheme.current),
+                fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(detailApp.maker.ifBlank { detailApp.repo } + " • " + storeCategoryLabel(detailApp.category),
+                color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    listOf(
+        "★ " + detailApp.stars + " GitHub yıldızı",
+        "↓ " + detailApp.downloads + " indirme",
+        "v" + detailApp.versionName,
+        detailApp.license.ifBlank { "Lisans bilgisi yok" }
+    ).forEach { value ->
+        Box(Modifier.clip(RoundedCornerShape(9.dp))
+            .background(themeColor(Color(0xFF172333), LocalTheme.current))
+            .padding(horizontal = 10.dp, vertical = 7.dp)) {
+            Text(value, color = themeColor(Color(0xFFBBD8D0), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+Text("PAKET VE CİHAZ UYUMLULUĞU", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+    fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+Text(
+    detailApp.packageName.ifBlank { "Paket adı belirtilmemiş" } +
+        " • Minimum Android API " + (if (detailApp.minSdk > 0) detailApp.minSdk.toString() else "bilinmiyor"),
+    color = themeColor(Color(0xFFB7C7D9), LocalTheme.current), fontSize = 9.sp
+)
+Text("AÇIKLAMA", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+    fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+Text(detailApp.description.ifBlank { detailApp.summary.ifBlank { "Geliştirici açıklama eklememiş." } },
+    color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp)
+Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text("GELİŞTİRİCİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+        fontSize = 9.sp, fontWeight = FontWeight.Black)
+    Text(detailApp.maker.ifBlank { "Belirtilmemiş" }, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    Text("• " + detailApp.repo, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 8.sp,
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+GlassButton("Geliştirici deposunu aç", Icons.Rounded.Verified, onClick = {
+    if (detailApp.repo.matches(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + detailApp.repo))) }
+            .onFailure { onMessage("Geliştirici sayfası açılamadı.") }
+    }
+})
+
+if (catalogScreenshots.isNotEmpty()) {
+    Text("UYGULAMA GÖRSELLERİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+        fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        catalogScreenshots.forEachIndexed { index, imageUrl ->
+            Box(Modifier.width(190.dp).height(108.dp).clip(RoundedCornerShape(10.dp))
+                .background(themeColor(Color(0xFF172333), LocalTheme.current))) {
+                AsyncImage(model = imageUrl, contentDescription = detailApp.name + " görsel " + (index + 1),
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+    }
+} else if (catalogDetailsBusy) {
+    Text("Geliştirici görselleri aranıyor…", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+}
+
+Text("SÜRÜM SEÇİMİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+    fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+if (catalogDetailsBusy) {
+    Text("Sürüm geçmişi yükleniyor…", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+}
+if (availableVersions.isNotEmpty()) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        availableVersions.forEach { release ->
+            FocusBox(Modifier.height(34.dp), RoundedCornerShape(9.dp),
+                selected = selectedCatalogVersion.equals(release.tag, true),
+                onClick = { onSelectVersion(release.tag) }) { focused ->
+                Box(Modifier.clip(RoundedCornerShape(9.dp))
+                    .background(if (focused || selectedCatalogVersion.equals(release.tag, true))
+                        themeColor(Color(0xFF24465A), LocalTheme.current)
+                    else themeColor(Color(0xFF151F2C), LocalTheme.current))
+                    .padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                    Text(release.tag, color = if (focused || selectedCatalogVersion.equals(release.tag, true))
+                        themeColor(Color(0xFFFFD36F), LocalTheme.current)
+                    else themeColor(Color(0xFFB7C7D9), LocalTheme.current),
+                        fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+} else {
+    Text("Sürüm geçmişi bulunamadı. Güncel sürüm: " + detailApp.versionName,
+        color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+}
+if (chosenRelease?.date?.isNotBlank() == true) {
+    Text("Yayın tarihi: " + chosenRelease.date,
+        color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+}
+if (!chosenRelease?.notes.isNullOrBlank()) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+        .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("BU SÜRÜMDEKİ YENİLİKLER", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+            fontSize = 9.sp, fontWeight = FontWeight.Black)
+        Text(chosenRelease?.notes.orEmpty().take(2400),
+            color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp)
+    }
+}
+if (selectedApk != null) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .background(themeColor(Color(0xFF142538), LocalTheme.current))
+        .padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Cihazına uygun APK", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(selectedApk.abi + " • " + ((selectedApk.size / (1024 * 1024)).coerceAtLeast(1)) + " MB",
+                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 8.sp)
+        }
+        GlassButton("İndir ve kur", Icons.Rounded.Download, onClick = {
+            queueCatalogDownload(
+                detailApp,
+                selectedApk,
+                if (currentVersionSelected) detailApp.versionCode else 0L,
+                if (currentVersionSelected) detailApp.versionName else ""
+            )
+        })
+    }
+} else {
+    Text(
+        if (!deviceSdkCompatible) "Bu uygulama Android API ${detailApp.minSdk} veya üzerini gerektiriyor. Cihaz API: ${Build.VERSION.SDK_INT}."
+        else "Cihazının işlemci mimarisiyle uyumlu APK bulunamadı. Yanlış mimarideki dosya indirmeye sunulmaz.",
+        color = themeColor(Color(0xFFFFC46B), LocalTheme.current), fontSize = 9.sp
+    )
+}
+if (detailApp.apks.size > 1) {
+    Text("DİĞER APK İNDİRME SEÇENEKLERİ", color=themeColor(Color(0xFFFFD36F), LocalTheme.current),
+        fontSize=10.sp, fontWeight=FontWeight.Black, letterSpacing=1.sp)
+    detailApp.apks.forEach { variant ->
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .background(themeColor(Color(0xFF172333), LocalTheme.current)).padding(horizontal=10.dp, vertical=8.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                Text(variant.name.ifBlank { variant.abi }, color=Color.White, fontSize=9.sp, fontWeight=FontWeight.Bold)
+                Text("${variant.abi} • ${(variant.size / (1024 * 1024)).coerceAtLeast(1)} MB",
+                    color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp)
+            }
+            GlassButton("İndir", Icons.Rounded.Download, onClick = { onQueueDownload(detailApp, variant, 0L, "") })
+        }
+    }
+}
+Text("İndirme sonrasında APK geliştirici sertifikası doğrulanır; imza uyuşmazsa kurulum durdurulur.",
+    color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
+
+Text("GITHUB TOPLULUK VERİLERİ", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+    fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+val liveGithub = githubStats
+if (liveGithub != null) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            "★ ${liveGithub.stars} GitHub yıldızı",
+            "↓ ${liveGithub.downloads} APK indirmesi"
+        ).forEach { value ->
+            Box(Modifier.clip(RoundedCornerShape(9.dp))
+                .background(themeColor(Color(0xFF172333), LocalTheme.current))
+                .padding(horizontal = 10.dp, vertical = 7.dp)) {
+                Text(value, color = themeColor(Color(0xFFBBD8D0), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    Text("Yıldız sayısı GitHub topluluk ilgisini gösterir; 5 yıldızlı mağaza puanı değildir.",
+        color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
+    Text("GITHUB YORUMLARI", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+        fontSize = 9.sp, fontWeight = FontWeight.Black)
+    if (liveGithub.feedback.isEmpty()) {
+        Text("Bu depoda herkese açık issue yorumu bulunamadı.",
+            color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+    } else liveGithub.feedback.take(8).forEach { feedback ->
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(feedback.author + " • " + feedback.createdAt,
+                color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text(feedback.issueTitle, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(feedback.body, color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp,
+                maxLines = 5, overflow = TextOverflow.Ellipsis)
+        }
+    }
+} else if (catalogDetailsBusy) {
+    Text("GitHub indirme ve topluluk verileri yükleniyor…",
+        color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+} else {
+    Text("Bu uygulamanın GitHub deposundan doğrulanabilir istatistik alınamadı.",
+        color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+}
+Text("HAYSTORE KULLANICI PUANI VE YORUMU", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+    fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+if (storeReviews.isNotEmpty()) {
+    val averageRating = storeReviews.map { it.rating }.average()
+    Text(String.format(java.util.Locale.getDefault(), "%.1f / 5 • %d bu cihazdaki değerlendirme", averageRating, storeReviews.size),
+        color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+} else {
+    Text("HayStore hesabına bağlı ortak puanlama servisi bulunmadığından bu puanlar yalnızca bu cihazda tutulur.",
+        color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+}
+Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    (1..5).forEach { value ->
+        FocusBox(Modifier.size(34.dp), RoundedCornerShape(8.dp),
+            selected = reviewRating == value, onClick = { onReviewRatingChange(value) }) { focused ->
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                .background(if (focused || reviewRating == value) themeColor(Color(0xFF604A20), LocalTheme.current)
+                    else themeColor(Color(0xFF172333), LocalTheme.current)),
+                contentAlignment = Alignment.Center) {
+                Text(if (value <= reviewRating) "★" else "☆",
+                    color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 19.sp)
+            }
+        }
+    }
+}
+OutlinedTextField(value = reviewDraft, onValueChange = { onReviewDraftChange(it) },
+    modifier = Modifier.fillMaxWidth(), label = { Text("Yorumunu yaz") },
+    placeholder = { Text("Uygulama hakkındaki deneyimin…") }, minLines = 2, maxLines = 4,
+    colors = hayStoreFieldColors())
+GlassButton("Puanı ve yorumu kaydet", Icons.Rounded.Verified, onClick = { onSubmitReview() })
+storeReviews.asReversed().take(5).forEach { review ->
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+        .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("★".repeat(review.rating) + " • Bu cihaz", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+            fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(review.comment, color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp)
     }
 }
 }
