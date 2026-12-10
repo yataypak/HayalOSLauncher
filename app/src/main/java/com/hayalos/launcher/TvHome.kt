@@ -1899,7 +1899,9 @@ private fun MosaicContentShelf(
                         Box(Modifier.fillMaxSize().clip(posterShape)
                             .background(posterBackground)
                             .border(when { focused && theme.visualStyle == 4 -> 2.5.dp; focused -> 2.dp; else -> 1.dp },
-                                mosaicCardBorder(theme, focused), posterShape)) {
+                                if (theme.visualStyle == 0) {
+                                    if (focused) themeColor(Color(0xFFFFD45A), theme) else themeColor(Color(0x55D5A62A), theme)
+                                } else mosaicCardBorder(theme, focused), posterShape)) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
