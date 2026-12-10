@@ -462,6 +462,9 @@ fun HayStorePage(onBack: () -> Unit) {
     var catalogMessage by remember { mutableStateOf("TV uygulama kataloğu hazır.") }
     var catalogBusy by remember { mutableStateOf(false) }
     var selectedCatalogApp by remember { mutableStateOf<TvStoreCatalogApp?>(null) }
+    var favoritePackages by remember(context) {
+        mutableStateOf(prefs.getStringSet("favorite_packages", emptySet())?.toSet().orEmpty())
+    }
     var catalogVersions by remember { mutableStateOf<List<TvStoreVersion>>(emptyList()) }
     var catalogScreenshots by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedCatalogVersion by rememberSaveable { mutableStateOf("") }
@@ -673,6 +676,15 @@ fun HayStorePage(onBack: () -> Unit) {
         }
     }
 
+    fun toggleCatalogFavorite(app: TvStoreCatalogApp) {
+        val next = if (app.packageName in favoritePackages) favoritePackages - app.packageName
+            else favoritePackages + app.packageName
+        favoritePackages = next
+        prefs.edit().putStringSet("favorite_packages", next).apply()
+        catalogMessage = if (app.packageName in next) "${app.name} favorilere eklendi."
+            else "${app.name} favorilerden çıkarıldı."
+    }
+
     fun openCatalogDetail(app: TvStoreCatalogApp) {
         selectedCatalogApp = app
         selectedCatalogVersion = app.versionName.ifBlank { app.releases.firstOrNull()?.tag.orEmpty() }
@@ -809,7 +821,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     Triple("Favoriler", "Favoriler", Icons.Rounded.Favorite),
                     Triple("Kategoriler", "Kategoriler", Icons.Rounded.GridView),
                     Triple("Ayarlar", "Kaynaklar", Icons.Rounded.Settings),
-                    Triple("Hakkında", "Keşfet", Icons.Rounded.Info)
+                    Triple("Hakkında", "Hakkında", Icons.Rounded.Info)
                 )
                 storeMenu.forEach { (label, value, menuIcon) ->
                     FocusBox(Modifier.fillMaxWidth().height(43.dp), RoundedCornerShape(12.dp),
@@ -1023,6 +1035,20 @@ fun HayStorePage(onBack: () -> Unit) {
         // HayStorePage JVM method stays below the 64 KB bytecode limit.
         val renderTabContent: @Composable () -> Unit = {
             when (tab) {
+                "Favoriler" -> {
+                    val favoriteApps = catalogApps.filter { it.packageName in favoritePackages }
+                    Text("FAVORİLERİM", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    Text("${favoriteApps.size} favori uygulama ve oyun", color = Color(0xFF9DAFC4), fontSize = 9.sp)
+                    if (favoriteApps.isEmpty()) {
+                        Text("Henüz favori eklemedin. Bir uygulamanın detayını açıp Favorilere ekle simgesini kullan.",
+                            color = Color(0xFFB8C7D9), fontSize = 10.sp)
+                    } else {
+                        HayStoreCatalogShelf("KAYDETTİKLERİM", favoriteApps) { openCatalogDetail(it) }
+                    }
+                }
+                "Hakkında" -> {
+                    HayStoreAboutContent()
+                }
                 "Kategoriler" -> {
                     HayStoreCategoriesContent(catalogApps, selectedTvCategory, onSelectCategory = { key ->
                         selectedTvCategory = key
@@ -1048,6 +1074,8 @@ fun HayStorePage(onBack: () -> Unit) {
                             screenWidth = screenWidth,
                             tvLayout = tvLayout,
                             detailApp = detailApp,
+                            isFavorite = detailApp.packageName in favoritePackages,
+                            onToggleFavorite = { toggleCatalogFavorite(detailApp) },
                             catalogVersions = catalogVersions,
                             selectedCatalogVersion = selectedCatalogVersion,
                             catalogScreenshots = catalogScreenshots,
@@ -1598,6 +1626,47 @@ if (categoryGroups.isEmpty()) Text("Katalog yüklendiğinde kategoriler burada l
 }
 
 @Composable
+private fun HayStoreAboutContent() {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF171A39), Color(0xFF10182B), Color(0xFF21143B))))
+            .border(1.dp, Color(0xFF8068D7).copy(alpha = .36f), RoundedCornerShape(18.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Box(Modifier.size(54.dp).clip(RoundedCornerShape(15.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF8B42FF), Color(0xFF176CFF)))),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.ShoppingBag, null, tint = Color.White, modifier = Modifier.size(37.dp))
+                Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFFBDEBFF), modifier = Modifier.size(20.dp))
+            }
+            Column {
+                Text("HayStore", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                Text("Uygulama & Oyun Mağazası", color = Color(0xFFB7C3DC), fontSize = 9.sp)
+            }
+        }
+        Text("TV uygulamalarını, oyunları ve launcher paketlerini tek mağaza arayüzünde keşfet.",
+            color = Color(0xFFE0E7F2), fontSize = 11.sp)
+        listOf(
+            "Uygulama, oyun ve launcher katalogları",
+            "Sürüm geçmişi, ekran görüntüleri ve cihaz uyumluluğu",
+            "İndirme ilerlemesi, yeniden deneme ve indirme geçmişi",
+            "Kurulum öncesi paket ve geliştirici imzası doğrulaması",
+            "Yeni sürümler için güncelleme kontrolü ve bildirimler",
+            "Android TV kumandası ve dokunmatik ekranla gezinme"
+        ).forEach { item ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = .055f)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Verified, null, tint = Color(0xFF73D8B1), modifier = Modifier.size(16.dp))
+                Text(item, color = Color(0xFFD1D9E7), fontSize = 9.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun HayStoreUpdatesContent(
     context: Context,
     updateApps: List<TvStoreCatalogApp>,
@@ -1652,6 +1721,8 @@ private fun HayStoreCatalogDetailContent(
     screenWidth: Int,
     tvLayout: Boolean,
     detailApp: TvStoreCatalogApp,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     catalogVersions: List<TvStoreVersion>,
     selectedCatalogVersion: String,
     catalogScreenshots: List<String>,
@@ -1679,6 +1750,11 @@ val selectedApk = if (!deviceSdkCompatible) null else {
 }
 
 GlassButton("Mağazaya dön", Icons.Rounded.ArrowBack, onClick = { onBack() })
+GlassButton(
+    if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+    Icons.Rounded.Favorite,
+    onClick = onToggleFavorite
+)
 Box(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 236.dp else if (tvLayout) 200.dp else 150.dp).clip(RoundedCornerShape(20.dp))
     .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF173B4C), LocalTheme.current),
         themeColor(Color(0xFF20243C), LocalTheme.current), themeColor(Color(0xFF34233B), LocalTheme.current))))) {
