@@ -1764,7 +1764,7 @@ if (selectedApk != null) {
                 color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 8.sp)
         }
         GlassButton("İndir ve kur", Icons.Rounded.Download, onClick = {
-            queueCatalogDownload(
+            onQueueDownload(
                 detailApp,
                 selectedApk,
                 if (currentVersionSelected) detailApp.versionCode else 0L,
