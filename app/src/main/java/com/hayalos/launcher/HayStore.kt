@@ -917,6 +917,7 @@ fun HayStorePage(onBack: () -> Unit) {
                         selected = tab == value, onClick = {
                             tab = value
                             selectedTvCategory = "Tümü"
+                            selectedQuickFilter = "Tümü"
                             selectedCatalogApp = null
                         }) { focused ->
                         Box(Modifier.clip(RoundedCornerShape(10.dp))
