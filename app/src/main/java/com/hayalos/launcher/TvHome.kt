@@ -1811,25 +1811,24 @@ private fun MosaicContentShelf(
     val shelfCardHeight = if (compact) 66.dp else 100.dp
     val shelfCategoryHeight = if (compact) 16.dp else 25.dp
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.width(if (compact) 28.dp else 30.dp).height(shelfContentHeight)
-                .clip(RoundedCornerShape(8.dp))
-                .background(shelfAccent.copy(alpha = .075f))
-                .border(1.dp, shelfAccent.copy(alpha = .42f), RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.foundation.Canvas(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(2.dp)) {
-                drawLine(shelfAccent.copy(alpha = .9f),
-                    androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
-                    androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
-                    1.5.dp.toPx())
-            }
-            Text(title, modifier = Modifier.graphicsLayer { rotationZ = -90f },
-                color = shelfAccent, fontSize = if (compact) 9.sp else 10.sp,
-                fontWeight = FontWeight.Black, letterSpacing = 1.25.sp, maxLines = 1)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().height(if (compact) 18.dp else 24.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Box(Modifier.width(if (compact) 3.dp else 4.dp).height(if (compact) 12.dp else 16.dp)
+                .clip(RoundedCornerShape(3.dp)).background(shelfAccent))
+            Text(title, color = shelfAccent, fontSize = if (compact) 9.sp else 11.sp,
+                fontWeight = FontWeight.Black, letterSpacing = 1.2.sp, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Text(when (theme.visualStyle) {
+                1 -> "CINEMATIC"
+                2 -> "GLASS"
+                3 -> "MATERIAL"
+                4 -> "CYBER"
+                else -> ""
+            }, color = shelfAccent.copy(alpha = .62f), fontSize = 7.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().focusGroup(),
