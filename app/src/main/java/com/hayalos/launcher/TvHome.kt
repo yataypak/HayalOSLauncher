@@ -132,44 +132,33 @@ private fun CompactStatusChip(
 private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false, ultraCompact: Boolean = false) {
     var showQuickSettings by remember { mutableStateOf(false) }
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
-    Row(
-        Modifier.height(if (ultraCompact) 30.dp else 38.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)
+    val iconSize = if (ultraCompact) 13.dp else 15.dp
+    val chipSize = if (ultraCompact) 19.dp else 21.dp
+    Column(
+        Modifier.width(if (ultraCompact) 42.dp else 48.dp).height(if (ultraCompact) 31.dp else 36.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
-        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact) {
-            showQuickSettings = true
-        }
-        DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact) {
-            showQuickSettings = true
-        }
-        FocusBox(
-            Modifier.size(if (ultraCompact) 23.dp else if (narrow) 27.dp else 34.dp),
-            RoundedCornerShape(10.dp),
-            onClick = { ui.go("notif") }
-        ) { focused ->
-            Box(
-                Modifier.fillMaxSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (focused) Color(0x332C9CFF) else Color(0x99131F30))
-                    .border(1.dp, if (focused) Color(0xFF36B7FF) else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.Notifications,
-                    contentDescription = "Bildirimler",
-                    tint = if (focused) Color(0xFF62C8FF) else Color.White,
-                    modifier = Modifier.size(if (ultraCompact) 14.dp else if (narrow) 16.dp else 19.dp)
-                )
-                if (ui.live.notifCount > 0) {
-                    Box(
-                        Modifier.align(Alignment.TopEnd)
-                            .padding(1.dp)
-                            .size(if (ultraCompact) 5.dp else 9.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFFFF5268))
-                    )
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            listOf(Icons.Rounded.Wifi to "Wi-Fi", Icons.Rounded.VolumeUp to "Ses").forEach { (icon, label) ->
+                FocusBox(Modifier.size(chipSize), RoundedCornerShape(7.dp), onClick = { showQuickSettings = true }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                        .background(if (focused) Color(0x442C9CFF) else Color(0x77131F30))
+                        .border(1.dp, if (focused) Color(0xFF36B7FF) else Color.White.copy(alpha = .10f), RoundedCornerShape(7.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(icon, label, tint = if (focused) Color(0xFF62C8FF) else Color.White, modifier = Modifier.size(iconSize))
+                    }
                 }
+            }
+        }
+        FocusBox(Modifier.size(chipSize), RoundedCornerShape(7.dp), onClick = { ui.go("notif") }) { focused ->
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                .background(if (focused) Color(0x442C9CFF) else Color(0x77131F30))
+                .border(1.dp, if (focused) Color(0xFF36B7FF) else Color.White.copy(alpha = .10f), RoundedCornerShape(7.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Notifications, "Bildirimler", tint = if (focused) Color(0xFF62C8FF) else Color.White, modifier = Modifier.size(iconSize))
+                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).padding(1.dp).size(5.dp)
+                    .clip(RoundedCornerShape(5.dp)).background(Color(0xFFFF5268)))
             }
         }
     }
@@ -1775,14 +1764,9 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)
             ) {
-                HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 40.dp)
-                Column(Modifier.widthIn(min = 66.dp, max = 108.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("HAYAL", color = Color(0xFFF1F6FF), fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                        Text("O", color = Color(0xFFFFC247), fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                        Text("S", color = Color(0xFFF1F6FF), fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                    }
-                    Text("LAUNCHER", color = Color.White, fontSize = 6.sp, letterSpacing = 1.8.sp, maxLines = 1)
+                Column(Modifier.widthIn(min = 42.dp, max = 70.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("MERHABA", color = Color(0xFF78BFFF), fontSize = if (compact) 6.sp else 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text(greeting(), color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.82f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("iptv") }
