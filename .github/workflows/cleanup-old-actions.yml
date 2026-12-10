@@ -35,8 +35,8 @@ jobs:
               { owner, repo, per_page: 100 }
             );
 
-            const screenshotRuns = allRuns.filter(r => r.workflow_id === screenshotWorkflowId);
-            const apkRuns = allRuns.filter(r => r.workflow_id === apkWorkflowId);
+            const screenshotRuns = allRuns.filter(r => r.workflow_id === screenshotWorkflowId && r.status === 'completed');
+            const apkRuns = allRuns.filter(r => r.workflow_id === apkWorkflowId && r.status === 'completed');
 
             const successfulApkRuns = apkRuns
               .filter(r => r.conclusion === 'success')
@@ -71,11 +71,16 @@ jobs:
             }
 
             // Eski ekran görüntüsü workflow'unu devre dışı bırak; yeni kayıt üretmesin.
-            await github.rest.actions.disableWorkflow({
-              owner,
-              repo,
-              workflow_id: screenshotWorkflowId
-            });
+            try {
+              await github.rest.actions.disableWorkflow({
+                owner,
+                repo,
+                workflow_id: screenshotWorkflowId
+              });
+              core.info('Eski ekran görüntüsü workflow’u devre dışı bırakıldı.');
+            } catch (error) {
+              core.warning(`Workflow devre dışı bırakılamadı veya zaten kapalı: ${error.message}`);
+            }
 
             let deleted = 0;
             for (let i = 0; i < targets.length; i += 5) {
