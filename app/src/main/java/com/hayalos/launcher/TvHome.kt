@@ -2182,13 +2182,34 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 .border(if (theme.visualStyle == 4) 1.5.dp else 1.dp, navBorder, navShape)
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
-                HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 37.dp)
-                Spacer(Modifier.width(if (ultraTiny) 2.dp else 7.dp))
-                HayalTopNavItem("ANA SAYFA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
-                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.08f)) { ui.go("iptv") }
-                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.18f)) { ui.goApps("Tümü") }
-                Spacer(Modifier.weight(.6f))
-                CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
+                if (theme.visualStyle == 0) {
+                    HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
+                    HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("iptv") }
+                    HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
+                    HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
+                    HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
+                    HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
+                    FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
+                        .height(if (ultraTiny) 34.dp else 40.dp),
+                        RoundedCornerShape(10.dp), onClick = { ui.go("su") }) { focused ->
+                        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                            .background(themeColor(Color(0xAA22252A), theme)).border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center) {
+                            Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
+                                modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
+                            if (!ultraTiny) Text("Ara / SU", color = themeColor(Color(0xFFE6E0D5), theme), fontSize = if (compact) 8.sp else 9.sp, maxLines = 1)
+                        }
+                    }
+                } else {
+                    HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 37.dp)
+                    Spacer(Modifier.width(if (ultraTiny) 2.dp else 7.dp))
+                    HayalTopNavItem("ANA SAYFA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
+                    HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.08f)) { ui.go("iptv") }
+                    HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.18f)) { ui.goApps("Tümü") }
+                    Spacer(Modifier.weight(.6f))
+                    CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
+                }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = c.wDock.value && !LocalHideDock.current
