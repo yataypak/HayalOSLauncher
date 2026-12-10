@@ -1,0 +1,103 @@
+name: HayalOS eski Actions temizliği
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Önce sadece raporla. Silme için false seç."
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    name: Eski çalışmaları güvenli temizle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Eski workflow çalıştırmalarını temizle
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const dryRun = core.getInput('dry_run') === 'true';
+
+            // Eski ekran görüntüsü workflow'u ve Android APK workflow'u.
+            const screenshotWorkflowId = 441064110;
+            const apkWorkflowId = 437474121;
+
+            const allRuns = await github.paginate(
+              github.rest.actions.listWorkflowRunsForRepo,
+              { owner, repo, per_page: 100 }
+            );
+
+            const screenshotRuns = allRuns.filter(r => r.workflow_id === screenshotWorkflowId);
+            const apkRuns = allRuns.filter(r => r.workflow_id === apkWorkflowId);
+
+            const successfulApkRuns = apkRuns
+              .filter(r => r.conclusion === 'success')
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+            // Son 5 başarılı APK derlemesi daima korunur.
+            // 2052 ve 2053 de ayrıca açıkça koruma listesinde.
+            const keepIds = new Set([
+              ...successfulApkRuns.slice(0, 5).map(r => r.id),
+              48495645139,
+              48524212567
+            ]);
+
+            const oldApkRuns = apkRuns.filter(r => !keepIds.has(r.id));
+            const targets = [...screenshotRuns, ...oldApkRuns];
+
+            core.info(`Toplam Actions kaydı: ${allRuns.length}`);
+            core.info(`Ekran görüntüsü workflow kayıtları: ${screenshotRuns.length}`);
+            core.info(`APK workflow kayıtları: ${apkRuns.length}`);
+            core.info(`Korunacak başarılı APK kayıtları: ${keepIds.size}`);
+            core.info(`Silinmesi hedeflenen kayıt: ${targets.length}`);
+            core.info(`Mod: ${dryRun ? 'ÖN İZLEME - SİLME YOK' : 'SİLME'}`);
+
+            for (const run of [...screenshotRuns, ...oldApkRuns].slice(0, 30)) {
+              core.info(`${dryRun ? '[ÖN İZLEME]' : '[HEDEF]'} #${run.run_number} | ${run.name} | ${run.conclusion} | ${run.html_url}`);
+            }
+            if (targets.length > 30) core.info(`... ve ${targets.length - 30} kayıt daha.`);
+
+            if (dryRun) {
+              core.warning('Ön izleme tamamlandı. Hiçbir kayıt silinmedi. Gerçek temizlik için dry_run=false ile yeniden çalıştır.');
+              return;
+            }
+
+            // Eski ekran görüntüsü workflow'unu devre dışı bırak; yeni kayıt üretmesin.
+            await github.rest.actions.disableWorkflow({
+              owner,
+              repo,
+              workflow_id: screenshotWorkflowId
+            });
+
+            let deleted = 0;
+            for (let i = 0; i < targets.length; i += 5) {
+              const batch = targets.slice(i, i + 5);
+              const results = await Promise.allSettled(batch.map(run =>
+                github.rest.actions.deleteWorkflowRun({
+                  owner,
+                  repo,
+                  run_id: run.id
+                })
+              ));
+              for (let j = 0; j < results.length; j++) {
+                const result = results[j];
+                if (result.status === 'fulfilled') {
+                  deleted++;
+                  core.info(`Silindi: #${batch[j].run_number} (${batch[j].id})`);
+                } else {
+                  core.warning(`Silinemedi: #${batch[j].run_number} (${batch[j].id}) - ${result.reason.message}`);
+                }
+              }
+              await new Promise(resolve => setTimeout(resolve, 500));
+            }
+
+            core.info(`Temizlik tamamlandı. Silinen kayıt: ${deleted}/${targets.length}`);
+            core.info('2052, 2053 ve son 5 başarılı APK derlemesi koruma listesindedir.');
