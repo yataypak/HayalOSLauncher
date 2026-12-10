@@ -3843,34 +3843,6 @@ private fun IptvPlayerScreen(
         overlayActivity++
     }
 
-    // Native video yüzeyinden gelen kaydırma hareketlerini doğrudan işle.
-    val handlePlayerSwipe: (Float, Float) -> Unit = { dx, dy ->
-        val horizontal = kotlin.math.abs(dx)
-        val vertical = kotlin.math.abs(dy)
-        when {
-            selectedKind == "live" -> {
-                val step = if (vertical >= horizontal) {
-                    if (dy < 0f) 1 else -1
-                } else if (dx < 0f) 1 else -1
-                stepPlayback(step)
-                overlayVisible = true
-                playerFocusTarget = "controls"
-                zapInfoVisible = IptvPreferences.zapInfo(context)
-            }
-            horizontal >= vertical && selectedKind == "episode" -> {
-                stepPlayback(if (dx < 0f) 1 else -1)
-                overlayVisible = true
-                playerFocusTarget = "controls"
-            }
-            horizontal >= vertical -> seekBy(if (dx < 0f) 10_000L else -10_000L)
-            else -> {
-                overlayVisible = true
-                playerFocusTarget = "controls"
-                overlayActivity++
-            }
-        }
-    }
-
     val availableKinds = listOf("live", "movie", "series", "episode")
         .filter { kind -> entries.any { it.kind == kind } }
     val selectedSeriesEpisodes = entries.filter {
