@@ -1466,7 +1466,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 if (featuredItems.isEmpty()) 0 else featuredIndex.coerceIn(0, featuredItems.lastIndex)
             )
             FocusBox(
-                Modifier.weight(1.28f).fillMaxHeight()
+                Modifier.weight(if (homeTheme.visualStyle == 0) .92f else 1.28f).fillMaxHeight()
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
                             when (event.key) {
@@ -1581,7 +1581,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 }
             }
 
-            Column(Modifier.weight(1.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(if (homeTheme.visualStyle == 0) 2.08f else 1.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(accent))
                     Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
@@ -1635,6 +1635,21 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
+        if (homeTheme.visualStyle == 0) {
+            MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
+                onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
+            MosaicShelfDivider()
+            MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
+                onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
+            MosaicShelfDivider()
+            MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live",
+                onEntryClick = { item ->
+                    if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+                        IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                        ui.go("iptv")
+                    } else ui.go("iptv")
+                }) { ui.go("iptv") }
+        } else {
         Row(
             Modifier.fillMaxWidth().height(if (compact) 27.dp else 34.dp).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
@@ -1709,6 +1724,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 Modifier.fillMaxWidth().height(if (compact) 62.dp else 82.dp),
                 if (compact) 25.dp else 32.dp
             )
+        }
         }
     }
 }
