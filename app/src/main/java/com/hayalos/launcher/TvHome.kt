@@ -1973,8 +1973,12 @@ private fun HayalTopNavItem(
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val homeContext = LocalContext.current
-    BoxWithConstraints(Modifier.fillMaxSize().background(
-        Brush.linearGradient(
+    val homeBackground = when (theme.visualStyle) {
+        1 -> Brush.linearGradient(listOf(Color(0xFF1B1820), Color(0xFF0A0D16), Color(0xFF17101B), Color(0xFF080D17)))
+        2 -> Brush.linearGradient(listOf(Color(0xFF667D90), Color(0xFF40586C), Color(0xFF263C50), Color(0xFF182B3D)))
+        3 -> Brush.verticalGradient(listOf(Color(0xFF292F39), Color(0xFF222832), Color(0xFF1B202A)))
+        4 -> Brush.linearGradient(listOf(Color(0xFF030A15), Color(0xFF07182A), Color(0xFF030916), Color(0xFF100B24)))
+        else -> Brush.linearGradient(
             listOf(
                 themeColor(Color(0xFF242416), theme),
                 themeColor(Color(0xFF111815), theme),
@@ -1983,15 +1987,32 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 themeColor(Color(0xFF260F16), theme)
             )
         )
-    )) {
+    }
+    val navShape = mosaicShape(theme, 30.dp)
+    val navBrush = when (theme.visualStyle) {
+        1 -> Brush.linearGradient(listOf(Color(0xE51B202B), Color(0xE00C1420)))
+        2 -> Brush.linearGradient(listOf(Color(0xB7D2E1EC), Color(0x886F8BA1), Color(0xAA3D596F)))
+        3 -> Brush.verticalGradient(listOf(Color(0xFF303743), Color(0xFF282F3A)))
+        4 -> Brush.linearGradient(listOf(Color(0xF0081A2C), Color(0xF0040C1A)))
+        else -> Brush.linearGradient(listOf(themeColor(Color(0xD91D201D), theme), themeColor(Color(0xD91D201D), theme)))
+    }
+    val navBorder = when (theme.visualStyle) {
+        1 -> theme.hues.a.copy(alpha = 0.26f)
+        2 -> Color.White.copy(alpha = 0.42f)
+        3 -> Color.White.copy(alpha = 0.08f)
+        4 -> theme.hues.a.copy(alpha = 0.82f)
+        else -> Color.White.copy(alpha = 0.19f)
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)) {
         val narrow = maxWidth < 900.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .background(themeColor(Color(0xD91D201D), theme))
-                .border(1.dp, Color.White.copy(alpha = .19f), RoundedCornerShape(30.dp))
+                .shadow(if (theme.visualStyle == 2) 12.dp else if (theme.visualStyle == 4) 8.dp else 0.dp, navShape, clip = false)
+                .clip(navShape)
+                .background(navBrush)
+                .border(if (theme.visualStyle == 4) 1.5.dp else 1.dp, navBorder, navShape)
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
