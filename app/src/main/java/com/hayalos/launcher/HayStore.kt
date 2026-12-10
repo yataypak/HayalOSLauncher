@@ -1531,28 +1531,19 @@ fun HayStorePage(onBack: () -> Unit) {
                             HayStoreCatalogShelf("LAUNCHERLAR",
                                 catalogApps.filter { it.storeKind() == "Launcher" }.sortedByDescending { it.stars }.take(10), { openCatalogDetail(it) })
                         }
-                        Text(when (tab) {
-                            "Oyunlar" -> "OYUNLAR"
-                            "Launcherlar" -> "ANDROID LAUNCHERLARI"
-                            "Uygulamalar" -> "UYGULAMALAR"
-                            else -> "TÜM MAĞAZA"
-                        }, color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        val catalogColumns = if (screenWidth >= 1200) 3 else if (screenWidth >= 650) 2 else 1
-                        visibleCatalogApps.take(catalogVisibleLimit).chunked(catalogColumns).forEach { appRow ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                appRow.forEach { app ->
-                                    Box(Modifier.weight(1f)) {
-                                        FocusBox(
-                                            Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 156.dp else if (tvLayout) 138.dp else 108.dp),
-                                            RoundedCornerShape(14.dp),
-                                            onClick = { openCatalogDetail(app) }
-                                        ) { focused ->
-                                            HayStoreCatalogCard(app, focused)
-                                        }
-                                    }
+                        if (tab != "TV Kataloğu" || catalogQuery.isNotBlank() || selectedTvCategory != "Tümü") {
+                            Text(when (tab) {
+                                "Oyunlar" -> "OYUNLAR"
+                                "Launcherlar" -> "ANDROID LAUNCHERLARI"
+                                "Uygulamalar" -> "UYGULAMALAR"
+                                else -> "MAĞAZA SONUÇLARI"
+                            }, color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                                fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                            visibleCatalogApps.take(catalogVisibleLimit).forEach { app ->
+                                FocusBox(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 96.dp else 86.dp),
+                                    RoundedCornerShape(13.dp), onClick = { openCatalogDetail(app) }) { focused ->
+                                    HayStoreCatalogCard(app, focused)
                                 }
-                                repeat(catalogColumns - appRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                         if (visibleCatalogApps.isEmpty()) {
@@ -2037,37 +2028,53 @@ private fun HayStoreCatalogShelf(
 ) {
     if (apps.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(title, color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-            fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.weight(1f))
+            Text("Tümünü Gör  →", color = Color(0xFFC7D2E5), fontSize = 9.sp,
+                modifier = Modifier.clickable { apps.firstOrNull()?.let(onSelect) })
+        }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             apps.forEach { app ->
-                FocusBox(Modifier.width(if (LocalConfiguration.current.screenWidthDp >= 1400) 292.dp else if (LocalConfiguration.current.screenWidthDp >= 900) 254.dp else if (LocalConfiguration.current.screenWidthDp >= 700) 210.dp else 174.dp).height(if (LocalConfiguration.current.screenWidthDp >= 1200) 184.dp else if (LocalConfiguration.current.screenWidthDp >= 900) 164.dp else 126.dp), RoundedCornerShape(12.dp),
-                    onClick = { onSelect(app) }) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(themeColor(Color(0xFF1B3346), LocalTheme.current),
-                            themeColor(Color(0xFF25213D), LocalTheme.current))))
+                val screenWidth = LocalConfiguration.current.screenWidthDp
+                val context = LocalContext.current
+                val installedVersion = remember(app.packageName) {
+                    installedHayStoreVersionCode(context, app.packageName)
+                }
+                val cardWidth = if (screenWidth >= 1400) 150.dp else if (screenWidth >= 900) 142.dp else 126.dp
+                FocusBox(Modifier.width(cardWidth).height(if (screenWidth >= 900) 166.dp else 148.dp),
+                    RoundedCornerShape(12.dp), onClick = { onSelect(app) }) { focused ->
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                        .background(if (focused) Color(0xFF202B4B) else Color(0xFF151B2D))
                         .border(if (focused) 2.dp else 1.dp,
-                            if (focused) themeColor(Color(0xFFFFD36F), LocalTheme.current) else Color.White.copy(alpha = .12f),
-                            RoundedCornerShape(12.dp))) {
-                        if (app.bannerUrl.startsWith("https://")) {
-                            AsyncImage(model = app.bannerUrl, contentDescription = app.name,
-                                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        } else if (app.iconUrl.startsWith("https://")) {
-                            AsyncImage(model = app.iconUrl, contentDescription = app.name,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(38.dp).clip(RoundedCornerShape(8.dp)),
-                                contentScale = ContentScale.Crop)
+                            if (focused) Color(0xFF9B83FF) else Color(0xFF303951),
+                            RoundedCornerShape(12.dp))
+                        .padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                            .background(Color(0xFF0C1222)), contentAlignment = Alignment.Center) {
+                            if (app.bannerUrl.startsWith("https://")) {
+                                AsyncImage(model = app.bannerUrl, contentDescription = app.name,
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            } else if (app.iconUrl.startsWith("https://")) {
+                                AsyncImage(model = app.iconUrl, contentDescription = app.name,
+                                    modifier = Modifier.size(54.dp).clip(RoundedCornerShape(11.dp)),
+                                    contentScale = ContentScale.Crop)
+                            } else {
+                                Text(app.name.take(1).uppercase(), color = Color.White, fontSize = 26.sp,
+                                    fontWeight = FontWeight.Black)
+                            }
                         }
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0xEE08111D))
-                        )))
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(9.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(app.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(app.maker.ifBlank { app.repo } + " • ★ " + app.stars,
-                                color = themeColor(Color(0xFFC6D5E5), LocalTheme.current), fontSize = 8.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(app.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("★ ${app.stars}  ↓ ${app.downloads}", color = Color(0xFFFFD34F),
+                            fontSize = 7.sp, maxLines = 1)
+                        Box(Modifier.fillMaxWidth().height(23.dp).clip(RoundedCornerShape(20.dp))
+                            .background(if (installedVersion != null) Color(0xFF087C59) else Color(0xFF245BEA)),
+                            contentAlignment = Alignment.Center) {
+                            Text(if (installedVersion != null) "✓ Yüklü" else "↓ İndir",
+                                color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
