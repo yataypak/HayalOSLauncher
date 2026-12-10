@@ -1292,6 +1292,7 @@ private data class MosaicMediaEntry(
 @Composable
 private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val homeTheme = LocalTheme.current
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -1474,13 +1475,17 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             onDragCancel = { dragDistance = 0f }
                         )
                     },
-                RoundedCornerShape(15.dp),
+                mosaicShape(homeTheme, 15.dp),
                 onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
                 SideEffect { featuredFocused = focused }
-                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
-                    .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
-                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))) {
+                val heroShape = mosaicShape(homeTheme, 13.dp)
+                Box(Modifier.fillMaxSize().clip(heroShape)
+                    .background(
+                        if (homeTheme.visualStyle == 0) Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19)))
+                        else Brush.linearGradient(listOf(mosaicCardFill(homeTheme, focused), homeTheme.hues.b.copy(alpha = .16f), Color(0xFF090F19)))
+                    )
+                    .border(if (focused) 2.dp else 1.dp, mosaicCardBorder(homeTheme, focused), heroShape)) {
                     if (featured?.artwork?.isNotBlank() == true) {
                         AsyncImage(model = featured.artwork, contentDescription = featured.title,
                             modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -1500,9 +1505,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             fontSize = if (compact) 13.sp else 17.sp, fontWeight = FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("Tüm filmler  •  Ağ", color = Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium)
-                        Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
-                            .background(Color(0xFF222633).copy(alpha = .92f))
-                            .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
+                        Row(Modifier.padding(top = 2.dp).clip(mosaicShape(homeTheme, 7.dp))
+                            .background(if (homeTheme.visualStyle == 2) Color(0x887C9DB3) else if (homeTheme.visualStyle == 4) Color(0xCC09243A) else Color(0xFF222633).copy(alpha = .92f))
+                            .border(1.dp, if (homeTheme.visualStyle in 1..4) homeTheme.hues.a.copy(alpha = .55f) else Color.White.copy(alpha = .22f), mosaicShape(homeTheme, 7.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
@@ -1548,7 +1553,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
             Column(Modifier.weight(2.08f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFFC400)))
+                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(accent))
                     Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
@@ -1557,17 +1562,17 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         repeat(3) { col ->
                             val item = continueItems.getOrNull(row * 3 + col)
                             if (item != null) {
-                                FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(7.dp),
+                                FocusBox(Modifier.weight(1f).fillMaxHeight(), mosaicShape(homeTheme, 7.dp),
                                     onClick = {
                                         val launched = item.packageName.isNotBlank() && launchPkg(context, item.packageName)
                                         if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
                                     }) { focused ->
-                                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                                        .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
+                                    Row(Modifier.fillMaxSize().clip(mosaicShape(homeTheme, 7.dp))
+                                        .background(if (homeTheme.visualStyle == 0) { if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738) } else mosaicCardFill(homeTheme, focused))
+                                        .border(if (focused) 2.dp else 1.dp, mosaicCardBorder(homeTheme, focused), mosaicShape(homeTheme, 7.dp))
                                         .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
-                                            .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxHeight().weight(.34f).clip(mosaicShape(homeTheme, 5.dp))
+                                            .background(if (homeTheme.visualStyle == 2) Color(0x557A9BB3) else Color(0xFF26364A)), contentAlignment = Alignment.Center) {
                                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
