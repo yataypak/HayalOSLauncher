@@ -57,7 +57,7 @@
     <application
         android:allowBackup="false"
         android:banner="@drawable/banner_hayalos"
-        android:label="HayalOS"
+        android:label="HAYALOS LAUNCHER"
         android:icon="@drawable/ic_hayalos"
         android:roundIcon="@drawable/ic_hayalos"
         android:theme="@style/Theme.HayalOS"
