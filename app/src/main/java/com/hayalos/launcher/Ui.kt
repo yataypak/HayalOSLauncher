@@ -184,6 +184,7 @@ fun FocusBox(
         else -> if (activeTheme.id == "midnight") Ink.line else themeColor(Ink.line, activeTheme)
     }
     val focusStroke = when {
+        focused && visualStyle == 0 -> 3.5.dp
         focused && visualStyle == 4 -> 3.dp
         focused && visualStyle == 2 -> 2.5.dp
         focused && isTvOs -> 3.5.dp
