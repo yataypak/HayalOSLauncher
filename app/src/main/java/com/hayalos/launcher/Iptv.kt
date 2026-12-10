@@ -4048,8 +4048,9 @@ private fun IptvPlayerScreen(
                         androidx.compose.ui.input.key.Key.ChannelDown,
                         androidx.compose.ui.input.key.Key.MediaPrevious -> {
                             if (selectedKind == "live") {
-                                if (lastChannel != null) selectChannel(lastChannel!!)
-                                else stepPlayback(-1)
+                                // Kanal aşağı / önceki kanal her zaman listedeki bir önceki kanala gider.
+                                // Son izlenen kanala atlama davranışı ayrı bir kısayol olarak kalmalıdır.
+                                stepPlayback(-1)
                                 overlayVisible = true
                                 playerFocusTarget = "controls"
                                 zapInfoVisible = IptvPreferences.zapInfo(context)
