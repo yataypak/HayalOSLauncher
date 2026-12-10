@@ -949,12 +949,95 @@ fun HayStorePage(onBack: () -> Unit) {
             }
         if (server.isNotBlank()) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xFF121C29), LocalTheme.current)).padding(horizontal = 12.dp, vertical = 8.dp),
-                "Güncellemeler" -> {
-                    HayStoreUpdatesContent(context, updateApps, onRefresh = { loadTvCatalog() },
-                        onOpenDetail = { openCatalogDetail(it) },
-                        onQueueDownload = { app, apk -> queueCatalogDownload(app, apk) },
-                        onMessage = { catalogMessage = it })
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(server, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Sunucuyu değiştir", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 9.sp, modifier = Modifier.clickable { server = "" })
+            }
+        } else if (tab == "Keşfet" || tab == "Paylaş" || tab == "Hesabım") {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(themeColor(Color(0xFF121C29), LocalTheme.current)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("HayStore topluluk sunucusu", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Kullanıcı hesabı ve APK paylaşımı için uyumlu bir HayStore API sunucusu gerekir. TV Kataloğu sekmesi bağımsız hazır kaynakları kullanır.", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 10.sp)
+                OutlinedTextField(value = server, onValueChange = { server = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("HayStore API sunucu adresi") }, placeholder = { Text("https://magaza.ornek.com") }, singleLine = true,
+                    colors = hayStoreFieldColors())
+                GlassButton("Sunucuya bağlan", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
+            }
+        }
+        // Keep the large tab-specific UI in its own composable lambda so the
+        // HayStorePage JVM method stays below the 64 KB bytecode limit.
+        val renderTabContent: @Composable () -> Unit = {
+            when (tab) {
+                "Kategoriler" -> {
+                    Text("TÜM KATEGORİLER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    val categoryGroups = catalogApps.groupBy { storeCategoryLabel(it.category) }.toSortedMap()
+                    categoryGroups.entries.chunked(3).forEach { rowItems ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowItems.forEach { entry ->
+                                FocusBox(Modifier.weight(1f).height(82.dp), RoundedCornerShape(13.dp),
+                                    selected = selectedTvCategory == entry.key, onClick = {
+                                        selectedTvCategory = entry.key; tab = "TV Kataloğu"; selectedCatalogApp = null
+                                    }) { focused ->
+                                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                                        .background(Brush.linearGradient(listOf(Color(0xFF4030A1), Color(0xFF174C85))))
+                                        .border(if (focused) 2.dp else 1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(13.dp))
+                                        .padding(11.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                        Text("▦", color = Color.White, fontSize = 19.sp)
+                                        Text(entry.key, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("${entry.value.size} içerik", color = Color(0xFFD4DDF2), fontSize = 8.sp)
+                                    }
+                                }
+                            }
+                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                    if (categoryGroups.isEmpty()) Text("Katalog yüklendiğinde kategoriler burada listelenecek.",
+                        color = Color(0xFF9DAFC4), fontSize = 10.sp)
                 }
+                "Güncellemeler" -> {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
+                        .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(18.dp))
+                        .padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("UYGULAMA GÜNCELLEMELERİ", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
+                                Text("${updateApps.size} yüklü uygulama için yeni sürüm bulundu", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=9.sp)
+                            }
+                            GlassButton("Kataloğu tara", Icons.Rounded.Refresh, onClick = { loadTvCatalog() })
+                        }
+                        if (updateApps.isEmpty()) {
+                            Text("Şu anda katalogda yüklü uygulamalarından daha yeni bir sürüm görünmüyor. Yeni sürümler yayımlandığında HayStore bildirir.",
+                                color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
+                        } else updateApps.forEach { app ->
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                .background(themeColor(Color(0xFF192638), LocalTheme.current)).padding(10.dp),
+                                verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                HayStoreCatalogCard(app, false)
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text("Yüklü: ${installedHayStoreVersionCode(context, app.packageName) ?: 0}  →  Yeni: ${app.versionName}",
+                                        color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp, modifier=Modifier.weight(1f))
+                                    GlassButton("Güncelle", Icons.Rounded.Download, onClick = {
+                                        openCatalogDetail(app)
+                                        when {
+                                            app.minSdk > 0 && Build.VERSION.SDK_INT < app.minSdk ->
+                                                catalogMessage = "Bu güncelleme Android API ${app.minSdk} veya üzerini gerektiriyor."
+                                            app.compatibleApk() == null ->
+                                                catalogMessage = "Bu cihazın işlemci mimarisi için uygun APK bulunamadı."
+                                            else -> app.compatibleApk()?.let { queueCatalogDownload(app, it) }
+                                        }
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+                "İndirilenler" -> {
+                    HayStoreDownloadsContent(context, downloadRows) { catalogMessage = it }
+                }
+                "TV Kataloğu", "Uygulamalar", "Oyunlar", "Launcherlar" -> {
+                    val detailApp = selectedCatalogApp
+                    if (detailApp != null) {
                         val availableVersions = catalogVersions.ifEmpty { detailApp.releases }
                         val chosenRelease = availableVersions.firstOrNull { it.tag.equals(selectedCatalogVersion, true) }
                         val currentVersionSelected = selectedCatalogVersion.removePrefix("v")
@@ -1719,118 +1802,6 @@ private fun HayStoreDownloadsContent(
 }
 }
 
-
-
-@Composable
-private fun HayStoreCategoriesContent(
-    catalogApps: List<TvStoreCatalogApp>,
-    selectedTvCategory: String,
-    onSelectCategory: (String) -> Unit
-) {
-Text("TÜM KATEGORİLER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
-val categoryGroups = catalogApps.groupBy { storeCategoryLabel(it.category) }.toSortedMap()
-categoryGroups.entries.chunked(3).forEach { rowItems ->
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        rowItems.forEach { entry ->
-            FocusBox(Modifier.weight(1f).height(82.dp), RoundedCornerShape(13.dp),
-                selected = selectedTvCategory == entry.key, onClick = {
-                    onSelectCategory(entry.key)
-                }) { focused ->
-                Column(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF4030A1), Color(0xFF174C85))))
-                    .border(if (focused) 2.dp else 1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(13.dp))
-                    .padding(11.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Text("▦", color = Color.White, fontSize = 19.sp)
-                    Text(entry.key, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("${entry.value.size} içerik", color = Color(0xFFD4DDF2), fontSize = 8.sp)
-                }
-            }
-        }
-        repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-    }
-}
-if (categoryGroups.isEmpty()) Text("Katalog yüklendiğinde kategoriler burada listelenecek.",
-    color = Color(0xFF9DAFC4), fontSize = 10.sp)
-}
-
-@Composable
-private fun HayStoreUpdatesContent(
-    context: Context,
-    updateApps: List<TvStoreCatalogApp>,
-    onRefresh: () -> Unit,
-    onOpenDetail: (TvStoreCatalogApp) -> Unit,
-    onQueueDownload: (TvStoreCatalogApp, TvStoreApk) -> Unit,
-    onMessage: (String) -> Unit
-) {
-                Text(server, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Sunucuyu değiştir", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 9.sp, modifier = Modifier.clickable { server = "" })
-            }
-        } else if (tab == "Keşfet" || tab == "Paylaş" || tab == "Hesabım") {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(themeColor(Color(0xFF121C29), LocalTheme.current)).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("HayStore topluluk sunucusu", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("Kullanıcı hesabı ve APK paylaşımı için uyumlu bir HayStore API sunucusu gerekir. TV Kataloğu sekmesi bağımsız hazır kaynakları kullanır.", color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 10.sp)
-                OutlinedTextField(value = server, onValueChange = { server = it }, modifier = Modifier.fillMaxWidth(),
-label = { Text("HayStore API sunucu adresi") }, placeholder = { Text("https://magaza.ornek.com") }, singleLine = true,
-colors = hayStoreFieldColors())
-                GlassButton("Sunucuya bağlan", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
-            }
-        }
-        // Keep the large tab-specific UI in its own composable lambda so the
-        // HayStorePage JVM method stays below the 64 KB bytecode limit.
-        val renderTabContent: @Composable () -> Unit = {
-            when (tab) {
-                "Kategoriler" -> {
-                    HayStoreCategoriesContent(catalogApps, selectedTvCategory, onSelectCategory = { key ->
-                        selectedTvCategory = key
-                        tab = "TV Kataloğu"
-                        selectedCatalogApp = null
-                    })
-                }
-                "Güncellemeler" -> {
-Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-    .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
-    .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(18.dp))
-    .padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("UYGULAMA GÜNCELLEMELERİ", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
-            Text("${updateApps.size} yüklü uygulama için yeni sürüm bulundu", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=9.sp)
-        }
-        GlassButton("Kataloğu tara", Icons.Rounded.Refresh, onClick = { onRefresh() })
-    }
-    if (updateApps.isEmpty()) {
-        Text("Şu anda katalogda yüklü uygulamalarından daha yeni bir sürüm görünmüyor. Yeni sürümler yayımlandığında HayStore bildirir.",
-            color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
-    } else updateApps.forEach { app ->
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-            .background(themeColor(Color(0xFF192638), LocalTheme.current)).padding(10.dp),
-            verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            HayStoreCatalogCard(app, false)
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("Yüklü: ${installedHayStoreVersionCode(context, app.packageName) ?: 0}  →  Yeni: ${app.versionName}",
-                    color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp, modifier=Modifier.weight(1f))
-                GlassButton("Güncelle", Icons.Rounded.Download, onClick = {
-                    onOpenDetail(app)
-                    when {
-                        app.minSdk > 0 && Build.VERSION.SDK_INT < app.minSdk ->
-                            onMessage( "Bu güncelleme Android API ${app.minSdk} veya üzerini gerektiriyor.")
-                        app.compatibleApk() == null ->
-                            onMessage( "Bu cihazın işlemci mimarisi için uygun APK bulunamadı.")
-                        else -> app.compatibleApk()?.let { onQueueDownload(app, it) }
-                    }
-                })
-            }
-        }
-    }
-}
-                }
-                "İndirilenler" -> {
-HayStoreDownloadsContent(context, downloadRows) { onMessage( it })
-                }
-                "TV Kataloğu", "Uygulamalar", "Oyunlar", "Launcherlar" -> {
-val detailApp = selectedCatalogApp
-}
 
 class HayStoreDownloadReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
