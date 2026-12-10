@@ -1711,7 +1711,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             onBack = { playerEntry = null }
         )
         } else {
-            LiveTvCinemaPlayer(
+            LiveTvCinemaPlayerModern(
                 entry = playerEntry!!,
                 entries = entries,
                 source = playerSource,
