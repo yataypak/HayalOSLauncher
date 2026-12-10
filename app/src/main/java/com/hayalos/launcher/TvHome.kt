@@ -1840,7 +1840,7 @@ private fun MosaicContentShelf(
                     chipShape,
                     onClick = { selectedCategory = category }) { focused ->
                     val chipBorder = when {
-                        focused || selected -> shelfAccent
+                        focused || selected -> if (theme.visualStyle == 0) themeColor(Color(0xFFFFC400), theme) else shelfAccent
                         theme.visualStyle == 2 -> Color.White.copy(alpha = .24f)
                         theme.visualStyle == 3 -> Color.White.copy(alpha = .08f)
                         theme.visualStyle == 4 -> shelfAccent.copy(alpha = .58f)
