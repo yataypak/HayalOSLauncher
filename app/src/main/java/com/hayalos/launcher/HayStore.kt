@@ -780,15 +780,12 @@ fun HayStorePage(onBack: () -> Unit) {
                     Triple("Ana Sayfa", "TV Kataloğu", "⌂"),
                     Triple("Uygulamalar", "Uygulamalar", "▦"),
                     Triple("Oyunlar", "Oyunlar", "🎮"),
-                    Triple("Launcherlar", "Launcherlar", "✦"),
                     Triple("Güncellemeler", "Güncellemeler", "↻"),
-                    Triple("İndirme Yöneticisi", "İndirilenler", "⇩"),
-                    Triple("Yüklü Uygulamalar", "Yüklüler", "▣"),
-                    Triple("Kategoriler", "TV Kataloğu", "☷"),
-                    Triple("Kaynaklar", "Kaynaklar", "☁"),
-                    Triple("Keşfet", "Keşfet", "⌕"),
-                    Triple("Hesabım", "Hesabım", "◉"),
-                    Triple("Uygulama Paylaş", "Paylaş", "＋")
+                    Triple("İndirme Geçmişi", "İndirilenler", "◴"),
+                    Triple("Favoriler", "Favoriler", "♡"),
+                    Triple("Kategoriler", "Kategoriler", "☷"),
+                    Triple("Ayarlar", "Kaynaklar", "⚙"),
+                    Triple("Hakkında", "Keşfet", "ⓘ")
                 )
                 storeMenu.forEach { (label, value, glyph) ->
                     FocusBox(Modifier.fillMaxWidth().height(43.dp), RoundedCornerShape(12.dp),
@@ -834,116 +831,122 @@ fun HayStorePage(onBack: () -> Unit) {
         }
         Column(
             Modifier.weight(1f).fillMaxHeight()
-                .background(themeColor(Color(0xFF080C14), LocalTheme.current)).verticalScroll(rememberScrollState())
-                .padding(horizontal = if (screenWidth >= 1400) 30.dp else if (screenWidth >= 700) 22.dp else 14.dp,
-                    vertical = if (tvLayout) 20.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (tvLayout) 15.dp else 11.dp)
+                .background(Color(0xFF080B16)).verticalScroll(rememberScrollState())
+                .padding(horizontal = if (screenWidth >= 1400) 22.dp else if (screenWidth >= 700) 16.dp else 10.dp,
+                    vertical = if (tvLayout) 14.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (tvLayout) 13.dp else 10.dp)
         ) {
-        HayalSectionHeader("HayStore", "Uygulama • Oyun • Launcher • Keşfet ve indir", onBack) {
-            GlassButton(if (busy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
-        }
-        val featuredCatalogApp = catalogApps.maxByOrNull { it.stars }
-        Box(Modifier.fillMaxWidth().height(if (screenWidth >= 1400) 268.dp else if (tvLayout) 228.dp else if (screenWidth >= 650) 184.dp else 148.dp).clip(RoundedCornerShape(18.dp))) {
-            if (featuredCatalogApp?.bannerUrl?.startsWith("https://") == true) {
-                AsyncImage(model = featuredCatalogApp.bannerUrl, contentDescription = featuredCatalogApp.name,
-                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                listOf(Color(0xF20A1422), Color(0xDC17283B), Color(0xB51D1630))
-            )))
-            Row(Modifier.fillMaxSize().padding(if (screenWidth >= 1200) 28.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("HAYSTORE • KEŞFET", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                        fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                    Text(featuredCatalogApp?.name ?: "Uygulama, oyun ve launcher dünyası",
-                        color = Color.White, fontSize = if (screenWidth >= 1200) 34.sp else if (tvLayout) 28.sp else 20.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(featuredCatalogApp?.let { it.maker.ifBlank { it.repo } + " • " + storeCategoryLabel(it.category) }
-                        ?: "Keşfet • Kategoriler • Sürümler • Geliştirici bilgileri",
-                        color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    GlassButton("Uygulamaları keşfet", Icons.Rounded.Apps, onClick = {
-                        if (featuredCatalogApp != null) openCatalogDetail(featuredCatalogApp) else tab = "TV Kataloğu"
-                    })
-                }
-                if (featuredCatalogApp?.iconUrl?.startsWith("https://") == true) {
-                    AsyncImage(model = featuredCatalogApp.iconUrl, contentDescription = featuredCatalogApp.name,
-                        modifier = Modifier.size(if (screenWidth >= 1200) 112.dp else if (tvLayout) 88.dp else 68.dp).clip(RoundedCornerShape(20.dp)), contentScale = ContentScale.Crop)
-                } else {
-                    Icon(Icons.Rounded.Apps, null, tint = themeColor(Color(0xFFFFD36F), LocalTheme.current), modifier = Modifier.size(52.dp))
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            listOf(
-                Triple("Popüler", "Popüler", "★"),
-                Triple("Uygulamalar", "Uygulamalar", "▦"),
-                Triple("Film & Dizi", "Film & Dizi", "▣"),
-                Triple("Canlı TV", "Canlı TV", "▤"),
-                Triple("Oyunlar", "Oyunlar", "🎮"),
-                Triple("Launcher", "Launcher", "✦"),
-                Triple("Araçlar", "Araçlar", "⚙"),
-                Triple("Eğitim", "Eğitim", "◇")
-            ).forEachIndexed { index, item ->
-                val tileColors = listOf(
-                    listOf(Color(0xFF6B35E8), Color(0xFF3B55D9)),
-                    listOf(Color(0xFF087EC8), Color(0xFF1649A8)),
-                    listOf(Color(0xFF0A9E9A), Color(0xFF126C83)),
-                    listOf(Color(0xFFB85B16), Color(0xFF8A351D)),
-                    listOf(Color(0xFFBD287F), Color(0xFF772D9C)),
-                    listOf(Color(0xFF6138D8), Color(0xFF342B8E)),
-                    listOf(Color(0xFF167B9D), Color(0xFF14516E)),
-                    listOf(Color(0xFF315BC5), Color(0xFF273B8C))
-                )[index]
-                FocusBox(Modifier.width(if (tvLayout) 126.dp else 94.dp).height(if (tvLayout) 76.dp else 62.dp),
-                    RoundedCornerShape(13.dp), selected = selectedQuickFilter == item.second,
-                    onClick = {
-                        selectedQuickFilter = item.second
-                        selectedTvCategory = "Tümü"
-                        tab = when (item.second) {
-                            "Oyunlar" -> "Oyunlar"
-                            "Launcher" -> "Launcherlar"
-                            else -> "TV Kataloğu"
-                        }
-                        if (item.second == "Popüler") catalogSort = "Popüler"
-                        selectedCatalogApp = null
-                    }) { focused ->
-                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
-                        .background(Brush.linearGradient(tileColors))
-                        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha=.12f), RoundedCornerShape(13.dp))
-                        .padding(8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        Text(item.third, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                        Text(item.first, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            val featuredCatalogApp = catalogApps.maxByOrNull { it.stars }
+            val popularCatalogApps = catalogApps.sortedWith(
+                compareByDescending<TvStoreCatalogApp> { it.stars }.thenByDescending { it.downloads }
+            )
+            // Reference layout: full-width search/status bar above the two-panel hero.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = 48 },
+                    modifier = Modifier.weight(1f).height(54.dp), singleLine = true,
+                    placeholder = { Text("Uygulama, oyun veya kategori ara…", fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Color(0xFFB9C7E2)) },
+                    colors = hayStoreFieldColors()
+                )
+                if (tvLayout || screenWidth >= 650) {
+                    Text("◉  Wi-Fi", color = Color(0xFFB9C7E2), fontSize = 10.sp)
+                    Text("ᛒ", color = Color(0xFFB9C7E2), fontSize = 18.sp)
+                    Text("◖))", color = Color(0xFFB9C7E2), fontSize = 12.sp)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()),
+                            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(java.text.SimpleDateFormat("dd MMM EEE", java.util.Locale("tr")).format(java.util.Date()),
+                            color = Color(0xFF9DAFC4), fontSize = 8.sp)
                     }
+                    Icon(Icons.Rounded.AccountCircle, null, tint = Color(0xFF9B83FF), modifier = Modifier.size(30.dp))
                 }
             }
-        }
-        if (!tvLayout) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(2.8f).height(if (screenWidth >= 1200) 226.dp else if (tvLayout) 190.dp else 150.dp)
+                    .clip(RoundedCornerShape(17.dp))) {
+                    if (featuredCatalogApp?.bannerUrl?.startsWith("https://") == true) {
+                        AsyncImage(model = featuredCatalogApp.bannerUrl, contentDescription = featuredCatalogApp.name,
+                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    } else {
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+                            listOf(Color(0xFF171D43), Color(0xFF11172A), Color(0xFF321A48)))))
+                    }
+                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                        listOf(Color(0xF2081020), Color(0xD90A1422), Color(0x33101420)))))
+                    Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.68f).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("HayStore", color = Color.White, fontSize = if (screenWidth >= 1200) 34.sp else 27.sp,
+                            fontWeight = FontWeight.Black)
+                        Text("Tüm Uygulamalar\nTek Mağazada!", color = Color.White,
+                            fontSize = if (screenWidth >= 1200) 19.sp else 15.sp, fontWeight = FontWeight.Bold,
+                            lineHeight = 22.sp)
+                        Text("Keşfet • İndir • Keyfini Çıkar", color = Color(0xFFD0D9E6), fontSize = 10.sp)
+                        GlassButton("Hemen Keşfet", Icons.Rounded.ArrowBack, onClick = {
+                            tab = "Uygulamalar"; selectedCatalogApp = null
+                        })
+                    }
+                    Text("●  ○  ○  ○  ○", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp),
+                        color = Color(0xFFD5D8F3), fontSize = 10.sp)
+                }
+                Column(Modifier.weight(1f).height(if (screenWidth >= 1200) 226.dp else if (tvLayout) 190.dp else 150.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF49300F), Color(0xFF21172A), Color(0xFF11182A))))
+                    .border(1.dp, Color(0xFF8B713E).copy(alpha = .55f), RoundedCornerShape(17.dp))
+                    .padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    Text("⚡", color = Color(0xFFFFD34F), fontSize = 25.sp)
+                    Text("En Popüler\nUygulamalar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    Text("Kullanıcıların en çok tercih ettikleri.", color = Color(0xFFD7D0C2), fontSize = 9.sp)
+                    GlassButton("Listele", Icons.Rounded.ArrowBack, onClick = { tab = "Uygulamalar"; catalogSort = "Popüler" })
+                }
+            }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(
-                    "Mağaza" to "TV Kataloğu", "Yüklüler" to "Yüklüler",
-                    "Kaynaklar" to "Kaynaklar", "Güncellemeler" to "Güncellemeler",
-                    "İndirilenler" to "İndirilenler", "Paylaş" to "Paylaş",
-                    "Hesabım" to "Hesabım", "Keşfet" to "Keşfet"
-                ).forEach { (label, value) ->
-                    FocusBox(Modifier.height(36.dp), RoundedCornerShape(10.dp),
-                        selected = tab == value, onClick = {
-                            tab = value
-                            selectedTvCategory = "Tümü"
-                            selectedQuickFilter = "Tümü"
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val categoryTiles = listOf(
+                    Triple("★", "Popüler Uygulamalar", "Popüler"),
+                    Triple("▣", "Film & Dizi", "Film & Dizi"),
+                    Triple("▤", "Canlı TV", "Canlı TV"),
+                    Triple("🎮", "Oyunlar", "Oyunlar"),
+                    Triple("▦", "Eğlence", "Eğlence"),
+                    Triple("♫", "Müzik", "Müzik"),
+                    Triple("⚒", "Araçlar", "Araçlar"),
+                    Triple("◇", "Eğitim", "Eğitim"),
+                    Triple("☷", "Tüm Kategoriler", "Kategoriler")
+                )
+                val tileColors = listOf(
+                    listOf(Color(0xFF7138E9), Color(0xFF344BCE)), listOf(Color(0xFF087FC8), Color(0xFF174DA7)),
+                    listOf(Color(0xFF0AA99A), Color(0xFF126C83)), listOf(Color(0xFFDA761B), Color(0xFF92351D)),
+                    listOf(Color(0xFFC02A80), Color(0xFF742A98)), listOf(Color(0xFF7432D5), Color(0xFF39238D)),
+                    listOf(Color(0xFF167B9D), Color(0xFF14516E)), listOf(Color(0xFF315BC5), Color(0xFF273B8C)),
+                    listOf(Color(0xFF252F54), Color(0xFF171D38))
+                )
+                categoryTiles.forEachIndexed { index, item ->
+                    FocusBox(Modifier.width(if (tvLayout) 118.dp else 100.dp).height(if (tvLayout) 76.dp else 64.dp),
+                        RoundedCornerShape(12.dp), selected = selectedQuickFilter == item.third,
+                        onClick = {
+                            selectedQuickFilter = item.third
+                            tab = when (item.third) {
+                                "Oyunlar" -> "Oyunlar"
+                                "Kategoriler" -> "Kategoriler"
+                                else -> "TV Kataloğu"
+                            }
+                            if (item.third == "Popüler") catalogSort = "Popüler"
                             selectedCatalogApp = null
                         }) { focused ->
-                        Box(Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(if (focused || tab == value) Color(0xFF4931A8) else Color(0xFF151C30))
-                            .border(1.dp, if (focused || tab == value) Color(0xFF9B83FF) else Color.White.copy(alpha=.08f),
-                                RoundedCornerShape(10.dp))
-                            .padding(horizontal = 11.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                            .background(Brush.linearGradient(tileColors[index]))
+                            .border(if (focused) 2.dp else 1.dp, Color.White.copy(alpha = if (focused) .9f else .12f),
+                                RoundedCornerShape(12.dp)).padding(7.dp),
+                            verticalArrangement = Arrangement.SpaceBetween) {
+                            Text(item.first, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                            Text(item.second, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 2, lineHeight = 10.sp)
                         }
                     }
                 }
             }
-        }
         if (server.isNotBlank()) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xFF121C29), LocalTheme.current)).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
