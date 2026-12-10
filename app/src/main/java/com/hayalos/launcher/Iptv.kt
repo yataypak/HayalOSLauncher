@@ -10,7 +10,9 @@ import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -3960,21 +3962,30 @@ private fun IptvPlayerScreen(
             .focusRequester(playerRootFocusRequester)
             .focusable()
             .pointerInput(entry.id, selectedKind) {
-                var dragX = 0f
-                var dragY = 0f
-                var actionDone = false
-                detectDragGestures(
-                    onDrag = { change, amount ->
-                        change.consume()
-                        if (actionDone) return@detectDragGestures
-                        dragX += amount.x
-                        dragY += amount.y
+                // Native PlayerView/YouTube görünümü dokunmayı tüketse bile hareketi
+                // Initial aşamasında yakala; böylece Compose jestleri kaybolmaz.
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial
+                    )
+                    var dragX = 0f
+                    var dragY = 0f
+                    var actionDone = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        val delta = change.position - change.previousPosition
+                        dragX += delta.x
+                        dragY += delta.y
                         val horizontal = kotlin.math.abs(dragX)
                         val vertical = kotlin.math.abs(dragY)
-                        if (maxOf(horizontal, vertical) > 72f) {
+                        if (!actionDone && maxOf(horizontal, vertical) > 48f) {
+                            change.consume()
                             when {
                                 selectedKind == "live" -> {
-                                    // TV: dikey kaydırma ve yatay zap hareketi kanalı değiştirir.
+                                    // Canlı TV: dört yöndeki kaydırma kanal değiştirir.
                                     val step = if (vertical >= horizontal) {
                                         if (dragY < 0f) 1 else -1
                                     } else {
@@ -3984,17 +3995,14 @@ private fun IptvPlayerScreen(
                                     zapInfoVisible = IptvPreferences.zapInfo(context)
                                 }
                                 horizontal >= vertical && selectedKind == "episode" -> {
-                                    // Dizi: yatay kaydırma önceki/sonraki bölüme geçer.
                                     stepPlayback(if (dragX < 0f) 1 else -1)
                                     overlayVisible = true
                                     playerFocusTarget = "controls"
                                 }
                                 horizontal >= vertical -> {
-                                    // Film: yatay kaydırma 10 saniye ileri/geri sarar.
                                     seekBy(if (dragX < 0f) 10_000L else -10_000L)
                                 }
                                 else -> {
-                                    // Dikey hareket oynatma kontrollerini açar; içerik değiştirmez.
                                     overlayVisible = true
                                     playerFocusTarget = "controls"
                                     overlayActivity++
@@ -4002,18 +4010,8 @@ private fun IptvPlayerScreen(
                             }
                             actionDone = true
                         }
-                    },
-                    onDragEnd = {
-                        dragX = 0f
-                        dragY = 0f
-                        actionDone = false
-                    },
-                    onDragCancel = {
-                        dragX = 0f
-                        dragY = 0f
-                        actionDone = false
                     }
-                )
+                }
             }
             .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
                 if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
