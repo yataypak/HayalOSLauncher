@@ -40,6 +40,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
@@ -768,26 +790,28 @@ fun HayStorePage(onBack: () -> Unit) {
                     Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF8B42FF), Color(0xFF176CFF)))),
                         contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(27.dp))
+                        Icon(Icons.Rounded.ShoppingBag, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                        Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFFBDEBFF),
+                            modifier = Modifier.size(17.dp).align(Alignment.Center))
                     }
                     Spacer(Modifier.width(9.dp))
                     Column {
                         Text("HayStore", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
-                        Text("UYGULAMA MAĞAZASI", color = Color(0xFF9DA9C5), fontSize = 7.sp, letterSpacing = 1.sp)
+                        Text("Uygulama & Oyun Mağazası", color = Color(0xFF9DA9C5), fontSize = 7.sp, letterSpacing = .2.sp)
                     }
                 }
                 val storeMenu = listOf(
-                    Triple("Ana Sayfa", "TV Kataloğu", "⌂"),
-                    Triple("Uygulamalar", "Uygulamalar", "▦"),
-                    Triple("Oyunlar", "Oyunlar", "🎮"),
-                    Triple("Güncellemeler", "Güncellemeler", "↻"),
-                    Triple("İndirme Geçmişi", "İndirilenler", "◴"),
-                    Triple("Favoriler", "Favoriler", "♡"),
-                    Triple("Kategoriler", "Kategoriler", "☷"),
-                    Triple("Ayarlar", "Kaynaklar", "⚙"),
-                    Triple("Hakkında", "Keşfet", "ⓘ")
+                    Triple("Ana Sayfa", "TV Kataloğu", Icons.Rounded.Home),
+                    Triple("Uygulamalar", "Uygulamalar", Icons.Rounded.Apps),
+                    Triple("Oyunlar", "Oyunlar", Icons.Rounded.SportsEsports),
+                    Triple("Güncellemeler", "Güncellemeler", Icons.Rounded.Refresh),
+                    Triple("İndirme Geçmişi", "İndirilenler", Icons.Rounded.History),
+                    Triple("Favoriler", "Favoriler", Icons.Rounded.Favorite),
+                    Triple("Kategoriler", "Kategoriler", Icons.Rounded.GridView),
+                    Triple("Ayarlar", "Kaynaklar", Icons.Rounded.Settings),
+                    Triple("Hakkında", "Keşfet", Icons.Rounded.Info)
                 )
-                storeMenu.forEach { (label, value, glyph) ->
+                storeMenu.forEach { (label, value, menuIcon) ->
                     FocusBox(Modifier.fillMaxWidth().height(43.dp), RoundedCornerShape(12.dp),
                         selected = tab == value,
                         onClick = {
@@ -805,8 +829,9 @@ fun HayStorePage(onBack: () -> Unit) {
                                 RoundedCornerShape(12.dp))
                             .padding(horizontal = 11.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text(glyph, color = if (focused || tab == value) Color.White else Color(0xFFAAB5D0),
-                                fontSize = 19.sp, modifier = Modifier.width(29.dp))
+                            Icon(menuIcon, contentDescription = label,
+                                tint = if (focused || tab == value) Color.White else Color(0xFFAAB5D0),
+                                modifier = Modifier.size(21.dp).width(29.dp))
                             Text(label, color = if (focused || tab == value) Color.White else Color(0xFFC1C9DC),
                                 fontSize = 10.sp, fontWeight = if (focused || tab == value) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -821,11 +846,18 @@ fun HayStorePage(onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF34216C), Color(0xFF172A55))))
-                    .padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("✦ HayalOS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                    Text("TV deneyimini keşfet.", color = Color(0xFFC4C9E8), fontSize = 8.sp)
+                    .border(1.dp, Color(0xFF8068D7).copy(alpha = .38f), RoundedCornerShape(14.dp))
+                    .padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.RocketLaunch, null, tint = Color(0xFFBBD8FF), modifier = Modifier.size(31.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("HayalOS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Text("Daha fazlası için HayStore’u keşfedin!", color = Color(0xFFC4C9E8),
+                            fontSize = 7.sp, lineHeight = 9.sp)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFFC4C9E8), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -851,9 +883,12 @@ fun HayStorePage(onBack: () -> Unit) {
                     colors = hayStoreFieldColors()
                 )
                 if (tvLayout || screenWidth >= 650) {
-                    Text("◉  Wi-Fi", color = Color(0xFFB9C7E2), fontSize = 10.sp)
-                    Text("ᛒ", color = Color(0xFFB9C7E2), fontSize = 18.sp)
-                    Text("◖))", color = Color(0xFFB9C7E2), fontSize = 12.sp)
+                    Icon(Icons.Rounded.Wifi, contentDescription = "Wi-Fi",
+                        tint = Color(0xFFB9C7E2), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Bluetooth, contentDescription = "Bluetooth",
+                        tint = Color(0xFFB9C7E2), modifier = Modifier.size(17.dp))
+                    Icon(Icons.Rounded.VolumeUp, contentDescription = "Ses",
+                        tint = Color(0xFFB9C7E2), modifier = Modifier.size(18.dp))
                     Column(horizontalAlignment = Alignment.End) {
                         Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()),
                             color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -884,7 +919,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             fontSize = if (screenWidth >= 1200) 19.sp else 15.sp, fontWeight = FontWeight.Bold,
                             lineHeight = 22.sp)
                         Text("Keşfet • İndir • Keyfini Çıkar", color = Color(0xFFD0D9E6), fontSize = 10.sp)
-                        GlassButton("Hemen Keşfet", Icons.Rounded.ArrowBack, onClick = {
+                        GlassButton("Hemen Keşfet", Icons.Rounded.ChevronRight, onClick = {
                             tab = "Uygulamalar"; selectedCatalogApp = null
                         })
                     }
@@ -896,10 +931,15 @@ fun HayStorePage(onBack: () -> Unit) {
                     .background(Brush.linearGradient(listOf(Color(0xFF49300F), Color(0xFF21172A), Color(0xFF11182A))))
                     .border(1.dp, Color(0xFF8B713E).copy(alpha = .55f), RoundedCornerShape(17.dp))
                     .padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Text("⚡", color = Color(0xFFFFD34F), fontSize = 25.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("⚡", color = Color(0xFFFFD34F), fontSize = 25.sp)
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Rounded.EmojiEvents, contentDescription = "En popüler",
+                            tint = Color(0xFFFFD45F), modifier = Modifier.size(64.dp))
+                    }
                     Text("En Popüler\nUygulamalar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                    Text("Kullanıcıların en çok tercih ettikleri.", color = Color(0xFFD7D0C2), fontSize = 9.sp)
-                    GlassButton("Listele", Icons.Rounded.ArrowBack, onClick = { tab = "Uygulamalar"; catalogSort = "Popüler" })
+                    Text("Binlerce kullanıcı tarafından tercih ediliyor.", color = Color(0xFFD7D0C2), fontSize = 9.sp)
+                    GlassButton("Listele", Icons.Rounded.ChevronRight, onClick = { tab = "Uygulamalar"; catalogSort = "Popüler" })
                 }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -940,7 +980,22 @@ fun HayStorePage(onBack: () -> Unit) {
                             .border(if (focused) 2.dp else 1.dp, Color.White.copy(alpha = if (focused) .9f else .12f),
                                 RoundedCornerShape(12.dp)).padding(7.dp),
                             verticalArrangement = Arrangement.SpaceBetween) {
-                            Text(item.first, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                            Icon(
+                                when (item.third) {
+                                    "Popüler" -> Icons.Rounded.Star
+                                    "Film & Dizi" -> Icons.Rounded.Movie
+                                    "Canlı TV" -> Icons.Rounded.LiveTv
+                                    "Oyunlar" -> Icons.Rounded.SportsEsports
+                                    "Eğlence" -> Icons.Rounded.Apps
+                                    "Müzik" -> Icons.Rounded.MusicNote
+                                    "Araçlar" -> Icons.Rounded.Build
+                                    "Eğitim" -> Icons.Rounded.School
+                                    else -> Icons.Rounded.GridView
+                                },
+                                contentDescription = item.second,
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
                             Text(item.second, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 2, lineHeight = 10.sp)
                         }
