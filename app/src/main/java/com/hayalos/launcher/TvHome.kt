@@ -1567,7 +1567,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
-                repeat(2) { row ->
+                // Referans tasarımdaki gibi banner'ın yanında tek yatay devam et rafı.
+                repeat(1) { row ->
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         repeat(3) { col ->
                             val item = continueItems.getOrNull(row * 3 + col)
