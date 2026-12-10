@@ -1775,9 +1775,13 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)
             ) {
                 HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 40.dp)
-                Column(Modifier.widthIn(min = 54.dp, max = 92.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    Text("PRIZMAOS", color = Color.White, fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                    Text("LAUNCHER", color = Color(0xFF91A8D0), fontSize = 6.sp, letterSpacing = 1.8.sp, maxLines = 1)
+                Column(Modifier.widthIn(min = 66.dp, max = 108.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("HAYAL", color = Color(0xFFF1F6FF), fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                        Text("O", color = Color(0xFFFFC247), fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                        Text("S", color = Color(0xFFF1F6FF), fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                    }
+                    Text("LAUNCHER", color = Color.White, fontSize = 6.sp, letterSpacing = 1.8.sp, maxLines = 1)
                 }
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.82f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("iptv") }
@@ -1891,36 +1895,20 @@ private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact
 
 @Composable
 private fun HLogo(logoSize: androidx.compose.ui.unit.Dp) {
-    Canvas(Modifier.size(logoSize)) {
-        val w = size.width
-        val h = size.height
-        val outer = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * .12f, h * .08f)
-            lineTo(w * .88f, h * .50f)
-            lineTo(w * .12f, h * .92f)
-            close()
-        }
-        drawPath(outer, Brush.linearGradient(listOf(Color(0xFF20D5FF), Color(0xFF315CFF), Color(0xFFB42BFF))))
-        val orange = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * .12f, h * .08f)
-            lineTo(w * .48f, h * .50f)
-            lineTo(w * .12f, h * .69f)
-            close()
-        }
-        drawPath(orange, Color(0xFFFF9D24))
-        val cyan = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * .12f, h * .31f)
-            lineTo(w * .48f, h * .50f)
-            lineTo(w * .12f, h * .69f)
-            close()
-        }
-        drawPath(cyan, Color(0xFF12C9F5))
-        val inner = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * .36f, h * .50f)
-            lineTo(w * .67f, h * .50f)
-            lineTo(w * .36f, h * .67f)
-            close()
-        }
-        drawPath(inner, Color(0xFF08152D))
+    Box(
+        Modifier.size(logoSize)
+            .clip(RoundedCornerShape(50))
+            .background(Brush.radialGradient(listOf(Color(0xFF193B68), Color(0xFF061329))))
+            .border(1.8.dp, Color(0xFFFFC247), RoundedCornerShape(50)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("H", color = Color(0xFFF1F6FF), fontSize = (logoSize.value * .76f).sp, fontWeight = FontWeight.Black)
+        Text(
+            "▶",
+            modifier = Modifier.padding(start = logoSize * .28f, top = logoSize * .02f),
+            color = Color(0xFFF1F6FF),
+            fontSize = (logoSize.value * .27f).sp,
+            fontWeight = FontWeight.Black
+        )
     }
 }
