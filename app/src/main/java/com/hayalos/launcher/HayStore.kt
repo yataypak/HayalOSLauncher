@@ -429,6 +429,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var updateApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
     var selectedTvCategory by rememberSaveable { mutableStateOf("Tümü") }
+    var selectedQuickFilter by rememberSaveable { mutableStateOf("Tümü") }
     var catalogSort by rememberSaveable { mutableStateOf("Önerilen") }
     var catalogVisibleLimit by rememberSaveable { mutableIntStateOf(48) }
     var catalogSourceUrl by rememberSaveable { mutableStateOf(prefs.getString("tv_catalog_source", TvStoreSourcePresets.first().url).orEmpty()) }
@@ -782,6 +783,7 @@ fun HayStorePage(onBack: () -> Unit) {
                         onClick = {
                             tab = value
                             selectedTvCategory = "Tümü"
+                            selectedQuickFilter = "Tümü"
                             selectedCatalogApp = null
                         }) { focused ->
                         Row(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
@@ -860,14 +862,14 @@ fun HayStorePage(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             listOf(
-                Triple("Popüler", "TV Kataloğu", "★"),
+                Triple("Popüler", "Popüler", "★"),
                 Triple("Uygulamalar", "Uygulamalar", "▦"),
-                Triple("Film & Dizi", "Uygulamalar", "▣"),
-                Triple("Canlı TV", "Uygulamalar", "▤"),
+                Triple("Film & Dizi", "Film & Dizi", "▣"),
+                Triple("Canlı TV", "Canlı TV", "▤"),
                 Triple("Oyunlar", "Oyunlar", "🎮"),
-                Triple("Launcher", "Launcherlar", "✦"),
-                Triple("Araçlar", "Uygulamalar", "⚙"),
-                Triple("Eğitim", "Uygulamalar", "◇")
+                Triple("Launcher", "Launcher", "✦"),
+                Triple("Araçlar", "Araçlar", "⚙"),
+                Triple("Eğitim", "Eğitim", "◇")
             ).forEachIndexed { index, item ->
                 val tileColors = listOf(
                     listOf(Color(0xFF6B35E8), Color(0xFF3B55D9)),
@@ -880,8 +882,18 @@ fun HayStorePage(onBack: () -> Unit) {
                     listOf(Color(0xFF315BC5), Color(0xFF273B8C))
                 )[index]
                 FocusBox(Modifier.width(if (tvLayout) 126.dp else 94.dp).height(if (tvLayout) 76.dp else 62.dp),
-                    RoundedCornerShape(13.dp), selected = tab == item.second,
-                    onClick = { tab = item.second; selectedCatalogApp = null }) { focused ->
+                    RoundedCornerShape(13.dp), selected = selectedQuickFilter == item.second,
+                    onClick = {
+                        selectedQuickFilter = item.second
+                        selectedTvCategory = "Tümü"
+                        tab = when (item.second) {
+                            "Oyunlar" -> "Oyunlar"
+                            "Launcher" -> "Launcherlar"
+                            else -> "TV Kataloğu"
+                        }
+                        if (item.second == "Popüler") catalogSort = "Popüler"
+                        selectedCatalogApp = null
+                    }) { focused ->
                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                         .background(Brush.linearGradient(tileColors))
                         .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha=.12f), RoundedCornerShape(13.dp))
@@ -1354,6 +1366,21 @@ fun HayStorePage(onBack: () -> Unit) {
                             "Launcherlar" -> catalogApps.filter { it.storeKind() == "Launcher" }
                             "Uygulamalar" -> catalogApps.filter { it.storeKind() == "Uygulama" }
                             else -> catalogApps
+                        }.filter { app ->
+                            val metadata = (app.category + " " + app.topics.joinToString(" ") + " " +
+                                app.name + " " + app.summary).lowercase(java.util.Locale.ROOT)
+                            when (selectedQuickFilter) {
+                                "Uygulamalar" -> app.storeKind() == "Uygulama"
+                                "Film & Dizi" -> listOf("film", "movie", "dizi", "series", "video", "stream", "vod", "sinema")
+                                    .any { metadata.contains(it) }
+                                "Canlı TV" -> listOf("iptv", "canlı tv", "live tv", "tv kanal", "channel", "m3u")
+                                    .any { metadata.contains(it) }
+                                "Araçlar" -> listOf("araç", "tool", "utility", "sistem", "system", "dosya", "file", "launcher tool")
+                                    .any { metadata.contains(it) }
+                                "Eğitim" -> listOf("eğitim", "education", "learn", "öğren", "kurs", "course", "school")
+                                    .any { metadata.contains(it) }
+                                else -> true
+                            }
                         }
                         val catalogCategories = listOf("Tümü") + scopedApps.map { storeCategoryLabel(it.category) }
                             .distinct().sorted()
