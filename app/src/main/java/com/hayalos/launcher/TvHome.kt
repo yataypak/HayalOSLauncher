@@ -130,116 +130,44 @@ private fun CompactStatusChip(
 @Composable
 private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false, ultraCompact: Boolean = false) {
     var showQuickSettings by remember { mutableStateOf(false) }
-    val hues = LocalTheme.current.hues
-    val context = LocalContext.current
-    val now = rememberNow(1000L)
-    val weather = ui.live.weather
-    val fxItems = ui.live.exchangeFeed.items
-    var fxIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(fxItems) {
-        fxIndex = 0
-        if (fxItems.size > 1) {
-            while (true) {
-                delay(3500L)
-                fxIndex = (fxIndex + 1) % fxItems.size
-            }
-        }
-    }
-    val fx = fxItems.getOrNull(fxIndex)
-    val fxLabel = fx?.title?.take(if (narrow) 6 else 10) ?: "PİYASA"
-    val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
-    val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
-    val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)) }
-    val dateText = remember(now) { SimpleDateFormat("dd MMM", Locale("tr")).format(Date(now)) }
-    val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
-    val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
-        ?: fx?.title?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
-        ?: if (!ui.cfg.moduleFinance.value || !ui.cfg.wExchange.value) "Kapalı"
-        else if (ui.live.exchangeFeed.error != null) "Veri yok" else "Yükleniyor"
-    val prayerValue = nextPrayer?.let {
-        if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
-    } ?: "Vakit bilgisi yok"
-    var showWeatherForecast by remember { mutableStateOf(false) }
-    var selectedWeatherDays by rememberSaveable { mutableIntStateOf(5) }
-    val widths = when {
-        ultraCompact -> listOf(23.dp, 23.dp, 25.dp, 24.dp)
-        narrow -> listOf(43.dp, 45.dp, 54.dp, 43.dp)
-        compact -> listOf(62.dp, 66.dp, 82.dp, 66.dp)
-        else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
-    }
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
-    if (showWeatherForecast) {
-        Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(
-                Modifier.fillMaxWidth(.90f).widthIn(max = 980.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF17283B), Color(0xFF101824), Color(0xFF172235))))
-                    .border(1.dp, Color(0x66FFC857), RoundedCornerShape(22.dp))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("HAVA DURUMU", color = Color(0xFFFFD36F), fontSize = 14.sp, fontWeight = FontWeight.Black)
-                        Text("${ui.city.name} • Günlük tahmin", color = Color(0xFF9FB0C5), fontSize = 9.sp)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    FocusBox(Modifier.size(34.dp), RoundedCornerShape(10.dp), onClick = { showWeatherForecast = false }) { focused ->
-                        Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color(0xFFFFD36F) else Color.White, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf(5, 15, 30).forEach { days ->
-                        FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(10.dp),
-                            selected = selectedWeatherDays == days,
-                            onClick = { selectedWeatherDays = days }) { focused ->
-                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                                .background(if (selectedWeatherDays == days) Color(0x334FC7D8) else Color.White.copy(alpha = .045f)),
-                                contentAlignment = Alignment.Center) {
-                                Text("$days GÜN", color = if (focused || selectedWeatherDays == days) Color(0xFFFFD36F) else Color(0xFFD5E0ED),
-                                    fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                WeatherPanel(ui, Modifier.fillMaxWidth().height(if (selectedWeatherDays == 5) 188.dp else 218.dp),
-                    forecast = true, forecastDays = selectedWeatherDays.coerceAtMost(15), editable = false)
-                if (selectedWeatherDays == 30) {
-                    Text("Bilgi: Ücretsiz hava durumu kaynağı günlük tahmini en fazla 15 gün için sağlıyor. 30 günlük görünümde yalnızca mevcut 15 günlük tahmin gösterilir; kalan günler için kesin veri üretilmez.",
-                        color = Color(0xFF9FB0C5), fontSize = 9.sp)
-                }
-            }
+    Row(
+        Modifier.height(if (ultraCompact) 30.dp else 38.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)
+    ) {
+        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact) {
+            showQuickSettings = true
         }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)) {
-        CompactStatusChip("HAVA", weatherValue, widths[0], iconOnly = ultraCompact, onClick = { showWeatherForecast = true }) { focused ->
-            if (weather != null) AnimatedWeatherGlyph(weather.code, if (focused) hues.a else Color(0xFF8CD8FF),
-                Modifier.size(if (ultraCompact) 16.dp else if (narrow) 19.dp else 22.dp), windy = weather.wind >= 25)
-            else Text("°", color = if (focused) hues.a else Color(0xFF8CD8FF), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 21.sp, fontWeight = FontWeight.Light)
+        DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact) {
+            showQuickSettings = true
         }
-        CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { ui.go("control") }) { focused ->
-            Text(fx?.title?.take(1) ?: "₺", color = if (focused) hues.a else Color(0xFF8CE0B5), fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
-        }
-        CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
-            Text("☪", color = if (focused) hues.a else Color(0xFFFFD58A), fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
-        }
-        CompactStatusChip("SAAT", dateText, widths[3], iconOnly = ultraCompact, onClick = { ui.go("settings") }) { focused ->
-            Text(if (ultraCompact) timeText.take(2) else timeText, color = if (focused) hues.a else Color.White, fontSize = if (ultraCompact) 7.sp else if (narrow) 10.sp else 12.sp, fontWeight = FontWeight.Bold)
-        }
-        DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
-        DeviceQuickChip(Icons.Rounded.Bluetooth, "Bluetooth", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
-        DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact) { showQuickSettings = true }
-        FocusBox(Modifier.size(if (ultraCompact) 23.dp else if (narrow) 27.dp else 38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("notif") }) { focused ->
+        FocusBox(
+            Modifier.size(if (ultraCompact) 23.dp else if (narrow) 27.dp else 34.dp),
+            RoundedCornerShape(10.dp),
+            onClick = { ui.go("notif") }
+        ) { focused ->
             Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                    .background(if (focused) hues.a.copy(alpha = 0.18f) else Color(0x99131F30))
-                    .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp)),
+                Modifier.fillMaxSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (focused) Color(0x332C9CFF) else Color(0x99131F30))
+                    .border(1.dp, if (focused) Color(0xFF36B7FF) else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) hues.a else Color.White, modifier = Modifier.size(if (ultraCompact) 14.dp else if (narrow) 17.dp else 20.dp))
+                Icon(
+                    Icons.Rounded.Notifications,
+                    contentDescription = "Bildirimler",
+                    tint = if (focused) Color(0xFF62C8FF) else Color.White,
+                    modifier = Modifier.size(if (ultraCompact) 14.dp else if (narrow) 16.dp else 19.dp)
+                )
                 if (ui.live.notifCount > 0) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(if (ultraCompact) 1.dp else 3.dp).size(if (ultraCompact) 5.dp else 11.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF5268)), contentAlignment = Alignment.Center) {
-                        if (!ultraCompact) Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
-                    }
+                    Box(
+                        Modifier.align(Alignment.TopEnd)
+                            .padding(1.dp)
+                            .size(if (ultraCompact) 5.dp else 9.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFFF5268))
+                    )
                 }
             }
         }
