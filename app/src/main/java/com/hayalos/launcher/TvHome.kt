@@ -1091,13 +1091,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var showLiveEditor by remember { mutableStateOf(false) }
     var featuredIndex by remember { mutableIntStateOf(0) }
     val featuredItems = movieItems.ifEmpty { seriesItems }.ifEmpty { continueItems }
+    val featuredCount = minOf(featuredItems.size, 15)
 
-    LaunchedEffect(featuredItems) {
+    LaunchedEffect(featuredCount) {
         featuredIndex = 0
-        if (featuredItems.size > 1) {
+        if (featuredCount > 1) {
             while (true) {
                 delay(6_000L)
-                featuredIndex = (featuredIndex + 1) % minOf(featuredItems.size, 15)
+                featuredIndex = (featuredIndex + 1) % featuredCount
             }
         }
     }
@@ -1288,18 +1289,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            repeat(minOf(featuredItems.size, 5)) { dot ->
-                                Box(Modifier.size(if (dot == featuredIndex % 5) 12.dp else 5.dp, 5.dp)
+                            repeat(minOf(featuredCount, 5)) { dot ->
+                                val activeDot = if (featuredCount <= 5) featuredIndex else (featuredIndex * 5 / featuredCount).coerceIn(0, 4)
+                                Box(Modifier.size(if (dot == activeDot) 12.dp else 5.dp, 5.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (dot == featuredIndex % 5) Color.White else Color.White.copy(alpha = .38f)))
+                                    .background(if (dot == activeDot) Color.White else Color.White.copy(alpha = .38f)))
                             }
                             Spacer(Modifier.weight(1f))
                             FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
-                                onClick = { if (featuredItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }) { focusedArrow ->
+                                onClick = { if (featuredCount > 0) featuredIndex = (featuredIndex - 1 + featuredCount) % featuredCount }) { focusedArrow ->
                                 Icon(Icons.Rounded.ChevronLeft, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
                             }
                             FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
-                                onClick = { if (featuredItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % featuredItems.size }) { focusedArrow ->
+                                onClick = { if (featuredCount > 0) featuredIndex = (featuredIndex + 1) % featuredCount }) { focusedArrow ->
                                 Icon(Icons.Rounded.ChevronRight, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
