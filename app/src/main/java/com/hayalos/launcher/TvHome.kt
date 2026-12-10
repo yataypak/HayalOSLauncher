@@ -1918,8 +1918,8 @@ private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact
 }
 
 @Composable
-private fun HLogo(size: androidx.compose.ui.unit.Dp) {
-    Canvas(Modifier.size(size)) {
+private fun HLogo(logoSize: androidx.compose.ui.unit.Dp) {
+    Canvas(Modifier.size(logoSize)) {
         val w = size.width
         val h = size.height
         val outer = androidx.compose.ui.graphics.Path().apply {
