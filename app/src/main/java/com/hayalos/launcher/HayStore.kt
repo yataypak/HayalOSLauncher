@@ -1406,40 +1406,6 @@ fun HayStorePage(onBack: () -> Unit) {
                             }
                         }
                     } else {
-                            Text("Henüz bu cihazda değerlendirme yok. İlk puanı sen verebilirsin.",
-                                color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            (1..5).forEach { value ->
-                                FocusBox(Modifier.size(34.dp), RoundedCornerShape(8.dp),
-                                    selected = reviewRating == value, onClick = { reviewRating = value }) { focused ->
-                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
-                                        .background(if (focused || reviewRating == value) themeColor(Color(0xFF604A20), LocalTheme.current)
-                                            else themeColor(Color(0xFF172333), LocalTheme.current)),
-                                        contentAlignment = Alignment.Center) {
-                                        Text(if (value <= reviewRating) "★" else "☆",
-                                            color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 19.sp)
-                                    }
-                                }
-                            }
-                        }
-                        OutlinedTextField(value = reviewDraft, onValueChange = { reviewDraft = it },
-                            modifier = Modifier.fillMaxWidth(), label = { Text("Yorumunu yaz") },
-                            placeholder = { Text("Uygulama hakkındaki deneyimin…") }, minLines = 2, maxLines = 4,
-                            colors = hayStoreFieldColors())
-                        GlassButton("Puanı ve yorumu kaydet", Icons.Rounded.Verified, onClick = { submitCatalogReview() })
-                        storeReviews.asReversed().take(5).forEach { review ->
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(themeColor(Color(0xFF141E2B), LocalTheme.current)).padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("★".repeat(review.rating) + " • Bu cihaz", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                    fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text(review.comment, color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 9.sp)
-                            }
-                        }
-                        Text("Not: Bu sürümde yorumlar cihazında saklanır. Herkese açık ortak puan ve yorum akışı için HayStore sunucusunda değerlendirme API'si gerekir.",
-                            color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
-                    } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = 48 },
                                 modifier = Modifier.weight(1f), singleLine = true, label = { Text("Uygulama, oyun veya launcher ara") },
