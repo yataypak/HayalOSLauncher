@@ -1836,16 +1836,16 @@ private fun MosaicContentShelf(
                     4 -> CutCornerShape(5.dp)
                     else -> HayalCategoryRibbonShape()
                 }
-                val chipBorder = when {
-                    focused || selected -> shelfAccent
-                    theme.visualStyle == 2 -> Color.White.copy(alpha = .24f)
-                    theme.visualStyle == 3 -> Color.White.copy(alpha = .08f)
-                    theme.visualStyle == 4 -> shelfAccent.copy(alpha = .58f)
-                    else -> Color.White.copy(alpha = .24f)
-                }
                 FocusBox(Modifier.height(if (compact) 16.dp else 24.dp).width(categoryWidth.dp),
                     chipShape,
                     onClick = { selectedCategory = category }) { focused ->
+                    val chipBorder = when {
+                        focused || selected -> shelfAccent
+                        theme.visualStyle == 2 -> Color.White.copy(alpha = .24f)
+                        theme.visualStyle == 3 -> Color.White.copy(alpha = .08f)
+                        theme.visualStyle == 4 -> shelfAccent.copy(alpha = .58f)
+                        else -> Color.White.copy(alpha = .24f)
+                    }
                     Box(
                         Modifier.fillMaxSize().clip(chipShape)
                             .background(mosaicChipFill(theme, categoryColor, selected, focused))
@@ -1962,18 +1962,18 @@ private fun HayalTopNavItem(
     }
     val navOutline = when {
         suStyle -> Color(0xFF62E6D0)
-        focused && style in 1..4 -> navAccent
         style == 2 -> Color.White.copy(alpha = 0.24f)
         style == 4 -> navAccent.copy(alpha = 0.65f)
         else -> Color.White.copy(alpha = .18f)
     }
     FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), navShape, onClick = onClick) { focused ->
         val active = selected || focused
+        val focusedOutline = if (focused && style in 1..4) navAccent else navOutline
         Column(
             Modifier.fillMaxSize().clip(navShape)
                 .background(navSurface)
                 .border(if (suStyle || (focused && style in 1..4)) 1.5.dp else if (focused) 1.dp else if (style == 2) .75.dp else 0.dp,
-                    navOutline, navShape)
+                    focusedOutline, navShape)
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
