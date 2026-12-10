@@ -1868,10 +1868,18 @@ private fun MosaicContentShelf(
             if (actionLabel != null) {
                 FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
                     mosaicShape(theme, 6.dp), onClick = onAction) { focused ->
-                    Box(Modifier.fillMaxSize().background(mosaicCardFill(theme, focused), mosaicShape(theme, 6.dp))
-                        .border(1.dp, mosaicCardBorder(theme, focused), mosaicShape(theme, 6.dp))
+                    val actionShape = mosaicShape(theme, 6.dp)
+                    val actionFill = if (theme.visualStyle == 0) themeColor(Color(0xFF171D28), theme)
+                        else mosaicCardFill(theme, focused)
+                    val actionBorder = if (theme.visualStyle == 0) {
+                        if (focused) themeColor(Color(0xFFFFC400), theme) else Color.White.copy(alpha = .16f)
+                    } else mosaicCardBorder(theme, focused)
+                    Box(Modifier.fillMaxSize().background(actionFill, actionShape)
+                        .border(1.dp, actionBorder, actionShape)
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) { if (theme.visualStyle == 0) themeColor(Color(0xFFFFC400), theme) else theme.hues.a } else themeColor(Color(0xFFB9C7D9), theme), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                        Text(actionLabel, color = if (focused) {
+                            if (theme.visualStyle == 0) themeColor(Color(0xFFFFC400), theme) else theme.hues.a
+                        } else themeColor(Color(0xFFB9C7D9), theme), fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
