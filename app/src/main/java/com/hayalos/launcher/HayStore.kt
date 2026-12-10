@@ -61,7 +61,6 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
@@ -869,7 +868,7 @@ fun HayStorePage(onBack: () -> Unit) {
                         Text("Daha fazlası için HayStore’u keşfedin!", color = Color(0xFFC4C9E8),
                             fontSize = 7.sp, lineHeight = 9.sp)
                     }
-                    Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFFC4C9E8), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFFC4C9E8), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -931,7 +930,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             fontSize = if (screenWidth >= 1200) 19.sp else 15.sp, fontWeight = FontWeight.Bold,
                             lineHeight = 22.sp)
                         Text("Keşfet • İndir • Keyfini Çıkar", color = Color(0xFFD0D9E6), fontSize = 10.sp)
-                        GlassButton("Hemen Keşfet", Icons.Rounded.ChevronRight, onClick = {
+                        GlassButton("Hemen Keşfet", Icons.Rounded.PlayArrow, onClick = {
                             tab = "Uygulamalar"; selectedCatalogApp = null
                         })
                     }
@@ -951,7 +950,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     }
                     Text("En Popüler\nUygulamalar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
                     Text("Binlerce kullanıcı tarafından tercih ediliyor.", color = Color(0xFFD7D0C2), fontSize = 9.sp)
-                    GlassButton("Listele", Icons.Rounded.ChevronRight, onClick = { tab = "Uygulamalar"; catalogSort = "Popüler" })
+                    GlassButton("Listele", Icons.Rounded.PlayArrow, onClick = { tab = "Uygulamalar"; catalogSort = "Popüler" })
                 }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
