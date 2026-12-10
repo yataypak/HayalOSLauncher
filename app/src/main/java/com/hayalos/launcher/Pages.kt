@@ -1236,6 +1236,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(1) }
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
+    // Kategori değişince önceki arama yeni kategoriyi yanlışlıkla boş göstermesin.
+    LaunchedEffect(tab) { settingQuery = "" }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
     var mediaFeedSelection by remember { mutableStateOf<Set<String>?>(MediaCardFeedPreferences.selectedPackages(ctx)) }
