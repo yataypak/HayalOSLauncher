@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -1763,6 +1765,24 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
             )
         )
     ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(listOf(Color(0x553B5BFF), Color(0x003B5BFF))),
+                radius = size.width * .42f,
+                center = androidx.compose.ui.geometry.Offset(size.width * .98f, size.height * .30f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(listOf(Color(0x443A1B9D), Color(0x003A1B9D))),
+                radius = size.width * .34f,
+                center = androidx.compose.ui.geometry.Offset(size.width * .03f, size.height * .82f)
+            )
+            for (i in 0 until 90) {
+                val x = (i * 97.3f % size.width)
+                val y = (i * 53.7f % size.height)
+                val radius = if (i % 9 == 0) 1.5f else .65f
+                drawCircle(Color(0x99B9D8FF), radius, androidx.compose.ui.geometry.Offset(x, y))
+            }
+        }
         val narrow = maxWidth < 760.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
@@ -1799,6 +1819,18 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     ) {
                         Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(16.dp))
                         if (!ultraTiny) Text("Ara...", color = Color(0xFFD5E2F8), fontSize = 8.sp, maxLines = 1)
+                    }
+                }
+                FocusBox(
+                    Modifier.size(if (ultraTiny) 25.dp else if (compact) 30.dp else 38.dp),
+                    RoundedCornerShape(50), onClick = { ui.go("su") }
+                ) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50))
+                        .background(Brush.radialGradient(listOf(Color(0xFF2C86FF), Color(0xFF19105E))))
+                        .border(1.dp, if (focused) Color.White else Color(0xFF6B62FF), RoundedCornerShape(50)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Mic, "SU sesli asistan", tint = Color.White,
+                            modifier = Modifier.size(if (ultraTiny) 14.dp else 19.dp))
                     }
                 }
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
