@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -177,8 +178,8 @@ fun Panel(
         val cardModifier = run {
             val surfaceShape = panelTheme.shape()
             val surfaceAlpha = chosenAlpha.coerceIn(0f, 1f)
-            if (isTvOs) {
-                panelInputModifier.clip(surfaceShape)
+            when {
+                isTvOs -> panelInputModifier.clip(surfaceShape)
                     .background(
                         Brush.linearGradient(
                             listOf(
@@ -198,8 +199,64 @@ fun Panel(
                         ),
                         surfaceShape
                     )
-            } else {
-                panelInputModifier.clip(surfaceShape)
+                panelTheme.visualStyle == 1 -> panelInputModifier
+                    .shadow(6.dp, surfaceShape, clip = false)
+                    .clip(surfaceShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                Color(0xE51A202B).copy(alpha = surfaceAlpha),
+                                Color(0xE80D1420).copy(alpha = surfaceAlpha),
+                                panelTheme.hues.b.copy(alpha = 0.12f * surfaceAlpha)
+                            )
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(panelTheme.hues.a.copy(alpha = 0.48f * surfaceAlpha), Color.White.copy(alpha = 0.07f * surfaceAlpha)),
+                        ),
+                        surfaceShape
+                    )
+                panelTheme.visualStyle == 2 -> panelInputModifier
+                    .shadow(12.dp, surfaceShape, clip = false)
+                    .clip(surfaceShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                Color(0x887F9BAF).copy(alpha = surfaceAlpha),
+                                Color(0x664C667C).copy(alpha = surfaceAlpha),
+                                Color(0x88445D72).copy(alpha = surfaceAlpha)
+                            )
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(Color.White.copy(alpha = 0.44f * surfaceAlpha), panelTheme.hues.a.copy(alpha = 0.24f * surfaceAlpha)),
+                        ),
+                        surfaceShape
+                    )
+                panelTheme.visualStyle == 3 -> panelInputModifier
+                    .clip(surfaceShape)
+                    .background(panelTheme.panelFill.copy(alpha = surfaceAlpha))
+                    .border(1.dp, Color.White.copy(alpha = 0.075f * surfaceAlpha), surfaceShape)
+                panelTheme.visualStyle == 4 -> panelInputModifier
+                    .shadow(8.dp, surfaceShape, clip = false)
+                    .clip(surfaceShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xF0061727).copy(alpha = surfaceAlpha), Color(0xE9081020).copy(alpha = surfaceAlpha))
+                        )
+                    )
+                    .border(
+                        1.5.dp,
+                        Brush.linearGradient(
+                            listOf(panelTheme.hues.a.copy(alpha = 0.88f * surfaceAlpha), panelTheme.hues.b.copy(alpha = 0.62f * surfaceAlpha)),
+                        ),
+                        surfaceShape
+                    )
+                else -> panelInputModifier.clip(surfaceShape)
                     .background(
                         Brush.linearGradient(
                             listOf(
