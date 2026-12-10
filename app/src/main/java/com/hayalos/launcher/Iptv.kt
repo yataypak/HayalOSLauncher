@@ -3959,22 +3959,54 @@ private fun IptvPlayerScreen(
             .background(Color.Black)
             .focusRequester(playerRootFocusRequester)
             .focusable()
-            .pointerInput(entry.id) {
-                var drag = 0f
+            .pointerInput(entry.id, selectedKind) {
+                var dragX = 0f
+                var dragY = 0f
+                var actionDone = false
                 detectDragGestures(
                     onDrag = { change, amount ->
                         change.consume()
-                        drag += amount.x
-                        if (kotlin.math.abs(drag) > 72f) {
-                            val list = visibleItems.filter { it.streamUrl.isNotBlank() }
-                            val index = list.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
-                            val next = (index + if (drag < 0) 1 else -1).coerceIn(0, (list.size - 1).coerceAtLeast(0))
-                            list.getOrNull(next)?.let(selectChannel)
-                            zapInfoVisible = IptvPreferences.zapInfo(context)
-                            drag = 0f
+                        if (actionDone) return@detectDragGestures
+                        dragX += amount.x
+                        dragY += amount.y
+                        val horizontal = kotlin.math.abs(dragX)
+                        val vertical = kotlin.math.abs(dragY)
+                        if (maxOf(horizontal, vertical) > 72f) {
+                            when {
+                                selectedKind == "live" -> {
+                                    // TV: dikey kaydırma ve yatay zap hareketi kanalı değiştirir.
+                                    val step = if (vertical >= horizontal) {
+                                        if (dragY < 0f) 1 else -1
+                                    } else {
+                                        if (dragX < 0f) 1 else -1
+                                    }
+                                    stepPlayback(step)
+                                    zapInfoVisible = IptvPreferences.zapInfo(context)
+                                }
+                                horizontal >= vertical -> {
+                                    // Film ve dizi: yatay kaydırma 10 saniye ileri/geri sarar.
+                                    seekBy(if (dragX < 0f) 10_000L else -10_000L)
+                                }
+                                else -> {
+                                    // Dikey hareket oynatma kontrollerini açar; içerik değiştirmez.
+                                    overlayVisible = true
+                                    playerFocusTarget = "controls"
+                                    overlayActivity++
+                                }
+                            }
+                            actionDone = true
                         }
                     },
-                    onDragEnd = { drag = 0f }
+                    onDragEnd = {
+                        dragX = 0f
+                        dragY = 0f
+                        actionDone = false
+                    },
+                    onDragCancel = {
+                        dragX = 0f
+                        dragY = 0f
+                        actionDone = false
+                    }
                 )
             }
             .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
