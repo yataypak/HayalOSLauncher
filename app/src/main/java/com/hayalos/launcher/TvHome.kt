@@ -1465,7 +1465,15 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         Text(featured?.title ?: "Filmleri keşfet", color = Color.White,
                             fontSize = if (compact) 13.sp else 17.sp, fontWeight = FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("Tüm filmler  •  Ağ", color = Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            when (featured?.kind) {
+                                "movie" -> "FİLM  •  ${featured.subtitle.ifBlank { "Keşfet" }}"
+                                "series" -> "DİZİ  •  ${featured.subtitle.ifBlank { "Keşfet" }}"
+                                else -> "SENİN İÇİN SEÇİLDİ"
+                            },
+                            color = Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
                         Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
                             .background(Color(0xFF222633).copy(alpha = .92f))
                             .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
@@ -1552,9 +1560,45 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     }
                                 }
                             } else {
-                                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0x551B2738)), contentAlignment = Alignment.Center) {
-                                    Text("Son izlenen içerik", color = Color(0xFF8190A4), fontSize = 7.sp)
+                                val quickAction = when (col) {
+                                    0 -> Triple("UYGULAMALAR", "Uygulamalarını keşfet", Icons.Rounded.Apps)
+                                    1 -> Triple("HAYSTORE", "Yeni uygulama ve oyunlar", Icons.Rounded.ShoppingBag)
+                                    else -> Triple("CANLI TV", "Kanal ve yayınları aç", Icons.Rounded.LiveTv)
+                                }
+                                FocusBox(
+                                    Modifier.weight(1f).fillMaxHeight(),
+                                    RoundedCornerShape(8.dp),
+                                    onClick = {
+                                        when (col) {
+                                            0 -> ui.goApps("Tümü")
+                                            1 -> ui.go("store")
+                                            else -> ui.go("iptv")
+                                        }
+                                    }
+                                ) { focused ->
+                                    Row(
+                                        Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                            .background(if (focused) accent.copy(alpha = .18f) else Color(0x551B2738))
+                                            .border(1.dp, if (focused) accent.copy(alpha = .85f) else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Box(
+                                            Modifier.size(28.dp).clip(RoundedCornerShape(7.dp))
+                                                .background(accent.copy(alpha = if (focused) .28f else .14f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(quickAction.third, null, tint = if (focused) Color.White else accent, modifier = Modifier.size(16.dp))
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                            Text(quickAction.first, color = Color.White, fontSize = 7.sp,
+                                                fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(quickAction.second, color = Color(0xFFB8C5D5), fontSize = 6.sp,
+                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Text("›", color = if (focused) Color.White else accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
