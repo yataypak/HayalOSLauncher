@@ -1583,12 +1583,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
             Column(Modifier.weight(if (homeTheme.visualStyle == 0) 2.08f else 1.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(if (homeTheme.visualStyle == 0) Color(0xFFFFC400) else accent))
                     Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
                 // Referans tasarımdaki gibi banner'ın yanında tek yatay devam et rafı.
-                repeat(1) { row ->
+                repeat(if (homeTheme.visualStyle == 0) 2 else 1) { row ->
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         repeat(3) { col ->
                             val item = continueItems.getOrNull(row * 3 + col)
@@ -1623,7 +1623,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         }
                                     }
                                 }
-                            } else {
+                            } else if (homeTheme.visualStyle != 0) {
                                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                                     .background(Color(0x551B2738)), contentAlignment = Alignment.Center) {
                                     Text("Son izlenen içerik", color = Color(0xFF8190A4), fontSize = 7.sp)
@@ -1889,6 +1889,195 @@ private fun MosaicContentShelf(
     onEntryClick: ((MosaicMediaEntry) -> Unit)? = null,
     onAction: () -> Unit
 ) {
+    if (LocalTheme.current.visualStyle == 0) {
+        MosaicContentShelfLegacy(title, entries, compact, accent, categoryType, actionLabel, onEntryClick, onAction)
+    } else {
+        MosaicContentShelfReference(title, entries, compact, accent, categoryType, actionLabel, onEntryClick, onAction)
+    }
+}
+
+@Composable
+private fun MosaicContentShelfLegacy(
+    title: String,
+    entries: List<MosaicMediaEntry>,
+    compact: Boolean,
+    accent: Color,
+    categoryType: String,
+    actionLabel: String? = null,
+    onEntryClick: ((MosaicMediaEntry) -> Unit)? = null,
+    onAction: () -> Unit
+) {
+    val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
+    val shelfAccent = when (categoryType) {
+        "movie" -> Color(0xFFFFC85A)
+        "series" -> Color(0xFF65DAD4)
+        "live" -> Color(0xFFFFA66B)
+        else -> accent
+    }
+    var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
+    val filteredEntries = remember(entries, selectedCategory, categoryType) {
+        if (selectedCategory == "Tümü") entries
+        else entries.filter { mediaShelfMatches(it, categoryType, selectedCategory) }
+    }
+    val posterRowState = rememberLazyListState()
+    var focusedPosterIndex by remember(categoryType) { mutableIntStateOf(-1) }
+    LaunchedEffect(filteredEntries.size, focusedPosterIndex) {
+        if (filteredEntries.size > 1 && focusedPosterIndex < 0) {
+            while (true) {
+                delay(5_500L)
+                if (focusedPosterIndex < 0 && !posterRowState.isScrollInProgress) {
+                    val next = (posterRowState.firstVisibleItemIndex + 1) % filteredEntries.size
+                    posterRowState.animateScrollToItem(next)
+                }
+            }
+        }
+    }
+    val shelfCardHeight = if (compact) 66.dp else 100.dp
+    val shelfCategoryHeight = if (compact) 16.dp else 25.dp
+    val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.width(if (compact) 28.dp else 30.dp).height(shelfContentHeight)
+                .clip(RoundedCornerShape(8.dp))
+                .background(shelfAccent.copy(alpha = .075f))
+                .border(1.dp, shelfAccent.copy(alpha = .42f), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(2.dp)) {
+                drawLine(shelfAccent.copy(alpha = .9f),
+                    androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
+                    androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
+                    1.5.dp.toPx())
+            }
+            Text(title, modifier = Modifier.graphicsLayer { rotationZ = -90f },
+                color = shelfAccent, fontSize = if (compact) 9.sp else 10.sp,
+                fontWeight = FontWeight.Black, letterSpacing = 1.25.sp, maxLines = 1)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(
+                    modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+            itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
+                val selected = selectedCategory == category
+                val palette = when (categoryType) {
+                    "movie" -> HayalMovieCategoryPalette
+                    "series" -> HayalSeriesCategoryPalette
+                    "live" -> HayalChannelCategoryPalette
+                    else -> HayalMovieCategoryPalette
+                }
+                val categoryColor = themeColor(palette[index % palette.size], LocalTheme.current)
+                val categoryWidth = (category.length * (if (compact) 5.2f else 6.8f) +
+                    (if (compact) 18f else 24f)).coerceIn(if (compact) 46f else 54f, if (compact) 108f else 132f)
+                FocusBox(Modifier.height(if (compact) 16.dp else 24.dp).width(categoryWidth.dp),
+                    HayalCategoryRibbonShape(),
+                    onClick = { selectedCategory = category }) { focused ->
+                    Box(
+                        Modifier.fillMaxSize().clip(HayalCategoryRibbonShape())
+                            .background(
+                                if (selected || focused) categoryColor
+                                else categoryColor.copy(alpha = .86f)
+                            )
+                            .border(
+                                if (focused) 2.dp else if (selected) 1.5.dp else .5.dp,
+                                if (focused) Color.White else Color.White.copy(alpha = .24f),
+                                HayalCategoryRibbonShape()
+                            )
+                            .padding(start = 7.dp, end = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(category, color = Color.White,
+                            fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
+                            maxLines = 1)
+                    }
+                }
+            }
+        }
+            }
+            if (actionLabel != null) {
+                FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
+                    RoundedCornerShape(6.dp), onClick = onAction) { focused ->
+                    Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF171D28), LocalTheme.current), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                        Text(actionLabel, color = if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else themeColor(Color(0xFFB9C7D9), LocalTheme.current), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        if (filteredEntries.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
+                .background(themeColor(Color(0x441B2738), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
+                Text(if (entries.isEmpty() && categoryType == "live") "Favoriye eklediğin kanallar burada görünecek. Canlı TV bölümünden yıldız simgesiyle favori ekleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
+                    Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
+            }
+        } else {
+            LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
+                        RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
+                        if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current))
+                                )
+                            )
+                            .border(
+                                if (focused) 2.dp else 1.dp,
+                                if (focused) themeColor(Color(0xFFFFD45A), LocalTheme.current) else themeColor(Color(0x55D5A62A), LocalTheme.current),
+                                RoundedCornerShape(7.dp)
+                            )) {
+                            if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
+                                modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
+                            else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
+                                tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
+                            Box(
+                                Modifier.align(Alignment.TopStart).padding(5.dp)
+                                    .background(Color(0xCC101820), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 5.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    turkishPosterKindLabel(item.kind),
+                                    color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                            }
+                            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp)) {
+                                Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(item.subtitle, color = themeColor(Color(0xFFCBD6E5), LocalTheme.current), fontSize = 6.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    if (index < filteredEntries.lastIndex) {
+                        Box(Modifier.width(1.dp).height(if (compact) 50.dp else 76.dp)
+                            .background(themeColor(Color(0x66D5A62A), LocalTheme.current)))
+                    }
+                    }
+                }
+            }
+        }
+        }
+    }
+}
+
+
+@Composable
+private fun MosaicContentShelfReference(
+    title: String,
+    entries: List<MosaicMediaEntry>,
+    compact: Boolean,
+    accent: Color,
+    categoryType: String,
+    actionLabel: String? = null,
+    onEntryClick: ((MosaicMediaEntry) -> Unit)? = null,
+    onAction: () -> Unit
+) {
     val theme = LocalTheme.current
     val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
     val shelfAccent = if (theme.visualStyle in 1..4) theme.hues.a else when (categoryType) {
@@ -2104,9 +2293,23 @@ private fun HayalTopNavItem(
         val focusedOutline = if (focused && style in 1..4) navAccent else navOutline
         Column(
             Modifier.fillMaxSize().clip(navShape)
-                .background(navSurface)
-                .border(if (suStyle || (focused && style in 1..4)) 1.5.dp else if (focused) 1.dp else if (style == 2) .75.dp else 0.dp,
-                    focusedOutline, navShape)
+                .background(
+                    if (style == 0 && !suStyle) {
+                        Brush.verticalGradient(listOf(
+                            if (focused) Color(0x332C3A42) else Color(0x001A1712),
+                            Color.Transparent
+                        ))
+                    } else navSurface
+                )
+                .border(
+                    when {
+                        style == 0 -> if (suStyle || focused) 1.dp else 0.dp
+                        suStyle || focused -> 1.5.dp
+                        style == 2 -> .75.dp
+                        else -> 0.dp
+                    },
+                    focusedOutline, navShape
+                )
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
