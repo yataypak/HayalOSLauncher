@@ -1407,8 +1407,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             pool.sortedWith(
                 compareByDescending<MosaicMediaEntry> { item ->
                     val metadata = item.subtitle.lowercase(Locale.ROOT)
-                    preferredGenres.sumOf { genre ->
-                        if (metadata.contains(genre)) 1 else 0
+                    preferredGenres.fold(0) { score, genre ->
+                        score + if (metadata.contains(genre)) 1 else 0
                     }
                 }.thenByDescending { it.timestamp }
             ).take(15)
