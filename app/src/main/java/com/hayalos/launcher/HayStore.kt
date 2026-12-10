@@ -1117,6 +1117,10 @@ fun HayStorePage(onBack: () -> Unit) {
                                     .any { metadata.contains(it) }
                                 "Eğitim" -> listOf("eğitim", "education", "learn", "öğren", "kurs", "course", "school")
                                     .any { metadata.contains(it) }
+                                "Eğlence" -> listOf("eğlence", "entertainment", "streaming", "media", "video", "tv", "show")
+                                    .any { metadata.contains(it) }
+                                "Müzik" -> listOf("müzik", "music", "audio", "podcast", "radio", "sound", "player")
+                                    .any { metadata.contains(it) }
                                 else -> true
                             }
                         }
