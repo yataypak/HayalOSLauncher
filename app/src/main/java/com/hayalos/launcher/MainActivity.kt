@@ -651,14 +651,8 @@ private fun HayalBootScreenOverlay() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier.size(124.dp).clip(RoundedCornerShape(34.dp)).background(
-                    Brush.linearGradient(listOf(themeColor(Color(0xFF1D9A69), LocalTheme.current), themeColor(Color(0xFF1767A5), LocalTheme.current)))
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("H", color = Color.White, fontSize = 66.sp, fontWeight = FontWeight.Black)
-            }
+            // Açılış ekranı uygulama simgesiyle aynı marka işaretini kullanır.
+            HLogo(124.dp)
             Spacer(Modifier.height(26.dp))
             Text("HAYALOS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
             Spacer(Modifier.height(8.dp))
