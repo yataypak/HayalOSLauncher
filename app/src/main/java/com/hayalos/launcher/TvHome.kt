@@ -1699,7 +1699,7 @@ private fun turkishPosterKindLabel(rawKind: String): String {
             "season", "seasons", "episode", "episodes", "tv_episode", "tv_episodes", "miniseries") -> "DİZİLER"
         key in setOf("live", "channel", "channels", "tv", "live_tv", "live_channel", "live_channels") -> "TV KANALI"
         key in setOf("news", "new", "breaking_news", "news_channel") || key.contains("news") -> "HABER"
-        key in setOf("general", "generic", "default", "misc", "miscellaneous", "other", "others") -> "GENEL"
+        key in setOf("general", "generic", "default", "misc", "miscellaneous", "other", "others") -> "DİĞER"
         key.contains("documentary") || key == "doc" || key == "docs" -> "BELGESEL"
         key.contains("animation") || key.contains("cartoon") || key == "anime" || key == "animes" -> "ANİMASYON"
         key.contains("sport") || key == "sports_event" || key == "match" -> "SPOR"
@@ -1739,7 +1739,7 @@ private fun turkishPosterKindLabel(rawKind: String): String {
         key.contains("nature") || key.contains("wildlife") -> "DOĞA"
         key.contains("religion") || key.contains("spiritual") -> "MANEVİYAT"
         key.isBlank() -> ""
-        else -> rawKind.trim()
+        else -> "DİĞER"
     }
 }
 
