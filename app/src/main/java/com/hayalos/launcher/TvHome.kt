@@ -1263,6 +1263,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var availableLiveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var preferredGenres by remember { mutableStateOf(emptyList<String>()) }
     var watchedTitles by remember { mutableStateOf(emptySet<String>()) }
     var featuredIndex by remember { mutableIntStateOf(0) }
@@ -1363,6 +1364,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
+                availableLiveItems = allLive.take(24).map { item ->
+                    MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
+                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
+                        sourceId = item.sourceId, sourceItemId = item.id)
+                }
                 liveItems = shownLive.map { item ->
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
@@ -1390,6 +1396,22 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
             delay(30_000L)
         }
+    }
+
+    val quickApps = ui.apps.filter { it.kind != Kind.GAME }
+        .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }
+            .thenByDescending { ui.store.last[it.pkg] ?: 0L }).take(2)
+    val quickGames = ui.apps.filter { it.kind == Kind.GAME }
+        .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }
+            .thenByDescending { ui.store.last[it.pkg] ?: 0L }).take(2)
+    val quickChannels = availableLiveItems.take(2)
+    val quickEntries = buildList {
+        quickApps.getOrNull(0)?.let { add(Triple("app", it, null as MosaicMediaEntry?)) }
+        quickGames.getOrNull(0)?.let { add(Triple("game", it, null as MosaicMediaEntry?)) }
+        quickChannels.getOrNull(0)?.let { add(Triple("channel", null as TvApp?, it)) }
+        quickApps.getOrNull(1)?.let { add(Triple("app", it, null as MosaicMediaEntry?)) }
+        quickGames.getOrNull(1)?.let { add(Triple("game", it, null as MosaicMediaEntry?)) }
+        quickChannels.getOrNull(1)?.let { add(Triple("channel", null as TvApp?, it)) }
     }
 
     fun openHomeMediaEntry(item: MosaicMediaEntry?) {
@@ -1590,45 +1612,48 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         }
                                     }
                                 }
-                            } else {
-                                val quickAction = when (col) {
-                                    0 -> Triple("UYGULAMALAR", "Uygulamalarını keşfet", Icons.Rounded.Apps)
-                                    1 -> Triple("HAYSTORE", "Yeni uygulama ve oyunlar", Icons.Rounded.ShoppingBag)
-                                    else -> Triple("CANLI TV", "Kanal ve yayınları aç", Icons.Rounded.LiveTv)
-                                }
-                                FocusBox(
-                                    Modifier.weight(1f).fillMaxHeight(),
-                                    RoundedCornerShape(8.dp),
-                                    onClick = {
-                                        when (col) {
-                                            0 -> ui.goApps("Tümü")
-                                            1 -> ui.go("store")
-                                            else -> ui.go("iptv")
+                            } else if (continueItems.isEmpty()) {
+                                val entry = quickEntries.getOrNull(row * 3 + col)
+                                if (entry != null) {
+                                    val type = entry.first
+                                    val app = entry.second
+                                    val mediaEntry = entry.third
+                                    FocusBox(
+                                        Modifier.weight(1f).fillMaxHeight(),
+                                        RoundedCornerShape(8.dp),
+                                        onClick = {
+                                            when (type) {
+                                                "app", "game" -> app?.let { ui.open(it) }
+                                                "channel" -> {
+                                                    mediaEntry?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.sourceItemId) }
+                                                    ui.go("iptv")
+                                                }
+                                            }
                                         }
-                                    }
-                                ) { focused ->
-                                    Row(
-                                        Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
-                                            .background(if (focused) accent.copy(alpha = .18f) else Color(0x551B2738))
-                                            .border(1.dp, if (focused) accent.copy(alpha = .85f) else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 7.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        Box(
-                                            Modifier.size(28.dp).clip(RoundedCornerShape(7.dp))
-                                                .background(accent.copy(alpha = if (focused) .28f else .14f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(quickAction.third, null, tint = if (focused) Color.White else accent, modifier = Modifier.size(16.dp))
+                                    ) { focused ->
+                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                            .background(if (focused) accent.copy(alpha = .22f) else Color(0xAA1B2738))
+                                            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(8.dp))) {
+                                            when (type) {
+                                                "app", "game" -> if (app != null) {
+                                                    Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
+                                                }
+                                                "channel" -> if (mediaEntry?.artwork?.isNotBlank() == true) {
+                                                    AsyncImage(model = mediaEntry.artwork, contentDescription = mediaEntry.title,
+                                                        modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                } else {
+                                                    Icon(Icons.Rounded.LiveTv, null, tint = Color.White.copy(alpha = .8f),
+                                                        modifier = Modifier.align(Alignment.Center).size(30.dp))
+                                                }
+                                            }
+                                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+                                            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp)) {
+                                                Text(when (type) { "game" -> "OYUN"; "channel" -> "CANLI TV"; else -> "UYGULAMA" },
+                                                    color = accent, fontSize = 6.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                                Text(app?.label ?: mediaEntry?.title.orEmpty(), color = Color.White,
+                                                    fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
                                         }
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                            Text(quickAction.first, color = Color.White, fontSize = 7.sp,
-                                                fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(quickAction.second, color = Color(0xFFB8C5D5), fontSize = 6.sp,
-                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        }
-                                        Text("›", color = if (focused) Color.White else accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
