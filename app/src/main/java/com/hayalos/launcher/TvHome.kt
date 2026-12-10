@@ -135,14 +135,9 @@ private fun mosaicChipFill(theme: AppTheme, categoryColor: Color, selected: Bool
 
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
-    // Four reference themes use distinct home compositions, not only different colors.
-    when (theme.visualStyle) {
-        1 -> CinemaTvHome(ui, theme)       // Sinematik Ambiyans
-        2 -> AuroraTvHome(ui, theme)       // Neomorfik Cam
-        3 -> HayalTvHome(ui, theme)        // Minimalist Material 3
-        4 -> MosaicTvHome(ui, theme)       // Fütüristik Siber / Gaming
-        else -> MosaicTvHome(ui, theme)    // Existing first five themes stay unchanged
-    }
+    // The four reference concepts share the same content layout; visualStyle changes
+    // their surfaces, depth, borders, focus language and lighting throughout the screen.
+    MosaicTvHome(ui, theme)
 }
 
 /** Beş farklı raf düzeninde de ortak, kumandayla kullanılabilen üst gezinme. */
