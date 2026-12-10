@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "true = preview only; false = delete selected old runs"
+        description: "false = delete selected old runs; true = preview only"
         required: true
         type: boolean
-        default: true
+        default: false
 
 permissions:
   actions: write
