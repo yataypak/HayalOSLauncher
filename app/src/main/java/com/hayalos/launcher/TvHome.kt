@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -83,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -2072,6 +2074,33 @@ private fun HayalTopNavItem(
 
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080D13)),
+        contentAlignment = Alignment.Center) {
+        // Yatay telefon/tablet: TV ana ekranını 16:9 sanal tuvalde tek parça ölçekle.
+        // Böylece menü, raflar, kartlar ve dock birbirine göre aynı ölçüde kalır.
+        val landscapeTouchCanvas = maxWidth > maxHeight &&
+            maxWidth < 1600.dp && maxHeight < 900.dp &&
+            maxWidth / maxHeight >= 1.35f
+        if (landscapeTouchCanvas) {
+            val scale = minOf(maxWidth / 960.dp, maxHeight / 540.dp)
+            Box(
+                Modifier.requiredSize(960.dp, 540.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin.Center
+                    }
+            ) {
+                MosaicTvHomeCanvas(ui, theme)
+            }
+        } else {
+            MosaicTvHomeCanvas(ui, theme)
+        }
+    }
+}
+
+@Composable
+private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val homeContext = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().background(
