@@ -1810,7 +1810,7 @@ private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact
                     .border(1.dp, Color(0xFF21B4FF), RoundedCornerShape(18.dp)).padding(horizontal = 7.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Rounded.RocketLaunch, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(17.dp))
                 Text("Hızlı Erişim", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
