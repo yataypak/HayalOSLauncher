@@ -1,4 +1,5 @@
 name: HayalOS Android APK
+# Rebuild after persistent signing key rotation
 
 on:
   push:
