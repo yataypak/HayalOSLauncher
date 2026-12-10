@@ -1,6 +1,11 @@
 name: HayalOS Old Actions Cleanup
 
 on:
+  push:
+    branches:
+      - 4.2.0
+    paths:
+      - .github/workflows/cleanup-old-actions.yml
   workflow_dispatch:
     inputs:
       dry_run:
@@ -29,15 +34,21 @@ jobs:
             const repo = context.repo.repo;
             const screenshotWorkflowId = 441064110;
             const apkWorkflowId = 437474121;
-            const dryRun = String(context.payload.inputs?.dry_run ?? "true") === "true";
+
+            // A manual run defaults to preview. The explicitly authorized repair commit
+            // runs the scoped cleanup once on push.
+            const isManual = context.eventName === "workflow_dispatch";
+            const dryRun = isManual
+              ? String(context.payload.inputs?.dry_run ?? "true") === "true"
+              : false;
+
             const explicitKeep = new Set(["48495645139", "48524212567"]);
 
             async function allRuns(workflow_id) {
-              const result = await github.paginate(
-                github.rest.actions.listWorkflowRunsForRepo,
+              return await github.paginate(
+                github.rest.actions.listWorkflowRuns,
                 { owner, repo, workflow_id, per_page: 100 }
               );
-              return result;
             }
 
             const [screenshotRuns, apkRuns] = await Promise.all([
@@ -65,6 +76,7 @@ jobs:
 
             core.info(`Mode: ${dryRun ? "DRY RUN — no deletion" : "DELETE"}`);
             core.info(`Screenshot workflow completed runs: ${screenshotRuns.filter(r => r.status === "completed").length}`);
+            core.info(`APK workflow completed runs: ${apkRuns.filter(r => r.status === "completed").length}`);
             core.info(`APK successful runs preserved: ${keep.size}`);
             core.info(`Selected completed runs: ${targets.length}`);
             core.info("Preserved APK run IDs: " + [...keep].join(", "));
@@ -74,15 +86,8 @@ jobs:
                 core.info(`Would delete #${item.id} [${item.workflow}] ${item.title} — ${item.conclusion}`);
               }
               if (targets.length > 200) core.info(`Additional selected runs not printed: ${targets.length - 200}`);
-              core.notice("Preview only. No workflow runs were deleted. Review this report, then rerun with dry_run=false to delete.");
+              core.notice("Preview only. No workflow runs were deleted.");
               return;
-            }
-
-            try {
-              await github.rest.actions.disableWorkflow({ owner, repo, workflow_id: screenshotWorkflowId });
-              core.info("Disabled the old screenshot workflow.");
-            } catch (error) {
-              core.warning("Could not disable screenshot workflow: " + error.message);
             }
 
             let deleted = 0;
