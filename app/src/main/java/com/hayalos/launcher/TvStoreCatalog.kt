@@ -70,6 +70,19 @@ data class TvStoreCatalogApp(
     }
 }
 
+data class TvStoreGitHubFeedback(
+    val author: String,
+    val issueTitle: String,
+    val body: String,
+    val createdAt: String
+)
+
+data class TvStoreGitHubStats(
+    val stars: Int,
+    val downloads: Long,
+    val feedback: List<TvStoreGitHubFeedback>
+)
+
 data class TvStoreSourcePreset(
     val id: String,
     val name: String,
@@ -205,6 +218,55 @@ object TvStoreCatalog {
             }
             TvStoreVersion(tag, release.optString("published_at").take(10), apks, release.optString("body"))
         }.filter { it.apks.isNotEmpty() }
+    }
+
+    /** GitHub deposunun yıldızlarını, yayın APK indirmelerini ve gerçek issue yorumlarını getirir. */
+    fun loadGitHubStats(repo: String): TvStoreGitHubStats? {
+        if (!repo.matches(Regex("^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"))) return null
+        val repository = githubGet("https://api.github.com/repos/$repo")?.let {
+            runCatching { JSONObject(it) }.getOrNull()
+        } ?: return null
+        val stars = repository.optInt("stargazers_count")
+        val releases = githubGet("https://api.github.com/repos/$repo/releases?per_page=100")
+            ?.let { runCatching { JSONArray(it) }.getOrNull() }
+        var downloads = 0L
+        if (releases != null) {
+            for (i in 0 until releases.length()) {
+                val assets = releases.optJSONObject(i)?.optJSONArray("assets") ?: continue
+                for (j in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(j) ?: continue
+                    if (asset.optString("name").endsWith(".apk", true)) {
+                        downloads += asset.optLong("download_count").coerceAtLeast(0L)
+                    }
+                }
+            }
+        }
+        val issues = githubGet("https://api.github.com/repos/$repo/issues?state=all&per_page=20&sort=comments&direction=desc")
+            ?.let { runCatching { JSONArray(it) }.getOrNull() }
+        val feedback = mutableListOf<TvStoreGitHubFeedback>()
+        if (issues != null) {
+            for (i in 0 until issues.length()) {
+                if (feedback.size >= 12) break
+                val issue = issues.optJSONObject(i) ?: continue
+                if (issue.has("pull_request")) continue
+                val commentsUrl = issue.optString("comments_url")
+                if (issue.optInt("comments") <= 0 || !commentsUrl.startsWith("https://api.github.com/repos/$repo/")) continue
+                val comments = githubGet(commentsUrl)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: continue
+                for (j in 0 until comments.length()) {
+                    if (feedback.size >= 12) break
+                    val comment = comments.optJSONObject(j) ?: continue
+                    val body = comment.optString("body").trim()
+                    if (body.length < 3) continue
+                    feedback += TvStoreGitHubFeedback(
+                        author = comment.optJSONObject("user")?.optString("login").orEmpty().ifBlank { "GitHub kullanıcısı" },
+                        issueTitle = issue.optString("title").ifBlank { "Geri bildirim" },
+                        body = body.take(900),
+                        createdAt = comment.optString("created_at").take(10)
+                    )
+                }
+            }
+        }
+        return TvStoreGitHubStats(stars, downloads, feedback)
     }
 
     /** Açık kaynak depolarında yayınlanan ekran görüntülerini bulur; bulunamazsa boş döner. */
