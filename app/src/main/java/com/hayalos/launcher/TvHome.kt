@@ -1700,79 +1700,16 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             onEntryClick = { item -> openHomeMediaEntry(item) }
         ) { openHomeMediaEntry(activeShelfEntries.firstOrNull()) }
 
-        Row(
-            Modifier.fillMaxWidth().height(if (compact) 44.dp else 58.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Text(
-                "HIZLI KANALLAR",
-                color = homeTheme.hues.a,
-                fontSize = if (compact) 7.sp else 8.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.sp,
-                modifier = Modifier.width(if (compact) 66.dp else 92.dp),
-                maxLines = 2
+        val referenceApps = if (ui.favorites.isNotEmpty()) ui.favorites else ui.recents
+        if (ui.cfg.wRecent.value || ui.cfg.wFav.value) {
+            AppRowPanel(
+                ui,
+                "UYGULAMA KAYNAKLARI",
+                referenceApps,
+                "Son kullanılan veya favoriye aldığın uygulamalar burada görünecek.",
+                Modifier.fillMaxWidth().height(if (compact) 62.dp else 82.dp),
+                if (compact) 25.dp else 32.dp
             )
-            if (liveItems.isEmpty()) {
-                FocusBox(
-                    Modifier.weight(1f).fillMaxHeight(),
-                    mosaicShape(homeTheme, 8.dp),
-                    onClick = { ui.go("iptv") }
-                ) { focused ->
-                    Row(
-                        Modifier.fillMaxSize().clip(mosaicShape(homeTheme, 8.dp))
-                            .background(mosaicCardFill(homeTheme, focused))
-                            .border(if (focused) 2.dp else 1.dp,
-                                mosaicCardBorder(homeTheme, focused), mosaicShape(homeTheme, 8.dp))
-                            .padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Icon(Icons.Rounded.LiveTv, null, tint = homeTheme.hues.a, modifier = Modifier.size(20.dp))
-                        Text("Canlı TV'ye git • Favori kanallarını dock'a ekle",
-                            color = Color.White, fontSize = if (compact) 7.sp else 9.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.weight(1f))
-                        Icon(Icons.Rounded.ChevronRight, null, tint = homeTheme.hues.a, modifier = Modifier.size(16.dp))
-                    }
-                }
-            } else {
-                LazyRow(
-                    Modifier.weight(1f).fillMaxHeight().focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items(liveItems.take(8), key = { it.id }) { item ->
-                        FocusBox(
-                            Modifier.width(if (compact) 82.dp else 112.dp).fillMaxHeight(),
-                            mosaicShape(homeTheme, 8.dp),
-                            onClick = { openHomeMediaEntry(item) }
-                        ) { focused ->
-                            Column(
-                                Modifier.fillMaxSize().clip(mosaicShape(homeTheme, 8.dp))
-                                    .background(mosaicCardFill(homeTheme, focused))
-                                    .border(if (focused) 2.dp else 1.dp,
-                                        mosaicCardBorder(homeTheme, focused), mosaicShape(homeTheme, 8.dp))
-                                    .padding(4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                if (item.artwork.isNotBlank()) {
-                                    AsyncImage(model = item.artwork, contentDescription = item.title,
-                                        modifier = Modifier.size(if (compact) 19.dp else 25.dp),
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                                } else {
-                                    Icon(Icons.Rounded.LiveTv, null, tint = homeTheme.hues.a,
-                                        modifier = Modifier.size(if (compact) 17.dp else 22.dp))
-                                }
-                                Text(item.title, color = Color.White, fontSize = if (compact) 6.sp else 7.sp,
-                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -2248,7 +2185,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     ))
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth(.94f).height(58.dp), 36.dp, angledTiles = theme.visualStyle == 4)
+                        .fillMaxWidth(.94f).height(58.dp), 36.dp, angledTiles = theme.visualStyle in 1..4)
                 }
                 if (verticalDock) {
                     DockRail(ui, Modifier.align(Alignment.CenterStart)
