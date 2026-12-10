@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.GridView
@@ -79,6 +80,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -95,12 +97,44 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * One consistent 16:9 TV home, replacing the old collection of phone-like theme layouts.
- * Navigation, spotlight, app rails, widgets and dock follow the remote-first TV Launcher pattern.
+ * TV ana ekranı: ortak içerik akışı, seçilen görsel stile göre farklı yüzey ve kart dili.
+ * İlk beş tema mevcut görünümünü korur; dört yeni tema aşağıdaki stil yardımcılarını kullanır.
  */
+private fun mosaicShape(theme: AppTheme, base: androidx.compose.ui.unit.Dp): androidx.compose.ui.graphics.Shape =
+    when (theme.visualStyle) {
+        1 -> RoundedCornerShape(maxOf(base, 12.dp))
+        2 -> RoundedCornerShape(maxOf(base, 18.dp))
+        3 -> RoundedCornerShape(minOf(base, 10.dp))
+        4 -> CutCornerShape(7.dp)
+        else -> RoundedCornerShape(base)
+    }
+
+private fun mosaicCardFill(theme: AppTheme, focused: Boolean): Color = when (theme.visualStyle) {
+    1 -> if (focused) theme.hues.b.copy(alpha = 0.28f) else Color(0xAA1B2738)
+    2 -> if (focused) Color(0x668FC4E2) else Color(0x335D7C93)
+    3 -> if (focused) Color(0xFF3B4656) else Color(0xFF252C37)
+    4 -> if (focused) Color(0x5530E5FF) else Color(0xCC071827)
+    else -> if (focused) theme.hues.a.copy(alpha = 0.20f) else Color(0xAA1B2738)
+}
+
+private fun mosaicCardBorder(theme: AppTheme, focused: Boolean): Color = when (theme.visualStyle) {
+    1 -> if (focused) theme.hues.a else theme.hues.b.copy(alpha = 0.44f)
+    2 -> if (focused) Color(0xFFE7F7FF) else Color(0x88D2E7F4)
+    3 -> if (focused) theme.hues.a else Color(0x334F5B6C)
+    4 -> if (focused) Color(0xFF40E8FF) else theme.hues.a.copy(alpha = 0.55f)
+    else -> if (focused) theme.hues.a else Color(0x55D5A62A)
+}
+
+private fun mosaicChipFill(theme: AppTheme, categoryColor: Color, selected: Boolean, focused: Boolean): Color =
+    when (theme.visualStyle) {
+        2 -> if (selected || focused) Color(0xB47BA9C7) else Color(0x557C95A8)
+        3 -> if (selected || focused) theme.hues.a.copy(alpha = 0.28f) else Color(0xFF303744)
+        4 -> if (selected || focused) theme.hues.a.copy(alpha = 0.28f) else Color(0xCC071A29)
+        else -> if (selected || focused) categoryColor else categoryColor.copy(alpha = 0.86f)
+    }
+
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
-    // Tema seçimi yalnızca renk paletini değiştirir; ana ekran yapısı sabit kalır.
     MosaicTvHome(ui, theme)
 }
 
