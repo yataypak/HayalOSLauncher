@@ -1317,6 +1317,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         Text(featured?.title ?: "Öne çıkan içerik", color = Color.White,
                             fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (featured?.subtitle?.isNotBlank() == true) {
+                            Text(featured.subtitle, color = Color(0xFFE0E9F8), fontSize = 8.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                         Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FocusBox(Modifier.height(27.dp).width(68.dp), RoundedCornerShape(18.dp), onClick = { openHomeMediaEntry(featured) }) { focusedAction ->
                                 Row(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
@@ -1621,7 +1625,17 @@ private fun MosaicContentShelf(
                     androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
                     1.dp.toPx())
             }
-            Text(title, modifier = Modifier.graphicsLayer { rotationZ = -90f },
+            Icon(
+                when (title) {
+                    "FİLMLER" -> Icons.Rounded.Movie
+                    "DİZİLER" -> Icons.Rounded.LiveTv
+                    else -> Icons.Rounded.LiveTv
+                },
+                contentDescription = title,
+                tint = Color(0xFFFFD45A),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(19.dp)
+            )
+            Text(title, modifier = Modifier.align(Alignment.Center).padding(top = 13.dp).graphicsLayer { rotationZ = -90f },
                 color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black,
                 letterSpacing = 1.2.sp, maxLines = 1)
             Text("${filteredEntries.size}", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
@@ -1905,13 +1919,36 @@ private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact
 
 @Composable
 private fun HLogo(size: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * .28f))
-            .background(Brush.linearGradient(listOf(Color(0xFF10C9FF), Color(0xFF315BFF), Color(0xFFB72DFF))))
-            .border(1.dp, Color(0xFF8EDFFF), RoundedCornerShape(size * .28f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(Icons.Rounded.AutoAwesome, contentDescription = "PRIZMAOS", tint = Color.White,
-            modifier = Modifier.size(size * .62f))
+    Canvas(Modifier.size(size)) {
+        val w = size.width
+        val h = size.height
+        val outer = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .12f, h * .08f)
+            lineTo(w * .88f, h * .50f)
+            lineTo(w * .12f, h * .92f)
+            close()
+        }
+        drawPath(outer, Brush.linearGradient(listOf(Color(0xFF20D5FF), Color(0xFF315CFF), Color(0xFFB42BFF))))
+        val orange = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .12f, h * .08f)
+            lineTo(w * .48f, h * .50f)
+            lineTo(w * .12f, h * .69f)
+            close()
+        }
+        drawPath(orange, Color(0xFFFF9D24))
+        val cyan = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .12f, h * .31f)
+            lineTo(w * .48f, h * .50f)
+            lineTo(w * .12f, h * .69f)
+            close()
+        }
+        drawPath(cyan, Color(0xFF12C9F5))
+        val inner = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .36f, h * .50f)
+            lineTo(w * .67f, h * .50f)
+            lineTo(w * .36f, h * .67f)
+            close()
+        }
+        drawPath(inner, Color(0xFF08152D))
     }
 }
