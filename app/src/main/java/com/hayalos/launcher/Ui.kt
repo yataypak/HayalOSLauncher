@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -128,28 +130,79 @@ fun FocusBox(
     var longFired by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
     val h = LocalHues.current
-    val isTvOs = LocalTheme.current.id == "tvos26"
-    val surfaceShape = if (isTvOs) RoundedCornerShape(20.dp) else shape
-    val grow = LocalFocusGrow.current
+    val activeTheme = LocalTheme.current
+    val visualStyle = activeTheme.visualStyle
+    val isTvOs = activeTheme.id == "tvos26"
+    val surfaceShape = when {
+        isTvOs -> RoundedCornerShape(20.dp)
+        visualStyle == 2 -> RoundedCornerShape(20.dp)
+        visualStyle == 3 -> RoundedCornerShape(10.dp)
+        visualStyle == 4 -> CutCornerShape(7.dp)
+        visualStyle == 1 -> RoundedCornerShape(14.dp)
+        else -> shape
+    }
+    val grow = when (visualStyle) {
+        2 -> maxOf(LocalFocusGrow.current, 1.045f)
+        3 -> minOf(LocalFocusGrow.current, 1.035f)
+        4 -> maxOf(LocalFocusGrow.current, 1.075f)
+        1 -> maxOf(LocalFocusGrow.current, 1.055f)
+        else -> LocalFocusGrow.current
+    }
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 170 else 120), label = "focusScale")
     val fill = when {
-        focused && isTvOs -> themeColor(Color(0xCC6685A8), LocalTheme.current)
-        focused -> h.a.copy(alpha = if (LocalTheme.current.hues.name == "Mono") 0.48f else 0.42f)
-        selected && isTvOs -> themeColor(Color(0x664D9CE8), LocalTheme.current)
+        focused && isTvOs -> themeColor(Color(0xCC6685A8), activeTheme)
+        focused && visualStyle == 1 -> activeTheme.hues.a.copy(alpha = 0.34f)
+        focused && visualStyle == 2 -> Color(0x668FC4E2)
+        focused && visualStyle == 3 -> Color(0xFF3B4656)
+        focused && visualStyle == 4 -> Color(0x6630E5FF)
+        focused -> h.a.copy(alpha = if (h.name == "Mono") 0.48f else 0.42f)
+        selected && isTvOs -> themeColor(Color(0x664D9CE8), activeTheme)
+        selected && visualStyle == 1 -> activeTheme.hues.b.copy(alpha = 0.26f)
+        selected && visualStyle == 2 -> Color(0x557EAAC5)
+        selected && visualStyle == 3 -> activeTheme.hues.a.copy(alpha = 0.20f)
+        selected && visualStyle == 4 -> Color(0x5530E5FF)
         selected -> h.a.copy(alpha = 0.24f)
-        isTvOs -> themeColor(Color(0x553B4B62), LocalTheme.current)
-        else -> if (LocalTheme.current.id == "midnight") Ink.glass else themeColor(Ink.glass, LocalTheme.current)
+        isTvOs -> themeColor(Color(0x553B4B62), activeTheme)
+        visualStyle == 1 -> Color(0xAA111925)
+        visualStyle == 2 -> Color(0x335D7C93)
+        visualStyle == 3 -> Color(0xFF272E39)
+        visualStyle == 4 -> Color(0xCC071827)
+        else -> if (activeTheme.id == "midnight") Ink.glass else themeColor(Ink.glass, activeTheme)
+    }
+    val borderColor = when {
+        focused && isTvOs -> activeTheme.hues.a
+        focused && visualStyle in 1..4 -> activeTheme.hues.a
+        focused -> if (activeTheme.id == "midnight") Color.White else h.a
+        selected && visualStyle == 2 -> Color(0xFFBCE8FF)
+        selected && visualStyle == 4 -> Color(0xFF40E8FF)
+        selected -> h.a.copy(alpha = 0.88f)
+        isTvOs -> themeColor(Color(0x55FFFFFF), activeTheme)
+        visualStyle == 1 -> activeTheme.hues.a.copy(alpha = 0.34f)
+        visualStyle == 2 -> Color(0x77D6EAF6)
+        visualStyle == 3 -> Color(0x334F5B6C)
+        visualStyle == 4 -> activeTheme.hues.a.copy(alpha = 0.56f)
+        else -> if (activeTheme.id == "midnight") Ink.line else themeColor(Ink.line, activeTheme)
+    }
+    val focusStroke = when {
+        focused && visualStyle == 4 -> 3.dp
+        focused && visualStyle == 2 -> 2.5.dp
+        focused && isTvOs -> 3.5.dp
+        focused -> 2.5.dp
+        else -> 1.dp
     }
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(
+                when (visualStyle) {
+                    2 -> Modifier.shadow(if (focused) 12.dp else 7.dp, surfaceShape, clip = false)
+                    4 -> Modifier.shadow(if (focused) 10.dp else 3.dp, surfaceShape, clip = false)
+                    else -> Modifier
+                }
+            )
             .clip(surfaceShape)
             .background(fill)
-            .border(
-                if (focused) 3.5.dp else 1.dp,
-                if (focused) (if (LocalTheme.current.id == "midnight") Color.White else h.a.copy(alpha = 1f)) else if (selected) h.a.copy(alpha = 0.88f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.id == "midnight") Ink.line else themeColor(Ink.line, LocalTheme.current),
-                surfaceShape
-            )
+            .border(focusStroke, borderColor, surfaceShape)
             .onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val code = n.keyCode
