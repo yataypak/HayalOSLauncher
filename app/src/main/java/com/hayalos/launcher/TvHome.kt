@@ -45,6 +45,8 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SmartToy
@@ -1352,6 +1354,26 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 }
                             }
                         }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            repeat(minOf(movieItems.size, 5)) { dot ->
+                                Box(Modifier.size(if (dot == featuredIndex % 5) 12.dp else 5.dp, 5.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (dot == featuredIndex % 5) Color.White else Color.White.copy(alpha = .38f)))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
+                                onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + movieItems.size) % movieItems.size }) { focusedArrow ->
+                                Icon(Icons.Rounded.ChevronLeft, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
+                            }
+                            FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
+                                onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % movieItems.size }) { focusedArrow ->
+                                Icon(Icons.Rounded.ChevronRight, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -1401,26 +1423,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                                     .background(Color(0x551B2738)), contentAlignment = Alignment.Center) {
                                     Text("Son izlenen içerik", color = Color(0xFF8190A4), fontSize = 7.sp)
-                                }
-                            }
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                repeat(minOf(movieItems.size, 5)) { dot ->
-                                    Box(Modifier.size(if (dot == featuredIndex % 5) 12.dp else 5.dp, 5.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (dot == featuredIndex % 5) Color.White else Color.White.copy(alpha = .38f)))
-                                }
-                                Spacer(Modifier.weight(1f))
-                                FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
-                                    onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + movieItems.size) % movieItems.size }) { focusedArrow ->
-                                    Icon(Icons.Rounded.ChevronLeft, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
-                                }
-                                FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
-                                    onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % movieItems.size }) { focusedArrow ->
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
