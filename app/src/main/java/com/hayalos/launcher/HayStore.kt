@@ -1665,7 +1665,8 @@ private fun HayStoreDownloadsContent(
     downloadRows: List<HayStoreDownloadRow>,
     onMessage: (String) -> Unit
 ) {
-    .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
     .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(18.dp))
     .padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
