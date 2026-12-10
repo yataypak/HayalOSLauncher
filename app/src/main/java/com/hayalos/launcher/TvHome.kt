@@ -1159,6 +1159,17 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var liveChannels by remember { mutableStateOf(emptyList<IptvHomeItem>()) }
     var selectedLiveIds by remember { mutableStateOf<Set<String>?>(null) }
     var showLiveEditor by remember { mutableStateOf(false) }
+    var featuredIndex by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(movieItems) {
+        featuredIndex = 0
+        if (movieItems.size > 1) {
+            while (true) {
+                delay(6_000L)
+                featuredIndex = (featuredIndex + 1) % minOf(movieItems.size, 15)
+            }
+        }
+    }
 
     LaunchedEffect(context) {
         delay(500L)
@@ -1292,7 +1303,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             Modifier.fillMaxWidth().height(if (compact) 129.dp else 157.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            val featured = movieItems.firstOrNull()
+            val featured = movieItems.getOrNull(featuredIndex) ?: movieItems.firstOrNull()
             FocusBox(
                 Modifier.weight(.92f).fillMaxHeight(),
                 RoundedCornerShape(15.dp),
@@ -1390,6 +1401,26 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                                     .background(Color(0x551B2738)), contentAlignment = Alignment.Center) {
                                     Text("Son izlenen içerik", color = Color(0xFF8190A4), fontSize = 7.sp)
+                                }
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                repeat(minOf(movieItems.size, 5)) { dot ->
+                                    Box(Modifier.size(if (dot == featuredIndex % 5) 12.dp else 5.dp, 5.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (dot == featuredIndex % 5) Color.White else Color.White.copy(alpha = .38f)))
+                                }
+                                Spacer(Modifier.weight(1f))
+                                FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
+                                    onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + movieItems.size) % movieItems.size }) { focusedArrow ->
+                                    Icon(Icons.Rounded.ChevronLeft, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
+                                }
+                                FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
+                                    onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % movieItems.size }) { focusedArrow ->
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -1869,7 +1900,13 @@ private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact
             listOf("youtube", "netflix", "disney+", "disneyplus", "primevideo", "amazonprimevideo", "blutv", "exxen")
                 .any { label.contains(it.replace(" ", "")) }
         }
-        .distinctBy { it.pkg }.take(6)
+        .distinctBy { it.pkg }
+        .sortedBy { app ->
+            val label = app.label.lowercase(Locale.ROOT)
+            listOf("youtube", "netflix", "disney", "prime video", "amazon", "blutv", "exxen")
+                .indexOfFirst { label.contains(it) }.let { if (it < 0) Int.MAX_VALUE else it }
+        }
+        .take(6)
     Row(
         modifier.clip(RoundedCornerShape(22.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xEE07142A), Color(0xF20B1830), Color(0xEE160B35))))
@@ -1901,6 +1938,17 @@ private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact
                     Image(app.icon, app.label, Modifier.size(if (compact) 21.dp else 27.dp))
                     Text(app.label, color = Color.White, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+            }
+        }
+        FocusBox(Modifier.width(if (compact) 82.dp else 104.dp).fillMaxHeight(), RoundedCornerShape(14.dp), onClick = { ui.goApps("Tümü") }) { focused ->
+            Row(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                    .background(if (focused) Color(0x332C9CFF) else Color(0x66121D32))
+                    .border(1.dp, Color(0x664C8CCB), RoundedCornerShape(14.dp)),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                Text("Uygulamalar", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
             }
         }
         FocusBox(Modifier.width(if (compact) 92.dp else 116.dp).fillMaxHeight(), RoundedCornerShape(18.dp), onClick = { ui.goApps("Tümü") }) { focused ->
