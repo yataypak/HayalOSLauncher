@@ -1262,6 +1262,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var preferredGenres by remember { mutableStateOf(emptyList<String>()) }
+    var watchedTitles by remember { mutableStateOf(emptySet<String>()) }
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
 
@@ -1341,6 +1343,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 // Ana sayfadaki Kanallar rafı yalnızca IPTV oynatıcısında favoriye alınan kanalları gösterir.
                 val favoriteIds = IptvVault.favorites(context)
                 val shownLive = allLive.filter { it.id in favoriteIds }
+                // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
+                // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
+                // sanatçı veya IPTV grup adları film türüymüş gibi yorumlanmaz.
+                val historyPrograms = snapshot.second.filter { it.watchNext && it.genres.isNotBlank() }
+                preferredGenres = historyPrograms
+                    .flatMap { it.genres.split(Regex("[,|;/]")) }
+                    .map { it.trim().lowercase(Locale.ROOT) }
+                    .filter { it.length >= 3 }
+                    .groupingBy { it }.eachCount()
+                    .entries.sortedByDescending { it.value }.map { it.key }.take(8)
+                watchedTitles = (recent.map { it.title } + historyPrograms.map { it.title })
+                    .map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotBlank() }.toSet()
+
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
@@ -1381,11 +1396,23 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         } else openMosaicContent(context, item)
     }
 
-    val featuredItems = remember(movieItems, seriesItems) {
-        (movieItems + seriesItems)
+    val featuredItems = remember(movieItems, seriesItems, preferredGenres, watchedTitles) {
+        val candidates = (movieItems + seriesItems)
             .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
-            .sortedByDescending { it.timestamp }
-            .take(15)
+        if (preferredGenres.isEmpty()) {
+            candidates.sortedByDescending { it.timestamp }.take(15)
+        } else {
+            val unseen = candidates.filter { it.title.trim().lowercase(Locale.ROOT) !in watchedTitles }
+            val pool = unseen.ifEmpty { candidates }
+            pool.sortedWith(
+                compareByDescending<MosaicMediaEntry> { item ->
+                    val metadata = item.subtitle.lowercase(Locale.ROOT)
+                    preferredGenres.sumOf { genre ->
+                        if (metadata.contains(genre)) 1 else 0
+                    }
+                }.thenByDescending { it.timestamp }
+            ).take(15)
+        }
     }
 
     LaunchedEffect(featuredItems.size, featuredFocused) {
