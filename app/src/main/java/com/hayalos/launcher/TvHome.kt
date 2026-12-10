@@ -1162,13 +1162,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var selectedLiveIds by remember { mutableStateOf<Set<String>?>(null) }
     var showLiveEditor by remember { mutableStateOf(false) }
     var featuredIndex by remember { mutableIntStateOf(0) }
+    val featuredItems = movieItems.ifEmpty { seriesItems }.ifEmpty { continueItems }
 
-    LaunchedEffect(movieItems) {
+    LaunchedEffect(featuredItems) {
         featuredIndex = 0
-        if (movieItems.size > 1) {
+        if (featuredItems.size > 1) {
             while (true) {
                 delay(6_000L)
-                featuredIndex = (featuredIndex + 1) % minOf(movieItems.size, 15)
+                featuredIndex = (featuredIndex + 1) % minOf(featuredItems.size, 15)
             }
         }
     }
@@ -1305,7 +1306,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             Modifier.fillMaxWidth().height(if (compact) 129.dp else 157.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            val featured = movieItems.getOrNull(featuredIndex) ?: movieItems.firstOrNull()
+            val featured = featuredItems.getOrNull(featuredIndex) ?: featuredItems.firstOrNull()
             FocusBox(
                 Modifier.weight(.92f).fillMaxHeight(),
                 RoundedCornerShape(15.dp),
@@ -1359,18 +1360,18 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            repeat(minOf(movieItems.size, 5)) { dot ->
+                            repeat(minOf(featuredItems.size, 5)) { dot ->
                                 Box(Modifier.size(if (dot == featuredIndex % 5) 12.dp else 5.dp, 5.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(if (dot == featuredIndex % 5) Color.White else Color.White.copy(alpha = .38f)))
                             }
                             Spacer(Modifier.weight(1f))
                             FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
-                                onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + movieItems.size) % movieItems.size }) { focusedArrow ->
+                                onClick = { if (featuredItems.isNotEmpty()) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }) { focusedArrow ->
                                 Icon(Icons.Rounded.ChevronLeft, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
                             }
                             FocusBox(Modifier.size(20.dp), RoundedCornerShape(50),
-                                onClick = { if (movieItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % movieItems.size }) { focusedArrow ->
+                                onClick = { if (featuredItems.isNotEmpty()) featuredIndex = (featuredIndex + 1) % featuredItems.size }) { focusedArrow ->
                                 Icon(Icons.Rounded.ChevronRight, null, tint = if (focusedArrow) Color(0xFF49B9FF) else Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
