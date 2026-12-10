@@ -1252,7 +1252,8 @@ private data class MosaicMediaEntry(
     val durationMs: Long = 0L,
     val intentUri: String = "",
     val sourceId: String = "",
-    val sourceItemId: String = ""
+    val sourceItemId: String = "",
+    val genres: String = ""
 )
 
 @Composable
@@ -1289,7 +1290,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
                         add(MosaicMediaEntry("tv:${item.id}", item.title,
                             item.description.ifBlank { item.packageName.substringAfterLast('.') },
-                            item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri))
+                            item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri,
+                            genres = item.genres))
                     }
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(15)
 
@@ -1325,7 +1327,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val publishedMovies = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "movie" }.map { item ->
                     MosaicMediaEntry("tv:${item.id}", item.title,
                         item.genres.ifBlank { item.packageName.substringAfterLast('.') },
-                        item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri)
+                        item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri,
+                        genres = item.genres)
                 }
                 val publishedSeries = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "series" }.map { item ->
                     MosaicMediaEntry("tv:${item.id}", item.title,
@@ -1406,7 +1409,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             val pool = unseen.ifEmpty { candidates }
             pool.sortedWith(
                 compareByDescending<MosaicMediaEntry> { item ->
-                    val metadata = item.subtitle.lowercase(Locale.ROOT)
+                    val metadata = item.genres.lowercase(Locale.ROOT)
                     preferredGenres.fold(0) { score, genre ->
                         score + if (metadata.contains(genre)) 1 else 0
                     }
