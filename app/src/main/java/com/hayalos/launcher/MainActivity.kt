@@ -388,7 +388,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             quick -> quick = false
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings") -> page = "settings"
+            LauncherNavigation.isSettingsChild(page) -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
