@@ -3843,6 +3843,34 @@ private fun IptvPlayerScreen(
         overlayActivity++
     }
 
+    // Native video yüzeyinden gelen kaydırma hareketlerini doğrudan işle.
+    val handlePlayerSwipe: (Float, Float) -> Unit = { dx, dy ->
+        val horizontal = kotlin.math.abs(dx)
+        val vertical = kotlin.math.abs(dy)
+        when {
+            selectedKind == "live" -> {
+                val step = if (vertical >= horizontal) {
+                    if (dy < 0f) 1 else -1
+                } else if (dx < 0f) 1 else -1
+                stepPlayback(step)
+                overlayVisible = true
+                playerFocusTarget = "controls"
+                zapInfoVisible = IptvPreferences.zapInfo(context)
+            }
+            horizontal >= vertical && selectedKind == "episode" -> {
+                stepPlayback(if (dx < 0f) 1 else -1)
+                overlayVisible = true
+                playerFocusTarget = "controls"
+            }
+            horizontal >= vertical -> seekBy(if (dx < 0f) 10_000L else -10_000L)
+            else -> {
+                overlayVisible = true
+                playerFocusTarget = "controls"
+                overlayActivity++
+            }
+        }
+    }
+
     val availableKinds = listOf("live", "movie", "series", "episode")
         .filter { kind -> entries.any { it.kind == kind } }
     val selectedSeriesEpisodes = entries.filter {
@@ -4238,6 +4266,35 @@ private fun IptvPlayerScreen(
                         isFocusable = false
                         isFocusableInTouchMode = false
                         setOnClickListener { overlayVisible = !overlayVisible }
+                        // SurfaceView dokunuşu Compose'a iletmez; kaydırmayı video yüzeyinde yakala.
+                        var swipeStartX = 0f
+                        var swipeStartY = 0f
+                        var swipeConsumed = false
+                        videoSurfaceView?.setOnTouchListener { _, event ->
+                            when (event.actionMasked) {
+                                MotionEvent.ACTION_DOWN -> {
+                                    swipeStartX = event.x
+                                    swipeStartY = event.y
+                                    swipeConsumed = false
+                                    false
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    val dx = event.x - swipeStartX
+                                    val dy = event.y - swipeStartY
+                                    if (!swipeConsumed && maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) > 48f) {
+                                        swipeConsumed = true
+                                        handlePlayerSwipe(dx, dy)
+                                    }
+                                    swipeConsumed
+                                }
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                    val consumed = swipeConsumed
+                                    swipeConsumed = false
+                                    consumed
+                                }
+                                else -> swipeConsumed
+                            }
+                        }
                         setOnTouchListener { _, event -> nativePlayerTouch(event) }
                         resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                         keepScreenOn = true
