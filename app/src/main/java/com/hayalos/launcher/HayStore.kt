@@ -965,6 +965,32 @@ fun HayStorePage(onBack: () -> Unit) {
             }
         }
         when (tab) {
+                "Kategoriler" -> {
+                    Text("TÜM KATEGORİLER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    val categoryGroups = catalogApps.groupBy { storeCategoryLabel(it.category) }.toSortedMap()
+                    categoryGroups.entries.chunked(3).forEach { rowItems ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowItems.forEach { entry ->
+                                FocusBox(Modifier.weight(1f).height(82.dp), RoundedCornerShape(13.dp),
+                                    selected = selectedTvCategory == entry.key, onClick = {
+                                        selectedTvCategory = entry.key; tab = "TV Kataloğu"; selectedCatalogApp = null
+                                    }) { focused ->
+                                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                                        .background(Brush.linearGradient(listOf(Color(0xFF4030A1), Color(0xFF174C85))))
+                                        .border(if (focused) 2.dp else 1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(13.dp))
+                                        .padding(11.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                        Text("▦", color = Color.White, fontSize = 19.sp)
+                                        Text(entry.key, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("${entry.value.size} içerik", color = Color(0xFFD4DDF2), fontSize = 8.sp)
+                                    }
+                                }
+                            }
+                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                    if (categoryGroups.isEmpty()) Text("Katalog yüklendiğinde kategoriler burada listelenecek.",
+                        color = Color(0xFF9DAFC4), fontSize = 10.sp)
+                }
                 "Güncellemeler" -> {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                         .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
@@ -1410,13 +1436,11 @@ fun HayStorePage(onBack: () -> Unit) {
                         }
                     } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = 48 },
-                                modifier = Modifier.weight(1f), singleLine = true, label = { Text("Uygulama, oyun veya launcher ara") },
-                                colors = hayStoreFieldColors())
-                            Spacer(Modifier.width(8.dp))
-                            GlassButton(if (catalogBusy) "Bekle…" else "Yenile", Icons.Rounded.Refresh, onClick = { loadTvCatalog() })
+                            Text(catalogMessage, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current),
+                                fontSize = 9.sp, modifier = Modifier.weight(1f))
+                            GlassButton(if (catalogBusy) "Bekle…" else "Yenile", Icons.Rounded.Refresh,
+                                onClick = { loadTvCatalog() })
                         }
-                        Text(catalogMessage, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
 
                         val scopedApps = when (tab) {
                             "Oyunlar" -> catalogApps.filter { it.storeKind() == "Oyun" }
