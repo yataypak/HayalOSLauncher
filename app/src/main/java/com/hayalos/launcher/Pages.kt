@@ -1450,7 +1450,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
         )
         6 -> listOf(
-            SRow("Sinema sahnesi", "Kızıl tema ve sade widget düzeni uygular", "Uygula") { c.applyPreset("cinema") },
+            SRow("Sinema sahnesi", "Sinematik Ambiyans teması ve sade widget düzeni uygular", "Uygula") { c.applyPreset("cinema") },
             SRow("Oyun sahnesi", "Cyber tema ve belirgin kumanda odağı uygular", "Uygula") { c.applyPreset("game") },
             SRow("Gece sahnesi", "Koyu görünüm ve azaltılmış hareket uygular", "Uygula") { c.applyPreset("night") },
             SRow("Minimal sahne", "Sade ana ekran widget düzeni uygular", "Uygula") { c.applyPreset("minimal") },
