@@ -4238,35 +4238,8 @@ private fun IptvPlayerScreen(
                         isFocusable = false
                         isFocusableInTouchMode = false
                         setOnClickListener { overlayVisible = !overlayVisible }
-                        // SurfaceView dokunuşu Compose'a iletmez; kaydırmayı video yüzeyinde yakala.
-                        var swipeStartX = 0f
-                        var swipeStartY = 0f
-                        var swipeConsumed = false
-                        videoSurfaceView?.setOnTouchListener { _, event ->
-                            when (event.actionMasked) {
-                                MotionEvent.ACTION_DOWN -> {
-                                    swipeStartX = event.x
-                                    swipeStartY = event.y
-                                    swipeConsumed = false
-                                    false
-                                }
-                                MotionEvent.ACTION_MOVE -> {
-                                    val dx = event.x - swipeStartX
-                                    val dy = event.y - swipeStartY
-                                    if (!swipeConsumed && maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) > 48f) {
-                                        swipeConsumed = true
-                                        handlePlayerSwipe(dx, dy)
-                                    }
-                                    swipeConsumed
-                                }
-                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                    val consumed = swipeConsumed
-                                    swipeConsumed = false
-                                    consumed
-                                }
-                                else -> swipeConsumed
-                            }
-                        }
+                        // Hem gerçek video yüzeyi hem PlayerView aynı hareket işleyicisini kullanır.
+                        videoSurfaceView?.setOnTouchListener { _, event -> nativePlayerTouch(event) }
                         setOnTouchListener { _, event -> nativePlayerTouch(event) }
                         resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                         keepScreenOn = true
@@ -4276,6 +4249,7 @@ private fun IptvPlayerScreen(
                     it.setPlayer(exoPlayer)
                     it.resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                     it.setOnClickListener { overlayVisible = !overlayVisible }
+                    it.videoSurfaceView?.setOnTouchListener { _, event -> nativePlayerTouch(event) }
                     it.setOnTouchListener { _, event -> nativePlayerTouch(event) }
                 },
                 modifier = Modifier.fillMaxSize()
