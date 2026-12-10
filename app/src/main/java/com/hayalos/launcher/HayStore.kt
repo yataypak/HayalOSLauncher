@@ -773,7 +773,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     Triple("Yüklü Uygulamalar", "Yüklüler", "▣"),
                     Triple("Kategoriler", "TV Kataloğu", "☷"),
                     Triple("Kaynaklar", "Kaynaklar", "☁"),
-                    Triple("Favoriler", "Keşfet", "♡"),
+                    Triple("Keşfet", "Keşfet", "⌕"),
                     Triple("Hesabım", "Hesabım", "◉"),
                     Triple("Uygulama Paylaş", "Paylaş", "＋")
                 )
