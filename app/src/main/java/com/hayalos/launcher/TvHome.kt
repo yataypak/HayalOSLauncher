@@ -1841,3 +1841,16 @@ private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact
         }
     }
 }
+
+@Composable
+private fun HLogo(size: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(size * .28f))
+            .background(Brush.linearGradient(listOf(Color(0xFF10C9FF), Color(0xFF315BFF), Color(0xFFB72DFF))))
+            .border(1.dp, Color(0xFF8EDFFF), RoundedCornerShape(size * .28f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Rounded.AutoAwesome, contentDescription = "PRIZMAOS", tint = Color.White,
+            modifier = Modifier.size(size * .62f))
+    }
+}
