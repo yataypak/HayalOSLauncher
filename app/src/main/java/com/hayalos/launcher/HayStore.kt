@@ -1463,27 +1463,8 @@ fun HayStorePage(onBack: () -> Unit) {
                                 else -> true
                             }
                         }
-                        val catalogCategories = listOf("Tümü") + scopedApps.map { storeCategoryLabel(it.category) }
-                            .distinct().sorted()
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            catalogCategories.forEach { category ->
-                                FocusBox(Modifier.height(34.dp), RoundedCornerShape(10.dp),
-                                    selected = selectedTvCategory == category,
-                                    onClick = { selectedTvCategory = category; catalogVisibleLimit = 48 }) { focused ->
-                                    Box(Modifier.clip(RoundedCornerShape(10.dp))
-                                        .background(if (focused || selectedTvCategory == category)
-                                            themeColor(Color(0xFF24465A), LocalTheme.current)
-                                        else themeColor(Color(0xFF151F2C), LocalTheme.current))
-                                        .padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                                        Text(category, color = if (focused || selectedTvCategory == category)
-                                            themeColor(Color(0xFFFFD36F), LocalTheme.current)
-                                        else themeColor(Color(0xFFB7C7D9), LocalTheme.current),
-                                            fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
+                        // Category chips and old sorting toolbar are intentionally removed.
+                        // Categories are navigated only through the new illustrated category tiles.
                         val visibleCatalogApps = scopedApps.filter { app ->
                             (selectedTvCategory == "Tümü" || storeCategoryLabel(app.category).equals(selectedTvCategory, true)) &&
                                 (catalogQuery.isBlank() || app.name.contains(catalogQuery, true) ||
@@ -1502,49 +1483,18 @@ fun HayStorePage(onBack: () -> Unit) {
                             }
                         }
 
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            listOf("Önerilen", "Popüler", "İndirme", "A-Z").forEach { sort ->
-                                FocusBox(Modifier.height(32.dp), RoundedCornerShape(9.dp),
-                                    selected = catalogSort == sort, onClick = { catalogSort = sort }) { focused ->
-                                    Box(Modifier.clip(RoundedCornerShape(9.dp))
-                                        .background(if (focused || catalogSort == sort)
-                                            themeColor(Color(0xFF24465A), LocalTheme.current)
-                                        else themeColor(Color(0xFF151F2C), LocalTheme.current))
-                                        .padding(horizontal = 11.dp, vertical = 6.dp),
-                                        contentAlignment = Alignment.Center) {
-                                        Text(sort, color = if (focused || catalogSort == sort)
-                                            themeColor(Color(0xFFFFD36F), LocalTheme.current)
-                                        else themeColor(Color(0xFFB7C7D9), LocalTheme.current),
-                                            fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-
                         if (tab == "TV Kataloğu" && catalogQuery.isBlank() && selectedTvCategory == "Tümü") {
-                            HayStoreCatalogShelf("ÖNE ÇIKANLAR", visibleCatalogApps.take(10), { openCatalogDetail(it) })
-                            HayStoreCatalogShelf("EN ÇOK İNDİRİLENLER",
-                                visibleCatalogApps.sortedByDescending { it.downloads }.take(10), { openCatalogDetail(it) })
-                            HayStoreCatalogShelf("POPÜLER OYUNLAR",
-                                catalogApps.filter { it.storeKind() == "Oyun" }.sortedByDescending { it.stars }.take(10), { openCatalogDetail(it) })
-                            HayStoreCatalogShelf("LAUNCHERLAR",
-                                catalogApps.filter { it.storeKind() == "Launcher" }.sortedByDescending { it.stars }.take(10), { openCatalogDetail(it) })
-                        }
-                        if (tab != "TV Kataloğu" || catalogQuery.isNotBlank() || selectedTvCategory != "Tümü") {
-                            Text(when (tab) {
-                                "Oyunlar" -> "OYUNLAR"
-                                "Launcherlar" -> "ANDROID LAUNCHERLARI"
-                                "Uygulamalar" -> "UYGULAMALAR"
-                                else -> "MAĞAZA SONUÇLARI"
-                            }, color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                            visibleCatalogApps.take(catalogVisibleLimit).forEach { app ->
-                                FocusBox(Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 96.dp else 86.dp),
-                                    RoundedCornerShape(13.dp), onClick = { openCatalogDetail(app) }) { focused ->
-                                    HayStoreCatalogCard(app, focused)
-                                }
+                            HayStoreCatalogShelf("🔥  Öne Çıkan Uygulamalar", visibleCatalogApps.filter { it.storeKind() != "Oyun" }.take(12), { openCatalogDetail(it) })
+                            HayStoreCatalogShelf("🎮  Popüler Oyunlar",
+                                catalogApps.filter { it.storeKind() == "Oyun" }.sortedByDescending { it.stars }.take(12), { openCatalogDetail(it) })
+                        } else {
+                            val shelfTitle = when (tab) {
+                                "Oyunlar" -> "🎮  Popüler Oyunlar"
+                                "Launcherlar" -> "🚀  Launcherlar"
+                                "Uygulamalar" -> "🔥  Uygulamalar"
+                                else -> "🔎  Arama Sonuçları"
                             }
+                            HayStoreCatalogShelf(shelfTitle, visibleCatalogApps.take(catalogVisibleLimit), { openCatalogDetail(it) })
                         }
                         if (visibleCatalogApps.isEmpty()) {
                             Text("Bu kategori veya arama için uygulama bulunamadı.",
