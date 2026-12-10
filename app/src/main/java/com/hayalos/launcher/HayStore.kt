@@ -1033,141 +1033,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     }
                 }
                 "İndirilenler" -> {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
-                        .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(18.dp))
-                        .padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Download, null, tint=themeColor(Color(0xFFFFD36F), LocalTheme.current), modifier=Modifier.size(22.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("İndirme yöneticisi", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
-                                Text("${downloadRows.size} indirme • ilerleme ve durum", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=9.sp)
-                            }
-                        }
-                        if (downloadRows.isEmpty()) {
-                            Text("Henüz indirme yok. Mağazadan bir uygulama seçip İndir'e bas.", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
-                        } else downloadRows.take(30).forEach { item ->
-                            val pendingPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
-                            val expectedSha = pendingPrefs.getString("sha_${item.id}", "").orEmpty()
-                            val apiDownload = pendingPrefs.getBoolean("api_${item.id}", false)
-                            val alreadyInstalled = item.installedVersion != null && item.targetVersion > 0L &&
-                                item.installedVersion >= item.targetVersion
-                            val stateLabel = if (alreadyInstalled) "Yüklendi • v${item.targetVersionName}" else when(item.status) {
-                                DownloadManager.STATUS_PENDING -> "Sırada"
-                                DownloadManager.STATUS_RUNNING -> "İndiriliyor"
-                                DownloadManager.STATUS_PAUSED -> "Duraklatıldı"
-                                DownloadManager.STATUS_SUCCESSFUL -> "İndirme tamamlandı"
-                                DownloadManager.STATUS_FAILED -> "Başarısız"
-                                else -> "Hazırlanıyor"
-                            }
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(themeColor(Color(0xFF192638), LocalTheme.current)).padding(11.dp),
-                                verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Text(item.title.ifBlank { "Uygulama" }, color=Color.White, fontSize=10.sp, fontWeight=FontWeight.Bold,
-                                        modifier=Modifier.weight(1f), maxLines=1, overflow=TextOverflow.Ellipsis)
-                                    Text(stateLabel, color=themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize=8.sp, fontWeight=FontWeight.Bold)
-                                }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha=.10f))) {
-                                    Box(Modifier.fillMaxWidth(item.progress).height(6.dp).clip(RoundedCornerShape(99.dp))
-                                        .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF48D7B0), LocalTheme.current), themeColor(Color(0xFFFFD36F), LocalTheme.current)))))
-                                }
-                                if (item.status == DownloadManager.STATUS_FAILED) {
-                                    val failureText = when (item.reason) {
-                                        DownloadManager.ERROR_CANNOT_RESUME -> "İndirme sürdürülemedi"
-                                        DownloadManager.ERROR_DEVICE_NOT_FOUND -> "Depolama alanı bulunamadı"
-                                        DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "Dosya zaten mevcut"
-                                        DownloadManager.ERROR_FILE_ERROR -> "Dosya yazma hatası"
-                                        DownloadManager.ERROR_HTTP_DATA_ERROR -> "Ağ/veri aktarım hatası"
-                                        DownloadManager.ERROR_INSUFFICIENT_SPACE -> "Depolama alanı yetersiz"
-                                        DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "Çok fazla yönlendirme"
-                                        DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "Sunucu indirmeyi reddetti"
-                                        DownloadManager.ERROR_UNKNOWN -> "Bilinmeyen indirme hatası"
-                                        else -> "İndirme hatası (kod ${item.reason})"
-                                    }
-                                    Text(failureText, color = themeColor(Color(0xFFFF9A91), LocalTheme.current), fontSize = 8.sp)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
-                                        color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp,
-                                        modifier = Modifier.weight(1f))
-                                    if (item.status == DownloadManager.STATUS_SUCCESSFUL && (expectedSha.isNotBlank() || apiDownload) && !alreadyInstalled) {
-                                        GlassButton("Kur", Icons.Rounded.Verified, onClick = {
-                                            runCatching {
-                                                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                                                val uri = manager.getUriForDownloadedFile(item.id) ?: error("İndirilen APK bulunamadı.")
-                                                val expectedPackage = pendingPrefs.getString("package_${item.id}", "").orEmpty()
-                                                val expectedVersionName = pendingPrefs.getString("version_name_${item.id}", "").orEmpty()
-                                                if (!verifyTvStoreApk(context, uri, expectedSha, expectedPackage, item.targetVersion, expectedVersionName)) {
-                                                    manager.remove(item.id)
-                                                    error("APK imzası doğrulanamadı; kurulum güvenlik nedeniyle engellendi.")
-                                                }
-                                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                                    setDataAndType(uri, "application/vnd.android.package-archive")
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                }
-                                                context.startActivity(installIntent)
-                                                // Keep the verified APK record until the user clears it.
-                                                // If Android's installer is cancelled, the user can retry from Download Manager.
-                                                catalogMessage = if (apiDownload) "APK paket ve sürüm bilgileri doğrulandı. Android kurulum ekranı açıldı." else "APK imzası, paket adı ve sürümü doğrulandı. Android kurulum ekranı açıldı."
-                                            }.onFailure { catalogMessage = it.message ?: "Kurulum başlatılamadı." }
-                                        })
-                                    }
-                                    if (item.status == DownloadManager.STATUS_FAILED && pendingPrefs.getString("url_${item.id}", "").orEmpty().isNotBlank()) {
-                                        GlassButton("Yeniden dene", Icons.Rounded.Refresh, onClick = {
-                                            runCatching {
-                                                val retryUrl = pendingPrefs.getString("url_${item.id}", "").orEmpty()
-                                                val parsedRetry = Uri.parse(retryUrl)
-                                                require(parsedRetry.scheme.equals("https", true) && !parsedRetry.host.isNullOrBlank() &&
-                                                    parsedRetry.userInfo == null && parsedRetry.fragment == null) {
-                                                    "Kayıtlı APK adresi güvenli değil; yeni katalogdan tekrar indir."
-                                                }
-                                                val retryName = pendingPrefs.getString("apk_name_${item.id}", "").orEmpty()
-                                                    .ifBlank { "haystore-retry-${item.id}.apk" }
-                                                val request = DownloadManager.Request(parsedRetry)
-                                                    .setTitle(item.title.ifBlank { "HayStore uygulaması" })
-                                                    .setDescription("HayStore • tekrar indiriliyor, kurulum öncesi imza doğrulanacak")
-                                                    .setMimeType("application/vnd.android.package-archive")
-                                                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, retryName)
-                                                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                                                val newId = manager.enqueue(request)
-                                                val editor = pendingPrefs.edit()
-                                                listOf("sha_", "app_", "package_", "version_", "version_name_", "url_", "apk_name_", "api_").forEach { key ->
-                                                    when (key) {
-                                                        "version_" -> editor.putLong(key + newId, pendingPrefs.getLong(key + item.id, 0L))
-                                                        "api_" -> editor.putBoolean(key + newId, pendingPrefs.getBoolean(key + item.id, false))
-                                                        else -> editor.putString(key + newId, pendingPrefs.getString(key + item.id, "").orEmpty())
-                                                    }
-                                                }
-                                                editor.apply()
-                                                manager.remove(item.id)
-                                                pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
-                                                    .remove("package_${item.id}").remove("version_${item.id}")
-                                                    .remove("version_name_${item.id}").remove("url_${item.id}")
-                                                    .remove("apk_name_${item.id}").remove("api_${item.id}").apply()
-                                                catalogMessage = "${item.title} yeniden indiriliyor."
-                                            }.onFailure { catalogMessage = it.message ?: "İndirme yeniden başlatılamadı." }
-                                        })
-                                    }
-                                    GlassButton(
-                                        if (item.status == DownloadManager.STATUS_SUCCESSFUL || item.status == DownloadManager.STATUS_FAILED) "Temizle" else "İptal",
-                                        Icons.Rounded.CloudOff,
-                                        onClick = {
-                                            runCatching {
-                                                (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(item.id)
-                                                pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
-                                                    .remove("package_${item.id}").remove("version_${item.id}")
-                                                    .remove("version_name_${item.id}").remove("url_${item.id}").remove("apk_name_${item.id}").remove("api_${item.id}").apply()
-                                                catalogMessage = if (item.status == DownloadManager.STATUS_SUCCESSFUL) "İndirme geçmişi temizlendi." else "İndirme iptal edildi."
-                                            }.onFailure { catalogMessage = it.message ?: "İndirme kaldırılamadı." }
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    HayStoreDownloadsContent(context, downloadRows) { catalogMessage = it }
                 }
                 "TV Kataloğu", "Uygulamalar", "Oyunlar", "Launcherlar" -> {
                     val detailApp = selectedCatalogApp
@@ -1790,6 +1656,149 @@ fun HayStorePage(onBack: () -> Unit) {
         }
         }
     }
+}
+
+
+@Composable
+private fun HayStoreDownloadsContent(
+    context: Context,
+    downloadRows: List<HayStoreDownloadRow>,
+    onMessage: (String) -> Unit
+) {
+    .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
+    .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(18.dp))
+    .padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Download, null, tint=themeColor(Color(0xFFFFD36F), LocalTheme.current), modifier=Modifier.size(22.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text("İndirme yöneticisi", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
+            Text("${downloadRows.size} indirme • ilerleme ve durum", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=9.sp)
+        }
+    }
+    if (downloadRows.isEmpty()) {
+        Text("Henüz indirme yok. Mağazadan bir uygulama seçip İndir'e bas.", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
+    } else downloadRows.take(30).forEach { item ->
+        val pendingPrefs = context.getSharedPreferences("haystore_pending_downloads", Context.MODE_PRIVATE)
+        val expectedSha = pendingPrefs.getString("sha_${item.id}", "").orEmpty()
+        val apiDownload = pendingPrefs.getBoolean("api_${item.id}", false)
+        val alreadyInstalled = item.installedVersion != null && item.targetVersion > 0L &&
+            item.installedVersion >= item.targetVersion
+        val stateLabel = if (alreadyInstalled) "Yüklendi • v${item.targetVersionName}" else when(item.status) {
+            DownloadManager.STATUS_PENDING -> "Sırada"
+            DownloadManager.STATUS_RUNNING -> "İndiriliyor"
+            DownloadManager.STATUS_PAUSED -> "Duraklatıldı"
+            DownloadManager.STATUS_SUCCESSFUL -> "İndirme tamamlandı"
+            DownloadManager.STATUS_FAILED -> "Başarısız"
+            else -> "Hazırlanıyor"
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(themeColor(Color(0xFF192638), LocalTheme.current)).padding(11.dp),
+            verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(item.title.ifBlank { "Uygulama" }, color=Color.White, fontSize=10.sp, fontWeight=FontWeight.Bold,
+                    modifier=Modifier.weight(1f), maxLines=1, overflow=TextOverflow.Ellipsis)
+                Text(stateLabel, color=themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize=8.sp, fontWeight=FontWeight.Bold)
+            }
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha=.10f))) {
+                Box(Modifier.fillMaxWidth(item.progress).height(6.dp).clip(RoundedCornerShape(99.dp))
+                    .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF48D7B0), LocalTheme.current), themeColor(Color(0xFFFFD36F), LocalTheme.current)))))
+            }
+            if (item.status == DownloadManager.STATUS_FAILED) {
+                val failureText = when (item.reason) {
+                    DownloadManager.ERROR_CANNOT_RESUME -> "İndirme sürdürülemedi"
+                    DownloadManager.ERROR_DEVICE_NOT_FOUND -> "Depolama alanı bulunamadı"
+                    DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "Dosya zaten mevcut"
+                    DownloadManager.ERROR_FILE_ERROR -> "Dosya yazma hatası"
+                    DownloadManager.ERROR_HTTP_DATA_ERROR -> "Ağ/veri aktarım hatası"
+                    DownloadManager.ERROR_INSUFFICIENT_SPACE -> "Depolama alanı yetersiz"
+                    DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "Çok fazla yönlendirme"
+                    DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "Sunucu indirmeyi reddetti"
+                    DownloadManager.ERROR_UNKNOWN -> "Bilinmeyen indirme hatası"
+                    else -> "İndirme hatası (kod ${item.reason})"
+                }
+                Text(failureText, color = themeColor(Color(0xFFFF9A91), LocalTheme.current), fontSize = 8.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
+                    color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp,
+                    modifier = Modifier.weight(1f))
+                if (item.status == DownloadManager.STATUS_SUCCESSFUL && (expectedSha.isNotBlank() || apiDownload) && !alreadyInstalled) {
+                    GlassButton("Kur", Icons.Rounded.Verified, onClick = {
+                        runCatching {
+                            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                            val uri = manager.getUriForDownloadedFile(item.id) ?: error("İndirilen APK bulunamadı.")
+                            val expectedPackage = pendingPrefs.getString("package_${item.id}", "").orEmpty()
+                            val expectedVersionName = pendingPrefs.getString("version_name_${item.id}", "").orEmpty()
+                            if (!verifyTvStoreApk(context, uri, expectedSha, expectedPackage, item.targetVersion, expectedVersionName)) {
+                                manager.remove(item.id)
+                                error("APK imzası doğrulanamadı; kurulum güvenlik nedeniyle engellendi.")
+                            }
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(installIntent)
+                            // Keep the verified APK record until the user clears it.
+                            // If Android's installer is cancelled, the user can retry from Download Manager.
+                            onMessage( if (apiDownload) "APK paket ve sürüm bilgileri doğrulandı. Android kurulum ekranı açıldı." else "APK imzası, paket adı ve sürümü doğrulandı. Android kurulum ekranı açıldı.")
+                        }.onFailure { onMessage( it.message ?: "Kurulum başlatılamadı." })
+                    })
+                }
+                if (item.status == DownloadManager.STATUS_FAILED && pendingPrefs.getString("url_${item.id}", "").orEmpty().isNotBlank()) {
+                    GlassButton("Yeniden dene", Icons.Rounded.Refresh, onClick = {
+                        runCatching {
+                            val retryUrl = pendingPrefs.getString("url_${item.id}", "").orEmpty()
+                            val parsedRetry = Uri.parse(retryUrl)
+                            require(parsedRetry.scheme.equals("https", true) && !parsedRetry.host.isNullOrBlank() &&
+                                parsedRetry.userInfo == null && parsedRetry.fragment == null) {
+                                "Kayıtlı APK adresi güvenli değil; yeni katalogdan tekrar indir."
+                            }
+                            val retryName = pendingPrefs.getString("apk_name_${item.id}", "").orEmpty()
+                                .ifBlank { "haystore-retry-${item.id}.apk" }
+                            val request = DownloadManager.Request(parsedRetry)
+                                .setTitle(item.title.ifBlank { "HayStore uygulaması" })
+                                .setDescription("HayStore • tekrar indiriliyor, kurulum öncesi imza doğrulanacak")
+                                .setMimeType("application/vnd.android.package-archive")
+                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, retryName)
+                            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                            val newId = manager.enqueue(request)
+                            val editor = pendingPrefs.edit()
+                            listOf("sha_", "app_", "package_", "version_", "version_name_", "url_", "apk_name_", "api_").forEach { key ->
+                                when (key) {
+                                    "version_" -> editor.putLong(key + newId, pendingPrefs.getLong(key + item.id, 0L))
+                                    "api_" -> editor.putBoolean(key + newId, pendingPrefs.getBoolean(key + item.id, false))
+                                    else -> editor.putString(key + newId, pendingPrefs.getString(key + item.id, "").orEmpty())
+                                }
+                            }
+                            editor.apply()
+                            manager.remove(item.id)
+                            pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
+                                .remove("package_${item.id}").remove("version_${item.id}")
+                                .remove("version_name_${item.id}").remove("url_${item.id}")
+                                .remove("apk_name_${item.id}").remove("api_${item.id}").apply()
+                            onMessage( "${item.title} yeniden indiriliyor.")
+                        }.onFailure { onMessage( it.message ?: "İndirme yeniden başlatılamadı." })
+                    })
+                }
+                GlassButton(
+                    if (item.status == DownloadManager.STATUS_SUCCESSFUL || item.status == DownloadManager.STATUS_FAILED) "Temizle" else "İptal",
+                    Icons.Rounded.CloudOff,
+                    onClick = {
+                        runCatching {
+                            (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(item.id)
+                            pendingPrefs.edit().remove("sha_${item.id}").remove("app_${item.id}")
+                                .remove("package_${item.id}").remove("version_${item.id}")
+                                .remove("version_name_${item.id}").remove("url_${item.id}").remove("apk_name_${item.id}").remove("api_${item.id}").apply()
+                            onMessage( if (item.status == DownloadManager.STATUS_SUCCESSFUL) "İndirme geçmişi temizlendi." else "İndirme iptal edildi.")
+                        }.onFailure { onMessage( it.message ?: "İndirme kaldırılamadı." })
+                    }
+                )
+            }
+        }
+    }
+}
 }
 
 
