@@ -14,10 +14,9 @@ on:
     workflow_dispatch:
 
 concurrency:
-  # Keep each source snapshot independently buildable; a queued newer commit
-  # must not be blocked by a stalled older Gradle runner.
-  group: hayalos-${{ github.ref }}-${{ github.run_id }}
-  cancel-in-progress: false
+  # Only the newest TV launcher source snapshot should consume a build runner.
+  group: hayalos-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
