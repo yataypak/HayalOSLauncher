@@ -3983,8 +3983,14 @@ private fun IptvPlayerScreen(
                                     stepPlayback(step)
                                     zapInfoVisible = IptvPreferences.zapInfo(context)
                                 }
+                                horizontal >= vertical && selectedKind == "episode" -> {
+                                    // Dizi: yatay kaydırma önceki/sonraki bölüme geçer.
+                                    stepPlayback(if (dragX < 0f) 1 else -1)
+                                    overlayVisible = true
+                                    playerFocusTarget = "controls"
+                                }
                                 horizontal >= vertical -> {
-                                    // Film ve dizi: yatay kaydırma 10 saniye ileri/geri sarar.
+                                    // Film: yatay kaydırma 10 saniye ileri/geri sarar.
                                     seekBy(if (dragX < 0f) 10_000L else -10_000L)
                                 }
                                 else -> {
@@ -4072,6 +4078,11 @@ private fun IptvPlayerScreen(
                                 playerFocusTarget = "list"
                                 overlayVisible = true
                                 true
+                            } else if (selectedKind == "episode") {
+                                stepPlayback(-1)
+                                overlayVisible = true
+                                playerFocusTarget = "controls"
+                                true
                             } else {
                                 playerFocusTarget = "controls"
                                 seekBy(-10_000L)
@@ -4083,6 +4094,11 @@ private fun IptvPlayerScreen(
                             else if (selectedKind == "live") {
                                 playerFocusTarget = "controls"
                                 overlayVisible = true
+                                true
+                            } else if (selectedKind == "episode") {
+                                stepPlayback(1)
+                                overlayVisible = true
+                                playerFocusTarget = "controls"
                                 true
                             } else {
                                 playerFocusTarget = "controls"
