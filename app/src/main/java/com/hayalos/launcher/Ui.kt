@@ -155,7 +155,7 @@ fun FocusBox(
         focused && visualStyle == 2 -> Color(0x668FC4E2)
         focused && visualStyle == 3 -> Color(0xFF3B4656)
         focused && visualStyle == 4 -> Color(0x6630E5FF)
-        focused -> h.a.copy(alpha = if (h.name == "Mono") 0.48f else 0.42f)
+        focused -> h.a.copy(alpha = if (activeTheme.hues.name == "Mono") 0.48f else 0.42f)
         selected && isTvOs -> themeColor(Color(0x664D9CE8), activeTheme)
         selected && visualStyle == 1 -> activeTheme.hues.b.copy(alpha = 0.26f)
         selected && visualStyle == 2 -> Color(0x557EAAC5)
