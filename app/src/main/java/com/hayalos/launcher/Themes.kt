@@ -80,21 +80,25 @@ data class AppTheme(
     val dockPill: Boolean,
     val light: Boolean = false,
     val tile: Int = 0,
-    val dockStyle: Int = 0
+    val dockStyle: Int = 0,
+    /** Ana ekran yüzey dili: 0 eski, 1 sinema, 2 cam, 3 Material, 4 cyber. */
+    val visualStyle: Int = 0
 ) {
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// Yedi tema aynı ana ekran yapısını kullanır; yalnızca renk paleti değişir.
- // İlk yedi kimlik korunarak eski tercihlerin sırası mümkün olduğunca korunur.
+// İlk beş tema ve kimlikleri korunur. Eski 6. ve 7. temaların yerine
+// referans görseldeki dört gerçek arayüz stili eklenmiştir.
 val Themes = listOf(
     AppTheme("midnight", "RENKLİ", "Varsayılan renkli palet", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("aurora", "MONOKROM", "Grafit ve gümüş tonları", Hues("Monokrom", Color(0xFFC4CDD5), Color(0xFF65717D), Color(0xFFE5E9ED)), Color(0xCC151D2B), Color(0x66C4CDD5), Color(0x3365717D), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("ember", "OKYANUS MAVİSİ", "Derin mavi ve açık okyanus tonları", Hues("Okyanus Mavisi", Color(0xFF55B9E8), Color(0xFF1B658F), Color(0xFFB2E6FA)), Color(0xCC151D2B), Color(0x6655B9E8), Color(0x331B658F), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("mosaic-ruby", "KRALİYET MORU", "Asil mor ve lavanta tonları", Hues("Kraliyet Moru", Color(0xFFB59CFF), Color(0xFF6544A5), Color(0xFFDED0FF)), Color(0xCC151D2B), Color(0x66B59CFF), Color(0x336544A5), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("mosaic-violet", "ZÜMRÜT YEŞİLİ", "Canlı zümrüt ve koyu yeşil tonları", Hues("Zümrüt Yeşili", Color(0xFF49D69A), Color(0xFF176B55), Color(0xFFB9F4D6)), Color(0xCC151D2B), Color(0x6649D69A), Color(0x33176B55), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("horizon", "BORDO", "Derin bordo ve yakut tonları", Hues("Bordo", Color(0xFFF06A82), Color(0xFF8E2744), Color(0xFFFFC0CC)), Color(0xCC151D2B), Color(0x66F06A82), Color(0x338E2744), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Turkuaz", Color(0xFF48D5CF), Color(0xFF187C80), Color(0xFFB5F6EF)), Color(0xCC151D2B), Color(0x6648D5CF), Color(0x33187C80), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2)
+    AppTheme("cinema-immersive", "SİNEMATİK AMBİYANS", "Karanlık sinema sahnesi • sıcak altın vurgu", Hues("Sinematik Altın", Color(0xFFFFD27A), Color(0xFFB66B35), Color(0xFFFFEBC2)), Color(0xD4101724), Color(0x88FFD27A), Color(0x55B66B35), 22.dp, false, FontWeight.ExtraBold, true, light = false, tile = 3, dockStyle = 3, visualStyle = 1),
+    AppTheme("glass-neomorphic", "NEOMORFİK CAM", "Buz mavisi cam yüzeyler • yumuşak ışık", Hues("Buz Camı", Color(0xFFBCE8FF), Color(0xFF668AA4), Color(0xFFE7F6FF)), Color(0xB84A6478), Color(0x99E3F4FF), Color(0x6682B9D8), 24.dp, false, FontWeight.SemiBold, true, light = false, tile = 4, dockStyle = 4, visualStyle = 2),
+    AppTheme("material-calm", "MATERIAL 3", "Sade grafit yüzeyler • dengeli mavi vurgu", Hues("Material Mavi", Color(0xFF9ABCEB), Color(0xFF526B8D), Color(0xFFD7E5F8)), Color(0xE42A303B), Color(0x669ABCEB), Color(0x334E6688), 12.dp, false, FontWeight.Medium, false, light = false, tile = 5, dockStyle = 5, visualStyle = 3),
+    AppTheme("cyber-gaming", "SİBER / GAMING", "Neon turkuaz • mor ışık • keskin kontur", Hues("Cyber Neon", Color(0xFF40E8FF), Color(0xFF8B4DFF), Color(0xFFFF59C7)), Color(0xD6071422), Color(0xAA40E8FF), Color(0x777E4DFF), 8.dp, true, FontWeight.Black, false, light = false, tile = 6, dockStyle = 6, visualStyle = 4)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
