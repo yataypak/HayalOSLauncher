@@ -1301,6 +1301,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
+    var selectedMediaType by rememberSaveable { mutableStateOf("Trend") }
 
     LaunchedEffect(context) {
         delay(500L)
@@ -1424,6 +1425,25 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             .sortedByDescending { it.timestamp }
             .take(15)
     }
+    val activeShelfEntries = remember(selectedMediaType, movieItems, seriesItems, liveItems) {
+        when (selectedMediaType) {
+            "Filmler" -> movieItems
+            "Diziler" -> seriesItems
+            "Canlı TV" -> liveItems
+            else -> (movieItems + seriesItems)
+                .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
+                .sortedByDescending { it.timestamp }
+                .take(24)
+        }
+    }
+    val activeShelfType = if (selectedMediaType == "Canlı TV") "live"
+        else if (selectedMediaType == "Diziler") "series" else "movie"
+    val activeShelfTitle = when (selectedMediaType) {
+        "Filmler" -> "FİLMLER"
+        "Diziler" -> "DİZİLER"
+        "Canlı TV" -> "KANALLAR"
+        else -> "TREND İÇERİKLER"
+    }
 
     LaunchedEffect(featuredItems.size, featuredFocused) {
         if (featuredItems.size > 1 && !featuredFocused) {
@@ -1446,7 +1466,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 if (featuredItems.isEmpty()) 0 else featuredIndex.coerceIn(0, featuredItems.lastIndex)
             )
             FocusBox(
-                Modifier.weight(.92f).fillMaxHeight()
+                Modifier.weight(1.28f).fillMaxHeight()
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
                             when (event.key) {
@@ -1561,7 +1581,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 }
             }
 
-            Column(Modifier.weight(2.08f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(accent))
                     Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
@@ -1615,19 +1635,144 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
-        MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
-            onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
-        MosaicShelfDivider()
-        MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
-            onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
-        MosaicShelfDivider()
-        MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live",
-            onEntryClick = { item ->
-                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
-                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-                    ui.go("iptv")
-                } else ui.go("iptv")
-            }) { ui.go("iptv") }
+        Row(
+            Modifier.fillMaxWidth().height(if (compact) 27.dp else 34.dp).focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("Trend", "Filmler", "Diziler", "Canlı TV").forEach { kind ->
+                val isSelected = selectedMediaType == kind
+                val tabShape = when (homeTheme.visualStyle) {
+                    1 -> RoundedCornerShape(6.dp)
+                    2 -> RoundedCornerShape(50)
+                    3 -> RoundedCornerShape(9.dp)
+                    4 -> CutCornerShape(5.dp)
+                    else -> RoundedCornerShape(7.dp)
+                }
+                FocusBox(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    tabShape,
+                    selected = isSelected,
+                    onClick = { selectedMediaType = kind }
+                ) { focused ->
+                    Box(
+                        Modifier.fillMaxSize().clip(tabShape)
+                            .background(
+                                when {
+                                    isSelected || focused -> when (homeTheme.visualStyle) {
+                                        1 -> Brush.verticalGradient(listOf(Color(0xFF6B4B26), Color(0xFF2D2118)))
+                                        2 -> Brush.verticalGradient(listOf(Color(0xDDEAF5FC), Color(0x99B9D0DF)))
+                                        3 -> Brush.verticalGradient(listOf(Color(0xFF465365), Color(0xFF303A49)))
+                                        4 -> Brush.linearGradient(listOf(Color(0xCC087E9D), Color(0xCC43227D)))
+                                        else -> Brush.linearGradient(listOf(accent.copy(alpha = .38f), accent.copy(alpha = .14f)))
+                                    }
+                                    homeTheme.visualStyle == 2 -> Brush.verticalGradient(listOf(Color(0x447E9FB5), Color(0x223B5369)))
+                                    homeTheme.visualStyle == 3 -> Brush.verticalGradient(listOf(Color(0xFF2B323E), Color(0xFF242B35)))
+                                    homeTheme.visualStyle == 4 -> Brush.linearGradient(listOf(Color(0xCC081C2C), Color(0xCC100D25)))
+                                    else -> Brush.verticalGradient(listOf(Color(0x88151C29), Color(0xAA0B111C)))
+                                }
+                            )
+                            .border(
+                                if (focused) 2.dp else if (isSelected) 1.5.dp else 1.dp,
+                                if (focused || isSelected) homeTheme.hues.a
+                                else if (homeTheme.visualStyle == 2) Color.White.copy(alpha = .25f)
+                                else Color.White.copy(alpha = .10f),
+                                tabShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            kind.uppercase(Locale("tr", "TR")),
+                            color = if (homeTheme.visualStyle == 2 && (focused || isSelected)) Color(0xFF183247) else Color.White,
+                            fontSize = if (compact) 8.sp else 10.sp,
+                            fontWeight = if (focused || isSelected) FontWeight.Black else FontWeight.SemiBold,
+                            letterSpacing = if (homeTheme.visualStyle == 4) .9.sp else .3.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+        MosaicContentShelf(
+            activeShelfTitle, activeShelfEntries, compact, accent,
+            categoryType = activeShelfType,
+            onEntryClick = { item -> openHomeMediaEntry(item) }
+        ) { openHomeMediaEntry(activeShelfEntries.firstOrNull()) }
+
+        Row(
+            Modifier.fillMaxWidth().height(if (compact) 44.dp else 58.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(
+                "HIZLI KANALLAR",
+                color = homeTheme.hues.a,
+                fontSize = if (compact) 7.sp else 8.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.sp,
+                modifier = Modifier.width(if (compact) 66.dp else 92.dp),
+                maxLines = 2
+            )
+            if (liveItems.isEmpty()) {
+                FocusBox(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    mosaicShape(homeTheme, 8.dp),
+                    onClick = { ui.go("iptv") }
+                ) { focused ->
+                    Row(
+                        Modifier.fillMaxSize().clip(mosaicShape(homeTheme, 8.dp))
+                            .background(mosaicCardFill(homeTheme, focused))
+                            .border(if (focused) 2.dp else 1.dp,
+                                mosaicCardBorder(homeTheme, focused), mosaicShape(homeTheme, 8.dp))
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(Icons.Rounded.LiveTv, null, tint = homeTheme.hues.a, modifier = Modifier.size(20.dp))
+                        Text("Canlı TV'ye git • Favori kanallarını dock'a ekle",
+                            color = Color.White, fontSize = if (compact) 7.sp else 9.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Rounded.ChevronRight, null, tint = homeTheme.hues.a, modifier = Modifier.size(16.dp))
+                    }
+                }
+            } else {
+                LazyRow(
+                    Modifier.weight(1f).fillMaxHeight().focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(liveItems.take(8), key = { it.id }) { item ->
+                        FocusBox(
+                            Modifier.width(if (compact) 82.dp else 112.dp).fillMaxHeight(),
+                            mosaicShape(homeTheme, 8.dp),
+                            onClick = { openHomeMediaEntry(item) }
+                        ) { focused ->
+                            Column(
+                                Modifier.fillMaxSize().clip(mosaicShape(homeTheme, 8.dp))
+                                    .background(mosaicCardFill(homeTheme, focused))
+                                    .border(if (focused) 2.dp else 1.dp,
+                                        mosaicCardBorder(homeTheme, focused), mosaicShape(homeTheme, 8.dp))
+                                    .padding(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                if (item.artwork.isNotBlank()) {
+                                    AsyncImage(model = item.artwork, contentDescription = item.title,
+                                        modifier = Modifier.size(if (compact) 19.dp else 25.dp),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                } else {
+                                    Icon(Icons.Rounded.LiveTv, null, tint = homeTheme.hues.a,
+                                        modifier = Modifier.size(if (compact) 17.dp else 22.dp))
+                                }
+                                Text(item.title, color = Color.White, fontSize = if (compact) 6.sp else 7.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2021,6 +2166,7 @@ private fun HayalTopNavItem(
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
             val displayLabel = if (shortLabels) when (label) {
+                "ANA SAYFA" -> "ANA"
                 "UYGULAMALAR" -> "UYG."
                 "HAYSTORE" -> "MAĞAZA"
                 "AYARLAR" -> "AYAR"
@@ -2083,24 +2229,12 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                 .border(if (theme.visualStyle == 4) 1.5.dp else 1.dp, navBorder, navShape)
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
-                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
-                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("iptv") }
-                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
-                HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
-                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
-                FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
-                    .height(if (ultraTiny) 34.dp else 40.dp),
-                    RoundedCornerShape(10.dp), onClick = { ui.go("su") }) { focused ->
-                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                        .background(themeColor(Color(0xAA22252A), theme)).border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
-                            modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
-                        if (!ultraTiny) Text("Ara / SU", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 8.sp else 9.sp, maxLines = 1)
-                    }
-                }
+                HLogo(if (ultraTiny) 25.dp else if (compact) 31.dp else 37.dp)
+                Spacer(Modifier.width(if (ultraTiny) 2.dp else 7.dp))
+                HayalTopNavItem("ANA SAYFA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
+                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.08f)) { ui.go("iptv") }
+                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.18f)) { ui.goApps("Tümü") }
+                Spacer(Modifier.weight(.6f))
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -2113,7 +2247,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     ))
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth(.94f).height(58.dp), 36.dp, angledTiles = true)
+                        .fillMaxWidth(.94f).height(58.dp), 36.dp, angledTiles = theme.visualStyle == 4)
                 }
                 if (verticalDock) {
                     DockRail(ui, Modifier.align(Alignment.CenterStart)
