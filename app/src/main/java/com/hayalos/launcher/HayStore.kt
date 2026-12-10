@@ -964,7 +964,10 @@ fun HayStorePage(onBack: () -> Unit) {
                 GlassButton("Sunucuya bağlan", Icons.Rounded.Refresh, onClick = { refreshCatalog() })
             }
         }
-        when (tab) {
+        // Keep the large tab-specific UI in its own composable lambda so the
+        // HayStorePage JVM method stays below the 64 KB bytecode limit.
+        val renderTabContent: @Composable () -> Unit = {
+            when (tab) {
                 "Kategoriler" -> {
                     Text("TÜM KATEGORİLER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
                     val categoryGroups = catalogApps.groupBy { storeCategoryLabel(it.category) }.toSortedMap()
@@ -1776,6 +1779,8 @@ fun HayStorePage(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+        renderTabContent()
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xFF111A25), LocalTheme.current)).padding(11.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(if (server.isBlank()) Icons.Rounded.CloudOff else Icons.Rounded.Apps, null,
