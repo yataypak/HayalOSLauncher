@@ -1482,12 +1482,18 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             ) { focused ->
                 SideEffect { featuredFocused = focused }
                 val heroShape = mosaicShape(homeTheme, 13.dp)
-                Box(Modifier.fillMaxSize().clip(heroShape)
-                    .background(
-                        if (homeTheme.visualStyle == 0) Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19)))
-                        else Brush.linearGradient(listOf(mosaicCardFill(homeTheme, focused), homeTheme.hues.b.copy(alpha = .16f), Color(0xFF090F19)))
-                    )
-                    .border(if (focused) 2.dp else 1.dp,
+                val heroSurface = when (homeTheme.visualStyle) {
+                    1 -> Brush.linearGradient(listOf(Color(0xFF35251F), Color(0xFF17131A), Color(0xFF090D16)))
+                    2 -> Brush.linearGradient(listOf(Color(0xA9D5E8F5), Color(0x886E8FA8), Color(0xAA344D62)))
+                    3 -> Brush.verticalGradient(listOf(Color(0xFF343B47), Color(0xFF252C37), Color(0xFF1D232D)))
+                    4 -> Brush.linearGradient(listOf(Color(0xFF092A3A), Color(0xFF071421), Color(0xFF160D2C)))
+                    else -> Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19)))
+                }
+                Box(Modifier.fillMaxSize()
+                    .shadow(if (homeTheme.visualStyle == 2) 14.dp else if (homeTheme.visualStyle == 4) 9.dp else 0.dp, heroShape, clip = false)
+                    .clip(heroShape)
+                    .background(heroSurface)
+                    .border(if (focused) 2.dp else if (homeTheme.visualStyle == 4) 1.5.dp else 1.dp,
                         if (homeTheme.visualStyle == 0) { if (focused) accent else Color.White.copy(alpha = .12f) }
                         else mosaicCardBorder(homeTheme, focused), heroShape)) {
                     if (featured?.artwork?.isNotBlank() == true) {
