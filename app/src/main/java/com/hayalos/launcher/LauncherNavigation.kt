@@ -19,7 +19,7 @@ enum class LauncherSection(
 
     companion object {
         fun fromRoute(route: String): LauncherSection? =
-            entries.firstOrNull { it.route == route }
+            values().firstOrNull { it.route == route }
     }
 }
 
