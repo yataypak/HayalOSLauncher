@@ -4,6 +4,7 @@ package com.hayalos.launcher
 
 import android.content.Context
 import android.net.Uri
+import android.view.MotionEvent
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -3913,6 +3914,62 @@ private fun IptvPlayerScreen(
         val index = candidates.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
         if (index >= 0) candidates.getOrNull(index + step)?.let(selectChannel)
     }
+    // Native PlayerView dokunma olaylarını doğrudan alır; Compose katmanına
+    // bağlı kalmadan gerçek parmak hareketinden kanal/medya eylemi üretir.
+    val playerTouchOrigin = remember(entry.id) { FloatArray(2) }
+    var playerTouchMoved by remember(entry.id) { mutableStateOf(false) }
+    val handlePlayerSwipe: (Float, Float) -> Unit = { dx, dy ->
+        when {
+            selectedKind == "live" -> {
+                val step = if (kotlin.math.abs(dy) >= kotlin.math.abs(dx)) {
+                    if (dy < 0f) 1 else -1
+                } else {
+                    if (dx < 0f) 1 else -1
+                }
+                stepPlayback(step)
+                zapInfoVisible = IptvPreferences.zapInfo(context)
+            }
+            kotlin.math.abs(dx) >= kotlin.math.abs(dy) && selectedKind == "episode" -> {
+                stepPlayback(if (dx < 0f) 1 else -1)
+                overlayVisible = true
+                playerFocusTarget = "controls"
+            }
+            kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> {
+                seekBy(if (dx < 0f) 10_000L else -10_000L)
+            }
+            else -> {
+                overlayVisible = true
+                playerFocusTarget = "controls"
+                overlayActivity++
+            }
+        }
+    }
+    val nativePlayerTouch: (MotionEvent) -> Boolean = { event ->
+        val threshold = 48f * context.resources.displayMetrics.density
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                playerTouchOrigin[0] = event.x
+                playerTouchOrigin[1] = event.y
+                playerTouchMoved = false
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - playerTouchOrigin[0]
+                val dy = event.y - playerTouchOrigin[1]
+                if (!playerTouchMoved && maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) > threshold) {
+                    playerTouchMoved = true
+                    handlePlayerSwipe(dx, dy)
+                }
+                true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!playerTouchMoved) overlayVisible = !overlayVisible
+                true
+            }
+            MotionEvent.ACTION_CANCEL -> true
+            else -> true
+        }
+    }
     val currentEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, epgClockMillis) {
         if (entry.kind != "live") null else epgPrograms.firstOrNull { program ->
             (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
@@ -3961,10 +4018,11 @@ private fun IptvPlayerScreen(
             .background(Color.Black)
             .focusRequester(playerRootFocusRequester)
             .focusable()
-            .pointerInput(entry.id, selectedKind) {
-                // Native PlayerView/YouTube görünümü dokunmayı tüketse bile hareketi
-                // Initial aşamasında yakala; böylece Compose jestleri kaybolmaz.
-                awaitEachGesture {
+            .pointerInput(entry.id, selectedKind, youtubeVideoId) {
+                // YouTube web görünümü alt WebView tarafından yönetilir; burada
+                // Compose Initial pass üzerinden hareketleri yakalamaya devam et.
+                if (youtubeVideoId != null) {
+                    awaitEachGesture {
                     val down = awaitFirstDown(
                         requireUnconsumed = false,
                         pass = PointerEventPass.Initial
@@ -4010,6 +4068,7 @@ private fun IptvPlayerScreen(
                             }
                             actionDone = true
                         }
+                    }
                     }
                 }
             }
@@ -4179,6 +4238,7 @@ private fun IptvPlayerScreen(
                         isFocusable = false
                         isFocusableInTouchMode = false
                         setOnClickListener { overlayVisible = !overlayVisible }
+                        setOnTouchListener { _, event -> nativePlayerTouch(event) }
                         resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                         keepScreenOn = true
                     }
@@ -4187,6 +4247,7 @@ private fun IptvPlayerScreen(
                     it.setPlayer(exoPlayer)
                     it.resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                     it.setOnClickListener { overlayVisible = !overlayVisible }
+                    it.setOnTouchListener { _, event -> nativePlayerTouch(event) }
                 },
                 modifier = Modifier.fillMaxSize()
             )
