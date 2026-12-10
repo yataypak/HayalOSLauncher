@@ -14,11 +14,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -699,33 +702,29 @@ private fun HayalBootScreenOverlay() {
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text("H", color = Color(0xFFF1F6FF), fontSize = 88.sp, fontWeight = FontWeight.Black)
-                Text(
-                    "▶",
-                    modifier = Modifier.padding(start = 49.dp, top = 4.dp),
-                    color = Color(0xFFFFB52E),
-                    fontSize = 31.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Text(
-                    "◜",
-                    modifier = Modifier.padding(start = 2.dp, top = 1.dp),
-                    color = Color(0xFFFFC247).copy(alpha = shimmer),
-                    fontSize = 112.sp,
-                    fontWeight = FontWeight.Light
-                )
+                Box(
+                    Modifier.size(116.dp).border(3.dp, Color(0xFFFFC247).copy(alpha = shimmer), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("H", color = Color(0xFFF1F6FF), fontSize = 88.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        "▶",
+                        modifier = Modifier.padding(start = 49.dp, top = 4.dp),
+                        color = Color(0xFFF1F6FF),
+                        fontSize = 31.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
             }
             Spacer(Modifier.height(30.dp))
-            Text(
-                "HAYALOS",
-                color = Color.White,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 6.sp
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("HAYAL", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp)
+                Text("O", color = Color(0xFFFFC247), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                Text("S", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+            }
             Text(
                 "LAUNCHER",
-                color = Color(0xFFFFB52E),
+                color = Color.White,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 7.sp
