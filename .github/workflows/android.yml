@@ -70,9 +70,14 @@ jobs:
             echo "HAYALOS_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "HAYALOS_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
             echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "## İmzalama" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Kalıcı HayalOS imza anahtarı bulundu; Debug ve Release aynı anahtarla imzalanacak." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Kalıcı imza anahtarı tanımlı değil; yalnızca debug APK üretilecek, güncelleme Release'i yayımlanmayacak."
+            echo "## İmzalama gerekli" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Kalıcı imza anahtarı eksik. Bu çalışmada yalnızca Debug APK üretilebilir; imzalı Release oluşturulamaz." >> "$GITHUB_STEP_SUMMARY"
+            echo "- Gerekli Actions secrets: HAYALOS_KEYSTORE_BASE64, HAYALOS_STORE_PASSWORD, HAYALOS_KEY_ALIAS, HAYALOS_KEY_PASSWORD." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Kalıcı imza anahtarı tanımlı değil; imzalı Release oluşturulmayacak."
           fi
 
       - name: Build debug APK
@@ -158,6 +163,28 @@ jobs:
             fi
           done
           exit 1
+
+      - name: Verify release APK signature and certificate
+        if: ${{ steps.signing.outputs.available == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          RELEASE_APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
+          DEBUG_APK=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$RELEASE_APK"
+          test -n "$DEBUG_APK"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n1)
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$RELEASE_APK"
+          RELEASE_CERT=$("$APKSIGNER" verify --print-certs "$RELEASE_APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)
+          DEBUG_CERT=$("$APKSIGNER" verify --print-certs "$DEBUG_APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)
+          test -n "$RELEASE_CERT"
+          test "$RELEASE_CERT" = "$DEBUG_CERT"
+          {
+            echo "## APK imza doğrulaması"
+            echo "- Release APK imzası geçerli."
+            echo "- Debug ve Release sertifika SHA-256 parmak izleri aynı: `$RELEASE_CERT`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: ${{ steps.signing.outputs.available == 'true' }}
