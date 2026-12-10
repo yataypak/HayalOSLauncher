@@ -222,12 +222,16 @@ internal fun LiveTvCinemaPlayerModern(
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.ChannelUp, Key.DirectionUp -> {
-                        if (!channelPanelVisible && !settingsPanelVisible) changeChannel(1)
-                        else false
+                        if (!channelPanelVisible && !settingsPanelVisible) {
+                            changeChannel(1)
+                            true
+                        } else false
                     }
                     Key.ChannelDown, Key.DirectionDown -> {
-                        if (!channelPanelVisible && !settingsPanelVisible) changeChannel(-1)
-                        else false
+                        if (!channelPanelVisible && !settingsPanelVisible) {
+                            changeChannel(-1)
+                            true
+                        } else false
                     }
                     Key.Menu, Key.Info -> {
                         if (channelPanelVisible) channelPanelVisible = false else openChannelPanel()
