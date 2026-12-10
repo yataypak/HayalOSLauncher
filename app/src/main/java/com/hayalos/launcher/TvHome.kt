@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import android.content.Intent
 import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
@@ -1895,20 +1896,10 @@ private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact
 
 @Composable
 private fun HLogo(logoSize: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.size(logoSize)
-            .clip(RoundedCornerShape(50))
-            .background(Brush.radialGradient(listOf(Color(0xFF193B68), Color(0xFF061329))))
-            .border(1.8.dp, Color(0xFFFFC247), RoundedCornerShape(50)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("H", color = Color(0xFFF1F6FF), fontSize = (logoSize.value * .76f).sp, fontWeight = FontWeight.Black)
-        Text(
-            "▶",
-            modifier = Modifier.padding(start = logoSize * .28f, top = logoSize * .02f),
-            color = Color(0xFFF1F6FF),
-            fontSize = (logoSize.value * .27f).sp,
-            fontWeight = FontWeight.Black
-        )
-    }
+    Image(
+        painter = painterResource(id = R.drawable.ic_hayalos),
+        contentDescription = "HAYALOS LAUNCHER",
+        modifier = Modifier.size(logoSize),
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+    )
 }
