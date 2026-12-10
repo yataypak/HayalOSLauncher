@@ -1449,7 +1449,7 @@ private fun HayStoreDownloadsContent(
                             // Keep the verified APK record until the user clears it.
                             // If Android's installer is cancelled, the user can retry from Download Manager.
                             onMessage( if (apiDownload) "APK paket ve sürüm bilgileri doğrulandı. Android kurulum ekranı açıldı." else "APK imzası, paket adı ve sürümü doğrulandı. Android kurulum ekranı açıldı.")
-                        }.onFailure { onMessage( it.message ?: "Kurulum başlatılamadı." })
+                        }.onFailure { onMessage(it.message ?: "Kurulum başlatılamadı.") }
                     })
                 }
                 if (item.status == DownloadManager.STATUS_FAILED && pendingPrefs.getString("url_${item.id}", "").orEmpty().isNotBlank()) {
@@ -1486,7 +1486,7 @@ private fun HayStoreDownloadsContent(
                                 .remove("version_name_${item.id}").remove("url_${item.id}")
                                 .remove("apk_name_${item.id}").remove("api_${item.id}").apply()
                             onMessage( "${item.title} yeniden indiriliyor.")
-                        }.onFailure { onMessage( it.message ?: "İndirme yeniden başlatılamadı." })
+                        }.onFailure { onMessage(it.message ?: "İndirme yeniden başlatılamadı.") }
                     })
                 }
                 GlassButton(
@@ -1499,7 +1499,7 @@ private fun HayStoreDownloadsContent(
                                 .remove("package_${item.id}").remove("version_${item.id}")
                                 .remove("version_name_${item.id}").remove("url_${item.id}").remove("apk_name_${item.id}").remove("api_${item.id}").apply()
                             onMessage( if (item.status == DownloadManager.STATUS_SUCCESSFUL) "İndirme geçmişi temizlendi." else "İndirme iptal edildi.")
-                        }.onFailure { onMessage( it.message ?: "İndirme kaldırılamadı." })
+                        }.onFailure { onMessage(it.message ?: "İndirme kaldırılamadı.") }
                     }
                 )
             }
