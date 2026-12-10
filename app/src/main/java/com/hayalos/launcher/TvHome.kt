@@ -1530,7 +1530,7 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 @Composable
 private fun MosaicShelfDivider() {
     Box(
-        Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 2.dp).height(1.dp)
             .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x66B88618), Color(0xFFFFD45A), Color(0x66B88618), Color.Transparent)))
     )
 }
@@ -1565,107 +1565,103 @@ private fun MosaicContentShelf(
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
-        Box(
-            Modifier.width(if (compact) 42.dp else 52.dp).height(if (compact) 94.dp else 108.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xFF101827))
-                .border(1.dp, Color(0x66FFC400), RoundedCornerShape(6.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxHeight().width(1.dp)) {
-                drawLine(Color(0xFFFFC400).copy(alpha = .48f),
-                    androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
-                    androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
-                    1.dp.toPx())
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 when (title) {
                     "FİLMLER" -> Icons.Rounded.Movie
                     "DİZİLER" -> Icons.Rounded.LiveTv
                     else -> Icons.Rounded.LiveTv
                 },
-                contentDescription = title,
+                contentDescription = null,
                 tint = Color(0xFFFFD45A),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(19.dp)
+                modifier = Modifier.size(15.dp)
             )
-            Text(title, modifier = Modifier.align(Alignment.Center).padding(top = 13.dp).graphicsLayer { rotationZ = -90f },
-                color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black,
-                letterSpacing = 1.2.sp, maxLines = 1)
-            Text("${filteredEntries.size}", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
-                color = Color(0xFFFFD65C), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(7.dp))
+            Text(title, color = Color.White, fontSize = if (compact) 9.sp else 10.sp,
+                fontWeight = FontWeight.Black, letterSpacing = 1.25.sp)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f).height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color(0x99D6A83E), Color(0x22D6A83E), Color.Transparent))))
+            Spacer(Modifier.width(8.dp))
+            Text("${filteredEntries.size} içerik", color = Color(0xFF9EACC0), fontSize = 7.sp,
+                fontWeight = FontWeight.Medium)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(Modifier.fillMaxWidth().height(25.dp), verticalAlignment = Alignment.CenterVertically) {
-                LazyRow(
-                    modifier = Modifier.weight(1f).fillMaxHeight().focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(0.dp)
-                ) {
-            itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
-                val selected = selectedCategory == category
-                val categoryColor = HayalCategoryPalette[index % HayalCategoryPalette.size]
-                FocusBox(Modifier.height(24.dp).widthIn(min = 50.dp, max = 108.dp),
-                    HayalCategoryRibbonShape(),
-                    onClick = { selectedCategory = category }) { focused ->
-                    Box(
-                        Modifier.fillMaxSize().clip(HayalCategoryRibbonShape())
-                            .background(
-                                if (selected || focused) categoryColor
-                                else categoryColor.copy(alpha = .86f)
-                            )
-                            .border(
-                                if (focused) 2.dp else if (selected) 1.5.dp else .5.dp,
-                                if (focused) Color.White else Color.White.copy(alpha = .24f),
-                                HayalCategoryRibbonShape()
-                            )
-                            .padding(start = 7.dp, end = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(category, color = Color.White,
-                            fontSize = if (compact) 9.sp else 10.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
-                            maxLines = 1)
+        Row(Modifier.fillMaxWidth().height(25.dp), verticalAlignment = Alignment.CenterVertically) {
+            LazyRow(
+                modifier = Modifier.weight(1f).fillMaxHeight().focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
+                    val selected = selectedCategory == category
+                    val categoryColor = HayalCategoryPalette[index % HayalCategoryPalette.size]
+                    FocusBox(Modifier.height(23.dp).widthIn(min = 48.dp, max = 104.dp),
+                        HayalCategoryRibbonShape(),
+                        onClick = { selectedCategory = category }) { focused ->
+                        Box(
+                            Modifier.fillMaxSize().clip(HayalCategoryRibbonShape())
+                                .background(if (selected || focused) categoryColor else Color(0x661B2B42))
+                                .border(
+                                    if (focused) 1.7.dp else if (selected) 1.dp else .6.dp,
+                                    if (focused) Color.White else if (selected) categoryColor else Color.White.copy(alpha = .16f),
+                                    HayalCategoryRibbonShape()
+                                )
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(category, color = if (selected || focused) Color.White else Color(0xFFB9C7D9),
+                                fontSize = if (compact) 8.sp else 9.sp,
+                                fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Medium,
+                                maxLines = 1)
+                        }
                     }
                 }
-            }
-        }
             }
             if (actionLabel != null) {
-                FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
+                FocusBox(Modifier.height(22.dp).widthIn(min = 58.dp),
                     RoundedCornerShape(6.dp), onClick = onAction) { focused ->
-                    Box(Modifier.fillMaxSize().background(Color(0xFF171D28), RoundedCornerShape(6.dp))
+                    Box(Modifier.fillMaxSize()
+                        .background(Color(0xFF111D30), RoundedCornerShape(6.dp))
                         .border(1.dp, if (focused) Color(0xFFFFC400) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) Color(0xFFFFC400) else Color(0xFFB9C7D9), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                        .padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(actionLabel, color = if (focused) Color(0xFFFFC400) else Color(0xFFB9C7D9),
+                            fontSize = 7.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
+        }
         if (filteredEntries.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
-                .background(Color(0x441B2738)), contentAlignment = Alignment.CenterStart) {
-                Text(if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
-                    Modifier.padding(horizontal = 12.dp), color = Color(0xFF8F9DB0), fontSize = 8.sp, maxLines = 2)
+            Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp)
+                .clip(RoundedCornerShape(9.dp)).background(Color(0x441B2738)),
+                contentAlignment = Alignment.CenterStart) {
+                Text(
+                    if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek."
+                    else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
+                    Modifier.padding(horizontal = 12.dp), color = Color(0xFF8F9DB0), fontSize = 8.sp, maxLines = 2
+                )
             }
         } else {
             LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 96.dp else 124.dp } else { if (compact) 136.dp else 172.dp }).height(if (item.kind == "live") { if (compact) 54.dp else 68.dp } else { if (compact) 72.dp else 88.dp }),
-                        RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
+                    FocusBox(
+                        Modifier.width(if (item.kind == "live") { if (compact) 100.dp else 126.dp } else { if (compact) 148.dp else 176.dp })
+                            .height(if (item.kind == "live") { if (compact) 56.dp else 70.dp } else { if (compact) 82.dp else 98.dp }),
+                        RoundedCornerShape(8.dp),
+                        onClick = { onEntryClick?.invoke(item) ?: onAction() }
+                    ) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF1C2A3D), Color(0xFF080F1B))
-                                )
-                            )
-                            .border(
-                                if (focused) 2.dp else 1.dp,
-                                if (focused) Color(0xFFFFD45A) else Color(0x55D5A62A),
-                                RoundedCornerShape(7.dp)
-                            )) {
-                            if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
-                                modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
-                            else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
-                                tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF1C2A3D), Color(0xFF080F1B))))
+                            .border(if (focused) 2.dp else 1.dp,
+                                if (focused) Color(0xFFFFD45A) else Color(0x55D5A62A), RoundedCornerShape(8.dp))) {
+                            if (item.artwork.isNotBlank()) {
+                                AsyncImage(model = item.artwork, contentDescription = item.title,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
+                            } else {
+                                Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
+                                    tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+                            }
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000)))))
                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp)) {
                                 Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
@@ -1677,7 +1673,6 @@ private fun MosaicContentShelf(
                     }
                 }
             }
-        }
         }
     }
 }
@@ -1712,6 +1707,7 @@ private fun HayalTopNavItem(
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
             val displayLabel = if (shortLabels) when (label) {
+                "ANA SAYFA" -> "ANA"
                 "UYGULAMALAR" -> "UYG."
                 "HAYSTORE" -> "MAĞAZA"
                 "AYARLAR" -> "AYAR"
@@ -1768,7 +1764,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
                     Text("MERHABA", color = Color(0xFF78BFFF), fontSize = if (compact) 6.sp else 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                     Text(greeting(), color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.82f)) { ui.go("home") }
+                HayalTopNavItem("ANA SAYFA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.82f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("iptv") }
                 HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.12f)) { ui.goApps("Tümü") }
                 HayalTopNavItem("HAYSTORE", Icons.Rounded.Star, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.92f)) { ui.go("store") }
