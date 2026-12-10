@@ -1291,7 +1291,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         ) {
             val featured = movieItems.firstOrNull()
             FocusBox(
-                Modifier.weight(1f).fillMaxHeight(),
+                Modifier.weight(.92f).fillMaxHeight(),
                 RoundedCornerShape(15.dp),
                 onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
@@ -1307,19 +1307,38 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     }
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080D16)))))
                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("TÜM FİLMLER  •  KEŞFET", color = Color(0xFFFFD52E), fontSize = 8.sp, fontWeight = FontWeight.Black)
-                        Text(featured?.title ?: "Filmleri keşfet", color = Color.White,
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("♛", color = Color(0xFFFFC928), fontSize = 13.sp, fontWeight = FontWeight.Black)
+                            Text("ÖNE ÇIKAN", color = Color(0xFFFFD45A), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                        }
+                        Text(featured?.title ?: "Öne çıkan içerik", color = Color.White,
                             fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.padding(top = 3.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFC400)).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(13.dp))
-                            Text("İzle", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FocusBox(Modifier.height(27.dp).width(68.dp), RoundedCornerShape(18.dp), onClick = { openHomeMediaEntry(featured) }) { focusedAction ->
+                                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                                    .background(if (focusedAction) Color(0xFF258BFF) else Color(0xFF1648C9))
+                                    .border(1.dp, Color(0xFF36B7FF), RoundedCornerShape(18.dp)),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                    Text("İzle", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                            FocusBox(Modifier.height(27.dp).width(78.dp), RoundedCornerShape(18.dp), onClick = { openHomeMediaEntry(featured) }) { focusedAction ->
+                                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                                    .background(if (focusedAction) Color(0x664F83B8) else Color(0xAA111D30))
+                                    .border(1.dp, Color.White.copy(alpha = .20f), RoundedCornerShape(18.dp)),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                    Icon(Icons.Rounded.Info, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                    Text("Detaylar", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1.28f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFFC400)))
                     Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
@@ -1344,8 +1363,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             modifier = Modifier.align(Alignment.Center).size(22.dp))
                                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
                                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(5.dp)) {
-                                            Text(item.title, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
-                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(item.title, Modifier.weight(1f), color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                val percent = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                                                Text("%" + (percent * 100).toInt(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                                            }
                                             val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                                             if (progress > 0f) {
                                                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .28f))) {
@@ -1654,7 +1677,7 @@ private fun MosaicContentShelf(
         } else {
             LazyRow(state = posterRowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 132.dp else 158.dp } else { if (compact) 145.dp else 188.dp }).height(if (item.kind == "live") { if (compact) 58.dp else 72.dp } else { if (compact) 72.dp else 88.dp }),
+                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 96.dp else 124.dp } else { if (compact) 136.dp else 172.dp }).height(if (item.kind == "live") { if (compact) 54.dp else 68.dp } else { if (compact) 72.dp else 88.dp }),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
@@ -1794,6 +1817,11 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
 @Composable
 private fun ReferenceQuickDock(ui: UiCtx, modifier: Modifier = Modifier, compact: Boolean) {
     val quickApps = (ui.favorites + ui.top + ui.recents + ui.apps)
+        .filter { app ->
+            val label = app.label.lowercase(Locale.ROOT).replace(" ", "")
+            listOf("youtube", "netflix", "disney+", "disneyplus", "primevideo", "amazonprimevideo", "blutv", "exxen")
+                .any { label.contains(it.replace(" ", "")) }
+        }
         .distinctBy { it.pkg }.take(6)
     Row(
         modifier.clip(RoundedCornerShape(22.dp))
