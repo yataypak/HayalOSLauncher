@@ -1,0 +1,102 @@
+name: HayalOS Old Actions Cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true = preview only; false = delete selected old runs"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: hayalos-actions-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preview or delete old workflow runs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const screenshotWorkflowId = 441064110;
+            const apkWorkflowId = 437474121;
+            const dryRun = String(context.payload.inputs?.dry_run ?? "true") === "true";
+            const explicitKeep = new Set(["48495645139", "48524212567"]);
+
+            async function allRuns(workflow_id) {
+              const result = await github.paginate(
+                github.rest.actions.listWorkflowRunsForRepo,
+                { owner, repo, workflow_id, per_page: 100 }
+              );
+              return result;
+            }
+
+            const [screenshotRuns, apkRuns] = await Promise.all([
+              allRuns(screenshotWorkflowId),
+              allRuns(apkWorkflowId)
+            ]);
+
+            const successfulApkRuns = apkRuns
+              .filter(r => r.status === "completed" && r.conclusion === "success")
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+            const keep = new Set([
+              ...explicitKeep,
+              ...successfulApkRuns.slice(0, 5).map(r => String(r.id))
+            ]);
+
+            const targets = [
+              ...screenshotRuns
+                .filter(r => r.status === "completed")
+                .map(r => ({ id: r.id, workflow: "screenshot", title: r.name, conclusion: r.conclusion })),
+              ...apkRuns
+                .filter(r => r.status === "completed" && !keep.has(String(r.id)))
+                .map(r => ({ id: r.id, workflow: "APK", title: r.name, conclusion: r.conclusion }))
+            ];
+
+            core.info(`Mode: ${dryRun ? "DRY RUN — no deletion" : "DELETE"}`);
+            core.info(`Screenshot workflow completed runs: ${screenshotRuns.filter(r => r.status === "completed").length}`);
+            core.info(`APK successful runs preserved: ${keep.size}`);
+            core.info(`Selected completed runs: ${targets.length}`);
+            core.info("Preserved APK run IDs: " + [...keep].join(", "));
+
+            if (dryRun) {
+              for (const item of targets.slice(0, 200)) {
+                core.info(`Would delete #${item.id} [${item.workflow}] ${item.title} — ${item.conclusion}`);
+              }
+              if (targets.length > 200) core.info(`Additional selected runs not printed: ${targets.length - 200}`);
+              core.notice("Preview only. No workflow runs were deleted. Review this report, then rerun with dry_run=false to delete.");
+              return;
+            }
+
+            try {
+              await github.rest.actions.disableWorkflow({ owner, repo, workflow_id: screenshotWorkflowId });
+              core.info("Disabled the old screenshot workflow.");
+            } catch (error) {
+              core.warning("Could not disable screenshot workflow: " + error.message);
+            }
+
+            let deleted = 0;
+            const failures = [];
+            for (const item of targets) {
+              try {
+                await github.rest.actions.deleteWorkflowRun({ owner, repo, run_id: item.id });
+                deleted++;
+                core.info(`Deleted run #${item.id} [${item.workflow}]`);
+              } catch (error) {
+                failures.push({ id: item.id, message: error.message });
+                core.warning(`Could not delete run #${item.id}: ${error.message}`);
+              }
+            }
+
+            core.notice(`Cleanup finished. Deleted: ${deleted}. Failed: ${failures.length}. Preserved APK successes: ${keep.size}.`);
+            if (failures.length) core.setFailed(`${failures.length} run(s) could not be deleted. See warnings above.`);
