@@ -1820,7 +1820,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         )
     } else {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 760.dp
+        // Telefon yatay konumda geniş görünse de kullanılabilir yükseklik sınırlıdır.
+        val compact = maxWidth < 900.dp || maxHeight < 600.dp
         Column(Modifier.fillMaxSize().padding(if (compact) 10.dp else 16.dp)) {
             HayalSectionHeader(
                 if (settingsOnly || tab == "settings") "Canlı TV Ayarları" else "Canlı TV",
