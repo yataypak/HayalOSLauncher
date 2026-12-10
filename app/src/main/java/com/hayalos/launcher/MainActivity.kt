@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -635,29 +636,125 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 }
 @Composable
 private fun HayalBootScreenOverlay() {
+    val motion = androidx.compose.animation.core.rememberInfiniteTransition()
+    val pulse by motion.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.045f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(1050),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        )
+    )
+    val orbit by motion.animateFloat(
+        initialValue = -9f,
+        targetValue = 9f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(1900),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        )
+    )
+    val shimmer by motion.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(900),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        )
+    )
     Box(
         modifier = Modifier.fillMaxSize().background(
-            Brush.linearGradient(listOf(Color(0xFF05070B), Color(0xFF102820), Color(0xFF080D16)))
+            Brush.verticalGradient(
+                listOf(Color(0xFF020611), Color(0xFF07172D), Color(0xFF020611))
+            )
         ),
         contentAlignment = Alignment.Center
     ) {
+        // Subtle cinematic light beams behind the brand mark.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(
+                    listOf(Color(0x33218DFF), Color.Transparent),
+                    radius = 760f
+                )
+            )
+        )
         Column(
             modifier = Modifier.padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
-                modifier = Modifier.size(124.dp).clip(RoundedCornerShape(34.dp)).background(
-                    Brush.linearGradient(listOf(Color(0xFF1D9A69), Color(0xFF1767A5)))
-                ),
+                modifier = Modifier
+                    .size(142.dp)
+                    .graphicsLayer {
+                        scaleX = pulse
+                        scaleY = pulse
+                        rotationZ = orbit
+                    }
+                    .clip(RoundedCornerShape(38.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF123B70), Color(0xFF071329), Color(0xFF10213C))
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Text("H", color = Color.White, fontSize = 66.sp, fontWeight = FontWeight.Black)
+                Text("H", color = Color(0xFFF1F6FF), fontSize = 88.sp, fontWeight = FontWeight.Black)
+                Text(
+                    "▶",
+                    modifier = Modifier.padding(start = 49.dp, top = 4.dp),
+                    color = Color(0xFFFFB52E),
+                    fontSize = 31.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    "◜",
+                    modifier = Modifier.padding(start = 2.dp, top = 1.dp),
+                    color = Color(0xFFFFC247).copy(alpha = shimmer),
+                    fontSize = 112.sp,
+                    fontWeight = FontWeight.Light
+                )
             }
-            Spacer(Modifier.height(26.dp))
-            Text("HAYALOS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
-            Spacer(Modifier.height(8.dp))
-            Text("AKILLI TV DENEYİMİ", color = Color(0xFFB7D8CA), fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+            Spacer(Modifier.height(30.dp))
+            Text(
+                "HAYALOS",
+                color = Color.White,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 6.sp
+            )
+            Text(
+                "LAUNCHER",
+                color = Color(0xFFFFB52E),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 7.sp
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "Daha Fazlası İçin...",
+                color = Color(0xFFB8CBE5),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(Modifier.height(30.dp))
+            Box(
+                Modifier.size(width = 112.dp, height = 3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF19304F))
+            ) {
+                Box(
+                    Modifier.fillMaxSize(0.62f)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF168DFF), Color(0xFFFFB52E))
+                            )
+                        )
+                        .graphicsLayer { alpha = shimmer }
+                )
+            }
         }
     }
 }
