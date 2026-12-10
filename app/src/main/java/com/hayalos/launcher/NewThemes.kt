@@ -108,57 +108,6 @@ private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: 
 }
 
 @Composable
-fun HorizonHome(ui: UiCtx) {
-    val c = ui.cfg
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-            HLogo(40.dp); Spacer(Modifier.width(18.dp))
-            Column {
-                Text("HORIZON", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                if (c.wClock.value) ClockBlock(ui, 34.sp, dateSize = 9.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            if (c.wWeather.value) WeatherPanel(ui, Modifier.width(190.dp).height(58.dp))
-            StatusIcons(ui)
-        }
-        if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.fillMaxWidth().weight(.9f))
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (c.wFav.value) AppRowPanel(ui, "Sık kullandıkların", ui.favorites, "Henüz favori eklenmedi.", Modifier.weight(1f).fillMaxHeight(), 42.dp)
-            if (c.wRecent.value) AppRowPanel(ui, "Son açılanlar", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(1f).fillMaxHeight(), 42.dp)
-        }
-        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 38.dp)
-    }
-}
-
-@Composable
-fun AtlasHome(ui: UiCtx) {
-    val c = ui.cfg
-    val context = LocalContext.current
-    val media = remember(context) { IptvHomeContentRepository.read(context) }
-    val films = media.filter { it.kind == "movie" || it.kind == "series" }.take(18)
-    val live = media.filter { it.kind == "live" }.take(18)
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-            HLogo(38.dp); Spacer(Modifier.width(12.dp))
-            Column { Text("ATLAS", color = LocalTheme.current.hues.a, fontSize = 11.sp, letterSpacing = 4.sp); Text("Keşfet • İzle • Devam et", color = Ink.muted, fontSize = 9.sp) }
-            Spacer(Modifier.weight(1f)); if (c.wClock.value) ClockBlock(ui, 22.sp); StatusIcons(ui)
-        }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(.9f).fillMaxWidth())
-                ThemeMediaShelf("Filmler ve diziler", films, Modifier.weight(1.1f).fillMaxWidth(), ui)
-                ThemeMediaShelf("Canlı TV kanalları", live, Modifier.weight(1f).fillMaxWidth(), ui)
-            }
-            Column(Modifier.weight(.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth())
-                if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.1f).fillMaxWidth(), fullDashboard = true)
-                if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 36.dp)
-            }
-        }
-    }
-}
-
-@Composable
 fun ZenHome(ui: UiCtx) {
     val c = ui.cfg
     Column(Modifier.fillMaxSize().padding(horizontal = 34.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
