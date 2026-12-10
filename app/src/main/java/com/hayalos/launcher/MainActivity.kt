@@ -711,7 +711,7 @@ private fun HayalBootScreenOverlay() {
                     Text(
                         "▶",
                         modifier = Modifier.padding(start = 49.dp, top = 4.dp),
-                        color = Color(0xFFF1F6FF),
+                        color = Color(0xFFFFC247),
                         fontSize = 31.sp,
                         fontWeight = FontWeight.Black
                     )
@@ -720,7 +720,19 @@ private fun HayalBootScreenOverlay() {
             Spacer(Modifier.height(30.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("HAYAL", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp)
-                Text("O", color = Color(0xFFFFC247), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                Box(
+                    modifier = Modifier.size(width = 34.dp, height = 42.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("O", color = Color(0xFFFFC247), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        "▶",
+                        color = Color(0xFF071329),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(start = 1.dp, top = 1.dp)
+                    )
+                }
                 Text("S", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
             }
             Text(
