@@ -132,6 +132,9 @@ internal class ApkDownloader(
             var copied = offset
 
             RandomAccessFile(part, "rw").use { file ->
+                // If the server ignores Range and returns 200, discard stale partial bytes first.
+                // Otherwise a previous longer .part file leaves trailing garbage after the new body.
+                file.setLength(offset)
                 file.seek(offset)
                 val source = body.source()
                 val buffer = ByteArray(IO_BUFFER_BYTES)
