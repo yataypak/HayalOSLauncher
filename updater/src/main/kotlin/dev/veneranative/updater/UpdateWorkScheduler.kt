@@ -33,7 +33,7 @@ internal class UpdateWorkScheduler(val workName: String) {
         targetName: String,
         scope: String,
         strings: UpdaterStrings,
-    ) {
+    ): java.util.UUID {
         val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
             .setInputData(
                 workDataOf(
@@ -50,6 +50,7 @@ internal class UpdateWorkScheduler(val workName: String) {
             .build()
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(workName, ExistingWorkPolicy.REPLACE, request)
+        return request.id
     }
 
     fun cancel(context: Context): Operation =
