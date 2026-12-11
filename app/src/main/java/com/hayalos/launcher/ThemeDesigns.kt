@@ -29,7 +29,7 @@ data class ThemeDesignSpec(
 private val specs = listOf(
  ThemeDesignSpec("world-cosmos","gezegen-yörünge",0,1,2,0,"GALAKTİK KEŞİF","✦"),
  ThemeDesignSpec("world-wild-nature","yaprak-damarı",1,2,3,1,"DOĞANIN İÇİNDEN","❧"),
- ThemeDesignSpec("world-living","ev-sıcaklığı",2,3,0,2,"YAŞAM ALANI","⌂"),
+ ThemeDesignSpec("world-living","ev-sıcaklığı",3,3,0,3,"YAŞAM ALANI","⌂"),
  ThemeDesignSpec("world-nexus-tech","devre-izleri",3,4,4,3,"TEKNOLOJİ MERKEZİ","⌘"),
  ThemeDesignSpec("world-ancient-world","antik-taş",4,5,5,4,"TARİHİN İZİNDE","✥"),
  ThemeDesignSpec("world-movie-studio","film-şeridi",5,6,6,5,"SİNEMA SAHNESİ","▣"),
