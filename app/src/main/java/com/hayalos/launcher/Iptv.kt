@@ -937,6 +937,32 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         return result.takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * Kanal adında/kategorisinde geçen 'Dizi' veya 'Film' kelimesi tek başına içerik türü değildir.
+     * Önce açık tür ve Xtream URL yolu, sonra canlı akış uzantısı, en son VOD kategorisi değerlendirilir.
+     */
+    private fun classifyHomeMediaKind(typeHint: String, group: String, name: String, rawUrl: String): String {
+        val hint = typeHint.trim().lowercase(Locale.ROOT).replace('_', ' ').replace('-', ' ')
+        val groupText = group.trim().lowercase(Locale.ROOT).replace('_', ' ').replace('-', ' ')
+        val cleanUrl = rawUrl.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
+        val path = runCatching { Uri.parse(cleanUrl).path.orEmpty() }.getOrDefault(cleanUrl)
+        val extension = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        if (hint in setOf("live", "channel", "tv", "tv channel", "linear", "canli", "canlı")) return "live"
+        if (hint in setOf("movie", "film", "vod", "video on demand")) return "movie"
+        if (hint in setOf("series", "tv show", "show", "episode", "season", "dizi")) return "series"
+        if (Regex("(^|/)live(/|$)").containsMatchIn(path)) return "live"
+        if (Regex("(^|/)movie(/|$)").containsMatchIn(path)) return "movie"
+        if (Regex("(^|/)series(/|$)").containsMatchIn(path)) return "series"
+        if (extension in setOf("ts", "m3u8", "aac", "mp3", "mpd")) return "live"
+        if (Regex("(?i)(^|[ ._-])(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})([ ._-]|$)").containsMatchIn(name)) return "series"
+        val isSeriesGroup = listOf("series", "dizi", "season", "sezon", "tv show").any { groupText.contains(it) }
+        val isMovieGroup = listOf("movie", "film", "filmler", "vod", "sinema", "video on demand").any { groupText.contains(it) }
+        val videoExtension = extension in setOf("mp4", "mkv", "avi", "mov", "m4v", "wmv", "webm")
+        if (isSeriesGroup && (videoExtension || extension.isBlank())) return "series"
+        if (isMovieGroup && (videoExtension || extension.isBlank())) return "movie"
+        if (videoExtension) return "movie"
+        return "live"
+    }
     private fun parseJsonPlaylist(text: String): List<IptvEntry> {
         val root: Any = try {
             if (text.trimStart().startsWith("[")) JSONArray(text) else JSONObject(text)
@@ -967,12 +993,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     val channelId = field(value, listOf("channel", "channel_id", "tvg-id", "tvg_id", "epg_id"))
                     val hint = field(value, listOf("type", "kind", "media_type", "content_type")).lowercase()
                     if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
-                        val lower = (hint + " " + group + " " + name).lowercase()
-                        val kind = when {
-                            listOf("series", "episode", "dizi", "season", "sezon").any { lower.contains(it) } || Regex("(?i)(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})").containsMatchIn(lower) -> "series"
-                            listOf("movie", "film", "vod").any { lower.contains(it) } -> "movie"
-                            else -> "live"
-                        }
+                        val kind = classifyHomeMediaKind(hint, group, name, url)
                         result.add(IptvEntry(
                             id = "json-" + result.size + "-" + url.hashCode(),
                             name = name.ifBlank { url.substringAfterLast('/').substringBefore('?').ifBlank { "İçerik " + (result.size + 1) } },
@@ -1063,15 +1084,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     }
                     val typeHint = listOf("type", "tvg-type", "media-type", "content-type", "kind")
                         .mapNotNull { metadata[it] }.joinToString(" ")
-                    val lower = (typeHint + " " + info + " " + group + " " + channelName + " " + line).lowercase(Locale.ROOT)
-                    val extension = line.substringBefore('?').substringAfterLast('.', "").lowercase(Locale.ROOT)
-                    val kind = when {
-                        listOf("series", "episode", "dizi", "sezon", "bölüm", "season", "tvshow", "tv-show").any { lower.contains(it) } ||
-                            Regex("(?i)(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})").containsMatchIn(lower) -> "series"
-                        listOf("movie", "film", "vod", "sinema", "video-on-demand").any { lower.contains(it) } ||
-                            extension in setOf("mp4", "mkv", "avi", "mov", "m4v") -> "movie"
-                        else -> "live"
-                    }
+                    val kind = classifyHomeMediaKind(typeHint, group, channelName, line)
                     result.add(
                         IptvEntry(
                             id = "m3u-" + result.size + "-" + line.hashCode(),
