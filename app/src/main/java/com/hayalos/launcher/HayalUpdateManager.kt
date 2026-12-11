@@ -671,7 +671,7 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            prefs.edit().remove("install_confirmation_intent").remove("install_session_id").putString("install_state", "completed")
+            prefs.edit().remove("install_confirmation_intent").remove("install_session_id").remove("pending_apk_path").remove("pending_install_tag").putString("install_state", "completed")
                 .putString("install_message", "Android yeni HayalOS sürümünü kurdu ve uygulamayı değiştirdi.")
                 .putInt("install_status_code", PackageInstaller.STATUS_SUCCESS).apply()
             HayalUpdateManager.recordInstallOutcome(context, "completed", "Android yeni HayalOS sürümünü kurdu ve uygulamayı değiştirdi.")
