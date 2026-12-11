@@ -3,7 +3,6 @@ package com.hayalos.launcher
 import android.content.Context
 import android.os.Build
 import dev.veneranative.updater.InstallResult
-import dev.veneranative.updater.ReleaseAsset
 import dev.veneranative.updater.Updater
 import dev.veneranative.updater.UpdaterConfig
 import dev.veneranative.updater.UpdaterStrings
@@ -91,27 +90,30 @@ internal object HayalUpdaterEngine {
                 require(release.sha256.matches(Regex("[a-f0-9]{64}"))) {
                     "SHA-256 doğrulama bilgisi bulunamadı. Kurulum güvenlik nedeniyle durduruldu."
                 }
-                val assetName = release.apkUrl.substringBefore('?').substringAfterLast('/').ifBlank {
-                    "HayalOS-${release.tag}.apk"
-                }
-                val asset = ReleaseAsset(
-                    name = assetName,
-                    downloadUrl = release.apkUrl,
-                    sizeBytes = release.apkSize,
-                    contentType = "application/vnd.android.package-archive"
-                )
                 val client = updater(context)
                 HayalUpdateManager.recordHistory(context, release, "downloading", "APK güvenli indirme motoruyla indiriliyor.", 0)
                 HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", release.tag, 0, true)
 
-                // Use the in-process resumable downloader for the user-triggered update.
-                // WorkManager's unique-work replacement/observation can race on fast retries;
-                // the downloader itself preserves .part and resumes with HTTP Range.
-                val apk = client.download(asset) { progress ->
-                    val percent = ((progress.fraction ?: 0f) * 100f).toInt().coerceIn(0, 100)
-                    onProgress(percent)
-                    HayalUpdateManager.recordHistory(context, release, "downloading", "APK indiriliyor.", percent)
-                    HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", "$percent% • ${release.tag}", percent, true)
+                // Download directly to app cache with resumable HTTP Range support.
+                // This avoids WorkManager/library scheduling races when the user presses Güncelle.
+                val updateDir = File(context.cacheDir, "hayalos-updates").apply {
+                    require(exists() || mkdirs()) { "Güncelleme klasörü oluşturulamadı." }
+                }
+                val safeTag = release.tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val partialApk = File(updateDir, "$safeTag.apk.part")
+                val apk = File(updateDir, "$safeTag.apk")
+                if (apk.exists() && apk.length() != release.apkSize) apk.delete()
+                if (apk.isFile && apk.length() == release.apkSize &&
+                    HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true)
+                ) {
+                    onProgress(80)
+                } else {
+                    HayalUpdateManager.downloadVerifiedApk(release, partialApk) { percent ->
+                        onProgress(percent)
+                        HayalUpdateManager.recordHistory(context, release, "downloading", "APK indiriliyor.", percent)
+                        HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", "$percent% • ${release.tag}", percent, true)
+                    }
+                    require(partialApk.renameTo(apk)) { "İndirilen APK tamamlandı ancak dosya kaydedilemedi." }
                 }
                 require(apk.isFile && apk.length() == release.apkSize) {
                     "İndirilen APK boyutu yayın bilgisiyle eşleşmiyor."
