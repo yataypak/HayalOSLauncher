@@ -3,6 +3,8 @@ package com.hayalos.launcher
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,6 +93,15 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var contentChecking by remember { mutableStateOf(false) }
     var contentMessage by remember { mutableStateOf("İçerik katalogları kontrol edilmeyi bekliyor.") }
     var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(context)) }
+
+    DisposableEffect(context) {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { refreshKey++ }
+        }
+        runCatching { connectivity?.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { connectivity?.unregisterNetworkCallback(callback) } }
+    }
 
     LaunchedEffect(refreshKey) {
         checking = true
