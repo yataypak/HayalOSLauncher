@@ -22,6 +22,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
+        <receiver android:name="dev.veneranative.updater.InstallStatusReceiver" android:exported="false" />
         <!-- WorkManager owns this service; API 34+ requires the foreground service type on the
              merged service entry, and `merge` lets a consumer that already declared it keep its
              own attributes. -->
