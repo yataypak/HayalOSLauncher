@@ -116,7 +116,7 @@ jobs:
       - name: Publish signed debug build for in-app debug updates
         if: ${{ steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Debug Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. APK Actions artifact olarak korundu."
@@ -166,7 +166,7 @@ jobs:
       - name: Update permanent latest debug APK link
         if: ${{ steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Sabit debug APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
@@ -239,7 +239,7 @@ jobs:
       - name: Publish signed build for optional in-app update
         if: ${{ steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. İmzalı APK Actions artifact olarak korundu."
@@ -289,7 +289,7 @@ jobs:
       - name: Update permanent latest signed APK link
         if: ${{ steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Sabit imzalı APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
