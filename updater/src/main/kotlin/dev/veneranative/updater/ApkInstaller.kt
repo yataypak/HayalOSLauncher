@@ -27,7 +27,7 @@ internal class ApkInstaller(private val authority: String) {
                     FileInputStream(apk).use { it.copyTo(output, 64 * 1024) }
                     session.fsync(output)
                 }
-                val callback = Intent(context, InstallStatusReceiver::class.java)
+                val callback = Intent().setClassName(context.packageName, "dev.veneranative.updater.InstallStatusReceiver")
                     .setAction(ACTION_INSTALL_STATUS).putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
