@@ -154,7 +154,7 @@ private fun CompactStatusChip(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .17f), hues.b.copy(alpha = .12f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current), if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))))
-                .border(1.dp, if (focused) hues.a.copy(alpha = 0.95f) else if (glassTheme) hues.b.copy(alpha = .45f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                .border(1.dp, if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .72f), hues.b.copy(alpha = if (focused) .9f else .48f), hues.c.copy(alpha = if (focused) .85f else .42f))) else Brush.horizontalGradient(listOf(if (focused) hues.a.copy(alpha = .95f) else Color.White.copy(alpha = .10f), if (focused) hues.a.copy(alpha = .95f) else Color.White.copy(alpha = .10f))), RoundedCornerShape(12.dp))
                 .padding(horizontal = if (iconOnly) 0.dp else 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -178,7 +178,7 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                 .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .13f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
-                .border(1.dp, if (focused) hues.a else if (glassTheme) hues.b.copy(alpha = .55f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
+                .border(1.dp, if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .78f), hues.b.copy(alpha = .62f), hues.c.copy(alpha = .58f))) else Brush.horizontalGradient(listOf(if (focused) hues.a else Color.White.copy(alpha = .13f), if (focused) hues.a else Color.White.copy(alpha = .13f))), RoundedCornerShape(10.dp))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -355,7 +355,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(6.dp), onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
             .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = .16f) else Color.Transparent, if (focused) hues.a.copy(alpha = .16f) else Color.Transparent)))
-            .border(if (glassTheme) 1.dp else 0.dp, hues.c.copy(alpha = if (focused) .8f else .32f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+            .border(if (glassTheme) 1.dp else 0.dp, if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .72f), hues.b.copy(alpha = .65f), hues.c.copy(alpha = .58f))) else hues.c.copy(alpha = if (focused) .8f else .32f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (tiny) 13.dp else if (ultraCompact) 15.dp else if (compact) 17.dp else 19.dp))
         }
     }
