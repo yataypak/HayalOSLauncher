@@ -51,6 +51,33 @@ internal object HayalUpdaterEngine {
         }
     }
 
+    fun launchPendingInstall(context: Context): String {
+        val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            val message = "APK yükleme izni henüz verilmedi. Ayarlar bölümünden HayalOS için izin ver."
+            prefs.edit().putString("install_state", "permission_required").putString("install_message", message).apply()
+            return message
+        }
+        val path = prefs.getString("pending_apk_path", null)
+            ?: return "Doğrulanmış APK bulunamadı. Güncellemeyi yeniden indir."
+        val apk = File(path)
+        if (!apk.isFile) return "İndirilen APK önbellekte bulunamadı. Güncellemeyi yeniden indir."
+        return when (val result = updater(context).install(apk)) {
+            InstallResult.Launched -> {
+                val message = "Android kurulum ekranı açıldı. Güncellemeyi onayla."
+                prefs.edit().putString("install_state", "awaiting_confirmation").putString("install_message", message).apply()
+                message
+            }
+            is InstallResult.Failure -> {
+                val message = "Android kurulum ekranı açılamadı: ${result.message}"
+                prefs.edit().putString("install_state", "failed").putString("install_message", message).apply()
+                message
+            }
+        }
+    }
+
     suspend fun downloadAndInstall(
         context: Context,
         release: HayalUpdateRelease,
