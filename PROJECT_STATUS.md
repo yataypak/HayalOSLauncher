@@ -46,7 +46,7 @@
 - [ ] TV/telefon üzerinde üst menü, durum araçları, hızlı ayarlar ve bildirim paneli için gerçek cihaz testi.
 - [x] Kanallar rafında favori yoksa kullanılabilir IPTV kanallarını göster; favoriler varsa favorileri öne al.
   - Commit: `58acf0b51bf32111ec7263a32b8589f59f93fb25`
-  - Build #2360: Run ID `48874884412`, derleme devam ediyor.
+  - Build #2360: Run ID `48874884412`, Debug + imzalı Release + imza sertifikası doğrulama + APK yayınlama başarılı.
 - [~] Afiş, film, dizi, kanal ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
   - GitHub örnek incelemesi: Lite Home Launcher, TMDB + Stremio Cinemeta metadata ve ayrı görsel önbelleği kullanıyor: https://github.com/madeinusmate/android-tv-lite-launcher
   - Stremio katalog modeli: içerik başlığı/türü/poster URL'si metadata kaydından geliyor: https://github.com/Stremio/stremio-addon-guide/blob/master/docs/step3.md
@@ -55,12 +55,21 @@
   - Kod commitleri: 515e9d232c54127cd7aec38bb56d90eb9b422956, 9e47226ae7184be9ee1b1e7f8db91596da342263, 57997ebc9c6e269de6426890430ba5db7e9fb516, 44d08824ceee5331ebc07111a81f44e9b2e0a526.
   - Build #2363: Run ID 48875360961, önceki poster kodu için derleme devam ediyor.
   - Build #2364: Run ID 48875398156, eşzamanlı poster yükleme güncellemesini içeren ara commit için derleme devam ediyor.
-  - Build #2365: Run ID 48875529832, en son poster kodunu içeren commit için derleme devam ediyor.
+  - Build #2365: Run ID 48875529832, poster kodu derlemesi devam ediyor.
 - [x] Devam Et TV Provider kartları için doğrudan içerik bağlantısı düzeltildi: varsa `intentUri` açılıyor, açılamazsa uygulama paketi yedeği kullanılıyor.
   - Dosya: `app/src/main/java/com/hayalos/launcher/TvHome.kt`
   - Commit: `c5231ff11e60912f44f8547955de1dce611444ac`
   - Build #2359: Run ID `48874026539`, son kontrol `in_progress`.
   - Gerçek cihaz testi bekliyor.
+- [~] Uygulama içi Güncelle butonunun indirme/kurulum akışını düzelt.
+  - Kök neden 1: İmzalı Release güncellemeleri ayrı `ci` kanalında ve GitHub Releases API'nin ilk 100 kaydı yalnızca daha yeni `debug` yayınlarından oluşabiliyor. Tek sayfa sorgusu, 4.4.0-ci.1839 gibi Release kurulumlarının daha yeni imzalı sürümü bulmasını engelliyordu.
+  - Düzeltme: `HayalUpdateManager.requestCatalog` artık kurulu paketin kanalını belirliyor ve o kanala ait en yeni yayın sayfasını bulana kadar sayfalı Releases API sorgusu yapıyor. Mevcut imza/SHA-256 doğrulaması korunuyor.
+  - Kök neden 2: Güncelleme APK'sı `cacheDir/hayalos-updates/` içine indiriliyor; FileProvider yalnızca `cacheDir/updater/` yolunu açıyordu. Bu nedenle Android kurulum ekranına APK URI'si verilirken dosya sağlayıcı erişim hatası oluşabiliyordu.
+  - Düzeltme: `updater_file_paths.xml` içine `hayalos-updates/` cache yolu eklendi.
+  - Gerçek GitHub doğrulaması: `v4.4.0-ci.2359` imzalı Release yayını sayfa 2'de bulundu; APK varlığı `HayalOS-4.4.0-ci.2359.apk`, SHA-256 mevcut.
+  - Commitler: `0c4ce508d4693d2c7fb4f2aa5ed3d5fa8bbf6671`, `31b0ee1cc22482d3069471eafc1d2e3327191ab5`, `2209f0f5ec5ee0823b82c020b9430544bb5aec11`, `ab89e16ef6513ccca781f9091766218d5628a539`.
+  - Build #2368: Run ID `48876165869`, son FileProvider düzeltmesiyle derleme devam ediyor; TV cihazında uygulama içi kurulum testi bekliyor.
+
 - [ ] Dock, uygulama kısayolları ve D-pad odak sırasını denetle.
 - [ ] Taşma, kırpılma, yanlış hizalama, okunabilirlik ve ekran boyutu sorunlarını düzelt.
 - [ ] Ana sayfa denetimi tamamlanınca Ayarlar aşamasına geç.
@@ -163,12 +172,15 @@ Durum: Bekliyor.
 - #2357 — HayStore imza düzeltmesi tetikleyici derlemesi: başarılı.
 - #2358 — Ana sayfa Ara/SU ayrımı: Debug + imzalı Release başarılı; gerçek cihaz testi bekliyor.
 - #2359 — Devam Et TV içerik bağlantısı: Debug + imzalı Release başarılı; cihaz testi bekliyor.
-- #2360 — Favori yokken Kanallar rafında tüm kullanılabilir IPTV kanallarını gösterme: derleme devam ediyor.
+- #2360 — Favori yokken Kanallar rafında tüm kullanılabilir IPTV kanallarını gösterme: Debug + imzalı Release başarılı.
 - #2363 — Cinemeta/iTunes afiş eşleştirme güncellemesi: Run ID `48875360961`, derleme devam ediyor.
 - #2364 — Eşzamanlı poster çözümleme güncellemesi: Run ID `48875398156`, derleme devam ediyor.
-- #2365 — Yayınlanan TV/MediaSession içerikleri için eşzamanlı poster çözümleme: Run ID `48875529832`, derleme devam ediyor.
+- #2365 — Yayınlanan TV/MediaSession içerikleri için eşzamanlı poster çözümleme: Run ID `48875529832`, önceki derleme çalışması.
+- #2366 — Kanal bazlı Release sayfalama düzeltmesi: Run ID `48876121053`, derleme devam ediyor.
+- #2367 — Kanal etiket regex düzeltmesi: Run ID `48876161099`, derleme devam ediyor.
+- #2368 — FileProvider güncelleme APK yolu düzeltmesi: Run ID `48876165869`, derleme devam ediyor.
 - Son UI commit: `c786d2ce5457cf389a08f90bf4d91d823e3d441d`
 - Takip dosyası güncellemesi, uygulama kaynaklarını değiştirmez ve APK derlemesi tetiklemez.
 
 ## Son oturum notu
-Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. Medya kartı denetiminde TV Provider kartlarının intent_uri bağlantısını kullanmama sorunu bulundu ve düzeltildi (c5231ff); Build #2359 başarılı. Kanallar rafının yalnızca favorileri gösterdiği ve favori yoksa boş kaldığı bulundu; kullanılabilir tüm kanallara geri dönüş eklendi (58acf0b). Build #2360 devam ediyor. Poster araştırmasında açık kaynak Lite Home Launcher'ın TMDB/Cinemeta yaklaşımı incelendi; HayalOS'ta tür bazlı Cinemeta araması, iTunes yedeği, başlık doğrulaması ve eşzamanlı poster çözümlemesi eklendi. Build #2363, #2364 ve #2365 devam ediyor; #2365 son poster kodunu içeriyor. Sıradaki görev: son commitin derlemesini doğrulamak, poster eşleşme/boş durumlarını denetlemek ve uygulama bazlı katalog erişimi sınırlarını sürdürmek. Tema ve onaylı tasarım korunacak.
+Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. Medya kartı denetiminde TV Provider kartlarının intent_uri bağlantısını kullanmama sorunu bulundu ve düzeltildi (c5231ff); Build #2359 başarılı. Kanallar rafının yalnızca favorileri gösterdiği ve favori yoksa boş kaldığı bulundu; kullanılabilir tüm kanallara geri dönüş eklendi (58acf0b). Build #2360 başarılı. Güncelleme butonu denetiminde iki sorun bulundu: Releases API'nin ilk 100 kaydı debug yayınlarıyla dolduğu için imzalı ci kanalını bulamaması ve indirilen APK'nın FileProvider tarafından izin verilen cache dizininin dışında kalması. Kanal sayfalaması ve FileProvider yolu düzeltildi; Build #2368 devam ediyor. Poster araştırmasında açık kaynak Lite Home Launcher'ın TMDB/Cinemeta yaklaşımı incelendi; HayalOS'ta tür bazlı Cinemeta araması, iTunes yedeği, başlık doğrulaması ve eşzamanlı poster çözümlemesi eklendi. Build #2363, #2364 ve #2365 devam ediyor; #2365 son poster kodunu içeriyor. Sıradaki görev: son commitin derlemesini doğrulamak, poster eşleşme/boş durumlarını denetlemek ve uygulama bazlı katalog erişimi sınırlarını sürdürmek. Tema ve onaylı tasarım korunacak.
