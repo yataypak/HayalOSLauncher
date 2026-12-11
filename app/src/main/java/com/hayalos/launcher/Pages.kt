@@ -317,6 +317,8 @@ fun SettingsList(
     }
 }
 
+}
+
 private fun settingsSectionFor(tab: Int, title: String): String {
     val t = title.lowercase(TrLocale)
     return when (tab) {
