@@ -212,7 +212,7 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
     }
 }
 
-data class SRow(val title: String, val desc: String, val value: String, val onClick: () -> Unit, val section: String = "")
+data class SRow(val title: String, val desc: String, val value: String, val section: String = "", val onClick: () -> Unit)
 
 object SettingsPresentationPrefs {
     private const val FILE_NAME = "hayalos_settings_ui"
