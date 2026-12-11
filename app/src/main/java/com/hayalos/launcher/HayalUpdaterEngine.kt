@@ -1,0 +1,150 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.net.toUri
+import dev.veneranative.updater.InstallResult
+import dev.veneranative.updater.ReleaseAsset
+import dev.veneranative.updater.Updater
+import dev.veneranative.updater.UpdaterConfig
+import dev.veneranative.updater.UpdaterStrings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * HayalOS adapter for the Apache-2.0 github-updater-android engine.
+ * Release discovery remains on HayalUpdateManager so debug/stable channels, SHA-256,
+ * signing-certificate checks and Turkish release notes keep using HayalOS's release contract.
+ * Download/resume/foreground notification/FileProvider installation are delegated to the library.
+ */
+internal object HayalUpdaterEngine {
+    private val installMutex = Mutex()
+    @Volatile private var instance: Updater? = null
+
+    private fun updater(context: Context): Updater {
+        instance?.let { return it }
+        return synchronized(this) {
+            instance ?: Updater.create(
+                context.applicationContext,
+                UpdaterConfig(
+                    owner = "yataypak",
+                    repository = "HayalOSLauncher",
+                    fileProviderAuthority = "${context.packageName}.updater",
+                    scope = "hayalos-${context.packageName.replace('.', '-')}",
+                    strings = UpdaterStrings(
+                        channelName = "HayalOS güncellemesi",
+                        channelDescription = "APK indirme ilerlemesi ve kalan işlem bilgisi",
+                        downloadTitle = "HayalOS APK indiriliyor",
+                        progressFormat = "İndiriliyor: %d%%"
+                    )
+                )
+            ).also { instance = it }
+        }
+    }
+
+    suspend fun downloadAndInstall(
+        context: Context,
+        release: HayalUpdateRelease,
+        onProgress: (Int) -> Unit
+    ): String = installMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !context.packageManager.canRequestPackageInstalls()
+                ) {
+                    val message = "APK yükleme izni gerekli. Ayarlar bölümünden HayalOS için izin ver, ardından Güncelle düğmesine tekrar bas."
+                    prefs.edit().putString("install_state", "permission_required")
+                        .putString("install_message", message).apply()
+                    return@withContext message
+                }
+
+                require(release.apkSize in 1L..350L * 1024L * 1024L) {
+                    "Yayın APK boyutu geçersiz."
+                }
+                require(release.sha256.matches(Regex("[a-f0-9]{64}"))) {
+                    "SHA-256 doğrulama bilgisi bulunamadı. Kurulum güvenlik nedeniyle durduruldu."
+                }
+                val assetName = release.apkUrl.substringBefore('?').substringAfterLast('/').ifBlank {
+                    "HayalOS-${release.tag}.apk"
+                }
+                val asset = ReleaseAsset(
+                    name = assetName,
+                    downloadUrl = release.apkUrl,
+                    sizeBytes = release.apkSize,
+                    contentType = "application/vnd.android.package-archive"
+                )
+                val client = updater(context)
+                HayalUpdateManager.recordHistory(context, release, "downloading", "APK güvenli indirme motoruyla indiriliyor.", 0)
+                HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", release.tag, 0, true)
+
+                val progressScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                val progressJob = progressScope.launch {
+                    client.observeForegroundProgress().collect { fraction ->
+                        val percent = ((fraction ?: 0f) * 100f).toInt().coerceIn(0, 100)
+                        onProgress(percent)
+                        HayalUpdateManager.recordHistory(context, release, "downloading", "APK indiriliyor.", percent)
+                        HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", "$percent% • ${release.tag}", percent, true)
+                    }
+                }
+
+                val apk = try {
+                    client.downloadInForeground(asset)
+                } finally {
+                    progressJob.cancel()
+                    progressScope.cancel()
+                }
+
+                require(apk.isFile && apk.length() == release.apkSize) {
+                    "İndirilen APK boyutu yayın bilgisiyle eşleşmiyor."
+                }
+                require(HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true)) {
+                    "APK SHA-256 doğrulaması başarısız. Dosya kurulmayacak."
+                }
+                HayalUpdateManager.verifyApk(context, apk)
+                onProgress(100)
+
+                prefs.edit()
+                    .putString("pending_apk_path", apk.absolutePath)
+                    .putString("pending_install_tag", release.tag)
+                    .remove("install_confirmation_intent")
+                    .apply()
+
+                when (val result = client.install(apk)) {
+                    InstallResult.Launched -> {
+                        val message = "APK doğrulandı. Android kurulum ekranında HayalOS güncellemesini onayla."
+                        prefs.edit().putString("install_state", "awaiting_confirmation")
+                            .putString("install_message", message).apply()
+                        HayalUpdateManager.recordHistory(context, release, "awaiting_confirmation", message, 100)
+                        HayalUpdateManager.notifyProgress(context, "HayalOS kuruluma hazır", "Android kurulum ekranında onay bekleniyor.", 100, false)
+                        message
+                    }
+                    is InstallResult.Failure -> throw IllegalStateException(result.message)
+                }
+            } catch (error: Exception) {
+                val code = HayalUpdateManager.errorCode(error)
+                val message = "$code • ${HayalUpdateManager.errorExplanation(code)} ${error.message.orEmpty()}".trim()
+                val state = if (code == "UPD-NETWORK" || code == "UPD-TIMEOUT") "paused" else "failed"
+                prefs.edit().putString("install_state", state).putString("install_message", message).apply()
+                HayalUpdateManager.recordHistory(context, release, state, message)
+                HayalUpdateManager.notifyProgress(
+                    context,
+                    if (state == "paused") "HayalOS indirmesi duraklatıldı" else "HayalOS güncellemesi başarısız",
+                    message,
+                    0,
+                    false
+                )
+                message
+            }
+        }
+    }
+}
