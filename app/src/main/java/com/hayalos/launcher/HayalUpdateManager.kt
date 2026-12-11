@@ -326,7 +326,7 @@ internal object HayalUpdateManager {
         }
     }
 
-    private fun sha256(file: File): String {
+    internal fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { input ->
             val buffer = ByteArray(64 * 1024)
@@ -340,7 +340,7 @@ internal object HayalUpdateManager {
     }
 
     @Suppress("DEPRECATION")
-    private fun verifyApk(context: Context, file: File) {
+    internal fun verifyApk(context: Context, file: File) {
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val candidate = pm.getPackageArchiveInfo(file.absolutePath, flags)
@@ -378,7 +378,7 @@ internal object HayalUpdateManager {
     internal data class DownloadHistoryEntry(val tag: String, val state: String, val message: String, val updatedAt: Long, val progress: Int)
 internal data class ExternalApkDownloadStatus(val progress: Int, val state: String, val message: String, val finished: Boolean)
 
-    private fun recordHistory(context: Context, release: HayalUpdateRelease, state: String, message: String, progress: Int = 0) {
+    internal fun recordHistory(context: Context, release: HayalUpdateRelease, state: String, message: String, progress: Int = 0) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val rows = runCatching { org.json.JSONArray(prefs.getString("download_history_json", "[]")) }.getOrDefault(org.json.JSONArray())
         val now = System.currentTimeMillis()
