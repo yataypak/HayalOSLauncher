@@ -1108,7 +1108,7 @@ fun WorldThemeHome(ui: UiCtx, theme: AppTheme) {
     val media = remember(context) { IptvHomeContentRepository.read(context) }
     val films = media.filter { it.kind == "movie" || it.kind == "series" }.take(20)
     val live = media.filter { it.kind == "live" }.take(20)
-    val classicFamily = design.card < 15
+    val classicFamily = design.classicFamily
     Column(
         Modifier.fillMaxSize().padding(horizontal = if (classicFamily) 22.dp else 28.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (classicFamily) 8.dp else 11.dp)
