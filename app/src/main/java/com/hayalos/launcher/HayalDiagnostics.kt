@@ -62,16 +62,16 @@ internal object HayalDiagnostics {
             if (entries.isEmpty()) return@runCatching
             val history = entries.joinToString("\\n\\n") { entry ->
                 val reason = when (entry.reason) {
-                    1 -> "ANR / uygulama yanıt vermedi"
-                    2 -> "Java/Kotlin çökmesi"
-                    3 -> "Yerel (native) çökme"
-                    4 -> "Bellek yetersizliği"
-                    5 -> "Uygulama çıkışı"
-                    6 -> "Kullanıcı isteği"
-                    7 -> "Sistem isteği"
+                    1 -> "Uygulama kendi isteğiyle çıktı"
+                    2 -> "Sistem sinyaliyle sonlandırıldı"
+                    3 -> "Bellek yetersizliği"
+                    4 -> "Java/Kotlin çökmesi"
+                    5 -> "Yerel (native) çökme"
+                    6 -> "ANR / uygulama yanıt vermedi"
+                    7 -> "Başlatma hatası"
                     8 -> "İzin değişikliği"
-                    9 -> "Paket güncellendi"
-                    10 -> "Bellek baskısı"
+                    9 -> "Aşırı kaynak kullanımı"
+                    10 -> "Kullanıcı isteği"
                     else -> "Diğer sistem çıkışı (kod: ${entry.reason})"
                 }
                 "Tarih: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(entry.timestamp))}\\nTür: $reason\\nSüreç: ${entry.processName}\\nAçıklama: ${entry.description.orEmpty().take(500)}"
