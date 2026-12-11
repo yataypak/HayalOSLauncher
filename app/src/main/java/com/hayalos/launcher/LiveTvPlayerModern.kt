@@ -515,6 +515,7 @@ internal fun LiveTvCinemaPlayerModern(
                                         controlsVisible = true
                                         activityToken++
                                     }
+                                    .focusable()
                                     .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
