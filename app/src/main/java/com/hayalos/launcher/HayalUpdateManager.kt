@@ -335,9 +335,10 @@ internal object HayalUpdateManager {
                     }
                     val callback = Intent(context, HayalUpdateInstallReceiver::class.java)
                         .setAction(HayalUpdateInstallReceiver.ACTION_INSTALL_STATUS)
+                    val callbackFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
                     val pendingIntent = PendingIntent.getBroadcast(
-                        context, sessionId, callback,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                        context, sessionId, callback, callbackFlags
                     )
                     saveInstallState(prefs, "submitted", "APK doğrulandı. Android'in güvenli kurulum onayı bekleniyor.")
                     session.commit(pendingIntent.intentSender)
