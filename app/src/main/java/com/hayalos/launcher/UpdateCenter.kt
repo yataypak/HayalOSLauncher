@@ -290,13 +290,20 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 ) {
                     if (release != null && isNewer && !installing) {
                         if (pendingInstall) {
-                            val saved = prefs.getString("install_confirmation_intent", null)
-                            runCatching {
-                                require(!saved.isNullOrBlank()) { "Android kurulum onayı henüz oluşmadı. Birkaç saniye sonra tekrar dene." }
-                                val confirmation = Intent.parseUri(saved, Intent.URI_INTENT_SCHEME)
-                                confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                context.startActivity(confirmation)
-                            }.onFailure { Toast.makeText(context, it.message ?: "Kurulum onayı açılamadı.", Toast.LENGTH_LONG).show() }
+                            val now = System.currentTimeMillis()
+                            val lastLaunch = prefs.getLong("install_confirmation_launch_at", 0L)
+                            if (now - lastLaunch < 6000L) {
+                                Toast.makeText(context, "Kurulum onayı az önce açıldı. Android penceresini tamamla.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val saved = prefs.getString("install_confirmation_intent", null)
+                                runCatching {
+                                    require(!saved.isNullOrBlank()) { "Android kurulum onayı henüz oluşmadı. Birkaç saniye sonra tekrar dene." }
+                                    prefs.edit().putLong("install_confirmation_launch_at", now).apply()
+                                    val confirmation = Intent.parseUri(saved, Intent.URI_INTENT_SCHEME)
+                                    confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                    context.startActivity(confirmation)
+                                }.onFailure { Toast.makeText(context, it.message ?: "Kurulum onayı açılamadı.", Toast.LENGTH_LONG).show() }
+                            }
                         } else {
                             installing = true
                             installProgress = 0
