@@ -462,6 +462,8 @@ internal object IptvPreferences {
     fun setRefreshMinutes(context: Context, value: Int) { prefs(context).edit().putInt("refresh_minutes", value).apply() }
     fun bufferProfile(context: Context) = prefs(context).getString("buffer_profile", "balanced").orEmpty()
     fun setBufferProfile(context: Context, value: String) { prefs(context).edit().putString("buffer_profile", value).apply() }
+    fun controlsTimeoutSeconds(context: Context) = prefs(context).getInt("controls_timeout_seconds", 6).coerceIn(0, 30)
+    fun setControlsTimeoutSeconds(context: Context, value: Int) { prefs(context).edit().putInt("controls_timeout_seconds", value.coerceIn(0, 30)).apply() }
     private fun languageList(context: Context, key: String): List<String> =
         prefs(context).getString(key, "").orEmpty().split(',').map { it.trim() }.filter { it.matches(Regex("^[a-z]{2,3}(-[A-Z]{2})?$")) }.distinct()
     fun preferredAudioLanguages(context: Context): List<String> = languageList(context, "preferred_audio_languages")
@@ -3129,6 +3131,7 @@ private fun IptvSettingsContent(
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
     var refreshMinutes by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
+    var controlsTimeoutSeconds by remember { mutableIntStateOf(IptvPreferences.controlsTimeoutSeconds(context)) }
     var preferredAudioLanguages by remember { mutableStateOf(IptvPreferences.preferredAudioLanguages(context)) }
     var preferredTextLanguages by remember { mutableStateOf(IptvPreferences.preferredTextLanguages(context)) }
     var languageMenuType by remember { mutableStateOf("") }
@@ -3270,6 +3273,19 @@ private fun IptvSettingsContent(
             androidx.compose.material3.HorizontalDivider(color = Ink.line)
             IptvPreferenceSwitch("Görüntüyü ekrana yay", "Kapalı: oranı koruyarak sığdırır. Açık: ekranı doldurur, kenarlardan kırpabilir.", fillScreen) {
                 fillScreen = it; IptvPreferences.setFillScreen(context, it)
+            }
+        }
+        Text("Oynatıcı kontrol paneli", color = Ink.text, fontSize = 16.sp)
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Kontrollerin otomatik gizlenme süresi", color = Ink.text, fontSize = 12.sp)
+            Text("Kumanda veya dokunmatik etkileşimden sonra panelin ekranda kalacağı süre. 0 seçeneği otomatik gizlemeyi kapatır.", color = Ink.muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(3 to "3 sn", 6 to "6 sn", 10 to "10 sn", 0 to "Gizleme").forEach { option ->
+                    GlassButton(option.second, Icons.Rounded.Settings, selected = controlsTimeoutSeconds == option.first) {
+                        controlsTimeoutSeconds = option.first
+                        IptvPreferences.setControlsTimeoutSeconds(context, option.first)
+                    }
+                }
             }
         }
         Text("Ses dili öncelikleri", color = Ink.text, fontSize = 16.sp)
