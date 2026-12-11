@@ -1,5 +1,6 @@
 package com.hayalos.launcher
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -19,6 +20,7 @@ internal object HayalDiagnostics {
 
     fun installCrashHandler(context: Context) {
         val app = context.applicationContext
+        collectPreviousExitReasons(app)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         if (previous is HandlerMarker) return
         Thread.setDefaultUncaughtExceptionHandler(HandlerMarker { thread, error ->
@@ -52,11 +54,40 @@ internal object HayalDiagnostics {
             .apply()
     }
 
-    fun hasCrashReport(context: Context): Boolean = File(context.filesDir, CRASH_FILE).isFile
+    private fun collectPreviousExitReasons(context: Context) {
+        if (Build.VERSION.SDK_INT < 30) return
+        runCatching {
+            val manager = context.getSystemService(ActivityManager::class.java) ?: return@runCatching
+            val entries = manager.getHistoricalProcessExitReasons(context.packageName, 0, 8)
+            if (entries.isEmpty()) return@runCatching
+            val history = entries.joinToString("\\n\\n") { entry ->
+                val reason = when (entry.reason) {
+                    1 -> "ANR / uygulama yanıt vermedi"
+                    2 -> "Java/Kotlin çökmesi"
+                    3 -> "Yerel (native) çökme"
+                    4 -> "Bellek yetersizliği"
+                    5 -> "Uygulama çıkışı"
+                    6 -> "Kullanıcı isteği"
+                    7 -> "Sistem isteği"
+                    8 -> "İzin değişikliği"
+                    9 -> "Paket güncellendi"
+                    10 -> "Bellek baskısı"
+                    else -> "Diğer sistem çıkışı (kod: ${entry.reason})"
+                }
+                "Tarih: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(entry.timestamp))}\\nTür: $reason\\nSüreç: ${entry.processName}\\nAçıklama: ${entry.description.orEmpty().take(500)}"
+            }
+            File(context.filesDir, "hayalos-exit-history.txt").writeText(history.take(8000))
+        }
+    }
 
-    fun crashReport(context: Context): String =
-        runCatching { File(context.filesDir, CRASH_FILE).takeIf { it.isFile }?.readText()?.take(MAX_REPORT_CHARS).orEmpty() }
-            .getOrDefault("Henüz çökme raporu bulunmuyor.")
+    fun hasCrashReport(context: Context): Boolean =
+        File(context.filesDir, CRASH_FILE).isFile || File(context.filesDir, "hayalos-exit-history.txt").isFile
+
+    fun crashReport(context: Context): String = runCatching {
+        val crash = File(context.filesDir, CRASH_FILE).takeIf { it.isFile }?.readText().orEmpty()
+        val exits = File(context.filesDir, "hayalos-exit-history.txt").takeIf { it.isFile }?.readText().orEmpty()
+        listOf(crash, exits).filter { it.isNotBlank() }.joinToString("\\n\\n--- Önceki Android süreç çıkışları ---\\n\\n").take(MAX_REPORT_CHARS)
+    }.getOrDefault("Henüz çökme raporu bulunmuyor.")
 
     fun shareConsent(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("share_consent", false)
