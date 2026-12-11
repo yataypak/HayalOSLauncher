@@ -1362,9 +1362,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     .sortedByDescending { it.timestamp }.take(36)
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
-                // Ana sayfadaki Kanallar rafı yalnızca IPTV oynatıcısında favoriye alınan kanalları gösterir.
+                // Favori kanal varsa önce onları göster; favori henüz seçilmemişse
+                // cihazdaki IPTV kaynaklarının kullanılabilir kanallarını da ana sayfaya taşı.
+                // Böylece yeni kurulumda Kanallar rafı boş kalmaz.
                 val favoriteIds = IptvVault.favorites(context)
-                val shownLive = allLive.filter { it.id in favoriteIds }
+                val favoriteLive = allLive.filter { it.id in favoriteIds }
+                val shownLive = (favoriteLive.ifEmpty { allLive })
+                    .take(24)
                 // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
                 // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
                 // sanatçı veya IPTV grup adları film türüymüş gibi yorumlanmaz.
