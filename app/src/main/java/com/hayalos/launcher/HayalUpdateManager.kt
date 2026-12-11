@@ -244,7 +244,7 @@ internal object HayalUpdateManager {
             val cachedChannel = prefs.getString("v2_release_catalog_channel", "")
             val savedAt = prefs.getLong("v2_release_catalog_saved_at", 0L)
             if (cachedChannel == channel && isFreshCache(cached, savedAt)) {
-                val parsedCache = runCatching { JSONArray(cached) }.getOrNull()
+                val parsedCache = runCatching { JSONArray(cached.orEmpty()) }.getOrNull()
                 if (parsedCache != null && parsedCache.length() > 0) {
                     prefs.edit().putString(
                         "last_check_message",
