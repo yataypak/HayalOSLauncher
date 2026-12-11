@@ -593,7 +593,17 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
                 "su" -> SuAssistantPage(ui.apps, ui.open, { target -> page = target }) { page = "home" }
-                "store" -> HayStorePage { page = "home" }
+                "store" -> HayStorePage({ page = "home" })
+                "store_catalog" -> HayStorePage({ page = "settings" }, "TV Kataloğu")
+                "store_apps" -> HayStorePage({ page = "settings" }, "Uygulamalar")
+                "store_installed" -> HayStorePage({ page = "settings" }, "Yüklüler")
+                "store_games" -> HayStorePage({ page = "settings" }, "Oyunlar")
+                "store_launchers" -> HayStorePage({ page = "settings" }, "Launcherlar")
+                "store_sources" -> HayStorePage({ page = "settings" }, "Kaynaklar")
+                "store_downloads" -> HayStorePage({ page = "settings" }, "İndirilenler")
+                "store_account" -> HayStorePage({ page = "settings" }, "Hesabım")
+                "store_share" -> HayStorePage({ page = "settings" }, "Paylaş")
+                "store_community" -> HayStorePage({ page = "settings" }, "Keşfet")
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "settings" }, settingsOnly = true)
@@ -616,7 +626,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
                 "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
                 "keytest" -> KeyTestPage { page = "settings" }
-                    else -> HomeLayout(ui, theme)
+                    else -> when (theme.id) {
+                        // İlk iki düzen, kullanıcının gönderdiği iki premium referansın ayrı uygulama karşılıklarıdır.
+                        "hayal-reference-one" -> CinematicTvHome(ui)
+                        "hayal-reference-two" -> AetherGlassHome(ui)
+                        "hayal-nova" -> NovaPrimeHome(ui)
+                        "hayal-aether" -> TvOs26Home(ui)
+                        "hayal-noir" -> NoirLuxeHome(ui)
+                        "hayal-cinematic" -> CinematicTvHome(ui)
+                        "hayal-glass" -> WebOsHome(ui)
+                        "hayal-editorial" -> GoogleTvHome(ui)
+                        "hayal-horizon" -> TizenHome(ui)
+                        "hayal-control" -> ControlRoomHome(ui)
+                        else -> HomeLayout(ui, theme)
+                    }
                 }
             }
             sheet?.let { app ->
@@ -651,14 +674,8 @@ private fun HayalBootScreenOverlay() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier.size(124.dp).clip(RoundedCornerShape(34.dp)).background(
-                    Brush.linearGradient(listOf(themeColor(Color(0xFF1D9A69), LocalTheme.current), themeColor(Color(0xFF1767A5), LocalTheme.current)))
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("H", color = Color.White, fontSize = 66.sp, fontWeight = FontWeight.Black)
-            }
+            // Açılış ekranı uygulama simgesiyle aynı marka işaretini kullanır.
+            HLogo(124.dp)
             Spacer(Modifier.height(26.dp))
             Text("HAYALOS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
             Spacer(Modifier.height(8.dp))

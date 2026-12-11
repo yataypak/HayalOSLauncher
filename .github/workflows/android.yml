@@ -2,7 +2,7 @@ name: HayalOS
 
 on:
   push:
-    branches: [ "main", "4.2.0", "work/1619-isteklerin-aktarimi" ]
+    branches: [ "4.2.0", "fix/**" ]
     paths:
       - "app/**"
       - "build.gradle.kts"
@@ -10,7 +10,6 @@ on:
       - "gradle/**"
       - "gradle.properties"
       - "gradlew"
-      - "*.zip"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [ "4.2.0" ]
@@ -33,22 +32,6 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-
-      - name: Zip varsa kaynak kodu aç ve depoya yerleştir
-        run: |
-          Z=$(ls *.zip 2>/dev/null | head -n1 || true)
-          if [ -n "$Z" ]; then
-            mkdir -p /tmp/src
-            unzip -q "$Z" -d /tmp/src
-            D=$(find /tmp/src -maxdepth 3 -name settings.gradle.kts -printf '%h\n' | head -n1)
-            rsync -a --exclude '.github' "$D"/ ./
-            git rm -q "$Z"
-            git config user.name "github-actions"
-            git config user.email "github-actions@users.noreply.github.com"
-            git add -A
-            git commit -m "HayalOS 4.1.0 kaynak kodu zip'ten açıldı"
-            git push
-          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -114,9 +97,9 @@ jobs:
           retention-days: 7
 
       - name: Publish signed debug build for in-app debug updates
-        if: ${{ steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Debug Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. APK Actions artifact olarak korundu."
@@ -164,9 +147,9 @@ jobs:
           fi
 
       - name: Update permanent latest debug APK link
-        if: ${{ steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Sabit debug APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
@@ -214,7 +197,7 @@ jobs:
           test -x "$APKSIGNER"
           CERT_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
           printf '%s\n' "$CERT_REPORT"
-          EXPECTED_CERT_SHA256="e47adab4008198103adbf5db1e635a818ff4b0c1dcfddcb1b74824099b01e7bc"
+          EXPECTED_CERT_SHA256="ca85132dd80239f5bc03e1949e81728773d02ab827dedf1c19dfceb822ef6ba5"
           ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF); exit}')"
           if [ -z "$ACTUAL_CERT_SHA256" ]; then
             echo "::error::APK imza sertifikası SHA-256 parmak izi okunamadı."
@@ -237,9 +220,9 @@ jobs:
           retention-days: 30
 
       - name: Publish signed build for optional in-app update
-        if: ${{ steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. İmzalı APK Actions artifact olarak korundu."
@@ -287,9 +270,9 @@ jobs:
           fi
 
       - name: Update permanent latest signed APK link
-        if: ${{ steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Sabit imzalı APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."

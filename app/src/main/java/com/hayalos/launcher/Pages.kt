@@ -44,6 +44,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -211,7 +212,7 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
     }
 }
 
-data class SRow(val title: String, val desc: String, val value: String, val onClick: () -> Unit)
+data class SRow(val title: String, val desc: String, val value: String, val section: String = "", val onClick: () -> Unit)
 
 object SettingsPresentationPrefs {
     private const val FILE_NAME = "hayalos_settings_ui"
@@ -248,8 +249,21 @@ fun SettingsList(
         verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
         contentPadding = PaddingValues(vertical = 4.dp)
     ) {
-        items(rows) { r ->
-            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(if (compactCards) 13.dp else 16.dp), onClick = r.onClick) { f ->
+        itemsIndexed(rows) { index, r ->
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (r.section.isNotBlank() && (index == 0 || rows[index - 1].section != r.section)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 4.dp, top = if (index == 0) 2.dp else 10.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.width(3.dp).height(17.dp).clip(CircleShape).background(h.a))
+                        Spacer(Modifier.width(8.dp))
+                        Text(r.section.uppercase(TrLocale), color = h.a, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                        Spacer(Modifier.width(9.dp))
+                        Box(Modifier.weight(1f).height(1.dp).background(h.a.copy(alpha = .20f)))
+                    }
+                }
+                FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(if (compactCards) 13.dp else 16.dp), onClick = r.onClick) { f ->
                 Row(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
@@ -300,6 +314,46 @@ fun SettingsList(
                 }
             }
         }
+    }
+}
+
+}
+
+private fun settingsSectionFor(tab: Int, title: String): String {
+    val t = title.lowercase(TrLocale)
+    return when (tab) {
+        1 -> if (t.contains("tema") || t.contains("duvar")) "Tema ve arka plan" else "Arayüz ve erişilebilirlik"
+        2 -> if (t.contains("saat") || t.contains("tarih") || t.contains("hava")) "Saat ve bilgi widget'ları" else "Ana ekran içeriği"
+        3 -> if (t.contains("namaz") || t.contains("kur'an")) "Özel widget'lar" else "Widget yerleşimi ve boyutları"
+        4 -> if (t.contains("favori") || t.contains("geçmiş") || t.contains("gizli") || t.contains("özel ad")) "Favoriler ve uygulama yönetimi" else "Uygulama görünümü ve sıralama"
+        5 -> if (t.contains("uygulama") || t.contains("sıra") || t.contains("varsayılana")) "Dock uygulamaları" else "Dock görünümü ve yerleşimi"
+        6 -> "Hazır akıllı sahneler"
+        7 -> if (t.contains("çocuk") || t.contains("ebeveyn")) "Çocuk profili ve içerik sınırları" else "Kullanıcı profilleri ve cihaz güvenliği"
+        8 -> "Kumanda ve tuş özelleştirme"
+        9 -> if (t.contains("profil") || t.contains("ses seviyesi")) "Ses profilleri" else "Açılış ve akıllı asistan"
+        10 -> if (t.contains("bildirim") || t.contains("kart")) "Bildirim merkezi ve görünümü" else "Android izinleri ve erişimler"
+        12 -> "Güncelleme ve sürüm kontrolü"
+        13 -> if (t.contains("yedek") || t.contains("dışa") || t.contains("içe")) "Yedekleme ve geri yükleme" else "Yedek kapsamı"
+        14 -> when {
+            t.contains("performance") || t.contains("kılavuz") || t.contains("hakkımızda") || t.contains("iletişim") || t.contains("durumu") -> "HayalOS araçları ve bilgiler"
+            t.contains("ağ") || t.contains("vpn") || t.contains("kablosuz") -> "Ağ ve bağlantı"
+            t.contains("görüntü") || t.contains("ekran") || t.contains("yazı") -> "Ekran ve görüntü"
+            t.contains("tarih") || t.contains("dil") || t.contains("klavye") -> "Dil, saat ve giriş"
+            else -> "Cihaz ve sistem yönetimi"
+        }
+        15 -> when {
+            t.contains("izin") || t.contains("kaynak") || t.contains("merkezi") -> "IPTV kaynakları ve erişim"
+            t.contains("türkçe") || t.contains("ekranı") || t.contains("kanal") || t.contains("sırala") -> "Dil, kanal ve görüntü"
+            else -> "Oynatıcı ve yayın davranışı"
+        }
+        16 -> if (t.contains("kart") || t.contains("açıklama") || t.contains("kategori") || t.contains("oyuncu sayısı")) "Oyun görünümü" else "Oyun kuralları ve zorluk"
+        17 -> when {
+            t.contains("kaynak") || t.contains("katalog") -> "Katalog ve kaynak yönetimi"
+            t.contains("indir") -> "İndirme ve kurulum yönetimi"
+            t.contains("hesap") || t.contains("paylaş") || t.contains("topluluk") -> "Hesap ve topluluk"
+            else -> "Mağaza görünümü ve keşif"
+        }
+        else -> "Genel ayarlar"
     }
 }
 
@@ -1231,12 +1285,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar", "HayStore")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
     var tab by rememberSaveable { mutableIntStateOf(1) }
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
+    // Kategori değişince önceki arama yeni kategoriyi yanlışlıkla boş göstermesin.
+    LaunchedEffect(tab) { settingQuery = "" }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
+    var showThemePicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
     var mediaFeedSelection by remember { mutableStateOf<Set<String>?>(MediaCardFeedPreferences.selectedPackages(ctx)) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
@@ -1324,7 +1381,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val rows = when (tab) {
         0 -> emptyList()
         1 -> listOf(
-            SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
+            SRow("Tema", activeTheme.tagline + " • 32 seçenek", activeTheme.title) { showThemePicker = true },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
             SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
             SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
@@ -1333,7 +1390,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Arka plan hareket hızı", "Canlı tema ışıklarının hareket temposunu ayarlar", listOf("Yavaş", "Dengeli", "Canlı")[c.motionSpeed.intValue.coerceIn(0, 2)]) { c.cycle("motionSpeed", c.motionSpeed, 3) },
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
-            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") },
+            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Duvar Kâğıdı Merkezi") { ui.go("wallpaper") },
         )
         2 -> listOf(
             SRow("Saat biçimi", "Ana ekrandaki saat için 24 veya 12 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
@@ -1759,6 +1816,19 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 gameSettingsRevision++
             },
         )
+        17 -> listOf(
+            SRow("HayStore ana sayfası", "Mağazanın ana ekranını ve öne çıkan içeriklerini açar", "Aç") { ui.go("store") },
+            SRow("TV uygulama kataloğu", "Android TV için doğrulanmış uygulama kataloğunu açar", "Aç") { ui.go("store_catalog") },
+            SRow("Uygulama kataloğu", "Mağazadaki uygulama listesi, arama ve kategorileri açar", "Aç") { ui.go("store_apps") },
+            SRow("Yüklü uygulamalar", "Mağaza uygulamalarının cihazdaki kurulum durumunu görüntüler", "Aç") { ui.go("store_installed") },
+            SRow("Oyun kataloğu", "Mağazadaki oyunları ve sürümlerini görüntüler", "Aç") { ui.go("store_games") },
+            SRow("Launcher kataloğu", "TV launcher uygulamalarının mağaza listesini açar", "Aç") { ui.go("store_launchers") },
+            SRow("Kaynak yönetimi", "Hazır ve özel HTTPS katalog kaynaklarını yönetir", "Yönet") { ui.go("store_sources") },
+            SRow("İndirme yöneticisi", "Devam eden ve tamamlanan indirmeleri görüntüler", "Aç") { ui.go("store_downloads") },
+            SRow("Hesap ve profil", "HayStore hesabı, oturum ve profil alanını açar", "Aç") { ui.go("store_account") },
+            SRow("Uygulama paylaşımı", "Geliştirici uygulama paylaşım alanını açar", "Aç") { ui.go("store_share") },
+            SRow("Topluluk ve keşfet", "Topluluk kataloğu ve keşif alanını açar", "Aç") { ui.go("store_community") }
+        )
         14 -> listOf(
             SRow(
                 "Varsayılan ana ekran uygulaması",
@@ -1807,11 +1877,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
     }
 
+    val groupedRows = remember(rows, tab) {
+        rows.map { row -> row.copy(section = settingsSectionFor(tab, row.title)) }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 620.dp
-        val filteredRows = remember(rows, settingQuery) {
+        val filteredRows = remember(groupedRows, settingQuery) {
             val query = settingQuery.trim()
-            if (query.isEmpty()) rows else rows.filter {
+            if (query.isEmpty()) groupedRows else groupedRows.filter {
                 it.title.contains(query, ignoreCase = true) || it.desc.contains(query, ignoreCase = true) || it.value.contains(query, ignoreCase = true)
             }
         }
@@ -1819,8 +1893,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tabs.getOrNull(tab - 1) ?: "Ayarlar", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("${filteredRows.size} seçenek • Değişiklikler otomatik kaydedilir", color = Ink.muted, fontSize = 9.sp)
+                        Text(tabs.getOrNull(tab - 1) ?: "Ayarlar", color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${filteredRows.size} ayar • Değişiklikler otomatik kaydedilir", color = Ink.muted, fontSize = 9.sp)
                     }
                     Box(Modifier.width(46.dp).height(3.dp).clip(RoundedCornerShape(3.dp))
                         .background(Brush.horizontalGradient(listOf(LocalTheme.current.hues.a, LocalTheme.current.hues.b))))
@@ -1878,6 +1952,16 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             }
         }
+    }
+    if (showThemePicker) {
+        ThemePickerDialog(
+            selectedTheme = activeTheme,
+            onSelect = { selected ->
+                c.setInt("theme", c.theme, Themes.indexOf(selected).coerceAtLeast(0))
+                showThemePicker = false
+            },
+            onDismiss = { showThemePicker = false }
+        )
     }
     if (showMediaFeedAppPicker) {
         Dialog(onDismissRequest = { showMediaFeedAppPicker = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -2021,7 +2105,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Tema kataloğunda yedi renk paleti bulunur. Bütün temalar aynı ana ekran, raf, afiş, kart ve Dock yerleşimini kullanır.",
+            "Tema kataloğunda 7 klasik tema ve 5 renk ailesinde 25 yeni varyant bulunur. Bütün temalar aynı ana ekran, raf, afiş, kart ve Dock yerleşimini kullanır.",
             "Tema seçimi renk vurgularını ve arka plan tonlarını değiştirir. Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni tema değişiminde aynı kalır."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
@@ -2295,7 +2379,7 @@ fun HayalAboutPage(onBack: () -> Unit) {
                 "Yüklü uygulamaları görüntüleme ve uygulama merkezinden başlatma",
                 "Favori uygulamalara hızlı erişim",
                 "Kontrol Merkezi ve düzenlenebilir temel görünüm ayarları",
-                "Renkli, Monokrom, Okyanus Mavisi, Kraliyet Moru, Zümrüt Yeşili, Bordo ve Turkuaz olmak üzere yedi renk teması",
+                "7 klasik tema ve Safir Mavi, Ametist Mor, Adaçayı Yeşil, Gül Pembe ve Kehribar ailelerinde 25 yeni tema",
                 "Desteklenen cihazlarda widget ve ana ekran kişiselleştirme seçenekleri"
             ).forEach { item ->
                 Row(
@@ -2337,5 +2421,87 @@ fun HayalContactPage(onBack: () -> Unit) {
             GlassButton("HayalOS kaynak kodu", Icons.Rounded.Code) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher"))) } }
         }
         Panel(Modifier.fillMaxWidth(), "Bildirimde bulunurken") { Text("• Cihaz markası ve modeli\n• Android / Google TV sürümü\n• Sorunun görüldüğü tema veya ayar\n• Beklenen davranış ve gerçekleşen sonuç\n• Varsa hata mesajı ve ekran görüntüsü", color = Ink.muted, fontSize = 11.sp) }
+    }
+}
+
+@Composable
+private fun ThemePickerDialog(
+    selectedTheme: AppTheme,
+    onSelect: (AppTheme) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val familyNames = listOf(
+        "SAFİR MAVİ  •  UZAY VE GÖKYÜZÜ",
+        "AMETİST MOR  •  MİSTİK VE FANTASTİK",
+        "ADAÇAYI YEŞİL  •  DOĞA VE TARİH",
+        "GÜL PEMBE  •  AŞK VE SİNEMA",
+        "KEHRİBAR  •  ÇİZGİ VE OYUN"
+    )
+    val families = Themes.drop(7).chunked(5)
+    val sections = listOf("KLASİK TEMALAR" to Themes.take(7)) +
+        familyNames.mapIndexed { index, name -> name to families[index] }
+    val hues = LocalTheme.current.hues
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxWidth(.94f).widthIn(max = 1120.dp).heightIn(min = 360.dp, max = 660.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xF20D1521))
+                .border(1.dp, hues.a.copy(alpha = .55f), RoundedCornerShape(22.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("HAYALOS TEMA GALERİSİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                    Text("7 klasik tema • 5 yeni renk ailesi • 25 özel arka plan varyantı", color = Color(0xFF9EADC0), fontSize = 9.sp)
+                }
+                FocusBox(Modifier.size(36.dp), RoundedCornerShape(10.dp), onClick = onDismiss) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                        .background(if (focused) hues.a.copy(alpha = .24f) else Color.White.copy(alpha = .06f)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else Color(0xFFBAC6D5))
+                    }
+                }
+            }
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(sections) { section ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(section.first, color = hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.05.sp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(section.second) { theme ->
+                                val selected = selectedTheme.id == theme.id
+                                FocusBox(
+                                    Modifier.width(148.dp).height(102.dp),
+                                    RoundedCornerShape(12.dp),
+                                    selected = selected,
+                                    onClick = { onSelect(theme) }
+                                ) { focused ->
+                                    Column(
+                                        Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                                            .background(if (focused || selected) theme.hues.a.copy(alpha = .15f) else Color(0xCC172232))
+                                            .border(if (focused || selected) 2.dp else 1.dp,
+                                                if (focused || selected) theme.hues.a else Color.White.copy(alpha = .09f),
+                                                RoundedCornerShape(12.dp))
+                                            .padding(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        ThemePreviewSwatch(theme, Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp)))
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(theme.title, modifier = Modifier.weight(1f), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (selected) Text("✓", color = theme.hues.a, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Tema seçimi yalnızca renkleri ve arka plan görünümünü değiştirir; ana ekran düzeni sabit kalır.", color = Color(0xFF8F9DB0), fontSize = 8.sp)
+        }
     }
 }
