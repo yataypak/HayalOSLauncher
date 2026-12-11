@@ -258,7 +258,7 @@ internal object HayalUpdateManager {
                 if (savedSessionId > 0 && savedState in setOf("session_writing", "submitted", "awaiting_confirmation", "confirmation_blocked")) {
                     val installer = context.packageManager.packageInstaller
                     val savedSession = runCatching { installer.getSessionInfo(savedSessionId) }.getOrNull()
-                    if (savedSession?.isCommitted == true) {
+                    if (savedSession?.isSealed == true) {
                         prefs.edit().putString("install_state", "submitted")
                             .putString("install_message", "Android kurulum oturumu zaten açık. Yeni bir oturum başlatılmadı; önce mevcut onayı tamamla.").apply()
                         return@withContext "Android kurulum oturumu zaten açık. Önce mevcut kurulum onayını tamamla; ikinci oturum başlatılmadı."
@@ -326,7 +326,7 @@ internal object HayalUpdateManager {
                 onProgress(92)
 
                 val installer = context.packageManager.packageInstaller
-                installer.mySessions.filter { it.appPackageName == context.packageName && !it.isCommitted && !it.isActive }
+                installer.mySessions.filter { it.appPackageName == context.packageName && !it.isSealed && !it.isActive }
                     .forEach { runCatching { installer.abandonSession(it.sessionId) } }
 
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
