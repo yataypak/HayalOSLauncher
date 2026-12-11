@@ -2109,7 +2109,7 @@ private fun MosaicContentShelf(
                     else -> HayalMovieCategoryPalette
                 }
                 val categoryColor = if (skin != null) {
-                    (if (index % 2 == 0) theme.hues.a else theme.hues.b).copy(alpha = if (selected || focused) .96f else .82f)
+                    (if (index % 2 == 0) theme.hues.a else theme.hues.b).copy(alpha = if (selected) .96f else .82f)
                 } else themeColor(palette[index % palette.size], LocalTheme.current)
                 val categoryShape = skin?.badgeShape() ?: HayalCategoryRibbonShape()
                 val categoryWidth = (category.length * (if (compact) 5.2f else 6.8f) +
