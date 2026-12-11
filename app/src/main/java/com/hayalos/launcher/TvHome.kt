@@ -1501,6 +1501,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 SideEffect { featuredFocused = focused }
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
+                    .themeSurfaceArtwork(LocalTheme.current, 0)
                     .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))) {
                     if (featured?.artwork?.isNotBlank() == true) {
                         AsyncImage(model = featured.artwork, contentDescription = featured.title,
@@ -1593,6 +1594,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                                         .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
+                                        .themeSurfaceArtwork(LocalTheme.current, 1)
                                         .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
                                         .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
@@ -1635,6 +1637,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     ) { focused ->
                                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
                                             .background(if (focused) accent.copy(alpha = .22f) else Color(0xAA1B2738))
+                                            .themeSurfaceArtwork(LocalTheme.current, 2)
                                             .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(8.dp))) {
                                             when (type) {
                                                 "app", "game" -> if (app != null) {
