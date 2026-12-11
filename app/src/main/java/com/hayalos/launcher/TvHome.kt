@@ -78,6 +78,8 @@ import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
@@ -1399,12 +1401,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val missing = (recent + movies.take(3) + series.take(3))
                     .filter { it.artwork.isBlank() && it.kind in setOf("movie", "series", "media", "tv") }
                     .distinctBy { it.id }.take(16)
-                val posters = withContext(Dispatchers.IO) {
-                    missing.mapNotNull { item ->
+                val posters = missing.map { item ->
+                    async(Dispatchers.IO) {
                         runCatching { HayalPosterRepository.findPoster(context, item.title, item.kind) }
                             .getOrNull()?.let { item.id to it }
-                    }.toMap()
-                }
+                    }
+                }.awaitAll().filterNotNull().toMap()
                 if (posters.isNotEmpty()) {
                     continueItems = continueItems.map { it.copy(artwork = it.artwork.ifBlank { posters[it.id].orEmpty() }) }
                     movieItems = movieItems.map { it.copy(artwork = it.artwork.ifBlank { posters[it.id].orEmpty() }) }
