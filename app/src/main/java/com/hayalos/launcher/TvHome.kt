@@ -1239,7 +1239,7 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
 }
 
 
-private data class MosaicMediaEntry(
+internal data class MosaicMediaEntry(
     val id: String,
     val title: String,
     val subtitle: String,
@@ -1289,8 +1289,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     pm.getApplicationLabel(app).toString(), "Yüklü oyun", "",
                                     resolve.activityInfo.packageName, "game", 0L)
                             } else null
-                        }.distinctBy { it.packageName }.take(24)
+                        }.distinctBy { it.packageName }
                 }.getOrDefault(emptyList())
+                (hayalHomeGameEntries() + games).distinctBy { it.id }.take(24)
                 store.map { app ->
                     MosaicMediaEntry("store:" + app.id, app.name,
                         app.category.ifBlank { app.storeKind() }, app.iconUrl,
