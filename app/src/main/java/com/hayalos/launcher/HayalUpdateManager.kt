@@ -308,8 +308,10 @@ internal object HayalUpdateManager {
                     }
                 }
                 sessionId = installer.createSession(params)
-                installer.openSession(sessionId).use { session ->
-                    session.openWrite("base.apk", 0, apkFile.length()).use { output ->
+                // Write and fsync the APK, then close the session connection completely.
+                // Reopen it for commit so Android has no open session file handles.
+                installer.openSession(sessionId).use { writeSession ->
+                    writeSession.openWrite("base.apk", 0, apkFile.length()).use { output ->
                         FileInputStream(apkFile).use { input ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
@@ -318,19 +320,22 @@ internal object HayalUpdateManager {
                                 output.write(buffer, 0, count)
                             }
                         }
-                        session.fsync(output)
+                        output.flush()
+                        writeSession.fsync(output)
                     }
-                    val callback = Intent(context, HayalUpdateInstallReceiver::class.java)
-                        .setAction(HayalUpdateInstallReceiver.ACTION_INSTALL_STATUS)
-                    val pendingIntent = PendingIntent.getBroadcast(
-                        context, sessionId, callback,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                    )
-                    saveInstallState(prefs, "submitted", "APK doğrulandı. Android'in güvenli kurulum onayı bekleniyor.")
-                    session.commit(pendingIntent.intentSender)
-                    onProgress(100)
-                    "APK doğrulandı ve Android kurulum sistemine gönderildi."
                 }
+                val callback = Intent(context, HayalUpdateInstallReceiver::class.java)
+                    .setAction(HayalUpdateInstallReceiver.ACTION_INSTALL_STATUS)
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context, sessionId, callback,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                )
+                saveInstallState(prefs, "submitted", "APK doğrulandı. Android'in güvenli kurulum onayı bekleniyor.")
+                installer.openSession(sessionId).use { commitSession ->
+                    commitSession.commit(pendingIntent.intentSender)
+                }
+                onProgress(100)
+                "APK doğrulandı ve Android kurulum sistemine gönderildi."
             } catch (cancel: CancellationException) {
                 if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
                 throw cancel
