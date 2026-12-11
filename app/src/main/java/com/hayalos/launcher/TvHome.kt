@@ -2231,15 +2231,15 @@ private fun HayalTopNavItem(
             Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                 .background(
                     if (suStyle) Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
-                    else if (glassTheme && active) Brush.linearGradient(listOf(hues.a.copy(alpha = .25f), hues.b.copy(alpha = .16f), Color(0xAA101A28)))
-                    else if (glassTheme) Brush.verticalGradient(listOf(hues.a.copy(alpha = .045f), Color.Transparent))
+                    else if (glassTheme && active) Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), hues.b.copy(alpha = .20f), Color(0xE8121E2D), hues.c.copy(alpha = .13f)))
+                    else if (glassTheme) Brush.verticalGradient(listOf(hues.a.copy(alpha = .10f), Color(0x22121D2B), Color.Transparent))
                     else Brush.verticalGradient(listOf(
                         if (focused) Color(0x332C3A42) else Color(0x001A1712),
                         Color.Transparent
                     ))
                 )
                 .border(if (suStyle || glassTheme) 1.dp else if (focused) 1.dp else 0.dp,
-                    if (suStyle) Color(0xFF62E6D0) else if (glassTheme) (if (active) hues.a.copy(alpha = .9f) else hues.b.copy(alpha = .38f)) else Color.White.copy(alpha = .18f), RoundedCornerShape(9.dp))
+                    if (suStyle) Color(0xFF62E6D0) else if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (active) 1f else .72f), hues.b.copy(alpha = if (active) .88f else .52f), hues.c.copy(alpha = if (active) .82f else .42f))) else Color.White.copy(alpha = .18f), RoundedCornerShape(9.dp))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -2263,7 +2263,7 @@ private fun HayalTopNavItem(
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                .background(if (glassTheme && active) Brush.horizontalGradient(listOf(hues.a, hues.b, hues.c)) else Brush.horizontalGradient(listOf(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent, if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))))
+                .background(if (glassTheme && active) Brush.horizontalGradient(listOf(hues.a, hues.b, hues.c, hues.a)) else Brush.horizontalGradient(listOf(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent, if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))))
         }
     }
 }
