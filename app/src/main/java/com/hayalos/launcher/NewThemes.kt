@@ -1093,3 +1093,76 @@ fun ControlRoomHome(ui: UiCtx) {
         }
     }
 }
+
+
+/**
+ * Dedicated renderer for the 30 world themes. The first 15 retain the classic
+ * dashboard family; the second 15 use the reference family's hero-led composition.
+ * All visible surfaces resolve their silhouette from the selected theme profile.
+ */
+@Composable
+fun WorldThemeHome(ui: UiCtx, theme: AppTheme) {
+    val context = LocalContext.current
+    val design = ThemeDesigns[theme.id] ?: return HomeLayout(ui, theme)
+    val c = ui.cfg
+    val media = remember(context) { IptvHomeContentRepository.read(context) }
+    val films = media.filter { it.kind == "movie" || it.kind == "series" }.take(20)
+    val live = media.filter { it.kind == "live" }.take(20)
+    val classicFamily = design.card < 15
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = if (classicFamily) 22.dp else 28.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (classicFamily) 8.dp else 11.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().height(if (classicFamily) 48.dp else 58.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("${design.accentMark}  ${theme.title}", color = theme.hues.a, fontSize = if (classicFamily) 12.sp else 14.sp, fontWeight = FontWeight.Black, letterSpacing = if (classicFamily) 2.sp else 3.sp)
+                Text(design.motif.replace('-', ' ').uppercase(), color = Ink.muted, fontSize = 8.sp, letterSpacing = 1.8.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            if (c.wClock.value) ClockBlock(ui, if (classicFamily) 24.sp else 28.sp, dateSize = 8.sp)
+            Spacer(Modifier.width(12.dp))
+            StatusIcons(ui)
+        }
+        if (classicFamily) {
+            Panel(Modifier.fillMaxWidth().weight(.82f), design.railTitle, pad = 12.dp) {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(theme.tagline, color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Text("HAYALOS • ${design.motif.replace('-', ' ')}", color = theme.hues.a, fontSize = 9.sp, letterSpacing = 1.4.sp)
+                        Spacer(Modifier.height(3.dp))
+                        GlassButton("Keşfet", Icons.Rounded.PlayArrow) { ui.go("apps") }
+                    }
+                    Text(design.accentMark, color = theme.hues.a.copy(alpha = .30f), fontSize = 72.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            if (c.wFav.value) AppRowPanel(ui, "Öne çıkan uygulamalar", ui.favorites, "Favori uygulama eklenmedi.", Modifier.weight(.72f).fillMaxWidth(), 38.dp)
+            if (c.wRecent.value) AppRowPanel(ui, "Son kullandıkların", ui.recents, "Henüz uygulama açılmadı.", Modifier.weight(.72f).fillMaxWidth(), 38.dp)
+            ThemeMediaShelf(design.railTitle, films, Modifier.weight(.78f).fillMaxWidth(), ui)
+            ThemeMediaShelf("CANLI YAYINLAR", live, Modifier.weight(.62f).fillMaxWidth(), ui)
+        } else {
+            Row(Modifier.fillMaxWidth().weight(1.18f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Panel(Modifier.weight(1.45f).fillMaxHeight(), design.railTitle, pad = 14.dp) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(theme.tagline, color = Ink.text, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text("HAYALOS  /  ${design.motif.replace('-', ' ').uppercase()}", color = theme.hues.a, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GlassButton("Şimdi keşfet", Icons.Rounded.PlayArrow) { ui.go("apps") }
+                            Spacer(Modifier.weight(1f))
+                            Text(design.accentMark, color = theme.hues.a.copy(alpha = .36f), fontSize = 62.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+                Column(Modifier.weight(.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth(), title = "HAVA DURUMU")
+                    if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth(), fullDashboard = true)
+                }
+            }
+            if (c.wFav.value) AppRowPanel(ui, "Uygulama koleksiyonu", ui.favorites, "Favori uygulama eklenmedi.", Modifier.weight(.66f).fillMaxWidth(), 38.dp)
+            ThemeMediaShelf(design.railTitle, films, Modifier.weight(.82f).fillMaxWidth(), ui)
+            ThemeMediaShelf("CANLI KANALLAR", live, Modifier.weight(.58f).fillMaxWidth(), ui)
+        }
+        if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(if (classicFamily) 54.dp else 62.dp), 36.dp)
+    }
+}
