@@ -249,6 +249,14 @@ internal object HayalUpdateManager {
         onProgress: (Int) -> Unit
     ): String = HayalUpdaterEngine.downloadAndInstall(context, release, onProgress)
 
+    internal fun downloadVerifiedApk(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
+        require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
+        require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
+        require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
+        destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
+        downloadToFile(release, destination, onProgress)
+    }
+
     private fun downloadToFile(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
         var connection: HttpURLConnection? = null
         try {
