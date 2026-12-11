@@ -1669,9 +1669,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         val shelfOrder = when (homeLayout) { 2, 6 -> listOf("series", "movie", "live"); 3, 7, 10 -> listOf("live", "movie", "series"); 4, 8 -> listOf("movie", "live", "series"); else -> listOf("movie", "series", "live") }
         shelfOrder.forEachIndexed { index, kind ->
             when (kind) {
-                "movie" -> MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie", onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
-                "series" -> MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series", onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
-                "live" -> MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", onEntryClick = { item ->
+                "movie" -> MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie", layoutStyle = homeLayout, onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
+                "series" -> MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series", layoutStyle = homeLayout, onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
+                "live" -> MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live", layoutStyle = homeLayout, onEntryClick = { item ->
                     if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) { IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId); ui.go("iptv") } else ui.go("iptv")
                 }) { ui.go("iptv") }
             }
@@ -1856,10 +1856,12 @@ private fun MosaicContentShelf(
     compact: Boolean,
     accent: Color,
     categoryType: String,
+    layoutStyle: Int = 0,
     actionLabel: String? = null,
     onEntryClick: ((MosaicMediaEntry) -> Unit)? = null,
     onAction: () -> Unit
-) {
+ ) {
+    val homeLayout = layoutStyle.coerceIn(0, 10)
     val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
     val shelfAccent = when (categoryType) {
         "movie" -> Color(0xFFFFC85A)
