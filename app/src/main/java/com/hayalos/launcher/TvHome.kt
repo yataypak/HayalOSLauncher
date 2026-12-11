@@ -1616,6 +1616,30 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 }
                             } else {
                                 val entry = quickEntries.getOrNull(row * 3 + col)
+                                if (entry == null) {
+                                    // Altı hücreli devam alanı her zaman 3x2 görünür;
+                                    // veri yoksa hücreyi gizlemek yerine boş durum kartı göster.
+                                    FocusBox(
+                                        Modifier.weight(1f).fillMaxHeight(),
+                                        RoundedCornerShape(8.dp),
+                                        onClick = { ui.go("apps") }
+                                    ) { focused ->
+                                        Box(
+                                            Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                                .background(if (focused) accent.copy(alpha = .18f) else Color(0x771B2738))
+                                                .border(1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Icon(Icons.Rounded.PlayArrow, null,
+                                                    tint = accent.copy(alpha = .8f), modifier = Modifier.size(15.dp))
+                                                Text("İÇERİK BEKLENİYOR", color = Color.White.copy(alpha = .72f),
+                                                    fontSize = 5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
                                 if (entry != null) {
                                     val type = entry.first
                                     val app = entry.second
