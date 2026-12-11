@@ -189,14 +189,14 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(day.label.take(3).uppercase(Locale("tr")), color = Color(0xFFBFC8D4), fontSize = 5.sp, maxLines = 1)
-                        AnimatedWeatherGlyph(day.code, Color(0xFFFFD36F), Modifier.size(13.dp), windy = (weather?.wind ?: 0) >= 25)
+                        Text(day.label.take(3).uppercase(Locale("tr")), color = if (glassTheme) hues.a else Color(0xFFBFC8D4), fontSize = 5.sp, maxLines = 1)
+                        AnimatedWeatherGlyph(day.code, if (glassTheme) hues.c else Color(0xFFFFD36F), Modifier.size(13.dp), windy = (weather?.wind ?: 0) >= 25)
                         Text("${day.max}°", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             } else {
                 if (weather != null) {
-                    AnimatedWeatherGlyph(weather.code, Color(0xFFFFD36F), Modifier.size(17.dp), windy = (weather?.wind ?: 0) >= 25)
+                    AnimatedWeatherGlyph(weather.code, if (glassTheme) hues.c else Color(0xFFFFD36F), Modifier.size(17.dp), windy = (weather?.wind ?: 0) >= 25)
                     Column {
                         Text("HAVA", color = Color(0xFFBFC8D4), fontSize = 6.sp)
                         Text("${weather.temp}°C", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -214,6 +214,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showQuickSettings by remember { mutableStateOf(false) }
     var showMarketDialog by remember { mutableStateOf(false) }
     val hues = LocalTheme.current.hues
+    val glassTheme = LocalTheme.current.id == "glass-label"
     val context = LocalContext.current
     val now = rememberNow(1000L)
     val weather = ui.live.weather
