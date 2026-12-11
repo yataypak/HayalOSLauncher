@@ -384,12 +384,13 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
                     18 -> Color.White
                     else -> clockColor
                 }
+                val oceanHues = LocalTheme.current.hues
                 Canvas(Modifier.size((size.value * 1.55f).coerceIn(54f, 112f).dp)) {
                     val radius = this.size.minDimension * 0.46f
                     val center = Offset(this.size.width / 2f, this.size.height / 2f)
                     val sw = (this.size.minDimension * if (clockStyle == 17) 0.035f else 0.022f).coerceAtLeast(1f)
                     drawCircle(analogColor.copy(alpha = 0.16f), radius, center)
-                    if (oceanTheme) drawCircle(brush = Brush.sweepGradient(listOf(LocalTheme.current.hues.a, LocalTheme.current.hues.b, LocalTheme.current.hues.c, LocalTheme.current.hues.a)), radius = radius, center = center, style = Stroke(sw * 1.55f))
+                    if (oceanTheme) drawCircle(brush = Brush.sweepGradient(listOf(oceanHues.a, oceanHues.b, oceanHues.c, oceanHues.a)), radius = radius, center = center, style = Stroke(sw * 1.55f))
                     drawCircle(analogColor, radius, center, style = Stroke(sw))
                     if (clockStyle == 17) drawCircle(analogColor.copy(alpha = 0.55f), radius * 0.82f, center, style = Stroke(sw * 0.65f))
                     for (i in 0 until 60) {
