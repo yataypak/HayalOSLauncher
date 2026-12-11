@@ -1305,6 +1305,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val gameShowPlayerCount = remember(gameSettingsRevision) { HayalGamePrefs.showPlayerCount(ctx) }
     val gameMemoryPairs = remember(gameSettingsRevision) { HayalGamePrefs.memoryPairs(ctx) }
     val gameFourTileChance = remember(gameSettingsRevision) { HayalGamePrefs.fourTileChance(ctx) }
+    val gameShowInstalledGames = remember(gameSettingsRevision) { HayalGamePrefs.showInstalledGames(ctx) }
+    val gameFavoritesFirst = remember(gameSettingsRevision) { HayalGamePrefs.favoritesFirst(ctx) }
+    val gameShowSearch = remember(gameSettingsRevision) { HayalGamePrefs.showSearch(ctx) }
     var soundSettingsRevision by remember { mutableIntStateOf(0) }
     val soundStandardLevel = remember(soundSettingsRevision) { advanced.soundLevel("standard") }
     val soundCinemaLevel = remember(soundSettingsRevision) { advanced.soundLevel("cinema") }
@@ -1759,6 +1762,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 val index = options.indexOf(gameFourTileChance).coerceAtLeast(0)
                 HayalGamePrefs.setFourTileChance(ctx, options[(index + 1) % options.size])
                 gameSettingsRevision++
+            },
+            SRow("Yüklü oyunları göster", "Cihaza yüklenmiş ve oyun olarak tanınan uygulamaları ayrı satırda listeler", onOff(gameShowInstalledGames)) {
+                HayalGamePrefs.setShowInstalledGames(ctx, !gameShowInstalledGames); gameSettingsRevision++
+            },
+            SRow("Favori oyunları öne al", "Oyun kartlarını listelerken favori oyunları önce gösterir", onOff(gameFavoritesFirst)) {
+                HayalGamePrefs.setFavoritesFirst(ctx, !gameFavoritesFirst); gameSettingsRevision++
+            },
+            SRow("Oyun arama alanı", "Oyun adı ve kategorisine göre arama alanını gösterir veya gizler", onOff(gameShowSearch)) {
+                HayalGamePrefs.setShowSearch(ctx, !gameShowSearch); gameSettingsRevision++
             },
         )
         14 -> listOf(
