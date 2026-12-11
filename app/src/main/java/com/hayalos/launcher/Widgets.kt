@@ -1241,7 +1241,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val advanced = remember(context) { AdvancedPrefs(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
-    val showIconRing = dockPrefs.getBoolean("showIconRing", true)
+    val showIconRing = if (glassTheme) false else dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
     val itemGap = if (angledTiles) 0.dp else dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
@@ -1255,7 +1255,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val roundness = dockPrefs.getInt("roundness", -1).coerceIn(-1, 44)
     val dockPadding = dockPrefs.getInt("dockPadding", -1).coerceIn(-1, 32)
     val dockRows = advanced.dockRowsFor(t.id)
-    val shape = if (angledTiles) androidx.compose.foundation.shape.CutCornerShape(12.dp) else if (roundness >= 0) RoundedCornerShape(roundness.dp) else when (visualStyle) {
+    val shape = if (angledTiles && glassTheme) RoundedCornerShape(22.dp) else if (angledTiles) androidx.compose.foundation.shape.CutCornerShape(12.dp) else if (roundness >= 0) RoundedCornerShape(roundness.dp) else when (visualStyle) {
         1 -> RoundedCornerShape(28.dp)
         2 -> RoundedCornerShape(18.dp)
         3 -> RoundedCornerShape(8.dp)
@@ -1284,7 +1284,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         10 -> Brush.horizontalGradient(listOf(themeColor(Color(0xFFB7C6D8), LocalTheme.current), themeColor(Color(0xFF64748B), LocalTheme.current)))
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
-    val dockBackground = if (angledTiles && glassTheme) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .22f), Color(0xF5101926), t.hues.b.copy(alpha = .18f), Color(0xF508101A))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
+    val dockBackground = if (glassTheme) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .20f), Color(0xF51B2939), t.hues.b.copy(alpha = .16f), Color(0xF50A1422), t.hues.c.copy(alpha = .10f))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
         2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
         5 -> Brush.linearGradient(listOf(themeColor(Color(0xDD173B38), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD1B2C59), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD40265C), LocalTheme.current).copy(alpha = backgroundAlpha)))
@@ -1298,7 +1298,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     }
     BoxWithConstraints(
         modifier = if (angledTiles && !glassTheme) modifier else modifier.clip(shape).background(dockBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && (glassTheme || !angledTiles)) Modifier.border(if (glassTheme || visualStyle == 2 || macStyle) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && (glassTheme || !angledTiles)) Modifier.border(if (glassTheme || visualStyle == 2 || macStyle) 1.5.dp else 1.dp, if (glassTheme) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else borderBrush, shape) else Modifier)
             .padding(
                 horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
                 vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
