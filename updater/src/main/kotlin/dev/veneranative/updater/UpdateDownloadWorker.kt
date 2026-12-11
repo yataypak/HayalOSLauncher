@@ -47,10 +47,14 @@ class UpdateDownloadWorker(
             }
             Result.success(workDataOf(OUTPUT_FILE_PATH to target.absolutePath))
         } catch (failure: Exception) {
-            // Cancellation of the worker is reported by WorkManager; a failed download is a failure
-            // result, not a retry — the caller re-enqueues with REPLACE when the user taps again.
             if (failure is kotlinx.coroutines.CancellationException) throw failure
-            Result.failure(workDataOf(OUTPUT_ERROR to (failure.message ?: "download failed")))
+            val message = failure.message ?: "download failed"
+            // Wi-Fi/mobile handover may interrupt an active socket. Preserve .part and wait for
+            // CONNECTED again; ApkDownloader resumes with HTTP Range on the next WorkManager attempt.
+            val transient = failure is java.io.IOException || message.contains("HTTP 408") ||
+                message.contains("HTTP 429") || Regex("HTTP 5[0-9]{2}").containsMatchIn(message)
+            if (transient && runAttemptCount < MAX_RETRIES) Result.retry()
+            else Result.failure(workDataOf(OUTPUT_ERROR to message))
         }
     }
 
@@ -80,6 +84,7 @@ class UpdateDownloadWorker(
         const val OUTPUT_FILE_PATH: String = "file_path"
         const val OUTPUT_ERROR: String = "error"
         const val PROGRESS_KEY: String = "progress"
+        private const val MAX_RETRIES = 5
 
         private const val DEFAULT_SCOPE = "self_update"
     }
