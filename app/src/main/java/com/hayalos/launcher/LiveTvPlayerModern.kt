@@ -107,8 +107,17 @@ internal fun LiveTvCinemaPlayerModern(
             .build()
     }
 
-    val channels = remember(entries) {
-        entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+    val isLiveContent = entry.kind == "live"
+    val channels = remember(entries, entry.kind, entry.seriesId) {
+        if (isLiveContent) {
+            entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+        } else {
+            entries.filter { item ->
+                item.streamUrl.isNotBlank() &&
+                    (item.kind == entry.kind ||
+                        (entry.kind == "episode" && item.kind == "episode" && item.seriesId == entry.seriesId))
+            }
+        }
     }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val isFavorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
@@ -369,14 +378,14 @@ internal fun LiveTvCinemaPlayerModern(
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF525D)))
-                            Text("CANLI", color = Color(0xFFFF737B), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                            Text(if (isLiveContent) "CANLI" else if (entry.kind == "episode") "DİZİ BÖLÜMÜ" else "FİLM", color = if (isLiveContent) Color(0xFFFF737B) else accent, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                             Text("•  ${entry.group.ifBlank { source?.name ?: "TV" }}", color = Color.White.copy(alpha = .65f), fontSize = 10.sp, maxLines = 1)
                         }
                         Text(entry.name, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(nowProgram?.title ?: "Şu anda yayın bilgisi yok", color = Color.White.copy(alpha = .72f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (nextProgram != null) Text("Sıradaki: ${nextProgram.title}", color = Color.White.copy(alpha = .48f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    ModernPlayerAction("KANALLAR", Icons.Rounded.List, accent, Modifier.focusRequester(firstControlFocus)) { openChannelPanel() }
+                    ModernPlayerAction(if (isLiveContent) "KANALLAR" else "İÇERİKLER", Icons.Rounded.List, accent, Modifier.focusRequester(firstControlFocus)) { openChannelPanel() }
                     Spacer(Modifier.width(8.dp))
                     ModernPlayerAction(if (isFavorite) "FAVORİDE" else "FAVORİ", if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
                         onFavorite(entry.id, entry.sourceId)
@@ -394,7 +403,7 @@ internal fun LiveTvCinemaPlayerModern(
 
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 34.dp, vertical = 24.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        ModernPlayerAction("KANAL", Icons.Rounded.List, accent) { openChannelPanel() }
+                        ModernPlayerAction(if (isLiveContent) "KANAL" else "LİSTE", Icons.Rounded.List, accent) { openChannelPanel() }
                         ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) { changeChannel(-1) }
                         ModernPlayerAction(if (playing) "DURAKLAT" else "OYNAT", if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent, emphasized = true) {
                             if (playing) player.pause() else player.play()
@@ -426,7 +435,7 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("CH ${(channelIndex + 1).coerceAtLeast(1)}", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("${if (isLiveContent) "CH" else if (entry.kind == "episode") "BÖLÜM" else "İÇERİK"} ${(channelIndex + 1).coerceAtLeast(1)}", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .22f))) {
                             Box(Modifier.fillMaxWidth(((channelIndex + 1).toFloat() / channels.size.coerceAtLeast(1)).coerceIn(0f, 1f))
@@ -453,8 +462,8 @@ internal fun LiveTvCinemaPlayerModern(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("KANAL REHBERİ", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
-                            Text("${filteredChannels.size} kanal • ${channels.size} toplam", color = Color.White.copy(alpha = .55f), fontSize = 10.sp)
+                            Text(if (isLiveContent) "KANAL REHBERİ" else if (entry.kind == "episode") "BÖLÜM LİSTESİ" else "FİLM LİSTESİ", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                            Text("${filteredChannels.size} ${if (isLiveContent) "kanal" else "içerik"} • ${channels.size} toplam", color = Color.White.copy(alpha = .55f), fontSize = 10.sp)
                         }
                         ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) { channelPanelVisible = false; revealControls() }
                     }
