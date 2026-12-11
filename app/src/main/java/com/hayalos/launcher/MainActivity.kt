@@ -628,12 +628,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "keytest" -> KeyTestPage { page = "settings" }
                     else -> when (theme.id) {
                         // İlk iki düzen, kullanıcının gönderdiği iki premium referansın ayrı uygulama karşılıklarıdır.
-                        "hayal-reference-one" -> CinematicTvHome(ui)
-                        "hayal-reference-two" -> AetherGlassHome(ui)
+                        "hayal-reference-one" -> HayalTvHome(ui, theme)
+                        "hayal-reference-two" -> CinemaTvHome(ui, theme)
                         "hayal-nova" -> NovaPrimeHome(ui)
                         "hayal-aether" -> TvOs26Home(ui)
                         "hayal-noir" -> NoirLuxeHome(ui)
-                        "hayal-cinematic" -> CinematicTvHome(ui)
+                        "hayal-cinematic" -> AppleTvHome(ui)
                         "hayal-glass" -> WebOsHome(ui)
                         "hayal-editorial" -> GoogleTvHome(ui)
                         "hayal-horizon" -> TizenHome(ui)
