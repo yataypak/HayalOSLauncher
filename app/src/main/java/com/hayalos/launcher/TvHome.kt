@@ -1889,23 +1889,40 @@ private fun MosaicContentShelf(
     val shelfCardHeight = if (compact) 66.dp else 100.dp
     val shelfCategoryHeight = if (compact) 16.dp else 25.dp
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.width(if (compact) 28.dp else 30.dp).height(shelfContentHeight)
-                .clip(RoundedCornerShape(8.dp))
-                .background(shelfAccent.copy(alpha = .075f))
-                .border(1.dp, shelfAccent.copy(alpha = .42f), RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Raf başlığı: dikey şerit yerine okunaklı, yatay ve sinematik başlık plakası.
+        Column(
+            Modifier.width(if (compact) 76.dp else 112.dp).height(shelfContentHeight)
+                .clip(RoundedCornerShape(9.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(shelfAccent.copy(alpha = .18f), shelfAccent.copy(alpha = .055f), Color.Transparent)
+                    )
+                )
+                .border(1.dp, shelfAccent.copy(alpha = .28f), RoundedCornerShape(9.dp))
+                .padding(start = if (compact) 8.dp else 11.dp, end = 5.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.Start
         ) {
-            androidx.compose.foundation.Canvas(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(2.dp)) {
-                drawLine(shelfAccent.copy(alpha = .9f),
-                    androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
-                    androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
-                    1.5.dp.toPx())
-            }
-            Text(title, modifier = Modifier.graphicsLayer { rotationZ = -90f },
-                color = shelfAccent, fontSize = if (compact) 9.sp else 10.sp,
-                fontWeight = FontWeight.Black, letterSpacing = 1.25.sp, maxLines = 1)
+            Box(
+                Modifier.width(if (compact) 25.dp else 34.dp).height(3.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Brush.horizontalGradient(listOf(shelfAccent, shelfAccent.copy(alpha = .28f))))
+            )
+            Text(
+                title,
+                modifier = Modifier.padding(top = 6.dp),
+                color = Color.White,
+                fontSize = if (compact) 9.5.sp else 12.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = if (compact) .7.sp else 1.15.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+            Box(
+                Modifier.padding(top = 5.dp).width(if (compact) 17.dp else 24.dp).height(1.dp)
+                    .background(shelfAccent.copy(alpha = .72f))
+            )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
