@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -140,7 +141,7 @@ fun WallpaperLayer() {
 }
 
 
-/** Theme-specific artwork from the public kiedtl/walls wallpaper collection. */
+/** 30 adet dünya teması için konuya özel, CC0 lisanslı gerçek görsel dosyaları. */
 data class ThemeArtwork(val url: String, val credit: String)
 
 object ThemeArtworkCatalog {
@@ -185,11 +186,8 @@ object ThemeArtworkCatalog {
 fun ThemeWallpaperLayer(theme: AppTheme) {
     val context = LocalContext.current
     val artwork = remember(theme.id) { ThemeArtworkCatalog.get(theme.id) } ?: return
-    val hasUserWallpaper = remember(context) {
-        !context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
-            .getString("wallpaper_uri", null).isNullOrBlank()
-    }
-    if (hasUserWallpaper) return
+    // Tema görseli her zaman yüklenir. Kullanıcının seçtiği özel görsel,
+    // WallpaperLayer üzerinden hafif bir katman olarak üstte kalabilir.
     val request = remember(artwork.url) {
         coil.request.ImageRequest.Builder(context)
             .data(artwork.url)
@@ -204,9 +202,17 @@ fun ThemeWallpaperLayer(theme: AppTheme) {
             contentDescription = "Tema duvar kâğıdı: ${theme.title}",
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
-            alpha = 0.34f
+            alpha = 0.92f
         )
-        Box(Modifier.fillMaxSize().background(Color(0x55060B14)))
+        // Görseli saklamadan metin/kart kontrastını koruyan hafif sinematik perde.
+        Box(Modifier.fillMaxSize().background(Color(0x26060B14)))
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.58f to Color(0x18060B14),
+                1f to Color(0x70060B14)
+            )
+        ))
     }
 }
 
