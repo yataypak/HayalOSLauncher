@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -80,7 +81,8 @@ data class AppTheme(
     val dockPill: Boolean,
     val light: Boolean = false,
     val tile: Int = 0,
-    val dockStyle: Int = 0
+    val dockStyle: Int = 0,
+    val homeLayout: Int = 0
 ) {
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
@@ -95,10 +97,10 @@ private val RoseFamily = Hues("Gül", Color(0xFFD58FA5), Color(0xFF74495A), Colo
 private val AmberFamily = Hues("Kehribar", Color(0xFFD4AF76), Color(0xFF765C39), Color(0xFFF0DEB8))
 
 /** Yeni temalar mevcut ana ekran ölçülerini, şekillerini ve dock düzenini aynen kullanır. */
-private fun visualTheme(id: String, title: String, tagline: String, hues: Hues) = AppTheme(
+private fun visualTheme(id: String, title: String, tagline: String, hues: Hues, layout: Int = 0) = AppTheme(
     id, title, tagline, hues, Color(0xCC151D2B),
     hues.a.copy(alpha = 0.38f), hues.b.copy(alpha = 0.24f),
-    16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2
+    16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2, homeLayout = layout
 )
 
 val Themes = listOf(
@@ -112,29 +114,29 @@ val Themes = listOf(
 ) + listOf(
     // Safir mavi: sakin renk, uzay, aurora, gelecek, gökyüzü.
     visualTheme("sapphire-calm", "SAFİR SÜKÛNETİ", "Safir ailesi • Sade renk görünümü", SapphireFamily),
-    visualTheme("cosmic-horizon", "KOZMİK UFUK", "Uzay • Gezegenler ve yıldızlar", SapphireFamily),
-    visualTheme("polar-aurora", "KUTUP IŞIĞI", "Gökyüzü • Yumuşak aurora dalgaları", SapphireFamily),
-    visualTheme("neon-future", "SİBER GELECEK", "Gelecek • Neon şehir ve perspektif", SapphireFamily),
+    visualTheme("cosmic-horizon", "KOZMİK UFUK", "Uzay • Gezegenler ve yıldızlar", SapphireFamily), 1)
+    visualTheme("polar-aurora", "KUTUP IŞIĞI", "Gökyüzü • Yumuşak aurora dalgaları", SapphireFamily), 2)
+    visualTheme("neon-future", "SİBER GELECEK", "Gelecek • Neon şehir ve perspektif", SapphireFamily), 3)
     visualTheme("moon-sky", "AY IŞIĞI", "Gökyüzü • Ay ve yıldızlar", SapphireFamily),
 
     // Ametist mor: mistik, fantastik ve anime evreni.
     visualTheme("lavender-calm", "LAVANTA SİSİ", "Ametist ailesi • Sade renk görünümü", AmethystFamily),
-    visualTheme("mystic-circle", "MİSTİK DAİRE", "Mistik • Geometrik ışık halkaları", AmethystFamily),
-    visualTheme("fantasy-world", "FANTASTİK DİYAR", "Fantastik • Dağlar ve büyülü ay", AmethystFamily),
+    visualTheme("mystic-circle", "MİSTİK DAİRE", "Mistik • Geometrik ışık halkaları", AmethystFamily), 4)
+    visualTheme("fantasy-world", "FANTASTİK DİYAR", "Fantastik • Dağlar ve büyülü ay", AmethystFamily), 5)
     visualTheme("anime-dream", "ANİME RÜYASI", "Anime • Rüya gökyüzü ve şehir", AmethystFamily),
-    visualTheme("enchanted-forest", "BÜYÜLÜ ORMAN", "Fantastik • Orman ve ateş böcekleri", AmethystFamily),
+    visualTheme("enchanted-forest", "BÜYÜLÜ ORMAN", "Fantastik • Orman ve ateş böcekleri", AmethystFamily), 6)
 
     // Adaçayı yeşil: doğa, hayvanlar, manzara, tarih ve insan.
     visualTheme("sage-calm", "ADAÇAYI HUZURU", "Adaçayı ailesi • Sade renk görünümü", SageFamily),
     visualTheme("wildlife-heart", "YABAN HAYATI", "Hayvanlar • Orman ve geyik silüetleri", SageFamily),
-    visualTheme("mountain-lake", "DAĞ GÖLÜ", "Doğa • Dağ ve göl manzarası", SageFamily),
-    visualTheme("ancient-temple", "ANTİK TAPINAK", "Tarih • Antik mimari silüeti", SageFamily),
+    visualTheme("mountain-lake", "DAĞ GÖLÜ", "Doğa • Dağ ve göl manzarası", SageFamily), 7)
+    visualTheme("ancient-temple", "ANTİK TAPINAK", "Tarih • Antik mimari silüeti", SageFamily), 8)
     visualTheme("city-stories", "YAŞAM ŞEHRİ", "İnsanlar • Şehir ve insan silüetleri", SageFamily),
 
     // Gül pembe: aşk, sinema, korku ve anime.
     visualTheme("rose-calm", "GÜL KURUSU", "Gül ailesi • Sade renk görünümü", RoseFamily),
     visualTheme("love-story", "AŞK HİKÂYESİ", "Aşk • Yumuşak kalp ışıkları", RoseFamily),
-    visualTheme("cinema-night", "SİNEMA GECESİ", "Sinema • Işık huzmeleri ve film şeridi", RoseFamily),
+    visualTheme("cinema-night", "SİNEMA GECESİ", "Sinema • Işık huzmeleri ve film şeridi", RoseFamily), 9)
     visualTheme("crimson-horror", "KIZIL KORKU", "Korku • Ay, sis ve kale silüeti", RoseFamily),
     visualTheme("sakura-spring", "SAKURA BAHARI", "Anime • Sakura yaprakları", RoseFamily),
 
@@ -142,7 +144,7 @@ val Themes = listOf(
     visualTheme("champagne-calm", "ŞAMPANYA IŞIĞI", "Kehribar ailesi • Sade renk görünümü", AmberFamily),
     visualTheme("cartoon-world", "ÇİZGİ DÜNYA", "Çizgi film • Bulutlar ve renkli tepeler", AmberFamily),
     visualTheme("history-traces", "TARİHİN İZLERİ", "Tarih • Piramitler ve sütunlar", AmberFamily),
-    visualTheme("game-arena", "OYUN ARENASI", "Oyun • Piksel dokusu ve enerji alanı", AmberFamily),
+    visualTheme("game-arena", "OYUN ARENASI", "Oyun • Piksel dokusu ve enerji alanı", AmberFamily), 10)
     visualTheme("sunset-horizon", "GÜN BATIMI", "Manzara • Sıcak ufuk ve dağlar", AmberFamily)
 )
 
@@ -233,6 +235,7 @@ fun Panel(
                             )
                         )
                     )
+                    .themeSurfaceArtwork(baseTheme, 1)
                     .border(
                         1.dp,
                         Brush.linearGradient(
@@ -573,6 +576,19 @@ fun ThemePreviewSwatch(theme: AppTheme, modifier: Modifier = Modifier) {
         }
         drawThemeScene(background.scene, theme.hues.a, theme.hues.b, theme.hues.c, .8f)
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x7703070D))))
+    }
+}
+
+
+/** Tema illüstrasyonunu ana ekranın menü, kart, raf ve dock yüzeylerine taşır. */
+fun Modifier.themeSurfaceArtwork(theme: AppTheme, variant: Int = 0): Modifier = this.drawBehind {
+    val bg = tvThemeBackground(theme.id)
+    drawThemeScene(bg.scene, theme.hues.a, theme.hues.b, theme.hues.c, .8f)
+    when (variant % 4) {
+        0 -> drawLine(theme.hues.a.copy(alpha = .17f), Offset(size.width * .08f, size.height * .12f), Offset(size.width * .92f, size.height * .12f), size.height * .006f)
+        1 -> drawCircle(theme.hues.a.copy(alpha = .12f), size.minDimension * .28f, Offset(size.width * .86f, size.height * .18f), style = Stroke(size.minDimension * .012f))
+        2 -> drawLine(theme.hues.c.copy(alpha = .15f), Offset(size.width * .08f, size.height * .88f), Offset(size.width * .92f, size.height * .88f), size.height * .008f)
+        else -> for (i in 0..4) drawLine(theme.hues.a.copy(alpha = .09f), Offset(size.width * (.68f + i * .055f), 0f), Offset(size.width * (.62f + i * .055f), size.height), size.height * .008f)
     }
 }
 

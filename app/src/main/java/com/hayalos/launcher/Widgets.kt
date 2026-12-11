@@ -1297,6 +1297,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     }
     BoxWithConstraints(
         if (angledTiles) modifier else modifier.clip(shape).background(dockBackground)
+            .themeSurfaceArtwork(t, 3)
             .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && !angledTiles) Modifier.border(if (visualStyle == 2 || macStyle) 1.5.dp else 1.dp, borderBrush, shape) else Modifier)
             .padding(
                 horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
