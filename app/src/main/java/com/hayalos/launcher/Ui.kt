@@ -199,7 +199,7 @@ fun FocusBox(
 fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     val h = LocalHues.current
     val mobile = LocalConfiguration.current.screenWidthDp < 600
-    FocusBox(modifier, RoundedCornerShape(if (mobile) 11.dp else 14.dp), selected, onClick = onClick) { f ->
+    FocusBox(modifier, themeButtonShape(LocalTheme.current.id, if (mobile) 11.dp else 14.dp), selected, onClick = onClick) { f ->
         Row(Modifier.padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = if (f || selected) h.a else Ink.muted, modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
             Spacer(Modifier.width(if (mobile) 5.dp else 8.dp))
@@ -211,9 +211,11 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
 @Composable
 fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val h = LocalHues.current
+    val theme = LocalTheme.current
     val mobile = LocalConfiguration.current.screenWidthDp < 600
-    FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp), CircleShape, onClick = onClick) { f ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val shape = if (ThemeDesigns.containsKey(theme.id)) themeIconShape(theme.id, if (mobile) 9.dp else 11.dp) else CircleShape
+    FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp), shape, onClick = onClick) { f ->
+        Box(Modifier.fillMaxSize().clip(shape), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(if (mobile) 17.dp else 20.dp))
         }
     }
