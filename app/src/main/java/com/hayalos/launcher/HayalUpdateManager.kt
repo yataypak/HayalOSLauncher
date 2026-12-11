@@ -539,18 +539,10 @@ internal data class ExternalApkDownloadStatus(val progress: Int, val state: Stri
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("notify_updates", enabled).apply()
     }
 
+    @Deprecated("Network changes must never start an update check.")
     fun scheduleImmediateCheck(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("auto_check", true)) return
-        val now = System.currentTimeMillis()
-        if (now - prefs.getLong("last_network_trigger", 0L) < 45_000L) return
-        prefs.edit().putLong("last_network_trigger", now).apply()
-        createUpdateChannel(context)
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (wifiOnly(context)) NetworkType.UNMETERED else NetworkType.CONNECTED)
-            .build()
-        val request = OneTimeWorkRequestBuilder<HayalUpdateWorker>().setConstraints(constraints).build()
-        WorkManager.getInstance(context).enqueueUniqueWork("hayalos_update_network_return_v3", ExistingWorkPolicy.REPLACE, request)
+        // Intentionally disabled. Wi-Fi/mobile network broadcasts are not update commands.
+        // Checks run only on the configured schedule, app startup, or explicit user action.
     }
 
     fun schedule(context: Context) {
