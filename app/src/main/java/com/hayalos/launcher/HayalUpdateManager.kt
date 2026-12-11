@@ -750,8 +750,16 @@ class HayalUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
 
 class HayalUpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_INSTALL_STATUS) return
         val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            prefs.edit().remove("install_confirmation_intent").putString("install_state", "completed")
+                .putString("install_message", "Android yeni HayalOS sürümünü kurdu ve uygulamayı değiştirdi.")
+                .putInt("install_status_code", PackageInstaller.STATUS_SUCCESS).apply()
+            HayalUpdateManager.recordInstallOutcome(context, "completed", "Android yeni HayalOS sürümünü kurdu ve uygulamayı değiştirdi.")
+            HayalUpdateManager.notifyProgress(context, "HayalOS güncellendi", "Yeni sürüm başarıyla etkinleştirildi.", 100, false)
+            return
+        }
+        if (intent.action != ACTION_INSTALL_STATUS) return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         prefs.edit().putInt("install_status_code", status).putString("install_status_detail", detail).apply()
