@@ -588,8 +588,8 @@ private fun IptvCatalogRail(
                     onClick = { ui.go("iptv") }
                 ) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 15.dp else 11.dp))
-                        .background(if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else if (focused) themeColor(Color(0xFF24364F), LocalTheme.current) else themeColor(Color(0xFF111D2E), LocalTheme.current))
-                        .border(if (focused) 2.dp else 1.dp, if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(if (oceanTheme) 15.dp else 11.dp))) {
+                        .background(if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) themeColor(Color(0xFF24364F), LocalTheme.current) else themeColor(Color(0xFF111D2E), LocalTheme.current))))
+                        .border(if (focused) 2.dp else 1.dp, if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current))), RoundedCornerShape(if (oceanTheme) 15.dp else 11.dp))) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(if (kind == "live") "CANLI TV" else "HAYALOS", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
@@ -2275,7 +2275,7 @@ private fun HayalTopNavItem(
 
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(if (theme.id == "ember") Brush.linearGradient(listOf(Color(0xFF071824), Color(0xFF0B2638), Color(0xFF06131E), Color(0xFF0D3448))) else Color(0xFF080D13)),
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (theme.id == "ember") Brush.linearGradient(listOf(Color(0xFF071824), Color(0xFF0B2638), Color(0xFF06131E), Color(0xFF0D3448))) else Brush.linearGradient(listOf(Color(0xFF080D13), Color(0xFF080D13)))),
         contentAlignment = Alignment.Center) {
         // Yatay telefon/tablet: TV ana ekranını 16:9 sanal tuvalde tek parça ölçekle.
         // Böylece menü, raflar, kartlar ve dock birbirine göre aynı ölçüde kalır.
