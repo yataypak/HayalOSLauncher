@@ -4,13 +4,16 @@ package com.hayalos.launcher
 
 import android.content.Context
 import android.net.Uri
+import android.view.MotionEvent
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -1711,10 +1714,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             onBack = { playerEntry = null }
         )
         } else {
-            LiveTvCinemaPlayerV2(
+            LiveTvCinemaPlayerModern(
                 entry = playerEntry!!,
                 entries = entries,
-                sources = sources,
                 source = playerSource,
                 favorites = favorites,
                 programs = epgPrograms,
@@ -1818,7 +1820,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         )
     } else {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 760.dp
+        // Telefon yatay konumda geniş görünse de kullanılabilir yükseklik sınırlıdır.
+        val compact = maxWidth < 900.dp || maxHeight < 600.dp
         Column(Modifier.fillMaxSize().padding(if (compact) 10.dp else 16.dp)) {
             HayalSectionHeader(
                 if (settingsOnly || tab == "settings") "Canlı TV Ayarları" else "Canlı TV",
@@ -3912,6 +3915,62 @@ private fun IptvPlayerScreen(
         val index = candidates.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
         if (index >= 0) candidates.getOrNull(index + step)?.let(selectChannel)
     }
+    // Native PlayerView dokunma olaylarını doğrudan alır; Compose katmanına
+    // bağlı kalmadan gerçek parmak hareketinden kanal/medya eylemi üretir.
+    val playerTouchOrigin = remember(entry.id) { FloatArray(2) }
+    var playerTouchMoved by remember(entry.id) { mutableStateOf(false) }
+    val handlePlayerSwipe: (Float, Float) -> Unit = { dx, dy ->
+        when {
+            selectedKind == "live" -> {
+                val step = if (kotlin.math.abs(dy) >= kotlin.math.abs(dx)) {
+                    if (dy < 0f) 1 else -1
+                } else {
+                    if (dx < 0f) 1 else -1
+                }
+                stepPlayback(step)
+                zapInfoVisible = IptvPreferences.zapInfo(context)
+            }
+            kotlin.math.abs(dx) >= kotlin.math.abs(dy) && selectedKind == "episode" -> {
+                stepPlayback(if (dx < 0f) 1 else -1)
+                overlayVisible = true
+                playerFocusTarget = "controls"
+            }
+            kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> {
+                seekBy(if (dx < 0f) 10_000L else -10_000L)
+            }
+            else -> {
+                overlayVisible = true
+                playerFocusTarget = "controls"
+                overlayActivity++
+            }
+        }
+    }
+    val nativePlayerTouch: (MotionEvent) -> Boolean = { event ->
+        val threshold = 48f * context.resources.displayMetrics.density
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                playerTouchOrigin[0] = event.x
+                playerTouchOrigin[1] = event.y
+                playerTouchMoved = false
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - playerTouchOrigin[0]
+                val dy = event.y - playerTouchOrigin[1]
+                if (!playerTouchMoved && maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) > threshold) {
+                    playerTouchMoved = true
+                    handlePlayerSwipe(dx, dy)
+                }
+                true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!playerTouchMoved) overlayVisible = !overlayVisible
+                true
+            }
+            MotionEvent.ACTION_CANCEL -> true
+            else -> true
+        }
+    }
     val currentEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, epgClockMillis) {
         if (entry.kind != "live") null else epgPrograms.firstOrNull { program ->
             (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
@@ -3960,23 +4019,59 @@ private fun IptvPlayerScreen(
             .background(Color.Black)
             .focusRequester(playerRootFocusRequester)
             .focusable()
-            .pointerInput(entry.id) {
-                var drag = 0f
-                detectDragGestures(
-                    onDrag = { change, amount ->
-                        change.consume()
-                        drag += amount.x
-                        if (kotlin.math.abs(drag) > 72f) {
-                            val list = visibleItems.filter { it.streamUrl.isNotBlank() }
-                            val index = list.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
-                            val next = (index + if (drag < 0) 1 else -1).coerceIn(0, (list.size - 1).coerceAtLeast(0))
-                            list.getOrNull(next)?.let(selectChannel)
-                            zapInfoVisible = IptvPreferences.zapInfo(context)
-                            drag = 0f
+            .pointerInput(entry.id, selectedKind, youtubeVideoId) {
+                // YouTube web görünümü alt WebView tarafından yönetilir; burada
+                // Compose Initial pass üzerinden hareketleri yakalamaya devam et.
+                if (youtubeVideoId != null) {
+                    awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial
+                    )
+                    var dragX = 0f
+                    var dragY = 0f
+                    var actionDone = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        val delta = change.position - change.previousPosition
+                        dragX += delta.x
+                        dragY += delta.y
+                        val horizontal = kotlin.math.abs(dragX)
+                        val vertical = kotlin.math.abs(dragY)
+                        if (!actionDone && maxOf(horizontal, vertical) > 48f) {
+                            change.consume()
+                            when {
+                                selectedKind == "live" -> {
+                                    // Canlı TV: dört yöndeki kaydırma kanal değiştirir.
+                                    val step = if (vertical >= horizontal) {
+                                        if (dragY < 0f) 1 else -1
+                                    } else {
+                                        if (dragX < 0f) 1 else -1
+                                    }
+                                    stepPlayback(step)
+                                    zapInfoVisible = IptvPreferences.zapInfo(context)
+                                }
+                                horizontal >= vertical && selectedKind == "episode" -> {
+                                    stepPlayback(if (dragX < 0f) 1 else -1)
+                                    overlayVisible = true
+                                    playerFocusTarget = "controls"
+                                }
+                                horizontal >= vertical -> {
+                                    seekBy(if (dragX < 0f) 10_000L else -10_000L)
+                                }
+                                else -> {
+                                    overlayVisible = true
+                                    playerFocusTarget = "controls"
+                                    overlayActivity++
+                                }
+                            }
+                            actionDone = true
                         }
-                    },
-                    onDragEnd = { drag = 0f }
-                )
+                    }
+                    }
+                }
             }
             .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
                 if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
@@ -4011,8 +4106,9 @@ private fun IptvPlayerScreen(
                         androidx.compose.ui.input.key.Key.ChannelDown,
                         androidx.compose.ui.input.key.Key.MediaPrevious -> {
                             if (selectedKind == "live") {
-                                if (lastChannel != null) selectChannel(lastChannel!!)
-                                else stepPlayback(-1)
+                                // Kanal aşağı / önceki kanal her zaman listedeki bir önceki kanala gider.
+                                // Son izlenen kanala atlama davranışı ayrı bir kısayol olarak kalmalıdır.
+                                stepPlayback(-1)
                                 overlayVisible = true
                                 playerFocusTarget = "controls"
                                 zapInfoVisible = IptvPreferences.zapInfo(context)
@@ -4041,6 +4137,11 @@ private fun IptvPlayerScreen(
                                 playerFocusTarget = "list"
                                 overlayVisible = true
                                 true
+                            } else if (selectedKind == "episode") {
+                                stepPlayback(-1)
+                                overlayVisible = true
+                                playerFocusTarget = "controls"
+                                true
                             } else {
                                 playerFocusTarget = "controls"
                                 seekBy(-10_000L)
@@ -4052,6 +4153,11 @@ private fun IptvPlayerScreen(
                             else if (selectedKind == "live") {
                                 playerFocusTarget = "controls"
                                 overlayVisible = true
+                                true
+                            } else if (selectedKind == "episode") {
+                                stepPlayback(1)
+                                overlayVisible = true
+                                playerFocusTarget = "controls"
                                 true
                             } else {
                                 playerFocusTarget = "controls"
@@ -4133,6 +4239,9 @@ private fun IptvPlayerScreen(
                         isFocusable = false
                         isFocusableInTouchMode = false
                         setOnClickListener { overlayVisible = !overlayVisible }
+                        // Hem gerçek video yüzeyi hem PlayerView aynı hareket işleyicisini kullanır.
+                        videoSurfaceView?.setOnTouchListener { _, event -> nativePlayerTouch(event) }
+                        setOnTouchListener { _, event -> nativePlayerTouch(event) }
                         resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                         keepScreenOn = true
                     }
@@ -4141,6 +4250,8 @@ private fun IptvPlayerScreen(
                     it.setPlayer(exoPlayer)
                     it.resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                     it.setOnClickListener { overlayVisible = !overlayVisible }
+                    it.videoSurfaceView?.setOnTouchListener { _, event -> nativePlayerTouch(event) }
+                    it.setOnTouchListener { _, event -> nativePlayerTouch(event) }
                 },
                 modifier = Modifier.fillMaxSize()
             )

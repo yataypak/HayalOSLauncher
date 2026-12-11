@@ -1236,6 +1236,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(1) }
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
+    // Kategori değişince önceki arama yeni kategoriyi yanlışlıkla boş göstermesin.
+    LaunchedEffect(tab) { settingQuery = "" }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
     var mediaFeedSelection by remember { mutableStateOf<Set<String>?>(MediaCardFeedPreferences.selectedPackages(ctx)) }
@@ -1333,7 +1335,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Arka plan hareket hızı", "Canlı tema ışıklarının hareket temposunu ayarlar", listOf("Yavaş", "Dengeli", "Canlı")[c.motionSpeed.intValue.coerceIn(0, 2)]) { c.cycle("motionSpeed", c.motionSpeed, 3) },
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
-            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Wallpaper Center") { ui.go("wallpaper") },
+            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Duvar Kâğıdı Merkezi") { ui.go("wallpaper") },
         )
         2 -> listOf(
             SRow("Saat biçimi", "Ana ekrandaki saat için 24 veya 12 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },

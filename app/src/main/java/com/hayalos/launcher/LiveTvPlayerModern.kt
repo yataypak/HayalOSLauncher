@@ -1,0 +1,562 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.hayalos.launcher
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun LiveTvCinemaPlayerModern(
+    entry: IptvEntry,
+    entries: List<IptvEntry>,
+    source: IptvSource?,
+    favorites: Set<String>,
+    programs: List<IptvProgram>,
+    onFavorite: (String, String) -> Unit,
+    onSelect: (IptvEntry) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val accent = LocalTheme.current.hues.a
+    val trackSelector = remember(context) {
+        DefaultTrackSelector(context).apply {
+            setParameters(buildUponParameters()
+                .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
+                .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
+                .build())
+        }
+    }
+    val headers = remember(source) {
+        buildMap {
+            source?.referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+            source?.customHeaders?.lineSequence()?.forEach { line ->
+                val pair = line.split(":", limit = 2)
+                if (pair.size == 2 && pair[0].isNotBlank()) put(pair[0].trim(), pair[1].trim())
+            }
+        }
+    }
+    val httpFactory = remember(source?.userAgent, source?.timeoutSeconds, headers) {
+        DefaultHttpDataSource.Factory()
+            .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4 AndroidTV")
+            .setConnectTimeoutMs((source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000)
+            .setReadTimeoutMs((source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000)
+            .setDefaultRequestProperties(headers)
+    }
+    val loadControl = remember(context) {
+        DefaultLoadControl.Builder().setBufferDurationsMs(15000, 50000, 1500, 3000).build()
+    }
+    val player = remember(context, source?.id, source?.userAgent, source?.referer, headers) {
+        ExoPlayer.Builder(context)
+            .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpFactory)))
+            .build()
+    }
+
+    val channels = remember(entries) {
+        entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+    }
+    val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
+    val isFavorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+    val epgKey = entry.epgId.ifBlank { entry.name.trim() }
+    val nowMillis = System.currentTimeMillis()
+    val nowProgram = programs.firstOrNull {
+        it.channelId.equals(epgKey, true) && nowMillis >= it.startMillis && nowMillis < it.endMillis
+    }
+    val nextProgram = programs.filter {
+        it.channelId.equals(epgKey, true) && it.startMillis >= (nowProgram?.endMillis ?: nowMillis)
+    }.minByOrNull { it.startMillis }
+
+    var controlsVisible by rememberSaveable { mutableStateOf(true) }
+    var channelPanelVisible by rememberSaveable { mutableStateOf(false) }
+    var settingsPanelVisible by rememberSaveable { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("Tümü") }
+    var muted by rememberSaveable { mutableStateOf(false) }
+    var aspectMode by rememberSaveable { mutableIntStateOf(if (IptvPreferences.fillScreen(context)) 2 else 0) }
+    var playing by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var playbackError by remember { mutableStateOf("") }
+    var activityToken by remember { mutableIntStateOf(0) }
+    val firstChannelFocus = remember { FocusRequester() }
+    val firstControlFocus = remember { FocusRequester() }
+    val rootFocus = remember { FocusRequester() }
+
+    val categories = remember(channels) {
+        listOf("Tümü", "Favoriler") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
+    }
+    val filteredChannels = remember(channels, search, category, favorites) {
+        channels.filter { channel ->
+            (search.isBlank() || channel.name.contains(search, true) || channel.group.contains(search, true)) &&
+                (category == "Tümü" ||
+                    (category == "Favoriler" && IptvVault.isFavorite(favorites, channel.id, channel.sourceId)) ||
+                    channel.group.ifBlank { "Diğer" } == category)
+        }
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                loading = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = error.localizedMessage ?: "Yayın açılamadı"
+                loading = false
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    LaunchedEffect(entry.streamUrl, entry.id, entry.sourceId) {
+        playbackError = ""
+        loading = true
+        player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
+        player.prepare()
+        player.playWhenReady = true
+        controlsVisible = true
+        activityToken++
+    }
+    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, activityToken, playing) {
+        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && playing) {
+            delay(6500)
+            controlsVisible = false
+        }
+    }
+    LaunchedEffect(channelPanelVisible, controlsVisible, settingsPanelVisible) {
+        delay(100)
+        when {
+            channelPanelVisible -> runCatching { firstChannelFocus.requestFocus() }
+            controlsVisible && !settingsPanelVisible -> runCatching { firstControlFocus.requestFocus() }
+            else -> runCatching { rootFocus.requestFocus() }
+        }
+    }
+
+    fun revealControls() {
+        controlsVisible = true
+        activityToken++
+    }
+    fun openChannelPanel() {
+        channelPanelVisible = true
+        settingsPanelVisible = false
+        controlsVisible = true
+        activityToken++
+    }
+    fun changeChannel(step: Int) {
+        channels.getOrNull(channelIndex + step)?.let(onSelect)
+        revealControls()
+    }
+
+    BackHandler {
+        when {
+            settingsPanelVisible -> settingsPanelVisible = false
+            channelPanelVisible -> channelPanelVisible = false
+            controlsVisible -> controlsVisible = false
+            else -> onBack()
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize()
+            .background(Color.Black)
+            .focusRequester(rootFocus)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.ChannelUp, Key.DirectionUp -> {
+                        if (!channelPanelVisible && !settingsPanelVisible) {
+                            changeChannel(1)
+                            true
+                        } else false
+                    }
+                    Key.ChannelDown, Key.DirectionDown -> {
+                        if (!channelPanelVisible && !settingsPanelVisible) {
+                            changeChannel(-1)
+                            true
+                        } else false
+                    }
+                    Key.Menu, Key.Info -> {
+                        if (channelPanelVisible) channelPanelVisible = false else openChannelPanel()
+                        true
+                    }
+                    Key.DirectionLeft -> {
+                        if (!controlsVisible && !channelPanelVisible) {
+                            openChannelPanel()
+                            true
+                        } else false
+                    }
+                    Key.DirectionRight -> {
+                        if (!controlsVisible && !channelPanelVisible) {
+                            revealControls()
+                            true
+                        } else false
+                    }
+                    Key.DirectionCenter, Key.Enter -> {
+                        if (!controlsVisible) revealControls()
+                        else if (!channelPanelVisible && !settingsPanelVisible) {
+                            if (playing) player.pause() else player.play()
+                            revealControls()
+                        }
+                        true
+                    }
+                    Key.MediaPlayPause -> {
+                        if (playing) player.pause() else player.play()
+                        revealControls()
+                        true
+                    }
+                    Key.MediaPlay -> { player.play(); revealControls(); true }
+                    Key.MediaPause, Key.MediaStop -> { player.pause(); revealControls(); true }
+                    Key.MediaNext -> { changeChannel(1); true }
+                    Key.MediaPrevious -> { changeChannel(-1); true }
+                    else -> false
+                }
+            }
+            .focusable()
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                    resizeMode = when (aspectMode) {
+                        1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                    setPlayer(player)
+                    keepScreenOn = true
+                }
+            },
+            update = { view ->
+                view.setPlayer(player)
+                view.resizeMode = when (aspectMode) {
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            },
+            modifier = Modifier.fillMaxSize().clickable { revealControls() }
+        )
+
+        if (loading && playbackError.isBlank()) {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.CircularProgressIndicator(color = accent, strokeWidth = 2.dp, modifier = Modifier.size(34.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("Yayın hazırlanıyor", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+            }
+        }
+        if (playbackError.isNotBlank()) {
+            Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.SignalWifiOff, null, tint = Color(0xFFFF8B8B), modifier = Modifier.size(34.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("Yayın açılamadı", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(playbackError, color = Color.White.copy(alpha = .65f), fontSize = 11.sp, maxLines = 2)
+                Spacer(Modifier.height(12.dp))
+                ModernPlayerAction("YENİDEN DENE", Icons.Rounded.Refresh, accent, onClick = {
+                    playbackError = ""
+                    loading = true
+                    player.prepare()
+                    player.play()
+                    revealControls()
+                })
+            }
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible && !channelPanelVisible,
+            enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().height(190.dp).align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .88f), Color.Transparent))))
+                Box(Modifier.fillMaxWidth().height(210.dp).align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .92f)))))
+
+                Row(
+                    Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 34.dp, vertical = 28.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .12f)),
+                        contentAlignment = Alignment.Center) {
+                        if (entry.logo.isNotBlank()) AsyncImage(entry.logo, entry.name, Modifier.fillMaxSize().padding(5.dp))
+                        else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(25.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF525D)))
+                            Text("CANLI", color = Color(0xFFFF737B), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                            Text("•  ${entry.group.ifBlank { source?.name ?: "TV" }}", color = Color.White.copy(alpha = .65f), fontSize = 10.sp, maxLines = 1)
+                        }
+                        Text(entry.name, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(nowProgram?.title ?: "Şu anda yayın bilgisi yok", color = Color.White.copy(alpha = .72f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (nextProgram != null) Text("Sıradaki: ${nextProgram.title}", color = Color.White.copy(alpha = .48f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    ModernPlayerAction("KANALLAR", Icons.Rounded.List, accent, Modifier.focusRequester(firstControlFocus)) { openChannelPanel() }
+                    Spacer(Modifier.width(8.dp))
+                    ModernPlayerAction(if (isFavorite) "FAVORİDE" else "FAVORİ", if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
+                        onFavorite(entry.id, entry.sourceId)
+                        revealControls()
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    ModernPlayerAction("AYARLAR", Icons.Rounded.Tune, accent) {
+                        settingsPanelVisible = true
+                        controlsVisible = true
+                        activityToken++
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent, onClick = onBack)
+                }
+
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 34.dp, vertical = 24.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        ModernPlayerAction("KANAL", Icons.Rounded.List, accent) { openChannelPanel() }
+                        ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) { changeChannel(-1) }
+                        ModernPlayerAction(if (playing) "DURAKLAT" else "OYNAT", if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent, emphasized = true) {
+                            if (playing) player.pause() else player.play()
+                            revealControls()
+                        }
+                        ModernPlayerAction("SONRAKİ", Icons.Rounded.SkipNext, accent) { changeChannel(1) }
+                        Spacer(Modifier.weight(1f))
+                        ModernPlayerAction(if (muted) "SESSİZ" else "SES", if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, accent) {
+                            muted = !muted
+                            player.volume = if (muted) 0f else 1f
+                            revealControls()
+                        }
+                        ModernPlayerAction("SES DİLİ", Icons.Rounded.AudioFile, accent) {
+                            runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }
+                            revealControls()
+                        }
+                        ModernPlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent) {
+                            runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }
+                            revealControls()
+                        }
+                        ModernPlayerAction("GÖRÜNTÜ", Icons.Rounded.AspectRatio, accent) {
+                            aspectMode = (aspectMode + 1) % 3
+                            revealControls()
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("CH ${(channelIndex + 1).coerceAtLeast(1)}", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(10.dp))
+                        Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .22f))) {
+                            Box(Modifier.fillMaxWidth(((channelIndex + 1).toFloat() / channels.size.coerceAtLeast(1)).coerceIn(0f, 1f))
+                                .fillMaxHeight().background(accent))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text("${channelIndex + 1} / ${channels.size}", color = Color.White.copy(alpha = .58f), fontSize = 9.sp)
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = channelPanelVisible,
+            enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f))) {
+                Column(
+                    Modifier.fillMaxHeight().widthIn(max = 390.dp).fillMaxWidth(.88f)
+                        .background(Color(0xF20B1422))
+                        .border(1.dp, Color.White.copy(alpha = .12f))
+                        .padding(18.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("KANAL REHBERİ", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                            Text("${filteredChannels.size} kanal • ${channels.size} toplam", color = Color.White.copy(alpha = .55f), fontSize = 10.sp)
+                        }
+                        ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) { channelPanelVisible = false; revealControls() }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    BasicTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
+                        decorationBox = { inner ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .08f)).padding(horizontal = 13.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = .55f), modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(9.dp))
+                                Box(Modifier.weight(1f)) {
+                                    if (search.isBlank()) Text("Kanal ara…", color = Color.White.copy(alpha = .4f), fontSize = 12.sp)
+                                    inner()
+                                }
+                            }
+                        }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        categories.take(5).forEach { item ->
+                            val selected = item == category
+                            Box(Modifier.clip(RoundedCornerShape(30.dp))
+                                .background(if (selected) accent.copy(alpha = .24f) else Color.White.copy(alpha = .06f))
+                                .border(1.dp, if (selected) accent.copy(alpha = .8f) else Color.Transparent, RoundedCornerShape(30.dp))
+                                .clickable { category = item }
+                                .padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text(item, color = if (selected) Color.White else Color.White.copy(alpha = .65f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        items(filteredChannels, key = { it.sourceId + "|" + it.id }) { channel ->
+                            val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
+                            val first = channel == filteredChannels.firstOrNull()
+                            Row(
+                                Modifier.then(if (first) Modifier.focusRequester(firstChannelFocus) else Modifier)
+                                    .fillMaxWidth().height(66.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) accent.copy(alpha = .2f) else Color.White.copy(alpha = .045f))
+                                    .border(if (selected) 1.5.dp else 1.dp, if (selected) accent.copy(alpha = .8f) else Color.White.copy(alpha = .06f), RoundedCornerShape(12.dp))
+                                    .onFocusChanged { if (it.isFocused) { controlsVisible = true; activityToken++ } }
+                                    .clickable {
+                                        onSelect(channel)
+                                        channelPanelVisible = false
+                                        controlsVisible = true
+                                        activityToken++
+                                    }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+                                    if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.fillMaxSize().padding(4.dp))
+                                    else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(20.dp))
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(channel.name, color = Color.White, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(channel.group.ifBlank { "Diğer" }, color = Color.White.copy(alpha = .5f), fontSize = 9.sp, maxLines = 1)
+                                }
+                                if (IptvVault.isFavorite(favorites, channel.id, channel.sourceId))
+                                    Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFFFD36F), modifier = Modifier.size(14.dp))
+                                if (selected) Icon(Icons.Rounded.Equalizer, null, tint = accent, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f).clickable { channelPanelVisible = false })
+            }
+        }
+
+        AnimatedVisibility(settingsPanelVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.CenterEnd).padding(20.dp)) {
+            Column(Modifier.width(270.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xF20B1422))
+                .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(20.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("YAYIN AYARLARI", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) { settingsPanelVisible = false }
+                }
+                ModernPlayerAction("SES DİLİ", Icons.Rounded.AudioFile, accent, Modifier.fillMaxWidth()) {
+                    runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }
+                }
+                ModernPlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent, Modifier.fillMaxWidth()) {
+                    runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }
+                }
+                ModernPlayerAction("GÖRÜNTÜ KALİTESİ", Icons.Rounded.HighQuality, accent, Modifier.fillMaxWidth()) {
+                    runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }
+                }
+                ModernPlayerAction("GÖRÜNTÜ ORANI", Icons.Rounded.AspectRatio, accent, Modifier.fillMaxWidth()) { aspectMode = (aspectMode + 1) % 3 }
+                ModernPlayerAction(if (muted) "SESİ AÇ" else "SESSİZE AL", if (muted) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, accent, Modifier.fillMaxWidth()) {
+                    muted = !muted
+                    player.volume = if (muted) 0f else 1f
+                }
+                Text("Yayın kaynağı: ${source?.name ?: "Varsayılan"}", color = Color.White.copy(alpha = .5f), fontSize = 9.sp, maxLines = 2)
+            }
+        }
+
+        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
+            Box(Modifier.align(Alignment.TopEnd).padding(18.dp).clip(CircleShape).background(Color.Black.copy(alpha = .25f))
+                .clickable { revealControls() }.padding(10.dp)) {
+                Icon(Icons.Rounded.TouchApp, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernPlayerAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier.clip(RoundedCornerShape(12.dp))
+            .background(when { focused -> accent.copy(alpha = .28f); emphasized -> accent.copy(alpha = .2f); else -> Color.White.copy(alpha = .085f) })
+            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(12.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .focusable()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Icon(icon, null, tint = if (focused || emphasized) accent else Color.White, modifier = Modifier.size(17.dp))
+        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
