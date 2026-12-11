@@ -728,7 +728,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             "downloads" -> "En çok indirilen"
                             "name" -> "İsim A–Z"
                             else -> "En popüler"
-                        }, Icons.Rounded.Sort, onClick = {
+                        }, Icons.Rounded.Apps, onClick = {
                             val values = listOf("popular", "downloads", "name")
                             catalogSort = values[(values.indexOf(catalogSort).coerceAtLeast(0) + 1) % values.size]
                             prefs.edit().putString("catalog_sort", catalogSort).apply()
@@ -738,7 +738,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             catalogVisibleLimit = values[(values.indexOf(catalogVisibleLimit).coerceAtLeast(0) + 1) % values.size]
                             prefs.edit().putInt("catalog_page_size", catalogVisibleLimit).apply()
                         })
-                        GlassButton("Öne çıkan raflar: " + if (showCatalogShelves) "Açık" else "Kapalı", Icons.Rounded.ViewCarousel, onClick = {
+                        GlassButton("Öne çıkan raflar: " + if (showCatalogShelves) "Açık" else "Kapalı", Icons.Rounded.Apps, onClick = {
                             showCatalogShelves = !showCatalogShelves
                             prefs.edit().putBoolean("show_catalog_shelves", showCatalogShelves).apply()
                         })
