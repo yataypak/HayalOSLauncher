@@ -113,6 +113,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var contentChecking by remember { mutableStateOf(false) }
     var contentMessage by remember { mutableStateOf("İçerik katalogları kontrol edilmeyi bekliyor.") }
     var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(context)) }
+    var shareDiagnostics by remember { mutableStateOf(HayalDiagnostics.shareConsent(context)) }
 
     DisposableEffect(context) {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -334,14 +335,65 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
 
+        Panel(Modifier.fillMaxWidth(), "İndirme geçmişi") {
+            val history = remember(installState, installMessage, progress) { HayalUpdateManager.downloadHistory(context).take(8) }
+            if (history.isEmpty()) {
+                Text("Henüz bir HayalOS APK indirme işlemi kaydedilmedi.", color = Ink.muted, fontSize = 10.sp)
+            } else {
+                history.forEach { item ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.tag, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(
+                                when (item.state) {
+                                    "downloading" -> "İndiriliyor %${item.progress}"
+                                    "awaiting_confirmation" -> "Onay bekliyor"
+                                    "completed" -> "Tamamlandı"
+                                    "failed" -> "Başarısız"
+                                    "paused" -> "Duraklatıldı"
+                                    else -> item.state
+                                },
+                                color = if (item.state == "failed") Color(0xFFFF8A80) else LocalTheme.current.hues.a,
+                                fontSize = 9.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(item.message, color = Ink.muted, fontSize = 9.sp)
+                        Text(SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(item.updatedAt)), color = Ink.muted, fontSize = 8.sp)
+                    }
+                    divider()
+                }
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth(), "Çökme raporları ve izinli paylaşım") {
+            Text(if (HayalDiagnostics.hasCrashReport(context)) "Son uygulama çökmesi için yerel tanılama raporu hazır." else "Henüz kaydedilmiş bir uygulama çökme raporu yok.", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("Rapor cihazda saklanır; HayalOS bunu kendiliğinden internete göndermez. Paylaşım izni açılırsa rapor Android paylaşım penceresinde gösterilir ve hedefi sen seçersin.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton(if (shareDiagnostics) "Rapor paylaşım izni: Açık" else "Rapor paylaşım izni ver", Icons.Rounded.BugReport, Modifier.fillMaxWidth()) {
+                shareDiagnostics = !shareDiagnostics
+                HayalDiagnostics.setShareConsent(context, shareDiagnostics)
+            }
+            GlassButton("Tanılama raporunu paylaş", Icons.Rounded.BugReport, Modifier.fillMaxWidth()) {
+                val result = runCatching {
+                    require(shareDiagnostics) { "Önce rapor paylaşım iznini açmalısın." }
+                    context.startActivity(HayalDiagnostics.createShareIntent(context))
+                }
+                result.onFailure { Toast.makeText(context, it.message ?: "Rapor paylaşımı açılamadı.", Toast.LENGTH_LONG).show() }
+            }
+            Text("Paylaşım başlamadan önce Android hedef uygulamayı seçmeni ister. İzin dilediğin zaman kapatılabilir.", color = Ink.muted, fontSize = 9.sp)
+        }
         Panel(Modifier.fillMaxWidth(), "Tanılama ve hata geçmişi") {
             val latestError = when { installState == "failed" -> installMessage; check?.failed == true -> check?.message.orEmpty(); else -> "" }
+            val latestCode = latestError.substringBefore(" •").takeIf { it.startsWith("UPD-") }.orEmpty()
             if (latestError.isBlank()) {
                 Text("Güncelleme sisteminde kayıtlı bir hata yok. Uygulama çökme raporları kişisel veri içermeden ve kullanıcı izniyle ayrı bir tanılama kaydına alınmalıdır.", color = Ink.muted, fontSize = 10.sp)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(Icons.Rounded.BugReport, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(18.dp))
                     Text("Son güncelleme hatası", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                }
+                if (latestCode.isNotBlank()) {
+                    Text("Hata kodu: $latestCode", color = Color(0xFFFF8A80), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(HayalUpdateManager.errorExplanation(latestCode), color = Ink.muted, fontSize = 10.sp)
                 }
                 Text(latestError, color = Ink.muted, fontSize = 10.sp)
             }
