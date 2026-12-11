@@ -2337,14 +2337,24 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
                 FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
                     .height(if (ultraTiny) 34.dp else 40.dp),
-                    RoundedCornerShape(10.dp), onClick = { ui.go("su") }) { focused ->
+                    RoundedCornerShape(10.dp), onClick = { ui.go("search") }) { focused ->
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                         .background(if (glassTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .24f), theme.hues.b.copy(alpha = .15f), Color(0xDD111B28))) else Brush.linearGradient(listOf(themeColor(Color(0xAA22252A), theme), themeColor(Color(0xAA22252A), theme)))).border(1.dp, if (focused) theme.hues.a else if (glassTheme) theme.hues.b.copy(alpha = .55f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
                         .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
                             modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
-                        if (!ultraTiny) Text("Ara / SU", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 8.sp else 9.sp, maxLines = 1)
+                        if (!ultraTiny) Text("Ara", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 8.sp else 9.sp, maxLines = 1)
+                    }
+                }
+                FocusBox(Modifier.size(if (ultraTiny) 25.dp else if (compact) 34.dp else 40.dp),
+                    RoundedCornerShape(10.dp), onClick = { ui.go("su") }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                        .background(if (focused) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .28f), theme.hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(Color.White.copy(alpha = .07f), Color.White.copy(alpha = .04f))))
+                        .border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .14f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.SmartToy, "SU Yapay Zekâ", tint = if (focused) Color.White else theme.hues.c,
+                            modifier = Modifier.size(if (ultraTiny) 15.dp else 19.dp))
                     }
                 }
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
