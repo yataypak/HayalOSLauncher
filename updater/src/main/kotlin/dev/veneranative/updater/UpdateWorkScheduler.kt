@@ -1,6 +1,7 @@
 package dev.veneranative.updater
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -8,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.Operation
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import java.util.concurrent.TimeUnit
 
 /**
  * The single door the self-update download is started and stopped through.
@@ -47,6 +49,7 @@ internal class UpdateWorkScheduler(val workName: String) {
                 ),
             )
             .setConstraints(constraints())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(workName, ExistingWorkPolicy.REPLACE, request)
