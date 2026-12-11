@@ -290,3 +290,5 @@ jobs:
         run: |
           echo "Build geçmişi ve yayımlanmış sürümler otomatik olarak silinmeyecek."
           echo "Eski APK'lar release varlıkları olarak korunur; Actions artifact saklama süresi GitHub repo ayarlarına tabidir."
+
+# Rebuild after enforcing signature verification for every HayStore install.
