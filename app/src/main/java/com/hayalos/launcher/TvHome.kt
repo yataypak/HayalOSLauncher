@@ -126,7 +126,7 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("settings") }
                 HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, suStyle = true, modifier = Modifier.weight(.75f)) { ui.go("su") }
                 FocusBox(Modifier.size(if (compact) 36.dp else 44.dp), RoundedCornerShape(9.dp), onClick = { ui.go("search") }) { focused ->
-                    Box(Modifier.fillMaxSize().background(if (focused) themeColor(Color(0xFF34445A), LocalTheme.current) else themeColor(Color(0x221FFFFFFF), LocalTheme.current), RoundedCornerShape(9.dp)),
+                    Box(Modifier.fillMaxSize().background(if (focused) theme.hues.a.copy(alpha = .25f) else if (theme.id == "glass-label") Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .16f), theme.hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(themeColor(Color(0x221FFFFFFF), LocalTheme.current), themeColor(Color(0x221FFFFFFF), LocalTheme.current))), RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) Color.White else themeColor(Color(0xFFD8E0EA), LocalTheme.current))
                     }
@@ -309,8 +309,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onClick = { ui.go("settings") }) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                    .background(if (focused) Color(0x334FC7D8) else Color(0xAA22252A))
-                    .border(1.dp, if (focused) Color(0xFFFFD36F) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp)),
+                    .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else if (focused) Color(0x334FC7D8) else Color(0xAA22252A))
+                    .border(1.dp, if (focused) hues.a else if (glassTheme) hues.b.copy(alpha = .58f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -332,7 +332,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
                 Box(
                     Modifier.fillMaxSize()
-                        .background(if (focused) hues.a.copy(alpha = 0.16f) else Color.Transparent),
+                         .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .16f), Color.Transparent)) else if (focused) hues.a.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(if (glassTheme) 1.dp else 0.dp, hues.c.copy(alpha = if (focused) .85f else .32f), RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (ultraCompact) 13.dp else 15.dp))
@@ -348,8 +349,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 @Composable
 private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, compact: Boolean = false, ultraCompact: Boolean = false, tiny: Boolean = false, onClick: () -> Unit) {
     val hues = LocalTheme.current.hues
-    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize().background(if (focused) hues.a.copy(alpha = .16f) else Color.Transparent), contentAlignment = Alignment.Center) {
+    val glassTheme = LocalTheme.current.id == "glass-label"
+    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(6.dp), onClick = onClick) { focused ->
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
+            .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .10f))) else if (focused) hues.a.copy(alpha = .16f) else Color.Transparent)
+            .border(if (glassTheme) 1.dp else 0.dp, hues.c.copy(alpha = if (focused) .8f else .32f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (tiny) 13.dp else if (ultraCompact) 15.dp else if (compact) 17.dp else 19.dp))
         }
     }
