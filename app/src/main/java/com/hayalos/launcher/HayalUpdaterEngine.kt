@@ -62,18 +62,31 @@ internal object HayalUpdaterEngine {
         val path = prefs.getString("pending_apk_path", null)
             ?: return "Doğrulanmış APK bulunamadı. Güncellemeyi yeniden indir."
         val apk = File(path)
-        if (!apk.isFile) return "İndirilen APK önbellekte bulunamadı. Güncellemeyi yeniden indir."
-        return when (val result = updater(context).install(apk)) {
-            InstallResult.Launched -> {
-                val message = "Android kurulum ekranı açıldı. Güncellemeyi onayla."
-                prefs.edit().putString("install_state", "awaiting_confirmation").putString("install_message", message).apply()
-                message
+        if (!apk.isFile) {
+            prefs.edit().remove("pending_apk_path").putString("install_state", "failed")
+                .putString("install_message", "İndirilen APK dosyası bulunamadı. Güncellemeyi yeniden indir.").apply()
+            return "İndirilen APK dosyası bulunamadı. Güncellemeyi yeniden indir."
+        }
+        return try {
+            // Re-validate immediately before every installer hand-off. A cached path alone is never trusted.
+            HayalUpdateManager.verifyApk(context, apk)
+            when (val result = updater(context).install(apk)) {
+                InstallResult.Launched -> {
+                    val message = "APK yeniden doğrulandı. Android kurulum ekranı açıldı; güncellemeyi onayla."
+                    prefs.edit().putString("install_state", "awaiting_confirmation").putString("install_message", message).apply()
+                    message
+                }
+                is InstallResult.Failure -> {
+                    val message = "APK doğrulandı ancak Android kurulum ekranı açılamadı: " + result.message
+                    prefs.edit().putString("install_state", "failed").putString("install_message", message).apply()
+                    message
+                }
             }
-            is InstallResult.Failure -> {
-                val message = "APK hazır; Android kurulum ekranı açılamadı: " + result.message + " Tekrar dene."
-                prefs.edit().putString("install_state", "awaiting_confirmation").putString("install_message", message).apply()
-                message
-            }
+        } catch (error: Exception) {
+            val message = "Kurulum öncesi APK doğrulaması başarısız: ${error.message ?: error.javaClass.simpleName}"
+            prefs.edit().remove("pending_apk_path").putString("install_state", "failed")
+                .putString("install_message", message).apply()
+            message
         }
     }
 
