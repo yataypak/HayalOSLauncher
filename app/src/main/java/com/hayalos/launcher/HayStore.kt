@@ -1063,8 +1063,9 @@ fun HayStorePage(onBack: () -> Unit) {
                         } else if (visibleCatalogApps.size > catalogVisibleLimit) {
                             Text(catalogVisibleLimit.toString() + " / " + visibleCatalogApps.size + " uygulama gösteriliyor.",
                                 color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
-                            GlassButton("60 uygulama daha göster", Icons.Rounded.Apps, onClick = {
-                                catalogVisibleLimit = (catalogVisibleLimit + 60).coerceAtMost(visibleCatalogApps.size)
+                            val catalogPageStep = prefs.getInt("catalog_page_size", 48).coerceIn(24, 96)
+                            GlassButton("$catalogPageStep uygulama daha göster", Icons.Rounded.Apps, onClick = {
+                                catalogVisibleLimit = (catalogVisibleLimit + catalogPageStep).coerceAtMost(visibleCatalogApps.size)
                             })
                         } else {
                             Text("Toplam " + visibleCatalogApps.size + " kayıt listelendi.",
