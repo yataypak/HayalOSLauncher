@@ -1596,8 +1596,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                                        .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
+                                        .background(if (glassTheme) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
+                                        .border(if (focused) 1.8.dp else 1.dp, if (focused) accent else if (glassTheme) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
                                         .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
                                             .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
@@ -1890,7 +1890,14 @@ private fun MosaicContentShelf(
     onAction: () -> Unit
 ) {
     val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
-    val shelfAccent = when (categoryType) {
+    val glassTheme = LocalTheme.current.id == "glass-label"
+    val themeHues = LocalTheme.current.hues
+    val shelfAccent = if (glassTheme) when (categoryType) {
+        "movie" -> themeHues.a
+        "series" -> themeHues.b
+        "live" -> themeHues.c
+        else -> accent
+    } else when (categoryType) {
         "movie" -> Color(0xFFFFC85A)
         "series" -> Color(0xFF65DAD4)
         "live" -> Color(0xFFFFA66B)
@@ -1933,10 +1940,10 @@ private fun MosaicContentShelf(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            shelfAccent.copy(alpha = .24f),
+                            shelfAccent.copy(alpha = if (glassTheme) .32f else .24f),
                             Color(0xD9141D2A),
                             Color(0xEE0B111A),
-                            shelfAccent.copy(alpha = .12f)
+                            shelfAccent.copy(alpha = if (glassTheme) .20f else .12f)
                         )
                     )
                 )
@@ -2113,7 +2120,8 @@ private fun MosaicContentShelf(
                             )
                             .border(
                                 if (focused) 2.dp else 1.dp,
-                                if (focused) themeColor(Color(0xFFFFD45A), LocalTheme.current) else themeColor(Color(0x55D5A62A), LocalTheme.current),
+                                if (focused) (if (glassTheme) themeHues.a else themeColor(Color(0xFFFFD45A), LocalTheme.current))
+                                else if (glassTheme) themeHues.b.copy(alpha = .58f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
                                 RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
