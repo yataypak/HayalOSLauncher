@@ -18,9 +18,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Keep each source snapshot independently buildable; a queued newer commit
-  # must not be blocked by a stalled older Gradle runner.
-  group: hayalos-${{ github.ref }}-${{ github.run_id }}
+  # Serialize publishing so builds cannot race while replacing the stable APK assets.
+  group: hayalos-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -135,7 +134,17 @@ jobs:
           fi
           cp "app/build/outputs/apk/debug/HayalOS-debug-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" "$RUNNER_TEMP/HayalOS-latest-debug.apk"
           if gh release view latest-debug --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            for ATTEMPT in 1 2 3; do
+              gh release delete-asset latest-debug HayalOS-latest-debug.apk --yes --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || true
+              if gh release upload latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --repo "$GITHUB_REPOSITORY"; then
+                break
+              fi
+              if [ "$ATTEMPT" -eq 3 ]; then
+                echo "::error::Sabit debug APK dosyası yenilenemedi."
+                exit 1
+              fi
+              sleep $((ATTEMPT * 5))
+            done
           else
             gh release create latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS - En Güncel Debug APK" --notes "En son başarılı geliştirme derlemesi. Test sürümüdür."
           fi
