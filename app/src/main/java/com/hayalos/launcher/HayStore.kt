@@ -715,6 +715,46 @@ fun HayStorePage(onBack: () -> Unit) {
             }
         }
         when (tab) {
+                "Ayarlar" -> {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
+                        .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(18.dp))
+                        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Text("HAYSTORE • GELİŞMİŞ AYARLAR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
+                            fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text("Bu tercihler cihazında saklanır ve mağaza kataloğunun gerçek davranışını değiştirir.",
+                            color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 9.sp)
+                        GlassButton("Katalog sıralaması: " + when (catalogSort) {
+                            "downloads" -> "En çok indirilen"
+                            "name" -> "İsim A–Z"
+                            else -> "En popüler"
+                        }, Icons.Rounded.Sort, onClick = {
+                            val values = listOf("popular", "downloads", "name")
+                            catalogSort = values[(values.indexOf(catalogSort).coerceAtLeast(0) + 1) % values.size]
+                            prefs.edit().putString("catalog_sort", catalogSort).apply()
+                        })
+                        GlassButton("Sayfa başına uygulama: $catalogVisibleLimit", Icons.Rounded.Apps, onClick = {
+                            val values = listOf(24, 48, 72, 96)
+                            catalogVisibleLimit = values[(values.indexOf(catalogVisibleLimit).coerceAtLeast(0) + 1) % values.size]
+                            prefs.edit().putInt("catalog_page_size", catalogVisibleLimit).apply()
+                        })
+                        GlassButton("Öne çıkan raflar: " + if (showCatalogShelves) "Açık" else "Kapalı", Icons.Rounded.ViewCarousel, onClick = {
+                            showCatalogShelves = !showCatalogShelves
+                            prefs.edit().putBoolean("show_catalog_shelves", showCatalogShelves).apply()
+                        })
+                        GlassButton("Katalog otomatik yüklensin: " + if (autoLoadCatalog) "Açık" else "Kapalı", Icons.Rounded.Refresh, onClick = {
+                            autoLoadCatalog = !autoLoadCatalog
+                            prefs.edit().putBoolean("auto_load_catalog", autoLoadCatalog).apply()
+                            if (autoLoadCatalog && catalogApps.isEmpty()) loadTvCatalog()
+                        })
+                        GlassButton("İndirme geçmişi: $downloadHistoryLimit kayıt", Icons.Rounded.Download, onClick = {
+                            val values = listOf(10, 20, 30, 50)
+                            downloadHistoryLimit = values[(values.indexOf(downloadHistoryLimit).coerceAtLeast(0) + 1) % values.size]
+                            prefs.edit().putInt("download_history_limit", downloadHistoryLimit).apply()
+                        })
+                        GlassButton("Kataloğu şimdi yenile", Icons.Rounded.Refresh, onClick = { loadTvCatalog() })
+                    }
+                }
                 "İndirilenler" -> {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                         .background(themeColor(Color(0xFF111C2A), LocalTheme.current))
