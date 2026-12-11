@@ -70,8 +70,8 @@ internal object HayalUpdaterEngine {
                 message
             }
             is InstallResult.Failure -> {
-                val message = "Android kurulum ekranı açılamadı: ${result.message}"
-                prefs.edit().putString("install_state", "failed").putString("install_message", message).apply()
+                val message = "APK hazır; Android kurulum ekranı açılamadı: " + result.message + " Tekrar dene."
+                prefs.edit().putString("install_state", "awaiting_confirmation").putString("install_message", message).apply()
                 message
             }
         }
@@ -154,7 +154,14 @@ internal object HayalUpdaterEngine {
                         HayalUpdateManager.notifyProgress(context, "HayalOS kuruluma hazır", "Android kurulum ekranında onay bekleniyor.", 100, false)
                         message
                     }
-                    is InstallResult.Failure -> throw IllegalStateException(result.message)
+                    is InstallResult.Failure -> {
+                        // APK is verified already: preserve it so a retry only reopens the installer.
+                        val message = "APK doğrulandı ancak Android kurulum ekranı açılamadı: " + result.message + " Güncelle düğmesine tekrar bas."
+                        prefs.edit().putString("install_state", "awaiting_confirmation")
+                            .putString("install_message", message).apply()
+                        HayalUpdateManager.recordHistory(context, release, "awaiting_confirmation", message, 100)
+                        message
+                    }
                 }
             } catch (cancel: CancellationException) {
                 throw cancel
