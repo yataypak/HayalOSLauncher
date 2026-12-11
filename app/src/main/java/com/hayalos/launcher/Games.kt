@@ -78,6 +78,10 @@ internal object HayalGamePrefs {
     fun setFavoritesFirst(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("favorites_first", value).apply() }
     fun showSearch(context: android.content.Context) = prefs(context).getBoolean("show_search", true)
     fun setShowSearch(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_search", value).apply() }
+    fun showLastPlayed(context: android.content.Context) = prefs(context).getBoolean("show_last_played", true)
+    fun setShowLastPlayed(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_last_played", value).apply() }
+    fun showControlTags(context: android.content.Context) = prefs(context).getBoolean("show_control_tags", true)
+    fun setShowControlTags(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_control_tags", value).apply() }
 }
 
 private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
@@ -127,6 +131,8 @@ fun GamesPage(onBack: () -> Unit) {
     val showInstalledGames = HayalGamePrefs.showInstalledGames(context)
     val favoritesFirst = HayalGamePrefs.favoritesFirst(context)
     val showSearch = HayalGamePrefs.showSearch(context)
+    val showLastPlayed = HayalGamePrefs.showLastPlayed(context)
+    val showControlTags = HayalGamePrefs.showControlTags(context)
     var selected by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
@@ -197,7 +203,7 @@ fun GamesPage(onBack: () -> Unit) {
                     HayalCategoryChip(item, selected = category == item, onClick = { category = item })
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (showControlTags) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 GameTag("KUMANDA")
                 GameTag("DOKUNMATİK")
                 GameTag("GAMEPAD")
@@ -259,7 +265,7 @@ fun GamesPage(onBack: () -> Unit) {
                     }
                 }
             }
-            if (lastPlayedGame != null) {
+            if (showLastPlayed && lastPlayedGame != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SON OYNANAN", color = LocalTheme.current.hues.a,
                         fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
