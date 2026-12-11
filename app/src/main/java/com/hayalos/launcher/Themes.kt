@@ -154,7 +154,20 @@ val Themes = listOf(
     visualTheme("cartoon-world", "ÇİZGİ DÜNYA", "Çizgi film • Bulutlar ve renkli tepeler", AmberFamily),
     visualTheme("history-traces", "TARİHİN İZLERİ", "Tarih • Piramitler ve sütunlar", AmberFamily),
     visualTheme("game-arena", "OYUN ARENASI", "Oyun • Piksel dokusu ve enerji alanı", AmberFamily, 10),
-    visualTheme("sunset-horizon", "GÜN BATIMI", "Manzara • Sıcak ufuk ve dağlar", AmberFamily)
+    visualTheme("sunset-horizon", "GÜN BATIMI", "Manzara • Sıcak ufuk ve dağlar", AmberFamily),
+
+    // Yeni HayalOS TV serisi: ilk iki yerleşim referans ekranlardan, diğerleri özgün düzenlerden türetilir.
+    visualTheme("hayal-reference-one", "HAYALOS SIGNATURE", "Referans 01 • Üst gezinme ve sinematik içerik rafları", Hues("Signature", Color(0xFFD8B978), Color(0xFF344B68), Color(0xFFE9DFC6)), 11),
+    visualTheme("hayal-reference-two", "HAYALOS ATELIER", "Referans 02 • Arama odaklı premium ana ekran", Hues("Atelier", Color(0xFFC9D1DA), Color(0xFF40546B), Color(0xFFE7D8B5)), 12),
+    visualTheme("hayal-nova", "NOVA PRIME", "Geniş sinematik karşılama ve dengeli uygulama rafı", Hues("Nova", Color(0xFFD6C08E), Color(0xFF42546A), Color(0xFFECE5D7)), 13),
+    visualTheme("hayal-aether", "AETHER GLASS", "Buzlu cam yüzeyler ve ferah modüler paneller", Hues("Aether", Color(0xFFB8C8D7), Color(0xFF405C78), Color(0xFFE2EAF0)), 14),
+    visualTheme("hayal-noir", "NOIR LUXE", "OLED siyahı ve ölçülü şampanya vurguları", Hues("Noir", Color(0xFFD0B47A), Color(0xFF4A4032), Color(0xFFE8DCC4)), 15),
+    visualTheme("hayal-cinematic", "CINEMATIC", "Afiş merkezli sinema ve medya keşif düzeni", Hues("Cinematic", Color(0xFFD1B77F), Color(0xFF4B5260), Color(0xFFE8E0D1)), 16),
+    visualTheme("hayal-glass", "SIGNATURE GLASS", "Şeffaf katmanlar ve geniş içerik alanları", Hues("Glass", Color(0xFFB9C8D8), Color(0xFF3E5268), Color(0xFFE5EBF1)), 17),
+    visualTheme("hayal-editorial", "EDITORIAL", "Editoryal başlıklar ve sade uygulama şeridi", Hues("Editorial", Color(0xFFD3C19C), Color(0xFF5B5144), Color(0xFFECE5D8)), 18),
+    visualTheme("hayal-horizon", "HORIZON", "Yatay raflar ve geniş odak alanları", Hues("Horizon", Color(0xFFB7C4D2), Color(0xFF344D67), Color(0xFFE3E8EE)), 19),
+    visualTheme("hayal-control", "CONTROL", "Düzenli gezinme ve bilgi panelleri", Hues("Control", Color(0xFFC6C9C8), Color(0xFF4B5558), Color(0xFFE7E7E1)), 20)
+
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
