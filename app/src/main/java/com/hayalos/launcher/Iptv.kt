@@ -242,6 +242,19 @@ object IptvHomeContentRepository {
         editor.apply()
     }
 
+    /**
+     * Yeni katalog şemasında önbellek boşsa kayıtlı kaynakları arka planda bir kez yenile.
+     * Böylece kullanıcı eski, yanlış sınıflandırılmış kanal kayıtlarını görmez ve ana sayfa
+     * film/dizi raflarını doldurmak için mutlaka IPTV sayfasına elle girmek zorunda kalmaz.
+     */
+    suspend fun refreshIfEmpty(context: Context) = withContext(Dispatchers.IO) {
+        if (read(context).isNotEmpty()) return@withContext
+        val savedSources = IptvVault.load(context)
+        for (source in savedSources) {
+            runCatching { IptvRepository.load(context, source) }
+                .onSuccess { entries -> save(context, source, entries) }
+        }
+    }
     fun read(context: Context): List<IptvHomeItem> = runCatching {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_ITEMS, "[]") ?: "[]"
