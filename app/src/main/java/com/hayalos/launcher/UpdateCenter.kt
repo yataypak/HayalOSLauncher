@@ -66,6 +66,26 @@ private fun updateReleaseNoteLines(body: String): List<String> = body
     .take(40)
     .toList()
 
+private data class UpdateNoteGroup(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val lines: List<String>)
+
+private fun updateNoteGroups(body: String): List<UpdateNoteGroup> {
+    val buckets = linkedMapOf("Yenilikler" to mutableListOf<String>(), "Eklenenler" to mutableListOf<String>(), "Hata düzeltmeleri" to mutableListOf<String>(), "İyileştirmeler" to mutableListOf<String>())
+    var active = "Yenilikler"
+    updateReleaseNoteLines(body).forEach { line ->
+        val heading = line.trim().trimStart('#', '-', '*', ' ').lowercase(Locale.ROOT)
+        active = when {
+            heading.contains("hata") || heading.contains("bug") || heading.contains("crash") -> "Hata düzeltmeleri"
+            heading.contains("eklenen") || heading.contains("added") || heading.contains("yeni özellik") -> "Eklenenler"
+            heading.contains("iyileştir") || heading.contains("performans") || heading.contains("improve") -> "İyileştirmeler"
+            heading.contains("yenilik") || heading.contains("what's new") || heading.contains("değişiklik") -> "Yenilikler"
+            else -> active
+        }
+        if (!line.startsWith("#") && !line.startsWith("**")) buckets.getValue(active).add(line.removePrefix("- ").removePrefix("• "))
+    }
+    val icons = mapOf("Yenilikler" to Icons.Rounded.AutoAwesome, "Eklenenler" to Icons.Rounded.AddCircle, "Hata düzeltmeleri" to Icons.Rounded.BugReport, "İyileştirmeler" to Icons.Rounded.Tune)
+    return buckets.mapNotNull { (title, items) -> if (items.isEmpty()) null else UpdateNoteGroup(title, icons.getValue(title), items) }
+}
+
 private fun updateDateLabel(raw: String): String {
     if (raw.isBlank()) return "Yayın tarihi belirtilmemiş"
     return runCatching {
@@ -296,12 +316,34 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
 
-        val notes = remember(release?.notes) { release?.notes?.let(::updateReleaseNoteLines).orEmpty() }
-        if (notes.isNotEmpty()) {
-            Panel(Modifier.fillMaxWidth(), "Bu sürümde neler değişti?") {
-                notes.forEach { line ->
-                    Text(line, color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(vertical = 3.dp))
+        val noteGroups = remember(release?.notes) { release?.notes?.let(::updateNoteGroups).orEmpty() }
+        if (noteGroups.isNotEmpty()) {
+            Panel(Modifier.fillMaxWidth(), "Sürüm notları • ${noteGroups.sumOf { it.lines.size }} madde") {
+                noteGroups.forEach { group ->
+                    Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Icon(group.icon, contentDescription = null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
+                        Text(group.title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    group.lines.forEach { line ->
+                        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.Top) {
+                            Text("•", color = LocalTheme.current.hues.a, fontSize = 12.sp)
+                            Text(line, color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(start = 7.dp))
+                        }
+                    }
                 }
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth(), "Tanılama ve hata geçmişi") {
+            val latestError = when { installState == "failed" -> installMessage; check?.failed == true -> check?.message.orEmpty(); else -> "" }
+            if (latestError.isBlank()) {
+                Text("Güncelleme sisteminde kayıtlı bir hata yok. Uygulama çökme raporları kişisel veri içermeden ve kullanıcı izniyle ayrı bir tanılama kaydına alınmalıdır.", color = Ink.muted, fontSize = 10.sp)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Rounded.BugReport, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(18.dp))
+                    Text("Son güncelleme hatası", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                }
+                Text(latestError, color = Ink.muted, fontSize = 10.sp)
             }
         }
 
