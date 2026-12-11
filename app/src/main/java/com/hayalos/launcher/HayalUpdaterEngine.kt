@@ -113,23 +113,15 @@ internal object HayalUpdaterEngine {
                 HayalUpdateManager.recordHistory(context, release, "downloading", "APK güvenli indirme motoruyla indiriliyor.", 0)
                 HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", release.tag, 0, true)
 
-                val progressScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-                val progressJob = progressScope.launch {
-                    client.observeForegroundProgress().collect { fraction ->
-                        val percent = ((fraction ?: 0f) * 100f).toInt().coerceIn(0, 100)
-                        onProgress(percent)
-                        HayalUpdateManager.recordHistory(context, release, "downloading", "APK indiriliyor.", percent)
-                        HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", "$percent% • ${release.tag}", percent, true)
-                    }
+                // Use the in-process resumable downloader for the user-triggered update.
+                // WorkManager's unique-work replacement/observation can race on fast retries;
+                // the downloader itself preserves .part and resumes with HTTP Range.
+                val apk = client.download(asset) { progress ->
+                    val percent = ((progress.fraction ?: 0f) * 100f).toInt().coerceIn(0, 100)
+                    onProgress(percent)
+                    HayalUpdateManager.recordHistory(context, release, "downloading", "APK indiriliyor.", percent)
+                    HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", "$percent% • ${release.tag}", percent, true)
                 }
-
-                val apk = try {
-                    client.downloadInForeground(asset)
-                } finally {
-                    progressJob.cancel()
-                    progressScope.cancel()
-                }
-
                 require(apk.isFile && apk.length() == release.apkSize) {
                     "İndirilen APK boyutu yayın bilgisiyle eşleşmiyor."
                 }
