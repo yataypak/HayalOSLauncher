@@ -2226,27 +2226,29 @@ private fun HayalTopNavItem(
     FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), RoundedCornerShape(9.dp), onClick = onClick) { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
+        val oceanTheme = LocalTheme.current.id == "ember"
+        val themedGlass = glassTheme || oceanTheme
         val hues = LocalTheme.current.hues
         Column(
             Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                 .background(
                     if (suStyle) Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
-                    else if (glassTheme && active) Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), hues.b.copy(alpha = .20f), Color(0xE8121E2D), hues.c.copy(alpha = .13f)))
-                    else if (glassTheme) Brush.verticalGradient(listOf(hues.a.copy(alpha = .10f), Color(0x22121D2B), Color.Transparent))
+                    else if (themedGlass && active) Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), hues.b.copy(alpha = .20f), Color(0xE8121E2D), hues.c.copy(alpha = .13f)))
+                    else if (themedGlass) Brush.verticalGradient(listOf(hues.a.copy(alpha = .10f), Color(0x22121D2B), Color.Transparent))
                     else Brush.verticalGradient(listOf(
                         if (focused) Color(0x332C3A42) else Color(0x001A1712),
                         Color.Transparent
                     ))
                 )
-                .border(if (suStyle || glassTheme) 1.dp else if (focused) 1.dp else 0.dp,
-                    if (suStyle) Color(0xFF62E6D0) else if (glassTheme) (if (active) hues.a else hues.b.copy(alpha = .48f)) else Color.White.copy(alpha = .18f), RoundedCornerShape(9.dp))
+                .border(if (suStyle || themedGlass) 1.dp else if (focused) 1.dp else 0.dp,
+                    if (suStyle) Color(0xFF62E6D0) else if (themedGlass) (if (active) hues.a else hues.b.copy(alpha = .48f)) else Color.White.copy(alpha = .18f), RoundedCornerShape(if (oceanTheme) 16.dp else 9.dp))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp), contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (glassTheme) (if (active) hues.a else hues.c) else if (active) themeColor(Color(0xFFFFD52E), LocalTheme.current) else themeColor(Color(0xFFE5E8ED), LocalTheme.current),
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (themedGlass) (if (active) hues.a else hues.c) else if (active) themeColor(Color(0xFFFFD52E), LocalTheme.current) else themeColor(Color(0xFFE5E8ED), LocalTheme.current),
                     modifier = Modifier.size(if (ultraCompact) 15.dp else if (compact) 17.dp else 20.dp))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
@@ -2258,19 +2260,19 @@ private fun HayalTopNavItem(
                 "CANLI TV" -> "TV"
                 else -> label
             } else label
-            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (glassTheme) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
+            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                .background(if (glassTheme && active) Brush.horizontalGradient(listOf(hues.a, hues.b, hues.c, hues.a)) else Brush.horizontalGradient(listOf(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent, if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))))
+                .background(if (themedGlass && active) Brush.horizontalGradient(listOf(hues.a, hues.b, hues.c, hues.a)) else Brush.horizontalGradient(listOf(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent, if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))))
         }
     }
 }
 
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080D13)),
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (theme.id == "ember") Brush.linearGradient(listOf(Color(0xFF071824), Color(0xFF0B2638), Color(0xFF06131E), Color(0xFF0D3448))) else Color(0xFF080D13)),
         contentAlignment = Alignment.Center) {
         // Yatay telefon/tablet: TV ana ekranını 16:9 sanal tuvalde tek parça ölçekle.
         // Böylece menü, raflar, kartlar ve dock birbirine göre aynı ölçüde kalır.
@@ -2300,7 +2302,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val homeContext = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().background(
-        if (theme.id == "glass-label") Brush.linearGradient(listOf(
+        if (theme.id == "glass-label" || theme.id == "ember") Brush.linearGradient(listOf(
             theme.hues.a.copy(alpha = .20f), Color(0xFF101A27), Color(0xFF080F19),
             theme.hues.b.copy(alpha = .13f), Color(0xFF0B111B)))
         else Brush.linearGradient(
