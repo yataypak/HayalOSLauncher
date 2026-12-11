@@ -1269,6 +1269,8 @@ private data class MosaicMediaEntry(
 @Composable
 private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val glassTheme = LocalTheme.current.id == "glass-label"
+    val themeHues = LocalTheme.current.hues
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -1509,7 +1511,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 SideEffect { featuredFocused = focused }
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
-                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))) {
+                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (glassTheme) themeHues.b.copy(alpha = .58f) else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))) {
                     if (featured?.artwork?.isNotBlank() == true) {
                         AsyncImage(model = featured.artwork, contentDescription = featured.title,
                             modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -1538,8 +1540,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
-                            .background(Color(0xFF222633).copy(alpha = .92f))
-                            .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
+                            .background(if (glassTheme) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else Brush.linearGradient(listOf(Color(0xFF222633).copy(alpha = .92f), Color(0xFF222633).copy(alpha = .92f))))
+                            .border(1.dp, if (glassTheme) accent.copy(alpha = .85f) else Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
@@ -1552,8 +1554,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         onClick = { if (featuredItems.size > 1) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }
                     ) { arrowFocused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50))
-                            .background(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))
-                            .border(1.dp, Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
+                            .background(if (glassTheme) Brush.linearGradient(listOf(accent.copy(alpha = if (arrowFocused) .95f else .30f), themeHues.b.copy(alpha = .42f))) else Brush.linearGradient(listOf(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f), if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))))
+                            .border(1.dp, if (glassTheme) accent.copy(alpha = .85f) else Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
                             contentAlignment = Alignment.Center) {
                             Text("‹", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                         }
