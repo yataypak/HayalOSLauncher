@@ -2129,10 +2129,10 @@ private fun MosaicContentShelf(
                                     else -> Color(0xFFFFCF78)
                                 }
                                 val badgeIcon = when {
-                                    cardLabel.contains("HABER") -> Icons.Rounded.Newspaper
+                                    cardLabel.contains("HABER") -> Icons.Rounded.Movie
                                     cardLabel.contains("DİZİ") || item.kind == "series" -> Icons.Rounded.AutoAwesome
                                     cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> Icons.Rounded.LiveTv
-                                    cardLabel.contains("BELGESEL") -> Icons.Rounded.Explore
+                                    cardLabel.contains("BELGESEL") -> Icons.Rounded.WaterDrop
                                     else -> Icons.Rounded.Movie
                                 }
                                 val badgeShape = RoundedCornerShape(7.dp)
