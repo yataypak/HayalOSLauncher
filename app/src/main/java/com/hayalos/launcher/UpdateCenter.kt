@@ -242,7 +242,11 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         }
                     }
                     GlassButton(
-                        if (installing) "Güncelleme hazırlanıyor…" else "İndir ve Güncelle",
+                        when {
+                            installing -> "Güncelleme hazırlanıyor…"
+                            installState == "paused" -> "İndirmeye Devam Et"
+                            else -> "İndir ve Güncelle"
+                        },
                         Icons.Rounded.SystemUpdate,
                         Modifier.fillMaxWidth()
                     ) {
@@ -278,7 +282,8 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         if (installState.isNotBlank() && installState !in setOf("idle", "none")) {
             Panel(Modifier.fillMaxWidth(), "Kurulum durumu") {
                 val label = when (installState) {
-                    "downloading" -> "Güncelleme indiriliyor ve hazırlanıyor."
+                    "downloading", "resuming" -> "Güncelleme indiriliyor ve hazırlanıyor."
+                    "paused" -> "İndirme duraklatıldı. İndirilen bölüm korundu; devam ettirebilirsin."
                     "submitted" -> "APK doğrulandı ve Android kurulum sistemine gönderildi."
                     "awaiting_confirmation" -> "Android kurulum onayı bekleniyor."
                     "confirmation_blocked" -> "Android kurulum ekranı otomatik açılamadı."
@@ -347,6 +352,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             Text(
                                 when (item.state) {
                                     "downloading" -> "İndiriliyor %${item.progress}"
+                                    "resuming" -> "Devam ediyor"
                                     "awaiting_confirmation" -> "Onay bekliyor"
                                     "completed" -> "Tamamlandı"
                                     "failed" -> "Başarısız"
