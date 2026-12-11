@@ -287,7 +287,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         pendingInstall -> 100
                         else -> 0
                     },
-                    enabled = isNewer && !checking && !installing && (pendingInstall || installState == "permission_required" || installState != "completed"),
+                    enabled = isNewer && !checking && !installing,
                     size = 86.dp,
                     accent = hues.a
                 ) {
