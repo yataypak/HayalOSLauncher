@@ -1291,12 +1291,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             } else null
                         }.distinctBy { it.packageName }
                 }.getOrDefault(emptyList())
-                (hayalHomeGameEntries() + games).distinctBy { it.id }.take(24)
+                val allGames = (hayalHomeGameEntries() + games).distinctBy { it.id }.take(24)
                 store.map { app ->
                     MosaicMediaEntry("store:" + app.id, app.name,
                         app.category.ifBlank { app.storeKind() }, app.iconUrl,
                         app.packageName, "store", 0L)
-                } to games
+                } to allGames
             }
             storeItems = catalogs.first
             gameItems = catalogs.second
