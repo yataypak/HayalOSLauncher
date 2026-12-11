@@ -3151,7 +3151,15 @@ private fun IptvSettingsContent(
     Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             items(settingsSections, key = { it.first }) { section ->
-                GlassButton(section.second, Icons.Rounded.Settings, selected = settingsSection == section.first) {
+                val sectionIcon = when (section.first) {
+                    "sources" -> Icons.Rounded.FolderOpen
+                    "player" -> Icons.Rounded.PlayArrow
+                    "catalog" -> Icons.Rounded.Movie
+                    "network" -> Icons.Rounded.Refresh
+                    "security" -> Icons.Rounded.Info
+                    else -> Icons.Rounded.Settings
+                }
+                GlassButton(section.second, sectionIcon, selected = settingsSection == section.first) {
                     settingsSection = section.first
                 }
             }
