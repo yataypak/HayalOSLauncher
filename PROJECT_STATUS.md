@@ -6,58 +6,68 @@
 > Her görev kod, derleme ve mümkün olduğunda gerçek cihaz testiyle doğrulanmadan "Tamamlandı" sayılmaz.
 
 ## Çalışma protokolü
-
-1. Yeni bir oturumda önce bu dosyayı ve hedef dalın son commit'ini oku.
-2. İlk olarak `Şu anki sıra` bölümündeki görevden devam et.
-3. Bir görevi bitirince durumunu ve commit/build bilgisini bu dosyada güncelle.
-4. Birden fazla işi aynı anda başlatıp derlemeleri gereksiz yere çakıştırma.
-5. Derleme başarılı olsa bile gerçek TV/telefon testi yapılmadıysa bunu ayrıca belirt.
-6. Kullanıcı "Devam et" dediğinde sıradaki açık göreve geç; tamamlanan işleri yeniden yapma.
+1. Yeni oturumda önce bu dosyayı ve hedef dalın son commit'ini oku.
+2. "Şu anki sıra" bölümündeki ilk açık görevden devam et.
+3. Her görev sonunda durum, commit ve build bilgisini güncelle.
+4. Gereksiz yere eşzamanlı Actions derlemeleri başlatma.
+5. Derleme başarısı ile gerçek cihaz testini ayrı kaydet.
+6. Kullanıcı "Devam et" dediğinde sıradaki açık göreve geç; tamamlanan işi tekrarlama.
 
 ## Durum anahtarı
-
 - [ ] Bekliyor
-- [x] Kod değişikliği yapıldı (derleme/test doğrulaması ayrıca belirtilir)
-- [!] Hata veya engel var
+- [x] Kod denetimi/değişikliği tamamlandı (cihaz testi ayrıca belirtilir)
+- [!] Hata veya engel
 - [~] Üzerinde çalışılıyor
 
 ## Şu anki sıra
 
 **Aşama 1 — Ana sayfa ve genel arayüz denetimi**
 
-- [x] Ana sayfa üst menüsündeki birleşik "Ara / SU" kısayolunu ayır: Ara arama ekranına, ayrı SU simgesi asistan ekranına gitsin.
+- [x] Ana sayfa üst menüsündeki "Ara / SU" kısayollarını ayır.
   - Dosya: `app/src/main/java/com/hayalos/launcher/TvHome.kt`
   - Commit: `c786d2ce5457cf389a08f90bf4d91d823e3d441d`
-  - Derleme: #2358, son kontrol anında devam ediyordu.
-- [ ] #2358 derlemesini kontrol et; başarısızsa hatayı düzelt.
-- [ ] Üst menüdeki her düğmenin doğru ekrana/işleve gittiğini kod üzerinden denetle.
-- [ ] Saat, hava durumu, döviz, namaz ve diğer araçların veri kaynağını ve gerçek davranışını denetle.
-- [ ] Bildirim ve hızlı ayarlar panellerini denetle.
-- [ ] Afiş, film, dizi, kanal ve devam et kartlarının gerçek içeriklerle dolduğunu doğrula.
-- [ ] Dock, uygulama kısayolları ve odak sırasını denetle.
-- [ ] TV kumandası (D-pad/OK/Geri) ve dokunmatik etkileşimleri denetle.
+  - Ara -> `search`, SU -> `su`.
+- [x] Build #2358 doğrulandı: Debug ve imzalı Release APK adımları başarılı; release sertifika doğrulaması ve APK yayınlama adımları başarılı.
+  - Run ID: `48864849299`
+  - https://github.com/yataypak/HayalOSLauncher/actions/runs/48864849299
+  - Gerçek cihaz kurulum testi henüz yapılmadı.
+- [x] Üst menü hedeflerini kod üzerinden denetle: Ana, Canlı TV, Uygulamalar, HayStore, Oyunlar, Ayarlar, Ara ve SU hedefleri MainActivity içindeki ekran yönlendirmeleriyle eşleşiyor.
+- [x] Üst durum araçlarını kod üzerinden denetle:
+  - Hava durumu: Open-Meteo canlı API, şehir ayarına bağlı.
+  - Döviz: Frankfurter ana kaynak; ER-API yedek kaynak.
+  - Altın ve Bitcoin: gold-api üzerinden; Market Merkezi sekmelerinde gösteriliyor.
+  - Namaz: PrayerPrefs şehir tercihi ve Prayer hesaplaması.
+  - Saat: yerel cihaz saati.
+  - Wi-Fi/Bluetooth: durum göstergeleri ve Android sistem ayarlarına yönlendirme.
+  - Ses: hızlı ayarlarda AudioManager ile ses seviyesi/sessize alma.
+  - Bildirim: HayalNotificationListener ve bildirim ekranı.
+  - Not: Market Merkezi açıldığında ayrıca anlık piyasa verisi alıyor; üst çubuk döviz akışı periyodik feed kullanıyor.
+- [x] Hızlı ayarlar ve bildirim ekranının hedeflerini kod üzerinden denetle. Wi-Fi/Bluetooth yönetimi sistem ayarlarına gider; ses seviyesi uygulama içinden ayarlanır.
+- [ ] TV/telefon üzerinde üst menü, durum araçları, hızlı ayarlar ve bildirim paneli için gerçek cihaz testi.
+- [ ] Afiş, film, dizi, kanal ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
+- [ ] Dock, uygulama kısayolları ve D-pad odak sırasını denetle.
 - [ ] Taşma, kırpılma, yanlış hizalama, okunabilirlik ve ekran boyutu sorunlarını düzelt.
 - [ ] Ana sayfa denetimi tamamlanınca Ayarlar aşamasına geç.
 
 ## Aşamalar ve görev havuzu
 
 ### 1. Ana sayfa ve genel arayüz
-Durum: Üzerinde çalışılıyor.
-
-- [ ] Üst menü ve tüm kısayollar
-- [ ] Arama ve SU asistanı
-- [ ] Saat, hava durumu, döviz, namaz ve bilgi araçları
-- [ ] Bildirimler ve hızlı ayarlar
-- [ ] Afişler ve içerik kartları
+Durum: Kod denetimi sürüyor; cihaz testi bekliyor.
+- [x] Üst menü hedefleri ve Ara/SU ayrımı
+- [x] Saat, hava durumu, döviz, altın/Bitcoin, namaz, hızlı ayarlar ve bildirim akışlarının kod denetimi
+- [ ] Ara ekranının arama kapsamını değerlendir (şu an kurulu uygulamaları arıyor)
+- [ ] Afişler ve medya içerik kartları
 - [ ] Film / Dizi / Kanal / Devam Et alanları
 - [ ] Uygulama kısayolları ve dock
 - [ ] Tema bütünlüğü, boşluklar, hizalama ve tipografi
 - [ ] Kumanda odak sırası ve dokunmatik hareketler
 - [ ] TV, telefon, tablet ve TV Box ekran uyumu
+- [ ] Gerçek cihaz doğrulaması
+
+**Medya kaynağı denetim notu:** Ana sayfa gerçek Android TV Provider kayıtlarını (READ_TV_LISTINGS izni varsa), aktif medya oturumlarını/bildirimlerini ve IPTV kaynaklarını kullanıyor. Desteklemeyen uygulamaların özel katalogları kendiliğinden okunamaz; boş veriler uydurulmamalı. Eksik posterler için iTunes araması ve yerel önbellek kullanılıyor. Bu sınırları ve gerçek kart davranışını doğrula.
 
 ### 2. Ayarlar bölümü
 Durum: Bekliyor.
-
 - [ ] Genel ayarlar ve gezinme
 - [ ] Tema, arka plan ve görünüm
 - [ ] Simge boyutu ve yerleşim
@@ -71,7 +81,6 @@ Durum: Bekliyor.
 
 ### 3. HayTV / IPTV
 Durum: Kod değişiklikleri yapıldı; kapsamlı test bekliyor.
-
 - [ ] Ana panel, Kanallar, Filmler, Diziler, Favoriler, IPTV ayarları
 - [ ] M3U, URL, Xtream, JSON, dosya ve hazır kaynak ekleme
 - [ ] Kaynak düzenleme, silme ve yenileme
@@ -86,7 +95,6 @@ Durum: Kod değişiklikleri yapıldı; kapsamlı test bekliyor.
 
 ### 4. HayStore
 Durum: Güvenlik ve katalog kodu güncellendi; gerçek API/cihaz testi bekliyor.
-
 - [ ] Ana mağaza, kategoriler, kartlar ve detay ekranı
 - [ ] Arama, sıralama, filtre ve sayfalama
 - [ ] Katalog otomatik yükleme ve görünüm tercihleri
@@ -98,7 +106,6 @@ Durum: Güvenlik ve katalog kodu güncellendi; gerçek API/cihaz testi bekliyor.
 
 ### 5. HayGame
 Durum: Ayar ve sıralama kodu güncellendi; gerçek kullanım testi bekliyor.
-
 - [ ] Oyun ana ekranı ve kategoriler
 - [ ] Arama, favoriler ve son oynananlar
 - [ ] Kurulu oyunları gösterme ve sıralama
@@ -108,7 +115,6 @@ Durum: Ayar ve sıralama kodu güncellendi; gerçek kullanım testi bekliyor.
 
 ### 6. Marka, logo, ikon ve açılış
 Durum: Görsel doğrulama bekliyor.
-
 - [ ] HAYALOS LAUNCHER logosu
 - [ ] H harfi içindeki Play işareti
 - [ ] Uygulama ikonunun logo ile aynı tasarımda olması
@@ -117,7 +123,6 @@ Durum: Görsel doğrulama bekliyor.
 
 ### 7. Sistem, performans ve uyumluluk
 Durum: Bekliyor.
-
 - [ ] Hızlı ilk açılış ve gecikmeli içerik yükleme
 - [ ] RAM/CPU ve önbellek davranışı
 - [ ] Çökme, donma ve ANR kontrolleri
@@ -128,7 +133,6 @@ Durum: Bekliyor.
 
 ### 8. Yayın ve son doğrulama
 Durum: Bekliyor.
-
 - [ ] Debug ve Release derlemeleri başarılı
 - [ ] APK imzası beklenen sertifikayla eşleşiyor
 - [ ] Mevcut kurulum üzerine güncelleme testi
@@ -138,13 +142,12 @@ Durum: Bekliyor.
 - [ ] Son APK ve workflow bağlantıları bu dosyaya kaydedildi
 
 ## Son bilinen derleme kayıtları
-
 - #2355 — IPTV dil tercihi / track selector: başarılı.
 - #2356 — HayStore APK imza doğrulaması: başarılı.
 - #2357 — HayStore imza düzeltmesi tetikleyici derlemesi: başarılı.
-- #2358 — Ana sayfa Ara ve SU kısayollarını ayırma: son kayıt anında devam ediyordu.
+- #2358 — Ana sayfa Ara/SU ayrımı: Debug + imzalı Release başarılı; gerçek cihaz testi bekliyor.
 - Son UI commit: `c786d2ce5457cf389a08f90bf4d91d823e3d441d`
+- Takip dosyası güncellemesi, uygulama kaynaklarını değiştirmez ve APK derlemesi tetiklemez.
 
 ## Son oturum notu
-
-İlk olarak #2358 derleme sonucunu kontrol et. Sonra Ana sayfanın üst menüsünü ve araçlarını tek tek denetle. Kullanıcı mevcut temanın korunmasını istiyor; onay almadan tema veya sayfa düzenini yeniden tasarlama.
+Build #2358 tamamlandı. Üst menü, durum çubuğu araçları, hızlı ayarlar ve bildirim yönlendirmeleri kod üzerinden kontrol edildi. Sıradaki görev: Ana sayfa medya kartlarının veri kaynaklarını, boş durumlarını, posterleri ve açılma davranışını denetle. Tema ve onaylı tasarım korunacak.
