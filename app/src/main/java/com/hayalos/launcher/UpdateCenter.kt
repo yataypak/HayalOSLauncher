@@ -82,7 +82,7 @@ private fun updateNoteGroups(body: String): List<UpdateNoteGroup> {
         }
         if (!line.startsWith("#") && !line.startsWith("**")) buckets.getValue(active).add(line.removePrefix("- ").removePrefix("• "))
     }
-    val icons = mapOf("Yenilikler" to Icons.Rounded.AutoAwesome, "Eklenenler" to Icons.Rounded.AddCircle, "Hata düzeltmeleri" to Icons.Rounded.BugReport, "İyileştirmeler" to Icons.Rounded.Tune)
+    val icons = mapOf("Yenilikler" to Icons.Rounded.SystemUpdate, "Eklenenler" to Icons.Rounded.Refresh, "Hata düzeltmeleri" to Icons.Rounded.Refresh, "İyileştirmeler" to Icons.Rounded.SystemUpdate)
     return buckets.mapNotNull { (title, items) -> if (items.isEmpty()) null else UpdateNoteGroup(title, icons.getValue(title), items) }
 }
 
@@ -374,11 +374,11 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         Panel(Modifier.fillMaxWidth(), "Çökme raporları ve izinli paylaşım") {
             Text(if (HayalDiagnostics.hasCrashReport(context)) "Son uygulama çökmesi için yerel tanılama raporu hazır." else "Henüz kaydedilmiş bir uygulama çökme raporu yok.", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Text("Rapor cihazda saklanır; HayalOS bunu kendiliğinden internete göndermez. Paylaşım izni açılırsa rapor Android paylaşım penceresinde gösterilir ve hedefi sen seçersin.", color = Ink.muted, fontSize = 10.sp)
-            GlassButton(if (shareDiagnostics) "Rapor paylaşım izni: Açık" else "Rapor paylaşım izni ver", Icons.Rounded.BugReport, Modifier.fillMaxWidth()) {
+            GlassButton(if (shareDiagnostics) "Rapor paylaşım izni: Açık" else "Rapor paylaşım izni ver", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
                 shareDiagnostics = !shareDiagnostics
                 HayalDiagnostics.setShareConsent(context, shareDiagnostics)
             }
-            GlassButton("Tanılama raporunu paylaş", Icons.Rounded.BugReport, Modifier.fillMaxWidth()) {
+            GlassButton("Tanılama raporunu paylaş", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
                 val result = runCatching {
                     require(shareDiagnostics) { "Önce rapor paylaşım iznini açmalısın." }
                     context.startActivity(HayalDiagnostics.createShareIntent(context))
@@ -388,13 +388,13 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Text("Paylaşım başlamadan önce Android hedef uygulamayı seçmeni ister. İzin dilediğin zaman kapatılabilir.", color = Ink.muted, fontSize = 9.sp)
         }
         Panel(Modifier.fillMaxWidth(), "Tanılama ve hata geçmişi") {
-            val latestError = when { installState == "failed" -> installMessage; check?.failed == true -> check?.message.orEmpty(); else -> "" }
+            val latestError = when { installState in setOf("failed", "paused") -> installMessage; check?.failed == true -> check?.message.orEmpty(); else -> "" }
             val latestCode = latestError.substringBefore(" •").takeIf { it.startsWith("UPD-") }.orEmpty()
             if (latestError.isBlank()) {
                 Text("Güncelleme sisteminde kayıtlı bir hata yok. Uygulama çökme raporları kişisel veri içermeden ve kullanıcı izniyle ayrı bir tanılama kaydına alınmalıdır.", color = Ink.muted, fontSize = 10.sp)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Icon(Icons.Rounded.BugReport, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(18.dp))
+                    androidx.compose.material3.Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(18.dp))
                     Text("Son güncelleme hatası", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
                 }
                 if (latestCode.isNotBlank()) {
