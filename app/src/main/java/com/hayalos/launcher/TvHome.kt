@@ -1292,6 +1292,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     LaunchedEffect(context) {
         delay(500L)
+        // Eski katalog şeması kaldırıldığında kayıtlı IPTV kaynaklarını bir kez arka planda yenile.
+        runCatching { IptvHomeContentRepository.refreshIfEmpty(context) }
         while (true) {
             try {
                 val snapshot = withContext(Dispatchers.IO) {
