@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -136,6 +137,132 @@ fun WallpaperLayer() {
     val image = rememberWallpaperBitmap(WallpaperState.uri)
     if (image != null) {
         Image(image, contentDescription = "Özel duvar kâğıdı", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f)
+    }
+}
+
+
+/** 30 adet dünya teması için konuya özel, CC0 lisanslı gerçek görsel dosyaları. */
+data class ThemeArtwork(val url: String, val credit: String)
+
+object ThemeArtworkCatalog {
+    private const val ROOT = "https://raw.githubusercontent.com/Sermoris/sermor-ai-wallpapers/main/"
+    private const val CREDIT = "Sermoris • CC0-1.0"
+    private val entries = mapOf(
+        "world-cosmos" to ThemeArtwork(ROOT + "GalaxyView_1920x1080.png", CREDIT),
+        "world-wild-nature" to ThemeArtwork(ROOT + "AGreenForest_1920x1080.png", CREDIT),
+        "world-living" to ThemeArtwork(ROOT + "TavernInn01_1920x1080.png", CREDIT),
+        "world-nexus-tech" to ThemeArtwork(ROOT + "MinimalTechGreen_1920x1080.png", CREDIT),
+        "world-ancient-world" to ThemeArtwork(ROOT + "ViewOfAncientRome_1920x1080.png", CREDIT),
+        "world-movie-studio" to ThemeArtwork(ROOT + "CinematicCitySkyline_3072x1728.png", CREDIT),
+        "world-anime-world" to ThemeArtwork(ROOT + "EtherealAnimeGirl_4096x2304.png", CREDIT),
+        "world-gameverse" to ThemeArtwork(ROOT + "FuturisticMinimalAbstractDesign_1920x1080.png", CREDIT),
+        "world-art-gallery" to ThemeArtwork(ROOT + "NistyleInkIntricate_1920x1080.png", CREDIT),
+        "world-love-story" to ThemeArtwork(ROOT + "ElvishCouple_4096x2304.png", CREDIT),
+        "world-emotions" to ThemeArtwork(ROOT + "SilhouetteArtwork_1920x1080.png", CREDIT),
+        "world-ocean-deep" to ThemeArtwork(ROOT + "TheSilentBay_4096x2304.png", CREDIT),
+        "world-landscape" to ThemeArtwork(ROOT + "WidePanoramicLandscapeRollingGreenHill_1920x1080.png", CREDIT),
+        "world-four-seasons" to ThemeArtwork(ROOT + "RedForestCascade_1920x1080.png", CREDIT),
+        "world-dreamscape" to ThemeArtwork(ROOT + "NebulaDreamscape_4096x2304.png", CREDIT),
+        "world-cosmic-cinema" to ThemeArtwork(ROOT + "OrbitalView_4096x2304.png", CREDIT),
+        "world-forest-retreat" to ThemeArtwork(ROOT + "MistyRuinsForest_1920x1080.png", CREDIT),
+        "world-future-city" to ThemeArtwork(ROOT + "FuturisticCityCyberpunk01_3072x1728.png", CREDIT),
+        "world-imperial-history" to ThemeArtwork(ROOT + "OldRuinArchView_1920x1080.png", CREDIT),
+        "world-anime-neon" to ThemeArtwork(ROOT + "CyberpunkCitGirl01_1920x1080.png", CREDIT),
+        "world-game-arena" to ThemeArtwork(ROOT + "CrimsonFury_4096x2304.png", CREDIT),
+        "world-cinema-noir" to ThemeArtwork(ROOT + "NeoNoirCityscape_1920x1080.png", CREDIT),
+        "world-modern-art" to ThemeArtwork(ROOT + "DigitalArtworkPortrait01_3072x1728.png", CREDIT),
+        "world-romance" to ThemeArtwork(ROOT + "GirlinAmediterraneanBackground01_3072x1728.png", CREDIT),
+        "world-blue-planet" to ThemeArtwork(ROOT + "CoastalScene01_4096x2304.png", CREDIT),
+        "world-mountain-peak" to ThemeArtwork(ROOT + "MountainLandscape01_1920x1080.png", CREDIT),
+        "world-autumn-mood" to ThemeArtwork(ROOT + "GoldenHorizon_4096x2304.png", CREDIT),
+        "world-winter-aurora" to ThemeArtwork(ROOT + "SereneLandscapeWithAurora_1920x1080.png", CREDIT),
+        "world-spring-bloom" to ThemeArtwork(ROOT + "PicturesqueView_1920x1080.png", CREDIT),
+        "world-summer-escape" to ThemeArtwork(ROOT + "HorizonShoreline_4096x2304.png", CREDIT)
+    )
+    private val photoQueries = mapOf(
+        "world-cosmos" to "Milky Way galaxy night sky astrophotography photograph",
+        "world-wild-nature" to "lush green forest sunlight nature photography",
+        "world-living" to "cozy wooden cabin warm interior fireplace photography",
+        "world-nexus-tech" to "modern data center server racks technology photography",
+        "world-ancient-world" to "ancient Roman ruins stone architecture photograph",
+        "world-movie-studio" to "cinema theater movie screen auditorium photography",
+        "world-anime-world" to "Japanese city street cherry blossoms photography",
+        "world-gameverse" to "gaming setup RGB computer desk photography",
+        "world-art-gallery" to "modern art gallery museum interior photography",
+        "world-love-story" to "romantic cherry blossom garden sunset photography",
+        "world-emotions" to "quiet ocean sunset moody sky landscape photography",
+        "world-ocean-deep" to "underwater coral reef blue ocean photography",
+        "world-landscape" to "rolling green hills wide landscape photography",
+        "world-four-seasons" to "autumn forest colorful trees landscape photography",
+        "world-dreamscape" to "misty mountain valley clouds sunrise photography",
+        "world-cosmic-cinema" to "observatory star trails night sky photography",
+        "world-forest-retreat" to "misty woodland forest lake cabin photography",
+        "world-future-city" to "Tokyo skyline futuristic city night photography",
+        "world-imperial-history" to "historic palace monumental architecture photography",
+        "world-anime-neon" to "Tokyo neon street night rain photography",
+        "world-game-arena" to "esports arena gaming tournament stage photography",
+        "world-cinema-noir" to "black and white rainy city street night photography",
+        "world-modern-art" to "modern architecture geometric building photography",
+        "world-romance" to "Mediterranean coastline golden hour photography",
+        "world-blue-planet" to "Earth planet from space NASA photograph",
+        "world-mountain-peak" to "snow covered mountain summit landscape photography",
+        "world-autumn-mood" to "golden autumn forest leaves photography",
+        "world-winter-aurora" to "northern lights aurora borealis Iceland photograph",
+        "world-spring-bloom" to "spring cherry blossom flowers photography",
+        "world-summer-escape" to "tropical beach turquoise sea palm trees photography"
+    )
+    fun get(themeId: String): ThemeArtwork? = entries[themeId]
+    fun photoQuery(themeId: String): String? = photoQueries[themeId]
+}
+
+@Composable
+fun ThemeWallpaperLayer(theme: AppTheme) {
+    val context = LocalContext.current
+    val artwork = remember(theme.id) { ThemeArtworkCatalog.get(theme.id) } ?: return
+    val photoQuery = remember(theme.id) { ThemeArtworkCatalog.photoQuery(theme.id) }
+    val photoUrl by produceState<String?>(null, theme.id) {
+        val preferences = context.getSharedPreferences("hayalos_theme_wallpapers", Context.MODE_PRIVATE)
+        val saved = preferences.getString(theme.id, null)
+        value = saved ?: withContext(Dispatchers.IO) {
+            runCatching {
+                photoQuery?.let { query ->
+                    FreeWallpaperCatalog.fetch(query).firstOrNull { item ->
+                        item.license.contains("CC0", ignoreCase = true) ||
+                            item.license.contains("Public domain", ignoreCase = true)
+                    }?.url
+                }
+            }.getOrNull()
+        }
+        if (!value.isNullOrBlank() && value != saved) {
+            preferences.edit().putString(theme.id, value).apply()
+        }
+    }
+    // Önce gerçek fotoğraf aranır; bağlantı/Commons sonucu yoksa temanın CC0 görseli yedek kalır.
+    val imageUrl = photoUrl ?: artwork.url
+    val request = remember(imageUrl) {
+        coil.request.ImageRequest.Builder(context)
+            .data(imageUrl)
+            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            .crossfade(false)
+            .build()
+    }
+    Box(Modifier.fillMaxSize()) {
+        coil.compose.AsyncImage(
+            model = request,
+            contentDescription = "Tema duvar kâğıdı: ${theme.title}",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            alpha = 0.92f
+        )
+        Box(Modifier.fillMaxSize().background(Color(0x26060B14)))
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.58f to Color(0x18060B14),
+                1f to Color(0x70060B14)
+            )
+        ))
     }
 }
 
