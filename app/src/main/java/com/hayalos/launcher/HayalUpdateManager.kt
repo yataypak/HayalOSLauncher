@@ -12,6 +12,9 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
 import android.os.Environment
@@ -32,6 +35,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import org.json.JSONArray
 import java.io.File
 import java.io.FileInputStream
@@ -155,57 +161,109 @@ internal object HayalUpdateManager {
         }
     }
 
-    private fun requestCatalog(context: Context): Pair<JSONArray, Boolean> {
+    private suspend fun awaitValidatedDefaultNetwork(context: Context): Boolean {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        fun isValidated(): Boolean {
+            val network = manager.activeNetwork ?: return false
+            val caps = manager.getNetworkCapabilities(network) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }
+        if (isValidated()) return true
+        return withTimeoutOrNull(15000L) {
+            suspendCancellableCoroutine { continuation ->
+                lateinit var callback: ConnectivityManager.NetworkCallback
+                fun finish(result: Boolean) {
+                    if (continuation.isActive) continuation.resume(result)
+                    runCatching { manager.unregisterNetworkCallback(callback) }
+                }
+                callback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                            finish(true)
+                        }
+                    }
+                    override fun onUnavailable() {
+                        finish(false)
+                    }
+                }
+                try {
+                    manager.registerDefaultNetworkCallback(callback)
+                    continuation.invokeOnCancellation {
+                        runCatching { manager.unregisterNetworkCallback(callback) }
+                    }
+                } catch (_: Exception) {
+                    if (continuation.isActive) continuation.resume(isValidated())
+                }
+            }
+        } ?: isValidated()
+    }
+
+    private suspend fun requestCatalog(context: Context): Pair<JSONArray, Boolean> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val cached = prefs.getString("v2_release_catalog", null)
         val savedAt = prefs.getLong("v2_release_catalog_saved_at", 0L)
-        var connection: HttpURLConnection? = null
-        try {
-            val active = (URL(API_URL).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 18000
-                instanceFollowRedirects = false
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                setRequestProperty("User-Agent", "HayalOS-Updater/2")
-                setRequestProperty("Cache-Control", "no-cache")
-                prefs.getString("v2_release_catalog_etag", null)?.takeIf { it.isNotBlank() }?.let {
-                    setRequestProperty("If-None-Match", it)
+        var lastError: Exception? = null
+
+        // Wait until Android has selected and validated its current default network.
+        awaitValidatedDefaultNetwork(context)
+
+        // Network handovers can leave pooled HTTP sockets stale on Android TV devices.
+        // Open a fresh connection for every attempt and retry before falling back to cache.
+        for (attempt in 1..3) {
+            var connection: HttpURLConnection? = null
+            try {
+                val active = (URL(API_URL).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 18000
+                    readTimeout = 25000
+                    instanceFollowRedirects = false
+                    useCaches = false
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    setRequestProperty("User-Agent", "HayalOS-Updater/3")
+                    setRequestProperty("Cache-Control", "no-cache, no-store")
+                    setRequestProperty("Pragma", "no-cache")
+                    setRequestProperty("Connection", "close")
+                    if (attempt == 1) {
+                        prefs.getString("v2_release_catalog_etag", null)?.takeIf { it.isNotBlank() }?.let {
+                            setRequestProperty("If-None-Match", it)
+                        }
+                    }
                 }
+                connection = active
+                when (val code = active.responseCode) {
+                    HttpURLConnection.HTTP_NOT_MODIFIED -> {
+                        require(!cached.isNullOrBlank()) {
+                            "GitHub önbelleği doğruladı ancak cihazda kayıtlı katalog bulunamadı. Yeniden kontrol et."
+                        }
+                        return JSONArray(cached) to true
+                    }
+                    HttpURLConnection.HTTP_OK -> {
+                        val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        require(body.length in 2..MAX_CATALOG_BYTES) { "GitHub yayın kataloğu boş veya beklenenden büyük." }
+                        val parsed = JSONArray(body)
+                        prefs.edit()
+                            .putString("v2_release_catalog", body)
+                            .putString("v2_release_catalog_etag", active.getHeaderField("ETag").orEmpty())
+                            .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
+                            .apply()
+                        return parsed to false
+                    }
+                    403, 429 -> throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı. Bir süre sonra yeniden dene.")
+                    else -> throw IllegalStateException("GitHub yanıt vermedi (HTTP $code).")
+                }
+            } catch (error: Exception) {
+                if (error is IllegalStateException && error.message?.contains("önbelleği doğruladı") == true) throw error
+                lastError = error
+                if (attempt < 3) delay(700L * attempt)
+            } finally {
+                connection?.disconnect()
             }
-            connection = active
-            when (val code = active.responseCode) {
-                HttpURLConnection.HTTP_NOT_MODIFIED -> {
-                    require(!cached.isNullOrBlank()) { "GitHub önbelleği doğruladı ancak cihazda kayıtlı katalog bulunamadı. Yeniden kontrol et." }
-                    return JSONArray(cached) to true
-                }
-                HttpURLConnection.HTTP_OK -> {
-                    val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    require(body.length in 2..MAX_CATALOG_BYTES) { "GitHub yayın kataloğu boş veya beklenenden büyük." }
-                    val parsed = JSONArray(body)
-                    prefs.edit()
-                        .putString("v2_release_catalog", body)
-                        .putString("v2_release_catalog_etag", active.getHeaderField("ETag").orEmpty())
-                        .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
-                        .apply()
-                    return parsed to false
-                }
-                403, 429 -> {
-                    if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
-                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı. Bir süre sonra yeniden dene.")
-                }
-                else -> {
-                    if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
-                    throw IllegalStateException("GitHub yanıt vermedi (HTTP $code).")
-                }
-            }
-        } catch (error: Exception) {
-            if (error is IllegalStateException && error.message?.contains("önbelleği doğruladı") == true) throw error
-            if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
-            throw error
-        } finally {
-            connection?.disconnect()
         }
+
+        if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
+        throw (lastError ?: IllegalStateException("GitHub bağlantısı kurulamadı."))
     }
 
     private fun isFreshCache(cached: String?, savedAt: Long): Boolean =
@@ -308,8 +366,10 @@ internal object HayalUpdateManager {
                     }
                 }
                 sessionId = installer.createSession(params)
-                installer.openSession(sessionId).use { session ->
-                    session.openWrite("base.apk", 0, apkFile.length()).use { output ->
+                // Write and fsync the APK, then close the session connection completely.
+                // Reopen it for commit so Android has no open session file handles.
+                installer.openSession(sessionId).use { writeSession ->
+                    writeSession.openWrite("base.apk", 0, apkFile.length()).use { output ->
                         FileInputStream(apkFile).use { input ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
@@ -318,19 +378,22 @@ internal object HayalUpdateManager {
                                 output.write(buffer, 0, count)
                             }
                         }
-                        session.fsync(output)
+                        output.flush()
+                        writeSession.fsync(output)
                     }
-                    val callback = Intent(context, HayalUpdateInstallReceiver::class.java)
-                        .setAction(HayalUpdateInstallReceiver.ACTION_INSTALL_STATUS)
-                    val pendingIntent = PendingIntent.getBroadcast(
-                        context, sessionId, callback,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                    )
-                    saveInstallState(prefs, "submitted", "APK doğrulandı. Android'in güvenli kurulum onayı bekleniyor.")
-                    session.commit(pendingIntent.intentSender)
-                    onProgress(100)
-                    "APK doğrulandı ve Android kurulum sistemine gönderildi."
                 }
+                val callback = Intent(context, HayalUpdateInstallReceiver::class.java)
+                    .setAction(HayalUpdateInstallReceiver.ACTION_INSTALL_STATUS)
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context, sessionId, callback,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                )
+                saveInstallState(prefs, "submitted", "APK doğrulandı. Android'in güvenli kurulum onayı bekleniyor.")
+                installer.openSession(sessionId).use { commitSession ->
+                    commitSession.commit(pendingIntent.intentSender)
+                }
+                onProgress(100)
+                "APK doğrulandı ve Android kurulum sistemine gönderildi."
             } catch (cancel: CancellationException) {
                 if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
                 throw cancel
@@ -347,12 +410,15 @@ internal object HayalUpdateManager {
         var connection: HttpURLConnection? = null
         try {
             val active = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20000
-                readTimeout = 90000
+                connectTimeout = 25000
+                readTimeout = 120000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "HayalOS-Updater/2")
+                useCaches = false
+                setRequestProperty("User-Agent", "HayalOS-Updater/3")
                 setRequestProperty("Accept", "application/vnd.android.package-archive")
-                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
+                setRequestProperty("Connection", "close")
             }
             connection = active
             require(active.responseCode == HttpURLConnection.HTTP_OK) { "APK sunucusu yanıt vermedi (HTTP ${active.responseCode})." }
