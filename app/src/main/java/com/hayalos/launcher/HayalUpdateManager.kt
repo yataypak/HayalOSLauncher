@@ -254,7 +254,14 @@ internal object HayalUpdateManager {
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
-        downloadToFile(release, destination, onProgress)
+        try {
+            downloadToFile(release, destination, onProgress)
+        } catch (error: IllegalStateException) {
+            if (destination.length() > 0L && error.message.orEmpty().contains("HTTP 416")) {
+                destination.delete()
+                downloadToFile(release, destination, onProgress)
+            } else throw error
+        }
     }
 
     private fun downloadToFile(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
