@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -338,7 +339,22 @@ internal fun LiveTvCinemaPlayerModern(
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
             },
-            modifier = Modifier.fillMaxSize().clickable { revealControls() }
+            modifier = Modifier.fillMaxSize()
+                .pointerInput(entry.id, channelIndex) {
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, dragAmount ->
+                            totalDrag += dragAmount
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            if (totalDrag > 90f) changeChannel(-1)
+                            else if (totalDrag < -90f) changeChannel(1)
+                            else revealControls()
+                        }
+                    )
+                }
+                .clickable { revealControls() }
         )
 
         if (loading && playbackError.isBlank()) {
