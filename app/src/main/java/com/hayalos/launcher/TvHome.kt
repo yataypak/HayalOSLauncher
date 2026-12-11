@@ -1614,7 +1614,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         }
                                     }
                                 }
-                            } else if (continueItems.isEmpty()) {
+                            } else {
                                 val entry = quickEntries.getOrNull(row * 3 + col)
                                 if (entry != null) {
                                     val type = entry.first
