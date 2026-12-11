@@ -2032,26 +2032,46 @@ private fun MosaicContentShelf(
                 val categoryColor = themeColor(palette[index % palette.size], LocalTheme.current)
                 val categoryWidth = (category.length * (if (compact) 5.2f else 6.8f) +
                     (if (compact) 18f else 24f)).coerceIn(if (compact) 46f else 54f, if (compact) 108f else 132f)
-                FocusBox(Modifier.height(if (compact) 16.dp else 24.dp).width(categoryWidth.dp),
-                    HayalCategoryRibbonShape(),
+                val glassTheme = LocalTheme.current.id == "glass-label"
+                val categoryShape = if (glassTheme) RoundedCornerShape(50) else HayalCategoryRibbonShape()
+                FocusBox(Modifier.height(if (compact) 18.dp else 25.dp).width(categoryWidth.dp),
+                    categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
-                        Modifier.fillMaxSize().clip(HayalCategoryRibbonShape())
+                        Modifier.fillMaxSize().clip(categoryShape)
                             .background(
-                                if (selected || focused) categoryColor
-                                else categoryColor.copy(alpha = .86f)
+                                if (glassTheme) {
+                                    if (selected || focused) Brush.linearGradient(
+                                        listOf(categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .60f), Color(0xEE172535))
+                                    ) else Brush.linearGradient(
+                                        listOf(Color(0xB91A2939), Color(0xA814202E), categoryColor.copy(alpha = .22f))
+                                    )
+                                } else {
+                                    Brush.linearGradient(listOf(
+                                        if (selected || focused) categoryColor else categoryColor.copy(alpha = .86f),
+                                        if (selected || focused) categoryColor.copy(alpha = .78f) else categoryColor.copy(alpha = .64f)
+                                    ))
+                                }
                             )
                             .border(
-                                if (focused) 2.dp else if (selected) 1.5.dp else .5.dp,
-                                if (focused) Color.White else Color.White.copy(alpha = .24f),
-                                HayalCategoryRibbonShape()
+                                if (focused) 1.7.dp else if (selected) 1.2.dp else .7.dp,
+                                if (focused) Color.White else if (glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else Color.White.copy(alpha = .24f),
+                                categoryShape
                             )
-                            .padding(start = 7.dp, end = 8.dp),
+                            .padding(horizontal = if (compact) 7.dp else 9.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(category, color = Color.White,
-                            fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (selected || focused) FontWeight.Black else FontWeight.Bold,
-                            maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (glassTheme) {
+                                Box(Modifier.size(if (compact) 4.dp else 5.dp).clip(RoundedCornerShape(50))
+                                    .background(if (selected || focused) Color.White else categoryColor))
+                            }
+                            Text(category, color = Color.White,
+                                fontSize = if (compact) 7.5.sp else 9.sp,
+                                fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
+                                letterSpacing = if (glassTheme) .15.sp else 0.sp,
+                                maxLines = 1)
+                        }
                     }
                 }
             }
@@ -2100,29 +2120,40 @@ private fun MosaicContentShelf(
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
                                 val badgeColor = when {
-                                    cardLabel.contains("HABER") -> Color(0xFF62AFFF)
-                                    cardLabel.contains("BELGESEL") -> Color(0xFF63D69B)
-                                    cardLabel.contains("DİZİ") -> Color(0xFFB79AFF)
-                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") -> Color(0xFF55D7D0)
-                                    cardLabel.contains("KLASİK") -> Color(0xFFD6A66B)
-                                    else -> Color(0xFFFFC96A)
+                                    cardLabel.contains("HABER") -> Color(0xFF66B8FF)
+                                    cardLabel.contains("BELGESEL") || cardLabel.contains("DOĞA") -> Color(0xFF65DDB0)
+                                    cardLabel.contains("DİZİ") || item.kind == "series" -> Color(0xFFC2A0FF)
+                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> Color(0xFF62E5DD)
+                                    cardLabel.contains("KLASİK") -> Color(0xFFE6B978)
+                                    cardLabel.contains("SPOR") -> Color(0xFFFF8F72)
+                                    else -> Color(0xFFFFCF78)
                                 }
                                 val badgeIcon = when {
-                                    cardLabel.contains("DİZİ") -> Icons.Rounded.AutoAwesome
-                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") -> Icons.Rounded.LiveTv
+                                    cardLabel.contains("HABER") -> Icons.Rounded.Newspaper
+                                    cardLabel.contains("DİZİ") || item.kind == "series" -> Icons.Rounded.AutoAwesome
+                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> Icons.Rounded.LiveTv
+                                    cardLabel.contains("BELGESEL") -> Icons.Rounded.Explore
                                     else -> Icons.Rounded.Movie
                                 }
+                                val badgeShape = RoundedCornerShape(7.dp)
                                 Box(
                                     Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Brush.horizontalGradient(listOf(Color(0xE6111A26), Color(0xC91B2938))))
-                                        .border(1.dp, badgeColor.copy(alpha = .78f), RoundedCornerShape(50))
-                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                        .clip(badgeShape)
+                                        .background(Brush.linearGradient(listOf(
+                                            badgeColor.copy(alpha = .30f),
+                                            Color(0xE916202D),
+                                            Color(0xF20B1420)
+                                        )))
+                                        .border(1.dp, badgeColor.copy(alpha = .82f), badgeShape)
+                                        .padding(horizontal = 7.dp, vertical = 4.dp)
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Icon(badgeIcon, contentDescription = null, tint = badgeColor, modifier = Modifier.size(8.dp))
-                                        Text(cardLabel, color = Color.White, fontSize = 6.sp,
-                                            fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Box(Modifier.width(2.dp).height(10.dp).clip(RoundedCornerShape(2.dp))
+                                            .background(Brush.verticalGradient(listOf(Color.White, badgeColor))))
+                                        Icon(badgeIcon, contentDescription = null, tint = badgeColor, modifier = Modifier.size(10.dp))
+                                        Text(cardLabel, color = Color.White, fontSize = 6.5.sp,
+                                            fontWeight = FontWeight.Black, letterSpacing = .35.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.72f).padding(6.dp)) {
