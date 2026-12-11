@@ -8,4 +8,7 @@
     <cache-path
         name="updater_downloads"
         path="updater/" />
+    <cache-path
+        name="hayalos_updates"
+        path="hayalos-updates/" />
 </paths>
