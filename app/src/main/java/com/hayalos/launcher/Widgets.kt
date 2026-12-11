@@ -1302,7 +1302,8 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             .padding(
                 horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
                 vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
-            )    ) {
+            )
+    ) {
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
         val tilesPerRow = if (dockRows == 1) uniqueDockItems.size else
             (uniqueDockItems.size + dockRows.coerceIn(2, 3) - 1) / dockRows.coerceIn(2, 3)
