@@ -493,6 +493,7 @@ internal fun LiveTvCinemaPlayerModern(
                                 .background(if (selected) accent.copy(alpha = .24f) else Color.White.copy(alpha = .06f))
                                 .border(1.dp, if (selected) accent.copy(alpha = .8f) else Color.Transparent, RoundedCornerShape(30.dp))
                                 .clickable { category = item }
+                                .focusable()
                                 .padding(horizontal = 10.dp, vertical = 8.dp)) {
                                 Text(item, color = if (selected) Color.White else Color.White.copy(alpha = .65f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
