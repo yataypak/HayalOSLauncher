@@ -699,12 +699,12 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     item.artUri.isBlank() && ui.apps.any { it.pkg == item.packageName && it.kind == Kind.VIDEO }
                 }.forEach { add("media:${it.id}" to it.title) }
             }.distinctBy { it.second.trim().lowercase(Locale.ROOT) }.take(15)
-            val resolved = withContext(Dispatchers.IO) {
-                requests.mapNotNull { (key, title) ->
-                    runCatching { HayalPosterRepository.findPoster(context, title) }
+            val resolved = requests.map { (key, title) ->
+                async(Dispatchers.IO) {
+                    runCatching { HayalPosterRepository.findPoster(context, title, "media") }
                         .getOrNull()?.let { key to it }
-                }.toMap()
-            }
+                }
+            }.awaitAll().filterNotNull().toMap()
             if (resolved.isNotEmpty()) posterOverrides = posterOverrides + resolved
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel
