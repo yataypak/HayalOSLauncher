@@ -260,9 +260,9 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-lift"
         )
-        val tileShape = tileShape(shapeKind, 20.dp)
         val angledDockTile = shapeKind == 2
         val activeTheme = LocalTheme.current
+        val tileShape = if (ThemeDesigns.containsKey(activeTheme.id) && shapeKind == 0) themeIconShape(activeTheme.id, 20.dp) else tileShape(shapeKind, 20.dp)
         // Ana Mosaic görünümü korunur; diğer temalarda ikonun çevresindeki kartın içi de
         // seçili temanın ana/ikincil renginden türetilir.
         val tileFill = if (activeTheme.id == "midnight") {
@@ -307,7 +307,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             Image(
                 rememberAppIcon(app),
                 app.label,
-                Modifier.size(size).clip(tileShape(shapeKind, 14.dp))
+                Modifier.size(size).clip(if (ThemeDesigns.containsKey(activeTheme.id) && shapeKind == 0) themeIconShape(activeTheme.id, 14.dp) else tileShape(shapeKind, 14.dp))
             )
             if (label) Text(
                 app.label,
@@ -1254,7 +1254,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val roundness = dockPrefs.getInt("roundness", -1).coerceIn(-1, 44)
     val dockPadding = dockPrefs.getInt("dockPadding", -1).coerceIn(-1, 32)
     val dockRows = advanced.dockRowsFor(t.id)
-    val shape = if (angledTiles) androidx.compose.foundation.shape.CutCornerShape(12.dp) else if (roundness >= 0) RoundedCornerShape(roundness.dp) else when (visualStyle) {
+    val shape = if (angledTiles) androidx.compose.foundation.shape.CutCornerShape(12.dp) else if (roundness >= 0) RoundedCornerShape(roundness.dp) else if (ThemeDesigns.containsKey(t.id)) themeDockShape(t.id, 20.dp) else when (visualStyle) {
         1 -> RoundedCornerShape(28.dp)
         2 -> RoundedCornerShape(18.dp)
         3 -> RoundedCornerShape(8.dp)
@@ -1373,7 +1373,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val focusScaleFactor = dockPrefs.getFloat("focusScale", 1.10f).coerceIn(1f, 1.3f)
     val roundness = dockPrefs.getInt("roundness", -1).coerceIn(-1, 44)
     val railPadding = dockPrefs.getInt("railPadding", 6).coerceIn(0, 20)
-    val shape = if (roundness >= 0) RoundedCornerShape(roundness.dp) else when (visualStyle) {
+    val shape = if (roundness >= 0) RoundedCornerShape(roundness.dp) else if (ThemeDesigns.containsKey(t.id)) themeDockShape(t.id, 20.dp) else when (visualStyle) {
         1 -> RoundedCornerShape(28.dp)
         2 -> RoundedCornerShape(18.dp)
         3 -> RoundedCornerShape(8.dp)

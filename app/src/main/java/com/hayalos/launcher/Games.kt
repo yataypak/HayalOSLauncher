@@ -94,6 +94,10 @@ private val hayalGames = listOf(
     HayalGameInfo("memory", "Hafıza Kartları", "Zihin", "1 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈")
 )
 
+internal fun hayalHomeGameEntries(): List<MosaicMediaEntry> = hayalGames.map { game ->
+    MosaicMediaEntry("hayal-game:" + game.id, game.title, game.category, "", "", "game", 0L)
+}
+
 @Composable
 fun GamesPage(onBack: () -> Unit) {
     val context = LocalContext.current

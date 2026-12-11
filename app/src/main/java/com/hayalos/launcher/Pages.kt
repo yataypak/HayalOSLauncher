@@ -1237,6 +1237,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
+    var showThemePicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
     var mediaFeedSelection by remember { mutableStateOf<Set<String>?>(MediaCardFeedPreferences.selectedPackages(ctx)) }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
@@ -1324,7 +1325,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val rows = when (tab) {
         0 -> emptyList()
         1 -> listOf(
-            SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
+            SRow("Tema", "Küçük ekran önizlemelerinden istediğin temayı seç", activeTheme.title) { showThemePicker = true },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
             SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
             SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
@@ -1879,6 +1880,44 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         }
     }
+    if (showThemePicker) {
+        Dialog(onDismissRequest = { showThemePicker = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val hues = LocalTheme.current.hues
+            Column(
+                Modifier.fillMaxWidth(.94f).heightIn(max = 720.dp).clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xF20A111C)).border(1.dp, hues.a.copy(alpha = .58f), RoundedCornerShape(20.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("TEMA GALERİSİ", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text("${Themes.size} tema • Gerçek ana ekran düzeninin küçük önizlemesi", color = Color(0xFF9EACC0), fontSize = 9.sp)
+                    }
+                    FocusBox(Modifier.size(36.dp), RoundedCornerShape(10.dp), onClick = { showThemePicker = false }) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if (focused) hues.a.copy(alpha = .28f) else Color.White.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 210.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(Themes.size) { index ->
+                        val item = Themes[index]
+                        ThemePickerPreviewCard(item, index == c.theme.intValue) {
+                            c.setInt("theme", c.theme, index)
+                            showThemePicker = false
+                        }
+                    }
+                }
+                Text("Kumanda: yön tuşlarıyla gez • OK ile uygula • Geri ile kapat", color = Color(0xFF9EACC0), fontSize = 9.sp)
+            }
+        }
+    }
     if (showMediaFeedAppPicker) {
         Dialog(onDismissRequest = { showMediaFeedAppPicker = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val hues = LocalTheme.current.hues
@@ -1945,6 +1984,54 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
 }
 
 
+
+@Composable
+private fun ThemePickerPreviewCard(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
+    val design = ThemeDesigns[theme.id]
+    val cardShape = if (design != null) themeDesignShape(theme.id, "card", 9.dp) else RoundedCornerShape(theme.corner)
+    FocusBox(Modifier.fillMaxWidth().height(154.dp), RoundedCornerShape(13.dp), selected = selected, onClick = onClick) { focused ->
+        CompositionLocalProvider(LocalTheme provides theme) {
+            Column(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF07101A), theme.panelFill, Color(0xFF080D15))))
+                    .border(if (selected || focused) 2.dp else 1.dp, if (selected || focused) theme.hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().height(17.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(design?.accentMark?.plus("  ") .orEmpty() + theme.title, color = theme.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                    Spacer(Modifier.weight(1f))
+                    Text("●  ●  ●", color = theme.hues.a.copy(alpha = .75f), fontSize = 5.sp)
+                }
+                if (design != null && !design.classicFamily) {
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.weight(1.5f).fillMaxHeight().clip(cardShape).background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .42f), theme.panelFill, theme.hues.b.copy(alpha = .34f))))) {
+                            Column(Modifier.align(Alignment.CenterStart).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(theme.tagline, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                Box(Modifier.width(44.dp).height(7.dp).clip(RoundedCornerShape(5.dp)).background(theme.hues.a))
+                            }
+                        }
+                        Column(Modifier.weight(.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(2) { Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(theme.hues.a.copy(alpha = .18f))) }
+                        }
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().weight(1f).clip(cardShape).background(Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = .34f), theme.panelFill, theme.hues.b.copy(alpha = .24f))))) {
+                        Text(theme.tagline, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterStart).padding(7.dp), maxLines = 2)
+                        Text(design?.accentMark ?: "H", color = theme.hues.a.copy(alpha = .65f), fontSize = 25.sp, fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 9.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(5) { index ->
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(if (design != null) themeDesignShape(theme.id, "icon", 5.dp) else RoundedCornerShape(5.dp))
+                            .background(if (index == 0) theme.hues.a.copy(alpha = .48f) else Color.White.copy(alpha = .10f)))
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(if (design != null) themeDesignShape(theme.id, "dock", 5.dp) else RoundedCornerShape(5.dp)).background(theme.hues.b.copy(alpha = .75f)))
+            }
+        }
+    }
+}
 
 @Composable
 private fun GuideScreenshotCard(
