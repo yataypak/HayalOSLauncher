@@ -37,6 +37,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import org.json.JSONArray
 import java.io.File
 import java.io.FileInputStream
@@ -171,16 +172,20 @@ internal object HayalUpdateManager {
         if (isValidated()) return true
         return withTimeoutOrNull(15000L) {
             suspendCancellableCoroutine { continuation ->
-                val callback = object : ConnectivityManager.NetworkCallback() {
+                lateinit var callback: ConnectivityManager.NetworkCallback
+                fun finish(result: Boolean) {
+                    if (continuation.isActive) continuation.resume(result)
+                    runCatching { manager.unregisterNetworkCallback(callback) }
+                }
+                callback = object : ConnectivityManager.NetworkCallback() {
                     override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                         if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
-                            continuation.isActive) {
-                            continuation.resume(true) {}
+                            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                            finish(true)
                         }
                     }
                     override fun onUnavailable() {
-                        if (continuation.isActive) continuation.resume(false) {}
+                        finish(false)
                     }
                 }
                 try {
@@ -189,7 +194,7 @@ internal object HayalUpdateManager {
                         runCatching { manager.unregisterNetworkCallback(callback) }
                     }
                 } catch (_: Exception) {
-                    if (continuation.isActive) continuation.resume(isValidated()) {}
+                    if (continuation.isActive) continuation.resume(isValidated())
                 }
             }
         } ?: isValidated()
