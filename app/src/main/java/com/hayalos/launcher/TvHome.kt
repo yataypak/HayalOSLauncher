@@ -2299,7 +2299,10 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val homeContext = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().background(
-        Brush.linearGradient(
+        if (theme.id == "glass-label") Brush.linearGradient(listOf(
+            theme.hues.a.copy(alpha = .20f), Color(0xFF101A27), Color(0xFF080F19),
+            theme.hues.b.copy(alpha = .13f), Color(0xFF0B111B)))
+        else Brush.linearGradient(
             listOf(
                 themeColor(Color(0xFF242416), theme),
                 themeColor(Color(0xFF111815), theme),
