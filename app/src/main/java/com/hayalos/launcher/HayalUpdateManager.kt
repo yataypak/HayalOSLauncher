@@ -165,18 +165,19 @@ internal object HayalUpdateManager {
                 connectTimeout = 12000
                 readTimeout = 18000
                 instanceFollowRedirects = false
+                useCaches = false
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                setRequestProperty("User-Agent", "HayalOS-Updater/2")
-                setRequestProperty("Cache-Control", "no-cache")
-                prefs.getString("v2_release_catalog_etag", null)?.takeIf { it.isNotBlank() }?.let {
-                    setRequestProperty("If-None-Match", it)
-                }
+                setRequestProperty("User-Agent", "HayalOS-Updater/3")
+                // Always fetch the live release catalog. A stale ETag can otherwise
+                // keep a newly uploaded APK invisible after a draft release is completed.
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
             }
             connection = active
             when (val code = active.responseCode) {
                 HttpURLConnection.HTTP_NOT_MODIFIED -> {
-                    require(!cached.isNullOrBlank()) { "GitHub önbelleği doğruladı ancak cihazda kayıtlı katalog bulunamadı. Yeniden kontrol et." }
+                    require(!cached.isNullOrBlank()) { "GitHub boş bir 304 yanıtı verdi. Tekrar kontrol et." }
                     return JSONArray(cached) to true
                 }
                 HttpURLConnection.HTTP_OK -> {
@@ -191,17 +192,14 @@ internal object HayalUpdateManager {
                     return parsed to false
                 }
                 403, 429 -> {
-                    if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
-                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı. Bir süre sonra yeniden dene.")
+                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Eski katalog gösterilmedi; biraz sonra tekrar dene.")
                 }
                 else -> {
-                    if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
                     throw IllegalStateException("GitHub yanıt vermedi (HTTP $code).")
                 }
             }
         } catch (error: Exception) {
-            if (error is IllegalStateException && error.message?.contains("önbelleği doğruladı") == true) throw error
-            if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
+            // Do not silently present a week-old release catalog as current.
             throw error
         } finally {
             connection?.disconnect()

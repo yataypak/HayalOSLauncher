@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -80,13 +81,37 @@ data class AppTheme(
     val dockPill: Boolean,
     val light: Boolean = false,
     val tile: Int = 0,
-    val dockStyle: Int = 0
+    val dockStyle: Int = 0,
+    val homeLayout: Int = 0
 ) {
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
 // Yedi tema aynı ana ekran yapısını kullanır; yalnızca renk paleti değişir.
  // İlk yedi kimlik korunarak eski tercihlerin sırası mümkün olduğunca korunur.
+
+private val SapphireFamily = Hues("Safir", Color(0xFF78BBD5), Color(0xFF365D7A), Color(0xFFC2E6EF))
+private val AmethystFamily = Hues("Ametist", Color(0xFFB19BD8), Color(0xFF5F4E80), Color(0xFFE0D5F1))
+private val SageFamily = Hues("Adaçayı", Color(0xFF80B99B), Color(0xFF3E6652), Color(0xFFC8E2D1))
+private val RoseFamily = Hues("Gül", Color(0xFFD58FA5), Color(0xFF74495A), Color(0xFFF0C9D3))
+private val AmberFamily = Hues("Kehribar", Color(0xFFD4AF76), Color(0xFF765C39), Color(0xFFF0DEB8))
+
+/** Yeni temalar mevcut ana ekran ölçülerini, şekillerini ve dock düzenini aynen kullanır. */
+private fun visualTheme(id: String, title: String, tagline: String, hues: Hues, layout: Int = 0) = AppTheme(
+    id, title, tagline, hues, Color(0xCC151D2B),
+    hues.a.copy(alpha = 0.38f), hues.b.copy(alpha = 0.24f),
+    16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2, homeLayout = layout
+)
+
+private val CuratedThemeArtworkIds = setOf(
+    "cosmic-horizon", "polar-aurora", "neon-future", "moon-sky",
+    "mystic-circle", "fantasy-world", "anime-dream", "enchanted-forest",
+    "wildlife-heart", "mountain-lake", "ancient-temple", "city-stories",
+    "love-story", "cinema-night", "crimson-horror", "sakura-spring",
+    "cartoon-world", "history-traces", "game-arena", "sunset-horizon"
+)
+fun AppTheme.hasCuratedThemeArtwork(): Boolean = id in CuratedThemeArtworkIds
+
 val Themes = listOf(
     AppTheme("midnight", "RENKLİ", "Varsayılan renkli palet", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("aurora", "MONOKROM", "Grafit ve gümüş tonları", Hues("Monokrom", Color(0xFFC4CDD5), Color(0xFF65717D), Color(0xFFE5E9ED)), Color(0xCC151D2B), Color(0x66C4CDD5), Color(0x3365717D), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
@@ -95,6 +120,41 @@ val Themes = listOf(
     AppTheme("mosaic-violet", "ZÜMRÜT YEŞİLİ", "Canlı zümrüt ve koyu yeşil tonları", Hues("Zümrüt Yeşili", Color(0xFF49D69A), Color(0xFF176B55), Color(0xFFB9F4D6)), Color(0xCC151D2B), Color(0x6649D69A), Color(0x33176B55), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("horizon", "BORDO", "Derin bordo ve yakut tonları", Hues("Bordo", Color(0xFFF06A82), Color(0xFF8E2744), Color(0xFFFFC0CC)), Color(0xCC151D2B), Color(0x66F06A82), Color(0x338E2744), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Turkuaz", Color(0xFF48D5CF), Color(0xFF187C80), Color(0xFFB5F6EF)), Color(0xCC151D2B), Color(0x6648D5CF), Color(0x33187C80), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2)
+) + listOf(
+    // Safir mavi: sakin renk, uzay, aurora, gelecek, gökyüzü.
+    visualTheme("sapphire-calm", "SAFİR SÜKÛNETİ", "Safir ailesi • Sade renk görünümü", SapphireFamily),
+    visualTheme("cosmic-horizon", "KOZMİK UFUK", "Uzay • Gezegenler ve yıldızlar", SapphireFamily, 1),
+    visualTheme("polar-aurora", "KUTUP IŞIĞI", "Gökyüzü • Yumuşak aurora dalgaları", SapphireFamily, 2),
+    visualTheme("neon-future", "SİBER GELECEK", "Gelecek • Neon şehir ve perspektif", SapphireFamily, 3),
+    visualTheme("moon-sky", "AY IŞIĞI", "Gökyüzü • Ay ve yıldızlar", SapphireFamily),
+
+    // Ametist mor: mistik, fantastik ve anime evreni.
+    visualTheme("lavender-calm", "LAVANTA SİSİ", "Ametist ailesi • Sade renk görünümü", AmethystFamily),
+    visualTheme("mystic-circle", "MİSTİK DAİRE", "Mistik • Geometrik ışık halkaları", AmethystFamily, 4),
+    visualTheme("fantasy-world", "FANTASTİK DİYAR", "Fantastik • Dağlar ve büyülü ay", AmethystFamily, 5),
+    visualTheme("anime-dream", "ANİME RÜYASI", "Anime • Rüya gökyüzü ve şehir", AmethystFamily),
+    visualTheme("enchanted-forest", "BÜYÜLÜ ORMAN", "Fantastik • Orman ve ateş böcekleri", AmethystFamily, 6),
+
+    // Adaçayı yeşil: doğa, hayvanlar, manzara, tarih ve insan.
+    visualTheme("sage-calm", "ADAÇAYI HUZURU", "Adaçayı ailesi • Sade renk görünümü", SageFamily),
+    visualTheme("wildlife-heart", "YABAN HAYATI", "Hayvanlar • Orman ve geyik silüetleri", SageFamily),
+    visualTheme("mountain-lake", "DAĞ GÖLÜ", "Doğa • Dağ ve göl manzarası", SageFamily, 7),
+    visualTheme("ancient-temple", "ANTİK TAPINAK", "Tarih • Antik mimari silüeti", SageFamily, 8),
+    visualTheme("city-stories", "YAŞAM ŞEHRİ", "İnsanlar • Şehir ve insan silüetleri", SageFamily),
+
+    // Gül pembe: aşk, sinema, korku ve anime.
+    visualTheme("rose-calm", "GÜL KURUSU", "Gül ailesi • Sade renk görünümü", RoseFamily),
+    visualTheme("love-story", "AŞK HİKÂYESİ", "Aşk • Yumuşak kalp ışıkları", RoseFamily),
+    visualTheme("cinema-night", "SİNEMA GECESİ", "Sinema • Işık huzmeleri ve film şeridi", RoseFamily, 9),
+    visualTheme("crimson-horror", "KIZIL KORKU", "Korku • Ay, sis ve kale silüeti", RoseFamily),
+    visualTheme("sakura-spring", "SAKURA BAHARI", "Anime • Sakura yaprakları", RoseFamily),
+
+    // Kehribar: çizgi dünya, tarih, oyun ve manzara.
+    visualTheme("champagne-calm", "ŞAMPANYA IŞIĞI", "Kehribar ailesi • Sade renk görünümü", AmberFamily),
+    visualTheme("cartoon-world", "ÇİZGİ DÜNYA", "Çizgi film • Bulutlar ve renkli tepeler", AmberFamily),
+    visualTheme("history-traces", "TARİHİN İZLERİ", "Tarih • Piramitler ve sütunlar", AmberFamily),
+    visualTheme("game-arena", "OYUN ARENASI", "Oyun • Piksel dokusu ve enerji alanı", AmberFamily, 10),
+    visualTheme("sunset-horizon", "GÜN BATIMI", "Manzara • Sıcak ufuk ve dağlar", AmberFamily)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -184,6 +244,7 @@ fun Panel(
                             )
                         )
                     )
+                    .themeSurfaceArtwork(baseTheme, 1)
                     .border(
                         1.dp,
                         Brush.linearGradient(
@@ -205,6 +266,7 @@ fun Panel(
                             )
                         )
                     )
+                    .then(if (baseTheme.hasCuratedThemeArtwork()) Modifier.themeSurfaceArtwork(baseTheme, 1) else Modifier)
                     .border(
                         1.dp,
                         Brush.linearGradient(
@@ -303,6 +365,243 @@ private fun DrawScope.blob(c: Color, cx: Float, cy: Float, r: Float, a: Float) {
     drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy))
 }
 
+
+/** Sade temalarda yalnızca renk; sahne temalarında içerik yazılarını bastırmayan hafif illüstrasyon. */
+private fun DrawScope.drawThemeScene(scene: String, accent: Color, deep: Color, soft: Color, phase: Float) {
+    val w = size.width
+    val h = size.height
+    fun mountain(y: Float, peak: Float, color: Color, alpha: Float) {
+        val p = Path().apply {
+            moveTo(0f, y); lineTo(w * .22f, y - peak * .82f); lineTo(w * .40f, y - peak * .18f)
+            lineTo(w * .62f, y - peak); lineTo(w * .82f, y - peak * .28f); lineTo(w, y - peak * .68f)
+            lineTo(w, h); lineTo(0f, h); close()
+        }
+        drawPath(p, color.copy(alpha = alpha))
+    }
+    fun pine(x: Float, ground: Float, scale: Float, color: Color) {
+        drawRect(color.copy(alpha = .18f), Offset(x - scale * .04f, ground - scale * .30f), Size(scale * .08f, scale * .30f))
+        repeat(3) { level ->
+            val top = ground - scale * (.30f + level * .21f)
+            val half = scale * (.24f - level * .04f)
+            val p = Path().apply { moveTo(x, top - scale * .26f); lineTo(x - half, top + scale * .12f); lineTo(x + half, top + scale * .12f); close() }
+            drawPath(p, color.copy(alpha = .17f + level * .02f))
+        }
+    }
+    fun cloud(x: Float, y: Float, scale: Float, color: Color) {
+        val tint = color.copy(alpha = .10f)
+        drawCircle(tint, scale * .23f, Offset(x - scale * .20f, y))
+        drawCircle(tint, scale * .30f, Offset(x, y - scale * .09f))
+        drawCircle(tint, scale * .22f, Offset(x + scale * .23f, y))
+        drawRect(tint, Offset(x - scale * .22f, y - scale * .01f), Size(scale * .46f, scale * .20f))
+    }
+    when (scene) {
+        "cosmos" -> {
+            stars(phase, .44f, soft)
+            blob(accent, w * .78f, h * .28f, h * .46f, .12f)
+            planet(w * .78f, h * .34f, h * .18f, accent, deep, true)
+        }
+        "aurora" -> {
+            stars(phase, .23f, soft)
+            repeat(3) { i ->
+                val y = h * (.36f + i * .15f)
+                val p = Path().apply { moveTo(-w * .06f, y + h * .22f); cubicTo(w * .22f, y - h * .38f, w * .58f, y + h * .46f, w * 1.08f, y - h * .16f) }
+                drawPath(p, Brush.linearGradient(listOf(accent.copy(alpha = .035f), soft.copy(alpha = .13f), deep.copy(alpha = .07f))), style = Stroke(h * .09f))
+            }
+        }
+        "future" -> {
+            stars(phase, .16f, soft)
+            for (i in 0..10) {
+                val x = w * i / 10f
+                drawLine(accent.copy(alpha = .10f), Offset(x, h * .47f), Offset(w * (.5f + (i - 5) * .17f), h), h * .0025f)
+            }
+            for (i in 0..7) drawLine(deep.copy(alpha = .16f), Offset(0f, h * (.55f + i * .06f)), Offset(w, h * (.55f + i * .06f)), h * .002f)
+            drawCircle(accent.copy(alpha = .12f), h * .19f, Offset(w * .78f, h * .34f))
+            for (i in 0..10) {
+                val bh = h * (.12f + (i % 4) * .055f)
+                drawRect(deep.copy(alpha = .22f), Offset(w * (.08f + i * .085f), h - bh), Size(w * .035f, bh))
+            }
+        }
+        "moon" -> {
+            stars(phase, .34f, soft)
+            drawCircle(soft.copy(alpha = .25f), h * .22f, Offset(w * .78f, h * .29f))
+            drawCircle(deep.copy(alpha = .82f), h * .205f, Offset(w * .84f, h * .25f))
+        }
+        "mystic" -> {
+            val center = Offset(w * .77f, h * .48f)
+            for (i in 0..4) drawCircle(accent.copy(alpha = .12f - i * .012f), h * (.30f - i * .045f), center, style = Stroke(h * .004f))
+            val p = Path().apply { moveTo(center.x, center.y - h * .25f); lineTo(center.x - h * .23f, center.y + h * .18f); lineTo(center.x + h * .23f, center.y + h * .18f); close() }
+            drawPath(p, soft.copy(alpha = .14f), style = Stroke(h * .006f))
+            stars(phase, .20f, soft)
+        }
+        "fantasy" -> {
+            stars(phase, .29f, soft)
+            drawCircle(soft.copy(alpha = .14f), h * .16f, Offset(w * .79f, h * .30f))
+            mountain(h * .86f, h * .56f, deep, .22f)
+            mountain(h * .93f, h * .36f, accent, .15f)
+        }
+        "anime" -> {
+            drawCircle(soft.copy(alpha = .14f), h * .25f, Offset(w * .78f, h * .39f))
+            drawCircle(accent.copy(alpha = .11f), h * .31f, Offset(w * .78f, h * .39f), style = Stroke(h * .012f))
+            for (i in 0..12) {
+                val x = w * (.38f + i * .052f)
+                val bh = h * (.12f + (i % 4) * .055f)
+                drawRect(deep.copy(alpha = .19f), Offset(x, h - bh), Size(w * .035f, bh))
+                for (j in 0..2) drawRect(soft.copy(alpha = .15f), Offset(x + w * .009f, h - bh + h * (.03f + j * .045f)), Size(w * .008f, h * .012f))
+            }
+            stars(phase, .18f, soft)
+        }
+        "enchanted" -> {
+            mountain(h * .88f, h * .27f, deep, .18f)
+            for (i in 0..12) pine(w * (.08f + i * .075f), h * (.90f - (i % 3) * .035f), h * (.25f + (i % 4) * .045f), deep)
+            for (i in 0..18) drawCircle(soft.copy(alpha = .24f), h * .004f, Offset(w * ((i * 37 % 97) / 100f), h * ((i * 19 % 75) / 100f)))
+        }
+        "wildlife" -> {
+            mountain(h * .94f, h * .26f, deep, .17f)
+            for (i in 0..8) pine(w * (.12f + i * .10f), h * .93f, h * (.24f + (i % 3) * .05f), deep)
+            for (i in 0..1) {
+                val x = w * (.58f + i * .16f); val y = h * .82f; val s = h * .12f
+                drawOval(accent.copy(alpha = .20f), Offset(x, y), Size(s * 1.35f, s * .45f))
+                drawCircle(accent.copy(alpha = .20f), s * .20f, Offset(x + s * 1.28f, y + s * .02f))
+                for (leg in 0..3) drawLine(accent.copy(alpha = .19f), Offset(x + s * (.18f + leg * .25f), y + s * .32f), Offset(x + s * (.16f + leg * .25f), y + s * .82f), s * .055f)
+                drawLine(accent.copy(alpha = .20f), Offset(x + s * 1.38f, y - s * .12f), Offset(x + s * 1.52f, y - s * .42f), s * .035f)
+            }
+        }
+        "mountains" -> {
+            mountain(h * .78f, h * .50f, deep, .22f)
+            mountain(h * .88f, h * .36f, accent, .16f)
+            drawRect(deep.copy(alpha = .13f), Offset(0f, h * .83f), Size(w, h * .17f))
+            for (i in 0..9) drawLine(soft.copy(alpha = .10f), Offset(w * (.35f + i * .035f), h * .86f), Offset(w * (.24f + i * .055f), h * (.87f + (i % 3) * .025f)), h * .003f)
+        }
+        "ruins" -> {
+            val arch = Path().apply { moveTo(w * .52f, h * .46f); cubicTo(w * .58f, h * .18f, w * .76f, h * .18f, w * .82f, h * .46f) }
+            drawPath(arch, accent.copy(alpha = .15f), style = Stroke(h * .018f))
+            for (i in 0..3) {
+                val x = w * (.54f + i * .09f)
+                drawRect(deep.copy(alpha = .19f), Offset(x, h * .42f), Size(w * .035f, h * .43f))
+                drawRect(soft.copy(alpha = .14f), Offset(x - w * .012f, h * .40f), Size(w * .06f, h * .035f))
+            }
+            drawRect(deep.copy(alpha = .19f), Offset(w * .48f, h * .88f), Size(w * .43f, h * .045f))
+        }
+        "people" -> {
+            for (i in 0..10) {
+                val bh = h * (.16f + (i % 4) * .07f); val x = w * (.12f + i * .075f)
+                drawRect(deep.copy(alpha = .18f), Offset(x, h - bh), Size(w * .052f, bh))
+                for (j in 0..2) drawRect(soft.copy(alpha = .13f), Offset(x + w * .012f, h - bh + h * (.04f + j * .05f)), Size(w * .009f, h * .014f))
+            }
+            for (i in 0..3) {
+                val x = w * (.52f + i * .09f); val y = h * .77f
+                drawCircle(accent.copy(alpha = .23f), h * .027f, Offset(x, y))
+                drawRect(accent.copy(alpha = .18f), Offset(x - h * .018f, y + h * .03f), Size(h * .036f, h * .13f))
+                drawLine(accent.copy(alpha = .18f), Offset(x, y + h * .15f), Offset(x - h * .04f, y + h * .23f), h * .012f)
+                drawLine(accent.copy(alpha = .18f), Offset(x, y + h * .15f), Offset(x + h * .04f, y + h * .23f), h * .012f)
+            }
+        }
+        "love" -> {
+            for (i in 0..9) {
+                val x = w * (.48f + (i % 5) * .105f); val y = h * (.22f + (i / 5) * .30f); val r = h * (.035f + (i % 3) * .012f)
+                val p = Path().apply {
+                    moveTo(x, y + r * .65f)
+                    cubicTo(x - r * 1.65f, y - r * .25f, x - r * .95f, y - r * 1.3f, x, y - r * .48f)
+                    cubicTo(x + r * .95f, y - r * 1.3f, x + r * 1.65f, y - r * .25f, x, y + r * .65f)
+                    close()
+                }
+                drawPath(p, accent.copy(alpha = .13f))
+            }
+        }
+        "cinema" -> {
+            drawCircle(accent.copy(alpha = .12f), h * .28f, Offset(w * .77f, h * .36f))
+            val beam = Path().apply { moveTo(w * .72f, h * .18f); lineTo(w * .95f, h * .78f); lineTo(w * .56f, h * .78f); close() }
+            drawPath(beam, soft.copy(alpha = .06f))
+            for (side in 0..1) {
+                val x = if (side == 0) w * .04f else w * .94f
+                drawRect(deep.copy(alpha = .20f), Offset(x, 0f), Size(w * .035f, h))
+                for (i in 0..7) drawRoundRect(soft.copy(alpha = .15f), Offset(x + w * .008f, h * (.04f + i * .12f)), Size(w * .018f, h * .055f), androidx.compose.ui.geometry.CornerRadius(h * .008f))
+            }
+        }
+        "horror" -> {
+            drawCircle(soft.copy(alpha = .16f), h * .18f, Offset(w * .78f, h * .30f))
+            drawCircle(deep.copy(alpha = .84f), h * .16f, Offset(w * .83f, h * .25f))
+            val p = Path().apply {
+                moveTo(w * .48f, h * .90f); lineTo(w * .48f, h * .58f); lineTo(w * .54f, h * .58f)
+                lineTo(w * .54f, h * .48f); lineTo(w * .59f, h * .58f); lineTo(w * .66f, h * .58f)
+                lineTo(w * .66f, h * .42f); lineTo(w * .71f, h * .58f); lineTo(w * .77f, h * .58f)
+                lineTo(w * .77f, h * .50f); lineTo(w * .82f, h * .58f); lineTo(w * .88f, h * .58f)
+                lineTo(w * .88f, h * .90f); close()
+            }
+            drawPath(p, deep.copy(alpha = .25f))
+        }
+        "sakura" -> {
+            for (i in 0..22) {
+                val x = w * ((i * 43 % 97) / 100f); val y = h * ((i * 29 % 88) / 100f)
+                rotate((i * 31f + phase * 3f) % 360f, Offset(x, y)) {
+                    drawOval(soft.copy(alpha = .14f), Offset(x - h * .014f, y - h * .035f), Size(h * .028f, h * .07f))
+                }
+            }
+            drawCircle(accent.copy(alpha = .11f), h * .22f, Offset(w * .82f, h * .34f))
+        }
+        "cartoon" -> {
+            cloud(w * .70f, h * .30f, h * .75f, soft)
+            cloud(w * .90f, h * .45f, h * .55f, accent)
+            mountain(h * .90f, h * .28f, accent, .11f)
+            for (i in 0..8) drawCircle(soft.copy(alpha = .12f), h * (.018f + (i % 2) * .01f), Offset(w * (.45f + i * .06f), h * (.16f + (i % 3) * .10f)))
+        }
+        "history" -> {
+            val pyramid = Path().apply { moveTo(w * .50f, h * .40f); lineTo(w * .88f, h * .88f); lineTo(w * .28f, h * .88f); close() }
+            drawPath(pyramid, accent.copy(alpha = .14f))
+            for (i in 0..2) {
+                val x = w * (.12f + i * .10f)
+                drawRect(deep.copy(alpha = .18f), Offset(x, h * .55f), Size(w * .035f, h * .34f))
+                drawRect(soft.copy(alpha = .13f), Offset(x - w * .012f, h * .52f), Size(w * .06f, h * .04f))
+            }
+            drawLine(soft.copy(alpha = .12f), Offset(w * .08f, h * .91f), Offset(w * .94f, h * .91f), h * .009f)
+        }
+        "gaming" -> {
+            for (i in 0..12) for (j in 0..5) if ((i + j) % 3 == 0) {
+                drawRect(accent.copy(alpha = .14f), Offset(w * (.45f + i * .035f), h * (.16f + j * .11f)), Size(w * .018f, h * .035f))
+            }
+            drawCircle(soft.copy(alpha = .12f), h * .16f, Offset(w * .77f, h * .54f), style = Stroke(h * .014f))
+            drawLine(accent.copy(alpha = .20f), Offset(w * .70f, h * .54f), Offset(w * .84f, h * .54f), h * .012f)
+            drawLine(accent.copy(alpha = .20f), Offset(w * .77f, h * .47f), Offset(w * .77f, h * .61f), h * .012f)
+        }
+        "sunset" -> {
+            drawCircle(accent.copy(alpha = .18f), h * .22f, Offset(w * .76f, h * .42f))
+            drawCircle(soft.copy(alpha = .12f), h * .27f, Offset(w * .76f, h * .42f), style = Stroke(h * .012f))
+            mountain(h * .82f, h * .42f, deep, .19f)
+            mountain(h * .92f, h * .28f, accent, .13f)
+            for (i in 0..4) drawLine(soft.copy(alpha = .08f), Offset(w * .60f, h * (.61f + i * .045f)), Offset(w * .91f, h * (.61f + i * .045f)), h * .004f)
+        }
+    }
+}
+
+@Composable
+fun ThemePreviewSwatch(theme: AppTheme, modifier: Modifier = Modifier) {
+    val background = remember(theme.id) { tvThemeBackground(theme.id) }
+    Canvas(modifier) {
+        drawRect(if (theme.id == "midnight") background.base else themeColor(background.base, theme))
+        background.glows.forEach { glow ->
+            val center = Offset(size.width * glow.x, size.height * glow.y)
+            val radius = size.width * glow.radius
+            val color = if (theme.id == "midnight") glow.color else themeColor(glow.color, theme)
+            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = .34f), Color.Transparent), center, radius), radius, center)
+        }
+        drawThemeScene(background.scene, theme.hues.a, theme.hues.b, theme.hues.c, .8f)
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x7703070D))))
+    }
+}
+
+
+/** Tema illüstrasyonunu menü, kart, raf ve dock yüzeylerine taşır. */
+fun Modifier.themeSurfaceArtwork(theme: AppTheme, variant: Int = 0): Modifier = this.drawBehind {
+    val bg = tvThemeBackground(theme.id)
+    drawThemeScene(bg.scene, theme.hues.a, theme.hues.b, theme.hues.c, .8f)
+    when (variant % 4) {
+        0 -> drawLine(theme.hues.a.copy(alpha = .17f), Offset(size.width * .08f, size.height * .12f), Offset(size.width * .92f, size.height * .12f), size.height * .006f)
+        1 -> drawCircle(theme.hues.a.copy(alpha = .12f), size.minDimension * .28f, Offset(size.width * .86f, size.height * .18f), style = Stroke(size.minDimension * .012f))
+        2 -> drawLine(theme.hues.c.copy(alpha = .15f), Offset(size.width * .08f, size.height * .88f), Offset(size.width * .92f, size.height * .88f), size.height * .008f)
+        else -> for (i in 0..4) drawLine(theme.hues.a.copy(alpha = .09f), Offset(size.width * (.68f + i * .055f), 0f), Offset(size.width * (.62f + i * .055f), size.height), size.height * .008f)
+    }
+}
+
 /** Tema değişiminde odak ve ana ekran ağacını yeniden kurmadan arka planı yumuşakça geçir. */
 @Composable
 fun ThemeBackground(theme: AppTheme, animate: Boolean, motionSpeed: Int = 1) {
@@ -346,6 +645,8 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed
                 center = center
             )
         }
+        drawThemeScene(background.scene, theme.hues.a, theme.hues.b, theme.hues.c, t)
+
         drawRect(
             Brush.verticalGradient(
                 colors = listOf(Color.Transparent, if (theme.light) themeColor(Color(0x223A5068), theme) else themeColor(Color(0xB804070D), theme)),
