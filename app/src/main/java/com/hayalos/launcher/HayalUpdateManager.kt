@@ -237,6 +237,7 @@ internal object HayalUpdateManager {
             setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
         }
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        recordHistory(context, release, "downloading", "İndirme Android İndirme Yöneticisi'ne verildi.", 0)
         return manager.enqueue(request)
     }
 
@@ -276,10 +277,13 @@ internal object HayalUpdateManager {
                     var downloaded = false
                     for (attempt in 1..3) {
                         try {
+                            if (partFile.isFile && partFile.length() >= release.apkSize) partFile.delete()
                             downloadToFile(release, partFile) { value ->
                                 onProgress(value)
-                                recordHistory(context, release, "downloading", "APK indiriliyor.", value)
-                                notifyProgress(context, "HayalOS güncellemesi indiriliyor", "$value% • ${release.tag}", value, true)
+                                if (value == 80 || value % 5 == 0) {
+                                    recordHistory(context, release, "downloading", "APK indiriliyor.", value)
+                                    notifyProgress(context, "HayalOS güncellemesi indiriliyor", "$value% • ${release.tag}", value, true)
+                                }
                             }
                             require(partFile.length() == release.apkSize) { "İndirilen APK boyutu yayın bilgisiyle eşleşmiyor." }
                             require(sha256(partFile).equals(release.sha256, ignoreCase = true)) { "APK SHA-256 doğrulaması başarısız. Dosya kurulmayacak." }
@@ -392,7 +396,7 @@ internal object HayalUpdateManager {
                 "APK indirme güvenli olmayan bir sunucuya yönlendirildi."
             }
             val remoteLength = active.contentLengthLong
-            require(remoteLength <= 0L || remoteLength + if (append) offset else 0L == release.apkSize) {
+            require(remoteLength <= 0L || remoteLength + (if (append) offset else 0L) == release.apkSize) {
                 "Sunucudaki APK boyutu yayın bilgisiyle eşleşmiyor."
             }
 
