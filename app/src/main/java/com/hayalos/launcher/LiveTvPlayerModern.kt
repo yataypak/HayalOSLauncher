@@ -98,10 +98,18 @@ internal fun LiveTvCinemaPlayerModern(
             .setReadTimeoutMs((source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000)
             .setDefaultRequestProperties(headers)
     }
-    val loadControl = remember(context) {
-        DefaultLoadControl.Builder().setBufferDurationsMs(15000, 50000, 1500, 3000).build()
+    val bufferProfile = IptvPreferences.bufferProfile(context)
+    val loadControl = remember(bufferProfile) {
+        val values = when (bufferProfile) {
+            "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
+            "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
+            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
+        }
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(values[0], values[1], values[2], values[3])
+            .build()
     }
-    val player = remember(context, source?.id, source?.userAgent, source?.referer, headers) {
+    val player = remember(context, source?.id, source?.userAgent, source?.referer, headers, bufferProfile) {
         ExoPlayer.Builder(context)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
