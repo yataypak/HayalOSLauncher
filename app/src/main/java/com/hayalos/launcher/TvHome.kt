@@ -2073,19 +2073,52 @@ private fun MosaicContentShelf(
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
-                            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
-                                if (cardLabel.isNotBlank()) {
-                                    Box(
-                                        Modifier.align(Alignment.Start)
-                                            .background(Color(0xCC101820), RoundedCornerShape(4.dp))
-                                            .padding(horizontal = 5.dp, vertical = 3.dp)
-                                    ) {
+                            val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
+                            if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
+                                val badgeColor = when {
+                                    cardLabel.contains("HABER") -> Color(0xFF62AFFF)
+                                    cardLabel.contains("BELGESEL") -> Color(0xFF63D69B)
+                                    cardLabel.contains("DİZİ") -> Color(0xFFB79AFF)
+                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") -> Color(0xFF55D7D0)
+                                    cardLabel.contains("KLASİK") -> Color(0xFFD6A66B)
+                                    else -> Color(0xFFFFC96A)
+                                }
+                                val badgeIcon = when {
+                                    cardLabel.contains("DİZİ") -> Icons.Rounded.AutoAwesome
+                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") -> Icons.Rounded.LiveTv
+                                    else -> Icons.Rounded.Movie
+                                }
+                                Box(
+                                    Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Brush.horizontalGradient(listOf(Color(0xE6111A26), Color(0xC91B2938))))
+                                        .border(1.dp, badgeColor.copy(alpha = .78f), RoundedCornerShape(50))
+                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Icon(badgeIcon, contentDescription = null, tint = badgeColor, modifier = Modifier.size(8.dp))
                                         Text(cardLabel, color = Color.White, fontSize = 6.sp,
-                                            fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                                            fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.72f).padding(6.dp)) {
+                                    Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            } else {
+                                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (cardLabel.isNotBlank()) {
+                                        Box(
+                                            Modifier.align(Alignment.Start)
+                                                .background(Color(0xCC101820), RoundedCornerShape(4.dp))
+                                                .padding(horizontal = 5.dp, vertical = 3.dp)
+                                        ) {
+                                            Text(cardLabel, color = Color.White, fontSize = 6.sp,
+                                                fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                                        }
                                     }
                                 }
                             }
