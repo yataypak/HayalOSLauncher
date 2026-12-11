@@ -82,7 +82,7 @@ data class AppTheme(
     val tile: Int = 0,
     val dockStyle: Int = 0
 ) {
-    fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
+    fun shape(extra: Dp = 0.dp): Shape = if (ThemeDesigns.containsKey(id)) themeDesignShape(id, "card", corner + extra) else if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
 // Yedi tema aynı ana ekran yapısını kullanır; yalnızca renk paleti değişir.
