@@ -267,15 +267,20 @@ internal object HayalUpdateManager {
                 val partFile = File(directory, "$safeTag.apk.part")
                 val cachedValid = apkFile.isFile && apkFile.length() == release.apkSize &&
                     sha256(apkFile).equals(release.sha256, ignoreCase = true)
+                recordHistory(context, release, "downloading", "Güncelleme indiriliyor veya kaldığı yerden sürdürülüyor.", 0)
+                notifyProgress(context, "HayalOS güncellemesi indiriliyor", release.tag, 0, true)
 
                 if (!cachedValid) {
                     apkFile.delete()
-                    partFile.delete()
                     var lastError: Exception? = null
                     var downloaded = false
                     for (attempt in 1..3) {
                         try {
-                            downloadToFile(release, partFile, onProgress)
+                            downloadToFile(release, partFile) { value ->
+                                onProgress(value)
+                                recordHistory(context, release, "downloading", "APK indiriliyor.", value)
+                                notifyProgress(context, "HayalOS güncellemesi indiriliyor", "$value% • ${release.tag}", value, true)
+                            }
                             require(partFile.length() == release.apkSize) { "İndirilen APK boyutu yayın bilgisiyle eşleşmiyor." }
                             require(sha256(partFile).equals(release.sha256, ignoreCase = true)) { "APK SHA-256 doğrulaması başarısız. Dosya kurulmayacak." }
                             require(partFile.renameTo(apkFile)) { "Doğrulanan APK kurulum önbelleğine taşınamadı." }
@@ -283,7 +288,11 @@ internal object HayalUpdateManager {
                             break
                         } catch (error: Exception) {
                             lastError = error
-                            partFile.delete()
+                            val detail = error.message.orEmpty().lowercase()
+                            // Keep partial bytes after transient network errors so the next attempt can resume.
+                            if (detail.contains("sha-256") || detail.contains("boyutu") || detail.contains("content-range") || detail.contains("416")) {
+                                partFile.delete()
+                            }
                             if (attempt < 3) delay(1000L * attempt)
                         }
                     }
@@ -327,6 +336,8 @@ internal object HayalUpdateManager {
                     saveInstallState(prefs, "submitted", "APK doğrulandı. Android'in güvenli kurulum onayı bekleniyor.")
                     session.commit(pendingIntent.intentSender)
                     onProgress(100)
+                    recordHistory(context, release, "awaiting_confirmation", "APK doğrulandı; Android kurulum onayı bekleniyor.", 100)
+                    notifyProgress(context, "HayalOS kuruluma hazır", "Android kurulum onayı bekleniyor.", 100, false)
                     "APK doğrulandı ve Android kurulum sistemine gönderildi."
                 }
             } catch (cancel: CancellationException) {
@@ -334,8 +345,11 @@ internal object HayalUpdateManager {
                 throw cancel
             } catch (error: Exception) {
                 if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
-                val message = "Güncelleme başarısız: ${error.message ?: "beklenmeyen hata"}"
+                val code = errorCode(error)
+                val message = "$code • ${errorExplanation(code)} ${error.message.orEmpty()}".trim()
                 saveInstallState(prefs, "failed", message)
+                recordHistory(context, release, "failed", message)
+                notifyProgress(context, "HayalOS güncellemesi başarısız", "$code • ${errorExplanation(code)}", 0, false)
                 message
             }
         }
@@ -344,27 +358,58 @@ internal object HayalUpdateManager {
     private fun downloadToFile(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
         var connection: HttpURLConnection? = null
         try {
+            val offset = if (destination.isFile) destination.length() else 0L
+            require(offset < release.apkSize) { "İndirme parçası beklenen dosya boyutuna ulaştı; doğrulama yeniden denenmeli." }
             val active = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20000
                 readTimeout = 90000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "HayalOS-Updater/2")
+                setRequestProperty("User-Agent", "HayalOS-Updater/3")
                 setRequestProperty("Accept", "application/vnd.android.package-archive")
                 setRequestProperty("Cache-Control", "no-cache")
+                if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
             }
             connection = active
-            require(active.responseCode == HttpURLConnection.HTTP_OK) { "APK sunucusu yanıt vermedi (HTTP ${active.responseCode})." }
+            val response = active.responseCode
+            val append = offset > 0L && response == HttpURLConnection.HTTP_PARTIAL
+            require(response == HttpURLConnection.HTTP_OK || append) {
+                if (response == 416) "HTTP 416: Sunucu devam aralığını kabul etmedi; indirme baştan başlatılmalı."
+                else "APK sunucusu yanıt vermedi (HTTP $response)."
+            }
+            if (offset > 0L && response == HttpURLConnection.HTTP_OK) {
+                // Server ignored Range; restart safely instead of appending a second copy.
+                destination.delete()
+            }
+            if (append) {
+                val contentRange = active.getHeaderField("Content-Range").orEmpty()
+                require(contentRange.startsWith("bytes $offset-", true)) {
+                    "Content-Range hatası: sunucu beklenen bayttan devam etmedi."
+                }
+            }
             val finalUri = Uri.parse(active.url.toString())
             val allowedHosts = setOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
             require(finalUri.scheme == "https" && allowedHosts.any { finalUri.host.equals(it, true) }) {
                 "APK indirme güvenli olmayan bir sunucuya yönlendirildi."
             }
             val remoteLength = active.contentLengthLong
-            require(remoteLength <= 0L || remoteLength == release.apkSize) { "Sunucudaki APK boyutu yayın bilgisiyle eşleşmiyor." }
+            require(remoteLength <= 0L || remoteLength + if (append) offset else 0L == release.apkSize) {
+                "Sunucudaki APK boyutu yayın bilgisiyle eşleşmiyor."
+            }
 
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
-            FileOutputStream(destination).use { output ->
+            if (append && destination.isFile) {
+                FileInputStream(destination).use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                        total += count
+                    }
+                }
+            }
+            FileOutputStream(destination, append).use { output ->
                 active.inputStream.use { input ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -379,7 +424,7 @@ internal object HayalUpdateManager {
                 }
                 output.fd.sync()
             }
-            require(total == release.apkSize) { "APK eksik indirildi. Yeniden dene." }
+            require(total == release.apkSize) { "APK eksik indirildi. İndirme geçmişinden devam ettirebilirsin." }
             val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             require(actual.equals(release.sha256, ignoreCase = true)) { "APK SHA-256 doğrulaması başarısız. Kurulum engellendi." }
         } finally {
@@ -434,6 +479,80 @@ internal object HayalUpdateManager {
             MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }.toSet()
+    }
+
+    internal data class DownloadHistoryEntry(val tag: String, val state: String, val message: String, val updatedAt: Long, val progress: Int)
+
+    private fun recordHistory(context: Context, release: HayalUpdateRelease, state: String, message: String, progress: Int = 0) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val rows = runCatching { org.json.JSONArray(prefs.getString("download_history_json", "[]")) }.getOrDefault(org.json.JSONArray())
+        val entry = org.json.JSONObject().put("tag", release.tag).put("state", state)
+            .put("message", message.take(500)).put("updatedAt", System.currentTimeMillis())
+            .put("progress", progress.coerceIn(0, 100))
+        val next = org.json.JSONArray().put(entry)
+        for (i in 0 until minOf(rows.length(), 29)) next.put(rows.getJSONObject(i))
+        prefs.edit().putString("download_history_json", next.toString()).apply()
+    }
+
+    internal fun downloadHistory(context: Context): List<DownloadHistoryEntry> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("download_history_json", "[]")
+        val rows = runCatching { org.json.JSONArray(raw) }.getOrDefault(org.json.JSONArray())
+        return (0 until rows.length()).mapNotNull { index ->
+            runCatching {
+                val item = rows.getJSONObject(index)
+                DownloadHistoryEntry(item.optString("tag"), item.optString("state"), item.optString("message"),
+                    item.optLong("updatedAt"), item.optInt("progress"))
+            }.getOrNull()
+        }
+    }
+
+    internal fun errorCode(error: Throwable): String {
+        val message = error.message.orEmpty().lowercase()
+        return when {
+            message.contains("http 403") || message.contains("http 429") -> "UPD-HTTP-RATE-LIMIT"
+            message.contains("http 404") -> "UPD-HTTP-NOT-FOUND"
+            message.contains("http") -> "UPD-HTTP-RESPONSE"
+            message.contains("sha-256") || message.contains("digest") -> "UPD-INTEGRITY"
+            message.contains("imza") || message.contains("sign") -> "UPD-SIGNATURE"
+            message.contains("depolama") || message.contains("storage") || message.contains("space") -> "UPD-STORAGE"
+            message.contains("izin") || message.contains("permission") -> "UPD-PERMISSION"
+            message.contains("content-range") || message.contains("416") -> "UPD-RESUME"
+            message.contains("timeout") || message.contains("zaman aşımı") -> "UPD-TIMEOUT"
+            message.contains("resolve") || message.contains("network") || message.contains("bağlant") -> "UPD-NETWORK"
+            else -> "UPD-UNKNOWN"
+        }
+    }
+
+    internal fun errorExplanation(code: String): String = when (code) {
+        "UPD-HTTP-RATE-LIMIT" -> "GitHub istek sınırı: Çok kısa sürede fazla istek yapıldı. Birkaç dakika sonra tekrar dene."
+        "UPD-HTTP-NOT-FOUND" -> "HTTP 404: Yayın veya APK bağlantısı bulunamadı. Yayın varlıklarını kontrol et."
+        "UPD-HTTP-RESPONSE" -> "Sunucu beklenmeyen HTTP yanıtı verdi. Bağlantıyı ve yayın adresini kontrol et."
+        "UPD-INTEGRITY" -> "Dosya bütünlüğü doğrulanamadı. Güvenlik için kurulum durduruldu; dosya yeniden indirilmelidir."
+        "UPD-SIGNATURE" -> "APK imzası kurulu HayalOS imzasıyla aynı değil. Bu dosya mevcut uygulamanın üzerine kurulamaz."
+        "UPD-STORAGE" -> "Cihazda yeterli boş alan yok veya güncelleme önbelleğine yazılamıyor."
+        "UPD-PERMISSION" -> "Android, HayalOS için bilinmeyen kaynaklardan uygulama yükleme izni istiyor."
+        "UPD-RESUME" -> "Sunucu indirmeye kaldığı yerden devam etmeyi kabul etmedi. Güvenli indirme baştan başlatılacak."
+        "UPD-TIMEOUT" -> "Sunucu yanıtı zaman aşımına uğradı. Ağ bağlantısı düzelince devam ettir."
+        "UPD-NETWORK" -> "İnternet bağlantısı kesildi veya sunucuya ulaşılamadı. Kısmi dosya korunur."
+        else -> "Beklenmeyen bir güncelleme hatası oluştu. Ayrıntı ve kod tanılama geçmişine kaydedildi."
+    }
+
+    internal fun notifyProgress(context: Context, title: String, detail: String, progress: Int, ongoing: Boolean) {
+        if (!notificationsEnabled(context)) return
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        createUpdateChannel(context)
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        launch.putExtra("open_update_center", true)
+        launch.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pending = PendingIntent.getActivity(context, 4303, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL)
+            .setSmallIcon(R.drawable.ic_hayalos)
+            .setContentTitle(title).setContentText(detail)
+            .setContentIntent(pending).setOnlyAlertOnce(true).setOngoing(ongoing)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        if (progress in 0..100 && ongoing) builder.setProgress(100, progress, false)
+        NotificationManagerCompat.from(context).notify(4303, builder.build())
+        if (!ongoing) NotificationManagerCompat.from(context).cancel(4303)
     }
 
     private fun saveInstallState(prefs: android.content.SharedPreferences, state: String, message: String) {
