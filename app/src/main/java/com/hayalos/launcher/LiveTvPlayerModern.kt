@@ -76,11 +76,13 @@ internal fun LiveTvCinemaPlayerModern(
 ) {
     val context = LocalContext.current
     val accent = LocalTheme.current.hues.a
-    val trackSelector = remember(context) {
+    val preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
+    val preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
+    val trackSelector = remember(context, preferredAudioLanguages, preferredTextLanguages) {
         DefaultTrackSelector(context).apply {
             setParameters(buildUponParameters()
-                .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
-                .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
+                .setPreferredAudioLanguages(*preferredAudioLanguages.toTypedArray())
+                .setPreferredTextLanguages(*preferredTextLanguages.toTypedArray())
                 .build())
         }
     }
@@ -111,7 +113,7 @@ internal fun LiveTvCinemaPlayerModern(
             .setBufferDurationsMs(values[0], values[1], values[2], values[3])
             .build()
     }
-    val player = remember(context, source?.id, source?.userAgent, source?.referer, headers, bufferProfile) {
+    val player = remember(context, source?.id, source?.userAgent, source?.referer, headers, bufferProfile, trackSelector) {
         ExoPlayer.Builder(context)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
