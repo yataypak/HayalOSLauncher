@@ -67,7 +67,18 @@ internal class ApkDownloader(
         // length instead of starting over. The one exception is a body that is not an APK at all —
         // that is garbage (e.g. an HTML error page served as 200), and resuming it would only
         // append valid bytes to junk, so it is discarded below.
-        downloadInto(url, part, startBytes, onProgress)
+        try {
+            downloadInto(url, part, startBytes, onProgress)
+        } catch (error: DownloadException) {
+            // A stale partial file can be rejected by a CDN with HTTP 416. Discard it once
+            // and retry from byte zero rather than leaving the update permanently stuck.
+            if (startBytes > 0L && error.message.orEmpty().contains("HTTP 416")) {
+                part.delete()
+                downloadInto(url, part, 0L, onProgress)
+            } else {
+                throw error
+            }
+        }
         try {
             verifyApkHeader(part)
         } catch (error: DownloadException) {
