@@ -139,6 +139,76 @@ fun WallpaperLayer() {
     }
 }
 
+
+/** Theme-specific artwork from the public kiedtl/walls wallpaper collection. */
+data class ThemeArtwork(val url: String, val credit: String)
+
+object ThemeArtworkCatalog {
+    private const val ROOT = "https://raw.githubusercontent.com/kiedtl/walls/master/"
+    private val entries = mapOf(
+        "world-cosmos" to ThemeArtwork(ROOT + "planets.png", "Legyf • r/pixelart"),
+        "world-wild-nature" to ThemeArtwork(ROOT + "forest-sunset.png", "Mikael Gustafsson"),
+        "world-living" to ThemeArtwork(ROOT + "village.jpg", "kiedtl/walls koleksiyonu"),
+        "world-nexus-tech" to ThemeArtwork(ROOT + "scifi-city-wheel.png", "kiedtl/walls koleksiyonu"),
+        "world-ancient-world" to ThemeArtwork(ROOT + "stonehenge.jpg", "kiedtl/walls koleksiyonu"),
+        "world-movie-studio" to ThemeArtwork(ROOT + "music.jpg", "kiedtl/walls koleksiyonu"),
+        "world-anime-world" to ThemeArtwork(ROOT + "japanese-painting.jpg", "kiedtl/walls koleksiyonu"),
+        "world-gameverse" to ThemeArtwork(ROOT + "meshwork.png", "kiedtl/walls koleksiyonu"),
+        "world-art-gallery" to ThemeArtwork(ROOT + "paper.jpg", "Brandi Redd • Unsplash"),
+        "world-love-story" to ThemeArtwork(ROOT + "colorful-flowers.jpg", "kiedtl/walls koleksiyonu"),
+        "world-emotions" to ThemeArtwork(ROOT + "flowery.jpg", "kiedtl/walls koleksiyonu"),
+        "world-ocean-deep" to ThemeArtwork(ROOT + "black-ocean.jpg", "kiedtl/walls koleksiyonu"),
+        "world-landscape" to ThemeArtwork(ROOT + "sky-mountain.jpg", "Paul E. Harrer"),
+        "world-four-seasons" to ThemeArtwork(ROOT + "autumn-tree-clipart.jpeg", "kiedtl/walls koleksiyonu"),
+        "world-dreamscape" to ThemeArtwork(ROOT + "butterfly-nebula.png", "kiedtl/walls koleksiyonu"),
+        "world-cosmic-cinema" to ThemeArtwork(ROOT + "stars.jpg", "Max McKinnon"),
+        "world-forest-retreat" to ThemeArtwork(ROOT + "lushforest.jpg", "Harry Cunningham"),
+        "world-future-city" to ThemeArtwork(ROOT + "skyscraper.jpg", "Nick Wessaert"),
+        "world-imperial-history" to ThemeArtwork(ROOT + "ruinedmansion.jpg", "kiedtl/walls koleksiyonu"),
+        "world-anime-neon" to ThemeArtwork(ROOT + "city-sea.jpg", "kiedtl/walls koleksiyonu"),
+        "world-game-arena" to ThemeArtwork(ROOT + "clipart-planets.jpg", "kiedtl/walls koleksiyonu"),
+        "world-cinema-noir" to ThemeArtwork(ROOT + "grayscale-city.jpg", "kiedtl/walls koleksiyonu"),
+        "world-modern-art" to ThemeArtwork(ROOT + "painted-blue-mountains.jpg", "kiedtl/walls koleksiyonu"),
+        "world-romance" to ThemeArtwork(ROOT + "orchid.jpg", "kiedtl/walls koleksiyonu"),
+        "world-blue-planet" to ThemeArtwork(ROOT + "land-and-sea.jpg", "Joshua Fuller"),
+        "world-mountain-peak" to ThemeArtwork(ROOT + "mountainlake_reflection.jpg", "Natalie Toombs"),
+        "world-autumn-mood" to ThemeArtwork(ROOT + "trees-on-hill.jpg", "Adrien Olichon"),
+        "world-winter-aurora" to ThemeArtwork(ROOT + "snowy-mountainlake-reflection.jpg", "Natalie Toombs"),
+        "world-spring-bloom" to ThemeArtwork(ROOT + "orchid.jpg", "kiedtl/walls koleksiyonu"),
+        "world-summer-escape" to ThemeArtwork(ROOT + "misty-sea.jpg", "wallhaven • kiedtl/walls koleksiyonu")
+    )
+    fun get(themeId: String): ThemeArtwork? = entries[themeId]
+}
+
+@Composable
+fun ThemeWallpaperLayer(theme: AppTheme) {
+    val context = LocalContext.current
+    val artwork = remember(theme.id) { ThemeArtworkCatalog.get(theme.id) } ?: return
+    val hasUserWallpaper = remember(context) {
+        !context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+            .getString("wallpaper_uri", null).isNullOrBlank()
+    }
+    if (hasUserWallpaper) return
+    val request = remember(artwork.url) {
+        coil.request.ImageRequest.Builder(context)
+            .data(artwork.url)
+            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            .crossfade(false)
+            .build()
+    }
+    Box(Modifier.fillMaxSize()) {
+        coil.compose.AsyncImage(
+            model = request,
+            contentDescription = "Tema duvar kâğıdı: ${theme.name}",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            alpha = 0.34f
+        )
+        Box(Modifier.fillMaxSize().background(Color(0x55060B14)))
+    }
+}
+
 data class WallpaperItem(val url: String, val title: String, val license: String)
 object FreeWallpaperCatalog {
     private val defaultCategories = listOf(
