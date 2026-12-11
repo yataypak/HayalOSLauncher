@@ -256,8 +256,14 @@ internal object HayalUpdateManager {
                 val savedSessionId = prefs.getInt("install_session_id", -1)
                 val savedState = prefs.getString("install_state", "").orEmpty()
                 if (savedSessionId > 0 && savedState in setOf("session_writing", "submitted", "awaiting_confirmation", "confirmation_blocked")) {
-                    val savedSession = runCatching { context.packageManager.packageInstaller.getSessionInfo(savedSessionId) }.getOrNull()
-                    if (savedSession != null) return@withContext "Android'de bir kurulum oturumu zaten açık. Önce mevcut kurulum onayını tamamla; ikinci oturum başlatılmadı."
+                    val installer = context.packageManager.packageInstaller
+                    val savedSession = runCatching { installer.getSessionInfo(savedSessionId) }.getOrNull()
+                    if (savedSession?.isCommitted == true) {
+                        prefs.edit().putString("install_state", "submitted")
+                            .putString("install_message", "Android kurulum oturumu zaten açık. Yeni bir oturum başlatılmadı; önce mevcut onayı tamamla.").apply()
+                        return@withContext "Android kurulum oturumu zaten açık. Önce mevcut kurulum onayını tamamla; ikinci oturum başlatılmadı."
+                    }
+                    if (savedSession != null) runCatching { installer.abandonSession(savedSessionId) }
                     prefs.edit().remove("install_session_id").remove("install_confirmation_intent").apply()
                 }
                 require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
