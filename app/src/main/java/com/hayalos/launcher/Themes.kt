@@ -112,29 +112,29 @@ val Themes = listOf(
 ) + listOf(
     // Safir mavi: sakin renk, uzay, aurora, gelecek, gökyüzü.
     visualTheme("sapphire-calm", "SAFİR SÜKÛNETİ", "Safir ailesi • Sade renk görünümü", SapphireFamily),
-    visualTheme("cosmic-horizon", "KOZMİK UFUK", "Uzay • Gezegenler ve yıldızlar", SapphireFamily),
-    visualTheme("polar-aurora", "KUTUP IŞIĞI", "Gökyüzü • Yumuşak aurora dalgaları", SapphireFamily),
-    visualTheme("neon-future", "SİBER GELECEK", "Gelecek • Neon şehir ve perspektif", SapphireFamily),
+    visualTheme("cosmic-horizon", "KOZMİK UFUK", "Uzay • Gezegenler ve yıldızlar", SapphireFamilyFamily, 1),
+    visualTheme("polar-aurora", "KUTUP IŞIĞI", "Gökyüzü • Yumuşak aurora dalgaları", SapphireFamilyFamily, 2),
+    visualTheme("neon-future", "SİBER GELECEK", "Gelecek • Neon şehir ve perspektif", SapphireFamilyFamily, 3),
     visualTheme("moon-sky", "AY IŞIĞI", "Gökyüzü • Ay ve yıldızlar", SapphireFamily),
 
     // Ametist mor: mistik, fantastik ve anime evreni.
     visualTheme("lavender-calm", "LAVANTA SİSİ", "Ametist ailesi • Sade renk görünümü", AmethystFamily),
-    visualTheme("mystic-circle", "MİSTİK DAİRE", "Mistik • Geometrik ışık halkaları", AmethystFamily),
-    visualTheme("fantasy-world", "FANTASTİK DİYAR", "Fantastik • Dağlar ve büyülü ay", AmethystFamily),
+    visualTheme("mystic-circle", "MİSTİK DAİRE", "Mistik • Geometrik ışık halkaları", AmethystFamilyFamily, 4),
+    visualTheme("fantasy-world", "FANTASTİK DİYAR", "Fantastik • Dağlar ve büyülü ay", AmethystFamilyFamily, 5),
     visualTheme("anime-dream", "ANİME RÜYASI", "Anime • Rüya gökyüzü ve şehir", AmethystFamily),
-    visualTheme("enchanted-forest", "BÜYÜLÜ ORMAN", "Fantastik • Orman ve ateş böcekleri", AmethystFamily),
+    visualTheme("enchanted-forest", "BÜYÜLÜ ORMAN", "Fantastik • Orman ve ateş böcekleri", AmethystFamilyFamily, 6),
 
     // Adaçayı yeşil: doğa, hayvanlar, manzara, tarih ve insan.
     visualTheme("sage-calm", "ADAÇAYI HUZURU", "Adaçayı ailesi • Sade renk görünümü", SageFamily),
     visualTheme("wildlife-heart", "YABAN HAYATI", "Hayvanlar • Orman ve geyik silüetleri", SageFamily),
-    visualTheme("mountain-lake", "DAĞ GÖLÜ", "Doğa • Dağ ve göl manzarası", SageFamily),
-    visualTheme("ancient-temple", "ANTİK TAPINAK", "Tarih • Antik mimari silüeti", SageFamily),
+    visualTheme("mountain-lake", "DAĞ GÖLÜ", "Doğa • Dağ ve göl manzarası", SageFamilyFamily, 7),
+    visualTheme("ancient-temple", "ANTİK TAPINAK", "Tarih • Antik mimari silüeti", SageFamilyFamily, 8),
     visualTheme("city-stories", "YAŞAM ŞEHRİ", "İnsanlar • Şehir ve insan silüetleri", SageFamily),
 
     // Gül pembe: aşk, sinema, korku ve anime.
     visualTheme("rose-calm", "GÜL KURUSU", "Gül ailesi • Sade renk görünümü", RoseFamily),
     visualTheme("love-story", "AŞK HİKÂYESİ", "Aşk • Yumuşak kalp ışıkları", RoseFamily),
-    visualTheme("cinema-night", "SİNEMA GECESİ", "Sinema • Işık huzmeleri ve film şeridi", RoseFamily),
+    visualTheme("cinema-night", "SİNEMA GECESİ", "Sinema • Işık huzmeleri ve film şeridi", RoseFamilyFamily, 9),
     visualTheme("crimson-horror", "KIZIL KORKU", "Korku • Ay, sis ve kale silüeti", RoseFamily),
     visualTheme("sakura-spring", "SAKURA BAHARI", "Anime • Sakura yaprakları", RoseFamily),
 
@@ -142,7 +142,7 @@ val Themes = listOf(
     visualTheme("champagne-calm", "ŞAMPANYA IŞIĞI", "Kehribar ailesi • Sade renk görünümü", AmberFamily),
     visualTheme("cartoon-world", "ÇİZGİ DÜNYA", "Çizgi film • Bulutlar ve renkli tepeler", AmberFamily),
     visualTheme("history-traces", "TARİHİN İZLERİ", "Tarih • Piramitler ve sütunlar", AmberFamily),
-    visualTheme("game-arena", "OYUN ARENASI", "Oyun • Piksel dokusu ve enerji alanı", AmberFamily),
+    visualTheme("game-arena", "OYUN ARENASI", "Oyun • Piksel dokusu ve enerji alanı", AmberFamilyFamily, 10),
     visualTheme("sunset-horizon", "GÜN BATIMI", "Manzara • Sıcak ufuk ve dağlar", AmberFamily)
 )
 
