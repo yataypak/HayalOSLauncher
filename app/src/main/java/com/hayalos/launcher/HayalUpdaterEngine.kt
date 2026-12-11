@@ -22,7 +22,8 @@ import java.io.File
  * HayalOS adapter for the Apache-2.0 github-updater-android engine.
  * Release discovery remains on HayalUpdateManager so debug/stable channels, SHA-256,
  * signing-certificate checks and Turkish release notes keep using HayalOS's release contract.
- * Download/resume/foreground notification/FileProvider installation are delegated to the library.
+ * Download and release validation stay in HayalUpdateManager; the updater module performs only
+ * the final Android system-installer hand-off through its FileProvider.
  */
 internal object HayalUpdaterEngine {
     private val installMutex = Mutex()
