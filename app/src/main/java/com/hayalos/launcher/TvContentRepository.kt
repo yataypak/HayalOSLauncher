@@ -177,8 +177,12 @@ object HayalPosterRepository {
         val key = "poster_v2_" + kind + "_" + normalized.hashCode()
         val now = System.currentTimeMillis()
         val savedAt = prefs.getLong(key + "_at", 0L)
-        if (now - savedAt in 0 until CACHE_MS) {
-            return prefs.getString(key, null)?.takeUnless { it == "!" }
+        val cached = prefs.getString(key, null)
+        val cacheAge = now - savedAt
+        if (cached != null && cacheAge >= 0L &&
+            ((cached == "!" && cacheAge < 6L * 60L * 60L * 1000L) ||
+                (cached != "!" && cacheAge < CACHE_MS))) {
+            return cached.takeUnless { it == "!" }
         }
 
         val poster = runCatching {
