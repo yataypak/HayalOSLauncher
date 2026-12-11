@@ -1603,8 +1603,15 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             if (item != null) {
                                 FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(7.dp),
                                     onClick = {
-                                        val launched = item.packageName.isNotBlank() && launchPkg(context, item.packageName)
-                                        if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
+                                        // Android TV Provider içeriklerinin intent_uri alanı
+                                        // doğrudan ilgili film/bölüm detayını açar. Önce bunu kullan;
+                                        // URI yoksa medya uygulamasını başlat ve gerekirse oynatıcıya dön.
+                                        if (item.intentUri.isNotBlank()) {
+                                            openMosaicContent(context, item)
+                                        } else {
+                                            val launched = item.packageName.isNotBlank() && launchPkg(context, item.packageName)
+                                            if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
+                                        }
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                                         .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738), if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))))
