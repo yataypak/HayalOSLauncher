@@ -72,6 +72,12 @@ internal object HayalGamePrefs {
     fun setMemoryPairs(context: android.content.Context, value: Int) { prefs(context).edit().putInt("memory_pairs", value.coerceIn(4, 8)).apply() }
     fun fourTileChance(context: android.content.Context) = prefs(context).getInt("four_tile_chance", 10).coerceIn(0, 50)
     fun setFourTileChance(context: android.content.Context, value: Int) { prefs(context).edit().putInt("four_tile_chance", value.coerceIn(0, 50)).apply() }
+    fun showInstalledGames(context: android.content.Context) = prefs(context).getBoolean("show_installed_games", true)
+    fun setShowInstalledGames(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_installed_games", value).apply() }
+    fun favoritesFirst(context: android.content.Context) = prefs(context).getBoolean("favorites_first", true)
+    fun setFavoritesFirst(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("favorites_first", value).apply() }
+    fun showSearch(context: android.content.Context) = prefs(context).getBoolean("show_search", true)
+    fun setShowSearch(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_search", value).apply() }
 }
 
 private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
@@ -118,6 +124,9 @@ fun GamesPage(onBack: () -> Unit) {
     val showDescriptions = HayalGamePrefs.showDescriptions(context)
     val showCategories = HayalGamePrefs.showCategories(context)
     val showPlayerCount = HayalGamePrefs.showPlayerCount(context)
+    val showInstalledGames = HayalGamePrefs.showInstalledGames(context)
+    val favoritesFirst = HayalGamePrefs.favoritesFirst(context)
+    val showSearch = HayalGamePrefs.showSearch(context)
     var selected by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
@@ -131,7 +140,7 @@ fun GamesPage(onBack: () -> Unit) {
         (category == "Tümü" || (category == "Favoriler" && game.id in favoriteGames) || game.category == category) &&
             (query.isBlank() || game.title.contains(query, true) ||
                 game.description.contains(query, true) || game.category.contains(query, true))
-    }
+    }.let { filtered -> if (favoritesFirst) filtered.sortedByDescending { it.id in favoriteGames } else filtered }
     val horizontalPadding = if (screenWidth >= 1000) 36.dp else if (screenWidth >= 600) 24.dp else 14.dp
     val minCardWidth = when {
         screenWidth >= 1400 -> maxOf(cardSize, 270).dp
@@ -170,7 +179,7 @@ fun GamesPage(onBack: () -> Unit) {
                         color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp)
                 }
             }
-            OutlinedTextField(
+            if (showSearch) OutlinedTextField(
                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                 singleLine = true, label = { Text("Oyun ara") },
                 placeholder = { Text("Oyun adı veya kategori") },
@@ -194,7 +203,7 @@ fun GamesPage(onBack: () -> Unit) {
                 GameTag("GAMEPAD")
                 GameTag("${visibleGames.size} OYUN")
             }
-            if (installedGames.isNotEmpty()) {
+            if (showInstalledGames && installedGames.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("CİHAZDA YÜKLÜ OYUNLAR", color = LocalTheme.current.hues.a,
