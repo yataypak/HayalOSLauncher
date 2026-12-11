@@ -353,7 +353,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     val glassTheme = LocalTheme.current.id == "glass-label"
     FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(6.dp), onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
-            .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .10f))) else if (focused) hues.a.copy(alpha = .16f) else Color.Transparent)
+            .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = .16f) else Color.Transparent, if (focused) hues.a.copy(alpha = .16f) else Color.Transparent)))
             .border(if (glassTheme) 1.dp else 0.dp, hues.c.copy(alpha = if (focused) .8f else .32f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (tiny) 13.dp else if (ultraCompact) 15.dp else if (compact) 17.dp else 19.dp))
         }
@@ -1567,8 +1567,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         onClick = { if (featuredItems.size > 1) featuredIndex = (featuredIndex + 1) % featuredItems.size }
                     ) { arrowFocused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50))
-                            .background(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))
-                            .border(1.dp, Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
+                            .background(if (glassTheme) Brush.linearGradient(listOf(accent.copy(alpha = if (arrowFocused) .95f else .30f), themeHues.c.copy(alpha = .42f))) else Brush.linearGradient(listOf(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f), if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))))
+                            .border(1.dp, if (glassTheme) accent.copy(alpha = .85f) else Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
                             contentAlignment = Alignment.Center) {
                             Text("›", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                         }
