@@ -355,7 +355,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(6.dp), onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
             .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = .16f) else Color.Transparent, if (focused) hues.a.copy(alpha = .16f) else Color.Transparent)))
-            .border(if (glassTheme) 1.dp else 0.dp, if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .72f), hues.b.copy(alpha = .65f), hues.c.copy(alpha = .58f))) else Brush.horizontalGradient(listOf(hues.c.copy(alpha = if (focused) .8f else .32f), hues.c.copy(alpha = if (focused) .8f else .32f))), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+    .border(if (glassTheme) 1.dp else 0.dp, if (focused) hues.a else hues.c.copy(alpha = .55f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (tiny) 13.dp else if (ultraCompact) 15.dp else if (compact) 17.dp else 19.dp))
         }
     }
@@ -2239,7 +2239,7 @@ private fun HayalTopNavItem(
                     ))
                 )
                 .border(if (suStyle || glassTheme) 1.dp else if (focused) 1.dp else 0.dp,
-                    if (suStyle) Brush.horizontalGradient(listOf(Color(0xFF62E6D0), Color(0xFF62E6D0))) else if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (active) 1f else .72f), hues.b.copy(alpha = if (active) .88f else .52f), hues.c.copy(alpha = if (active) .82f else .42f))) else Brush.horizontalGradient(listOf(Color.White.copy(alpha = .18f), Color.White.copy(alpha = .18f))), RoundedCornerShape(9.dp))
+                    if (suStyle) Color(0xFF62E6D0) else if (glassTheme) (if (active) hues.a else hues.b.copy(alpha = .48f)) else Color.White.copy(alpha = .18f), RoundedCornerShape(9.dp))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
