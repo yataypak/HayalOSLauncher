@@ -337,14 +337,12 @@ fun GamesPage(onBack: () -> Unit) {
                                     }
                                 }
                                 Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(game.category.uppercase(), color = LocalTheme.current.hues.a,
+                                    if (showCategories) Text(game.category.uppercase(), color = LocalTheme.current.hues.a,
                                         fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                                     Text(game.title, color = Color.White,
                                         fontSize = if (screenWidth >= 900) 19.sp else 15.sp, fontWeight = FontWeight.Bold)
-                                    if (showCategories || showPlayerCount) {
-                                        Text(listOfNotNull(game.category.takeIf { showCategories },
-                                            game.players.takeIf { showPlayerCount }).joinToString(" • "),
-                                            color = Ink.muted, fontSize = 9.sp)
+                                    if (showPlayerCount) {
+                                        Text(game.players, color = Ink.muted, fontSize = 9.sp)
                                     }
                                     if (showDescriptions) Text(game.description, color = Ink.muted,
                                         fontSize = 10.sp, maxLines = 2)
@@ -498,8 +496,9 @@ private fun merge2048(input: List<Int>): List<Int> {
     return (out + List(4 - out.size) { 0 }).take(4)
 }
 
-private fun move2048(board: List<Int>, direction: Int, fourTileChance: Int = 10): List<Int> {
+private fun move2048(board: List<Int>, direction: Int, fourTileChance: Int = 10): Pair<List<Int>, Int> {
     val next = MutableList(16) { 0 }
+    var mergeScore = 0
     for (line in 0 until 4) {
         val indexes = when (direction) {
             0 -> (0..3).map { it * 4 + line }
@@ -507,13 +506,15 @@ private fun move2048(board: List<Int>, direction: Int, fourTileChance: Int = 10)
             2 -> (0..3).map { (3 - it) * 4 + line }
             else -> (0..3).map { line * 4 + it }
         }
-        val merged = merge2048(indexes.map { board[it] })
+        val source = indexes.map { board[it] }
+        val merged = merge2048(source)
+        mergeScore += merged.sum() - source.sum()
         indexes.forEachIndexed { i, index -> next[index] = merged[i] }
     }
-    if (next == board) return board
+    if (next == board) return board to 0
     val empty = next.indices.filter { next[it] == 0 }
     if (empty.isNotEmpty()) next[empty.random()] = if (Random.nextInt(100) < fourTileChance.coerceIn(0, 50)) 4 else 2
-    return next
+    return next to mergeScore
 }
 
 @Composable
@@ -523,8 +524,8 @@ private fun Game2048(onExit: () -> Unit) {
     var board by remember { mutableStateOf(List(16) { if (it == 5) 2 else 0 }) }
     var score by remember { mutableStateOf(0) }
     fun move(direction: Int) {
-        val next = move2048(board, direction, fourTileChance)
-        if (next != board) { score += next.sum() - board.sum(); board = next }
+        val (next, mergeScore) = move2048(board, direction, fourTileChance)
+        if (next != board) { score += mergeScore; board = next }
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("2048", "Puan: $score  •  Ok tuşları veya ekrandaki yönler", onExit)
