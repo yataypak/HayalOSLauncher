@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -108,33 +110,7 @@ jobs:
           TAG="v4.4.0-debug.${GITHUB_RUN_NUMBER}"
           PREVIOUS_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == true and (.tagName | startswith("v4.4.0-debug.")))][0].tagName // ""')
           NOTES_FILE="$RUNNER_TEMP/hayalos-debug-release-notes.md"
-          {
-            echo "## Bu sürümde neler değişti?"
-            echo
-            if [ -n "$PREVIOUS_TAG" ]; then
-              mapfile -t COMMIT_MESSAGES < <(gh api "repos/$GITHUB_REPOSITORY/compare/${PREVIOUS_TAG}...${GITHUB_SHA}" --jq '.commits[].commit.message | split("\\n")[0]' | head -30)
-            else
-              mapfile -t COMMIT_MESSAGES < <(git log -20 --pretty=format:'%s')
-            fi
-            for MESSAGE in "${COMMIT_MESSAGES[@]}"; do
-              LOWER=$(printf '%s' "$MESSAGE" | tr '[:upper:]' '[:lower:]')
-              case "$LOWER" in
-                *iptv*|*"canlı tv"*|*"live tv"*) echo "- Canlı TV: Kanal gezintisi, yayın rehberi ve oynatıcı deneyimi geliştirildi." ;;
-                *haystore*|*"app store"*) echo "- HayStore: Uygulama kataloğu, kategori gezinmesi ve uygulama yönetimi iyileştirildi." ;;
-                *game*|*"oyun"*) echo "- Oyunlar: Oyun kütüphanesi ve kumanda ile kullanım deneyimi geliştirildi." ;;
-                *update*|*"güncelleme"*) echo "- Güncelleme Merkezi: Sürüm kontrolü, yenilik açıklamaları ve güvenli kurulum geliştirildi." ;;
-                *fix*|*bug*|*error*|*"hata"*|*crash*) echo "- Hata düzeltmeleri: Kararlılığı etkileyen sorunlar giderildi." ;;
-                *performance*|*optim*|*speed*|*cache*|*"performans"*) echo "- Performans: Açılış süresi, bellek kullanımı ve genel akıcılık iyileştirildi." ;;
-                *theme*|*design*|*layout*|*visual*|*"tasarım"*|*"arayüz"*) echo "- Tasarım: Ekran düzeni ve görsel kullanım kolaylığı geliştirildi." ;;
-                *focus*|*remote*|*d-pad*|*navigation*) echo "- TV kumandası: Odak yönetimi ve yön tuşlarıyla gezinme iyileştirildi." ;;
-                *) echo "- Genel iyileştirmeler: Uygulamanın kararlılığı ve kullanım deneyimi geliştirildi." ;;
-              esac
-            done | awk '!seen[$0]++'
-            echo
-            echo "---"
-            echo "Sürüm: $TAG"
-            echo "Kaynak commit: $GITHUB_SHA"
-          } > "$NOTES_FILE"
+          bash scripts/generate-release-notes.sh "$TAG" "$GITHUB_SHA" "$NOTES_FILE" "$PREVIOUS_TAG"
           if gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
@@ -238,33 +214,7 @@ jobs:
             sleep $((ATTEMPT * 5))
           done
           NOTES_FILE="$RUNNER_TEMP/hayalos-release-notes.md"
-          {
-            echo "## Bu sürümde neler değişti?"
-            echo
-            if [ -n "$PREVIOUS_TAG" ]; then
-              mapfile -t COMMIT_MESSAGES < <(gh api "repos/$GITHUB_REPOSITORY/compare/${PREVIOUS_TAG}...${GITHUB_SHA}" --jq '.commits[].commit.message | split("\\n")[0]' | head -30)
-            else
-              mapfile -t COMMIT_MESSAGES < <(git log -20 --pretty=format:'%s')
-            fi
-            for MESSAGE in "${COMMIT_MESSAGES[@]}"; do
-              LOWER=$(printf '%s' "$MESSAGE" | tr '[:upper:]' '[:lower:]')
-              case "$LOWER" in
-                *iptv*|*"canlı tv"*|*"live tv"*) echo "- Canlı TV: Kanal gezintisi, yayın rehberi ve oynatıcı deneyimi geliştirildi." ;;
-                *haystore*|*"app store"*) echo "- HayStore: Uygulama kataloğu, kategori gezinmesi ve uygulama yönetimi iyileştirildi." ;;
-                *game*|*"oyun"*) echo "- Oyunlar: Oyun kütüphanesi ve kumanda ile kullanım deneyimi geliştirildi." ;;
-                *update*|*"güncelleme"*) echo "- Güncelleme Merkezi: Sürüm kontrolü, yenilik açıklamaları ve güvenli kurulum geliştirildi." ;;
-                *fix*|*bug*|*error*|*"hata"*|*crash*) echo "- Hata düzeltmeleri: Kararlılığı etkileyen sorunlar giderildi." ;;
-                *performance*|*optim*|*speed*|*cache*|*"performans"*) echo "- Performans: Açılış süresi, bellek kullanımı ve genel akıcılık iyileştirildi." ;;
-                *theme*|*design*|*layout*|*visual*|*"tasarım"*|*"arayüz"*) echo "- Tasarım: Ekran düzeni ve görsel kullanım kolaylığı geliştirildi." ;;
-                *focus*|*remote*|*d-pad*|*navigation*) echo "- TV kumandası: Odak yönetimi ve yön tuşlarıyla gezinme iyileştirildi." ;;
-                *) echo "- Genel iyileştirmeler: Uygulamanın kararlılığı ve kullanım deneyimi geliştirildi." ;;
-              esac
-            done | awk '!seen[$0]++'
-            echo
-            echo "---"
-            echo "Sürüm: $TAG"
-            echo "Kaynak commit: $GITHUB_SHA"
-          } > "$NOTES_FILE"
+          bash scripts/generate-release-notes.sh "$TAG" "$GITHUB_SHA" "$NOTES_FILE" "$PREVIOUS_TAG"
           PUBLISHED=false
           for ATTEMPT in 1 2 3; do
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
