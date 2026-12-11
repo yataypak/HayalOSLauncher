@@ -517,9 +517,11 @@ internal data class ExternalApkDownloadStatus(val progress: Int, val state: Stri
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val rows = runCatching { org.json.JSONArray(prefs.getString("download_history_json", "[]")) }.getOrDefault(org.json.JSONArray())
         val now = System.currentTimeMillis()
-        val activeStates = setOf("downloading", "resuming", "verifying", "installing")
+        val terminalStates = setOf("completed", "failed", "paused", "cancelled")
         val latest = rows.optJSONObject(0)
-        val updateLatest = latest != null && latest.optString("tag") == release.tag && latest.optString("state") in activeStates && state in activeStates
+        // Update the current attempt through download, verification, Android confirmation and final result.
+        // A later retry after a terminal state starts a separate history row.
+        val updateLatest = latest != null && latest.optString("tag") == release.tag && latest.optString("state") !in terminalStates
         val next = org.json.JSONArray()
         val entry = if (updateLatest) latest!! else org.json.JSONObject()
         if (!updateLatest) {
