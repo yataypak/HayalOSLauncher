@@ -106,7 +106,8 @@ private data class HayStoreApk(
     val fileName: String,
     val versionName: String,
     val versionCode: Long,
-    val status: String
+    val status: String,
+    val certificateSha256: String = ""
 )
 
 private data class HayStoreDetail(
@@ -232,7 +233,11 @@ private object HayStoreApi {
                 HayStoreApk(
                     apk.optString("id"), apk.optString("file_name"),
                     apk.optString("version_name"), apk.optLong("version_code"),
-                    apk.optString("status")
+                    apk.optString("status"),
+                    apk.optString("certificate_sha256",
+                        apk.optString("cert_sha256",
+                            apk.optString("certificateSha256", apk.optString("certSha256"))))
+                        .trim().lowercase(java.util.Locale.ROOT)
                 )
             }
         }
@@ -429,16 +434,14 @@ fun HayStorePage(onBack: () -> Unit) {
                     return
                 }
                 val expectedSha = pendingDownloadSha
-                if (expectedSha.isNotBlank()) {
-                    val verified = runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)
-                    if (!verified) {
-                        message = "${pendingDownloadApp.ifBlank { "Uygulama" }} için geliştirici imzası doğrulanamadı. Kurulum güvenlik nedeniyle durduruldu."
-                        manager.remove(completedId)
-                        pendingDownloadId = -1L
-                        pendingDownloadSha = ""
-                        pendingDownloadApp = ""
-                        return
-                    }
+                val verified = runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)
+                if (!verified) {
+                    message = "${pendingDownloadApp.ifBlank { "Uygulama" }} için doğrulanmış geliştirici imzası bulunamadı veya eşleşmedi. Kurulum güvenlik nedeniyle durduruldu."
+                    manager.remove(completedId)
+                    pendingDownloadId = -1L
+                    pendingDownloadSha = ""
+                    pendingDownloadApp = ""
+                    return
                 }
                 val installIntent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(apkUri, "application/vnd.android.package-archive")
@@ -1259,17 +1262,25 @@ fun HayStorePage(onBack: () -> Unit) {
                                     Text(apk.fileName, color = themeColor(Color(0xFF92A5BB), LocalTheme.current), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 GlassButton("İndir", Icons.Rounded.Download, onClick = {
-                                    val url = HayStoreApi.downloadUrl(server, apk.fileName)
-                                    val request = DownloadManager.Request(Uri.parse(url))
-                                        .setTitle(detail.app.name)
-                                        .setDescription("HayStore uygulama indiriliyor")
-                                        .setMimeType("application/vnd.android.package-archive")
-                                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, apk.fileName.substringAfterLast('/'))
-                                    runCatching {
-                                        pendingDownloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                                        Toast.makeText(context, "İndirme başladı. Tamamlanınca Android kurulum ekranı açılacak.", Toast.LENGTH_LONG).show()
-                                    }.onFailure { message = it.message ?: "İndirme başlatılamadı." }
+                                    val expectedSha = apk.certificateSha256
+                                    if (expectedSha.length != 64 || expectedSha.any { it !in "0123456789abcdef" }) {
+                                        message = "Bu sürümde geliştiricinin SHA-256 imza parmak izi yayımlanmamış. Güvenli kurulum için indirme engellendi."
+                                    } else {
+                                        val url = HayStoreApi.downloadUrl(server, apk.fileName)
+                                        val request = DownloadManager.Request(Uri.parse(url))
+                                            .setTitle(detail.app.name)
+                                            .setDescription("HayStore • kurulumdan önce geliştirici imzası doğrulanacak")
+                                            .setMimeType("application/vnd.android.package-archive")
+                                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS,
+                                                apk.fileName.substringAfterLast('/'))
+                                        runCatching {
+                                            pendingDownloadSha = expectedSha
+                                            pendingDownloadApp = detail.app.name
+                                            pendingDownloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                            Toast.makeText(context, "İndirme başladı. Kurulumdan önce geliştirici imzası doğrulanacak.", Toast.LENGTH_LONG).show()
+                                        }.onFailure { message = it.message ?: "İndirme başlatılamadı." }
+                                    }
                                 })
                             }
                         }
