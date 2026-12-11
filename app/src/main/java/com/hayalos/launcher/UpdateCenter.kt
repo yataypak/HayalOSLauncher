@@ -277,7 +277,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 val label = when (installState) {
                     "downloading", "resuming" -> "Güncelleme indiriliyor ve hazırlanıyor."
                     "paused" -> "İndirme duraklatıldı. İndirilen bölüm korundu; devam ettirebilirsin."
-                    "submitted" -> "APK doğrulandı ve Android kurulum sistemine gönderildi."
+                    "submitted" -> "APK doğrulandı. Android Paket Yükleyicisi kurulum isteğini aldı; onay penceresi bekleniyor."
                     "awaiting_confirmation" -> "Android kurulum onayı bekleniyor."
                     "confirmation_blocked" -> "Android kurulum ekranı otomatik açılamadı."
                     "confirmation_missing" -> "Android kurulum onayı alınamadı."
@@ -296,8 +296,8 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             .onFailure { Toast.makeText(context, "Android APK yükleme ayarları açılamadı.", Toast.LENGTH_LONG).show() }
                     }
                 }
-                if (installState == "awaiting_confirmation" || installState == "confirmation_blocked") {
-                    GlassButton("Android kurulum onayını aç", Icons.Rounded.SystemUpdate, Modifier.fillMaxWidth()) {
+                if (installState == "submitted" || installState == "awaiting_confirmation" || installState == "confirmation_blocked") {
+                    GlassButton("Android kurulum onayını aç / tekrar dene", Icons.Rounded.SystemUpdate, Modifier.fillMaxWidth()) {
                         val saved = prefs.getString("install_confirmation_intent", null)
                         val result = runCatching {
                             require(!saved.isNullOrBlank()) { "Bekleyen kurulum onayı bulunamadı. Güncellemeyi yeniden indir." }
