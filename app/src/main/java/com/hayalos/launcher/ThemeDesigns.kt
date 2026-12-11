@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * Each new theme owns a motif family. Shape names are semantic; no modulo-based
@@ -24,6 +25,14 @@ data class ThemeDesignSpec(
     val dock: String,
     val railTitle: String,
     val accentMark: String
+) {
+    val classicFamily: Boolean get() = id in classicFamilyIds
+}
+
+private val classicFamilyIds = setOf(
+    "world-cosmos", "world-wild-nature", "world-living", "world-nexus-tech", "world-ancient-world",
+    "world-movie-studio", "world-anime-world", "world-gameverse", "world-art-gallery", "world-love-story",
+    "world-emotions", "world-ocean-deep", "world-landscape", "world-four-seasons", "world-dreamscape"
 )
 
 private val specs = listOf(
