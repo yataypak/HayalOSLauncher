@@ -204,7 +204,7 @@ data class IptvHomeItem(
 
 object IptvHomeContentRepository {
     private const val PREFS = "hayalos_iptv_home_cache"
-    private const val KEY_ITEMS = "catalog_items"
+    private const val KEY_ITEMS = "catalog_items_v2"
 
     private const val KEY_HOME_LIVE_CHANNELS = "home_live_channel_ids"
     private const val KEY_PENDING_OPEN_SOURCE = "pending_open_source"
@@ -922,9 +922,12 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                 else -> Uri.parse(url).lastPathSegment.orEmpty().ifBlank { "Yayın" }
             }.ifBlank { "Yayın" }
             val ext = Uri.parse(url).path.orEmpty().substringAfterLast('.', "").lowercase(Locale.ROOT)
-            val lower = title.lowercase(Locale.ROOT)
-            val kind = if (listOf("film", "movie", "sinema").any { lower.contains(it) } ||
-                ext in setOf("mp4", "mkv", "avi", "mov", "m4v")) "movie" else "live"
+            val explicitHint = when {
+                title.startsWith("Film:", true) || title.startsWith("Movie:", true) -> "movie"
+                title.startsWith("Dizi:", true) || title.startsWith("Series:", true) -> "series"
+                else -> ""
+            }
+            val kind = classifyHomeMediaKind(explicitHint, "", title, url)
             IptvEntry(
                 id = "txt-" + index + "-" + url.hashCode(),
                 name = title,
@@ -958,8 +961,8 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         val isSeriesGroup = listOf("series", "dizi", "season", "sezon", "tv show").any { groupText.contains(it) }
         val isMovieGroup = listOf("movie", "film", "filmler", "vod", "sinema", "video on demand").any { groupText.contains(it) }
         val videoExtension = extension in setOf("mp4", "mkv", "avi", "mov", "m4v", "wmv", "webm")
-        if (isSeriesGroup && (videoExtension || extension.isBlank())) return "series"
-        if (isMovieGroup && (videoExtension || extension.isBlank())) return "movie"
+        if (isSeriesGroup && (videoExtension || extension.isBlank() || extension == "php")) return "series"
+        if (isMovieGroup && (videoExtension || extension.isBlank() || extension == "php")) return "movie"
         if (videoExtension) return "movie"
         return "live"
     }
