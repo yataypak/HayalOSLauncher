@@ -1588,8 +1588,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
             Column(Modifier.weight(2.08f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFFC400)))
-                    Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
+                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(if (glassTheme) Brush.verticalGradient(listOf(themeHues.a, themeHues.b)) else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
+                    Text("İZLEMEYE DEVAM ET", color = if (glassTheme) themeHues.a else Color.White, fontSize = 8.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
                 repeat(2) { row ->
@@ -1607,7 +1607,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         .border(if (focused) 1.8.dp else 1.dp, if (focused) accent else if (glassTheme) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
                                         .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
-                                            .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
+                                            .background(if (glassTheme) Brush.linearGradient(listOf(themeHues.b.copy(alpha = .22f), Color(0xFF152234))) else Brush.linearGradient(listOf(Color(0xFF26364A), Color(0xFF26364A)))), contentAlignment = Alignment.Center) {
                                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
