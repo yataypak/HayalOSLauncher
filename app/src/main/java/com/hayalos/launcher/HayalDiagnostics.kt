@@ -47,7 +47,10 @@ internal object HayalDiagnostics {
             appendLine()
             append(stack)
         }
-        File(context.filesDir, CRASH_FILE).writeText(text.take(MAX_REPORT_CHARS))
+        val reportFile = File(context.filesDir, CRASH_FILE)
+        val previous = runCatching { reportFile.takeIf { it.isFile }?.readText().orEmpty() }.getOrDefault("")
+        val combined = buildString { appendLine(text); if (previous.isNotBlank()) { appendLine(); appendLine("--- Önceki çökme kayıtları ---"); append(previous) } }
+        reportFile.writeText(combined.take(MAX_REPORT_CHARS))
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong("last_crash_at", System.currentTimeMillis())
             .putString("last_crash_type", error.javaClass.simpleName.take(120))
@@ -60,7 +63,7 @@ internal object HayalDiagnostics {
             val manager = context.getSystemService(ActivityManager::class.java) ?: return@runCatching
             val entries = manager.getHistoricalProcessExitReasons(context.packageName, 0, 8)
             if (entries.isEmpty()) return@runCatching
-            val history = entries.joinToString("\\n\\n") { entry ->
+            val history = entries.joinToString("\n\n") { entry ->
                 val reason = when (entry.reason) {
                     1 -> "Uygulama kendi isteğiyle çıktı"
                     2 -> "Sistem sinyaliyle sonlandırıldı"
@@ -74,7 +77,7 @@ internal object HayalDiagnostics {
                     10 -> "Kullanıcı isteği"
                     else -> "Diğer sistem çıkışı (kod: ${entry.reason})"
                 }
-                "Tarih: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(entry.timestamp))}\\nTür: $reason\\nSüreç: ${entry.processName}\\nAçıklama: ${entry.description.orEmpty().take(500)}"
+                "Tarih: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(entry.timestamp))}\nTür: $reason\nSüreç: ${entry.processName}\nAçıklama: ${entry.description.orEmpty().take(500)}"
             }
             File(context.filesDir, "hayalos-exit-history.txt").writeText(history.take(8000))
         }
@@ -86,7 +89,7 @@ internal object HayalDiagnostics {
     fun crashReport(context: Context): String = runCatching {
         val crash = File(context.filesDir, CRASH_FILE).takeIf { it.isFile }?.readText().orEmpty()
         val exits = File(context.filesDir, "hayalos-exit-history.txt").takeIf { it.isFile }?.readText().orEmpty()
-        listOf(crash, exits).filter { it.isNotBlank() }.joinToString("\\n\\n--- Önceki Android süreç çıkışları ---\\n\\n").take(MAX_REPORT_CHARS)
+        listOf(crash, exits).filter { it.isNotBlank() }.joinToString("\n\n--- Önceki Android süreç çıkışları ---\n\n").take(MAX_REPORT_CHARS)
     }.getOrDefault("Henüz çökme raporu bulunmuyor.")
 
     fun shareConsent(context: Context): Boolean =
