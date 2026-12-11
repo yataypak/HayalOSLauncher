@@ -168,6 +168,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck))
     } else "Henüz kontrol edilmedi"
     val pendingInstall = installState == "awaiting_confirmation"
+    val pendingApkReady = prefs.getString("pending_apk_path", null)?.let { java.io.File(it).isFile } == true
     val updateActionLabel = when {
         installing -> "İndiriliyor"
         installState == "paused" -> "Devam et"
@@ -298,7 +299,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             runCatching { context.startActivity(permissionIntent) }
                                 .onFailure { Toast.makeText(context, "APK yükleme izni ayarları açılamadı.", Toast.LENGTH_LONG).show() }
-                        } else if (pendingInstall) {
+                        } else if (pendingInstall || (installState == "permission_required" && pendingApkReady)) {
                             val message = HayalUpdaterEngine.launchPendingInstall(context)
                             installMessage = message
                             installState = prefs.getString("install_state", "awaiting_confirmation").orEmpty()
