@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -144,6 +146,7 @@ internal fun LiveTvCinemaPlayerModern(
     var reconnectToken by remember { mutableIntStateOf(0) }
     var activityToken by remember { mutableIntStateOf(0) }
     val firstChannelFocus = remember { FocusRequester() }
+    val channelSearchFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
 
@@ -217,7 +220,7 @@ internal fun LiveTvCinemaPlayerModern(
     LaunchedEffect(channelPanelVisible, controlsVisible, settingsPanelVisible) {
         delay(100)
         when {
-            channelPanelVisible -> runCatching { firstChannelFocus.requestFocus() }
+            channelPanelVisible -> runCatching { channelSearchFocus.requestFocus() }
             controlsVisible && !settingsPanelVisible -> runCatching { firstControlFocus.requestFocus() }
             else -> runCatching { rootFocus.requestFocus() }
         }
@@ -402,7 +405,7 @@ internal fun LiveTvCinemaPlayerModern(
                 }
 
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 34.dp, vertical = 24.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         ModernPlayerAction(if (isLiveContent) "KANAL" else "LİSTE", Icons.Rounded.List, accent) { openChannelPanel() }
                         ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) { changeChannel(-1) }
                         ModernPlayerAction(if (playing) "DURAKLAT" else "OYNAT", if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent, emphasized = true) {
@@ -472,6 +475,7 @@ internal fun LiveTvCinemaPlayerModern(
                         value = search,
                         onValueChange = { search = it },
                         singleLine = true,
+                        modifier = Modifier.focusRequester(channelSearchFocus).focusable(),
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
                         decorationBox = { inner ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .08f)).padding(horizontal = 13.dp, vertical = 12.dp),
@@ -486,8 +490,8 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        categories.take(5).forEach { item ->
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        categories.forEach { item ->
                             val selected = item == category
                             Box(Modifier.clip(RoundedCornerShape(30.dp))
                                 .background(if (selected) accent.copy(alpha = .24f) else Color.White.copy(alpha = .06f))
