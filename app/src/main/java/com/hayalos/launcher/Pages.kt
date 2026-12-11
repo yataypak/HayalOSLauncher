@@ -750,7 +750,9 @@ fun MarketPulseDialog(onDismiss: () -> Unit) {
                     Text("Piyasa verileri • TL bazında", color = Ink.muted, fontSize = 9.sp)
                 }
                 FocusBox(Modifier.size(34.dp), RoundedCornerShape(10.dp), onClick = onDismiss) { focused ->
-                    Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else accent, modifier = Modifier.size(18.dp))
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else accent, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

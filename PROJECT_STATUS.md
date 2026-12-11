@@ -184,3 +184,11 @@ Durum: Bekliyor.
 
 ## Son oturum notu
 Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. Medya kartı denetiminde TV Provider kartlarının intent_uri bağlantısını kullanmama sorunu bulundu ve düzeltildi (c5231ff); Build #2359 başarılı. Kanallar rafının yalnızca favorileri gösterdiği ve favori yoksa boş kaldığı bulundu; kullanılabilir tüm kanallara geri dönüş eklendi (58acf0b). Build #2360 başarılı. Güncelleme butonu denetiminde iki sorun bulundu: Releases API'nin ilk 100 kaydı debug yayınlarıyla dolduğu için imzalı ci kanalını bulamaması ve indirilen APK'nın FileProvider tarafından izin verilen cache dizininin dışında kalması. Kanal sayfalaması ve FileProvider yolu düzeltildi; Build #2368 devam ediyor. Poster araştırmasında açık kaynak Lite Home Launcher'ın TMDB/Cinemeta yaklaşımı incelendi; HayalOS'ta tür bazlı Cinemeta araması, iTunes yedeği, başlık doğrulaması ve eşzamanlı poster çözümlemesi eklendi. Build #2363, #2364 ve #2365 devam ediyor; #2365 son poster kodunu içeriyor. Sıradaki görev: son commitin derlemesini doğrulamak, poster eşleşme/boş durumlarını denetlemek ve uygulama bazlı katalog erişimi sınırlarını sürdürmek. Tema ve onaylı tasarım korunacak.
+
+
+## Son hizalama düzeltmesi — 12.12.2026
+- [x] Güncelleme Merkezi üst çubuğundaki dairesel yenile ve kapat ikonları tam merkezlenecek şekilde düzeltildi.
+- [x] Launcher genelindeki piyasa penceresi ve hava durumu penceresi kapatma ikonları aynı merkezleme kuralına alındı.
+- Kök neden: FocusBox içindeki doğrudan Icon/Text çocukları varsayılan Box hizalaması nedeniyle sol-üstte kalıyordu. Çember boyutları ve tema görünümü korunarak içerikler tam merkez hizalaması içine alındı.
+- Değişen dosyalar: UpdateCenter.kt, Pages.kt, TvHome.kt.
+- Kod commit edildiğinde derleme tetiklenecek; TV/telefon cihazında optik hizalama testi ayrıca bekliyor.

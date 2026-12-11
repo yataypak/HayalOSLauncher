@@ -189,11 +189,15 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text("Sürüm • indirme • tanılama", color = Color(0xFF9FB0C1), fontSize = 9.sp)
             }
             FocusBox(Modifier.size(34.dp), CircleShape, onClick = { if (!checking) refreshKey++ }) { focused ->
-                Icon(Icons.Rounded.Refresh, "Sürümleri kontrol et", tint = if (focused) Color.White else hues.a, modifier = Modifier.size(18.dp))
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Refresh, "Sürümleri kontrol et", tint = if (focused) Color.White else hues.a, modifier = Modifier.size(18.dp))
+                }
             }
             Spacer(Modifier.width(5.dp))
             FocusBox(Modifier.size(34.dp), CircleShape, onClick = onBack) { focused ->
-                Text("×", color = if (focused) Color.White else Color(0xFFB8C6D5), fontSize = 24.sp)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("×", color = if (focused) Color.White else Color(0xFFB8C6D5), fontSize = 24.sp)
+                }
             }
         }
 
