@@ -905,7 +905,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
 }
 
 @Composable
-private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
+fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
     val context = LocalContext.current
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
@@ -1135,7 +1135,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
 }
 
 @Composable
-private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
+fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
     val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
@@ -1563,6 +1563,17 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
+        AppRowPanel(
+            ui,
+            "UYGULAMALAR",
+            (ui.favorites + ui.top + ui.apps).distinctBy { it.pkg },
+            "Yüklü uygulamalar burada otomatik gösterilir.",
+            Modifier.fillMaxWidth().height(if (compact) 58.dp else 78.dp),
+            if (compact) 28.dp else 40.dp,
+            action = "Tümünü gör",
+            onAction = { ui.goApps("Tümü") }
+        )
+        MosaicShelfDivider()
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider()
