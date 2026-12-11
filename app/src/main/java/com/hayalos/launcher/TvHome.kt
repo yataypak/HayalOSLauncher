@@ -112,6 +112,7 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(themeColor(Color(0xFF080B12), LocalTheme.current))) {
         val narrow = maxWidth < 760.dp
         val compact = maxHeight < 760.dp || narrow
+        val glassTheme = theme.id == "glass-label"
         Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 6.dp else 14.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(if (compact) 44.dp else 52.dp).focusGroup(),
@@ -146,12 +147,13 @@ private fun CompactStatusChip(
     leading: @Composable (Boolean) -> Unit
 ) {
     val hues = LocalTheme.current.hues
+    val glassTheme = LocalTheme.current.id == "glass-label"
     FocusBox(Modifier.width(width).height(if (iconOnly) 18.dp else 38.dp), RoundedCornerShape(12.dp), onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))
-                .border(1.dp, if (focused) hues.a.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .17f), hues.b.copy(alpha = .12f), Color(0xCC111B28))) else if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))
+                .border(1.dp, if (focused) hues.a.copy(alpha = 0.95f) else if (glassTheme) hues.b.copy(alpha = .45f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
                 .padding(horizontal = if (iconOnly) 0.dp else 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -169,11 +171,13 @@ private fun CompactStatusChip(
 private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val weather = ui.live.weather
     val days = weather?.days.orEmpty().take(5)
+    val glassTheme = LocalTheme.current.id == "glass-label"
+    val hues = LocalTheme.current.hues
     FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                .background(if (focused) Color(0x334FC7D8) else Color(0xAA22252A))
-                .border(1.dp, if (focused) Color(0xFF72DDE0) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
+                .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .13f), Color(0xCC111B28))) else if (focused) Color(0x334FC7D8) else Color(0xAA22252A))
+                .border(1.dp, if (focused) hues.a else if (glassTheme) hues.b.copy(alpha = .55f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -2292,8 +2296,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp)
                 .clip(RoundedCornerShape(30.dp))
-                .background(themeColor(Color(0xD91D201D), theme))
-                .border(1.dp, Color.White.copy(alpha = .19f), RoundedCornerShape(30.dp))
+                .background(if (glassTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .22f), Color(0xE816202C), theme.hues.b.copy(alpha = .17f))) else Brush.linearGradient(listOf(themeColor(Color(0xD91D201D), theme), themeColor(Color(0xD91D201D), theme))))
+                .border(1.dp, if (glassTheme) Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = .8f), theme.hues.b.copy(alpha = .55f), theme.hues.c.copy(alpha = .8f))) else Brush.horizontalGradient(listOf(Color.White.copy(alpha = .19f), Color.White.copy(alpha = .19f))), RoundedCornerShape(30.dp))
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
@@ -2306,7 +2310,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     .height(if (ultraTiny) 34.dp else 40.dp),
                     RoundedCornerShape(10.dp), onClick = { ui.go("su") }) { focused ->
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                        .background(themeColor(Color(0xAA22252A), theme)).border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
+                        .background(if (glassTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .24f), theme.hues.b.copy(alpha = .15f), Color(0xDD111B28))) else Brush.linearGradient(listOf(themeColor(Color(0xAA22252A), theme), themeColor(Color(0xAA22252A), theme)))).border(1.dp, if (focused) theme.hues.a else if (glassTheme) theme.hues.b.copy(alpha = .55f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
                         .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
