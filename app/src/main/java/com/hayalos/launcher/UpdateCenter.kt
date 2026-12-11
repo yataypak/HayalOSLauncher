@@ -389,10 +389,12 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
 @Composable
 private fun UpdateGlassCard(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val theme = LocalTheme.current
+    val oceanTheme = theme.id == "ember"
     Column(
-        modifier.clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(Color(0xE51B2B3A), Color(0xE9101D2A), Color(0xE5182632))))
-            .border(1.dp, Brush.horizontalGradient(listOf(Color.White.copy(alpha = .24f), LocalTheme.current.hues.a.copy(alpha = .35f), Color.White.copy(alpha = .14f))), RoundedCornerShape(18.dp))
+        modifier.clip(RoundedCornerShape(if (oceanTheme) 22.dp else 18.dp))
+            .background(if (oceanTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .18f), Color(0xE511293B), Color(0xE9081B2B), theme.hues.b.copy(alpha = .16f))) else Brush.linearGradient(listOf(Color(0xE51B2B3A), Color(0xE9101D2A), Color(0xE5182632))))
+            .border(1.dp, Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (oceanTheme) .75f else .35f), theme.hues.b.copy(alpha = .48f), theme.hues.c.copy(alpha = .42f))), RoundedCornerShape(if (oceanTheme) 22.dp else 18.dp))
             .padding(11.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) { content() }
@@ -409,19 +411,24 @@ private fun CircularUpdateAction(
     accent: Color,
     onClick: () -> Unit
 ) {
+    val theme = LocalTheme.current
+    val oceanTheme = theme.id == "ember"
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (oceanTheme) {
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(Brush.radialGradient(listOf(theme.hues.a.copy(alpha = .22f), theme.hues.b.copy(alpha = .10f), Color.Transparent))))
+        }
         CircularProgressIndicator(
             progress = { progress.coerceIn(0, 100) / 100f },
             modifier = Modifier.fillMaxSize(),
-            color = accent,
-            trackColor = accent.copy(alpha = .16f),
-            strokeWidth = 4.dp
+            color = if (oceanTheme) theme.hues.a else accent,
+            trackColor = if (oceanTheme) theme.hues.b.copy(alpha = .24f) else accent.copy(alpha = .16f),
+            strokeWidth = if (oceanTheme) 5.dp else 4.dp
         )
         FocusBox(Modifier.size(size - 13.dp), CircleShape, selected = enabled, onClick = { if (enabled) onClick() }) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .45f else .24f), Color(0xFF101B28), accent.copy(alpha = .12f))))
-                    .border(1.dp, accent.copy(alpha = if (focused) 1f else .55f), CircleShape)
+                    .background(if (oceanTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) .42f else .27f), Color(0xFF10283A), theme.hues.b.copy(alpha = .24f), theme.hues.c.copy(alpha = .13f))) else Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .45f else .24f), Color(0xFF101B28), accent.copy(alpha = .12f))))
+                    .border(1.dp, if (oceanTheme) Brush.horizontalGradient(listOf(theme.hues.a, theme.hues.b, theme.hues.c, theme.hues.a)) else accent.copy(alpha = if (focused) 1f else .55f), CircleShape)
                     .padding(3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
