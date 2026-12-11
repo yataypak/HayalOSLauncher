@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -136,6 +137,82 @@ fun WallpaperLayer() {
     val image = rememberWallpaperBitmap(WallpaperState.uri)
     if (image != null) {
         Image(image, contentDescription = "Özel duvar kâğıdı", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f)
+    }
+}
+
+
+/** 30 adet dünya teması için konuya özel, CC0 lisanslı gerçek görsel dosyaları. */
+data class ThemeArtwork(val url: String, val credit: String)
+
+object ThemeArtworkCatalog {
+    private const val ROOT = "https://raw.githubusercontent.com/Sermoris/sermor-ai-wallpapers/main/"
+    private const val CREDIT = "Sermoris • CC0-1.0"
+    private val entries = mapOf(
+        "world-cosmos" to ThemeArtwork(ROOT + "GalaxyView_1920x1080.png", CREDIT),
+        "world-wild-nature" to ThemeArtwork(ROOT + "AGreenForest_1920x1080.png", CREDIT),
+        "world-living" to ThemeArtwork(ROOT + "TavernInn01_1920x1080.png", CREDIT),
+        "world-nexus-tech" to ThemeArtwork(ROOT + "MinimalTechGreen_1920x1080.png", CREDIT),
+        "world-ancient-world" to ThemeArtwork(ROOT + "ViewOfAncientRome_1920x1080.png", CREDIT),
+        "world-movie-studio" to ThemeArtwork(ROOT + "CinematicCitySkyline_3072x1728.png", CREDIT),
+        "world-anime-world" to ThemeArtwork(ROOT + "EtherealAnimeGirl_4096x2304.png", CREDIT),
+        "world-gameverse" to ThemeArtwork(ROOT + "FuturisticMinimalAbstractDesign_1920x1080.png", CREDIT),
+        "world-art-gallery" to ThemeArtwork(ROOT + "NistyleInkIntricate_1920x1080.png", CREDIT),
+        "world-love-story" to ThemeArtwork(ROOT + "ElvishCouple_4096x2304.png", CREDIT),
+        "world-emotions" to ThemeArtwork(ROOT + "SilhouetteArtwork_1920x1080.png", CREDIT),
+        "world-ocean-deep" to ThemeArtwork(ROOT + "TheSilentBay_4096x2304.png", CREDIT),
+        "world-landscape" to ThemeArtwork(ROOT + "WidePanoramicLandscapeRollingGreenHill_1920x1080.png", CREDIT),
+        "world-four-seasons" to ThemeArtwork(ROOT + "RedForestCascade_1920x1080.png", CREDIT),
+        "world-dreamscape" to ThemeArtwork(ROOT + "NebulaDreamscape_4096x2304.png", CREDIT),
+        "world-cosmic-cinema" to ThemeArtwork(ROOT + "OrbitalView_4096x2304.png", CREDIT),
+        "world-forest-retreat" to ThemeArtwork(ROOT + "MistyRuinsForest_1920x1080.png", CREDIT),
+        "world-future-city" to ThemeArtwork(ROOT + "FuturisticCityCyberpunk01_3072x1728.png", CREDIT),
+        "world-imperial-history" to ThemeArtwork(ROOT + "OldRuinArchView_1920x1080.png", CREDIT),
+        "world-anime-neon" to ThemeArtwork(ROOT + "CyberpunkCitGirl01_1920x1080.png", CREDIT),
+        "world-game-arena" to ThemeArtwork(ROOT + "CrimsonFury_4096x2304.png", CREDIT),
+        "world-cinema-noir" to ThemeArtwork(ROOT + "NeoNoirCityscape_1920x1080.png", CREDIT),
+        "world-modern-art" to ThemeArtwork(ROOT + "DigitalArtworkPortrait01_3072x1728.png", CREDIT),
+        "world-romance" to ThemeArtwork(ROOT + "GirlinAmediterraneanBackground01_3072x1728.png", CREDIT),
+        "world-blue-planet" to ThemeArtwork(ROOT + "CoastalScene01_4096x2304.png", CREDIT),
+        "world-mountain-peak" to ThemeArtwork(ROOT + "MountainLandscape01_1920x1080.png", CREDIT),
+        "world-autumn-mood" to ThemeArtwork(ROOT + "GoldenHorizon_4096x2304.png", CREDIT),
+        "world-winter-aurora" to ThemeArtwork(ROOT + "SereneLandscapeWithAurora_1920x1080.png", CREDIT),
+        "world-spring-bloom" to ThemeArtwork(ROOT + "PicturesqueView_1920x1080.png", CREDIT),
+        "world-summer-escape" to ThemeArtwork(ROOT + "HorizonShoreline_4096x2304.png", CREDIT)
+    )
+    fun get(themeId: String): ThemeArtwork? = entries[themeId]
+}
+
+@Composable
+fun ThemeWallpaperLayer(theme: AppTheme) {
+    val context = LocalContext.current
+    val artwork = remember(theme.id) { ThemeArtworkCatalog.get(theme.id) } ?: return
+    // Tema görseli her zaman yüklenir. Kullanıcının seçtiği özel görsel,
+    // WallpaperLayer üzerinden hafif bir katman olarak üstte kalabilir.
+    val request = remember(artwork.url) {
+        coil.request.ImageRequest.Builder(context)
+            .data(artwork.url)
+            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            .crossfade(false)
+            .build()
+    }
+    Box(Modifier.fillMaxSize()) {
+        coil.compose.AsyncImage(
+            model = request,
+            contentDescription = "Tema duvar kâğıdı: ${theme.title}",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            alpha = 0.92f
+        )
+        // Görseli saklamadan metin/kart kontrastını koruyan hafif sinematik perde.
+        Box(Modifier.fillMaxSize().background(Color(0x26060B14)))
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.58f to Color(0x18060B14),
+                1f to Color(0x70060B14)
+            )
+        ))
     }
 }
 
