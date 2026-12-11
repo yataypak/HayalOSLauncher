@@ -555,6 +555,12 @@ internal object HayalUpdateManager {
         "UPD-RESUME" -> "Sunucu indirmeye kaldığı yerden devam etmeyi kabul etmedi. Güvenli indirme baştan başlatılacak."
         "UPD-TIMEOUT" -> "Sunucu yanıtı zaman aşımına uğradı. Ağ bağlantısı düzelince devam ettir."
         "UPD-NETWORK" -> "İnternet bağlantısı kesildi veya sunucuya ulaşılamadı. Kısmi dosya korunur."
+        "UPD-INSTALL-BLOCKED" -> "Android güvenlik politikası kurulumu engelledi. Cihaz yöneticisi veya üretici güvenlik ayarlarını kontrol et."
+        "UPD-INSTALL-ABORTED" -> "Kurulum kullanıcı veya sistem tarafından iptal edildi. Güncellemeyi yeniden başlatabilirsin."
+        "UPD-APK-INVALID" -> "APK paketi bozuk veya Android tarafından geçerli uygulama paketi olarak tanınmadı."
+        "UPD-INSTALL-CONFLICT" -> "Paket adı, sürüm veya imza çakışması var. Kurulu uygulama imzasıyla aynı dağıtım kanalını kullan."
+        "UPD-INCOMPATIBLE" -> "Bu APK Android sürümü, cihaz mimarisi veya kurulu sürümle uyumlu değil."
+        "UPD-INSTALL-FAILED" -> "Android Paket Yükleyicisi beklenmeyen bir hata döndürdü."
         else -> "Beklenmeyen bir güncelleme hatası oluştu. Ayrıntı ve kod tanılama geçmişine kaydedildi."
     }
 
@@ -784,18 +790,19 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
                 }
             }
             else -> {
-                val reason = when (status) {
-                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android güvenlik politikası kurulumu engelledi."
-                    PackageInstaller.STATUS_FAILURE_ABORTED -> "Kurulum iptal edildi."
-                    PackageInstaller.STATUS_FAILURE_INVALID -> "APK geçersiz veya bozuk."
-                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "Paket veya imza çakışması oluştu."
-                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "APK cihazla veya kurulu sürümle uyumlu değil."
-                    PackageInstaller.STATUS_FAILURE_STORAGE -> "Kurulum için yeterli depolama alanı yok."
-                    PackageInstaller.STATUS_FAILURE_TIMEOUT -> "Android kurulum işlemi zaman aşımına uğradı."
-                    else -> "Android kurulumu başarısız oldu (kod: $status)."
+                val errorCode = when (status) {
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "UPD-INSTALL-BLOCKED"
+                    PackageInstaller.STATUS_FAILURE_ABORTED -> "UPD-INSTALL-ABORTED"
+                    PackageInstaller.STATUS_FAILURE_INVALID -> "UPD-APK-INVALID"
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "UPD-INSTALL-CONFLICT"
+                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "UPD-INCOMPATIBLE"
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> "UPD-STORAGE"
+                    PackageInstaller.STATUS_FAILURE_TIMEOUT -> "UPD-TIMEOUT"
+                    else -> "UPD-INSTALL-FAILED"
                 }
+                val reason = HayalUpdateManager.errorExplanation(errorCode)
                 prefs.edit().remove("install_confirmation_intent").apply()
-                val message = reason + if (detail.isNotBlank()) " Ayrıntı: $detail" else ""
+                val message = "$errorCode • $reason" + if (detail.isNotBlank()) " Ayrıntı: $detail" else ""
                 save(prefs, "failed", message)
                 HayalUpdateManager.recordInstallOutcome(context, "failed", message)
                 HayalUpdateManager.notifyProgress(context, "HayalOS kurulumu başarısız", message, 0, false)
