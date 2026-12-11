@@ -585,6 +585,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             }
         ) {
             ThemeBackground(theme, cfg.anim.value, cfg.motionSpeed.intValue)
+            ThemeWallpaperLayer(theme)
             WallpaperLayer()
             pageStateHolder.SaveableStateProvider(page) {
                 when (page) {
