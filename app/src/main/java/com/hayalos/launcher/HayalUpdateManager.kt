@@ -268,7 +268,7 @@ internal object HayalUpdateManager {
                 val partFile = File(directory, "$safeTag.apk.part")
                 val cachedValid = apkFile.isFile && apkFile.length() == release.apkSize &&
                     sha256(apkFile).equals(release.sha256, ignoreCase = true)
-                val hasPartialDownload = File(directory, "$safeTag.apk.part").let { it.isFile && it.length() in 1 until release.apkSize }
+                val hasPartialDownload = File(directory, "$safeTag.apk.part").let { it.isFile && it.length() in 1L until release.apkSize }
                 recordHistory(context, release, if (hasPartialDownload) "resuming" else "downloading",
                     if (hasPartialDownload) "Önceki indirme kaldığı bayttan sürdürülüyor." else "Güncelleme indiriliyor.", 0)
                 notifyProgress(context, if (hasPartialDownload) "HayalOS indirmesi sürdürülüyor" else "HayalOS güncellemesi indiriliyor", release.tag, 0, true)
