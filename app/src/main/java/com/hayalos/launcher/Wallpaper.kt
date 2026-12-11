@@ -179,18 +179,69 @@ object ThemeArtworkCatalog {
         "world-spring-bloom" to ThemeArtwork(ROOT + "PicturesqueView_1920x1080.png", CREDIT),
         "world-summer-escape" to ThemeArtwork(ROOT + "HorizonShoreline_4096x2304.png", CREDIT)
     )
+    private val photoQueries = mapOf(
+        "world-cosmos" to "Milky Way galaxy night sky astrophotography photograph",
+        "world-wild-nature" to "lush green forest sunlight nature photography",
+        "world-living" to "cozy wooden cabin warm interior fireplace photography",
+        "world-nexus-tech" to "modern data center server racks technology photography",
+        "world-ancient-world" to "ancient Roman ruins stone architecture photograph",
+        "world-movie-studio" to "cinema theater movie screen auditorium photography",
+        "world-anime-world" to "Japanese city street cherry blossoms photography",
+        "world-gameverse" to "gaming setup RGB computer desk photography",
+        "world-art-gallery" to "modern art gallery museum interior photography",
+        "world-love-story" to "romantic cherry blossom garden sunset photography",
+        "world-emotions" to "quiet ocean sunset moody sky landscape photography",
+        "world-ocean-deep" to "underwater coral reef blue ocean photography",
+        "world-landscape" to "rolling green hills wide landscape photography",
+        "world-four-seasons" to "autumn forest colorful trees landscape photography",
+        "world-dreamscape" to "misty mountain valley clouds sunrise photography",
+        "world-cosmic-cinema" to "observatory star trails night sky photography",
+        "world-forest-retreat" to "misty woodland forest lake cabin photography",
+        "world-future-city" to "Tokyo skyline futuristic city night photography",
+        "world-imperial-history" to "historic palace monumental architecture photography",
+        "world-anime-neon" to "Tokyo neon street night rain photography",
+        "world-game-arena" to "esports arena gaming tournament stage photography",
+        "world-cinema-noir" to "black and white rainy city street night photography",
+        "world-modern-art" to "modern architecture geometric building photography",
+        "world-romance" to "Mediterranean coastline golden hour photography",
+        "world-blue-planet" to "Earth planet from space NASA photograph",
+        "world-mountain-peak" to "snow covered mountain summit landscape photography",
+        "world-autumn-mood" to "golden autumn forest leaves photography",
+        "world-winter-aurora" to "northern lights aurora borealis Iceland photograph",
+        "world-spring-bloom" to "spring cherry blossom flowers photography",
+        "world-summer-escape" to "tropical beach turquoise sea palm trees photography"
+    )
     fun get(themeId: String): ThemeArtwork? = entries[themeId]
+    fun photoQuery(themeId: String): String? = photoQueries[themeId]
 }
 
 @Composable
 fun ThemeWallpaperLayer(theme: AppTheme) {
     val context = LocalContext.current
     val artwork = remember(theme.id) { ThemeArtworkCatalog.get(theme.id) } ?: return
-    // Tema görseli her zaman yüklenir. Kullanıcının seçtiği özel görsel,
-    // WallpaperLayer üzerinden hafif bir katman olarak üstte kalabilir.
-    val request = remember(artwork.url) {
+    val photoQuery = remember(theme.id) { ThemeArtworkCatalog.photoQuery(theme.id) }
+    val photoUrl by produceState<String?>(null, theme.id) {
+        val preferences = context.getSharedPreferences("hayalos_theme_wallpapers", Context.MODE_PRIVATE)
+        val saved = preferences.getString(theme.id, null)
+        value = saved ?: withContext(Dispatchers.IO) {
+            runCatching {
+                photoQuery?.let { query ->
+                    FreeWallpaperCatalog.fetch(query).firstOrNull { item ->
+                        item.license.contains("CC0", ignoreCase = true) ||
+                            item.license.contains("Public domain", ignoreCase = true)
+                    }?.url
+                }
+            }.getOrNull()
+        }
+        if (!value.isNullOrBlank() && value != saved) {
+            preferences.edit().putString(theme.id, value).apply()
+        }
+    }
+    // Önce gerçek fotoğraf aranır; bağlantı/Commons sonucu yoksa temanın CC0 görseli yedek kalır.
+    val imageUrl = photoUrl ?: artwork.url
+    val request = remember(imageUrl) {
         coil.request.ImageRequest.Builder(context)
-            .data(artwork.url)
+            .data(imageUrl)
             .diskCachePolicy(coil.request.CachePolicy.ENABLED)
             .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
             .crossfade(false)
@@ -204,7 +255,6 @@ fun ThemeWallpaperLayer(theme: AppTheme) {
             contentScale = ContentScale.Crop,
             alpha = 0.92f
         )
-        // Görseli saklamadan metin/kart kontrastını koruyan hafif sinematik perde.
         Box(Modifier.fillMaxSize().background(Color(0x26060B14)))
         Box(Modifier.fillMaxSize().background(
             Brush.verticalGradient(
