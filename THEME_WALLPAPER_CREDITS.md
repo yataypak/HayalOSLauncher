@@ -1,10 +1,13 @@
-# Yeni tema duvar kâğıtları
+# 30 tema için duvar kâğıtları
 
-30 yeni dünya temasının arka plan görselleri, `Sermoris/sermor-ai-wallpapers` açık GitHub deposundan seçilmiştir.
+- Her `world-*` tema kimliği için ayrı bir fotoğraf arama sorgusu tanımlıdır.
+- Uygulama, tema açıldığında Wikimedia Commons üzerinden o temaya uygun gerçek fotoğrafları arar.
+- Otomatik tema arka planında yalnızca CC0 veya Public Domain lisanslı sonuçlar seçilir.
+- Bulunan fotoğraf URL'si tema kimliği bazında uygulama tercihlerine kaydedilir; görsel Coil disk/bellek önbelleğiyle tekrar kullanılır.
+- İnternet veya uygun lisanslı fotoğraf bulunamadığında, yedek olarak aşağıdaki CC0 koleksiyonundaki tema görseli gösterilir.
+
+## Yedek görsel kaynağı
 
 - Kaynak: https://github.com/Sermoris/sermor-ai-wallpapers
-- Lisans: CC0 1.0 Universal (depo tarafından belirtilen lisans)
-- Kullanım: Her `world-*` tema kimliği için ayrı, konuya uygun 16:9 görsel eşleştirilmiştir.
-- Uygulama davranışı: Görseller GitHub Raw üzerinden ilk kullanımda alınır ve Coil önbelleğiyle cihazda tekrar kullanım için saklanır. Kullanıcının kendi duvar kâğıdı seçimi varsa tema görseli onun üzerine yazılmaz.
-
-Görsel dosyalarının ve lisans bilgisinin kaynağı ilgili depodur. Kaynak: https://github.com/Sermoris/sermor-ai-wallpapers/blob/main/README.md
+- Lisans: CC0 1.0 Universal (kaynak deponun README açıklamasına göre)
+- Not: Bu yedek koleksiyon yapay zekâ ile oluşturulmuş görseller içerir; ana tercih Wikimedia Commons'tan gerçek fotoğraflardır.
