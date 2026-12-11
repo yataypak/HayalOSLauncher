@@ -48,6 +48,12 @@
   - Commit: `58acf0b51bf32111ec7263a32b8589f59f93fb25`
   - Build #2360: Run ID `48874884412`, derleme devam ediyor.
 - [~] Afiş, film, dizi, kanal ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
+  - GitHub örnek incelemesi: Lite Home Launcher, TMDB + Stremio Cinemeta metadata ve ayrı görsel önbelleği kullanıyor: https://github.com/madeinusmate/android-tv-lite-launcher
+  - Stremio katalog modeli: içerik başlığı/türü/poster URL'si metadata kaydından geliyor: https://github.com/Stremio/stremio-addon-guide/blob/master/docs/step3.md
+  - HayalOS poster çözümü güncellendi: önce Cinemeta'da film/dizi türüne göre arama, sonra iTunes yedeği; daha sıkı başlık eşleşmesi; olumlu afiş 30 gün, başarısız arama 6 saat önbellekleniyor.
+  - Poster aramaları aynı anda yürütülüyor; mevcut tema ve kart yerleşimi değiştirilmedi.
+  - Kod commitleri: 515e9d232c54127cd7aec38bb56d90eb9b422956, 9e47226ae7184be9ee1b1e7f8db91596da342263, 57997ebc9c6e269de6426890430ba5db7e9fb516, 44d08824ceee5331ebc07111a81f44e9b2e0a526.
+  - Build #2363: Run ID 48875360961, derleme henüz devam ediyor; bu run son eşzamanlı yükleme commitinden önce başladı.
 - [x] Devam Et TV Provider kartları için doğrudan içerik bağlantısı düzeltildi: varsa `intentUri` açılıyor, açılamazsa uygulama paketi yedeği kullanılıyor.
   - Dosya: `app/src/main/java/com/hayalos/launcher/TvHome.kt`
   - Commit: `c5231ff11e60912f44f8547955de1dce611444ac`
@@ -64,7 +70,7 @@ Durum: Kod denetimi sürüyor; cihaz testi bekliyor.
 - [x] Üst menü hedefleri ve Ara/SU ayrımı
 - [x] Saat, hava durumu, döviz, altın/Bitcoin, namaz, hızlı ayarlar ve bildirim akışlarının kod denetimi
 - [ ] Ara ekranının arama kapsamını değerlendir (şu an kurulu uygulamaları arıyor)
-- [~] Afişler ve medya içerik kartları
+- [~] Afişler ve medya içerik kartları — Cinemeta + iTunes tür bazlı afiş eşleştirmesi eklendi; Build #2363 bekliyor.
 - [~] Film / Dizi / Kanal / Devam Et alanları
 - [ ] Uygulama kısayolları ve dock
 - [ ] Tema bütünlüğü, boşluklar, hizalama ve tipografi
@@ -72,7 +78,7 @@ Durum: Kod denetimi sürüyor; cihaz testi bekliyor.
 - [ ] TV, telefon, tablet ve TV Box ekran uyumu
 - [ ] Gerçek cihaz doğrulaması
 
-**Medya kaynağı denetim notu:** Ana sayfa gerçek Android TV Provider kayıtlarını (READ_TV_LISTINGS izni varsa), aktif medya oturumlarını/bildirimlerini ve IPTV kaynaklarını kullanıyor. Desteklemeyen uygulamaların özel katalogları kendiliğinden okunamaz; boş veriler uydurulmamalı. Eksik posterler için iTunes araması ve yerel önbellek kullanılıyor. Bu sınırları ve gerçek kart davranışını doğrula.
+**Medya kaynağı denetim notu:** Ana sayfa gerçek Android TV Provider kayıtlarını (READ_TV_LISTINGS izni varsa), aktif medya oturumlarını/bildirimlerini ve IPTV kaynaklarını kullanıyor. Desteklemeyen uygulamaların özel katalogları kendiliğinden okunamaz; boş veriler uydurulmamalı. Eksik posterler için Cinemeta tür bazlı metadata araması, iTunes yedeği ve yerel önbellek kullanılıyor. Bu sınırları ve gerçek kart davranışını doğrula.
 
 ### 2. Ayarlar bölümü
 Durum: Bekliyor.
@@ -156,8 +162,9 @@ Durum: Bekliyor.
 - #2358 — Ana sayfa Ara/SU ayrımı: Debug + imzalı Release başarılı; gerçek cihaz testi bekliyor.
 - #2359 — Devam Et TV içerik bağlantısı: Debug + imzalı Release başarılı; cihaz testi bekliyor.
 - #2360 — Favori yokken Kanallar rafında tüm kullanılabilir IPTV kanallarını gösterme: derleme devam ediyor.
+- #2363 — Cinemeta/iTunes afiş eşleştirme güncellemesi: Run ID `48875360961`, derleme devam ediyor; son eşzamanlı poster yükleme commitinden önce başladı.
 - Son UI commit: `c786d2ce5457cf389a08f90bf4d91d823e3d441d`
 - Takip dosyası güncellemesi, uygulama kaynaklarını değiştirmez ve APK derlemesi tetiklemez.
 
 ## Son oturum notu
-Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. Medya kartı denetiminde TV Provider kartlarının intent_uri bağlantısını kullanmama sorunu bulundu ve düzeltildi (c5231ff); Build #2359 başarılı. Kanallar rafının yalnızca favorileri gösterdiği ve favori yoksa boş kaldığı bulundu; kullanılabilir tüm kanallara geri dönüş eklendi (58acf0b). Build #2360 devam ediyor. Sıradaki görev: film/dizi uygulama katalog entegrasyonlarını ve medya kartlarının boş durumlarını denetlemek. Tema ve onaylı tasarım korunacak.
+Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. Medya kartı denetiminde TV Provider kartlarının intent_uri bağlantısını kullanmama sorunu bulundu ve düzeltildi (c5231ff); Build #2359 başarılı. Kanallar rafının yalnızca favorileri gösterdiği ve favori yoksa boş kaldığı bulundu; kullanılabilir tüm kanallara geri dönüş eklendi (58acf0b). Build #2360 devam ediyor. Poster araştırmasında açık kaynak Lite Home Launcher'ın TMDB/Cinemeta yaklaşımı incelendi; HayalOS'ta tür bazlı Cinemeta araması, iTunes yedeği, başlık doğrulaması ve eşzamanlı poster çözümlemesi eklendi. Build #2363, son committen önce başladı. Sıradaki görev: son commitin derlemesini doğrulamak, poster eşleşme/boş durumlarını denetlemek ve uygulama bazlı katalog erişimi sınırlarını sürdürmek. Tema ve onaylı tasarım korunacak.
