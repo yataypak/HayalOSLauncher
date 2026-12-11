@@ -149,6 +149,7 @@ internal fun LiveTvCinemaPlayerModern(
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var muted by rememberSaveable { mutableStateOf(false) }
     var aspectMode by rememberSaveable { mutableIntStateOf(if (IptvPreferences.fillScreen(context)) 2 else 0) }
+    val controlsTimeoutSeconds = IptvPreferences.controlsTimeoutSeconds(context)
     var playing by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf("") }
@@ -221,9 +222,9 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, activityToken, playing) {
-        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && playing) {
-            delay(6500)
+    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
+        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && playing && controlsTimeoutSeconds > 0) {
+            delay(controlsTimeoutSeconds * 1000L)
             controlsVisible = false
         }
     }
