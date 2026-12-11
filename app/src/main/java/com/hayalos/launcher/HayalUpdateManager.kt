@@ -159,62 +159,102 @@ internal object HayalUpdateManager {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val merged = JSONArray()
         val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-" + Regex.escape(channel) + "\\.([0-9]+)$")
-        var foundChannelPage = false
+        var foundUsableChannelRelease = false
 
-        // Debug and signed Release assets are published as separate GitHub releases.
-        // A single page of 100 releases can contain only debug entries, hiding every
-        // signed Release update. Walk pages until the newest matching channel appears.
-        for (page in 1..10) {
-            var connection: HttpURLConnection? = null
-            try {
-                val active = (URL(API_URL + page).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 12000
-                    readTimeout = 18000
-                    instanceFollowRedirects = false
-                    useCaches = false
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                    setRequestProperty("User-Agent", "HayalOS-Updater/4")
-                    setRequestProperty("Cache-Control", "no-cache, no-store")
-                    setRequestProperty("Pragma", "no-cache")
-                }
-                connection = active
-                val code = active.responseCode
-                if (code == 403 || code == 429) {
-                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Biraz sonra tekrar dene.")
-                }
-                require(code == HttpURLConnection.HTTP_OK) {
-                    "GitHub yayın kataloğu alınamadı (HTTP $code, sayfa $page)."
-                }
-                val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                require(body.length in 2..MAX_CATALOG_BYTES) {
-                    "GitHub yayın kataloğu boş veya beklenenden büyük."
-                }
-                val parsed = JSONArray(body)
-                for (index in 0 until parsed.length()) {
-                    val item = parsed.optJSONObject(index) ?: continue
-                    merged.put(item)
-                    if (!item.optBoolean("draft", false) &&
-                        tagPattern.matches(item.optString("tag_name").trim())
-                    ) {
-                        foundChannelPage = true
+        // A page is considered complete only when it contains a release for this
+        // install channel AND that release has the exact expected, uploaded,
+        // SHA-256-addressable APK. A tag without its APK must not stop pagination.
+        try {
+            for (page in 1..10) {
+                var connection: HttpURLConnection? = null
+                try {
+                    val active = (URL(API_URL + page).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000
+                        readTimeout = 18000
+                        instanceFollowRedirects = false
+                        useCaches = false
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                        setRequestProperty("User-Agent", "HayalOS-Updater/5")
+                        setRequestProperty("Cache-Control", "no-cache, no-store")
+                        setRequestProperty("Pragma", "no-cache")
                     }
+                    connection = active
+                    val code = active.responseCode
+                    if (code == 403 || code == 429) {
+                        throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Son kayıtlı yayın bilgisi deneniyor.")
+                    }
+                    require(code == HttpURLConnection.HTTP_OK) {
+                        "GitHub yayın kataloğu alınamadı (HTTP $code, sayfa $page)."
+                    }
+                    val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    require(body.length in 2..MAX_CATALOG_BYTES) {
+                        "GitHub yayın kataloğu boş veya beklenenden büyük."
+                    }
+                    val parsed = JSONArray(body)
+                    for (index in 0 until parsed.length()) {
+                        val item = parsed.optJSONObject(index) ?: continue
+                        merged.put(item)
+                        if (item.optBoolean("draft", false)) continue
+                        val tag = item.optString("tag_name").trim()
+                        val match = tagPattern.matchEntire(tag) ?: continue
+                        val version = match.groupValues.getOrNull(1) ?: continue
+                        val run = match.groupValues.getOrNull(2) ?: continue
+                        val expectedName = if (channel == "debug") {
+                            "HayalOS-debug-$version-ci.$run.apk"
+                        } else {
+                            "HayalOS-$version-ci.$run.apk"
+                        }
+                        val assets = item.optJSONArray("assets") ?: continue
+                        for (assetIndex in 0 until assets.length()) {
+                            val asset = assets.optJSONObject(assetIndex) ?: continue
+                            val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
+                            if (asset.optString("name") == expectedName &&
+                                asset.optString("state") == "uploaded" &&
+                                asset.optLong("size", 0L) in 1L..MAX_APK_BYTES &&
+                                digest.matches(Regex("[a-f0-9]{64}")) &&
+                                isTrustedAsset(asset.optString("browser_download_url")) &&
+                                isTrustedReleasePage(item.optString("html_url"))
+                            ) {
+                                foundUsableChannelRelease = true
+                                break
+                            }
+                        }
+                        if (foundUsableChannelRelease) break
+                    }
+                    if (foundUsableChannelRelease || parsed.length() < 100) break
+                } finally {
+                    connection?.disconnect()
                 }
-                if (foundChannelPage || parsed.length() < 100) break
-            } finally {
-                connection?.disconnect()
             }
+            require(foundUsableChannelRelease) {
+                "Bu kurulum kanalı için doğrulanmış APK bulunamadı. Yayın sayfaları tarandı."
+            }
+            require(merged.length() > 0) { "GitHub yayın kataloğunda yayın bulunamadı." }
+            val body = merged.toString()
+            require(body.length <= MAX_CATALOG_BYTES) { "GitHub yayın kataloğu beklenenden büyük." }
+            prefs.edit()
+                .putString("v2_release_catalog", body)
+                .putString("v2_release_catalog_channel", channel)
+                .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
+                .apply()
+            return merged to false
+        } catch (error: Exception) {
+            val cached = prefs.getString("v2_release_catalog", null)
+            val cachedChannel = prefs.getString("v2_release_catalog_channel", "")
+            val savedAt = prefs.getLong("v2_release_catalog_saved_at", 0L)
+            if (cachedChannel == channel && isFreshCache(cached, savedAt)) {
+                val parsedCache = runCatching { JSONArray(cached) }.getOrNull()
+                if (parsedCache != null && parsedCache.length() > 0) {
+                    prefs.edit().putString(
+                        "last_check_message",
+                        "GitHub'a erişilemedi; son doğrulanmış yayın kataloğu kullanılıyor."
+                    ).apply()
+                    return parsedCache to true
+                }
+            }
+            throw error
         }
-
-        require(merged.length() > 0) { "GitHub yayın kataloğunda yayın bulunamadı." }
-        val body = merged.toString()
-        require(body.length <= MAX_CATALOG_BYTES) { "GitHub yayın kataloğu beklenenden büyük." }
-        prefs.edit()
-            .putString("v2_release_catalog", body)
-            .putString("v2_release_catalog_channel", channel)
-            .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
-            .apply()
-        return merged to false
     }
 
     private fun isFreshCache(cached: String?, savedAt: Long): Boolean =

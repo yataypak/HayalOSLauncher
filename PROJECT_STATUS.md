@@ -192,3 +192,11 @@ Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. M
 - Kök neden: FocusBox içindeki doğrudan Icon/Text çocukları varsayılan Box hizalaması nedeniyle sol-üstte kalıyordu. Çember boyutları ve tema görünümü korunarak içerikler tam merkez hizalaması içine alındı.
 - Değişen dosyalar: UpdateCenter.kt, Pages.kt, TvHome.kt.
 - Kod commit edildiğinde derleme tetiklenecek; TV/telefon cihazında optik hizalama testi ayrıca bekliyor.
+
+
+## Güncelleme keşif düzeltmesi — 12.12.2026
+- GitHub Releases API sayfa 1'de yalnızca debug yayınları, sayfa 2'de imzalı ci yayınları bulunduğu gerçek API yanıtlarıyla doğrulandı.
+- Güncel imzalı yayın: v4.4.0-ci.2368; beklenen APK adı HayalOS-4.4.0-ci.2368.apk; SHA-256 bilgisi mevcut.
+- Güncelleme kataloğu taraması artık yalnızca doğru kanala ait etiket gördüğünde durmuyor; beklenen APK adı, uploaded durumu, dosya boyutu, SHA-256 ve güvenilir GitHub bağlantısı da doğrulanınca duruyor.
+- GitHub API erişim hatasında, aynı kurulum kanalına ait 7 gün içindeki son doğrulanmış katalog kullanılacak.
+- Build #2369 hizalama düzeltmesi için hâlâ devam ediyordu; bu yeni güncelleme keşif değişikliği ayrı derleme gerektirir. Cihaz doğrulaması henüz yapılmadı.
