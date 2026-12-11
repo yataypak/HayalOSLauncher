@@ -3669,13 +3669,15 @@ private fun IptvPlayerScreen(
         context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
     }
     // Player ve track selector içerik değişirken korunur; yalnızca medya kaynağı değiştirilir.
-    val trackSelector = remember(context) {
+    val preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
+    val preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
+    val trackSelector = remember(context, preferredAudioLanguages, preferredTextLanguages) {
         DefaultTrackSelector(context).apply {
-            // Kullanıcının sıralı ses ve altyazı dil tercihlerini parça seçicisine uygula.
+            // Dil tercihleri değiştiğinde yeni seçici oluşturulur; eski parça seçimi takılı kalmaz.
             setParameters(
                 buildUponParameters()
-                    .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
-                    .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
+                    .setPreferredAudioLanguages(*preferredAudioLanguages.toTypedArray())
+                    .setPreferredTextLanguages(*preferredTextLanguages.toTypedArray())
                     .build()
             )
         }
