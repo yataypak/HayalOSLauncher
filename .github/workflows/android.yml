@@ -18,8 +18,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Serialize publishing so builds cannot race while replacing the stable APK assets.
-  group: hayalos-${{ github.ref }}
+  # Keep every commit independently buildable; publishing retries handle asset-name races.
+  group: hayalos-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: false
 
 permissions:
