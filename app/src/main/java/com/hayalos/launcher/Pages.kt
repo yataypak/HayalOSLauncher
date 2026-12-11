@@ -2003,7 +2003,7 @@ private fun ThemePickerPreviewCard(theme: AppTheme, selected: Boolean, onClick: 
                     Spacer(Modifier.weight(1f))
                     Text("●  ●  ●", color = theme.hues.a.copy(alpha = .75f), fontSize = 5.sp)
                 }
-                if (design != null && design.card >= 15) {
+                if (design != null && !design.classicFamily) {
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.weight(1.5f).fillMaxHeight().clip(cardShape).background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .42f), theme.panelFill, theme.hues.b.copy(alpha = .34f))))) {
                             Column(Modifier.align(Alignment.CenterStart).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
