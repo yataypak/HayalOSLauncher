@@ -167,11 +167,12 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val checkedText = if (lastCheck > 0L) {
         SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck))
     } else "Henüz kontrol edilmedi"
-    val pendingInstall = installState in setOf("submitted", "awaiting_confirmation", "confirmation_blocked")
+    val pendingInstall = installState == "awaiting_confirmation"
     val updateActionLabel = when {
         installing -> "İndiriliyor"
         installState == "paused" -> "Devam et"
-        pendingInstall -> "Onayı aç"
+        installState == "permission_required" -> "İzin ver"
+        pendingInstall -> "Kurulum ekranı"
         else -> "Güncelle"
     }
 
@@ -274,7 +275,8 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     title = updateActionLabel,
                     subtitle = when {
                         installing -> "$installProgress%"
-                        pendingInstall -> "Android onayı"
+                        installState == "permission_required" -> "APK yükleme izni"
+                        pendingInstall -> "Android kurulum"
                         installState == "paused" -> "Kaldığı yerden"
                         else -> "Kur ve aç"
                     },
@@ -284,26 +286,23 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         pendingInstall -> 100
                         else -> 0
                     },
-                    enabled = isNewer && !checking && !installing && (pendingInstall || installState != "completed"),
+                    enabled = isNewer && !checking && !installing && (pendingInstall || installState == "permission_required" || installState != "completed"),
                     size = 86.dp,
                     accent = hues.a
                 ) {
                     if (release != null && isNewer && !installing) {
-                        if (pendingInstall) {
-                            val now = System.currentTimeMillis()
-                            val lastLaunch = prefs.getLong("install_confirmation_launch_at", 0L)
-                            if (now - lastLaunch < 6000L) {
-                                Toast.makeText(context, "Kurulum onayı az önce açıldı. Android penceresini tamamla.", Toast.LENGTH_SHORT).show()
-                            } else {
-                                val saved = prefs.getString("install_confirmation_intent", null)
-                                runCatching {
-                                    require(!saved.isNullOrBlank()) { "Android kurulum onayı henüz oluşmadı. Birkaç saniye sonra tekrar dene." }
-                                    prefs.edit().putLong("install_confirmation_launch_at", now).apply()
-                                    val confirmation = Intent.parseUri(saved, Intent.URI_INTENT_SCHEME)
-                                    confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                    context.startActivity(confirmation)
-                                }.onFailure { Toast.makeText(context, it.message ?: "Kurulum onayı açılamadı.", Toast.LENGTH_LONG).show() }
-                            }
+                        if (installState == "permission_required") {
+                            val permissionIntent = Intent(
+                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + context.packageName)
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(permissionIntent) }
+                                .onFailure { Toast.makeText(context, "APK yükleme izni ayarları açılamadı.", Toast.LENGTH_LONG).show() }
+                        } else if (pendingInstall) {
+                            val message = HayalUpdaterEngine.launchPendingInstall(context)
+                            installMessage = message
+                            installState = prefs.getString("install_state", "awaiting_confirmation").orEmpty()
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                         } else {
                             installing = true
                             installProgress = 0
