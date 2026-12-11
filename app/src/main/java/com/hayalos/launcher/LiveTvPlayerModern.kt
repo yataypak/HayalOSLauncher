@@ -131,6 +131,8 @@ internal fun LiveTvCinemaPlayerModern(
     var playing by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf("") }
+    var reconnectAttempt by remember { mutableIntStateOf(0) }
+    var reconnectToken by remember { mutableIntStateOf(0) }
     var activityToken by remember { mutableIntStateOf(0) }
     val firstChannelFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
@@ -150,13 +152,25 @@ internal fun LiveTvCinemaPlayerModern(
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+                if (isPlaying) {
+                    reconnectAttempt = 0
+                    playbackError = ""
+                }
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 loading = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
             }
             override fun onPlayerError(error: PlaybackException) {
-                playbackError = error.localizedMessage ?: "Yayın açılamadı"
                 loading = false
+                if (IptvPreferences.autoReconnect(context) && reconnectAttempt < 3) {
+                    reconnectAttempt += 1
+                    playbackError = "Bağlantı koptu. Yeniden bağlanılıyor ($reconnectAttempt/3)…"
+                    reconnectToken += 1
+                } else {
+                    playbackError = "Yayın açılamadı. Kaynağı veya internet bağlantısını kontrol edip yeniden deneyin."
+                }
             }
         }
         player.addListener(listener)
@@ -175,6 +189,16 @@ internal fun LiveTvCinemaPlayerModern(
         controlsVisible = true
         activityToken++
     }
+    LaunchedEffect(reconnectToken) {
+        if (reconnectToken > 0) {
+            delay(1200L * reconnectAttempt.coerceAtLeast(1))
+            playbackError = ""
+            loading = true
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+
     LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, activityToken, playing) {
         if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && playing) {
             delay(6500)
@@ -275,7 +299,8 @@ internal fun LiveTvCinemaPlayerModern(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    setKeepContentOnPlayerReset(true)
                     resizeMode = when (aspectMode) {
                         1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                         2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -388,6 +413,10 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                         ModernPlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent) {
                             runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }
+                            revealControls()
+                        }
+                        ModernPlayerAction("KALİTE", Icons.Rounded.HighQuality, accent) {
+                            runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }
                             revealControls()
                         }
                         ModernPlayerAction("GÖRÜNTÜ", Icons.Rounded.AspectRatio, accent) {
