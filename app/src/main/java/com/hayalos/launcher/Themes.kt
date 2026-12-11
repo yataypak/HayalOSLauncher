@@ -156,7 +156,7 @@ val Themes = listOf(
     visualTheme("game-arena", "OYUN ARENASI", "Oyun • Piksel dokusu ve enerji alanı", AmberFamily, 10),
     visualTheme("sunset-horizon", "GÜN BATIMI", "Manzara • Sıcak ufuk ve dağlar", AmberFamily),
 
-    // Yeni HayalOS TV serisi: ilk iki yerleşim referans ekranlardan, diğerleri özgün düzenlerden türetilir.
+    // Yeni HayalOS TV serisi: on tema eski tema kimliklerinden bağımsızdır.
     visualTheme("hayal-reference-one", "HAYALOS SIGNATURE", "Referans 01 • Üst gezinme ve sinematik içerik rafları", Hues("Signature", Color(0xFFD8B978), Color(0xFF344B68), Color(0xFFE9DFC6)), 11),
     visualTheme("hayal-reference-two", "HAYALOS ATELIER", "Referans 02 • Arama odaklı premium ana ekran", Hues("Atelier", Color(0xFFC9D1DA), Color(0xFF40546B), Color(0xFFE7D8B5)), 12),
     visualTheme("hayal-nova", "NOVA PRIME", "Geniş sinematik karşılama ve dengeli uygulama rafı", Hues("Nova", Color(0xFFD6C08E), Color(0xFF42546A), Color(0xFFECE5D7)), 13),
