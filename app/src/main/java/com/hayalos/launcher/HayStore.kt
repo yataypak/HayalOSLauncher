@@ -366,6 +366,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var showCatalogShelves by rememberSaveable { mutableStateOf(prefs.getBoolean("show_catalog_shelves", true)) }
     var autoLoadCatalog by rememberSaveable { mutableStateOf(prefs.getBoolean("auto_load_catalog", true)) }
     var downloadHistoryLimit by rememberSaveable { mutableIntStateOf(prefs.getInt("download_history_limit", 30).coerceIn(10, 50)) }
+    var catalogColumnsMode by rememberSaveable { mutableStateOf(prefs.getString("catalog_columns_mode", "auto").orEmpty()) }
     var catalogSourceUrl by rememberSaveable { mutableStateOf(prefs.getString("tv_catalog_source", TvStoreSourcePresets.first().url).orEmpty()) }
     var savedCatalogSources by remember {
         mutableStateOf(prefs.getStringSet("tv_catalog_sources", setOf(TvStoreSourcePresets.first().url))?.toSet().orEmpty())
@@ -752,6 +753,16 @@ fun HayStorePage(onBack: () -> Unit) {
                             downloadHistoryLimit = values[(values.indexOf(downloadHistoryLimit).coerceAtLeast(0) + 1) % values.size]
                             prefs.edit().putInt("download_history_limit", downloadHistoryLimit).apply()
                         })
+                        GlassButton("Katalog kart sütunu: " + when (catalogColumnsMode) {
+                            "1" -> "Tek sütun"
+                            "2" -> "İki sütun"
+                            "3" -> "Üç sütun"
+                            else -> "Otomatik"
+                        }, Icons.Rounded.Apps, onClick = {
+                            val values = listOf("auto", "1", "2", "3")
+                            catalogColumnsMode = values[(values.indexOf(catalogColumnsMode).coerceAtLeast(0) + 1) % values.size]
+                            prefs.edit().putString("catalog_columns_mode", catalogColumnsMode).apply()
+                        })
                         GlassButton("Kataloğu şimdi yenile", Icons.Rounded.Refresh, onClick = { loadTvCatalog() })
                     }
                 }
@@ -1040,7 +1051,13 @@ fun HayStorePage(onBack: () -> Unit) {
                             else -> "TÜM MAĞAZA"
                         }, color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
                             fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        val catalogColumns = if (screenWidth >= 1200) 3 else if (screenWidth >= 650) 2 else 1
+                        val automaticCatalogColumns = if (screenWidth >= 1200) 3 else if (screenWidth >= 650) 2 else 1
+                        val catalogColumns = when (catalogColumnsMode) {
+                            "1" -> 1
+                            "2" -> if (screenWidth >= 650) 2 else 1
+                            "3" -> if (screenWidth >= 1200) 3 else if (screenWidth >= 650) 2 else 1
+                            else -> automaticCatalogColumns
+                        }
                         visibleCatalogApps.take(catalogVisibleLimit).chunked(catalogColumns).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 appRow.forEach { app ->
