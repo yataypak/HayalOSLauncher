@@ -576,10 +576,10 @@ internal object HayalUpdateManager {
             .setSmallIcon(R.drawable.ic_hayalos)
             .setContentTitle(title).setContentText(detail)
             .setContentIntent(pending).setOnlyAlertOnce(true).setOngoing(ongoing)
+            .setAutoCancel(!ongoing)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
         if (progress in 0..100 && ongoing) builder.setProgress(100, progress, false)
         NotificationManagerCompat.from(context).notify(4303, builder.build())
-        if (!ongoing) NotificationManagerCompat.from(context).cancel(4303)
     }
 
     private fun saveInstallState(prefs: android.content.SharedPreferences, state: String, message: String) {
