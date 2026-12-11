@@ -115,14 +115,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(context)) }
     var shareDiagnostics by remember { mutableStateOf(HayalDiagnostics.shareConsent(context)) }
 
-    DisposableEffect(context) {
-        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { refreshKey++ }
-        }
-        runCatching { connectivity?.registerDefaultNetworkCallback(callback) }
-        onDispose { runCatching { connectivity?.unregisterNetworkCallback(callback) } }
-    }
+    // Ağ bağlantısı değişince otomatik sürüm taraması yapılmaz; yalnızca kontrol düğmesi taramayı başlatır.
 
     LaunchedEffect(refreshKey) {
         checking = true
