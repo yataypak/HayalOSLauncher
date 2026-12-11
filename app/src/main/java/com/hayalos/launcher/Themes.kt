@@ -94,7 +94,8 @@ val Themes = listOf(
     AppTheme("mosaic-ruby", "KRALİYET MORU", "Asil mor ve lavanta tonları", Hues("Kraliyet Moru", Color(0xFFB59CFF), Color(0xFF6544A5), Color(0xFFDED0FF)), Color(0xCC151D2B), Color(0x66B59CFF), Color(0x336544A5), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("mosaic-violet", "ZÜMRÜT YEŞİLİ", "Canlı zümrüt ve koyu yeşil tonları", Hues("Zümrüt Yeşili", Color(0xFF49D69A), Color(0xFF176B55), Color(0xFFB9F4D6)), Color(0xCC151D2B), Color(0x6649D69A), Color(0x33176B55), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("horizon", "BORDO", "Derin bordo ve yakut tonları", Hues("Bordo", Color(0xFFF06A82), Color(0xFF8E2744), Color(0xFFFFC0CC)), Color(0xCC151D2B), Color(0x66F06A82), Color(0x338E2744), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Turkuaz", Color(0xFF48D5CF), Color(0xFF187C80), Color(0xFFB5F6EF)), Color(0xCC151D2B), Color(0x6648D5CF), Color(0x33187C80), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2)
+    AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Turkuaz", Color(0xFF48D5CF), Color(0xFF187C80), Color(0xFFB5F6EF)), Color(0xCC151D2B), Color(0x6648D5CF), Color(0x33187C80), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("glass-label", "CAM ETİKET", "Ana tema görünümü ve cam efektli kategori etiketleri", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
