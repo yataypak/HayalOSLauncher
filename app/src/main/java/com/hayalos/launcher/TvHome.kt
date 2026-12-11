@@ -1889,39 +1889,83 @@ private fun MosaicContentShelf(
     val shelfCardHeight = if (compact) 66.dp else 100.dp
     val shelfCategoryHeight = if (compact) 16.dp else 25.dp
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
+    val shelfIcon = when (categoryType) {
+        "movie" -> Icons.Rounded.Movie
+        "series" -> Icons.Rounded.AutoAwesome
+        "live" -> Icons.Rounded.LiveTv
+        else -> Icons.Rounded.Movie
+    }
+    val shelfKicker = when (categoryType) {
+        "movie" -> "SİNEMA"
+        "series" -> "SEZONLAR"
+        "live" -> "CANLI YAYIN"
+        else -> ""
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Raf başlığı: dikey şerit yerine okunaklı, yatay ve sinematik başlık plakası.
-        Column(
-            Modifier.width(if (compact) 76.dp else 112.dp).height(shelfContentHeight)
-                .clip(RoundedCornerShape(9.dp))
+        // Her raf için kendine özgü ikon rozeti ve sinematik başlık plakası.
+        Box(
+            Modifier.width(if (compact) 82.dp else 124.dp).height(shelfContentHeight)
+                .clip(RoundedCornerShape(10.dp))
                 .background(
                     Brush.horizontalGradient(
-                        listOf(shelfAccent.copy(alpha = .18f), shelfAccent.copy(alpha = .055f), Color.Transparent)
+                        listOf(shelfAccent.copy(alpha = .20f), shelfAccent.copy(alpha = .075f), Color.Transparent)
                     )
                 )
-                .border(1.dp, shelfAccent.copy(alpha = .28f), RoundedCornerShape(9.dp))
-                .padding(start = if (compact) 8.dp else 11.dp, end = 5.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.Start
+                .border(1.dp, shelfAccent.copy(alpha = .34f), RoundedCornerShape(10.dp))
+                .padding(horizontal = if (compact) 6.dp else 9.dp, vertical = 5.dp)
         ) {
+            Row(
+                Modifier.align(Alignment.CenterStart).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
+            ) {
+                Box(
+                    Modifier.size(if (compact) 25.dp else 34.dp)
+                        .clip(HayalCategoryRibbonShape())
+                        .background(
+                            Brush.linearGradient(
+                                listOf(shelfAccent.copy(alpha = .95f), shelfAccent.copy(alpha = .42f))
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = .42f), HayalCategoryRibbonShape()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        shelfIcon,
+                        contentDescription = title,
+                        tint = Color(0xFF101722),
+                        modifier = Modifier.size(if (compact) 15.dp else 20.dp)
+                    )
+                }
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        title,
+                        color = Color.White,
+                        fontSize = if (compact) 8.5.sp else 12.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = if (compact) .25.sp else .8.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        shelfKicker,
+                        modifier = Modifier.padding(top = 3.dp),
+                        color = shelfAccent,
+                        fontSize = if (compact) 5.sp else 6.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = if (compact) .55.sp else .9.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
             Box(
-                Modifier.width(if (compact) 25.dp else 34.dp).height(3.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Brush.horizontalGradient(listOf(shelfAccent, shelfAccent.copy(alpha = .28f))))
-            )
-            Text(
-                title,
-                modifier = Modifier.padding(top = 6.dp),
-                color = Color.White,
-                fontSize = if (compact) 9.5.sp else 12.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = if (compact) .7.sp else 1.15.sp,
-                maxLines = 1,
-                softWrap = false
-            )
-            Box(
-                Modifier.padding(top = 5.dp).width(if (compact) 17.dp else 24.dp).height(1.dp)
-                    .background(shelfAccent.copy(alpha = .72f))
+                Modifier.align(Alignment.BottomStart).padding(start = 1.dp, bottom = 1.dp)
+                    .width(if (compact) 19.dp else 28.dp).height(1.5.dp)
+                    .background(Brush.horizontalGradient(listOf(shelfAccent, Color.Transparent)))
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
