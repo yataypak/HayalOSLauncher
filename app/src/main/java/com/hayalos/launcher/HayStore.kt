@@ -756,7 +756,7 @@ fun HayStorePage(onBack: () -> Unit) {
                         GlassButton("Katalog kart sütunu: " + when (catalogColumnsMode) {
                             "1" -> "Tek sütun"
                             "2" -> "İki sütun"
-                            "3" -> "Üç sütun"
+                            "3" -> "En fazla üç sütun"
                             else -> "Otomatik"
                         }, Icons.Rounded.Apps, onClick = {
                             val values = listOf("auto", "1", "2", "3")
