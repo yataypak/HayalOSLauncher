@@ -105,6 +105,9 @@ val LocalBrandName = compositionLocalOf { "HAYALOS" }
 val LocalBrandMark = compositionLocalOf { "H" }
 val LocalBrandTagline = compositionLocalOf { "BEYOND THE SCREEN" }
 
+/** Cam Etiket, ana temanın tüm temel yüzey ve renk davranışını aynen kullanır. */
+fun AppTheme.isBaseVisualTheme(): Boolean = id == "midnight" || id == "glass-label"
+
 /** Temaya ait cam yüzey. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -127,7 +130,7 @@ fun Panel(
     val accentIndex = widgetKey?.let { WidgetLayoutState.accent(it) } ?: -1
     val shapeIndex = widgetKey?.let { WidgetLayoutState.shapes[it] ?: 0 } ?: 0
     val corner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> 18.dp }
-    val palette = if (baseTheme.id == "midnight" && accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
+    val palette = if (baseTheme.isBaseVisualTheme() && accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
     val chosenAlpha = if (widgetKey != null) WidgetLayoutState.alpha(widgetKey) else baseTheme.panelFill.alpha.coerceIn(0f, 1f)
     val panelTheme = when {
         palette != null -> baseTheme.copy(
@@ -328,7 +331,7 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed
     val t = animated?.value ?: 0.8f
     val background = tvThemeBackground(theme.id)
     Canvas(Modifier.fillMaxSize()) {
-        drawRect(if (theme.id == "midnight") background.base else themeColor(background.base, theme))
+        drawRect(if (theme.isBaseVisualTheme()) background.base else themeColor(background.base, theme))
         background.glows.forEachIndexed { index, glow ->
             val drift = if (animate) sin(t + index * 1.7f) * 0.018f else 0f
             val center = Offset(size.width * (glow.x + drift), size.height * glow.y)
