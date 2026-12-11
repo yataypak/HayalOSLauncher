@@ -201,7 +201,7 @@ fun ThemeWallpaperLayer(theme: AppTheme) {
     Box(Modifier.fillMaxSize()) {
         coil.compose.AsyncImage(
             model = request,
-            contentDescription = "Tema duvar kâğıdı: ${theme.name}",
+            contentDescription = "Tema duvar kâğıdı: ${theme.title}",
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
             alpha = 0.34f
