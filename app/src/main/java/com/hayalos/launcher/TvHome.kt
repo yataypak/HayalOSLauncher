@@ -1273,7 +1273,8 @@ private data class MosaicMediaEntry(
 @Composable
 private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val glassTheme = LocalTheme.current.id == "glass-label"
+    val oceanTheme = LocalTheme.current.id == "ember"
+    val themedGlass = oceanTheme || LocalTheme.current.id == "glass-label"
     val themeHues = LocalTheme.current.hues
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -1513,9 +1514,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 onClick = { openHomeMediaEntry(featured) }
             ) { focused ->
                 SideEffect { featuredFocused = focused }
-                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
-                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (glassTheme) themeHues.b.copy(alpha = .58f) else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))) {
+                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .58f) else Color.White.copy(alpha = .12f), RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))) {
                     if (featured?.artwork?.isNotBlank() == true) {
                         AsyncImage(model = featured.artwork, contentDescription = featured.title,
                             modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -1544,8 +1545,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
-                            .background(if (glassTheme) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else Brush.linearGradient(listOf(Color(0xFF222633).copy(alpha = .92f), Color(0xFF222633).copy(alpha = .92f))))
-                            .border(1.dp, if (glassTheme) accent.copy(alpha = .85f) else Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
+                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else Brush.linearGradient(listOf(Color(0xFF222633).copy(alpha = .92f), Color(0xFF222633).copy(alpha = .92f))))
+                            .border(1.dp, if (themedGlass) accent.copy(alpha = .85f) else Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
@@ -1558,8 +1559,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         onClick = { if (featuredItems.size > 1) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }
                     ) { arrowFocused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50))
-                            .background(if (glassTheme) Brush.linearGradient(listOf(accent.copy(alpha = if (arrowFocused) .95f else .30f), themeHues.b.copy(alpha = .42f))) else Brush.linearGradient(listOf(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f), if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))))
-                            .border(1.dp, if (glassTheme) accent.copy(alpha = .85f) else Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
+                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (arrowFocused) .95f else .30f), themeHues.b.copy(alpha = .42f))) else Brush.linearGradient(listOf(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f), if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))))
+                            .border(1.dp, if (themedGlass) accent.copy(alpha = .85f) else Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
                             contentAlignment = Alignment.Center) {
                             Text("‹", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                         }
@@ -1570,8 +1571,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         onClick = { if (featuredItems.size > 1) featuredIndex = (featuredIndex + 1) % featuredItems.size }
                     ) { arrowFocused ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50))
-                            .background(if (glassTheme) Brush.linearGradient(listOf(accent.copy(alpha = if (arrowFocused) .95f else .30f), themeHues.c.copy(alpha = .42f))) else Brush.linearGradient(listOf(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f), if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))))
-                            .border(1.dp, if (glassTheme) accent.copy(alpha = .85f) else Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
+                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (arrowFocused) .95f else .30f), themeHues.c.copy(alpha = .42f))) else Brush.linearGradient(listOf(if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f), if (arrowFocused) accent.copy(alpha = .92f) else Color.Black.copy(alpha = .52f))))
+                            .border(1.dp, if (themedGlass) accent.copy(alpha = .85f) else Color.White.copy(alpha = if (arrowFocused) .9f else .28f), RoundedCornerShape(50)),
                             contentAlignment = Alignment.Center) {
                             Text("›", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                         }
@@ -1591,8 +1592,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
             Column(Modifier.weight(2.08f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(if (glassTheme) Brush.verticalGradient(listOf(themeHues.a, themeHues.b)) else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
-                    Text("İZLEMEYE DEVAM ET", color = if (glassTheme) themeHues.a else Color.White, fontSize = 8.sp,
+                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(if (themedGlass) Brush.verticalGradient(listOf(themeHues.a, themeHues.b)) else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
+                    Text("İZLEMEYE DEVAM ET", color = if (themedGlass) themeHues.a else Color.White, fontSize = 8.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
                 repeat(2) { row ->
@@ -1606,11 +1607,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                                        .background(if (glassTheme) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738), if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))))
-                                        .border(if (focused) 1.8.dp else 1.dp, if (focused) accent else if (glassTheme) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
+                                        .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738), if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))))
+                                        .border(if (focused) 1.8.dp else 1.dp, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))
                                         .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
-                                            .background(if (glassTheme) Brush.linearGradient(listOf(themeHues.b.copy(alpha = .22f), Color(0xFF152234))) else Brush.linearGradient(listOf(Color(0xFF26364A), Color(0xFF26364A)))), contentAlignment = Alignment.Center) {
+                                            .background(if (themedGlass) Brush.linearGradient(listOf(themeHues.b.copy(alpha = .22f), Color(0xFF152234))) else Brush.linearGradient(listOf(Color(0xFF26364A), Color(0xFF26364A)))), contentAlignment = Alignment.Center) {
                                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
@@ -1635,13 +1636,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     // veri yoksa hücreyi gizlemek yerine boş durum kartı göster.
                                     FocusBox(
                                         Modifier.weight(1f).fillMaxHeight(),
-                                        RoundedCornerShape(8.dp),
+                                        RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp),
                                         onClick = { ui.go("apps") }
                                     ) { focused ->
                                         Box(
-                                            Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                            Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))
                                                 .background(if (focused) accent.copy(alpha = .18f) else Color(0x771B2738))
-                                                .border(1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp)),
+                                                .border(1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally,
@@ -1660,7 +1661,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     val mediaEntry = entry.third
                                     FocusBox(
                                         Modifier.weight(1f).fillMaxHeight(),
-                                        RoundedCornerShape(8.dp),
+                                        RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp),
                                         onClick = {
                                             when (type) {
                                                 "app", "game" -> app?.let { ui.open(it) }
@@ -1671,9 +1672,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             }
                                         }
                                     ) { focused ->
-                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))
                                             .background(if (focused) accent.copy(alpha = .22f) else Color(0xAA1B2738))
-                                            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(8.dp))) {
+                                            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))) {
                                             when (type) {
                                                 "app", "game" -> if (app != null) {
                                                     Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
