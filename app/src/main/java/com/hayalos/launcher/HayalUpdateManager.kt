@@ -494,6 +494,14 @@ internal object HayalUpdateManager {
         prefs.edit().putString("download_history_json", next.toString()).apply()
     }
 
+    internal fun recordInstallOutcome(context: Context, state: String, message: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val rows = runCatching { org.json.JSONArray(prefs.getString("download_history_json", "[]")) }.getOrDefault(org.json.JSONArray())
+        if (rows.length() == 0) return
+        val first = rows.optJSONObject(0) ?: return
+        first.put("state", state).put("message", message.take(500)).put("updatedAt", System.currentTimeMillis())
+        prefs.edit().putString("download_history_json", rows.toString()).apply()
+    }
     internal fun downloadHistory(context: Context): List<DownloadHistoryEntry> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("download_history_json", "[]")
         val rows = runCatching { org.json.JSONArray(raw) }.getOrDefault(org.json.JSONArray())
@@ -744,6 +752,8 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
                 prefs.edit().putString("install_confirmation_intent", confirmation.toUri(Intent.URI_INTENT_SCHEME)).apply()
                 confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 save(prefs, "awaiting_confirmation", "Android kurulum onayı bekleniyor.")
+                HayalUpdateManager.recordInstallOutcome(context, "awaiting_confirmation", "Android kurulum onayı bekleniyor.")
+                HayalUpdateManager.notifyProgress(context, "HayalOS kuruluma hazır", "Android kurulum onayı bekleniyor.", 100, false)
                 runCatching { context.startActivity(confirmation) }.onFailure {
                     save(prefs, "confirmation_blocked", "Android kurulum ekranı açılamadı. Bildirimden veya Güncelleme Merkezi'nden devam et.")
                 }
@@ -752,6 +762,8 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> {
                 prefs.edit().remove("install_confirmation_intent").apply()
                 save(prefs, "completed", "HayalOS güncellemesi başarıyla kuruldu.")
+                HayalUpdateManager.recordInstallOutcome(context, "completed", "HayalOS güncellemesi başarıyla kuruldu.")
+                HayalUpdateManager.notifyProgress(context, "HayalOS güncellendi", "Kurulum başarıyla tamamlandı.", 100, false)
                 runCatching {
                     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
                     launch?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -770,7 +782,10 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
                     else -> "Android kurulumu başarısız oldu (kod: $status)."
                 }
                 prefs.edit().remove("install_confirmation_intent").apply()
-                save(prefs, "failed", reason + if (detail.isNotBlank()) " Ayrıntı: $detail" else "")
+                val message = reason + if (detail.isNotBlank()) " Ayrıntı: $detail" else ""
+                save(prefs, "failed", message)
+                HayalUpdateManager.recordInstallOutcome(context, "failed", message)
+                HayalUpdateManager.notifyProgress(context, "HayalOS kurulumu başarısız", message, 0, false)
             }
         }
     }
