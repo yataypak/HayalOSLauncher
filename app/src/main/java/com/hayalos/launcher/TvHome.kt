@@ -1427,7 +1427,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         if (item == null) { ui.go("iptv"); return }
         when (item.kind) {
             "store" -> ui.go("store")
-            "game" -> if (!launchPkg(context, item.packageName)) ui.go("games")
+            "game" -> if (item.packageName.isBlank() || !launchPkg(context, item.packageName)) ui.go("games")
             "live" -> {
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank())
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
