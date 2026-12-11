@@ -44,7 +44,12 @@
   - Not: Market Merkezi açıldığında ayrıca anlık piyasa verisi alıyor; üst çubuk döviz akışı periyodik feed kullanıyor.
 - [x] Hızlı ayarlar ve bildirim ekranının hedeflerini kod üzerinden denetle. Wi-Fi/Bluetooth yönetimi sistem ayarlarına gider; ses seviyesi uygulama içinden ayarlanır.
 - [ ] TV/telefon üzerinde üst menü, durum araçları, hızlı ayarlar ve bildirim paneli için gerçek cihaz testi.
-- [ ] Afiş, film, dizi, kanal ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
+- [~] Afiş, film, dizi, kanal ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
+- [x] Devam Et TV Provider kartları için doğrudan içerik bağlantısı düzeltildi: varsa `intentUri` açılıyor, açılamazsa uygulama paketi yedeği kullanılıyor.
+  - Dosya: `app/src/main/java/com/hayalos/launcher/TvHome.kt`
+  - Commit: `c5231ff11e60912f44f8547955de1dce611444ac`
+  - Build #2359: Run ID `48874026539`, son kontrol `in_progress`.
+  - Gerçek cihaz testi bekliyor.
 - [ ] Dock, uygulama kısayolları ve D-pad odak sırasını denetle.
 - [ ] Taşma, kırpılma, yanlış hizalama, okunabilirlik ve ekran boyutu sorunlarını düzelt.
 - [ ] Ana sayfa denetimi tamamlanınca Ayarlar aşamasına geç.
@@ -56,8 +61,8 @@ Durum: Kod denetimi sürüyor; cihaz testi bekliyor.
 - [x] Üst menü hedefleri ve Ara/SU ayrımı
 - [x] Saat, hava durumu, döviz, altın/Bitcoin, namaz, hızlı ayarlar ve bildirim akışlarının kod denetimi
 - [ ] Ara ekranının arama kapsamını değerlendir (şu an kurulu uygulamaları arıyor)
-- [ ] Afişler ve medya içerik kartları
-- [ ] Film / Dizi / Kanal / Devam Et alanları
+- [~] Afişler ve medya içerik kartları
+- [~] Film / Dizi / Kanal / Devam Et alanları
 - [ ] Uygulama kısayolları ve dock
 - [ ] Tema bütünlüğü, boşluklar, hizalama ve tipografi
 - [ ] Kumanda odak sırası ve dokunmatik hareketler
@@ -146,8 +151,9 @@ Durum: Bekliyor.
 - #2356 — HayStore APK imza doğrulaması: başarılı.
 - #2357 — HayStore imza düzeltmesi tetikleyici derlemesi: başarılı.
 - #2358 — Ana sayfa Ara/SU ayrımı: Debug + imzalı Release başarılı; gerçek cihaz testi bekliyor.
+- #2359 — Devam Et TV içerik bağlantısı: derleme devam ediyor.
 - Son UI commit: `c786d2ce5457cf389a08f90bf4d91d823e3d441d`
 - Takip dosyası güncellemesi, uygulama kaynaklarını değiştirmez ve APK derlemesi tetiklemez.
 
 ## Son oturum notu
-Build #2358 tamamlandı. Üst menü, durum çubuğu araçları, hızlı ayarlar ve bildirim yönlendirmeleri kod üzerinden kontrol edildi. Sıradaki görev: Ana sayfa medya kartlarının veri kaynaklarını, boş durumlarını, posterleri ve açılma davranışını denetle. Tema ve onaylı tasarım korunacak.
+Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. Medya kartı denetiminde TV Provider kartlarının intent_uri bağlantısını kullanmama sorunu bulundu ve düzeltildi (c5231ff). Build #2359 devam ediyor. Sıradaki görev: medya kartlarının veri kaynakları, boş durumları, posterleri ve açılma davranışını denetlemeyi sürdür. Tema ve onaylı tasarım korunacak.
