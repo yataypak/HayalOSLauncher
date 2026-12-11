@@ -1563,6 +1563,17 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
+        AppRowPanel(
+            ui,
+            "UYGULAMALAR",
+            (ui.favorites + ui.top + ui.apps).distinctBy { it.pkg },
+            "Yüklü uygulamalar burada otomatik gösterilir.",
+            Modifier.fillMaxWidth().height(if (compact) 58.dp else 78.dp),
+            if (compact) 28.dp else 40.dp,
+            action = "Tümünü gör",
+            onAction = { ui.goApps("Tümü") }
+        )
+        MosaicShelfDivider()
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider()
