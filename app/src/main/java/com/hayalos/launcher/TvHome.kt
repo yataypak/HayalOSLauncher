@@ -1268,6 +1268,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, layout
     val heroShape = panelSkin?.cardShape() ?: RoundedCornerShape(15.dp)
     val heroInnerShape = panelSkin?.cardShape() ?: RoundedCornerShape(13.dp)
     val detailShape = panelSkin?.badgeShape() ?: RoundedCornerShape(7.dp)
+    val detailBorderShape = panelSkin?.badgeShape() ?: RoundedCornerShape(8.dp)
     val quickShape = panelSkin?.cardShape() ?: RoundedCornerShape(8.dp)
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -1509,7 +1510,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, layout
                 SideEffect { featuredFocused = focused }
                 Box(Modifier.fillMaxSize().clip(heroInnerShape)
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
-                    .then(if (panelSkin != null) Modifier.themeSurfaceArtwork(panelTheme, panelSkin.artVariant) else Modifier)
                     .themeSurfaceArtwork(LocalTheme.current, 0)
                     .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), heroInnerShape)) {
                     if (featured?.artwork?.isNotBlank() == true) {
@@ -1603,8 +1603,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, layout
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(detailShape)
                                         .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
-                                        .then(if (panelSkin != null) Modifier.themeSurfaceArtwork(panelTheme, panelSkin.artVariant + 1) else Modifier)
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), detailShape)
+                                        .then(if (panelSkin != null) Modifier.themeSurfaceArtwork(panelTheme, panelSkin.artVariant + 1) else Modifier.themeSurfaceArtwork(panelTheme, 1))
+                                        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), detailBorderShape)
                                         .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
                                             .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
@@ -1646,7 +1646,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, layout
                                     ) { focused ->
                                         Box(Modifier.fillMaxSize().clip(quickShape)
                                             .background(if (focused) accent.copy(alpha = .22f) else Color(0xAA1B2738))
-                                            .then(if (panelSkin != null) Modifier.themeSurfaceArtwork(panelTheme, panelSkin.artVariant + 2) else Modifier)
+                                            .then(if (panelSkin != null) Modifier.themeSurfaceArtwork(panelTheme, panelSkin.artVariant + 2) else Modifier.themeSurfaceArtwork(panelTheme, 2))
                                             .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), quickShape)) {
                                             when (type) {
                                                 "app", "game" -> if (app != null) {
