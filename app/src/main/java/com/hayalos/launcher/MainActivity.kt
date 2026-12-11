@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -62,6 +64,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
+    private var updateNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private val suMicrophonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
             .edit().putBoolean("voice_allowed", granted).apply()
@@ -83,6 +86,16 @@ class MainActivity : ComponentActivity() {
         // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
         runCatching { PrayerReminderScheduler.scheduleNext(this) }
         runCatching { HayalUpdateManager.schedule(this) }
+        runCatching {
+            val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    runCatching { HayalUpdateManager.scheduleImmediateCheck(applicationContext) }
+                }
+            }
+            connectivity.registerDefaultNetworkCallback(callback)
+            updateNetworkCallback = callback
+        }
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val lastContentCheck = RemoteContentUpdates.lastCheck(applicationContext)
@@ -108,6 +121,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        updateNetworkCallback?.let { callback ->
+            runCatching { (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(callback) }
+        }
+        updateNetworkCallback = null
+        super.onDestroy()
     }
 
     override fun onResume() {
