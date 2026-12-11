@@ -85,15 +85,6 @@ internal object HayalUpdaterEngine {
         withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                    !context.packageManager.canRequestPackageInstalls()
-                ) {
-                    val message = "APK yükleme izni gerekli. Ayarlar bölümünden HayalOS için izin ver, ardından Güncelle düğmesine tekrar bas."
-                    prefs.edit().putString("install_state", "permission_required")
-                        .putString("install_message", message).apply()
-                    return@withContext message
-                }
-
                 require(release.apkSize in 1L..350L * 1024L * 1024L) {
                     "Yayın APK boyutu geçersiz."
                 }
@@ -136,6 +127,17 @@ internal object HayalUpdaterEngine {
                     .putString("pending_install_tag", release.tag)
                     .remove("install_confirmation_intent")
                     .apply()
+
+                // Unknown-app permission is required for installation, never for downloading.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !context.packageManager.canRequestPackageInstalls()
+                ) {
+                    val message = "APK indirildi ve doğrulandı. Kurmak için Ayarlar bölümünden HayalOS'a APK yükleme izni ver, ardından Güncelle düğmesine bas."
+                    prefs.edit().putString("install_state", "permission_required")
+                        .putString("install_message", message).apply()
+                    HayalUpdateManager.recordHistory(context, release, "awaiting_confirmation", message, 100)
+                    return@withContext message
+                }
 
                 when (val result = client.install(apk)) {
                     InstallResult.Launched -> {
