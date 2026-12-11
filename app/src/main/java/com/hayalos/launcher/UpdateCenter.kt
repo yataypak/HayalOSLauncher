@@ -429,7 +429,7 @@ private fun CircularUpdateAction(
             Column(
                 Modifier.fillMaxSize().clip(CircleShape)
                     .background(if (oceanTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) .42f else .27f), Color(0xFF10283A), theme.hues.b.copy(alpha = .24f), theme.hues.c.copy(alpha = .13f))) else Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .45f else .24f), Color(0xFF101B28), accent.copy(alpha = .12f))))
-                    .border(1.dp, if (oceanTheme) Brush.horizontalGradient(listOf(theme.hues.a, theme.hues.b, theme.hues.c, theme.hues.a)) else accent.copy(alpha = if (focused) 1f else .55f), CircleShape)
+                    .border(1.dp, if (oceanTheme) Brush.horizontalGradient(listOf(theme.hues.a, theme.hues.b, theme.hues.c, theme.hues.a)) else Brush.horizontalGradient(listOf(accent.copy(alpha = if (focused) 1f else .55f), accent.copy(alpha = if (focused) 1f else .55f))), CircleShape)
                     .padding(3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
