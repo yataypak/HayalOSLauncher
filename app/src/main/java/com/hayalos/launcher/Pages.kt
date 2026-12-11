@@ -44,6 +44,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -211,7 +212,7 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
     }
 }
 
-data class SRow(val title: String, val desc: String, val value: String, val onClick: () -> Unit)
+data class SRow(val title: String, val desc: String, val value: String, val onClick: () -> Unit, val section: String = "")
 
 object SettingsPresentationPrefs {
     private const val FILE_NAME = "hayalos_settings_ui"
@@ -248,8 +249,21 @@ fun SettingsList(
         verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
         contentPadding = PaddingValues(vertical = 4.dp)
     ) {
-        items(rows) { r ->
-            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(if (compactCards) 13.dp else 16.dp), onClick = r.onClick) { f ->
+        itemsIndexed(rows) { index, r ->
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (r.section.isNotBlank() && (index == 0 || rows[index - 1].section != r.section)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 4.dp, top = if (index == 0) 2.dp else 10.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.width(3.dp).height(17.dp).clip(CircleShape).background(h.a))
+                        Spacer(Modifier.width(8.dp))
+                        Text(r.section.uppercase(TrLocale), color = h.a, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                        Spacer(Modifier.width(9.dp))
+                        Box(Modifier.weight(1f).height(1.dp).background(h.a.copy(alpha = .20f)))
+                    }
+                }
+                FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(if (compactCards) 13.dp else 16.dp), onClick = r.onClick) { f ->
                 Row(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
@@ -300,6 +314,38 @@ fun SettingsList(
                 }
             }
         }
+    }
+}
+
+private fun settingsSectionFor(tab: Int, title: String): String {
+    val t = title.lowercase(TrLocale)
+    return when (tab) {
+        1 -> if (t.contains("tema") || t.contains("duvar")) "Tema ve arka plan" else "Arayüz ve erişilebilirlik"
+        2 -> if (t.contains("saat") || t.contains("tarih") || t.contains("hava")) "Saat ve bilgi widget'ları" else "Ana ekran içeriği"
+        3 -> if (t.contains("namaz") || t.contains("kur'an")) "Özel widget'lar" else "Widget yerleşimi ve boyutları"
+        4 -> if (t.contains("favori") || t.contains("geçmiş") || t.contains("gizli") || t.contains("özel ad")) "Favoriler ve uygulama yönetimi" else "Uygulama görünümü ve sıralama"
+        5 -> if (t.contains("uygulama") || t.contains("sıra") || t.contains("varsayılana")) "Dock uygulamaları" else "Dock görünümü ve yerleşimi"
+        6 -> "Hazır akıllı sahneler"
+        7 -> if (t.contains("çocuk") || t.contains("ebeveyn")) "Çocuk profili ve içerik sınırları" else "Kullanıcı profilleri ve cihaz güvenliği"
+        8 -> "Kumanda ve tuş özelleştirme"
+        9 -> if (t.contains("profil") || t.contains("ses seviyesi")) "Ses profilleri" else "Açılış ve akıllı asistan"
+        10 -> if (t.contains("bildirim") || t.contains("kart")) "Bildirim merkezi ve görünümü" else "Android izinleri ve erişimler"
+        12 -> "Güncelleme ve sürüm kontrolü"
+        13 -> if (t.contains("yedek") || t.contains("dışa") || t.contains("içe")) "Yedekleme ve geri yükleme" else "Yedek kapsamı"
+        14 -> when {
+            t.contains("performance") || t.contains("kılavuz") || t.contains("hakkımızda") || t.contains("iletişim") || t.contains("durumu") -> "HayalOS araçları ve bilgiler"
+            t.contains("ağ") || t.contains("vpn") || t.contains("kablosuz") -> "Ağ ve bağlantı"
+            t.contains("görüntü") || t.contains("ekran") || t.contains("yazı") -> "Ekran ve görüntü"
+            t.contains("tarih") || t.contains("dil") || t.contains("klavye") -> "Dil, saat ve giriş"
+            else -> "Cihaz ve sistem yönetimi"
+        }
+        15 -> when {
+            t.contains("izin") || t.contains("kaynak") || t.contains("merkezi") -> "IPTV kaynakları ve erişim"
+            t.contains("türkçe") || t.contains("ekranı") || t.contains("kanal") || t.contains("sırala") -> "Dil, kanal ve görüntü"
+            else -> "Oynatıcı ve yayın davranışı"
+        }
+        16 -> if (t.contains("kart") || t.contains("açıklama") || t.contains("kategori") || t.contains("oyuncu sayısı")) "Oyun görünümü" else "Oyun kuralları ve zorluk"
+        else -> "Genel ayarlar"
     }
 }
 
@@ -1810,11 +1856,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
     }
 
+    val groupedRows = remember(rows, tab) {
+        rows.map { row -> row.copy(section = settingsSectionFor(tab, row.title)) }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 620.dp
-        val filteredRows = remember(rows, settingQuery) {
+        val filteredRows = remember(groupedRows, settingQuery) {
             val query = settingQuery.trim()
-            if (query.isEmpty()) rows else rows.filter {
+            if (query.isEmpty()) groupedRows else groupedRows.filter {
                 it.title.contains(query, ignoreCase = true) || it.desc.contains(query, ignoreCase = true) || it.value.contains(query, ignoreCase = true)
             }
         }
@@ -1822,8 +1872,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tabs.getOrNull(tab - 1) ?: "Ayarlar", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("${filteredRows.size} seçenek • Değişiklikler otomatik kaydedilir", color = Ink.muted, fontSize = 9.sp)
+                        Text(tabs.getOrNull(tab - 1) ?: "Ayarlar", color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${filteredRows.size} ayar • Değişiklikler otomatik kaydedilir", color = Ink.muted, fontSize = 9.sp)
                     }
                     Box(Modifier.width(46.dp).height(3.dp).clip(RoundedCornerShape(3.dp))
                         .background(Brush.horizontalGradient(listOf(LocalTheme.current.hues.a, LocalTheme.current.hues.b))))
