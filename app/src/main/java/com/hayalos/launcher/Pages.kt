@@ -1308,6 +1308,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val gameShowInstalledGames = remember(gameSettingsRevision) { HayalGamePrefs.showInstalledGames(ctx) }
     val gameFavoritesFirst = remember(gameSettingsRevision) { HayalGamePrefs.favoritesFirst(ctx) }
     val gameShowSearch = remember(gameSettingsRevision) { HayalGamePrefs.showSearch(ctx) }
+    val gameShowLastPlayed = remember(gameSettingsRevision) { HayalGamePrefs.showLastPlayed(ctx) }
+    val gameShowControlTags = remember(gameSettingsRevision) { HayalGamePrefs.showControlTags(ctx) }
     var soundSettingsRevision by remember { mutableIntStateOf(0) }
     val soundStandardLevel = remember(soundSettingsRevision) { advanced.soundLevel("standard") }
     val soundCinemaLevel = remember(soundSettingsRevision) { advanced.soundLevel("cinema") }
@@ -1771,6 +1773,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             },
             SRow("Oyun arama alanı", "Oyun adı ve kategorisine göre arama alanını gösterir veya gizler", onOff(gameShowSearch)) {
                 HayalGamePrefs.setShowSearch(ctx, !gameShowSearch); gameSettingsRevision++
+            },
+            SRow("Son oynanan oyunu göster", "Oyun merkezinde son açtığın oyuna hızlı devam kartını gösterir", onOff(gameShowLastPlayed)) {
+                HayalGamePrefs.setShowLastPlayed(ctx, !gameShowLastPlayed); gameSettingsRevision++
+            },
+            SRow("Kumanda ve gamepad etiketleri", "Oyun merkezinde desteklenen kontrol türü rozetlerini gösterir", onOff(gameShowControlTags)) {
+                HayalGamePrefs.setShowControlTags(ctx, !gameShowControlTags); gameSettingsRevision++
             },
         )
         14 -> listOf(
