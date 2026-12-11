@@ -389,7 +389,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 }
 
 @Composable
-private fun UpdateGlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun UpdateGlassCard(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(18.dp))
             .background(Brush.linearGradient(listOf(Color(0xE51B2B3A), Color(0xE9101D2A), Color(0xE5182632))))
