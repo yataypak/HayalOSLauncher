@@ -626,7 +626,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
                 "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
                 "keytest" -> KeyTestPage { page = "settings" }
-                    else -> HomeLayout(ui, theme)
+                    else -> when (theme.id) {
+                        // İlk iki düzen, kullanıcının gönderdiği iki premium referansın ayrı uygulama karşılıklarıdır.
+                        "hayal-reference-one" -> CinematicTvHome(ui)
+                        "hayal-reference-two" -> AetherGlassHome(ui)
+                        "hayal-nova" -> NovaPrimeHome(ui)
+                        "hayal-aether" -> TvOs26Home(ui)
+                        "hayal-noir" -> NoirLuxeHome(ui)
+                        "hayal-cinematic" -> CinematicTvHome(ui)
+                        "hayal-glass" -> WebOsHome(ui)
+                        "hayal-editorial" -> GoogleTvHome(ui)
+                        "hayal-horizon" -> TizenHome(ui)
+                        "hayal-control" -> ControlRoomHome(ui)
+                        else -> HomeLayout(ui, theme)
+                    }
                 }
             }
             sheet?.let { app ->
