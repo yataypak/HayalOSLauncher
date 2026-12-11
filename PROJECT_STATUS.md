@@ -44,6 +44,9 @@
   - Not: Market Merkezi açıldığında ayrıca anlık piyasa verisi alıyor; üst çubuk döviz akışı periyodik feed kullanıyor.
 - [x] Hızlı ayarlar ve bildirim ekranının hedeflerini kod üzerinden denetle. Wi-Fi/Bluetooth yönetimi sistem ayarlarına gider; ses seviyesi uygulama içinden ayarlanır.
 - [ ] TV/telefon üzerinde üst menü, durum araçları, hızlı ayarlar ve bildirim paneli için gerçek cihaz testi.
+- [x] Kanallar rafında favori yoksa kullanılabilir IPTV kanallarını göster; favoriler varsa favorileri öne al.
+  - Commit: `58acf0b51bf32111ec7263a32b8589f59f93fb25`
+  - Build #2360: Run ID `48874884412`, derleme devam ediyor.
 - [~] Afiş, film, dizi, kanal ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
 - [x] Devam Et TV Provider kartları için doğrudan içerik bağlantısı düzeltildi: varsa `intentUri` açılıyor, açılamazsa uygulama paketi yedeği kullanılıyor.
   - Dosya: `app/src/main/java/com/hayalos/launcher/TvHome.kt`
@@ -151,9 +154,10 @@ Durum: Bekliyor.
 - #2356 — HayStore APK imza doğrulaması: başarılı.
 - #2357 — HayStore imza düzeltmesi tetikleyici derlemesi: başarılı.
 - #2358 — Ana sayfa Ara/SU ayrımı: Debug + imzalı Release başarılı; gerçek cihaz testi bekliyor.
-- #2359 — Devam Et TV içerik bağlantısı: derleme devam ediyor.
+- #2359 — Devam Et TV içerik bağlantısı: Debug + imzalı Release başarılı; cihaz testi bekliyor.
+- #2360 — Favori yokken Kanallar rafında tüm kullanılabilir IPTV kanallarını gösterme: derleme devam ediyor.
 - Son UI commit: `c786d2ce5457cf389a08f90bf4d91d823e3d441d`
 - Takip dosyası güncellemesi, uygulama kaynaklarını değiştirmez ve APK derlemesi tetiklemez.
 
 ## Son oturum notu
-Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. Medya kartı denetiminde TV Provider kartlarının intent_uri bağlantısını kullanmama sorunu bulundu ve düzeltildi (c5231ff). Build #2359 devam ediyor. Sıradaki görev: medya kartlarının veri kaynakları, boş durumları, posterleri ve açılma davranışını denetlemeyi sürdür. Tema ve onaylı tasarım korunacak.
+Build #2358 tamamlandı. Üst menü ve araçlar kod üzerinden kontrol edildi. Medya kartı denetiminde TV Provider kartlarının intent_uri bağlantısını kullanmama sorunu bulundu ve düzeltildi (c5231ff); Build #2359 başarılı. Kanallar rafının yalnızca favorileri gösterdiği ve favori yoksa boş kaldığı bulundu; kullanılabilir tüm kanallara geri dönüş eklendi (58acf0b). Build #2360 devam ediyor. Sıradaki görev: film/dizi uygulama katalog entegrasyonlarını ve medya kartlarının boş durumlarını denetlemek. Tema ve onaylı tasarım korunacak.
