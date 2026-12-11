@@ -112,6 +112,7 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(themeColor(Color(0xFF080B12), LocalTheme.current))) {
         val narrow = maxWidth < 760.dp
         val compact = maxHeight < 760.dp || narrow
+        val theme = LocalTheme.current
         val glassTheme = theme.id == "glass-label"
         Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 6.dp else 14.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -2315,6 +2316,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         val narrow = maxWidth < 900.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
+        val glassTheme = theme.id == "glass-label"
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp)
                 .clip(RoundedCornerShape(30.dp))
