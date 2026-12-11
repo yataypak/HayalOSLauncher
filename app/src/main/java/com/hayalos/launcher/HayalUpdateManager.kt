@@ -61,7 +61,7 @@ internal data class HayalUpdateCheck(
 
 internal object HayalUpdateManager {
     private const val PREFS = "hayalos_update"
-    private const val API_URL = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100"
+    private const val API_URL = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page="
     private const val MAX_APK_BYTES = 350L * 1024L * 1024L
     private const val MAX_CATALOG_BYTES = 8 * 1024 * 1024
     private const val WORK_NAME = "hayalos_update_check_v2"
@@ -86,9 +86,9 @@ internal object HayalUpdateManager {
 
     suspend fun checkForUpdate(context: Context): HayalUpdateCheck = withContext(Dispatchers.IO) {
         try {
-            val (catalog, fromCache) = requestCatalog(context)
             val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
             val channel = if (debugChannel) "debug" else "ci"
+            val (catalog, fromCache) = requestCatalog(context, channel)
             val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-${channel}\\.([0-9]+)$")
             var newest: HayalUpdateRelease? = null
             var newestRun = -1L
@@ -155,55 +155,66 @@ internal object HayalUpdateManager {
         }
     }
 
-    private fun requestCatalog(context: Context): Pair<JSONArray, Boolean> {
+    private fun requestCatalog(context: Context, channel: String): Pair<JSONArray, Boolean> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val cached = prefs.getString("v2_release_catalog", null)
-        val savedAt = prefs.getLong("v2_release_catalog_saved_at", 0L)
-        var connection: HttpURLConnection? = null
-        try {
-            val active = (URL(API_URL).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 18000
-                instanceFollowRedirects = false
-                useCaches = false
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                setRequestProperty("User-Agent", "HayalOS-Updater/3")
-                // Always fetch the live release catalog. A stale ETag can otherwise
-                // keep a newly uploaded APK invisible after a draft release is completed.
-                setRequestProperty("Cache-Control", "no-cache, no-store")
-                setRequestProperty("Pragma", "no-cache")
+        val merged = JSONArray()
+        val tagPattern = Regex("^v(\\\\d+(?:\\\\.\\\\d+){1,3})-" + Regex.escape(channel) + "\\\\.([0-9]+)$")
+        var foundChannelPage = false
+
+        // Debug and signed Release assets are published as separate GitHub releases.
+        // A single page of 100 releases can contain only debug entries, hiding every
+        // signed Release update. Walk pages until the newest matching channel appears.
+        for (page in 1..10) {
+            var connection: HttpURLConnection? = null
+            try {
+                val active = (URL(API_URL + page).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 18000
+                    instanceFollowRedirects = false
+                    useCaches = false
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    setRequestProperty("User-Agent", "HayalOS-Updater/4")
+                    setRequestProperty("Cache-Control", "no-cache, no-store")
+                    setRequestProperty("Pragma", "no-cache")
+                }
+                connection = active
+                val code = active.responseCode
+                if (code == 403 || code == 429) {
+                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Biraz sonra tekrar dene.")
+                }
+                require(code == HttpURLConnection.HTTP_OK) {
+                    "GitHub yayın kataloğu alınamadı (HTTP $code, sayfa $page)."
+                }
+                val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                require(body.length in 2..MAX_CATALOG_BYTES) {
+                    "GitHub yayın kataloğu boş veya beklenenden büyük."
+                }
+                val parsed = JSONArray(body)
+                for (index in 0 until parsed.length()) {
+                    val item = parsed.optJSONObject(index) ?: continue
+                    merged.put(item)
+                    if (!item.optBoolean("draft", false) &&
+                        tagPattern.matches(item.optString("tag_name").trim())
+                    ) {
+                        foundChannelPage = true
+                    }
+                }
+                if (foundChannelPage || parsed.length() < 100) break
+            } finally {
+                connection?.disconnect()
             }
-            connection = active
-            when (val code = active.responseCode) {
-                HttpURLConnection.HTTP_NOT_MODIFIED -> {
-                    require(!cached.isNullOrBlank()) { "GitHub boş bir 304 yanıtı verdi. Tekrar kontrol et." }
-                    return JSONArray(cached) to true
-                }
-                HttpURLConnection.HTTP_OK -> {
-                    val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    require(body.length in 2..MAX_CATALOG_BYTES) { "GitHub yayın kataloğu boş veya beklenenden büyük." }
-                    val parsed = JSONArray(body)
-                    prefs.edit()
-                        .putString("v2_release_catalog", body)
-                        .putString("v2_release_catalog_etag", active.getHeaderField("ETag").orEmpty())
-                        .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
-                        .apply()
-                    return parsed to false
-                }
-                403, 429 -> {
-                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Eski katalog gösterilmedi; biraz sonra tekrar dene.")
-                }
-                else -> {
-                    throw IllegalStateException("GitHub yanıt vermedi (HTTP $code).")
-                }
-            }
-        } catch (error: Exception) {
-            // Do not silently present a week-old release catalog as current.
-            throw error
-        } finally {
-            connection?.disconnect()
         }
+
+        require(merged.length() > 0) { "GitHub yayın kataloğunda yayın bulunamadı." }
+        val body = merged.toString()
+        require(body.length <= MAX_CATALOG_BYTES) { "GitHub yayın kataloğu beklenenden büyük." }
+        prefs.edit()
+            .putString("v2_release_catalog", body)
+            .putString("v2_release_catalog_channel", channel)
+            .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
+            .apply()
+        return merged to false
     }
 
     private fun isFreshCache(cached: String?, savedAt: Long): Boolean =
