@@ -152,59 +152,137 @@ object TvContentRepository {
  * Uygulamaların paylaşmadığı afişler için herkese açık iTunes katalog araması.
  * API anahtarı istemez; bulunan görseller 14 gün yerel olarak saklanır.
  */
+/**
+ * Gerçek film/dizi afişleri için önce Stremio Cinemeta'nın herkese açık metadata kataloğunu,
+ * ardından iTunes aramasını kullanır. Başlık + içerik türü eşleştirilir; uygulama kataloğu
+ * okunabiliyormuş gibi davranılmaz. Bulunan poster URL'leri 30 gün önbelleğe alınır.
+ */
 object HayalPosterRepository {
     private const val PREFS = "hayalos_poster_cache"
-    private const val CACHE_MS = 14L * 24L * 60L * 60L * 1000L
+    private const val CACHE_MS = 30L * 24L * 60L * 60L * 1000L
+    private const val CONNECT_TIMEOUT_MS = 5000
+    private const val READ_TIMEOUT_MS = 7000
 
-    fun findPoster(context: Context, title: String): String? {
-        val cleanTitle = title.trim().take(120)
+    fun findPoster(context: Context, title: String, kind: String = "media"): String? {
+        val cleanTitle = title.trim().take(160)
         if (cleanTitle.length < 2) return null
+        val normalized = normalizeTitle(cleanTitle)
+        if (normalized.length < 2) return null
+        val mediaKinds = when (kind.lowercase(java.util.Locale.ROOT)) {
+            "movie" -> listOf("movie")
+            "series" -> listOf("series")
+            else -> listOf("movie", "series")
+        }
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val key = "poster_${cleanTitle.lowercase(java.util.Locale.ROOT).hashCode()}"
+        val key = "poster_v2_" + kind + "_" + normalized.hashCode()
         val now = System.currentTimeMillis()
-        val savedAt = prefs.getLong("${key}_at", 0L)
+        val savedAt = prefs.getLong(key + "_at", 0L)
         if (now - savedAt in 0 until CACHE_MS) {
             return prefs.getString(key, null)?.takeUnless { it == "!" }
         }
 
         val poster = runCatching {
-            val term = java.net.URLEncoder.encode(cleanTitle, Charsets.UTF_8.name())
-            listOf("movie", "tvSeason", "tvEpisode").firstNotNullOfOrNull { entity ->
-                var connection: java.net.HttpURLConnection? = null
-                try {
-                    connection = (java.net.URL("https://itunes.apple.com/search?term=$term&entity=$entity&limit=8&country=tr").openConnection()
-                        as java.net.HttpURLConnection).apply {
-                        connectTimeout = 4500
-                        readTimeout = 4500
-                        instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "HayalOS/4.4")
-                        setRequestProperty("Accept", "application/json")
-                    }
-                    if (connection.responseCode !in 200..299) return@firstNotNullOfOrNull null
-                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                    val results = json.optJSONArray("results") ?: return@firstNotNullOfOrNull null
-                    val normalized = cleanTitle.lowercase(java.util.Locale.ROOT)
-                        .replace(Regex("[^\\p{L}\\p{N}]"), "")
-                    val candidates = (0 until results.length()).mapNotNull { results.optJSONObject(it) }
-                    val match = candidates.firstOrNull { item ->
-                        val candidate = item.optString("trackName").ifBlank { item.optString("collectionName") }
-                            .lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
-                        candidate.isNotBlank() &&
-                            (candidate == normalized || candidate.contains(normalized) || normalized.contains(candidate))
-                    }
-                    match?.optString("artworkUrl600").orEmpty()
-                        .ifBlank { match?.optString("artworkUrl100").orEmpty() }
-                        .takeIf { it.startsWith("https://") }
-                } finally {
-                    connection?.disconnect()
-                }
-            }
+            mediaKinds.firstNotNullOfOrNull { mediaKind ->
+                searchCinemeta(cleanTitle, normalized, mediaKind)
+            } ?: searchItunes(cleanTitle, normalized, mediaKinds)
         }.getOrNull()
 
         runCatching {
-            prefs.edit().putString(key, poster ?: "!").putLong("${key}_at", now).apply()
+            prefs.edit().putString(key, poster ?: "!").putLong(key + "_at", now).apply()
         }
         return poster
+    }
+
+    private fun searchCinemeta(title: String, normalized: String, type: String): String? {
+        val term = java.net.URLEncoder.encode(title, Charsets.UTF_8.name())
+        val url = "https://v3-cinemeta.strem.io/catalog/" + type + "/top/search=" + term + ".json"
+        val json = requestJson(url) ?: return null
+        val metas = json.optJSONArray("metas") ?: return null
+        var bestUrl: String? = null
+        var bestScore = 0
+        for (i in 0 until metas.length()) {
+            val item = metas.optJSONObject(i) ?: continue
+            val candidate = normalizeTitle(item.optString("name"))
+            val score = titleMatchScore(normalized, candidate)
+            if (score > bestScore) {
+                val poster = item.optString("poster").takeIf { it.startsWith("https://") }
+                if (poster != null) {
+                    bestScore = score
+                    bestUrl = poster
+                }
+            }
+        }
+        return bestUrl.takeIf { bestScore >= 80 }
+    }
+
+    private fun searchItunes(title: String, normalized: String, kinds: List<String>): String? {
+        val term = java.net.URLEncoder.encode(title, Charsets.UTF_8.name())
+        val entities = if (kinds == listOf("series")) {
+            listOf("tvShow", "tvSeason", "movie")
+        } else {
+            listOf("movie", "tvShow", "tvSeason")
+        }
+        for (entity in entities) {
+            val url = "https://itunes.apple.com/search?term=" + term + "&entity=" + entity + "&limit=15&country=tr"
+            val json = requestJson(url) ?: continue
+            val results = json.optJSONArray("results") ?: continue
+            var bestUrl: String? = null
+            var bestScore = 0
+            for (i in 0 until results.length()) {
+                val item = results.optJSONObject(i) ?: continue
+                val candidate = normalizeTitle(
+                    item.optString("trackName").ifBlank { item.optString("collectionName") }
+                )
+                val score = titleMatchScore(normalized, candidate)
+                if (score > bestScore) {
+                    val artwork = item.optString("artworkUrl600")
+                        .ifBlank { item.optString("artworkUrl100") }
+                        .replace("100x100bb", "600x600bb")
+                        .takeIf { it.startsWith("https://") }
+                    if (artwork != null) {
+                        bestScore = score
+                        bestUrl = artwork
+                    }
+                }
+            }
+            if (bestScore >= 80 && bestUrl != null) return bestUrl
+        }
+        return null
+    }
+
+    private fun requestJson(url: String): JSONObject? {
+        var connection: java.net.HttpURLConnection? = null
+        return try {
+            connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "HayalOS/4.4")
+                setRequestProperty("Accept", "application/json")
+            }
+            if (connection.responseCode !in 200..299) null
+            else JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun normalizeTitle(raw: String): String {
+        return raw.trim()
+            .replace(Regex("""\bS\d{1,2}\s*E\d{1,2}\b""", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("""\b(19|20)\d{2}\b"""), " ")
+            .lowercase(java.util.Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]"), "")
+    }
+
+    private fun titleMatchScore(query: String, candidate: String): Int {
+        if (query.isBlank() || candidate.isBlank()) return 0
+        if (query == candidate) return 100
+        if (candidate.startsWith(query) || query.startsWith(candidate)) return 88
+        if (candidate.contains(query) || query.contains(candidate)) return 82
+        return 0
     }
 }
 
