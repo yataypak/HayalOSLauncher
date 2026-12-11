@@ -604,7 +604,7 @@ private fun UpdateSettingsTab(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             UpdateSettingRow("Otomatik sürüm kontrolü", "Zamanlanmış kontrol; ağ aç/kapa olayı tetiklemez.", autoCheck, onAutoCheck)
             UpdateSettingRow("Uygulama açılışında kontrol", "Launcher açıldığında bir defa kontrol et.", startupCheck, onStartupCheck)
-            UpdateSettingRow("Yalnızca Wi-Fi", "Otomatik kontroller mobil veri kullanmasın.", wifiOnly, onWifiOnly)
+            UpdateSettingRow("Yalnızca Wi-Fi", "Yalnızca otomatik sürüm kontrollerini sınırlar; elle başlatılan APK indirmesi bağlı Wi-Fi veya mobil ağda çalışır. Bağlantı kesilirse indirme otomatik sürer.", wifiOnly, onWifiOnly)
             UpdateSettingRow("Güncelleme bildirimleri", "Yeni sürüm ve indirme durumlarını bildir.", notifications, onNotifications)
             HorizontalDivider(color = Color.White.copy(alpha = .10f))
             Text("İÇERİK KATALOG GÜNCELLEMESİ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
