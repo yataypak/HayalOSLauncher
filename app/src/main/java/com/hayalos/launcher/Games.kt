@@ -82,6 +82,12 @@ internal object HayalGamePrefs {
     fun setShowLastPlayed(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_last_played", value).apply() }
     fun showControlTags(context: android.content.Context) = prefs(context).getBoolean("show_control_tags", true)
     fun setShowControlTags(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_control_tags", value).apply() }
+    fun showHeroBanner(context: android.content.Context) = prefs(context).getBoolean("show_hero_banner", true)
+    fun setShowHeroBanner(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("show_hero_banner", value).apply() }
+    fun alphabeticalSort(context: android.content.Context) = prefs(context).getBoolean("alphabetical_sort", false)
+    fun setAlphabeticalSort(context: android.content.Context, value: Boolean) { prefs(context).edit().putBoolean("alphabetical_sort", value).apply() }
+    fun defaultCategory(context: android.content.Context) = prefs(context).getString("default_category", "Tümü") ?: "Tümü"
+    fun setDefaultCategory(context: android.content.Context, value: String) { prefs(context).edit().putString("default_category", value).apply() }
 }
 
 private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
@@ -133,9 +139,11 @@ fun GamesPage(onBack: () -> Unit) {
     val showSearch = HayalGamePrefs.showSearch(context)
     val showLastPlayed = HayalGamePrefs.showLastPlayed(context)
     val showControlTags = HayalGamePrefs.showControlTags(context)
+    val showHeroBanner = HayalGamePrefs.showHeroBanner(context)
+    val alphabeticalSort = HayalGamePrefs.alphabeticalSort(context)
     var selected by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf("Tümü") }
+    var category by rememberSaveable { mutableStateOf(HayalGamePrefs.defaultCategory(context)) }
     val gamePrefs = remember(context) { context.getSharedPreferences("hayal_games", android.content.Context.MODE_PRIVATE) }
     var favoriteGames by remember { mutableStateOf(gamePrefs.getStringSet("favorite_games", emptySet())?.toSet().orEmpty()) }
     var lastPlayedGameId by remember { mutableStateOf(gamePrefs.getString("last_played_game", "").orEmpty()) }
@@ -146,7 +154,10 @@ fun GamesPage(onBack: () -> Unit) {
         (category == "Tümü" || (category == "Favoriler" && game.id in favoriteGames) || game.category == category) &&
             (query.isBlank() || game.title.contains(query, true) ||
                 game.description.contains(query, true) || game.category.contains(query, true))
-    }.let { filtered -> if (favoritesFirst) filtered.sortedByDescending { it.id in favoriteGames } else filtered }
+    }.let { filtered ->
+        val sorted = if (alphabeticalSort) filtered.sortedBy { it.title.lowercase() } else filtered
+        if (favoritesFirst) sorted.sortedByDescending { it.id in favoriteGames } else sorted
+    }
     val horizontalPadding = if (screenWidth >= 1000) 36.dp else if (screenWidth >= 600) 24.dp else 14.dp
     val minCardWidth = when {
         screenWidth >= 1400 -> maxOf(cardSize, 270).dp
@@ -165,7 +176,7 @@ fun GamesPage(onBack: () -> Unit) {
             onExit = { if (selected.isNotBlank()) selected = "" else onBack() }
         )
         if (selected.isBlank()) {
-            Box(
+            if (showHeroBanner) Box(
                 Modifier.fillMaxWidth().height(if (screenWidth >= 1400) 244.dp else if (screenWidth >= 1000) 204.dp else if (screenWidth >= 600) 154.dp else 124.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Brush.horizontalGradient(listOf(
