@@ -229,7 +229,14 @@ jobs:
             exit 0
           fi
           TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
-          PREVIOUS_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == true and (.tagName | startswith("v4.4.0-ci.")))][0].tagName // ""')
+          PREVIOUS_TAG=""
+          for ATTEMPT in 1 2 3; do
+            if PREVIOUS_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == true and (.tagName | startswith("v4.4.0-ci.")))][0].tagName // ""'); then
+              break
+            fi
+            echo "::warning::Önceki sürüm listesi alınamadı (deneme $ATTEMPT/3)."
+            sleep $((ATTEMPT * 5))
+          done
           NOTES_FILE="$RUNNER_TEMP/hayalos-release-notes.md"
           {
             echo "## Bu sürümde neler değişti?"
@@ -258,16 +265,33 @@ jobs:
             echo "Sürüm: $TAG"
             echo "Kaynak commit: $GITHUB_SHA"
           } > "$NOTES_FILE"
-          if gh release create "$TAG" app/build/outputs/apk/release/*.apk \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "HayalOS 4.4.0 - Derleme Sürümü ${GITHUB_RUN_NUMBER}" \
-            --notes-file "$NOTES_FILE"; then
+          PUBLISHED=false
+          for ATTEMPT in 1 2 3; do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              if gh release upload "$TAG" app/build/outputs/apk/release/*.apk --clobber --repo "$GITHUB_REPOSITORY"; then
+                PUBLISHED=true
+                break
+              fi
+            else
+              if gh release create "$TAG" app/build/outputs/apk/release/*.apk \
+                --repo "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" \
+                --prerelease \
+                --title "HayalOS 4.4.0 - Derleme Sürümü ${GITHUB_RUN_NUMBER}" \
+                --notes-file "$NOTES_FILE"; then
+                PUBLISHED=true
+                break
+              fi
+            fi
+            echo "::warning::İmzalı Release yayını başarısız (deneme $ATTEMPT/3); tekrar denenecek."
+            sleep $((ATTEMPT * 10))
+          done
+          if [ "$PUBLISHED" = true ]; then
             echo "İmzalı Release yayımlandı: $TAG"
           else
-            echo "::warning::İmzalı Release yayımlanamadı. İmzalı APK Actions artifact olarak korundu."
+            echo "::warning::GitHub Release geçici olarak yayımlanamadı. İmzalı APK Actions artifact olarak korundu."
           fi
+          exit 0
 
       - name: Update permanent latest signed APK link
         if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
@@ -279,11 +303,26 @@ jobs:
             exit 0
           fi
           cp "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" "$RUNNER_TEMP/HayalOS-latest.apk"
-          if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload latest "$RUNNER_TEMP/HayalOS-latest.apk" --clobber --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create latest "$RUNNER_TEMP/HayalOS-latest.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS - En Güncel İmzalı APK" --notes "En son başarılı ve imza sertifikası doğrulanmış HayalOS APK'sı. Mevcut sürümün üzerine kurulum içindir."
+          UPDATED=false
+          for ATTEMPT in 1 2 3; do
+            if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              if gh release upload latest "$RUNNER_TEMP/HayalOS-latest.apk" --clobber --repo "$GITHUB_REPOSITORY"; then
+                UPDATED=true
+                break
+              fi
+            else
+              if gh release create latest "$RUNNER_TEMP/HayalOS-latest.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS - En Güncel İmzalı APK" --notes "En son başarılı ve imza sertifikası doğrulanmış HayalOS APK'sı. Mevcut sürümün üzerine kurulum içindir."; then
+                UPDATED=true
+                break
+              fi
+            fi
+            echo "::warning::En güncel APK bağlantısı güncellenemedi (deneme $ATTEMPT/3)."
+            sleep $((ATTEMPT * 10))
+          done
+          if [ "$UPDATED" != true ]; then
+            echo "::warning::Sabit APK bağlantısı güncellenemedi; Actions artifact korundu."
           fi
+          exit 0
 
       - name: Preserve build history and published releases
         if: success()
