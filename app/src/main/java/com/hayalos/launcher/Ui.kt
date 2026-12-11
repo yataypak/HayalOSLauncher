@@ -167,7 +167,7 @@ fun FocusBox(
             .background(fill)
             .border(
                 if (focused) 4.dp else 1.dp,
-                if (focused) (if (LocalTheme.current.id == "midnight") Color.White else h.a.copy(alpha = 1f)) else if (selected) h.a.copy(alpha = 0.88f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.id == "midnight") Ink.line else themeColor(Ink.line, LocalTheme.current),
+                if (focused) (if (LocalTheme.current.isBaseVisualTheme()) Color.White else h.a.copy(alpha = 1f)) else if (selected) h.a.copy(alpha = 0.88f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
             .onPreviewKeyEvent { e ->
