@@ -268,8 +268,10 @@ internal object HayalUpdateManager {
                 val partFile = File(directory, "$safeTag.apk.part")
                 val cachedValid = apkFile.isFile && apkFile.length() == release.apkSize &&
                     sha256(apkFile).equals(release.sha256, ignoreCase = true)
-                recordHistory(context, release, "downloading", "Güncelleme indiriliyor veya kaldığı yerden sürdürülüyor.", 0)
-                notifyProgress(context, "HayalOS güncellemesi indiriliyor", release.tag, 0, true)
+                val hasPartialDownload = File(directory, "$safeTag.apk.part").let { it.isFile && it.length() in 1 until release.apkSize }
+                recordHistory(context, release, if (hasPartialDownload) "resuming" else "downloading",
+                    if (hasPartialDownload) "Önceki indirme kaldığı bayttan sürdürülüyor." else "Güncelleme indiriliyor.", 0)
+                notifyProgress(context, if (hasPartialDownload) "HayalOS indirmesi sürdürülüyor" else "HayalOS güncellemesi indiriliyor", release.tag, 0, true)
 
                 if (!cachedValid) {
                     apkFile.delete()
@@ -351,9 +353,16 @@ internal object HayalUpdateManager {
                 if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
                 val code = errorCode(error)
                 val message = "$code • ${errorExplanation(code)} ${error.message.orEmpty()}".trim()
-                saveInstallState(prefs, "failed", message)
-                recordHistory(context, release, "failed", message)
-                notifyProgress(context, "HayalOS güncellemesi başarısız", "$code • ${errorExplanation(code)}", 0, false)
+                val paused = code == "UPD-NETWORK" || code == "UPD-TIMEOUT"
+                val terminalState = if (paused) "paused" else "failed"
+                saveInstallState(prefs, terminalState, message)
+                recordHistory(context, release, terminalState, message)
+                notifyProgress(
+                    context,
+                    if (paused) "HayalOS indirmesi duraklatıldı" else "HayalOS güncellemesi başarısız",
+                    if (paused) "İndirilen bölüm korundu. Bağlantı gelince devam ettirebilirsin." else "$code • ${errorExplanation(code)}",
+                    0, false
+                )
                 message
             }
         }
