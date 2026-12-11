@@ -1398,10 +1398,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
                 val missing = (recent + movies.take(3) + series.take(3))
                     .filter { it.artwork.isBlank() && it.kind in setOf("movie", "series", "media", "tv") }
-                    .distinctBy { it.id }.take(4)
+                    .distinctBy { it.id }.take(16)
                 val posters = withContext(Dispatchers.IO) {
                     missing.mapNotNull { item ->
-                        runCatching { HayalPosterRepository.findPoster(context, item.title) }
+                        runCatching { HayalPosterRepository.findPoster(context, item.title, item.kind) }
                             .getOrNull()?.let { item.id to it }
                     }.toMap()
                 }
