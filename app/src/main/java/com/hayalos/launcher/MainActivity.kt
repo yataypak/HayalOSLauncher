@@ -616,7 +616,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
                 "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
                 "keytest" -> KeyTestPage { page = "settings" }
-                    else -> HomeLayout(ui, theme)
+                    else -> when (theme.id) {
+                        // İlk iki tema, kullanıcının verdiği iki ekranın ayrı ana ekran yerleşimleridir.
+                        "hayal-reference-one" -> HayalTvHome(ui, theme)
+                        "hayal-reference-two" -> CinemaTvHome(ui, theme)
+                        "hayal-nova" -> NovaPrimeHome(ui)
+                        "hayal-aether" -> AetherGlassHome(ui)
+                        "hayal-noir" -> NoirLuxeHome(ui)
+                        "hayal-cinematic" -> CinematicTvHome(ui)
+                        "hayal-glass" -> WebOsHome(ui)
+                        "hayal-editorial" -> GoogleTvHome(ui)
+                        "hayal-horizon" -> TizenHome(ui)
+                        "hayal-control" -> ControlRoomHome(ui)
+                        else -> HomeLayout(ui, theme)
+                    }
                 }
             }
             sheet?.let { app ->
