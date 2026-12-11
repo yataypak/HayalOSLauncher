@@ -2019,11 +2019,11 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
         "Temalar, görünüm ve kişiselleştirme" to listOf(
-            "Ayarlar → Görünüm bölümünden yedi renk paletinden birini seç: Renkli, Monokrom, Okyanus Mavisi, Kraliyet Moru, Zümrüt Yeşili, Bordo veya Turkuaz. Tema değişimi ana ekranın raf, afiş, kart ve Dock yerleşimini değiştirmez.",
+            "Ayarlar → Görünüm bölümünden renk paletlerinden birini veya Cam Etiket temasını seçebilirsin. Cam Etiket ana tema görünümünü korur; kart kategori adlarını cam efektli mini etiketlerle gösterir.",
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Tema kataloğunda yedi renk paleti bulunur. Bütün temalar aynı ana ekran, raf, afiş, kart ve Dock yerleşimini kullanır.",
+            "Tema kataloğundaki renk paletleri ve Cam Etiket teması aynı ana ekran, raf, afiş, kart ve Dock yerleşimini kullanır.",
             "Tema seçimi renk vurgularını ve arka plan tonlarını değiştirir. Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni tema değişiminde aynı kalır."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
