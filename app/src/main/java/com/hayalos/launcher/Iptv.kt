@@ -3131,7 +3131,7 @@ private fun IptvSettingsContent(
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
     var refreshMinutes by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
-    var controlsTimeoutSeconds by remember { mutableIntStateOf(IptvPreferences.controlsTimeoutSeconds(context)) }
+    var controlsTimeoutSeconds by remember { mutableStateOf(IptvPreferences.controlsTimeoutSeconds(context)) }
     var preferredAudioLanguages by remember { mutableStateOf(IptvPreferences.preferredAudioLanguages(context)) }
     var preferredTextLanguages by remember { mutableStateOf(IptvPreferences.preferredTextLanguages(context)) }
     var languageMenuType by remember { mutableStateOf("") }
