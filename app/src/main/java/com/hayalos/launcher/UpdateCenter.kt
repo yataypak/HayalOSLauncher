@@ -3,45 +3,39 @@ package com.hayalos.launcher
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.net.ConnectivityManager
-import android.net.Network
-import android.os.Build
-import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -52,27 +46,22 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private fun updateReleaseNoteLines(body: String): List<String> = body
-    .lineSequence()
-    .map { it.trim() }
-    .filter { line ->
-        line.isNotBlank() &&
-            line !in setOf("---", "___", "***") &&
-            !line.startsWith("Sürüm:", true) &&
-            !line.startsWith("Kaynak commit:", true) &&
-            !line.startsWith("Full Changelog", true) &&
-            !line.startsWith("https://github.com/", true)
-    }
-    .take(40)
-    .toList()
-
-private data class UpdateNoteGroup(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val lines: List<String>)
+private data class UpdateNoteGroup(
+    val title: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val lines: List<String>
+)
 
 private fun updateNoteGroups(body: String): List<UpdateNoteGroup> {
-    val buckets = linkedMapOf("Yenilikler" to mutableListOf<String>(), "Eklenenler" to mutableListOf<String>(), "Hata düzeltmeleri" to mutableListOf<String>(), "İyileştirmeler" to mutableListOf<String>())
+    val buckets = linkedMapOf(
+        "Yenilikler" to mutableListOf<String>(),
+        "Eklenenler" to mutableListOf<String>(),
+        "Hata düzeltmeleri" to mutableListOf<String>(),
+        "İyileştirmeler" to mutableListOf<String>()
+    )
     var active = "Yenilikler"
-    updateReleaseNoteLines(body).forEach { line ->
-        val heading = line.trim().trimStart('#', '-', '*', ' ').lowercase(Locale.ROOT)
+    body.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
+        val heading = line.trimStart('#', '-', '*', ' ').lowercase(Locale.ROOT)
         active = when {
             heading.contains("hata") || heading.contains("bug") || heading.contains("crash") -> "Hata düzeltmeleri"
             heading.contains("eklenen") || heading.contains("added") || heading.contains("yeni özellik") -> "Eklenenler"
@@ -80,21 +69,33 @@ private fun updateNoteGroups(body: String): List<UpdateNoteGroup> {
             heading.contains("yenilik") || heading.contains("what's new") || heading.contains("değişiklik") -> "Yenilikler"
             else -> active
         }
-        if (!line.startsWith("#") && !line.startsWith("**")) buckets.getValue(active).add(line.removePrefix("- ").removePrefix("• "))
+        if (!line.startsWith("#") && !line.startsWith("**") &&
+            !line.startsWith("Sürüm:", true) && !line.startsWith("Kaynak commit:", true) &&
+            !line.startsWith("https://github.com/", true) && line !in setOf("---", "***", "___")) {
+            val clean = line.removePrefix("- ").removePrefix("• ").trim()
+            if (clean.isNotBlank() && clean !in buckets.getValue(active)) buckets.getValue(active).add(clean)
+        }
     }
-    val icons = mapOf("Yenilikler" to Icons.Rounded.SystemUpdate, "Eklenenler" to Icons.Rounded.Refresh, "Hata düzeltmeleri" to Icons.Rounded.Refresh, "İyileştirmeler" to Icons.Rounded.SystemUpdate)
-    return buckets.mapNotNull { (title, items) -> if (items.isEmpty()) null else UpdateNoteGroup(title, icons.getValue(title), items) }
+    val icons = mapOf(
+        "Yenilikler" to Icons.Rounded.SystemUpdate,
+        "Eklenenler" to Icons.Rounded.CheckCircle,
+        "Hata düzeltmeleri" to Icons.Rounded.BugReport,
+        "İyileştirmeler" to Icons.Rounded.Refresh
+    )
+    return buckets.mapNotNull { (title, lines) ->
+        if (lines.isEmpty()) null else UpdateNoteGroup(title, icons.getValue(title), lines)
+    }
 }
 
 private fun updateDateLabel(raw: String): String {
-    if (raw.isBlank()) return "Yayın tarihi belirtilmemiş"
+    if (raw.isBlank()) return "Tarih belirtilmemiş"
     return runCatching {
         val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("UTC")
         }
-        val date = parser.parse(raw) ?: return@runCatching "Yayın tarihi belirtilmemiş"
-        SimpleDateFormat("dd MMMM yyyy • HH:mm", Locale("tr", "TR")).format(date)
-    }.getOrDefault("Yayın tarihi belirtilmemiş")
+        val date = parser.parse(raw) ?: return@runCatching "Tarih belirtilmemiş"
+        SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(date)
+    }.getOrDefault("Tarih belirtilmemiş")
 }
 
 @Composable
@@ -102,20 +103,29 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
+    val hues = LocalTheme.current.hues
+
     var refreshKey by remember { mutableIntStateOf(0) }
     var checking by remember { mutableStateOf(true) }
     var check by remember { mutableStateOf<HayalUpdateCheck?>(null) }
     var lastCheck by remember { mutableLongStateOf(prefs.getLong("last_check_time", 0L)) }
     var installing by remember { mutableStateOf(false) }
-    var progress by remember { mutableIntStateOf(0) }
+    var installProgress by remember { mutableIntStateOf(0) }
     var installState by remember { mutableStateOf(prefs.getString("install_state", "").orEmpty()) }
     var installMessage by remember { mutableStateOf(prefs.getString("install_message", "").orEmpty()) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var externalId by remember { mutableLongStateOf(prefs.getLong("external_apk_download_id", -1L)) }
+    var externalProgress by remember { mutableIntStateOf(0) }
+    var externalState by remember { mutableStateOf("none") }
+    var externalMessage by remember { mutableStateOf("") }
+    var shareConsent by remember { mutableStateOf(HayalDiagnostics.shareConsent(context)) }
+    var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
+    var startupCheck by remember { mutableStateOf(prefs.getBoolean("check_on_startup", true)) }
+    var wifiOnly by remember { mutableStateOf(HayalUpdateManager.wifiOnly(context)) }
+    var notifications by remember { mutableStateOf(HayalUpdateManager.notificationsEnabled(context)) }
     var contentChecking by remember { mutableStateOf(false) }
-    var contentMessage by remember { mutableStateOf("İçerik katalogları kontrol edilmeyi bekliyor.") }
+    var contentMessage by remember { mutableStateOf("İçerik katalogları henüz kontrol edilmedi.") }
     var contentLastCheck by remember { mutableLongStateOf(RemoteContentUpdates.lastCheck(context)) }
-    var shareDiagnostics by remember { mutableStateOf(HayalDiagnostics.shareConsent(context)) }
-
-    // Ağ bağlantısı değişince otomatik sürüm taraması yapılmaz; yalnızca kontrol düğmesi taramayı başlatır.
 
     LaunchedEffect(refreshKey) {
         checking = true
@@ -126,132 +136,178 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            val latestState = prefs.getString("install_state", "").orEmpty()
-            val latestMessage = prefs.getString("install_message", "").orEmpty()
-            if (latestState != installState) installState = latestState
-            if (latestMessage != installMessage) installMessage = latestMessage
-            delay(900)
+            installState = prefs.getString("install_state", "").orEmpty()
+            installMessage = prefs.getString("install_message", "").orEmpty()
+            delay(650L)
+        }
+    }
+
+    LaunchedEffect(externalId) {
+        if (externalId > 0L) {
+            while (true) {
+                val status = withContext(Dispatchers.IO) { HayalUpdateManager.externalApkDownloadStatus(context) }
+                if (status == null) {
+                    externalState = "unknown"
+                    externalMessage = "İndirme kaydı Android İndirme Yöneticisi'nde bulunamadı."
+                    break
+                }
+                externalProgress = status.progress
+                externalState = status.state
+                externalMessage = status.message
+                if (status.finished) break
+                delay(700L)
+            }
         }
     }
 
     val release = check?.release
     val isNewer = release?.let { HayalUpdateManager.compareVersions(it.tag, BuildConfig.VERSION_NAME) > 0 } == true
-    val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
     val currentVersion = BuildConfig.VERSION_NAME
+    val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
     val checkedText = if (lastCheck > 0L) {
-        SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("tr", "TR")).format(Date(lastCheck))
+        SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck))
     } else "Henüz kontrol edilmedi"
+    val pendingInstall = installState in setOf("session_writing", "submitted", "awaiting_confirmation", "confirmation_blocked")
+    val updateActionLabel = when {
+        installing -> "İndiriliyor"
+        installState == "paused" -> "Devam et"
+        pendingInstall -> "Onayı aç"
+        else -> "Güncelle"
+    }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize()
+            .background(Brush.linearGradient(listOf(Color(0xFF07131D), Color(0xFF101D2A), Color(0xFF09131E))))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        PageHeader("Güncelleme Merkezi", "Sürüm kontrolü • güvenli indirme • Android kurulum onayı", onBack)
-
-        Panel(Modifier.fillMaxWidth(), "HayalOS sürüm durumu") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("YÜKLÜ SÜRÜM", color = Ink.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text(currentVersion, color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(if (debugChannel) "Geliştirme kanalı" else "Dağıtım kanalı", color = Ink.muted, fontSize = 11.sp)
-                }
-                androidx.compose.foundation.layout.Box(
-                    Modifier.size(54.dp).clip(CircleShape).background(LocalTheme.current.hues.a.copy(alpha = .13f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    androidx.compose.material3.Icon(
-                        Icons.Rounded.SystemUpdate,
-                        contentDescription = null,
-                        tint = LocalTheme.current.hues.a,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+        Row(Modifier.fillMaxWidth().height(39.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("GÜNCELLEME MERKEZİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp)
+                Text("Sürüm • indirme • tanılama", color = Color(0xFF9FB0C1), fontSize = 9.sp)
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.layout.Box(
-                    Modifier.size(7.dp).clip(CircleShape).background(
-                        when {
-                            checking -> Color(0xFFFFC857)
-                            check?.failed == true -> Color(0xFFFF8A80)
-                            isNewer -> Color(0xFF69D99A)
-                            else -> Color(0xFF69D99A)
-                        }
-                    )
-                )
-                Text(
-                    when {
-                        checking -> "GitHub yayınları kontrol ediliyor"
-                        check?.failed == true -> "Sürüm kontrolünde bağlantı hatası"
-                        isNewer -> "Yeni sürüm bulundu"
-                        release != null -> "HayalOS güncel"
-                        else -> check?.message ?: "Yayın bilgisi bekleniyor"
-                    },
-                    color = Ink.text,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp)
-                )
-                Text("Son kontrol: $checkedText", color = Ink.muted, fontSize = 9.sp)
+            FocusBox(Modifier.size(34.dp), CircleShape, onClick = { if (!checking) refreshKey++ }) { focused ->
+                Icon(Icons.Rounded.Refresh, "Sürümleri kontrol et", tint = if (focused) Color.White else hues.a, modifier = Modifier.size(18.dp))
             }
-            if (check?.message?.isNotBlank() == true) {
-                Text(check!!.message, color = Ink.muted, fontSize = 10.sp)
-            }
-            GlassButton(
-                if (checking) "Sürümler kontrol ediliyor…" else "Güncellemeleri kontrol et",
-                Icons.Rounded.Refresh,
-                Modifier.fillMaxWidth()
-            ) {
-                if (!checking && !installing) refreshKey++
+            Spacer(Modifier.width(5.dp))
+            FocusBox(Modifier.size(34.dp), CircleShape, onClick = onBack) { focused ->
+                Text("×", color = if (focused) Color.White else Color(0xFFB8C6D5), fontSize = 24.sp)
             }
         }
 
-        Panel(Modifier.fillMaxWidth(), "Yayın bilgisi") {
-            if (checking) {
-                Text("Sürüm bilgileri güvenli bağlantı üzerinden alınıyor…", color = Ink.muted, fontSize = 11.sp)
-            } else if (release == null) {
-                Text(check?.message ?: "Bu kanal için uygun yayın bulunamadı.", color = Ink.muted, fontSize = 11.sp)
-            } else {
-                Text(if (isNewer) "YENİ SÜRÜM" else "SON YAYIN", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text(release.title, color = Ink.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text(release.tag, color = Ink.muted, fontSize = 11.sp)
-                Text("Yayın tarihi: ${updateDateLabel(release.publishedAt)}", color = Ink.muted, fontSize = 10.sp)
-                Text(
-                    if (isNewer) "Bu sürüm cihazındaki sürümden daha yeni." else "Cihazındaki sürüm bu yayından daha yeni veya aynı.",
-                    color = Ink.text,
-                    fontSize = 11.sp
-                )
-                if (isNewer) {
-                    GlassButton(
-                        "APK'yı doğrudan İndirilenler'e indir",
-                        Icons.Rounded.SystemUpdate,
-                        Modifier.fillMaxWidth()
-                    ) {
-                        runCatching {
-                            HayalUpdateManager.downloadApkToDownloads(context, release)
-                        }.onSuccess {
-                            Toast.makeText(context, "HayalOS APK indiriliyor. Tamamlandığında İndirilenler klasöründe olacak.", Toast.LENGTH_LONG).show()
-                        }.onFailure {
-                            Toast.makeText(context, "APK indirme başlatılamadı: ${it.message ?: "bilinmeyen hata"}", Toast.LENGTH_LONG).show()
+        UpdateGlassCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("YÜKLÜ SÜRÜM", color = Color(0xFF91A4B8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(currentVersion, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (debugChannel) "Geliştirme kanalı" else "Dağıtım kanalı", color = Color(0xFF9DB0C4), fontSize = 9.sp)
+                }
+                Box(Modifier.width(1.dp).height(47.dp).background(Color.White.copy(alpha = .13f)))
+                Column(Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        when {
+                            checking -> "KONTROL EDİLİYOR"
+                            check?.failed == true -> "BAĞLANTI HATASI"
+                            isNewer -> "YENİ SÜRÜM HAZIR"
+                            else -> "SÜRÜM DURUMU"
+                        },
+                        color = if (check?.failed == true) Color(0xFFFF8D8D) else hues.a,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        when {
+                            checking -> "Yayın bilgileri alınıyor…"
+                            check?.failed == true -> "Kontrol başarısız"
+                            isNewer -> release?.tag.orEmpty()
+                            else -> "HayalOS güncel"
+                        },
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text("Son kontrol: $checkedText", color = Color(0xFF91A4B8), fontSize = 8.sp)
+                }
+            }
+            if (check?.failed == true) Text(check?.message.orEmpty(), color = Color(0xFFFFA0A0), fontSize = 9.sp)
+        }
+
+        UpdateGlassCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (isNewer) "YAYIN BİLGİSİ" else "SÜRÜM NOTU", color = hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Text(release?.title ?: if (checking) "Sürüm bilgisi bekleniyor" else "Yeni yayın bulunamadı", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(release?.let { "${it.tag} • ${updateDateLabel(it.publishedAt)}" } ?: (check?.message ?: "Yayın kataloğu kontrol edilmedi."), color = Color(0xFF9FB0C1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                CircularUpdateAction(
+                    title = if (externalState == "completed") "İndirildi" else "APK indir",
+                    subtitle = when (externalState) {
+                        "downloading" -> "$externalProgress%"
+                        "paused" -> "Durakladı"
+                        "completed" -> "Hazır"
+                        "failed" -> "Hata"
+                        else -> "Dosya"
+                    },
+                    icon = Icons.Rounded.Download,
+                    progress = if (externalState == "downloading") externalProgress else if (externalState == "completed") 100 else 0,
+                    enabled = isNewer && !checking && externalState != "downloading",
+                    size = 86.dp,
+                    accent = hues.b
+                ) {
+                    if (release != null && isNewer && externalState != "downloading") {
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { HayalUpdateManager.downloadApkToDownloads(context, release) } }
+                                .onSuccess { id ->
+                                    externalId = id
+                                    externalProgress = 0
+                                    externalState = "downloading"
+                                    externalMessage = "APK İndirilenler klasörüne indiriliyor."
+                                    Toast.makeText(context, "APK indiriliyor.", Toast.LENGTH_SHORT).show()
+                                }
+                                .onFailure { Toast.makeText(context, it.message ?: "APK indirme başlatılamadı.", Toast.LENGTH_LONG).show() }
                         }
                     }
-                    GlassButton(
-                        when {
-                            installing -> "Güncelleme hazırlanıyor…"
-                            installState == "paused" -> "İndirmeye Devam Et"
-                            else -> "İndir ve Güncelle"
-                        },
-                        Icons.Rounded.SystemUpdate,
-                        Modifier.fillMaxWidth()
-                    ) {
-                        if (!installing) {
+                }
+                CircularUpdateAction(
+                    title = updateActionLabel,
+                    subtitle = when {
+                        installing -> "$installProgress%"
+                        pendingInstall -> "Android onayı"
+                        installState == "paused" -> "Kaldığı yerden"
+                        else -> "Kur ve aç"
+                    },
+                    icon = Icons.Rounded.SystemUpdate,
+                    progress = when {
+                        installing -> installProgress
+                        pendingInstall -> 100
+                        else -> 0
+                    },
+                    enabled = isNewer && !checking && !installing && (pendingInstall || installState != "completed"),
+                    size = 86.dp,
+                    accent = hues.a
+                ) {
+                    if (release != null && isNewer && !installing) {
+                        if (pendingInstall) {
+                            val saved = prefs.getString("install_confirmation_intent", null)
+                            runCatching {
+                                require(!saved.isNullOrBlank()) { "Android kurulum onayı henüz oluşmadı. Birkaç saniye sonra tekrar dene." }
+                                val confirmation = Intent.parseUri(saved, Intent.URI_INTENT_SCHEME)
+                                confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                context.startActivity(confirmation)
+                            }.onFailure { Toast.makeText(context, it.message ?: "Kurulum onayı açılamadı.", Toast.LENGTH_LONG).show() }
+                        } else {
                             installing = true
-                            progress = 0
-                            installMessage = "Güncelleme indiriliyor ve doğrulanıyor…"
+                            installProgress = 0
                             installState = "downloading"
-                            prefs.edit().putString("install_state", installState).putString("install_message", installMessage).apply()
+                            installMessage = "Güncelleme hazırlanıyor…"
+                            prefs.edit().putString("install_state", "downloading").putString("install_message", installMessage).apply()
                             scope.launch {
-                                val result = HayalUpdateManager.downloadAndInstall(context, release) { value ->
-                                    scope.launch { progress = value }
+                                val result = withContext(Dispatchers.IO) {
+                                    HayalUpdateManager.downloadAndInstall(context, release) { value ->
+                                        scope.launch { installProgress = value }
+                                    }
                                 }
                                 installMessage = prefs.getString("install_message", result).orEmpty().ifBlank { result }
                                 installState = prefs.getString("install_state", "failed").orEmpty()
@@ -260,177 +316,358 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             }
                         }
                     }
-                    if (installing) {
-                        LinearProgressIndicator(
-                            progress = { progress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = LocalTheme.current.hues.a
-                        )
-                        Text("%$progress • İndirme ve güvenlik doğrulaması", color = Ink.muted, fontSize = 10.sp)
-                    }
+                }
+            }
+            if (externalMessage.isNotBlank()) Text(externalMessage, color = Color(0xFF9FB0C1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (installState in setOf("failed", "paused", "awaiting_confirmation", "confirmation_blocked", "completed") && installMessage.isNotBlank()) {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(if (installState == "failed") Icons.Rounded.Warning else Icons.Rounded.CheckCircle, null,
+                        tint = if (installState == "failed") Color(0xFFFF8D8D) else hues.a, modifier = Modifier.size(14.dp))
+                    Text(installMessage, color = if (installState == "failed") Color(0xFFFFA0A0) else Color(0xFFB5C9D9), fontSize = 8.sp)
                 }
             }
         }
 
-        if (installState.isNotBlank() && installState !in setOf("idle", "none")) {
-            Panel(Modifier.fillMaxWidth(), "Kurulum durumu") {
-                val label = when (installState) {
-                    "downloading", "resuming" -> "Güncelleme indiriliyor ve hazırlanıyor."
-                    "paused" -> "İndirme duraklatıldı. İndirilen bölüm korundu; devam ettirebilirsin."
-                    "submitted" -> "APK doğrulandı. Android Paket Yükleyicisi kurulum isteğini aldı; onay penceresi bekleniyor."
-                    "awaiting_confirmation" -> "Android kurulum onayı bekleniyor."
-                    "confirmation_blocked" -> "Android kurulum ekranı otomatik açılamadı."
-                    "confirmation_missing" -> "Android kurulum onayı alınamadı."
-                    "permission_required" -> "HayalOS için APK yükleme izni gerekli."
-                    "completed" -> "Güncelleme başarıyla tamamlandı."
-                    "failed" -> "Güncelleme kurulamadı."
-                    else -> installMessage.ifBlank { "Kurulum durumu: $installState" }
-                }
-                Text(label, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                if (installMessage.isNotBlank()) Text(installMessage, color = Ink.muted, fontSize = 11.sp)
-                if (installState == "permission_required") {
-                    GlassButton("APK yükleme iznini aç", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
-                        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        runCatching { context.startActivity(intent) }
-                            .onFailure { Toast.makeText(context, "Android APK yükleme ayarları açılamadı.", Toast.LENGTH_LONG).show() }
-                    }
-                }
-                if (installState == "submitted" || installState == "awaiting_confirmation" || installState == "confirmation_blocked") {
-                    GlassButton("Android kurulum onayını aç / tekrar dene", Icons.Rounded.SystemUpdate, Modifier.fillMaxWidth()) {
-                        val saved = prefs.getString("install_confirmation_intent", null)
-                        val result = runCatching {
-                            require(!saved.isNullOrBlank()) { "Bekleyen kurulum onayı bulunamadı. Güncellemeyi yeniden indir." }
-                            val confirmation = Intent.parseUri(saved, Intent.URI_INTENT_SCHEME)
-                            confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                            context.startActivity(confirmation)
-                        }
-                        if (result.isFailure) {
-                            installMessage = "Kurulum ekranı açılamadı: ${result.exceptionOrNull()?.message ?: "bilinmeyen hata"}"
-                            prefs.edit().putString("install_message", installMessage).apply()
-                            Toast.makeText(context, installMessage, Toast.LENGTH_LONG).show()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("Yenilikler", "Geçmiş", "Raporlar", "Ayarlar").forEachIndexed { index, label ->
+                FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(10.dp), selected = selectedTab == index, onClick = { selectedTab = index }) { focused ->
+                    Box(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                            .background(if (selectedTab == index || focused) hues.a.copy(alpha = .18f) else Color.White.copy(alpha = .035f))
+                            .border(1.dp, if (selectedTab == index || focused) hues.a.copy(alpha = .72f) else Color.White.copy(alpha = .08f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(when (index) {
+                                0 -> Icons.Rounded.SystemUpdate
+                                1 -> Icons.Rounded.History
+                                2 -> Icons.Rounded.BugReport
+                                else -> Icons.Rounded.Settings
+                            }, null, tint = if (selectedTab == index || focused) Color.White else Color(0xFF93A8BB), modifier = Modifier.size(13.dp))
+                            Text(label, color = if (selectedTab == index || focused) Color.White else Color(0xFFA7B7C7), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
             }
         }
 
-        val noteGroups = remember(release?.notes) { release?.notes?.let(::updateNoteGroups).orEmpty() }
-        if (noteGroups.isNotEmpty()) {
-            Panel(Modifier.fillMaxWidth(), "Sürüm notları • ${noteGroups.sumOf { it.lines.size }} madde") {
-                noteGroups.forEach { group ->
-                    Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Icon(group.icon, contentDescription = null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
-                        Text(group.title, color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
-                    }
-                    group.lines.forEach { line ->
-                        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.Top) {
-                            Text("•", color = LocalTheme.current.hues.a, fontSize = 12.sp)
-                            Text(line, color = Ink.text, fontSize = 11.sp, modifier = Modifier.padding(start = 7.dp))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (selectedTab) {
+                0 -> UpdateNewsTab(release?.notes.orEmpty())
+                1 -> UpdateHistoryTab(context, installState, installMessage, installProgress, externalProgress)
+                2 -> UpdateReportsTab(context, prefs, shareConsent, { allowed ->
+                    shareConsent = allowed
+                    HayalDiagnostics.setShareConsent(context, allowed)
+                }, installMessage)
+                else -> UpdateSettingsTab(
+                    context, autoCheck, { autoCheck = it; HayalUpdateManager.setAutomaticCheck(context, it) },
+                    startupCheck, { startupCheck = it; HayalUpdateManager.setCheckOnStartup(context, it) },
+                    wifiOnly, { wifiOnly = it; HayalUpdateManager.setWifiOnly(context, it) },
+                    notifications, { notifications = it; HayalUpdateManager.setNotificationsEnabled(context, it) },
+                    contentChecking, contentMessage, contentLastCheck
+                ) {
+                    if (!contentChecking) {
+                        contentChecking = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { runCatching { RemoteContentUpdates.checkAndInstall(context) } }
+                            contentMessage = result.fold({ it.message }, { "Katalog kontrolü başarısız: ${it.message ?: "bağlantı hatası"}" })
+                            contentLastCheck = RemoteContentUpdates.lastCheck(context)
+                            contentChecking = false
                         }
                     }
                 }
             }
         }
+    }
+}
 
-        Panel(Modifier.fillMaxWidth(), "İndirme geçmişi") {
-            val history = remember(installState, installMessage, progress) { HayalUpdateManager.downloadHistory(context).take(8) }
-            if (history.isEmpty()) {
-                Text("Henüz bir HayalOS APK indirme işlemi kaydedilmedi.", color = Ink.muted, fontSize = 10.sp)
-            } else {
-                history.forEach { item ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.tag, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text(
-                                when (item.state) {
-                                    "downloading" -> "İndiriliyor %${item.progress}"
-                                    "resuming" -> "Devam ediyor"
-                                    "awaiting_confirmation" -> "Onay bekliyor"
-                                    "completed" -> "Tamamlandı"
-                                    "failed" -> "Başarısız"
-                                    "paused" -> "Duraklatıldı"
-                                    else -> item.state
-                                },
-                                color = if (item.state == "failed") Color(0xFFFF8A80) else LocalTheme.current.hues.a,
-                                fontSize = 9.sp, fontWeight = FontWeight.Bold
-                            )
+@Composable
+private fun UpdateGlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(Color(0xE51B2B3A), Color(0xE9101D2A), Color(0xE5182632))))
+            .border(1.dp, Brush.horizontalGradient(listOf(Color.White.copy(alpha = .24f), LocalTheme.current.hues.a.copy(alpha = .35f), Color.White.copy(alpha = .14f))), RoundedCornerShape(18.dp))
+            .padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) { content() }
+}
+
+@Composable
+private fun CircularUpdateAction(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    progress: Int,
+    enabled: Boolean,
+    size: Dp,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { progress.coerceIn(0, 100) / 100f },
+            modifier = Modifier.fillMaxSize(),
+            color = accent,
+            trackColor = accent.copy(alpha = .16f),
+            strokeWidth = 4.dp
+        )
+        FocusBox(Modifier.size(size - 13.dp), CircleShape, selected = enabled, onClick = { if (enabled) onClick() }) { focused ->
+            Column(
+                Modifier.fillMaxSize().clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .45f else .24f), Color(0xFF101B28), accent.copy(alpha = .12f))))
+                    .border(1.dp, accent.copy(alpha = if (focused) 1f else .55f), CircleShape)
+                    .padding(3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(icon, null, tint = if (focused) Color.White else accent, modifier = Modifier.size(20.dp))
+                Text(title, color = if (enabled || focused) Color.White else Color(0xFF8696A6), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = if (focused) Color.White else Color(0xFFA9B8C7), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateNewsTab(body: String) {
+    val groups = remember(body) { updateNoteGroups(body) }
+    UpdateGlassCard(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("BU SÜRÜMDE NELER DEĞİŞTİ?", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Text("${groups.sumOf { it.lines.size }} açıklanmış değişiklik", color = Color(0xFF92A6B9), fontSize = 8.sp)
+            }
+            Icon(Icons.Rounded.SystemUpdate, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(20.dp))
+        }
+        if (groups.isEmpty()) {
+            Text("Bu yayın için doğrulanmış sürüm notu bulunmuyor. Eksik bilgiyle özellik veya hata düzeltmesi uydurulmadı.", color = Color(0xFFB1C0CE), fontSize = 9.sp)
+        } else {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                groups.forEach { group ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = .035f))
+                            .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .22f), RoundedCornerShape(12.dp))
+                            .padding(9.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(group.icon, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(16.dp))
+                            Text(group.title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text(item.message, color = Ink.muted, fontSize = 9.sp)
-                        Text(SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(item.updatedAt)), color = Ink.muted, fontSize = 8.sp)
+                        group.lines.forEach { line ->
+                            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("•", color = LocalTheme.current.hues.a, fontSize = 10.sp)
+                                Text(line, color = Color(0xFFCDD8E2), fontSize = 9.sp)
+                            }
+                        }
                     }
-                    androidx.compose.material3.HorizontalDivider()
                 }
             }
         }
+    }
+}
 
-        Panel(Modifier.fillMaxWidth(), "Çökme raporları ve izinli paylaşım") {
-            Text(if (HayalDiagnostics.hasCrashReport(context)) "Son uygulama çökmesi için yerel tanılama raporu hazır." else "Henüz kaydedilmiş bir uygulama çökme raporu yok.", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text("Rapor cihazda saklanır; HayalOS bunu kendiliğinden internete göndermez. Paylaşım izni açılırsa rapor Android paylaşım penceresinde gösterilir ve hedefi sen seçersin.", color = Ink.muted, fontSize = 10.sp)
-            GlassButton(if (shareDiagnostics) "Rapor paylaşım izni: Açık" else "Rapor paylaşım izni ver", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
-                shareDiagnostics = !shareDiagnostics
-                HayalDiagnostics.setShareConsent(context, shareDiagnostics)
+@Composable
+private fun UpdateHistoryTab(context: Context, installState: String, installMessage: String, installProgress: Int, externalProgress: Int) {
+    val history = remember(installState, installMessage, installProgress, externalProgress) {
+        HayalUpdateManager.downloadHistory(context).take(12)
+    }
+    UpdateGlassCard(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("İNDİRME GEÇMİŞİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Text("Her indirme tek kayıt olarak güncellenir.", color = Color(0xFF92A6B9), fontSize = 8.sp)
             }
-            GlassButton("Tanılama raporunu paylaş", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
-                val result = runCatching {
-                    require(shareDiagnostics) { "Önce rapor paylaşım iznini açmalısın." }
+            Icon(Icons.Rounded.History, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
+        }
+        if (history.isEmpty()) {
+            Text("Henüz güncelleme indirme işlemi yok.", color = Color(0xFFB1C0CE), fontSize = 9.sp)
+        } else {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                history.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pair.forEach { item ->
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                                    .background(Color.White.copy(alpha = .035f))
+                                    .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(11.dp))
+                                    .padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(item.tag, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(when (item.state) {
+                                        "downloading" -> "${item.progress}%"
+                                        "resuming" -> "Devam"
+                                        "awaiting_confirmation" -> "Onay"
+                                        "completed" -> "Kuruldu"
+                                        "failed" -> "Hata"
+                                        "paused" -> "Durdu"
+                                        else -> item.state
+                                    }, color = if (item.state == "failed") Color(0xFFFF8D8D) else LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(item.message, color = Color(0xFFAFC0CF), fontSize = 7.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                Text(SimpleDateFormat("dd.MM HH:mm", Locale("tr", "TR")).format(Date(item.updatedAt)), color = Color(0xFF8094A8), fontSize = 7.sp)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateReportsTab(
+    context: Context,
+    prefs: android.content.SharedPreferences,
+    shareConsent: Boolean,
+    onConsentChange: (Boolean) -> Unit,
+    installMessage: String
+) {
+    val report = remember { HayalDiagnostics.crashReport(context) }
+    val hasReport = remember { HayalDiagnostics.hasCrashReport(context) }
+    val rawDetail = prefs.getString("install_status_detail", "").orEmpty()
+    val code = installMessage.substringBefore(" •").takeIf { it.startsWith("UPD-") }.orEmpty()
+    UpdateGlassCard(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .035f)).padding(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(Icons.Rounded.BugReport, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(16.dp))
+                    Text("UYGULAMA RAPORLARI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                }
+                Text(if (hasReport) "Cihazda çökme / ANR kaydı var." else "Henüz çökme raporu yok.", color = Color(0xFFB9C8D5), fontSize = 8.sp)
+                Text("Rapor cihazda tutulur. Kendiliğinden gönderilmez.", color = Color(0xFF8297AA), fontSize = 7.sp)
+            }
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .035f)).padding(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(Icons.Rounded.Warning, null, tint = Color(0xFFFFA08E), modifier = Modifier.size(15.dp))
+                    Text("GÜNCELLEME HATASI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                }
+                Text(if (code.isBlank()) "Kayıtlı kurulum hatası yok." else code, color = if (code.isBlank()) Color(0xFFB9C8D5) else Color(0xFFFFA08E), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                if (code.isNotBlank()) Text(HayalUpdateManager.errorExplanation(code), color = Color(0xFFB9C8D5), fontSize = 7.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                if (rawDetail.isNotBlank()) Text("Android: $rawDetail", color = Color(0xFF8297AA), fontSize = 7.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (hasReport) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = .20f)).padding(8.dp)) {
+                Text(report.take(5000), color = Color(0xFFB9C8D5), fontSize = 7.sp)
+            }
+        } else {
+            Text("Uygulama çökmesi, ANR veya Android süreç sonlandırma kaydı oluştuğunda yerel rapor burada gösterilir.", color = Color(0xFF91A5B8), fontSize = 8.sp)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Rapor paylaşım izni", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(if (shareConsent) "Açık • yalnızca sen Paylaş dediğinde" else "Kapalı • cihazdan dışarı çıkmaz", color = Color(0xFF91A5B8), fontSize = 7.sp)
+            }
+            Switch(checked = shareConsent, onCheckedChange = onConsentChange)
+            Spacer(Modifier.width(6.dp))
+            FocusBox(Modifier.size(40.dp), CircleShape, onClick = {
+                runCatching {
+                    require(shareConsent) { "Önce rapor paylaşım iznini aç." }
                     context.startActivity(HayalDiagnostics.createShareIntent(context))
-                }
-                result.onFailure { Toast.makeText(context, it.message ?: "Rapor paylaşımı açılamadı.", Toast.LENGTH_LONG).show() }
-            }
-            Text("Paylaşım başlamadan önce Android hedef uygulamayı seçmeni ister. İzin dilediğin zaman kapatılabilir.", color = Ink.muted, fontSize = 9.sp)
-        }
-        Panel(Modifier.fillMaxWidth(), "Tanılama ve hata geçmişi") {
-            val latestError = when { installState in setOf("failed", "paused") -> installMessage; check?.failed == true -> check?.message.orEmpty(); else -> "" }
-            val latestCode = latestError.substringBefore(" •").takeIf { it.startsWith("UPD-") }.orEmpty()
-            if (latestError.isBlank()) {
-                Text("Güncelleme sisteminde kayıtlı bir hata yok. Uygulama çökme raporları kişisel veri içermeden ve kullanıcı izniyle ayrı bir tanılama kaydına alınmalıdır.", color = Ink.muted, fontSize = 10.sp)
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Color(0xFFFF8A80), modifier = Modifier.size(18.dp))
-                    Text("Son güncelleme hatası", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
-                }
-                if (latestCode.isNotBlank()) {
-                    Text("Hata kodu: $latestCode", color = Color(0xFFFF8A80), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(HayalUpdateManager.errorExplanation(latestCode), color = Ink.muted, fontSize = 10.sp)
-                }
-                Text(latestError, color = Ink.muted, fontSize = 10.sp)
+                }.onFailure { Toast.makeText(context, it.message ?: "Rapor paylaşılamadı.", Toast.LENGTH_LONG).show() }
+            }) { focused ->
+                Icon(Icons.Rounded.Share, "Raporu paylaş", tint = if (focused) Color.White else LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
             }
         }
+    }
+}
 
-        Panel(Modifier.fillMaxWidth(), "İçerik katalogları") {
-            Text(
-                "Duvar kâğıdı kategorileri gibi uygulama kodu içermeyen kataloglar ayrı ve doğrulanmış veri akışıyla güncellenir.",
-                color = Ink.muted,
-                fontSize = 11.sp
-            )
-            Text(contentMessage, color = LocalTheme.current.hues.a, fontSize = 10.sp)
-            if (contentLastCheck > 0L) {
-                Text(
-                    "Son kontrol: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck)),
-                    color = Ink.muted,
-                    fontSize = 9.sp
-                )
-            }
-            GlassButton(if (contentChecking) "Kataloglar kontrol ediliyor…" else "Katalogları şimdi kontrol et", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
-                if (!contentChecking) {
-                    contentChecking = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { RemoteContentUpdates.checkAndInstall(context) } }
-                        contentMessage = result.fold({ it.message }, { "Katalog güncellemesi başarısız: ${it.message ?: "bağlantı hatası"}" })
-                        contentLastCheck = RemoteContentUpdates.lastCheck(context)
-                        contentChecking = false
-                    }
-                }
-            }
+@Composable
+private fun UpdateSettingsTab(
+    context: Context,
+    autoCheck: Boolean,
+    onAutoCheck: (Boolean) -> Unit,
+    startupCheck: Boolean,
+    onStartupCheck: (Boolean) -> Unit,
+    wifiOnly: Boolean,
+    onWifiOnly: (Boolean) -> Unit,
+    notifications: Boolean,
+    onNotifications: (Boolean) -> Unit,
+    contentChecking: Boolean,
+    contentMessage: String,
+    contentLastCheck: Long,
+    onContentCheck: () -> Unit
+) {
+    UpdateGlassCard(Modifier.fillMaxSize()) {
+        Text("GÜNCELLEME TERCİHLERİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            UpdateSettingRow("Otomatik sürüm kontrolü", "Zamanlanmış kontrol; ağ aç/kapa olayı tetiklemez.", autoCheck, onAutoCheck)
+            UpdateSettingRow("Uygulama açılışında kontrol", "Launcher açıldığında bir defa kontrol et.", startupCheck, onStartupCheck)
+            UpdateSettingRow("Yalnızca Wi-Fi", "Otomatik kontroller mobil veri kullanmasın.", wifiOnly, onWifiOnly)
+            UpdateSettingRow("Güncelleme bildirimleri", "Yeni sürüm ve indirme durumlarını bildir.", notifications, onNotifications)
+            HorizontalDivider(color = Color.White.copy(alpha = .10f))
+            Text("İÇERİK KATALOG GÜNCELLEMESİ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            Text(contentMessage, color = Color(0xFFB6C5D2), fontSize = 8.sp)
+            if (contentLastCheck > 0L) Text("Son kontrol: ${SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck))}", color = Color(0xFF8297AA), fontSize = 7.sp)
+            GlassButton(if (contentChecking) "Katalog kontrol ediliyor…" else "Katalogları kontrol et", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { onContentCheck() }
         }
+    }
+}
 
-        Panel(Modifier.fillMaxWidth(), "Güvenli kurulum") {
-            Text(
-                "İndirilen dosyanın boyutu ve SHA-256 özeti kontrol edilir. Ardından paket adı, sürüm numarası ve kurulu HayalOS imzası doğrulanır. Son kurulum onayını Android verir.",
-                color = Ink.muted,
-                fontSize = 10.sp
-            )
+@Composable
+private fun UpdateSettingRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(description, color = Color(0xFF91A5B8), fontSize = 7.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun UpdateGlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(Color(0xE51B2B3A), Color(0xE9101D2A), Color(0xE5182632))))
+            .border(1.dp, Brush.horizontalGradient(listOf(Color.White.copy(alpha = .24f), LocalTheme.current.hues.a.copy(alpha = .35f), Color.White.copy(alpha = .14f))), RoundedCornerShape(18.dp))
+            .padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) { content() }
+}
+
+@Composable
+private fun CircularUpdateAction(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    progress: Int,
+    enabled: Boolean,
+    size: Dp,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { progress.coerceIn(0, 100) / 100f },
+            modifier = Modifier.fillMaxSize(),
+            color = accent,
+            trackColor = accent.copy(alpha = .16f),
+            strokeWidth = 4.dp
+        )
+        FocusBox(Modifier.size(size - 13.dp), CircleShape, selected = enabled, onClick = { if (enabled) onClick() }) { focused ->
+            Column(
+                Modifier.fillMaxSize().clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .45f else .24f), Color(0xFF101B28), accent.copy(alpha = .12f))))
+                    .border(1.dp, accent.copy(alpha = if (focused) 1f else .55f), CircleShape)
+                    .padding(3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(icon, null, tint = if (focused) Color.White else accent, modifier = Modifier.size(20.dp))
+                Text(title, color = if (enabled || focused) Color.White else Color(0xFF8696A6), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = if (focused) Color.White else Color(0xFFA9B8C7), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
