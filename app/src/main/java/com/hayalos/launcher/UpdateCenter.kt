@@ -360,7 +360,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         Text(item.message, color = Ink.muted, fontSize = 9.sp)
                         Text(SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(item.updatedAt)), color = Ink.muted, fontSize = 8.sp)
                     }
-                    divider()
+                    androidx.compose.material3.HorizontalDivider()
                 }
             }
         }
