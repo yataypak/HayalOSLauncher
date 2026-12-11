@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
@@ -1181,8 +1182,7 @@ fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
                     }
                 }
                 PublishedContentRail(ui, compact)
-                AppRowPanel(ui, "UYGULAMALARIN", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 92.dp else 116.dp),
-                    size = if (compact) 48.dp else 60.dp, action = "Tümünü gör", onAction = { ui.goApps("Tümü") })
+                // Uygulamalar rafı ana sayfadan kaldırıldı.
                 ThemeExtraWidgets(ui, theme, compact)
                 if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
                     DockBar(ui, Modifier.fillMaxWidth().height(if (compact) 54.dp else 60.dp), if (compact) 42.dp else 48.dp)
@@ -1228,8 +1228,7 @@ private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
                     }
                 }
                 PublishedContentRail(ui, compact)
-                AppRowPanel(ui, "HIZLI ERİŞİM", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 86.dp else 108.dp),
-                    size = if (compact) 46.dp else 54.dp, action = "Tümü", onAction = { ui.goApps("Tümü") })
+                // Uygulama kısayol rafı ana sayfada gösterilmez.
                 ThemeExtraWidgets(ui, theme, compact)
                 if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
                     DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 46.dp)
@@ -1262,8 +1261,39 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var storeItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var gameItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var discoveryItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(context) {
+        while (true) {
+            val catalogs = withContext(Dispatchers.IO) {
+                val store = runCatching {
+                    val source = TvStoreSourcePresets.firstOrNull()?.url
+                    if (source.isNullOrBlank()) emptyList() else TvStoreCatalog.load(context, source)
+                }.getOrDefault(emptyList())
+                val games = runCatching {
+                    context.packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                        .filter { it.category == android.content.pm.ApplicationInfo.CATEGORY_GAME && it.packageName != context.packageName }
+                        .map { app ->
+                            MosaicMediaEntry("game:" + app.packageName,
+                                context.packageManager.getApplicationLabel(app).toString(),
+                                "Yüklü oyun", "", app.packageName, "game", 0L)
+                        }.take(24)
+                }.getOrDefault(emptyList())
+                store.map { app ->
+                    MosaicMediaEntry("store:" + app.id, app.name,
+                        app.category.ifBlank { app.storeKind() }, app.iconUrl,
+                        app.packageName, "store", 0L)
+                } to games
+            }
+            storeItems = catalogs.first
+            gameItems = catalogs.second
+            delay(5 * 60_000L)
+        }
+    }
 
     LaunchedEffect(context) {
         delay(500L)
@@ -1341,6 +1371,17 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 // Ana sayfadaki Kanallar rafı yalnızca IPTV oynatıcısında favoriye alınan kanalları gösterir.
                 val favoriteIds = IptvVault.favorites(context)
                 val shownLive = allLive.filter { it.id in favoriteIds }
+                val allLiveCards = allLive.map { item ->
+                    MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
+                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
+                        sourceId = item.sourceId, sourceItemId = item.id)
+                }
+                discoveryItems = buildList {
+                    val pools = listOf(storeItems, allLiveCards, gameItems)
+                    for (round in 0 until 2) pools.forEach { pool -> pool.getOrNull(round)?.let { add(it) } }
+                    if (size < 6) pools.flatten().filterNot { candidate -> any { it.id == candidate.id } }
+                        .take(6 - size).forEach { add(it) }
+                }.take(6)
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
@@ -1375,10 +1416,21 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     fun openHomeMediaEntry(item: MosaicMediaEntry?) {
         if (item == null) { ui.go("iptv"); return }
-        if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
-            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-            ui.go("iptv")
-        } else openMosaicContent(context, item)
+        when (item.kind) {
+            "store" -> ui.go("store")
+            "game" -> if (!launchPkg(context, item.packageName)) ui.go("games")
+            "live" -> {
+                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank())
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                ui.go("iptv")
+            }
+            else -> {
+                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("iptv")
+                } else openMosaicContent(context, item)
+            }
+        }
     }
 
     val featuredItems = remember(movieItems, seriesItems) {
@@ -1390,9 +1442,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     // Gerçek izleme geçmişi varsa altılı panel daima onu gösterir.
     // Geçmiş boşken mevcut kataloglardan keşif kartları gösterilir.
-    val continueDisplayItems = remember(continueItems, movieItems, seriesItems, liveItems) {
-        if (continueItems.isNotEmpty()) continueItems.take(6)
-        else (movieItems + seriesItems + liveItems).distinctBy { it.id }.take(6)
+    val continueDisplayItems = remember(continueItems, discoveryItems) {
+        if (continueItems.isNotEmpty()) continueItems.take(6) else discoveryItems.take(6)
     }
 
     LaunchedEffect(featuredItems.size, featuredFocused) {
@@ -1522,8 +1573,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             Column(Modifier.weight(2.08f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFFC400)))
-                    Text("İZLEMEYE DEVAM ET", color = Color.White, fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    Text(if (continueItems.isNotEmpty()) "İZLEMEYE DEVAM ET" else "KEŞFET",
+                        color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
                 repeat(2) { row ->
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1532,9 +1583,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             if (item != null) {
                                 FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(7.dp),
                                     onClick = {
-                                        if (continueItems.isNotEmpty()) {
-                                            val launched = item.packageName.isNotBlank() && launchPkg(context, item.packageName)
-                                            if (!launched) openHomeMediaEntry(item)
+                                        if (continueItems.isNotEmpty() && item.packageName.isNotBlank() &&
+                                            item.kind in setOf("media", "tv")) {
+                                            if (!launchPkg(context, item.packageName)) openHomeMediaEntry(item)
                                         } else openHomeMediaEntry(item)
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
@@ -1545,19 +1596,31 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
                                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                            else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
+                                            else Icon(
+                                                when (item.kind) {
+                                                    "live" -> Icons.Rounded.LiveTv
+                                                    "store" -> Icons.Rounded.ShoppingBag
+                                                    "game" -> Icons.Rounded.SportsEsports
+                                                    "series" -> Icons.Rounded.Tv
+                                                    else -> Icons.Rounded.PlayArrow
+                                                }, null, tint = Color.White.copy(alpha = .72f), modifier = Modifier.size(20.dp)
+                                            )
                                         }
                                         Column(Modifier.weight(.66f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                                             Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                                             Text(item.subtitle, color = Color(0xFFB8C5D5), fontSize = 6.sp,
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-                                            Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .20f))) {
-                                                if (progress > 0f) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                                            if (continueItems.isNotEmpty()) {
+                                                val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                                                Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .20f))) {
+                                                    if (progress > 0f) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                                                }
                                             }
                                             Text(if (continueItems.isNotEmpty()) "Devam et" else when (item.kind) {
                                                 "live" -> "Canlı TV"
+                                                "store" -> "HayStore"
+                                                "game" -> "Oyunlar"
                                                 "movie" -> "Filmi keşfet"
                                                 "series" -> "Diziyi keşfet"
                                                 else -> "Keşfet"
@@ -1566,27 +1629,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     }
                                 }
                             } else {
-                                val fallbackTitle = listOf("HayStore", "Canlı TV", "Oyunlar")[(row * 3 + col) % 3]
-                                val fallbackIcon = when (fallbackTitle) {
-                                    "HayStore" -> Icons.Rounded.ShoppingBag
-                                    "Canlı TV" -> Icons.Rounded.LiveTv
-                                    else -> Icons.Rounded.SportsEsports
-                                }
-                                val fallbackAction = when (fallbackTitle) {
-                                    "HayStore" -> "store"
-                                    "Canlı TV" -> "iptv"
-                                    else -> "games"
-                                }
-                                FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(8.dp),
-                                    onClick = { ui.go(fallbackAction) }) { focused ->
-                                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
-                                        .background(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp)),
-                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Icon(fallbackIcon, null, tint = if (focused) accent else Color(0xFFB8C5D5), modifier = Modifier.size(20.dp))
-                                        Text(fallbackTitle, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                        Text("İçerikleri keşfet", color = Color(0xFF8190A4), fontSize = 6.sp)
-                                    }
+                                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0x551B2738)), contentAlignment = Alignment.Center) {
+                                    Text("İçerik yükleniyor", color = Color(0xFF8190A4), fontSize = 7.sp)
                                 }
                             }
                         }
@@ -1819,7 +1864,12 @@ private fun MosaicContentShelf(
     val shelfCardHeight = if (compact) 66.dp else 100.dp
     val shelfCategoryHeight = if (compact) 16.dp else 25.dp
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
-    val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
+    val shelfIcon = when (categoryType) {
+        "movie" -> Icons.Rounded.Movie
+        "series" -> Icons.Rounded.Tv
+        "live" -> Icons.Rounded.LiveTv
+        else -> Icons.Rounded.Movie
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.width(if (compact) 28.dp else 30.dp).height(shelfContentHeight)
@@ -1834,9 +1884,19 @@ private fun MosaicContentShelf(
                     androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
                     1.5.dp.toPx())
             }
-            Text(title, modifier = Modifier.graphicsLayer { rotationZ = -90f },
-                color = shelfAccent, fontSize = if (compact) 9.sp else 10.sp,
-                fontWeight = FontWeight.Black, letterSpacing = 1.25.sp, maxLines = 1)
+            Column(
+                Modifier.fillMaxSize().padding(vertical = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
+            ) {
+                Icon(shelfIcon, null, tint = shelfAccent,
+                    modifier = Modifier.size(if (compact) 12.dp else 14.dp))
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(title, modifier = Modifier.graphicsLayer { rotationZ = -90f },
+                        color = shelfAccent, fontSize = if (compact) 9.sp else 10.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = 1.25.sp, maxLines = 1)
+                }
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
