@@ -474,6 +474,20 @@ internal object HayalUpdateManager {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("notify_updates", enabled).apply()
     }
 
+    fun scheduleImmediateCheck(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("auto_check", true)) return
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_network_trigger", 0L) < 45_000L) return
+        prefs.edit().putLong("last_network_trigger", now).apply()
+        createUpdateChannel(context)
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(if (wifiOnly(context)) NetworkType.UNMETERED else NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<HayalUpdateWorker>().setConstraints(constraints).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("hayalos_update_network_return_v3", ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun schedule(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val manager = WorkManager.getInstance(context)
