@@ -237,8 +237,10 @@ internal object HayalUpdateManager {
             setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
         }
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        recordHistory(context, release, "downloading", "İndirme Android İndirme Yöneticisi'ne verildi.", 0)
-        return manager.enqueue(request)
+        val id = manager.enqueue(request)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("external_apk_download_id", id).putString("external_apk_download_tag", release.tag).apply()
+        recordHistory(context, release, "downloading", "APK İndirilenler klasörüne indiriliyor.", 0)
+        return id
     }
 
     suspend fun downloadAndInstall(
@@ -249,7 +251,15 @@ internal object HayalUpdateManager {
         withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             var sessionId = -1
+            var sessionCommitted = false
             try {
+                val savedSessionId = prefs.getInt("install_session_id", -1)
+                val savedState = prefs.getString("install_state", "").orEmpty()
+                if (savedSessionId > 0 && savedState in setOf("session_writing", "submitted", "awaiting_confirmation", "confirmation_blocked")) {
+                    val savedSession = runCatching { context.packageManager.packageInstaller.getSessionInfo(savedSessionId) }.getOrNull()
+                    if (savedSession != null) return@withContext "Android'de bir kurulum oturumu zaten açık. Önce mevcut kurulum onayını tamamla; ikinci oturum başlatılmadı."
+                    prefs.edit().remove("install_session_id").remove("install_confirmation_intent").apply()
+                }
                 require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
                 require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
                 require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı. Kurulum güvenlik nedeniyle durduruldu." }
@@ -310,7 +320,7 @@ internal object HayalUpdateManager {
                 onProgress(92)
 
                 val installer = context.packageManager.packageInstaller
-                installer.mySessions.filter { it.appPackageName == context.packageName }
+                installer.mySessions.filter { it.appPackageName == context.packageName && !it.isCommitted && !it.isActive }
                     .forEach { runCatching { installer.abandonSession(it.sessionId) } }
 
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -321,6 +331,7 @@ internal object HayalUpdateManager {
                     }
                 }
                 sessionId = installer.createSession(params)
+                prefs.edit().putInt("install_session_id", sessionId).putString("install_state", "session_writing").putString("install_session_tag", release.tag).apply()
                 installer.openSession(sessionId).use { session ->
                     session.openWrite("base.apk", 0, apkFile.length()).use { output ->
                         FileInputStream(apkFile).use { input ->
@@ -342,16 +353,20 @@ internal object HayalUpdateManager {
                     )
                     saveInstallState(prefs, "submitted", "APK doğrulandı. Android'in güvenli kurulum onayı bekleniyor.")
                     session.commit(pendingIntent.intentSender)
+                    sessionCommitted = true
+                    prefs.edit().putString("install_state", "submitted").putString("install_message", "APK güvenli kurulum oturumuna teslim edildi; Android yanıtı bekleniyor.").apply()
                     onProgress(100)
                     recordHistory(context, release, "awaiting_confirmation", "APK doğrulandı; Android kurulum onayı bekleniyor.", 100)
                     notifyProgress(context, "HayalOS kuruluma hazır", "Android kurulum onayı bekleniyor.", 100, false)
                     "APK doğrulandı ve Android kurulum sistemine gönderildi."
                 }
             } catch (cancel: CancellationException) {
-                if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+                if (sessionId >= 0 && !sessionCommitted) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+                if (!sessionCommitted) prefs.edit().remove("install_session_id").apply()
                 throw cancel
             } catch (error: Exception) {
-                if (sessionId >= 0) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+                if (sessionId >= 0 && !sessionCommitted) runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+                if (!sessionCommitted) prefs.edit().remove("install_session_id").remove("install_confirmation_intent").apply()
                 val code = errorCode(error)
                 val message = "$code • ${errorExplanation(code)} ${error.message.orEmpty()}".trim()
                 val paused = code == "UPD-NETWORK" || code == "UPD-TIMEOUT"
@@ -496,16 +511,51 @@ internal object HayalUpdateManager {
     }
 
     internal data class DownloadHistoryEntry(val tag: String, val state: String, val message: String, val updatedAt: Long, val progress: Int)
+internal data class ExternalApkDownloadStatus(val progress: Int, val state: String, val message: String, val finished: Boolean)
 
     private fun recordHistory(context: Context, release: HayalUpdateRelease, state: String, message: String, progress: Int = 0) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val rows = runCatching { org.json.JSONArray(prefs.getString("download_history_json", "[]")) }.getOrDefault(org.json.JSONArray())
-        val entry = org.json.JSONObject().put("tag", release.tag).put("state", state)
-            .put("message", message.take(500)).put("updatedAt", System.currentTimeMillis())
-            .put("progress", progress.coerceIn(0, 100))
-        val next = org.json.JSONArray().put(entry)
-        for (i in 0 until minOf(rows.length(), 29)) next.put(rows.getJSONObject(i))
+        val now = System.currentTimeMillis()
+        val activeStates = setOf("downloading", "resuming", "verifying", "installing")
+        val latest = rows.optJSONObject(0)
+        val updateLatest = latest != null && latest.optString("tag") == release.tag && latest.optString("state") in activeStates && state in activeStates
+        val next = org.json.JSONArray()
+        val entry = if (updateLatest) latest!! else org.json.JSONObject()
+        if (!updateLatest) {
+            entry.put("tag", release.tag).put("createdAt", now)
+            next.put(entry)
+        }
+        entry.put("state", state).put("message", message.take(500)).put("updatedAt", now).put("progress", progress.coerceIn(0, 100))
+        if (updateLatest) next.put(entry)
+        val start = if (updateLatest) 1 else 0
+        for (i in start until minOf(rows.length(), 30 - next.length())) {
+            val row = rows.optJSONObject(i) ?: continue
+            next.put(row)
+        }
         prefs.edit().putString("download_history_json", next.toString()).apply()
+    }
+
+    internal fun externalApkDownloadStatus(context: Context): ExternalApkDownloadStatus? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = prefs.getLong("external_apk_download_id", -1L)
+        if (id <= 0L) return null
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return null
+        return runCatching {
+            manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)).coerceAtLeast(0L)
+                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).coerceAtLeast(0L)
+                val progress = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else 0
+                when (status) {
+                    DownloadManager.STATUS_SUCCESSFUL -> ExternalApkDownloadStatus(100, "completed", "APK İndirilenler klasörüne kaydedildi.", true)
+                    DownloadManager.STATUS_FAILED -> ExternalApkDownloadStatus(progress, "failed", "Android İndirme Yöneticisi indirmeyi tamamlayamadı (kod ${cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))}).", true)
+                    DownloadManager.STATUS_PAUSED -> ExternalApkDownloadStatus(progress, "paused", "APK indirmesi duraklatıldı; Android İndirme Yöneticisi devam ettirecek.", false)
+                    else -> ExternalApkDownloadStatus(progress, "downloading", "APK İndirilenler klasörüne indiriliyor.", false)
+                }
+            }
+        }.getOrNull()
     }
 
     internal fun recordInstallOutcome(context: Context, state: String, message: String) {
@@ -562,6 +612,7 @@ internal object HayalUpdateManager {
         "UPD-INSTALL-CONFLICT" -> "Paket adı, sürüm veya imza çakışması var. Kurulu uygulama imzasıyla aynı dağıtım kanalını kullan."
         "UPD-INCOMPATIBLE" -> "Bu APK Android sürümü, cihaz mimarisi veya kurulu sürümle uyumlu değil."
         "UPD-INSTALL-FAILED" -> "Android Paket Yükleyicisi beklenmeyen bir hata döndürdü."
+        "UPD-INSTALL-SESSION-BUSY" -> "Android aynı kurulum oturumunun dosyalarını hâlâ kullanıyor. Önceki kurulum isteği tamamlanmadan ikinci istek gönderilmiş olabilir. Bekleyen oturum temizlendi; yeniden denemeden önce kurulum onayının kapanmasını bekle."
         else -> "Beklenmeyen bir güncelleme hatası oluştu. Ayrıntı ve kod tanılama geçmişine kaydedildi."
     }
 
@@ -753,7 +804,7 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            prefs.edit().remove("install_confirmation_intent").putString("install_state", "completed")
+            prefs.edit().remove("install_confirmation_intent").remove("install_session_id").putString("install_state", "completed")
                 .putString("install_message", "Android yeni HayalOS sürümünü kurdu ve uygulamayı değiştirdi.")
                 .putInt("install_status_code", PackageInstaller.STATUS_SUCCESS).apply()
             HayalUpdateManager.recordInstallOutcome(context, "completed", "Android yeni HayalOS sürümünü kurdu ve uygulamayı değiştirdi.")
@@ -788,7 +839,7 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
                 runCatching { HayalUpdateManager.notifyInstallConfirmation(context, confirmation) }
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                prefs.edit().remove("install_confirmation_intent").apply()
+                prefs.edit().remove("install_confirmation_intent").remove("install_session_id").apply()
                 save(prefs, "completed", "HayalOS güncellemesi başarıyla kuruldu.")
                 HayalUpdateManager.recordInstallOutcome(context, "completed", "HayalOS güncellemesi başarıyla kuruldu.")
                 HayalUpdateManager.notifyProgress(context, "HayalOS güncellendi", "Kurulum başarıyla tamamlandı.", 100, false)
@@ -807,10 +858,10 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
                     PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "UPD-INCOMPATIBLE"
                     PackageInstaller.STATUS_FAILURE_STORAGE -> "UPD-STORAGE"
                     PackageInstaller.STATUS_FAILURE_TIMEOUT -> "UPD-TIMEOUT"
-                    else -> "UPD-INSTALL-FAILED"
+                    else -> if (detail.contains("Session files in use", true)) "UPD-INSTALL-SESSION-BUSY" else "UPD-INSTALL-FAILED"
                 }
                 val reason = HayalUpdateManager.errorExplanation(errorCode)
-                prefs.edit().remove("install_confirmation_intent").apply()
+                prefs.edit().remove("install_confirmation_intent").remove("install_session_id").apply()
                 val message = "$errorCode • $reason" + if (detail.isNotBlank()) " Ayrıntı: $detail" else ""
                 save(prefs, "failed", message)
                 HayalUpdateManager.recordInstallOutcome(context, "failed", message)
