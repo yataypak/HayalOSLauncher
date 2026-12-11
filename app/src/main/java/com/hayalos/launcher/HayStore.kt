@@ -333,7 +333,7 @@ private object HayStoreApi {
 }
 
 @Composable
-fun HayStorePage(onBack: () -> Unit) {
+fun HayStorePage(onBack: () -> Unit, initialTab: String = "TV Kataloğu") {
     val context = LocalContext.current
     val screenWidth = LocalConfiguration.current.screenWidthDp
     val tvLayout = screenWidth >= 900
@@ -378,7 +378,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var reviewDraft by rememberSaveable { mutableStateOf("") }
     var storeReviews by remember { mutableStateOf<List<HayStoreReview>>(emptyList()) }
     var message by remember { mutableStateOf("HayStore kataloğu hazırlanıyor.") }
-    var tab by rememberSaveable { mutableStateOf("TV Kataloğu") }
+    var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     var authMode by rememberSaveable { mutableStateOf("Giriş") }
 
     LaunchedEffect(context) {

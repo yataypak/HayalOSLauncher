@@ -593,7 +593,17 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
                 "su" -> SuAssistantPage(ui.apps, ui.open, { target -> page = target }) { page = "home" }
-                "store" -> HayStorePage { page = "home" }
+                "store" -> HayStorePage({ page = "home" })
+                "store_catalog" -> HayStorePage({ page = "settings" }, "TV Kataloğu")
+                "store_apps" -> HayStorePage({ page = "settings" }, "Uygulamalar")
+                "store_installed" -> HayStorePage({ page = "settings" }, "Yüklüler")
+                "store_games" -> HayStorePage({ page = "settings" }, "Oyunlar")
+                "store_launchers" -> HayStorePage({ page = "settings" }, "Launcherlar")
+                "store_sources" -> HayStorePage({ page = "settings" }, "Kaynaklar")
+                "store_downloads" -> HayStorePage({ page = "settings" }, "İndirilenler")
+                "store_account" -> HayStorePage({ page = "settings" }, "Hesabım")
+                "store_share" -> HayStorePage({ page = "settings" }, "Paylaş")
+                "store_community" -> HayStorePage({ page = "settings" }, "Keşfet")
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "settings" }, settingsOnly = true)

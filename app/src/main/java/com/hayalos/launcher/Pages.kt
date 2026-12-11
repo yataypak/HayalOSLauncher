@@ -347,6 +347,12 @@ private fun settingsSectionFor(tab: Int, title: String): String {
             else -> "Oynatıcı ve yayın davranışı"
         }
         16 -> if (t.contains("kart") || t.contains("açıklama") || t.contains("kategori") || t.contains("oyuncu sayısı")) "Oyun görünümü" else "Oyun kuralları ve zorluk"
+        17 -> when {
+            t.contains("kaynak") || t.contains("katalog") -> "Katalog ve kaynak yönetimi"
+            t.contains("indir") -> "İndirme ve kurulum yönetimi"
+            t.contains("hesap") || t.contains("paylaş") || t.contains("topluluk") -> "Hesap ve topluluk"
+            else -> "Mağaza görünümü ve keşif"
+        }
         else -> "Genel ayarlar"
     }
 }
@@ -1279,7 +1285,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar", "HayStore")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
     var tab by rememberSaveable { mutableIntStateOf(1) }
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
@@ -1809,6 +1815,19 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 HayalGamePrefs.setFourTileChance(ctx, options[(index + 1) % options.size])
                 gameSettingsRevision++
             },
+        )
+        17 -> listOf(
+            SRow("HayStore ana sayfası", "Mağazanın ana ekranını ve öne çıkan içeriklerini açar", "Aç") { ui.go("store") },
+            SRow("TV uygulama kataloğu", "Android TV için doğrulanmış uygulama kataloğunu açar", "Aç") { ui.go("store_catalog") },
+            SRow("Uygulama kataloğu", "Mağazadaki uygulama listesi, arama ve kategorileri açar", "Aç") { ui.go("store_apps") },
+            SRow("Yüklü uygulamalar", "Mağaza uygulamalarının cihazdaki kurulum durumunu görüntüler", "Aç") { ui.go("store_installed") },
+            SRow("Oyun kataloğu", "Mağazadaki oyunları ve sürümlerini görüntüler", "Aç") { ui.go("store_games") },
+            SRow("Launcher kataloğu", "TV launcher uygulamalarının mağaza listesini açar", "Aç") { ui.go("store_launchers") },
+            SRow("Kaynak yönetimi", "Hazır ve özel HTTPS katalog kaynaklarını yönetir", "Yönet") { ui.go("store_sources") },
+            SRow("İndirme yöneticisi", "Devam eden ve tamamlanan indirmeleri görüntüler", "Aç") { ui.go("store_downloads") },
+            SRow("Hesap ve profil", "HayStore hesabı, oturum ve profil alanını açar", "Aç") { ui.go("store_account") },
+            SRow("Uygulama paylaşımı", "Geliştirici uygulama paylaşım alanını açar", "Aç") { ui.go("store_share") },
+            SRow("Topluluk ve keşfet", "Topluluk kataloğu ve keşif alanını açar", "Aç") { ui.go("store_community") }
         )
         14 -> listOf(
             SRow(
