@@ -1101,6 +1101,8 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     val typeHint = listOf("type", "tvg-type", "media-type", "content-type", "kind")
                         .mapNotNull { metadata[it] }.joinToString(" ")
                     val kind = classifyHomeMediaKind(typeHint, group, channelName, line)
+                    val extension = line.substringBefore('?').substringBefore('#')
+                        .substringAfterLast('.', "").takeIf { it.length <= 8 }.orEmpty()
                     result.add(
                         IptvEntry(
                             id = "m3u-" + result.size + "-" + line.hashCode(),
