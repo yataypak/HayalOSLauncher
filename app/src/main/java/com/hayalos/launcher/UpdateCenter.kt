@@ -167,7 +167,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val checkedText = if (lastCheck > 0L) {
         SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck))
     } else "Henüz kontrol edilmedi"
-    val pendingInstall = installState in setOf("session_writing", "submitted", "awaiting_confirmation", "confirmation_blocked")
+    val pendingInstall = installState in setOf("submitted", "awaiting_confirmation", "confirmation_blocked")
     val updateActionLabel = when {
         installing -> "İndiriliyor"
         installState == "paused" -> "Devam et"
