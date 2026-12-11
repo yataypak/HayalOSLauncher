@@ -361,7 +361,11 @@ fun HayStorePage(onBack: () -> Unit) {
     var catalogApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
     var selectedTvCategory by rememberSaveable { mutableStateOf("Tümü") }
-    var catalogVisibleLimit by rememberSaveable { mutableIntStateOf(48) }
+    var catalogVisibleLimit by rememberSaveable { mutableIntStateOf(prefs.getInt("catalog_page_size", 48).coerceIn(24, 96)) }
+    var catalogSort by rememberSaveable { mutableStateOf(prefs.getString("catalog_sort", "popular").orEmpty()) }
+    var showCatalogShelves by rememberSaveable { mutableStateOf(prefs.getBoolean("show_catalog_shelves", true)) }
+    var autoLoadCatalog by rememberSaveable { mutableStateOf(prefs.getBoolean("auto_load_catalog", true)) }
+    var downloadHistoryLimit by rememberSaveable { mutableIntStateOf(prefs.getInt("download_history_limit", 30).coerceIn(10, 50)) }
     var catalogSourceUrl by rememberSaveable { mutableStateOf(prefs.getString("tv_catalog_source", TvStoreSourcePresets.first().url).orEmpty()) }
     var savedCatalogSources by remember {
         mutableStateOf(prefs.getStringSet("tv_catalog_sources", setOf(TvStoreSourcePresets.first().url))?.toSet().orEmpty())
@@ -502,7 +506,7 @@ fun HayStorePage(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         if (server.isNotBlank()) refreshCatalog()
-        if (catalogApps.isEmpty()) loadTvCatalog()
+        if (catalogApps.isEmpty() && autoLoadCatalog) loadTvCatalog()
     }
 
     LaunchedEffect(selectedCatalogApp?.repo) {
@@ -671,6 +675,7 @@ fun HayStorePage(onBack: () -> Unit) {
                 "Launcherlar" to "Launcherlar",
                 "Kaynaklar" to "Kaynaklar",
                 "İndirilenler" to "İndirilenler",
+                "Ayarlar" to "Ayarlar",
                 "Paylaş" to "Paylaş",
                 "Hesabım" to "Hesabım",
                 "Topluluk" to "Keşfet"
@@ -725,7 +730,7 @@ fun HayStorePage(onBack: () -> Unit) {
                         }
                         if (downloadRows.isEmpty()) {
                             Text("Henüz indirme yok. Mağazadan bir uygulama seçip İndir'e bas.", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
-                        } else downloadRows.take(30).forEach { item ->
+                        } else downloadRows.take(downloadHistoryLimit).forEach { item ->
                             val stateLabel = when(item.status) {
                                 DownloadManager.STATUS_PENDING -> "Sırada"
                                 DownloadManager.STATUS_RUNNING -> "İndiriliyor"
@@ -973,9 +978,13 @@ fun HayStorePage(onBack: () -> Unit) {
                                     app.summary.contains(catalogQuery, true) || app.description.contains(catalogQuery, true) ||
                                     app.category.contains(catalogQuery, true) || app.packageName.contains(catalogQuery, true) ||
                                     app.maker.contains(catalogQuery, true) || app.topics.any { it.contains(catalogQuery, true) })
-                        }.sortedByDescending { it.stars }
+                        }.let { filtered -> when (catalogSort) {
+                            "downloads" -> filtered.sortedByDescending { it.downloads }
+                            "name" -> filtered.sortedBy { it.name.lowercase() }
+                            else -> filtered.sortedByDescending { it.stars }
+                        } }
 
-                        if (tab == "TV Kataloğu" && catalogQuery.isBlank() && selectedTvCategory == "Tümü") {
+                        if (showCatalogShelves && tab == "TV Kataloğu" && catalogQuery.isBlank() && selectedTvCategory == "Tümü") {
                             HayStoreCatalogShelf("ÖNE ÇIKANLAR", visibleCatalogApps.take(10), { openCatalogDetail(it) })
                             HayStoreCatalogShelf("EN ÇOK İNDİRİLENLER",
                                 visibleCatalogApps.sortedByDescending { it.downloads }.take(10), { openCatalogDetail(it) })
