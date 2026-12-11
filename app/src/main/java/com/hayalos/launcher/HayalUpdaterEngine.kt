@@ -1,14 +1,13 @@
 package com.hayalos.launcher
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
-import androidx.core.net.toUri
 import dev.veneranative.updater.InstallResult
 import dev.veneranative.updater.ReleaseAsset
 import dev.veneranative.updater.Updater
 import dev.veneranative.updater.UpdaterConfig
 import dev.veneranative.updater.UpdaterStrings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -157,6 +156,8 @@ internal object HayalUpdaterEngine {
                     }
                     is InstallResult.Failure -> throw IllegalStateException(result.message)
                 }
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (error: Exception) {
                 val code = HayalUpdateManager.errorCode(error)
                 val message = "$code • ${HayalUpdateManager.errorExplanation(code)} ${error.message.orEmpty()}".trim()
