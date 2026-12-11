@@ -71,7 +71,7 @@ import kotlin.math.sin
 data class Hues(val name: String, val a: Color, val b: Color, val c: Color)
 /** Ana tema dışındaki arayüz renklerini seçili temanın tek renk ailesine dönüştürür. */
 fun themeColor(source: Color, theme: AppTheme): Color {
-    if (theme.id == "midnight" || source.alpha <= 0.001f) return source
+    if (theme.isBaseVisualTheme() || source.alpha <= 0.001f) return source
     val luminance = (0.2126f * source.red + 0.7152f * source.green + 0.0722f * source.blue).coerceIn(0f, 1f)
     val saturation = maxOf(source.red, source.green, source.blue) - minOf(source.red, source.green, source.blue)
     if (luminance > 0.90f && saturation < 0.12f && source.alpha > 0.80f) return source
@@ -140,7 +140,7 @@ fun FocusBox(
         selected && isTvOs -> themeColor(Color(0x664D9CE8), LocalTheme.current)
         selected -> h.a.copy(alpha = 0.24f)
         isTvOs -> themeColor(Color(0x553B4B62), LocalTheme.current)
-        else -> if (LocalTheme.current.id == "midnight") Ink.glass else themeColor(Ink.glass, LocalTheme.current)
+        else -> if (LocalTheme.current.isBaseVisualTheme()) Ink.glass else themeColor(Ink.glass, LocalTheme.current)
     }
     Box(
         modifier
