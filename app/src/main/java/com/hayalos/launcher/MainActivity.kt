@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
         // TV cihazlarında açılış sırasında izin penceresi bazı üretici arayüzlerinde
         // HOME başlatmasını kesebiliyor. Bildirim izni TV'de İzinler ekranından açılır.
         val isTvDevice = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
