@@ -1130,7 +1130,7 @@ fun WorldThemeHome(ui: UiCtx, theme: AppTheme) {
                         Text(theme.tagline, color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                         Text("HAYALOS • ${design.motif.replace('-', ' ')}", color = theme.hues.a, fontSize = 9.sp, letterSpacing = 1.4.sp)
                         Spacer(Modifier.height(3.dp))
-                        GlassButton("Keşfet", Icons.Rounded.PlayArrow) { ui.go("apps") }
+                        GlassButton("Keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
                     }
                     Text(design.accentMark, color = theme.hues.a.copy(alpha = .30f), fontSize = 72.sp, fontWeight = FontWeight.Black)
                 }
@@ -1148,7 +1148,7 @@ fun WorldThemeHome(ui: UiCtx, theme: AppTheme) {
                             Text("HAYALOS  /  ${design.motif.replace('-', ' ').uppercase()}", color = theme.hues.a, fontSize = 9.sp, letterSpacing = 1.5.sp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            GlassButton("Şimdi keşfet", Icons.Rounded.PlayArrow) { ui.go("apps") }
+                            GlassButton("Şimdi keşfet", Icons.Rounded.PlayArrow) { ui.goApps("Tümü") }
                             Spacer(Modifier.weight(1f))
                             Text(design.accentMark, color = theme.hues.a.copy(alpha = .36f), fontSize = 62.sp, fontWeight = FontWeight.Black)
                         }
