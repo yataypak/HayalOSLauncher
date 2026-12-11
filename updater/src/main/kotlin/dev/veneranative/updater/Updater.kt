@@ -11,8 +11,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
+import java.util.UUID
 
 /**
  * GitHub-Releases-backed self-update, assembled once per app from an [UpdaterConfig].
@@ -34,6 +36,7 @@ class Updater private constructor(
     private val scheduler = UpdateWorkScheduler("${config.scope}.download")
 
     private val mutableStatus = MutableStateFlow<UpdateStatus>(UpdateStatus.Idle)
+    @Volatile private var activeDownloadId: UUID? = null
 
     /** The process-wide update state, updated by [checkAndPrefetch]. */
     val status: StateFlow<UpdateStatus> = mutableStatus.asStateFlow()
@@ -58,15 +61,15 @@ class Updater private constructor(
 
     override suspend fun downloadInForeground(asset: ReleaseAsset): File {
         val targetName = ReleaseSelection.sanitizeAssetFileName(asset.name)
-        scheduler.start(appContext, asset.downloadUrl, targetName, config.scope, config.strings)
+        val workId = scheduler.start(appContext, asset.downloadUrl, targetName, config.scope, config.strings)
+        activeDownloadId = workId
 
-        // Wait until the worker either succeeds (reading the output path) or stops in a terminal
-        // failure state, then surface it to the caller as an exception so the UI can map it to a
-        // download problem instead of silently installing a missing file.
+        // Follow this exact request ID. A previous finished unique-work record must never be
+        // mistaken for the new retry before WorkManager publishes the replacement request.
         val manager = WorkManager.getInstance(appContext)
-        val workInfo = manager.getWorkInfosForUniqueWorkFlow(scheduler.workName)
-            .first { infos -> infos.isNotEmpty() && infos.all { it.state.isFinished } }
-        val finished = workInfo.last()
+        val finished = manager.getWorkInfoByIdFlow(workId)
+            .first { info -> info != null && info.state.isFinished }
+            ?: throw DownloadException("download worker disappeared before completion")
         if (finished.state == WorkInfo.State.SUCCEEDED) {
             val path = finished.outputData.getString(UpdateDownloadWorker.OUTPUT_FILE_PATH)
             if (!path.isNullOrBlank()) return File(path)
@@ -76,16 +79,17 @@ class Updater private constructor(
         throw DownloadException(reason)
     }
 
-    override fun observeForegroundProgress(): Flow<Float?> =
-        WorkManager.getInstance(appContext)
-            .getWorkInfosForUniqueWorkFlow(scheduler.workName)
-            .map { infos ->
-                infos.lastOrNull()
-                    ?.progress
+    override fun observeForegroundProgress(): Flow<Float?> {
+        val workId = activeDownloadId ?: return flowOf(null)
+        return WorkManager.getInstance(appContext)
+            .getWorkInfoByIdFlow(workId)
+            .map { info ->
+                info?.progress
                     ?.getFloat(UpdateDownloadWorker.PROGRESS_KEY, -1f)
                     ?.takeIf { it >= 0f }
             }
             .distinctUntilChanged()
+    }
 
     override fun cancelForegroundDownload() {
         scheduler.cancel(appContext)
