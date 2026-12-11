@@ -12,6 +12,9 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
 import android.os.Environment
@@ -32,6 +35,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import java.io.File
 import java.io.FileInputStream
@@ -155,11 +160,49 @@ internal object HayalUpdateManager {
         }
     }
 
+    private suspend fun awaitValidatedDefaultNetwork(context: Context): Boolean {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        fun isValidated(): Boolean {
+            val network = manager.activeNetwork ?: return false
+            val caps = manager.getNetworkCapabilities(network) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }
+        if (isValidated()) return true
+        return withTimeoutOrNull(15000L) {
+            suspendCancellableCoroutine { continuation ->
+                val callback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+                            continuation.isActive) {
+                            continuation.resume(true) {}
+                        }
+                    }
+                    override fun onUnavailable() {
+                        if (continuation.isActive) continuation.resume(false) {}
+                    }
+                }
+                try {
+                    manager.registerDefaultNetworkCallback(callback)
+                    continuation.invokeOnCancellation {
+                        runCatching { manager.unregisterNetworkCallback(callback) }
+                    }
+                } catch (_: Exception) {
+                    if (continuation.isActive) continuation.resume(isValidated()) {}
+                }
+            }
+        } ?: isValidated()
+    }
+
     private suspend fun requestCatalog(context: Context): Pair<JSONArray, Boolean> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val cached = prefs.getString("v2_release_catalog", null)
         val savedAt = prefs.getLong("v2_release_catalog_saved_at", 0L)
         var lastError: Exception? = null
+
+        // Wait until Android has selected and validated its current default network.
+        awaitValidatedDefaultNetwork(context)
 
         // Network handovers can leave pooled HTTP sockets stale on Android TV devices.
         // Open a fresh connection for every attempt and retry before falling back to cache.
