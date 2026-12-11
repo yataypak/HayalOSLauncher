@@ -35,6 +35,30 @@ git log --reverse --no-merges --format='%H%x09%s' "$RANGE" | while IFS=$'\t' rea
     *"successful self-updates"*)
       CATEGORY="Hata düzeltmeleri"
       DESCRIPTION="Kurulum sonucu doğrulaması eklendi: Android uygulama paketini değiştirdiğinde HayalOS güncellemenin gerçekten tamamlandığını kaydediyor." ;;
+    *"disable update checks triggered by wi-fi"*|*"make update checks explicit"*)
+      CATEGORY="Hata düzeltmeleri"
+      DESCRIPTION="Wi-Fi veya mobil veri açılıp kapatıldığında otomatik güncelleme kontrolü başlatılması devre dışı bırakıldı. Kontrol yalnızca zamanlanmış görev, uygulama açılışı veya kullanıcının isteğiyle çalışır." ;;
+    *"automatically resume apk download"*|*"exponential retry backoff"*|*"retry only temporary download failures"*)
+      CATEGORY="Hata düzeltmeleri"
+      DESCRIPTION="Ağ kesintisi dayanıklılığı: Wi-Fi ile mobil veri arasında geçişte veya bağlantı kesildiğinde geçici indirme hataları yeniden denenir; kısmi APK dosyası HTTP Range ile kaldığı bayttan sürdürülür. Kalıcı dosya ve APK doğrulama hataları tekrar denenmez." ;;
+    *"keep verified apk ready"*|*"retry installer handoff"*)
+      CATEGORY="Hata düzeltmeleri"
+      DESCRIPTION="Kurulum devamlılığı: APK indirildikten ve imza/bütünlük kontrollerinden geçtikten sonra Android kurulum ekranı açılamazsa doğrulanmış dosya korunur. Tekrar Güncelle seçildiğinde APK yeniden indirilmeden kurulum ekranı tekrar açılır." ;;
+    *"clarify wi-fi-only preference"*)
+      CATEGORY="İyileştirmeler"
+      DESCRIPTION="Güncelleme ayarları: Yalnızca Wi-Fi seçeneğinin otomatik sürüm kontrollerini sınırladığı, kullanıcı tarafından başlatılan APK indirmesinin bağlı Wi-Fi veya mobil ağda çalıştığı açıklığa kavuşturuldu." ;;
+    *"refine cam etiket status widgets"*)
+      CATEGORY="İyileştirmeler"
+      DESCRIPTION="Cam Etiket: Hava durumu, döviz, namaz vakti, saat, Wi-Fi, ses ve bildirim bileşenlerinin kenarlıkları tema paletinin ana, ikincil ve üçüncül renkleriyle eşleştirildi." ;;
+    *"polish cam etiket dock"*)
+      CATEGORY="İyileştirmeler"
+      DESCRIPTION="Cam Etiket: Dock kapsül yüzeyi ve çok renkli dış çizgileri yenilendi; dock uygulama simgelerindeki halka görünümü bu temada kaldırıldı." ;;
+    *"refine cam etiket top navigation"*)
+      CATEGORY="İyileştirmeler"
+      DESCRIPTION="Cam Etiket: Üst gezinme menüsünün cam dolgusu, renk geçişleri ve seçili öğe vurgusu tema paletine göre iyileştirildi." ;;
+    *"keep compose border brush types consistent"*)
+      CATEGORY="Hata düzeltmeleri"
+      DESCRIPTION="Cam Etiket arayüz derlemesi: Renkli kenarlıkların Compose fırça türleri tutarlı hâle getirildi." ;;
     *"package-replaced confirmation"*)
       CATEGORY="Eklenenler"
       DESCRIPTION="Android paket değiştirme olayı güncelleme alıcısına bağlandı; uygulama yeniden kurulduğunda başarılı güncelleme durumu işleniyor." ;;
