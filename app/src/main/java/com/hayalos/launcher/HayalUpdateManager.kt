@@ -837,14 +837,12 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
                     return
                 }
                 prefs.edit().putString("install_confirmation_intent", confirmation.toUri(Intent.URI_INTENT_SCHEME)).apply()
-                confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                save(prefs, "awaiting_confirmation", "Android kurulum onayı bekleniyor.")
+                // Use one confirmation route. Opening the system dialog and also
+                // sending a second PendingIntent to the same dialog can double-submit a session.
+                prefs.edit().putLong("install_confirmation_launch_at", 0L).apply()
+                save(prefs, "awaiting_confirmation", "Android kurulum onayı hazır. Güncelleme Merkezi içindeki Onayı aç düğmesini bir kez kullan.")
                 HayalUpdateManager.recordInstallOutcome(context, "awaiting_confirmation", "Android kurulum onayı bekleniyor.")
-                HayalUpdateManager.notifyProgress(context, "HayalOS kuruluma hazır", "Android kurulum onayı bekleniyor.", 100, false)
-                runCatching { context.startActivity(confirmation) }.onFailure {
-                    save(prefs, "confirmation_blocked", "Android kurulum ekranı açılamadı. Bildirimden veya Güncelleme Merkezi'nden devam et.")
-                }
-                runCatching { HayalUpdateManager.notifyInstallConfirmation(context, confirmation) }
+                HayalUpdateManager.notifyProgress(context, "HayalOS kuruluma hazır", "Güncelleme Merkezi'ni açıp Android kurulum onayını tamamla.", 100, false)
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 prefs.edit().remove("install_confirmation_intent").remove("install_session_id").apply()
