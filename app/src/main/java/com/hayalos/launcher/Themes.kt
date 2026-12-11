@@ -103,6 +103,15 @@ private fun visualTheme(id: String, title: String, tagline: String, hues: Hues, 
     16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2, homeLayout = layout
 )
 
+private val CuratedThemeArtworkIds = setOf(
+    "cosmic-horizon", "polar-aurora", "neon-future", "moon-sky",
+    "mystic-circle", "fantasy-world", "anime-dream", "enchanted-forest",
+    "wildlife-heart", "mountain-lake", "ancient-temple", "city-stories",
+    "love-story", "cinema-night", "crimson-horror", "sakura-spring",
+    "cartoon-world", "history-traces", "game-arena", "sunset-horizon"
+)
+fun AppTheme.hasCuratedThemeArtwork(): Boolean = id in CuratedThemeArtworkIds
+
 val Themes = listOf(
     AppTheme("midnight", "RENKLİ", "Varsayılan renkli palet", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("aurora", "MONOKROM", "Grafit ve gümüş tonları", Hues("Monokrom", Color(0xFFC4CDD5), Color(0xFF65717D), Color(0xFFE5E9ED)), Color(0xCC151D2B), Color(0x66C4CDD5), Color(0x3365717D), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
@@ -257,6 +266,7 @@ fun Panel(
                             )
                         )
                     )
+                    .then(if (baseTheme.hasCuratedThemeArtwork()) Modifier.themeSurfaceArtwork(baseTheme, 1) else Modifier)
                     .border(
                         1.dp,
                         Brush.linearGradient(
