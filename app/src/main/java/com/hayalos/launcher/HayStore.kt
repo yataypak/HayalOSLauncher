@@ -977,7 +977,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             color = themeColor(Color(0xFF91A4BA), LocalTheme.current), fontSize = 8.sp)
                     } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = 48 },
+                            OutlinedTextField(value = catalogQuery, onValueChange = { catalogQuery = it; catalogVisibleLimit = prefs.getInt("catalog_page_size", 48).coerceIn(24, 96) },
                                 modifier = Modifier.weight(1f), singleLine = true, label = { Text("Uygulama, oyun veya launcher ara") },
                                 colors = hayStoreFieldColors())
                             Spacer(Modifier.width(8.dp))
@@ -998,7 +998,7 @@ fun HayStorePage(onBack: () -> Unit) {
                             catalogCategories.forEach { category ->
                                 FocusBox(Modifier.height(34.dp), RoundedCornerShape(10.dp),
                                     selected = selectedTvCategory == category,
-                                    onClick = { selectedTvCategory = category; catalogVisibleLimit = 48 }) { focused ->
+                                    onClick = { selectedTvCategory = category; catalogVisibleLimit = prefs.getInt("catalog_page_size", 48).coerceIn(24, 96) }) { focused ->
                                     Box(Modifier.clip(RoundedCornerShape(10.dp))
                                         .background(if (focused || selectedTvCategory == category)
                                             themeColor(Color(0xFF24465A), LocalTheme.current)
