@@ -51,8 +51,12 @@ class UpdateDownloadWorker(
             val message = failure.message ?: "download failed"
             // Wi-Fi/mobile handover may interrupt an active socket. Preserve .part and wait for
             // CONNECTED again; ApkDownloader resumes with HTTP Range on the next WorkManager attempt.
-            val transient = failure is java.io.IOException || message.contains("HTTP 408") ||
-                message.contains("HTTP 429") || Regex("HTTP 5[0-9]{2}").containsMatchIn(message)
+            val transient = failure !is DownloadException ||
+                message.contains("could not reach", ignoreCase = true) ||
+                message.contains("timed out", ignoreCase = true) ||
+                message.contains("truncated download", ignoreCase = true) ||
+                message.contains("HTTP 408") || message.contains("HTTP 429") ||
+                Regex("HTTP 5[0-9]{2}").containsMatchIn(message)
             if (transient && runAttemptCount < MAX_RETRIES) Result.retry()
             else Result.failure(workDataOf(OUTPUT_ERROR to message))
         }
