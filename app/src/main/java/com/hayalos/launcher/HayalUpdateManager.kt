@@ -155,57 +155,67 @@ internal object HayalUpdateManager {
         }
     }
 
-    private fun requestCatalog(context: Context): Pair<JSONArray, Boolean> {
+    private suspend fun requestCatalog(context: Context): Pair<JSONArray, Boolean> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val cached = prefs.getString("v2_release_catalog", null)
         val savedAt = prefs.getLong("v2_release_catalog_saved_at", 0L)
-        var connection: HttpURLConnection? = null
-        try {
-            val active = (URL(API_URL).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 18000
-                instanceFollowRedirects = false
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                setRequestProperty("User-Agent", "HayalOS-Updater/2")
-                setRequestProperty("Cache-Control", "no-cache")
-                prefs.getString("v2_release_catalog_etag", null)?.takeIf { it.isNotBlank() }?.let {
-                    setRequestProperty("If-None-Match", it)
+        var lastError: Exception? = null
+
+        // Network handovers can leave pooled HTTP sockets stale on Android TV devices.
+        // Open a fresh connection for every attempt and retry before falling back to cache.
+        for (attempt in 1..3) {
+            var connection: HttpURLConnection? = null
+            try {
+                val active = (URL(API_URL).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 18000
+                    readTimeout = 25000
+                    instanceFollowRedirects = false
+                    useCaches = false
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    setRequestProperty("User-Agent", "HayalOS-Updater/3")
+                    setRequestProperty("Cache-Control", "no-cache, no-store")
+                    setRequestProperty("Pragma", "no-cache")
+                    setRequestProperty("Connection", "close")
+                    if (attempt == 1) {
+                        prefs.getString("v2_release_catalog_etag", null)?.takeIf { it.isNotBlank() }?.let {
+                            setRequestProperty("If-None-Match", it)
+                        }
+                    }
                 }
+                connection = active
+                when (val code = active.responseCode) {
+                    HttpURLConnection.HTTP_NOT_MODIFIED -> {
+                        require(!cached.isNullOrBlank()) {
+                            "GitHub önbelleği doğruladı ancak cihazda kayıtlı katalog bulunamadı. Yeniden kontrol et."
+                        }
+                        return JSONArray(cached) to true
+                    }
+                    HttpURLConnection.HTTP_OK -> {
+                        val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        require(body.length in 2..MAX_CATALOG_BYTES) { "GitHub yayın kataloğu boş veya beklenenden büyük." }
+                        val parsed = JSONArray(body)
+                        prefs.edit()
+                            .putString("v2_release_catalog", body)
+                            .putString("v2_release_catalog_etag", active.getHeaderField("ETag").orEmpty())
+                            .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
+                            .apply()
+                        return parsed to false
+                    }
+                    403, 429 -> throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı. Bir süre sonra yeniden dene.")
+                    else -> throw IllegalStateException("GitHub yanıt vermedi (HTTP $code).")
+                }
+            } catch (error: Exception) {
+                if (error is IllegalStateException && error.message?.contains("önbelleği doğruladı") == true) throw error
+                lastError = error
+                if (attempt < 3) delay(700L * attempt)
+            } finally {
+                connection?.disconnect()
             }
-            connection = active
-            when (val code = active.responseCode) {
-                HttpURLConnection.HTTP_NOT_MODIFIED -> {
-                    require(!cached.isNullOrBlank()) { "GitHub önbelleği doğruladı ancak cihazda kayıtlı katalog bulunamadı. Yeniden kontrol et." }
-                    return JSONArray(cached) to true
-                }
-                HttpURLConnection.HTTP_OK -> {
-                    val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    require(body.length in 2..MAX_CATALOG_BYTES) { "GitHub yayın kataloğu boş veya beklenenden büyük." }
-                    val parsed = JSONArray(body)
-                    prefs.edit()
-                        .putString("v2_release_catalog", body)
-                        .putString("v2_release_catalog_etag", active.getHeaderField("ETag").orEmpty())
-                        .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
-                        .apply()
-                    return parsed to false
-                }
-                403, 429 -> {
-                    if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
-                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı. Bir süre sonra yeniden dene.")
-                }
-                else -> {
-                    if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
-                    throw IllegalStateException("GitHub yanıt vermedi (HTTP $code).")
-                }
-            }
-        } catch (error: Exception) {
-            if (error is IllegalStateException && error.message?.contains("önbelleği doğruladı") == true) throw error
-            if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
-            throw error
-        } finally {
-            connection?.disconnect()
         }
+
+        if (isFreshCache(cached, savedAt)) return JSONArray(cached!!) to true
+        throw (lastError ?: IllegalStateException("GitHub bağlantısı kurulamadı."))
     }
 
     private fun isFreshCache(cached: String?, savedAt: Long): Boolean =
@@ -352,12 +362,15 @@ internal object HayalUpdateManager {
         var connection: HttpURLConnection? = null
         try {
             val active = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20000
-                readTimeout = 90000
+                connectTimeout = 25000
+                readTimeout = 120000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "HayalOS-Updater/2")
+                useCaches = false
+                setRequestProperty("User-Agent", "HayalOS-Updater/3")
                 setRequestProperty("Accept", "application/vnd.android.package-archive")
-                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
+                setRequestProperty("Connection", "close")
             }
             connection = active
             require(active.responseCode == HttpURLConnection.HTTP_OK) { "APK sunucusu yanıt vermedi (HTTP ${active.responseCode})." }
