@@ -291,7 +291,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     accent = hues.a
                 ) {
                     if (release != null && isNewer && !installing) {
-                        if (installState == "permission_required") {
+                        if (installState == "permission_required" && android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
                             val permissionIntent = Intent(
                                 android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                 Uri.parse("package:" + context.packageName)
