@@ -158,7 +158,7 @@ internal object HayalUpdateManager {
     private fun requestCatalog(context: Context, channel: String): Pair<JSONArray, Boolean> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val merged = JSONArray()
-        val tagPattern = Regex("^v(\\\\d+(?:\\\\.\\\\d+){1,3})-" + Regex.escape(channel) + "\\\\.([0-9]+)$")
+        val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-" + Regex.escape(channel) + "\\.([0-9]+)$")
         var foundChannelPage = false
 
         // Debug and signed Release assets are published as separate GitHub releases.
