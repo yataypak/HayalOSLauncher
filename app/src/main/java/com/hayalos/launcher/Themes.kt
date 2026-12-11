@@ -225,7 +225,7 @@ fun Panel(
         Column(cardModifier.padding(pad)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(displayTitle, color = if (baseTheme.id == "midnight") Ink.text else panelTheme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(displayTitle, color = if (baseTheme.isBaseVisualTheme()) Ink.text else panelTheme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
                     if (actionText != null && onAction != null) {
                         FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { focused ->
                             Text(actionText + " →", color = if (focused) Ink.text else panelTheme.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
@@ -339,8 +339,8 @@ private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed
             drawCircle(
                 Brush.radialGradient(
                     colors = listOf(
-                        (if (theme.id == "midnight") glow.color else themeColor(glow.color, theme)).copy(alpha = 0.38f),
-                        (if (theme.id == "midnight") glow.color else themeColor(glow.color, theme)).copy(alpha = 0.16f),
+                        (if (theme.isBaseVisualTheme()) glow.color else themeColor(glow.color, theme)).copy(alpha = 0.38f),
+                        (if (theme.isBaseVisualTheme()) glow.color else themeColor(glow.color, theme)).copy(alpha = 0.16f),
                         Color.Transparent
                     ),
                     center = center,
