@@ -1271,17 +1271,25 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         while (true) {
             val catalogs = withContext(Dispatchers.IO) {
                 val store = runCatching {
-                    val source = TvStoreSourcePresets.firstOrNull()?.url
-                    if (source.isNullOrBlank()) emptyList() else TvStoreCatalog.load(context, source)
+                    val defaultSource = TvStoreSourcePresets.firstOrNull()?.url.orEmpty()
+                    val source = context.getSharedPreferences("haystore", android.content.Context.MODE_PRIVATE)
+                        .getString("tv_catalog_source", defaultSource).orEmpty()
+                    if (source.isBlank()) emptyList() else TvStoreCatalog.load(context, source)
                 }.getOrDefault(emptyList())
                 val games = runCatching {
-                    context.packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-                        .filter { it.category == android.content.pm.ApplicationInfo.CATEGORY_GAME && it.packageName != context.packageName }
-                        .map { app ->
-                            MosaicMediaEntry("game:" + app.packageName,
-                                context.packageManager.getApplicationLabel(app).toString(),
-                                "Yüklü oyun", "", app.packageName, "game", 0L)
-                        }.take(24)
+                    val pm = context.packageManager
+                    val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    pm.queryIntentActivities(launcherIntent, 0)
+                        .mapNotNull { resolve ->
+                            val app = resolve.activityInfo.applicationInfo
+                            if (android.os.Build.VERSION.SDK_INT >= 26 &&
+                                app.category == android.content.pm.ApplicationInfo.CATEGORY_GAME &&
+                                resolve.activityInfo.packageName != context.packageName) {
+                                MosaicMediaEntry("game:" + resolve.activityInfo.packageName,
+                                    pm.getApplicationLabel(app).toString(), "Yüklü oyun", "",
+                                    resolve.activityInfo.packageName, "game", 0L)
+                            } else null
+                        }.distinctBy { it.packageName }.take(24)
                 }.getOrDefault(emptyList())
                 store.map { app ->
                     MosaicMediaEntry("store:" + app.id, app.name,
