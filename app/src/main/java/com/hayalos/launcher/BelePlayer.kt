@@ -119,7 +119,16 @@ internal fun BelePlayerScreen(
             epgMatchesChannel(entry, p) && p.startMillis >= (currentProgram?.endMillis ?: clock)
         }.minByOrNull { it.startMillis }
     }
-    val selector = remember(context) { DefaultTrackSelector(context) }
+    val selector = remember(context) {
+        DefaultTrackSelector(context).apply {
+            setParameters(
+                buildUponParameters()
+                    .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
+                    .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
+                    .build()
+            )
+        }
+    }
     val bufferProfile = remember(context) { IptvPreferences.bufferProfile(context) }
     val player = remember(context, source?.id, source?.userAgent, source?.referer, bufferProfile) {
         val headers = source?.let { IptvRepository.requestHeaders(it) }.orEmpty()
