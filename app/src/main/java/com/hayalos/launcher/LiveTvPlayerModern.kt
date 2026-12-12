@@ -445,11 +445,6 @@ internal fun LiveTvCinemaPlayerModern(
                             revealControls()
                         }
                         ModernPlayerAction("SONRAKİ", Icons.Rounded.SkipNext, accent) { changeChannel(1) }
-                        ModernPlayerAction(if (isFavorite) "FAVORİDE" else "FAVORİ",
-                            if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
-                            onFavorite(entry.id, entry.sourceId)
-                            revealControls()
-                        }
                     }
                     Spacer(Modifier.height(7.dp))
                     Text("SES VE GÖRÜNTÜ", color = Color.White.copy(alpha = .58f),
