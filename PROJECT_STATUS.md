@@ -26,6 +26,7 @@
 - [x] Ayarlar içindeki IPTV kategorisini ve IPTV tercih kontrollerini kaldır.
 - [x] Ana ekrandaki IPTV kanal kataloğu/kanal rafı bağlantısını kaldır.
 - [x] IPTV'ye ait Media3 oynatıcı bağımlılıklarını kaldır; diğer medya oturumu özelliklerini koru.
+- [x] Güncelleme sonrası ilk açılışta eski M3U/Xtream kaynak kayıtlarını, şifreli kimlik bilgilerini, IPTV tercihlerini, favorileri, eklenti depo kayıtlarını ve eski Android Keystore anahtarını temizle.
 - [x] Kullanım rehberleri, README ve uygulama yardımındaki IPTV yönergelerini temizle.
 - [x] Android TV Provider medya kartları, HayApps, HayGame, HayStore, tema, logo ve güncelleme altyapısını koru.
 - [ ] Derleme ve APK doğrulaması bekliyor; bu dal için henüz Actions sonucu alınmadı.
