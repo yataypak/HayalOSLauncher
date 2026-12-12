@@ -444,7 +444,7 @@ internal fun BelePlayerScreen(
                                 .clickable {
                                     if (multiMode) addSecondary(channel)
                                     else { channelDrawer = false; onSelect(channel) }
-                                }.padding(8.dp),
+                                }.focusable().padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text(channel.name, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
                                 if (channel.id == entry.id && channel.sourceId == entry.sourceId) Text("ŞİMDİ", color = accent, fontSize = 8.sp)
