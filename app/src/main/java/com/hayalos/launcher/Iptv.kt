@@ -3918,10 +3918,10 @@ private fun IptvSettingsContent(
             GlassButton("Kaynak ekle", Icons.Rounded.Add, onClick = onAdd)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassButton("Yedek dışa aktar", Icons.Rounded.Download) {
+            GlassButton("Yedek dışa aktar", Icons.Rounded.FolderOpen) {
                 exportSourceLauncher.launch("HayalOS-IPTV-Kaynaklari.json")
             }
-            GlassButton("Yedekten içe aktar", Icons.Rounded.Upload) {
+            GlassButton("Yedekten içe aktar", Icons.Rounded.FolderOpen) {
                 importSourceLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
             }
         }
