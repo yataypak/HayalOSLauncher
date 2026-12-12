@@ -552,6 +552,16 @@ internal object IptvPreferences {
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     fun autoPlay(context: Context) = prefs(context).getBoolean("auto_play", true)
     fun setAutoPlay(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_play", value).apply() }
+    fun lastLiveChannel(context: Context): Pair<String, String>? {
+        val source = prefs(context).getString("last_live_source", "").orEmpty()
+        val channel = prefs(context).getString("last_live_channel", "").orEmpty()
+        return if (source.isNotBlank() && channel.isNotBlank()) source to channel else null
+    }
+    fun setLastLiveChannel(context: Context, sourceId: String, channelId: String) {
+        if (sourceId.isBlank() || channelId.isBlank()) return
+        prefs(context).edit().putString("last_live_source", sourceId)
+            .putString("last_live_channel", channelId).apply()
+    }
     fun hiddenLiveGroups(context: Context): Set<String> =
         prefs(context).getStringSet("hidden_live_groups", emptySet()).orEmpty().toSet()
     fun setHiddenLiveGroups(context: Context, groups: Set<String>) {
