@@ -2411,6 +2411,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             iptvMatchesGenre(item, iptvLiveGenres.firstOrNull { "genre:" + it.id == activeGroup })
                                         tab == "live" && activeGroup.startsWith("country:") ->
                                             iptvMatchesCountry(item, iptvCountries.firstOrNull { "country:" + it.id == activeGroup })
+                                        tab == "live" && activeGroup == "epg:none" ->
+                                            epgPrograms.none { program -> epgMatchesChannel(item, program) }
                                         else -> item.group == activeGroup
                                     }
                             }
@@ -2445,6 +2447,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         HayalCategoryChip("Tüm kanallar", selected = activeGroup == "Tümü", onClick = {
                                             activeGroup = "Tümü"
                                         })
+                                    }
+                                    item {
+                                        val withoutEpgCount = liveItems.count { channel ->
+                                            epgPrograms.none { program -> epgMatchesChannel(channel, program) }
+                                        }
+                                        HayalCategoryChip("EPG yok • $withoutEpgCount",
+                                            selected = activeGroup == "epg:none",
+                                            onClick = { activeGroup = "epg:none" })
                                     }
                                     items(liveGenres, key = { "genre:" + it.id }) { category ->
                                         val key = "genre:" + category.id
