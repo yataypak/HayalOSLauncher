@@ -35,19 +35,19 @@ Bu sayfadaki bölüm adlarını soldaki İçindekiler listesinden seçebilirsin.
 19. Namaz vakitleri ve ezan
 20. Kur'an okuyucu ve Kur'an widget'ı
 21. Medya Merkezi ve Devam Et
-25. Kumanda profilleri ve tuş eşleme
-26. Profiller, ebeveyn PIN'i ve gizlilik
-27. Bildirimler ve izinler
-28. Wallpaper Center
-29. Icon Studio
-30. Performance Lab
-31. TV / HDMI ve Secure ADB
-32. Yedekleme ve geri yükleme
-33. Güncelleme Merkezi
-34. Veriler nerede saklanır?
-35. Sorun giderme
-36. Ekran galerisi ve görüntü açıklamaları
-37. Gizlilik, güvenlik ve kullanım sınırları
+22. Kumanda profilleri ve tuş eşleme
+23. Profiller, ebeveyn PIN'i ve gizlilik
+24. Bildirimler ve izinler
+25. Wallpaper Center
+26. Icon Studio
+27. Performance Lab
+28. TV / HDMI ve Secure ADB
+29. Yedekleme ve geri yükleme
+30. Güncelleme Merkezi
+31. Veriler nerede saklanır?
+32. Sorun giderme
+33. Ekran galerisi ve görüntü açıklamaları
+34. Gizlilik, güvenlik ve kullanım sınırları
 
 ---
 
@@ -550,7 +550,7 @@ Her video uygulaması başlık, kapak veya oynatma kontrolü paylaşmaz. Kaynak 
 
 Misafir profilinde kişisel medya geçmişi ve Devam Et verisi gösterilmez; misafir kullanımının kişisel geçmişe kaydedilmesi engellenir.
 
-## 25. Kumanda profilleri ve tuş eşleme
+## 22. Kumanda profilleri ve tuş eşleme
 
 Ayarlar → Kumanda.
 
@@ -579,7 +579,7 @@ eylemleri ayrı ayrı atanabilir.
 ### Tuş testi
 Tuş test ekranını aç. Fiziksel tuşa basınca gösterilen keycode/scancode bilgisini kontrol et. Kumanda çalışmıyorsa önce test ekranında Android'in tuşu HayalOS'a iletip iletmediğini doğrula.
 
-## 26. Profiller, ebeveyn PIN'i ve gizlilik
+## 23. Profiller, ebeveyn PIN'i ve gizlilik
 
 Ayarlar → Profiller ve güvenlik → Profiller ve ebeveyn PIN'i.
 
@@ -601,7 +601,7 @@ Ebeveyn PIN'i 4–8 haneli olarak belirlenir. PIN düz metin biçiminde saklanma
 
 PIN unutulursa uygulama içindeki korumalı değişiklikler engellenebilir. Yedek dosyasının PIN'i geri getireceği varsayılmamalıdır.
 
-## 27. Bildirimler ve izinler
+## 24. Bildirimler ve izinler
 
 Ayarlar → İzinler → İzin ve erişim merkezi.
 
@@ -626,7 +626,7 @@ Android TV uygulamalarının yayınladığı program/öneri kartlarını okuyabi
 ### Android 13+ “Kısıtlı ayar” uyarısı
 Bazı dışarıdan yüklenen APK'larda Android özel erişim ekranını kısıtlayabilir. HayalOS İzin ve Erişim Merkezi, kullanıcı ayar ekranına döndüğünde izin durumunu yeniden kontrol eder ve gerekiyorsa kısıtlı ayar adımlarını gösterir. Android güvenlik engelini otomatik atlamaz; sistem ekranında kullanıcı onayı gerekir.
 
-## 28. Wallpaper Center
+## 25. Wallpaper Center
 
 Ayarlar → Görünüm → Duvar kâğıdı.
 
@@ -640,7 +640,7 @@ Ayarlar → Görünüm → Duvar kâğıdı.
 
 Görseller internetten yüklenir. Ağ yoksa tekrar dene. Wikimedia Commons öğelerinde lisans/kaynak atfı görsel kaydına bağlı olabilir; telif/lisans koşulları orijinal dosya sayfasından kontrol edilmelidir.
 
-## 29. Icon Studio
+## 26. Icon Studio
 
 Ayarlar → Uygulamalar → Icon Studio.
 
@@ -653,7 +653,7 @@ Ayarlar → Uygulamalar → Icon Studio.
 
 Android içerik URI izinleri nedeniyle özel simge görseli başka cihaza taşındığında yeniden seçilmek zorunda kalabilir.
 
-## 30. Performance Lab
+## 27. Performance Lab
 
 Ayarlar → Sistem → Performance Lab veya Kontrol Merkezi → RAM ve performans.
 
@@ -682,7 +682,7 @@ Bu değerler gerçek çalışma zamanı ölçümleridir; cihaz, Android sürüm�
 ### Rapor alma
 Raporu dosyaya yaz düğmesi hayalos-perf-report.txt adlı tanılama raporu oluşturur. Destek isterken raporu paylaşmadan önce kişisel cihaz bilgilerini kontrol et.
 
-## 31. TV / HDMI ve Secure ADB
+## 28. TV / HDMI ve Secure ADB
 
 Ayarlar → Profiller ve güvenlik → Cihaz güvenliği.
 
@@ -692,7 +692,7 @@ Android TV Input Manager tarafından cihaza bildirilen HDMI girişleri listeleni
 ### Secure ADB
 Secure ADB satırı mevcut ADB durumunu gösterir. Uygulamadan doğrudan aç/kapat işlemi için WRITE_SECURE_SETTINGS gibi sistem düzeyi yetki gerekebilir. Bu izin standart uygulama izni değildir; yetki yoksa HayalOS Android geliştirici seçeneklerine yönlendirir. Üretici politikası değişikliğe izin vermeyebilir.
 
-## 32. Yedekleme ve geri yükleme
+## 29. Yedekleme ve geri yükleme
 
 Ayarlar → Yedekleme.
 
@@ -712,7 +712,7 @@ Ayarlar → Yedekleme.
 ### Güvenlik ve taşınabilirlik
 Ebeveyn PIN özeti/tuzu yedeklenmez. Duvar kâğıdı ve özel ikon URI izinleri başka cihaza taşınmayabilir. Bazı katalog verileri hedef cihazda yeniden indirilir. Yedek, tüm yayın içeriklerini veya abonelik haklarını sağlamaz.
 
-## 33. Güncelleme Merkezi
+## 30. Güncelleme Merkezi
 
 Ayarlar → Güncellemeler → Update Center.
 
@@ -744,18 +744,18 @@ Desteklenen içerik katalogları JSON manifest üzerinden kontrol edilir. İndir
 
 *Gerçek cihaz ekranı — kullanıcının paylaştığı HayalOS Güncelleme Merkezi.*
 
-## 34. Veriler nerede saklanır?
+## 31. Veriler nerede saklanır?
 
 HayalOS ayar ve kullanıcı verileri birden fazla Android saklama altyapısı kullanır:
 
 - Preferences DataStore: genel ayarlar, tema bazlı tercihlerin bir kısmı ve eski ayar depolarından migration.
 - Room: uygulama kullanım kayıtları ve akış önbelleği.
 - SharedPreferences: bazı eski/özel modül tercihleri ve devam eden geriye dönük uyumluluk alanları.
-- Android Document Provider: kullanıcının seçtiği playlist, JSON yedek ve görsel dosyaları için içerik URI erişimi.
+- Android Document Provider: kullanıcının seçtiği JSON yedek ve görsel dosyaları için içerik URI erişimi.
 
 **Tüm ayarlar tek depoya taşınmış değildir.** Bazı eski modüllerde SharedPreferences erişimi sürer; migration/geriye dönük uyumluluk devam etmektedir.
 
-## 35. Sorun giderme
+## 32. Sorun giderme
 
 | Sorun | Yapılacak kontrol |
 |---|---|
@@ -771,7 +771,6 @@ HayalOS ayar ve kullanıcı verileri birden fazla Android saklama altyapısı ku
 | Ezan bildirimi yok | Şehir, bildirim izni, kesin alarm izni, pil kısıtlaması ve saat |
 | Medya bilgisi yok | Bildirim erişimi ve kaynak MediaSession paylaşımı |
 | Bildirim Merkezi boş | Bildirim erişimi özel izni açık mı kontrol et |
-| EPG görünmüyor | XMLTV URL'si, tvg-id / kanal kimliği eşleşmesi |
 | YouTube video açılmıyor | IFrame API erişimi, internet, bölge/yaş ve YouTube içerik koşulları |
 | Wallpaper görselleri gelmiyor | İnternet bağlantısını kontrol et, tekrar dene |
 | Güncelleme yüklenmiyor | APK imzası/kanalı, bilinmeyen kaynak izni, Android yükleyici mesajı |
@@ -789,7 +788,7 @@ HayalOS ayar ve kullanıcı verileri birden fazla Android saklama altyapısı ku
 
 Parola, abonelik bilgisi veya kişisel bildirim içeriği gibi gizli verileri herkese açık GitHub issue'larına ekleme.
 
-## 36. Ekran galerisi ve görüntü açıklamaları
+## 33. Ekran galerisi ve görüntü açıklamaları
 
 Bu galeride yalnızca gerçek çalışan uygulamadan alınmış ekranlar yayınlanır. Kullanıcının gerçek cihazından alınan görseller ile otomatik Android TV emülatör çekimleri ayrı etiketlenir.
 
@@ -810,9 +809,8 @@ Android TV emülatöründe gerçek APK çalıştırılarak alınan ekran görün
 
 Her ekranın dosya adı, çözünürlüğü ve ne gösterdiği envanter dosyasında açıklanır.
 
-## 37. Gizlilik, güvenlik ve kullanım sınırları
+## 34. Gizlilik, güvenlik ve kullanım sınırları
 
-- Erişim hakkın olmayan yayınları kullanma.
 - Bildirim erişimi ve erişilebilirlik hizmetleri güçlü izinlerdir; yalnızca kullandığın özelliğe ver.
 - PIN özeti yedeğe eklenmez.
 - HDMI değiştirme ve Secure ADB, üretici/system privilege kısıtlamalarına tabidir.
