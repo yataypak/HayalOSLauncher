@@ -71,6 +71,8 @@ internal fun LiveTvExperience(
     var categoryNameDraft by rememberSaveable { mutableStateOf("") }
     var categoryCreateMode by remember { mutableStateOf(false) }
     var categoryMoveExpanded by remember { mutableStateOf(false) }
+    var hiddenChannelKeys by remember { mutableStateOf(prefs.getStringSet("hidden_channel_keys", emptySet()).orEmpty()) }
+    var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
     var recentKeys by remember { mutableStateOf(prefs.getStringSet("recent_live_items", emptySet()).orEmpty().toList()) }
     var recentRadioKeys by remember { mutableStateOf(prefs.getStringSet("recent_radio_items", emptySet()).orEmpty().toList()) }
     val accent = LocalTheme.current.hues.a
@@ -111,8 +113,10 @@ internal fun LiveTvExperience(
         }
         onPlay(item)
     }
-    val visible = remember(catalog, search, category, sourceFilter, countryFilter, sortMode) {
+    val visible = remember(catalog, search, category, sourceFilter, countryFilter, sortMode, hiddenChannelKeys, showHiddenChannels) {
         val filtered = catalog.filter { item ->
+            val key = item.sourceId + "|" + item.id
+            (showHiddenChannels == (key in hiddenChannelKeys)) &&
             (search.isBlank() || item.name.contains(search, true) || item.group.contains(search, true) || item.channelNumber.contains(search, true)) &&
             (category == "Tümü" || categoryFor(item) == category) &&
             (sourceFilter == "Tümü" || item.sourceId == sourceFilter) &&
@@ -127,6 +131,7 @@ internal fun LiveTvExperience(
         }
     }
     val duplicateNames = remember(catalog) { catalog.groupingBy { it.sourceId + "|" + it.name.trim().lowercase() }.eachCount().filterValues { it > 1 }.keys }
+    val duplicateUrls = remember(catalog) { catalog.filter { it.url.isNotBlank() }.groupingBy { it.sourceId + "|" + normalizedIptvStreamUrl(it.url) }.eachCount().filterValues { it > 1 }.keys }
     BackHandler { onBack() }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF080D14))) {
@@ -339,6 +344,13 @@ internal fun LiveTvExperience(
                                 bulkSelectMode = !bulkSelectMode
                                 selectedChannelKeys = emptySet()
                             }) { Icon(Icons.Rounded.Checklist, null); Text(if (bulkSelectMode) "Seçimi kapat" else "Çoklu seç") }
+                            OutlinedButton(onClick = {
+                                showHiddenChannels = !showHiddenChannels
+                                selectedChannelKeys = emptySet()
+                            }) {
+                                Icon(if (showHiddenChannels) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, null)
+                                Text(if (showHiddenChannels) "Gizlenenler" else "Gizlenenleri göster")
+                            }
                         }
                         OutlinedButton(onClick = { categoriesVisible = !categoriesVisible }) { Icon(Icons.Rounded.FilterList, null); Text("Filtre") }
                         if (tab == BeleTab.RADIO) OutlinedButton(onClick = {
@@ -406,7 +418,9 @@ internal fun LiveTvExperience(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (selectedSeries != null && tab == BeleTab.SERIES) selectedSeries!!.name else tab.label.uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
                                 if (selectedSeries != null && tab == BeleTab.SERIES) TextButton(onClick = { selectedSeries = null; category = "Tümü" }) { Text("DİZİLERE DÖN", color = accent, fontSize = 8.sp) }
-                                Spacer(Modifier.weight(1f)); Text(visible.size.toString() + " sonuç" + if (duplicateNames.isNotEmpty()) " • " + duplicateNames.size + " yinelenen ad" else "", color = muted, fontSize = 9.sp)
+                                Spacer(Modifier.weight(1f)); Text(visible.size.toString() + " sonuç" +
+                                    if (duplicateNames.isNotEmpty() || duplicateUrls.isNotEmpty()) " • " +
+                                        (duplicateNames.size + duplicateUrls.size) + " yinelenen kayıt" else "", color = muted, fontSize = 9.sp)
                             }
                             if (bulkSelectMode && selectedChannelKeys.isNotEmpty()) {
                                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -470,8 +484,22 @@ internal fun LiveTvExperience(
                                                 selectedForPlaylist = if (checked) selectedForPlaylist + key else selectedForPlaylist - key
                                             })
                                         }
-                                        if ((item.sourceId + "|" + item.name.trim().lowercase()) in duplicateNames) {
-                                            Text("TEKRAR", color = Color(0xFFFFC36B), fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                        val itemKey = item.sourceId + "|" + item.id
+                                        val duplicateByName = (item.sourceId + "|" + item.name.trim().lowercase()) in duplicateNames
+                                        val duplicateByUrl = item.url.isNotBlank() &&
+                                            (item.sourceId + "|" + normalizedIptvStreamUrl(item.url)) in duplicateUrls
+                                        if (duplicateByName || duplicateByUrl) {
+                                            Text(if (duplicateByUrl) "URL TEKRAR" else "AD TEKRAR",
+                                                color = Color(0xFFFFC36B), fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                        }
+                                        IconButton(onClick = {
+                                            val nextHidden = if (itemKey in hiddenChannelKeys) hiddenChannelKeys - itemKey else hiddenChannelKeys + itemKey
+                                            hiddenChannelKeys = nextHidden
+                                            prefs.edit().putStringSet("hidden_channel_keys", nextHidden).apply()
+                                        }) {
+                                            Icon(if (itemKey in hiddenChannelKeys) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                                if (itemKey in hiddenChannelKeys) "Gizlemeyi kaldır" else "Kanalı gizle",
+                                                tint = if (itemKey in hiddenChannelKeys) accent else muted)
                                         }
                                         IconButton(onClick = {
                                             if (tab == BeleTab.RADIO) {
@@ -615,6 +643,23 @@ internal fun LiveTvExperience(
             )
         }
     }
+}
+
+private fun normalizedIptvStreamUrl(raw: String): String {
+    val value = raw.trim()
+    return runCatching {
+        val uri = android.net.Uri.parse(value)
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        val host = uri.host?.lowercase().orEmpty()
+        if (host.isBlank()) value.trimEnd('/')
+        else buildString {
+            if (scheme.isNotBlank()) append(scheme).append("://")
+            append(host)
+            if (uri.port != -1) append(":").append(uri.port)
+            append(uri.encodedPath.orEmpty().trimEnd('/'))
+            uri.encodedQuery?.let { append("?").append(it) }
+        }
+    }.getOrDefault(value.trimEnd('/'))
 }
 
 @Composable
