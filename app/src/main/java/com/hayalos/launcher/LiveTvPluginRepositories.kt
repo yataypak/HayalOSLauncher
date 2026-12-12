@@ -241,6 +241,17 @@ internal object LiveTvPluginRepositories {
             return listOf("https://gitlab.com/$project/-/raw/$branch/$file")
         }
 
+        // Preserve direct raw and release-asset URLs; do not mistake them for a repository root.
+        val gitlabRaw = Regex(
+            "^https://gitlab\\.com/.+?/-/raw/[^/]+/.+$",
+            RegexOption.IGNORE_CASE
+        ).matches(normalized)
+        val githubReleaseAsset = Regex(
+            "^https://github\\.com/[^/]+/[^/]+/releases/download/.+$",
+            RegexOption.IGNORE_CASE
+        ).matches(normalized)
+        if (gitlabRaw || githubReleaseAsset) return listOf(normalized)
+
         val uri = Uri.parse(normalized)
         val host = uri.host.orEmpty().lowercase()
         if (host == "github.com") {
