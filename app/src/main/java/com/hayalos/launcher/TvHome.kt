@@ -1483,15 +1483,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     fun openHomeMediaEntry(item: MosaicMediaEntry?) {
         if (item == null) { ui.go("iptv"); return }
-        if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
-            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-            ui.go("iptv")
-            return
-        }
 
-        // CloudStream exposes a public cloudstreamsearch:// deep link.
-        // Try it first when installed; if no compatible app handles it,
-        // continue with HayalOS' normal Android/system playback route.
+        // CloudStream exposes cloudstreamsearch:// for title searches.
+        // Prefer it when installed; otherwise fall back to the original
+        // HayalOS IPTV/catalog resolver or Android media intent.
         val cloudStreamOpened = runCatching {
             val searchUri = android.net.Uri.parse(
                 "cloudstreamsearch://${android.net.Uri.encode(item.title)}"
@@ -1499,8 +1494,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             context.startActivity(Intent(Intent.ACTION_VIEW, searchUri))
             true
         }.getOrDefault(false)
+        if (cloudStreamOpened) return
 
-        if (!cloudStreamOpened) openMosaicContent(context, item)
+        if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+            ui.go("iptv")
+        } else {
+            openMosaicContent(context, item)
+        }
     }
 
     val featuredItems = remember(movieItems, seriesItems, preferredGenres, watchedTitles) {
