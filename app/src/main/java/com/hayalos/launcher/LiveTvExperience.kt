@@ -63,6 +63,14 @@ internal fun LiveTvExperience(
     var selectedForPlaylist by remember { mutableStateOf(setOf<String>()) }
     var bulkSelectMode by rememberSaveable { mutableStateOf(false) }
     var selectedChannelKeys by remember { mutableStateOf(setOf<String>()) }
+    var customCategories by remember { mutableStateOf(prefs.getStringSet("custom_categories", emptySet()).orEmpty().toList()) }
+    var categoryAssignments by remember { mutableStateOf(readCategoryMap(prefs.getString("category_assignments", "{}").orEmpty())) }
+    var categoryLabels by remember { mutableStateOf(readCategoryMap(prefs.getString("category_labels", "{}").orEmpty())) }
+    var categoryOrder by remember { mutableStateOf(prefs.getString("category_order", "").orEmpty().split("\\n").filter { it.isNotBlank() }) }
+    var categoryDialogTarget by remember { mutableStateOf<String?>(null) }
+    var categoryNameDraft by rememberSaveable { mutableStateOf("") }
+    var categoryCreateMode by remember { mutableStateOf(false) }
+    var categoryMoveExpanded by remember { mutableStateOf(false) }
     var recentKeys by remember { mutableStateOf(prefs.getStringSet("recent_live_items", emptySet()).orEmpty().toList()) }
     var recentRadioKeys by remember { mutableStateOf(prefs.getStringSet("recent_radio_items", emptySet()).orEmpty().toList()) }
     val accent = LocalTheme.current.hues.a
@@ -78,7 +86,16 @@ internal fun LiveTvExperience(
         BeleTab.PLAYLISTS -> if (playlistBuilder || activePlaylist.isBlank()) entries else entries.filter { (it.sourceId + "|" + it.id) in playlists[activePlaylist].orEmpty() }
         else -> tv
     }
-    val groups = remember(catalog) { listOf("Tümü") + catalog.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
+    val categoryFor: (IptvEntry) -> String = { item ->
+        categoryAssignments[item.sourceId + "|" + item.id] ?: item.group.ifBlank { "Diğer" }
+    }
+    val groups = remember(catalog, categoryAssignments, customCategories, categoryOrder) {
+        val all = (catalog.map { categoryFor(it) } + customCategories).distinct()
+        listOf("Tümü") + all.sortedWith(compareBy<String> {
+            val index = categoryOrder.indexOf(it)
+            if (index < 0) Int.MAX_VALUE else index
+        }.thenBy { it.lowercase() })
+    }
     val countries = remember(catalog) { listOf("Tümü") + catalog.map { it.country.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
     val recentItems = remember(entries, recentKeys) { recentKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it.kind == "live" && it !in radios } }
     val recentRadios = remember(entries, recentRadioKeys) { recentRadioKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it in radios } }
@@ -97,7 +114,7 @@ internal fun LiveTvExperience(
     val visible = remember(catalog, search, category, sourceFilter, countryFilter, sortMode) {
         val filtered = catalog.filter { item ->
             (search.isBlank() || item.name.contains(search, true) || item.group.contains(search, true) || item.channelNumber.contains(search, true)) &&
-            (category == "Tümü" || item.group.ifBlank { "Diğer" } == category) &&
+            (category == "Tümü" || categoryFor(item) == category) &&
             (sourceFilter == "Tümü" || item.sourceId == sourceFilter) &&
             (countryFilter == "Tümü" || item.country.equals(countryFilter, true))
         }
@@ -330,14 +347,58 @@ internal fun LiveTvExperience(
                     }
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (categoriesVisible) Column(Modifier.width(190.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(panel).padding(10.dp)) {
-                            Text("KATEGORİLER", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("KATEGORİLER", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                                IconButton(onClick = {
+                                    categoryDialogTarget = null
+                                    categoryNameDraft = ""
+                                    categoryCreateMode = true
+                                }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Rounded.Add, "Kategori oluştur", tint = accent)
+                                }
+                            }
                             LazyColumn { items(groups) { group ->
-                                val groupCount = catalog.count { it.group.ifBlank { "Diğer" } == group }
+                                val groupCount = catalog.count { categoryFor(it) == group }
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
                                     .background(if (category == group) accent.copy(.16f) else Color.Transparent)
-                                    .clickable { category = group }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(group, color = if (category == group) accent else Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                    .clickable { category = group }.padding(horizontal = 6.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(categoryLabels[group] ?: group, color = if (category == group) accent else Color.White,
+                                        fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(groupCount.toString(), color = muted, fontSize = 8.sp)
+                                    IconButton(onClick = {
+                                        categoryDialogTarget = group
+                                        categoryNameDraft = categoryLabels[group] ?: group
+                                        categoryCreateMode = false
+                                    }, modifier = Modifier.size(27.dp)) {
+                                        Icon(Icons.Rounded.Edit, "Kategori adını düzenle", tint = muted, modifier = Modifier.size(13.dp))
+                                    }
+                                    IconButton(onClick = {
+                                        val current = groups.filter { it != "Tümü" }
+                                        val index = current.indexOf(group)
+                                        if (index > 0) {
+                                            val reordered = current.toMutableList().apply {
+                                                removeAt(index); add(index - 1, group)
+                                            }
+                                            categoryOrder = reordered
+                                            prefs.edit().putString("category_order", reordered.joinToString("\\n")).apply()
+                                        }
+                                    }, modifier = Modifier.size(25.dp), enabled = groups.filter { it != "Tümü" }.indexOf(group) > 0) {
+                                        Icon(Icons.Rounded.KeyboardArrowUp, "Yukarı taşı", tint = muted, modifier = Modifier.size(16.dp))
+                                    }
+                                    IconButton(onClick = {
+                                        val current = groups.filter { it != "Tümü" }
+                                        val index = current.indexOf(group)
+                                        if (index >= 0 && index < current.lastIndex) {
+                                            val reordered = current.toMutableList().apply {
+                                                removeAt(index); add(index + 1, group)
+                                            }
+                                            categoryOrder = reordered
+                                            prefs.edit().putString("category_order", reordered.joinToString("\\n")).apply()
+                                        }
+                                    }, modifier = Modifier.size(25.dp), enabled = groups.filter { it != "Tümü" }.indexOf(group) < groups.filter { it != "Tümü" }.lastIndex) {
+                                        Icon(Icons.Rounded.KeyboardArrowDown, "Aşağı taşı", tint = muted, modifier = Modifier.size(16.dp))
+                                    }
                                 }
                             } }
                         }
@@ -357,6 +418,22 @@ internal fun LiveTvExperience(
                                         bulkSelectMode = false
                                     }) { Text("FAVORİLERE EKLE") }
                                     TextButton(onClick = { selectedChannelKeys = emptySet() }) { Text("TEMİZLE") }
+                                    Box {
+                                        TextButton(onClick = { categoryMoveExpanded = true }) { Text("KATEGORİYE TAŞI") }
+                                        DropdownMenu(categoryMoveExpanded, { categoryMoveExpanded = false }) {
+                                            customCategories.forEach { target ->
+                                                DropdownMenuItem(text = { Text(categoryLabels[target] ?: target) }, onClick = {
+                                                    val next = categoryAssignments.toMutableMap()
+                                                    selectedChannelKeys.forEach { next[it] = target }
+                                                    categoryAssignments = next
+                                                    prefs.edit().putString("category_assignments", writeCategoryMap(next)).apply()
+                                                    selectedChannelKeys = emptySet()
+                                                    categoryMoveExpanded = false
+                                                    bulkSelectMode = false
+                                                })
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
