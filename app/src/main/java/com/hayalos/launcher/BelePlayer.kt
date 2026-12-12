@@ -22,7 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester\nimport androidx.compose.ui.focus.focusRequester\nimport androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -66,7 +66,7 @@ internal fun BelePlayerScreen(
 ) {
     val context = LocalContext.current
     val accent = LocalTheme.current.hues.a
-    var controls by remember { mutableStateOf(true) }
+    var controls by remember { mutableStateOf(true) }\n    val playerFocusRequester = remember { FocusRequester() }
     var channelDrawer by remember { mutableStateOf(false) }
     var drawerSearch by remember { mutableStateOf("") }
     var drawerFavoritesOnly by remember { mutableStateOf(false) }
@@ -266,7 +266,7 @@ internal fun BelePlayerScreen(
     }
 
     val activePlayer = player
-    Box(Modifier.fillMaxSize().background(Color.Black).then(keyModifier).focusable()) {
+    Box(Modifier.fillMaxSize().background(Color.Black).then(keyModifier).focusRequester(playerFocusRequester).focusable()) {
         if (youtubeVideoId != null) {
             YouTubeStreamSurface(
                 videoId = youtubeVideoId,
