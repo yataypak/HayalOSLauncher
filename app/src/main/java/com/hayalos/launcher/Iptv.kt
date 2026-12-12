@@ -199,12 +199,21 @@ data class IptvHomeItem(
     val group: String,
     val logo: String,
     val kind: String,
-    val description: String
+    val description: String,
+    val genre: String = "",
+    val releaseYear: String = "",
+    val rating: String = "",
+    val imdbId: String = ""
 )
 
 object IptvHomeContentRepository {
     private const val PREFS = "hayalos_iptv_home_cache"
-    private const val KEY_ITEMS = "catalog_items_v2"
+    // v3 preserves genre/year/rating from catalog providers; old cache records omitted them.
+    private const val KEY_ITEMS = "catalog_items_v3"
+    private const val KEY_SOURCE_REFRESH_PREFIX = "catalog_refreshed_at_"
+    private const val CATALOG_REFRESH_INTERVAL_MS = 12L * 60L * 60L * 1000L
+    private const val BUILTIN_CINEMETA_ID = "builtin-stremio-cinemeta"
+    private const val BUILTIN_CINEMETA_MANIFEST = "https://v3-cinemeta.strem.io/manifest.json"
 
     private const val KEY_HOME_LIVE_CHANNELS = "home_live_channel_ids"
     private const val KEY_PENDING_OPEN_SOURCE = "pending_open_source"
@@ -243,16 +252,35 @@ object IptvHomeContentRepository {
     }
 
     /**
-     * Yeni katalog şemasında önbellek boşsa kayıtlı kaynakları arka planda bir kez yenile.
-     * Böylece kullanıcı eski, yanlış sınıflandırılmış kanal kayıtlarını görmez ve ana sayfa
-     * film/dizi raflarını doldurmak için mutlaka IPTV sayfasına elle girmek zorunda kalmaz.
+     * Ana ekran katalogları: herkese açık Cinemeta kataloğu + kullanıcının eklediği
+     * Stremio/Nuvio uyumlu manifest kaynakları. Kaynaklar 12 saatte bir yenilenir;
+     * 30 saniyelik ana ekran yenilemesi ağdan tekrar tekrar katalog indirmez.
      */
-    suspend fun refreshIfEmpty(context: Context) = withContext(Dispatchers.IO) {
-        if (read(context).isNotEmpty()) return@withContext
-        val savedSources = IptvVault.load(context)
-        for (source in savedSources) {
-            runCatching { IptvRepository.load(context, source) }
-                .onSuccess { entries -> save(context, source, entries) }
+    suspend fun refreshIfEmpty(context: Context) = refreshCatalogsIfStale(context)
+
+    suspend fun refreshCatalogsIfStale(context: Context) = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val builtin = IptvSource(
+            id = BUILTIN_CINEMETA_ID,
+            name = "Stremio • Cinemeta",
+            type = "stremio",
+            address = BUILTIN_CINEMETA_MANIFEST
+        )
+        val sources = buildList {
+            add(builtin)
+            addAll(IptvVault.load(appContext).filter { it.type.equals("stremio", true) })
+        }.distinctBy { it.id }
+        val now = System.currentTimeMillis()
+        for (source in sources) {
+            val stampKey = KEY_SOURCE_REFRESH_PREFIX + source.id.hashCode()
+            val refreshedAt = preferences.getLong(stampKey, 0L)
+            if (refreshedAt > 0L && now - refreshedAt in 0 until CATALOG_REFRESH_INTERVAL_MS) continue
+            val loaded = runCatching { IptvRepository.load(appContext, source) }.getOrNull()
+            if (!loaded.isNullOrEmpty()) {
+                save(appContext, source, loaded)
+                preferences.edit().putLong(stampKey, now).apply()
+            }
         }
     }
     fun read(context: Context): List<IptvHomeItem> = runCatching {
@@ -273,7 +301,11 @@ object IptvHomeContentRepository {
                     group = item.optString("group"),
                     logo = item.optString("logo"),
                     kind = item.optString("kind", "live"),
-                    description = item.optString("description")
+                    description = item.optString("description"),
+                    genre = item.optString("genre"),
+                    releaseYear = item.optString("releaseYear"),
+                    rating = item.optString("rating"),
+                    imdbId = item.optString("imdbId")
                 ))
             }
         }
@@ -294,11 +326,17 @@ object IptvHomeContentRepository {
                         group = entry.group,
                         logo = entry.logo,
                         kind = entry.kind,
-                        description = entry.description
+                        description = entry.description,
+                        genre = entry.genre,
+                        releaseYear = entry.releaseYear,
+                        rating = entry.imdbRating,
+                        imdbId = entry.imdbId.ifBlank {
+                            entry.seriesId.takeIf { it.startsWith("tt") }.orEmpty()
+                        }
                     ))
                 }
             val json = JSONArray()
-            merged.takeLast(800).forEach { item ->
+            merged.takeLast(1500).forEach { item ->
                 json.put(JSONObject()
                     .put("id", item.id)
                     .put("sourceId", item.sourceId)
@@ -307,7 +345,11 @@ object IptvHomeContentRepository {
                     .put("group", item.group)
                     .put("logo", item.logo)
                     .put("kind", item.kind)
-                    .put("description", item.description))
+                    .put("description", item.description)
+                    .put("genre", item.genre)
+                    .put("releaseYear", item.releaseYear)
+                    .put("rating", item.rating)
+                    .put("imdbId", item.imdbId))
             }
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putString(KEY_ITEMS, json.toString()).apply()
@@ -326,7 +368,11 @@ object IptvHomeContentRepository {
                     .put("group", item.group)
                     .put("logo", item.logo)
                     .put("kind", item.kind)
-                    .put("description", item.description))
+                    .put("description", item.description)
+                    .put("genre", item.genre)
+                    .put("releaseYear", item.releaseYear)
+                    .put("rating", item.rating)
+                    .put("imdbId", item.imdbId))
             }
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putString(KEY_ITEMS, json.toString()).apply()
