@@ -1934,95 +1934,29 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     BackHandler(enabled = playerEntry != null) { playerEntry = null }
 
     if (playerEntry != null) {
-        if (extractYouTubeVideoId(playerEntry!!.streamUrl) != null) {
-            IptvPlayerScreen(
+        BelePlayerScreen(
             entry = playerEntry!!,
             entries = entries,
             source = playerSource,
-            epgPrograms = epgPrograms,
+            programs = epgPrograms,
             favorites = favorites,
             onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
             onSelect = { item ->
                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
-                    scope.launch {
-                        loading = true
-                        runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
-                            .onSuccess { episodes ->
-                                if (episodes.isEmpty()) {
-                                    error = "Bu dizi için kaynakta sezon veya bölüm bulunamadı."
-                                } else {
-                                    entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } +
-                                        episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
-                                    playerEntry = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
-                                    activeGroup = "Tümü"
-                                }
-                            }
-                            .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
-                        loading = false
-                    }
-                } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
+                if (item.streamUrl.isNotBlank()) {
+                    playerEntry = item
+                } else if (item.id.startsWith("stremio:") && itemSource != null) {
                     scope.launch {
                         loading = true
                         runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
                             .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                            .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
+                            .onFailure { error = it.message ?: "Yayın açılamadı." }
                         loading = false
                     }
-                } else if (item.streamUrl.isNotBlank()) {
-                    playerEntry = item
                 }
             },
             onBack = { playerEntry = null }
         )
-        } else {
-            LiveTvCinemaPlayerModern(
-                entry = playerEntry!!,
-                entries = entries,
-                source = playerSource,
-                favorites = favorites,
-                programs = epgPrograms,
-                onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
-                onSelect = { item ->
-                    val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                    if (itemSource != null && item.kind == "series" && item.seriesId.isNotBlank() && itemSource.type in setOf("xtream", "stremio")) {
-                        scope.launch {
-                            loading = true
-                            val episodeResult = runCatching {
-                                if (itemSource.type == "stremio") IptvRepository.loadStremioEpisodes(itemSource, item)
-                                else IptvRepository.loadEpisodes(itemSource, item.seriesId)
-                            }
-                            episodeResult
-                                .onSuccess { episodes ->
-                                    if (episodes.isEmpty()) error = "Bu dizi için sezon veya bölüm bulunamadı."
-                                    else {
-                                        entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId } +
-                                            episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
-                                        val first = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
-                                        if (first.id.startsWith("stremio:") && first.streamUrl.isBlank()) {
-                                            runCatching { IptvRepository.resolveStremioStream(itemSource, first) }
-                                                .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                                                .onFailure { error = it.message ?: "Bölüm yayını açılamadı." }
-                                        } else playerEntry = first
-                                        activeGroup = "Tümü"
-                                    }
-                                }
-                                .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
-                            loading = false
-                        }
-                    } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
-                        scope.launch {
-                            loading = true
-                            runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
-                                .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                                .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
-                            loading = false
-                        }
-                    } else if (item.streamUrl.isNotBlank()) playerEntry = item
-                },
-                onBack = { playerEntry = null }
-            )
-        }
         return
     }
 
