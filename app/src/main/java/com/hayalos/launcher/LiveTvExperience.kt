@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,6 +59,7 @@ internal fun LiveTvExperience(
     var playlistName by rememberSaveable { mutableStateOf("") }
     var playlistBuilder by rememberSaveable { mutableStateOf(false) }
     var selectedForPlaylist by remember { mutableStateOf(setOf<String>()) }
+    var recentKeys by remember { mutableStateOf(prefs.getStringSet("recent_live_items", emptySet()).orEmpty().toList()) }
     val accent = LocalTheme.current.hues.a
     val panel = Color(0xFF121C29)
     val muted = Color(0xFF91A0B2)
@@ -72,6 +74,13 @@ internal fun LiveTvExperience(
         else -> tv
     }
     val groups = remember(catalog) { listOf("Tümü") + catalog.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
+    val recentItems = remember(entries, recentKeys) { recentKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it.kind == "live" } }
+    val playAndRemember: (IptvEntry) -> Unit = { item ->
+        val key = item.sourceId + "|" + item.id
+        recentKeys = (listOf(key) + recentKeys.filterNot { it == key }).take(12)
+        prefs.edit().putStringSet("recent_live_items", recentKeys.toSet()).apply()
+        onPlay(item)
+    }
     val visible = remember(catalog, search, category, sourceFilter) {
         catalog.filter { item ->
             (search.isBlank() || item.name.contains(search, true) || item.group.contains(search, true)) &&
@@ -109,7 +118,7 @@ internal fun LiveTvExperience(
                 BeleTab.HOME -> {
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            val hero = tv.firstOrNull()
+                            val hero = recentItems.firstOrNull() ?: tv.firstOrNull()
                             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(17.dp))
                                 .background(Brush.linearGradient(listOf(Color(0xFF203A50), Color(0xFF101722))))) {
                                 if (hero != null && hero.logo.isNotBlank()) AsyncImage(model = hero.logo, contentDescription = hero.name,
@@ -118,7 +127,7 @@ internal fun LiveTvExperience(
                                     Text("CANLI YAYIN", color = accent, fontWeight = FontWeight.Black, fontSize = 10.sp)
                                     Text(hero?.name ?: "Kanallarını keşfet", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
                                     Text("Favoriler, TV rehberi ve kaynakların tek ekranda.", color = Color.White.copy(.8f), fontSize = 11.sp)
-                                    Button(onClick = { hero?.let(onPlay) }, enabled = hero != null,
+                                    Button(onClick = { hero?.let(playAndRemember) }, enabled = hero != null,
                                         colors = ButtonDefaults.buttonColors(containerColor = accent)) {
                                         Icon(Icons.Rounded.PlayArrow, null); Text("ŞİMDİ İZLE")
                                     }
@@ -131,11 +140,34 @@ internal fun LiveTvExperience(
                                 HomeTile("REHBER", programs.size.toString(), Modifier.weight(1f)) { tab = BeleTab.GUIDE }
                             }
                         }
-                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(15.dp)).background(panel).padding(12.dp)) {
-                            Text("KANALLAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                            LazyColumn { items(tv.take(10), key = { it.sourceId + it.id }) { item ->
-                                EntryRow(item, accent, muted) { onPlay(item) }
-                            } }
+                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(15.dp)).background(panel).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("SON İZLENENLER", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.weight(1f))
+                                Text(recentItems.size.toString(), color = muted, fontSize = 9.sp)
+                            }
+                            if (recentItems.isEmpty()) {
+                                Text("İzlediğin kanallar burada görünecek.", color = muted, fontSize = 9.sp)
+                            } else {
+                                LazyColumn(Modifier.weight(1f, fill = false)) {
+                                    items(recentItems.take(6), key = { "recent|" + it.sourceId + "|" + it.id }) { item ->
+                                        EntryRow(item, accent, muted) { playAndRemember(item) }
+                                    }
+                                }
+                            }
+                            Divider(color = Color.White.copy(.10f))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("HIZLI KANALLAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.weight(1f))
+                                Text(tv.size.toString(), color = muted, fontSize = 9.sp)
+                            }
+                            LazyColumn(Modifier.weight(1f)) {
+                                items(tv.filterNot { item -> recentItems.any { it.sourceId == item.sourceId && it.id == item.id } }.take(8),
+                                    key = { "quick|" + it.sourceId + "|" + it.id }) { item ->
+                                    EntryRow(item, accent, muted) { playAndRemember(item) }
+                                }
+                            }
                         }
                     }
                 }
@@ -219,7 +251,7 @@ internal fun LiveTvExperience(
                                             if (tab == BeleTab.PLAYLISTS && playlistBuilder) {
                                                 val key = item.sourceId + "|" + item.id
                                                 selectedForPlaylist = if (key in selectedForPlaylist) selectedForPlaylist - key else selectedForPlaylist + key
-                                            } else if (item.kind == "series") { selectedSeries = item; onLoadEpisodes(item) } else onPlay(item)
+                                            } else if (item.kind == "series") { selectedSeries = item; onLoadEpisodes(item) } else playAndRemember(item)
                                         }
                                         if (tab == BeleTab.PLAYLISTS && playlistBuilder) {
                                             Checkbox(checked = (item.sourceId + "|" + item.id) in selectedForPlaylist, onCheckedChange = { checked ->
