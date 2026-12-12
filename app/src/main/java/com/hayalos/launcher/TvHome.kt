@@ -1674,7 +1674,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         if (item.intentUri.isNotBlank()) {
                                             openMosaicContent(context, item)
                                         } else {
-                                            val launched = item.packageName.isNotBlank() && launchPkg(context, item.packageName)
+                                            val resumed = item.kind == "media" &&
+                                                MobileMediaContentRepository.resume(context, item.packageName, item.title)
+                                            val launched = resumed || (item.packageName.isNotBlank() && launchPkg(context, item.packageName))
                                             if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
                                         }
                                     }) { focused ->
@@ -1710,7 +1712,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     FocusBox(
                                         Modifier.weight(1f).fillMaxHeight(),
                                         RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp),
-                                        onClick = { ui.go("apps") }
+                                        onClick = { ui.go("notif") }
                                     ) { focused ->
                                         Box(
                                             Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))
@@ -1722,7 +1724,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Icon(Icons.Rounded.PlayArrow, null,
                                                     tint = accent.copy(alpha = .8f), modifier = Modifier.size(15.dp))
-                                                Text("İÇERİK BEKLENİYOR", color = Color.White.copy(alpha = .72f),
+                                                Text("MEDYA ERİŞİMİ / İZLEME", color = Color.White.copy(alpha = .72f),
                                                     fontSize = 5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                             }
                                         }
