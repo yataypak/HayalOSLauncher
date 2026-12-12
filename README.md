@@ -28,14 +28,6 @@ Arayüz; farklı tema düzenleri, favori uygulama rafları, yatay/dikey Dock, d�
 
 Aşağıdaki görseller HayalOS'un kullanıcı tarafından paylaşılan gerçek uygulama ekranlarından alınmıştır. Tasarım taslağı veya başka bir launcher'a ait örnek değildir.
 
-### 01 · IPTV ve Canlı TV
-
-<img src="docs/screenshots/iptv-canli-tv.webp" alt="HayalOS uygulamasının gerçek IPTV ve Canlı TV ekranı" width="100%">
-
-**Kendi yayın kaynaklarını tek yerde yönet.**
-
-M3U/M3U8, Xtream, JSON ve desteklenen yerel liste dosyalarını ekle. Kaynakta bulunan canlı kanal, film, dizi ve bölüm kayıtlarını ara; kategorilere ayır ve favorilerine ekle. Oynatma, eklediğin kaynağın ve yayın sağlayıcısının erişilebilirliğine bağlıdır.
-
 ### 02 · Güncelleme Merkezi
 
 <div align="center">
@@ -56,9 +48,9 @@ Kurulu sürümü, yayın bilgisini ve mevcut değişiklik notlarını görüntü
 
 HayalOS ana ekranı, televizyon mesafesinden rahat okunacak şekilde büyük içerik alanları ve kumandayla izlenebilen odak durumları etrafında tasarlanır.
 
-- Şu anda seçilebilir üç tema: MOSAIC (koyu Mosaic görünümü), MOSAIC AÇIK (aydınlık yüzeyler) ve ÇOKLU KART (filmler, diziler, canlı TV ve uygulamalar için ayrı raflar). NewThemes.kt içindeki Apple TV, webOS, Google TV, Fire TV ve Tizen gibi tasarım ekranları tema seçicisinde etkin değildir; bunları kullanılabilir tema olarak listelemiyoruz.
+- Şu anda seçilebilir üç tema: MOSAIC (koyu Mosaic görünümü), MOSAIC AÇIK (aydınlık yüzeyler) ve ÇOKLU KART (uygulamalar için ayrı raflar).
 - Tema değiştirildiğinde ilgili ana ekran düzeni, kart ölçüleri, görünürlük ve kişiselleştirme tercihleri ayrı korunur.
-- Ubuntu esintili sol Dock menüsü: Ana ekran, Canlı TV, Oyunlar, Uygulamalar, Medya, Arama, Favoriler ve Ayarlar kısayolları; sabitlenmiş uygulama simgeleri.
+- Ubuntu esintili sol Dock menüsü: Ana ekran, Oyunlar, Uygulamalar, Medya, Arama, Favoriler ve Ayarlar kısayolları; sabitlenmiş uygulama simgeleri.
 - Üst hızlı durum şeridi: hava durumu, döviz, sıradaki namaz vakti, saat ve okunmamış bildirim sayacı.
 - Odaklanan kart için büyüme ve vurgu seçenekleri.
 - Arayüz yazı ölçeği, cam/panel yoğunluğu ve animasyon tercihleri.
@@ -122,36 +114,6 @@ Günlük ibadet bilgilerini ana ekranda takip etmek için ayrılmış kartlar ve
 - Arapça ayetler, Türkçe Diyanet meali ve Mishary Alafasy kıraati.
 
 **Kullanım yolu:** Ayarlar → Widget'ler içinden Namaz/Kur'an kartlarını ve ilgili ayarları aç. Bildirim ve alarm davranışı Android izinleri ile üretici pil yönetimine bağlıdır.
-
-### 06 · IPTV / Akış Merkezi
-
-<details>
-  <summary><strong>Desteklenen kaynak ve liste biçimlerini gör</strong></summary>
-
-  - M3U / M3U8 URL
-  - Android dosya seçiciden yerel playlist
-  - Desteklenen ZIP içindeki M3U, JSON veya TXT listesi
-  - Xtream Codes sunucusu ve kullanıcı bilgileri
-  - JSON URL veya yapıştırılan JSON metni
-  - TXT satır listesi
-  - XMLTV / EPG rehberi
-  - User-Agent, Referer, özel HTTP başlıkları ve bağlantı zaman aşımı
-
-</details>
-
-Akış kaynağında bulunan içerikler Canlı TV, Filmler, Diziler ve Bölümler gibi görünümlerde listelenebilir. Arama, kategori/ülke filtreleri ve favorilerle içeriklerini yönetebilirsin.
-
-**Oynatıcı özellikleri**
-- Media3 tabanlı akış oynatma ve HLS/DASH algılama.
-- Kanal veya içerik listesine dönme ve başka yayına geçme.
-- Ses seviyesi, sessize alma, ses dili ve altyazı izi seçenekleri.
-- Kaynağın sağladığı izlere bağlı görüntü kalitesi seçenekleri.
-- Uyku zamanlayıcısı ve favori kontrolü.
-- YouTube sayfa bağlantıları için desteklenen durumda YouTube IFrame oynatma.
-
-**Güvenli kullanım:** HayalOS yayın, kanal listesi veya abonelik sağlamaz. Yalnızca kullanma hakkına sahip olduğun kaynakları ekle. Xtream kullanıcı bilgileri Android Keystore ile şifrelenerek saklanır. YouTube oynatma, YouTube API/politikaları ve videonun erişilebilirliğiyle sınırlıdır.
-
-**Kullanım yolu:** Ana ekran → Canlı TV veya Ayarlar → IPTV / Akış.
 
 ### 07 · Medya Merkezi ve bildirimler
 
@@ -281,23 +243,21 @@ Android bildirim erişimi, kesin alarm, erişilebilirlik, TV Input Manager/HDMI,
 
 | Belge | İçerik |
 |---|---|
-| [Tam Uygulama Rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md) | İlk açılıştan her menüye, IPTV kurulumundan sorun gidermeye adım adım açıklamalar |
+| [Tam Uygulama Rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md) | İlk açılıştan her menüye, ayarların kullanımına adım adım açıklamalar |
 | [Kısa Kullanım Kılavuzu](docs/KULLANIM-KILAVUZU.md) | Hızlı başvuru |
 | [Özellikler ve Modüller](docs/OZELLIKLER-VE-MODULLER.md) | Modüller, teknik kapsam ve izin sınırları |
 | [Gerçek ekran görüntüleri](docs/screenshots/) | Kullanıcının paylaştığı uygulama ekranları ve otomatik çekim galerisi |
 | [Üçüncü taraf bildirimleri](THIRD_PARTY_NOTICES.md) | Kullanılan veya uyarlanan üçüncü taraf bileşenlerin bildirimleri |
 | [GitHub Actions](https://github.com/yataypak/HayalOSLauncher/actions) | Derleme ve test kayıtları |
 
-Bir sorun bildirirken cihaz modeli, Android sürümü, HayalOS sürümü, hangi ekranda olduğunu ve ekrandaki hata mesajını paylaş. PIN, parola, Xtream bilgisi, özel playlist URL'si veya kişisel bildirim içeriğini herkese açık issue'lara ekleme.
+Bir sorun bildirirken cihaz modeli, Android sürümü, HayalOS sürümü, hangi ekranda olduğunu ve ekrandaki hata mesajını paylaş. PIN, parola veya kişisel bildirim içeriğini herkese açık issue'lara ekleme.
 
 ## Veri saklama ve gizlilik
 
 - Room; uygulama kullanım kayıtları ve akış önbelleği için kullanılır.
 - Preferences DataStore; genel ayarlar ve desteklenen tema/yerleşim tercihleri için kullanılır.
 - Bazı eski veya özel modül tercihleri için SharedPreferences erişimi sürmektedir; tüm ayarlar tek depoya taşınmış değildir.
-- Xtream kullanıcı bilgileri Android Keystore ile şifrelenerek saklanır.
 - Bildirim erişimi, erişilebilirlik ve bilinmeyen kaynaktan APK yükleme gibi özel izinler Android tarafından kullanıcı onayıyla yönetilir.
-- IPTV akışları ve medya listeleri kullanıcı tarafından eklenir; HayalOS yayın sağlayıcısı değildir.
 
 ## Derleme
 
@@ -324,7 +284,7 @@ GitHub Actions, <code>4.2.0</code> dalındaki güncellemelerde debug APK derleme
 
 ## Live TV provider engines
 
-The Live TV source center integrates M3U/M3U8 and Xtream playlists (including TiviMate-compatible
+
 sources), Stremio add-on manifests/catalogs, and a Nuvio-style JavaScript provider runtime.
 CloudStream CS3 repositories are supported through the GPL-3.0 CloudStream API compatibility layer.
 Repositories and third-party providers are downloaded on demand after the user selects a source;
