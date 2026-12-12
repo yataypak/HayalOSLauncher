@@ -63,7 +63,7 @@ internal object LiveTvPluginRepositories {
         LiveTvPluginRepository(
             "nuvio-tr", "Nuvio • PT Türkçe sağlayıcıları", "NUVIO JS",
             "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/manifest.json",
-            "ptnuvio", "Türkçe Nuvio JavaScript sağlayıcı manifesti"
+            "ptnuvio-js", "Türkçe Nuvio JavaScript sağlayıcı manifesti"
         ),
         LiveTvPluginRepository(
             "nuvio-tr-short", "Nuvio • Çalışan kısa bağlantı", "NUVIO / CLOUDSTREAM",
@@ -83,7 +83,7 @@ internal object LiveTvPluginRepositories {
         LiveTvPluginRepository(
             "nuvio-cs3", "PT Nuvio • CloudStream CS3", "CLOUDSTREAM / CS3",
             "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/repo.json",
-            "ptmy53", "Aynı topluluğun CloudStream uyumlu CS3 depo manifesti"
+            "ptnuvio", "Aynı topluluğun CloudStream uyumlu CS3 depo manifesti"
         ),
         LiveTvPluginRepository(
             "nuvio-cs3-list", "PT Nuvio • CS3 eklenti dizisi", "CLOUDSTREAM / CS3",
@@ -183,8 +183,9 @@ internal object LiveTvPluginRepositories {
         val aliases = mapOf(
             "cspr" to featured.first { it.id == "cloudstream-official" }.address,
             "0094" to featured.first { it.id == "cloudstream-official" }.address,
-            "ptnuvio" to featured.first { it.id == "nuvio-tr" }.address,
-            "ptmy53" to featured.first { it.id == "nuvio-tr" }.address,
+            "ptnuvio" to featured.first { it.id == "nuvio-cs3" }.address,
+            "ptnuvio-js" to featured.first { it.id == "nuvio-tr" }.address,
+            "ptmy53" to featured.first { it.id == "nuvio-cs3" }.address,
             "admknight" to featured.first { it.id == "cloudstream-mega" }.address,
             "yek5353" to featured.first { it.id == "cloudstream-tr" }.address,
             "is.gd/fr3o91" to featured.first { it.id == "nuvio-cs3" }.address
