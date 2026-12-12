@@ -211,7 +211,9 @@ object IptvHomeContentRepository {
     // v3 preserves genre/year/rating from catalog providers; old cache records omitted them.
     private const val KEY_ITEMS = "catalog_items_v3"
     private const val KEY_SOURCE_REFRESH_PREFIX = "catalog_refreshed_at_"
+    private const val KEY_SOURCE_REFRESH_SUCCESS_PREFIX = "catalog_refresh_success_"
     private const val CATALOG_REFRESH_INTERVAL_MS = 12L * 60L * 60L * 1000L
+    private const val CATALOG_FAILURE_RETRY_MS = 30L * 60L * 1000L
     private const val BUILTIN_CINEMETA_ID = "builtin-stremio-cinemeta"
     private const val BUILTIN_CINEMETA_MANIFEST = "https://v3-cinemeta.strem.io/manifest.json"
 
@@ -274,13 +276,19 @@ object IptvHomeContentRepository {
         val now = System.currentTimeMillis()
         for (source in sources) {
             val stampKey = KEY_SOURCE_REFRESH_PREFIX + source.id.hashCode()
+            val successKey = KEY_SOURCE_REFRESH_SUCCESS_PREFIX + source.id.hashCode()
             val refreshedAt = preferences.getLong(stampKey, 0L)
-            if (refreshedAt > 0L && now - refreshedAt in 0 until CATALOG_REFRESH_INTERVAL_MS) continue
+            val wasSuccessful = preferences.getBoolean(successKey, false)
+            val retryAfter = if (wasSuccessful) CATALOG_REFRESH_INTERVAL_MS else CATALOG_FAILURE_RETRY_MS
+            if (refreshedAt > 0L && now - refreshedAt in 0 until retryAfter) continue
+
             val loaded = runCatching { IptvRepository.load(appContext, source) }.getOrNull()
-            if (!loaded.isNullOrEmpty()) {
-                save(appContext, source, loaded)
-                preferences.edit().putLong(stampKey, now).apply()
-            }
+            if (!loaded.isNullOrEmpty()) save(appContext, source, loaded)
+            // Failed requests are throttled too, so a disconnected TV does not retry every 30 seconds.
+            preferences.edit()
+                .putLong(stampKey, now)
+                .putBoolean(successKey, !loaded.isNullOrEmpty())
+                .apply()
         }
     }
     fun read(context: Context): List<IptvHomeItem> = runCatching {
