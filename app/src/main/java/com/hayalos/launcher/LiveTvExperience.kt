@@ -104,7 +104,7 @@ internal fun LiveTvExperience(
                             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(17.dp))
                                 .background(Brush.linearGradient(listOf(Color(0xFF203A50), Color(0xFF101722))))) {
                                 if (hero != null && hero.logo.isNotBlank()) AsyncImage(model = hero.logo, contentDescription = hero.name,
-                                    modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = .35f)
+                                    modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                 Column(Modifier.align(Alignment.BottomStart).padding(22.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Text("CANLI YAYIN", color = accent, fontWeight = FontWeight.Black, fontSize = 10.sp)
                                     Text(hero?.name ?: "Kanallarını keşfet", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
