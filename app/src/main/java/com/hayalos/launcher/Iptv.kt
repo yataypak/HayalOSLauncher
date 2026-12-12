@@ -2471,7 +2471,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             }
                             if (tab == "guide") {
                                 val guideItems = liveItems.filter { item ->
-                                    query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)
+                                    query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true) ||
+                                        epgPrograms.any { program -> epgMatchesChannel(item, program) && program.title.contains(query, true) }
                                 }
                                 val dayStart = remember(guideDayOffset) {
                                     java.util.Calendar.getInstance().apply {
@@ -2500,7 +2501,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         }
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        listOf(0 to "Bugün", 1 to "Yarın", 2 to "Sonraki gün").forEach { (offset, label) ->
+                                        listOf(-1 to "Dün", 0 to "Bugün", 1 to "Yarın", 2 to "Sonraki gün").forEach { (offset, label) ->
                                             GlassButton(label, Icons.Rounded.Info, selected = guideDayOffset == offset) {
                                                 guideDayOffset = offset
                                             }
