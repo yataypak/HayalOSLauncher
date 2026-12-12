@@ -596,6 +596,24 @@ internal object IptvVault {
         return next
     }
 }
+    fun hiddenItems(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet("hidden_items", emptySet()).orEmpty().toSet()
+
+    fun isHidden(hidden: Set<String>, id: String, sourceId: String): Boolean {
+        val key = if (sourceId.isBlank()) id else "$sourceId|$id"
+        return key in hidden || id in hidden
+    }
+
+    fun toggleHidden(context: Context, id: String, sourceId: String = ""): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val next = prefs.getStringSet("hidden_items", emptySet()).orEmpty().toMutableSet()
+        val key = if (sourceId.isBlank()) id else "$sourceId|$id"
+        if (key in next) next.remove(key) else next.add(key)
+        prefs.edit().putStringSet("hidden_items", next).apply()
+        return next
+    }
+}
 
 internal object IptvPreferences {
     private const val FILE = "hayalos_iptv_preferences"
@@ -1682,6 +1700,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var activeGroup by remember { mutableStateOf("Tümü") }
     var selectedSeriesId by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
+    var hiddenItems by remember { mutableStateOf(IptvVault.hiddenItems(context)) }
+    var showHiddenItems by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showCloudStreamRepoDialog by remember { mutableStateOf(false) }
     var cloudStreamRepoUrl by remember { mutableStateOf("") }
