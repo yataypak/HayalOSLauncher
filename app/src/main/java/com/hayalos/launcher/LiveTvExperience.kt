@@ -253,11 +253,11 @@ internal fun LiveTvExperience(
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveChip("TÜMÜ", group == "Tümü", accent) { group = "Tümü" }
-                    categoryGroups.filterNot { it in hiddenLiveGroups }.forEach { category ->
+                    categoryGroups.filterNot { route == LiveRoute.LIVE && it in hiddenLiveGroups }.forEach { category ->
                         val label = localizedLiveCategory(category).first
                         LiveChip(label.uppercase(), group == category, accent) { group = category }
                     }
-                    LiveAction("KATEGORİLER", Icons.Rounded.Tune, accent) { showCategoryManager = true }
+                    if (route == LiveRoute.LIVE) LiveAction("KATEGORİLER", Icons.Rounded.Tune, accent) { showCategoryManager = true }
                 }
             }
             if (showCategoryManager) {
