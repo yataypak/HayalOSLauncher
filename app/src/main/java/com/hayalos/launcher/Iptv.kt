@@ -3,6 +3,7 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.view.MotionEvent
 import android.security.keystore.KeyGenParameterSpec
@@ -3068,7 +3069,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 TextButton(onClick = {
                     val raw = cloudStreamRepoUrl.trim()
                     val parsed = runCatching { Uri.parse(raw) }.getOrNull()
-                    if (parsed?.scheme.equals("https", true) && !parsed.host.isNullOrBlank()) {
+                    if (parsed != null && parsed.scheme.equals("https", true) && !parsed.host.isNullOrBlank()) {
                         val hostPath = raw.removePrefix("https://").trimEnd('/')
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("cloudstreamrepo://$hostPath"))
                         val opened = runCatching { context.startActivity(intent); true }.getOrDefault(false)
