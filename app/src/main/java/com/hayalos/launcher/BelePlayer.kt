@@ -91,6 +91,7 @@ internal fun BelePlayerScreen(
         if (lastWorkingUrl in configured) listOf(lastWorkingUrl) + configured.filterNot { it == lastWorkingUrl } else configured
     }
     var fallbackIndex by remember(entry.sourceId, entry.id) { mutableIntStateOf(0) }
+    var reconnectAttempts by remember(entry.sourceId, entry.id) { mutableIntStateOf(0) }
     var playbackSpeed by remember(entry.sourceId, entry.id) { mutableFloatStateOf(1f) }
     val youtubeVideoId = remember(entry.streamUrl) { extractYouTubeVideoId(entry.streamUrl) }
     var youtubePlayer by remember(entry.id) { mutableStateOf<YouTubePlayer?>(null) }
@@ -134,6 +135,7 @@ internal fun BelePlayerScreen(
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == androidx.media3.common.Player.STATE_READY) {
+                    reconnectAttempts = 0
                     val activeUrl = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
                     if (activeUrl.isNotBlank() && activeUrl != lastWorkingUrl) {
                         lastWorkingUrl = activeUrl
@@ -143,7 +145,13 @@ internal fun BelePlayerScreen(
                 }
             }
             override fun onPlayerError(error: PlaybackException) {
-                if (fallbackIndex < backupUrls.lastIndex) {
+                if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 2) {
+                    reconnectAttempts += 1
+                    errorText = "Yayın kesildi. Yeniden bağlanılıyor… (${reconnectAttempts}/2)"
+                    player.prepare()
+                    player.playWhenReady = true
+                } else if (fallbackIndex < backupUrls.lastIndex) {
+                    reconnectAttempts = 0
                     fallbackIndex += 1
                     errorText = "Yayın bağlantısı başarısız. Yedek ${fallbackIndex}/${backupUrls.lastIndex} deneniyor…"
                     player.setMediaItem(MediaItem.fromUri(backupUrls[fallbackIndex]))
@@ -159,6 +167,7 @@ internal fun BelePlayerScreen(
     }
     LaunchedEffect(entry.streamUrl, youtubeVideoId) {
         fallbackIndex = 0
+        reconnectAttempts = 0
         errorText = ""
         if (youtubeVideoId != null) { player.stop(); player.clearMediaItems(); return@LaunchedEffect }
         val path = runCatching { android.net.Uri.parse(entry.streamUrl).path.orEmpty() }.getOrDefault("")
@@ -177,8 +186,11 @@ internal fun BelePlayerScreen(
     }
     LaunchedEffect(controls, entry.id) {
         if (controls && !channelDrawer && !info && !sleepDialog) {
-            delay(6500)
-            controls = false
+            val timeoutSeconds = IptvPreferences.controlsTimeoutSeconds(context)
+            if (timeoutSeconds > 0) {
+                delay(timeoutSeconds * 1000L)
+                controls = false
+            }
         }
     }
     LaunchedEffect(sleepMinutes) {
@@ -233,6 +245,7 @@ internal fun BelePlayerScreen(
 
     val keyModifier = Modifier.onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (controls) return@onPreviewKeyEvent false
         when (event.key) {
             Key.DirectionUp -> { if (liveChannels.isNotEmpty() && index > 0) onSelect(liveChannels[index - 1]); controls = true; true }
             Key.DirectionDown -> { if (liveChannels.isNotEmpty() && index >= 0 && index < liveChannels.lastIndex) onSelect(liveChannels[index + 1]); controls = true; true }
