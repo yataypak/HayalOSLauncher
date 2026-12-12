@@ -1702,6 +1702,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
     var hiddenItems by remember { mutableStateOf(IptvVault.hiddenItems(context)) }
     var showHiddenItems by remember { mutableStateOf(false) }
+    var selectedEntryKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showCloudStreamRepoDialog by remember { mutableStateOf(false) }
     var cloudStreamRepoUrl by remember { mutableStateOf("") }
@@ -3009,11 +3010,48 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                     }
                                 }
                             } else {
+                                if (selectedEntryKeys.isNotEmpty()) {
+                                    val selectedVisible = matching.filter { (it.sourceId + "|" + it.id) in selectedEntryKeys }
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("${selectedVisible.size} seçili", color = Ink.text, fontSize = 10.sp,
+                                            modifier = Modifier.weight(1f))
+                                        TextButton(onClick = {
+                                            selectedEntryKeys = selectedEntryKeys + matching.map { it.sourceId + "|" + it.id }
+                                        }) { Text("Tümünü seç", fontSize = 9.sp) }
+                                        TextButton(onClick = {
+                                            var next = favorites
+                                            selectedVisible.forEach { item ->
+                                                if (!IptvVault.isFavorite(next, item.id, item.sourceId))
+                                                    next = IptvVault.toggleFavorite(context, item.id, item.sourceId)
+                                            }
+                                            favorites = next
+                                        }) { Text("Favorile", fontSize = 9.sp) }
+                                        TextButton(onClick = {
+                                            var next = hiddenItems
+                                            selectedVisible.forEach { item ->
+                                                if (!IptvVault.isHidden(next, item.id, item.sourceId))
+                                                    next = IptvVault.toggleHidden(context, item.id, item.sourceId)
+                                            }
+                                            hiddenItems = next
+                                            selectedEntryKeys = emptySet()
+                                        }) { Text("Gizle", fontSize = 9.sp) }
+                                        TextButton(onClick = { selectedEntryKeys = emptySet() }) {
+                                            Text("Temizle", fontSize = 9.sp)
+                                        }
+                                    }
+                                }
                                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     items(matching, key = { it.sourceId + "|" + it.id }) { item ->
                                         IptvEntryRow(
                                             item = item,
+                                            isSelected = (item.sourceId + "|" + item.id) in selectedEntryKeys,
+                                            onToggleSelection = {
+                                                val key = item.sourceId + "|" + item.id
+                                                selectedEntryKeys = if (key in selectedEntryKeys) selectedEntryKeys - key else selectedEntryKeys + key
+                                            },
                                             epgLine = iptvEpgLine(item, epgPrograms),
                                             epgPrograms = epgPrograms,
                                             allEntries = catalogEntries,
@@ -3522,6 +3560,8 @@ private fun IptvEntryRow(
     allEntries: List<IptvEntry> = emptyList(),
     favorite: Boolean,
     onFavorite: () -> Unit,
+    isSelected: Boolean = false,
+    onToggleSelection: () -> Unit = {},
     hidden: Boolean = false,
     onToggleHidden: () -> Unit = {},
     onFocused: () -> Unit = {},
@@ -3597,6 +3637,11 @@ private fun IptvEntryRow(
             }
             if (epgLine.isNotBlank()) {
                 Text(epgLine, color = accent, fontSize = 9.sp, maxLines = 1)
+            }
+        }
+        FocusBox(Modifier.size(32.dp), RoundedCornerShape(9.dp), selected = isSelected, onClick = onToggleSelection) { selectFocused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(if (isSelected) "☑" else "□", color = if (isSelected || selectFocused) accent else themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 17.sp)
             }
         }
         FocusBox(Modifier.size(36.dp), RoundedCornerShape(10.dp), selected = showDetails, onClick = { showDetails = true }) { infoFocused ->
