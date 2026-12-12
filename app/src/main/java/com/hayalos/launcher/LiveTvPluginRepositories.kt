@@ -23,7 +23,8 @@ internal data class LiveTvPluginRepository(
 
 internal data class LiveTvPluginRepoInspection(
     val repository: LiveTvPluginRepository,
-    val message: String
+    val message: String,
+    val discoveredRepositories: List<LiveTvPluginRepository> = emptyList()
 )
 
 /**
@@ -377,6 +378,46 @@ internal object LiveTvPluginRepositories {
             else -> throw IllegalArgumentException("Desteklenen CloudStream veya Nuvio depo biçimi tanınmadı.")
         }
 
+        val discovered = if (array != null) {
+            buildList {
+                for (index in 0 until array.length()) {
+                    val value = array.opt(index)
+                    val entry = value as? JSONObject
+                    val target = when (value) {
+                        is String -> value
+                        is JSONObject -> sequenceOf(
+                            entry.optString("url"),
+                            entry.optString("repoUrl"),
+                            entry.optString("manifest")
+                        ).firstOrNull { it.startsWith("https://", true) }.orEmpty()
+                        else -> ""
+                    }.trim()
+                    if (!target.startsWith("https://", true)) continue
+                    val targetUri = Uri.parse(target)
+                    val targetHost = targetUri.host.orEmpty()
+                    val tail = targetUri.pathSegments.lastOrNull().orEmpty()
+                        .removeSuffix(".json").replace('-', ' ').replace('_', ' ')
+                    val title = entry?.optString("name")?.takeIf { it.isNotBlank() }
+                        ?: listOf(targetHost, tail).filter { it.isNotBlank() }.joinToString(" • ")
+                    add(
+                        LiveTvPluginRepository(
+                            id = "discovered-" + target.hashCode(),
+                            name = title,
+                            platform = if (targetHost.contains("gitlab", true)) "CLOUDSTREAM / GITLAB"
+                                else "CLOUDSTREAM DEPOSU",
+                            address = target,
+                            shortCode = "",
+                            description = "Topluluk depo dizininden bulundu. Doğrula düğmesiyle manifestini ayrı kaydedebilirsin.",
+                            format = "repo.json",
+                            providerCount = 0
+                        )
+                    )
+                }
+            }.distinctBy { it.address }
+        } else {
+            emptyList()
+        }
+
         val repository = LiveTvPluginRepository(
             id = "repo-" + address.hashCode(),
             name = name,
@@ -387,6 +428,6 @@ internal object LiveTvPluginRepositories {
             format = format,
             providerCount = count
         )
-        return LiveTvPluginRepoInspection(repository, detail)
+        return LiveTvPluginRepoInspection(repository, detail, discovered)
     }
 }
