@@ -431,7 +431,7 @@ internal fun BelePlayerScreen(
                         Text(if (drawerFavoritesOnly) "★ Yalnız favoriler gösteriliyor" else "☆ Yalnız favorileri göster",
                             color = if (drawerFavoritesOnly) accent else Color.White, fontSize = 10.sp)
                     }
-                    val drawerGroups = listOf("Tümü") + liveChannels.map { it.group.trim() }
+                    val drawerGroups = listOf("Tümü") + liveChannels.map { normalizeIptvCategory(it.group) }
                         .filter { it.isNotBlank() }.distinct().sorted()
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -442,7 +442,7 @@ internal fun BelePlayerScreen(
                         }
                     }
                     val visibleChannels = liveChannels.filter {
-                        (drawerGroup == "Tümü" || it.group.equals(drawerGroup, true)) &&
+                        (drawerGroup == "Tümü" || normalizeIptvCategory(it.group).equals(drawerGroup, true)) &&
                             (!drawerFavoritesOnly || IptvVault.isFavorite(favorites, it.id, it.sourceId)) &&
                             (drawerSearch.isBlank() || it.name.contains(drawerSearch, true) || it.group.contains(drawerSearch, true))
                     }
