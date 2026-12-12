@@ -722,7 +722,11 @@ internal fun LiveTvExperience(
                                             Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 126.dp),
                                             RoundedCornerShape(14.dp),
                                             onClick = {
-                                                val ready = IptvSource(
+                                                val existing = sources.firstOrNull {
+                                                    it.type == item.sourceType && it.address.trimEnd('/') == item.address.trimEnd('/') &&
+                                                        it.username == item.username && it.password == item.password
+                                                }
+                                                val ready = existing ?: IptvSource(
                                                     id = java.util.UUID.randomUUID().toString(),
                                                     name = item.title,
                                                     type = item.sourceType,
@@ -730,7 +734,7 @@ internal fun LiveTvExperience(
                                                     username = item.username,
                                                     password = item.password
                                                 )
-                                                onCreateSource(ready)
+                                                if (existing == null) onCreateSource(ready)
                                                 onSelectSource(ready.id)
                                                 route = LiveRoute.SOURCES
                                                 showReadySourcePicker = false
