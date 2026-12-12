@@ -751,6 +751,72 @@ internal object IptvPreferences {
     }
 }
 
+/**
+ * IPTV listeleri UTF-8, Windows-1254 veya hatalı UTF-8 olarak gelebilir.
+ * BOM/HTTP charset bilgisini kullanır; Türkçe karakterler bozulduysa güvenli geri dönüş uygular.
+ */
+private fun decodeIptvText(bytes: ByteArray, contentType: String? = null): String {
+    if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte())
+        return bytes.copyOfRange(3, bytes.size).toString(Charsets.UTF_8)
+    if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte())
+        return bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16LE)
+    if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte())
+        return bytes.copyOfRange(2, bytes.size).toString(Charsets.UTF_16BE)
+    val declared = Regex("(?i)charset\\s*=\\s*[\"']?([a-z0-9._-]+)")
+        .find(contentType.orEmpty())?.groupValues?.getOrNull(1)
+    if (!declared.isNullOrBlank()) {
+        runCatching { return String(bytes, java.nio.charset.Charset.forName(declared)) }
+    }
+    val utf8 = runCatching {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+    }.getOrNull()
+    if (utf8 != null) return utf8.removePrefix("\uFEFF")
+    return runCatching { String(bytes, java.nio.charset.Charset.forName("windows-1254")) }
+        .getOrElse { String(bytes, Charsets.ISO_8859_1) }
+}
+
+/** Kaynakların İngilizce kategori etiketlerini Türkçe, tutarlı isimlere dönüştürür. */
+private fun normalizeIptvCategory(raw: String): String {
+    var value = raw.trim()
+        .replace(Regex("[\\p{Cc}\\p{Cf}]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .replace("&amp;", "&", true)
+        .replace("&#39;", "'", true)
+    if (value.isBlank()) return "Diğer"
+    val lower = value.lowercase(Locale.ROOT)
+        .replace('_', ' ').replace('-', ' ')
+        .replace(Regex("\\s+"), " ").trim()
+    val aliases = listOf(
+        listOf("adult", "adults", "xxx", "18+", "erotic") to "Yetişkin",
+        listOf("sports", "sport", "football", "soccer") to "Spor",
+        listOf("news", "breaking news", "current affairs") to "Haber",
+        listOf("movies", "movie", "films", "film", "vod movies") to "Filmler",
+        listOf("series", "tv series", "shows", "tv shows", "drama") to "Diziler",
+        listOf("documentary", "documentaries", "docs") to "Belgesel",
+        listOf("kids", "children", "cartoons", "animation") to "Çocuk",
+        listOf("music", "musical") to "Müzik",
+        listOf("local", "regional") to "Yerel Kanallar",
+        listOf("international", "world", "global") to "Uluslararası",
+        listOf("entertainment") to "Eğlence",
+        listOf("general", "general tv", "all channels") to "Genel",
+        listOf("turkey", "türkiye", "turkish") to "Türkiye",
+        listOf("radio", "radios") to "Radyo",
+        listOf("documentary tv") to "Belgesel"
+    )
+    aliases.firstOrNull { (terms, _) -> lower in terms }?.let { return it.second }
+    // Sık görülen yanlış UTF-8/Latin-1 dönüşüm izlerini düzelt.
+    if (listOf("Ã", "Ä", "Å", "â€", "ï¿½").any { value.contains(it) }) {
+        val repaired = runCatching {
+            String(value.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
+        }.getOrNull()
+        if (!repaired.isNullOrBlank() && repaired.count { it == '�' } < value.count { it == '�' }) value = repaired
+    }
+    return value.take(80).ifBlank { "Diğer" }
+}
+
 private const val IPTV_DEFAULT_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -1191,7 +1257,7 @@ internal object IptvRepository {
                     out.write(buffer, 0, count)
                 }
             }
-            return out.toString("UTF-8")
+            return decodeIptvText(out.toByteArray(), connection.contentType)
         } finally {
             connection.disconnect()
         }
@@ -1199,7 +1265,7 @@ internal object IptvRepository {
 
     private fun parseImportedBytes(bytes: ByteArray): List<IptvEntry> {
         require(bytes.size <= 50 * 1024 * 1024) { "Liste dosyası 50 MB sınırını aşıyor." }
-        val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").trim()
+        val text = decodeIptvText(bytes).trim()
         if (text.startsWith("PK")) {
             java.util.zip.ZipInputStream(bytes.inputStream()).use { archive ->
                 var entry = archive.nextEntry
@@ -1215,7 +1281,7 @@ internal object IptvRepository {
                             require(total <= 50 * 1024 * 1024) { "ZIP içindeki liste 50 MB sınırını aşıyor." }
                             out.write(buffer, 0, count)
                         }
-                        return parsePlaylist(out.toString("UTF-8"))
+                        return parsePlaylist(decodeIptvText(out.toByteArray()))
                     }
                     archive.closeEntry()
                     entry = archive.nextEntry
@@ -1582,7 +1648,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     streamUrl = source.address.trimEnd('/') + "/live/" +
                         Uri.encode(source.username) + "/" + Uri.encode(source.password) +
                         "/" + id + "." + extension,
-                    group = item.optString("category_name", "Canlı TV"),
+                    group = normalizeIptvCategory(item.optString("category_name", "Canlı TV")),
                     logo = item.optString("stream_icon"),
                     kind = "live",
                     epgId = item.optString("epg_channel_id")
@@ -1602,7 +1668,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     streamUrl = source.address.trimEnd('/') + "/movie/" +
                         Uri.encode(source.username) + "/" + Uri.encode(source.password) +
                         "/" + id + "." + extension,
-                    group = item.optString("category_name", "Filmler"),
+                    group = normalizeIptvCategory(item.optString("category_name", "Filmler")),
                     logo = item.optString("stream_icon"),
                     kind = "movie",
                     description = info.optString("plot").ifBlank { item.optString("plot") },
@@ -1633,7 +1699,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     id = "series-" + id,
                     name = item.optString("name", "Dizi " + id),
                     streamUrl = "",
-                    group = item.optString("category_name", "Diziler"),
+                    group = normalizeIptvCategory(item.optString("category_name", "Diziler")),
                     logo = item.optString("cover"),
                     kind = "series",
                     seriesId = id,
