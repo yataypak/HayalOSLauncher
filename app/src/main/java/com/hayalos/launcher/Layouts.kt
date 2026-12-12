@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.lazy.items
@@ -152,7 +151,6 @@ private fun MobileHomeLayout(ui: UiCtx, theme: AppTheme, phone: Boolean) {
             GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.weight(1f)) { ui.goApps("Tümü") }
             GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f)) { ui.go("settings") }
         }
-        GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth()) { ui.go("iptv") }
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))

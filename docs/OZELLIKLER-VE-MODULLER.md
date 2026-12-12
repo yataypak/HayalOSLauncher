@@ -10,8 +10,6 @@ Bu belge HayalOS'un ürün kapsamını, modüllerini, ayarlarını, kullanım se
 
 Aşağıdaki ekran görüntüleri uygulamanın gerçek kullanımından alınmıştır; tasarım maketi değildir.
 
-### IPTV / Canlı TV
-![HayalOS IPTV ve Canlı TV](screenshots/iptv-canli-tv.webp)
 
 Kaynak listeleri, kanal/kategori görünümü ve canlı yayın arayüzü.
 
@@ -151,49 +149,7 @@ Android MediaSession oturumlarını kullanan medya alanı:
 
 Kaynak uygulamanın Android MediaSession paylaşması gerekir. Her video veya yayın uygulaması bu bilgileri sağlamaz; bu durumda medya kartı boş kalabilir.
 
-## 9. IPTV / Akış Merkezi
-
-HayalOS yayın aboneliği, kanal listesi, film kataloğu veya sağlayıcı hesabı sunmaz. Kullanıcı yalnızca erişim hakkına sahip olduğu kaynakları eklemelidir.
-
-### Desteklenen kaynak türleri
-
-| Kaynak | Açıklama |
-|---|---|
-| M3U / M3U8 URL | HTTP/HTTPS playlist adresi |
-| Yerel dosya | Dosya seçiciyle M3U, M3U8, TXT veya ZIP |
-| Xtream Codes | Sunucu, kullanıcı adı ve parola ile API erişimi |
-| JSON URL | JSON playlist/API yanıtı |
-| JSON metni | JSON içeriğini yapıştırarak içe aktarma |
-| TXT | Her satırda URL veya `Kanal adı|https://...` biçimi |
-
-ZIP arşivinde desteklenen ilk M3U, M3U8, JSON veya TXT listesi kullanılır.
-
-### Playlist ve program rehberi
-- M3U kanal adı, logo, grup ve yayın adresi alanlarını okuma
-- Kategori/grup filtreleme
-- Favori kanallar
-- Arama
-- XMLTV/EPG adresi
-- `tvg-id` ile XMLTV kanal kimliği eşleştirmesi; gerekirse kanal adıyla eşleştirme yedeği
-- Sağlayıcı gerektiriyorsa User-Agent, Referer ve özel HTTP başlıkları
-
-### Xtream Codes
-Sunucu adresi, kullanıcı adı ve parola ile API'den canlı yayın, VOD film, dizi ve bölüm bilgileri alınmaya çalışılır. Kimlik bilgileri Android Keystore tabanlı şifreli saklama kullanır. Sunucu API'si veya erişim politikası uyumlu değilse kaynak yüklenmeyebilir.
-
-### Oynatıcı
-- Media3 tabanlı video oynatma
-- HLS/DASH akış türü algılama; uzantısız URL'lerde MIME/manifest kontrolü
-- Desteklenen yayınlarda kalite, ses izi ve altyazı seçimi
-- TV kumandası ile panel/kanal listesi kontrolü
-- Mobilde dokunma ile kontrol paneli ve yatay kaydırma ile içerik değiştirme
-- YouTube watch, youtu.be, live, shorts ve embed bağlantıları için YouTube IFrame tabanlı gömülü oynatma
-
-YouTube oynatımı YouTube'un kendi IFrame API'sine, ağ erişimine, bölge/yaş ve içerik politikalarına bağlıdır. YouTube sayfa adresi doğrudan HLS akış adresi değildir. DRM veya sağlayıcı erişim kısıtlamaları aşılmaz.
-
-### IPTV'nin kapsam dışı özellikleri
-Bu sürüm kendi DVR kayıt motorunu, zaman kaydırmalı yayın kaydını, abonelik/ödeme sistemini veya yayın sağlayıcısını içermez. Kalite seçimi yalnızca kaynak birden fazla görüntü izi sunuyorsa kullanılabilir.
-
-## 10. Kumanda ve kısayollar
+## 9. Kumanda ve kısayollar
 
 - Cihaz/kumanda profili seçimi
 - Fiziksel tuş yakalama
@@ -205,7 +161,7 @@ Bu sürüm kendi DVR kayıt motorunu, zaman kaydırmalı yayın kaydını, abone
 
 Üretici kısayolları, HDMI-CEC ve Android sistem tuşları uygulamaya ulaşmayabilir. Bu nedenle tüm kumanda tuşları her cihazda yeniden eşlenebilir değildir.
 
-## 11. Profiller, PIN ve gizlilik
+## 9. Profiller, PIN ve gizlilik
 
 - Ana kullanıcı profili
 - Çocuk profili ve izin verilen uygulama listesi
@@ -215,7 +171,7 @@ Bu sürüm kendi DVR kayıt motorunu, zaman kaydırmalı yayın kaydını, abone
 
 PIN özeti ve salt güvenlik nedeniyle yedek dosyasına eklenmez. Profil özellikleri Android'in uygulama görünürlüğü ve cihaz politikalarıyla birlikte çalışır.
 
-## 12. Bildirim ve izin merkezi
+## 9. Bildirim ve izin merkezi
 
 İlgili modüle göre aşağıdaki Android izinleri/özel erişimleri gerekebilir:
 
@@ -225,12 +181,12 @@ PIN özeti ve salt güvenlik nedeniyle yedek dosyasına eklenmez. Profil özelli
 | Bildirim erişimi | Bildirimleri okuyup launcher içindeki bildirim merkezinde göstermek |
 | Kesin alarm | Namaz/hatırlatma zamanlaması |
 | Konum | Konum tabanlı hava durumu veya ilgili içerik |
-| Dosya/medya seçimi | Yerel playlist, duvar kâğıdı ve yedek seçimi |
+| Dosya/medya seçimi | Yerel duvar kâğıdı ve yedek seçimi |
 | Erişilebilirlik | Yalnızca desteklenen sistem uygulama değiştirici/kısayol işlevleri |
 
 Bildirim gönderme izni ve bildirimleri okuma erişimi birbirinden farklı Android ayarlarıdır. Erişilebilirlik izni yalnızca ilgili özelliğe ihtiyaç duyulduğunda etkinleştirilmelidir.
 
-## 13. Wallpaper Center ve Icon Studio
+## 9. Wallpaper Center ve Icon Studio
 
 - Cihazdan duvar kâğıdı seçme
 - Desteklenen Wikimedia Commons görsel kataloğu
@@ -238,7 +194,7 @@ Bildirim gönderme izni ve bildirimleri okuma erişimi birbirinden farklı Andro
 
 Android'in içerik URI izinleri nedeniyle başka cihaza geçerken özel görsellerin yeniden seçilmesi gerekebilir.
 
-## 14. Performance Lab ve cihaz araçları
+## 9. Performance Lab ve cihaz araçları
 
 ### Performance Lab
 - Sistem RAM bilgisi
@@ -252,7 +208,7 @@ Android'in içerik URI izinleri nedeniyle başka cihaza geçerken özel görsell
 ### TV girişleri ve ADB
 Android TV Input Manager tarafından sağlanan HDMI/TV girişleri listelenebilir. Uygulama içinden giriş değiştirme veya önizleme üretici API'si ve sistem ayrıcalıklarına bağlıdır. Secure ADB işlemleri standart üçüncü taraf uygulama izniyle her cihazda gerçekleştirilemez; gerekli sistem erişimi yoksa yalnızca durum veya sistem ayarına yönlendirme sağlanabilir.
 
-## 15. Yedekleme ve geri yükleme
+## 9. Yedekleme ve geri yükleme
 
 JSON yedekleme desteklenen tema, dock, widget, uygulama, namaz/ezan, özel akış ve kişiselleştirme tercihlerini taşır. Geri yükleme kapsamı uygulama sürümüne göre değişebilir.
 
@@ -261,7 +217,7 @@ JSON yedekleme desteklenen tema, dock, widget, uygulama, namaz/ezan, özel akı�
 - Uzaktan içerik katalogları gerekirse yeniden indirilir.
 - Geri yükleme sonrasında ana ekran ve ilgili ayarlar kontrol edilmelidir.
 
-## 16. Güncelleme Merkezi
+## 9. Güncelleme Merkezi
 
 - GitHub Releases üzerinden uygun sürüm ve APK varlıklarını kontrol etme
 - Türkçe sürüm notları
@@ -272,7 +228,7 @@ JSON yedekleme desteklenen tema, dock, widget, uygulama, namaz/ezan, özel akı�
 
 APK kurulumu Android güvenli paket yükleyicisinde kullanıcı onayı gerektirir. Debug ve Release imzaları farklıysa mevcut uygulamanın üzerine doğrudan kurulum mümkün olmayabilir. Uzaktan içerik güncellemesi çalıştırılabilir kodu değiştirmez; uygulama kodu APK ile güncellenir.
 
-## 17. Ayarlar haritası
+## 9. Ayarlar haritası
 
 Ayarlar ekranındaki ana kategoriler:
 
@@ -291,25 +247,21 @@ Ayarlar ekranındaki ana kategoriler:
 13. Marka kimliği
 14. Yedekleme
 15. Sistem
-16. IPTV / Akış
 
 Bazı alt seçenekler yalnızca ilgili modül etkinleştirildiğinde görünür.
 
-## 18. Veri saklama ve teknik yapı
+## 9. Veri saklama ve teknik yapı
 
 - Kotlin + Jetpack Compose arayüzü
 - Preferences DataStore ayar ve tema bazlı düzen saklama/migration
 - Room uygulama kullanım kayıtları ve akış önbelleği için
 - Eski SharedPreferences verileri için geriye dönük uyumluluk/migration
-- Xtream kimlik bilgileri için Android Keystore tabanlı koruma
 - Güncelleme içeriğinde SHA-256 bütünlük doğrulaması
 
 Bazı modüllerde eski SharedPreferences erişimi ve migration uyumluluğu sürmektedir; bu nedenle tüm verilerin tek depoya taşındığı varsayılmamalıdır.
 
-## 19. Sık sorulan sorular
+## 9. Sık sorulan sorular
 
-**HayalOS kendi kanal veya film listesini veriyor mu?**  
-Hayır. Kullanıcı kendi erişim hakkına sahip M3U, Xtream, JSON veya yerel playlist kaynağını ekler.
 
 **Her Android TV kumandası destekleniyor mu?**  
 Temel yön/OK/BACK davranışları yaygındır. Üreticiye özel tuşlar ve sistem tarafından tüketilen tuşlar değişebilir.
@@ -326,7 +278,7 @@ Hayır. Tema kompozisyonu ve kart türü yerleşimi etkiler.
 **Bir özellik neden veri göstermiyor?**  
 İlgili modülün etkin, internetin erişilebilir, gerekli iznin verilmiş ve veri sağlayıcısının yanıt veriyor olması gerekir.
 
-## 20. Destek ve hata bildirimi
+## 9. Destek ve hata bildirimi
 
 Hata bildirirken şu bilgileri ekle:
 - TV/telefon marka ve model
@@ -335,7 +287,6 @@ Hata bildirirken şu bilgileri ekle:
 - Sorunun görüldüğü ekran ve izlenen adımlar
 - Varsa hata mesajı ve gerçek ekran görüntüsü
 
-Kullanıcı adı, parola, Xtream bilgisi veya özel playlist URL'si gibi gizli erişim bilgilerini herkese açık GitHub sorunlarına ekleme.
 
 ---
 

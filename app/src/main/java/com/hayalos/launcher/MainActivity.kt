@@ -61,6 +61,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private fun clearLegacyIptvData(context: Context) {
+    val migration = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
+    if (migration.getBoolean("legacy_iptv_data_removed_v1", false)) return
+
+    val legacyPreferenceFiles = listOf(
+        "hayalos_iptv_home_cache",
+        "hayalos_iptv_secure",
+        "hayalos_iptv_preferences",
+        "hayalos_iptv_display",
+        "hayalos_plugin_repositories"
+    )
+    legacyPreferenceFiles.forEach { name ->
+        check(context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit())
+    }
+
+    val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    val legacyKeyAlias = "hayalos_iptv_aes_v1"
+    if (keyStore.containsAlias(legacyKeyAlias)) keyStore.deleteEntry(legacyKeyAlias)
+
+    check(migration.edit().putBoolean("legacy_iptv_data_removed_v1", true).commit())
+}
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
@@ -75,6 +96,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
+        // Canlı TV/IPTV modülü kaldırıldığı için eski kaynak URL’lerini, şifreli erişim
+        // bilgilerini, favorileri ve eklenti deposu kayıtlarını ilk açılışta temizle.
+        runCatching { clearLegacyIptvData(applicationContext) }
         // TV cihazlarında açılış sırasında izin penceresi bazı üretici arayüzlerinde
         // HOME başlatmasını kesebiliyor. Bildirim izni TV'de İzinler ekranından açılır.
         val isTvDevice = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
@@ -402,7 +426,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             quick -> quick = false
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings") -> page = "settings"
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security") -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
@@ -603,9 +627,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
                 "su" -> SuAssistantPage(ui.apps, ui.open, { target -> page = target }) { page = "home" }
                 "store" -> HayStorePage { page = "home" }
-                "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
-                "iptv_settings" -> IptvPage(ui, onBack = { page = "settings" }, settingsOnly = true)
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }

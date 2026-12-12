@@ -51,7 +51,6 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
@@ -60,52 +59,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-@Composable
-private fun ThemeMediaShelf(title: String, items: List<IptvHomeItem>, modifier: Modifier, ui: UiCtx) {
-    val context = LocalContext.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title.uppercase(), color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            Spacer(Modifier.weight(1f))
-            Text(if (items.isEmpty()) "Katalog bekleniyor" else "${items.size} içerik", color = Ink.muted, fontSize = 8.sp)
-        }
-        if (items.isEmpty()) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(themeColor(Color(0x221FFFFFFF), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
-                Text("İçeriklerin burada görünmesi için IPTV kaynağı ekleyip listeyi yenile.", color = Ink.muted, fontSize = 9.sp, modifier = Modifier.padding(12.dp))
-            }
-        } else {
-            LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(items, key = { it.sourceId + "_" + it.id }) { item ->
-                    var focused by remember(item.sourceId + item.id) { mutableStateOf(false) }
-                    Column(
-                        Modifier.width(154.dp).fillMaxHeight()
-                            .onFocusChanged { focused = it.isFocused }
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(if (focused) themeColor(Color(0xEE42688C), LocalTheme.current) else themeColor(Color(0x99131E2D), LocalTheme.current))
-                            .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else themeColor(Color(0x334FFFFFFF), LocalTheme.current), RoundedCornerShape(13.dp))
-                            .clickable {
-                                IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
-                                ui.go("iptv")
-                            }.focusable()
-                            .padding(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(9.dp)).background(themeColor(Color(0xFF202D40), LocalTheme.current)), contentAlignment = Alignment.Center) {
-                            if (item.logo.startsWith("https://") || item.logo.startsWith("http://")) {
-                                AsyncImage(model = item.logo, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            } else {
-                                Text(if (item.kind == "live") "CANLI TV" else if (item.kind == "series") "DİZİ" else "FİLM", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                            }
-                        }
-                        Text(item.title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(item.sourceName, color = Ink.muted, fontSize = 7.sp, maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun HorizonHome(ui: UiCtx) {
@@ -133,10 +86,6 @@ fun HorizonHome(ui: UiCtx) {
 @Composable
 fun AtlasHome(ui: UiCtx) {
     val c = ui.cfg
-    val context = LocalContext.current
-    val media = remember(context) { IptvHomeContentRepository.read(context) }
-    val films = media.filter { it.kind == "movie" || it.kind == "series" }.take(18)
-    val live = media.filter { it.kind == "live" }.take(18)
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
             HLogo(38.dp); Spacer(Modifier.width(12.dp))
@@ -146,8 +95,7 @@ fun AtlasHome(ui: UiCtx) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.weight(.9f).fillMaxWidth())
-                ThemeMediaShelf("Filmler ve diziler", films, Modifier.weight(1.1f).fillMaxWidth(), ui)
-                ThemeMediaShelf("Canlı TV kanalları", live, Modifier.weight(1f).fillMaxWidth(), ui)
+                if (c.wMedia.value) MediaPanel(ui, Modifier.weight(2.1f).fillMaxWidth())
             }
             Column(Modifier.weight(.72f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth())
@@ -185,19 +133,14 @@ fun ZenHome(ui: UiCtx) {
 @Composable
 fun CinemaHome(ui: UiCtx) {
     val c = ui.cfg
-    val context = LocalContext.current
-    val media = remember(context) { IptvHomeContentRepository.read(context) }
-    val films = media.filter { it.kind == "movie" || it.kind == "series" }.take(24)
-    val live = media.filter { it.kind == "live" }.take(24)
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             HLogo(34.dp); Spacer(Modifier.width(12.dp))
-            Column { Text("HAYALOS CINEMA", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp); Text("Film • Dizi • Canlı yayın", color = Ink.muted, fontSize = 8.sp) }
+            Column { Text("HAYALOS CINEMA", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp); Text("Medya • Uygulamalar • Devam et", color = Ink.muted, fontSize = 8.sp) }
             Spacer(Modifier.weight(1f)); if (c.wClock.value) ClockBlock(ui, 20.sp); StatusIcons(ui)
         }
         if (c.wContinue.value) ContinueWatchingPanel(ui, Modifier.fillMaxWidth().weight(.82f))
-        ThemeMediaShelf("Sana özel film ve diziler", films, Modifier.fillMaxWidth().weight(1.12f), ui)
-        ThemeMediaShelf("Canlı yayınlar", live, Modifier.fillMaxWidth().weight(1.05f), ui)
+        if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().weight(2.17f))
         Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (c.wRecent.value) AppRowPanel(ui, "Uygulamalar", ui.recents, "Uygulama yok.", Modifier.weight(1f).fillMaxHeight(), 30.dp)
             if (c.wDock.value) DockBar(ui, Modifier.weight(1.5f).fillMaxHeight(), 34.dp)

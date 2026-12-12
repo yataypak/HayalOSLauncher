@@ -2,7 +2,7 @@ name: HayalOS
 
 on:
   push:
-    branches: [ "4.2.0", "fix/**" ]
+    branches: [ "4.2.0", "fix/**", "cleanup/**" ]
     paths:
       - "app/**"
       - "updater/**"
@@ -14,7 +14,7 @@ on:
       - "gradlew"
       - ".github/workflows/android.yml"
   pull_request:
-    branches: [ "4.2.0" ]
+    branches: [ "4.2.0", "feature/**" ]
   workflow_dispatch:
 
 concurrency:

@@ -1,7 +1,7 @@
 # HayalOS — Kullanım Kılavuzu
 
 > **Android TV · Google TV · TV Box**
-> **Bu belge hızlı başvuru içindir.** İlk kurulum, Android HOME seçimi, uygulamanın açılışı, ana ekranın tüm alanları, ayarlar, kumanda, widget, IPTV ve özelliklerin ekran ekran anlatıldığı kapsamlı el kitabı için **[HayalOS Tam Uygulama Rehberi](HAYALOS-TAM-UYGULAMA-REHBERI.md)** sayfasını aç. Bu rehber, uygulamanın gerçek ekran görüntülerini ve Android TV emülatöründen alınan ekran galerisini içerir.
+> **Bu belge hızlı başvuru içindir.** İlk kurulum, Android HOME seçimi, uygulamanın açılışı, ana ekranın tüm alanları, ayarlar, kumanda, widget ve özelliklerin ekran ekran anlatıldığı kapsamlı el kitabı için **[HayalOS Tam Uygulama Rehberi](HAYALOS-TAM-UYGULAMA-REHBERI.md)** sayfasını aç. Bu rehber, uygulamanın gerçek ekran görüntülerini ve Android TV emülatöründen alınan ekran galerisini içerir.
 
 > Geliştirme dalı: `4.2.0` · Uygulama sürümü: `4.4.0` · Paket: `com.hayalos.launcher`
 
@@ -11,9 +11,6 @@ HayalOS, Android TV ve Google TV cihazlarında ana ekranı, uygulamaları, widge
 
 Aşağıdaki görseller HayalOS uygulamasından alınmış gerçek ekran görüntüleridir; tasarım taslağı veya temsili mockup değildir.
 
-![HayalOS IPTV / Canlı TV ekranı](screenshots/iptv-canli-tv.webp)
-
-*Canlı TV, kaynak yönetimi, kategori ve kanal listesi.*
 
 ![HayalOS Güncelleme Merkezi ekranı](screenshots/guncelleme-merkezi.webp)
 
@@ -29,16 +26,15 @@ Aşağıdaki görseller HayalOS uygulamasından alınmış gerçek ekran görün
 6. [Canlı bilgi kartları](#6-canlı-bilgi-kartları)
 7. [Namaz vakitleri, ezan ve Kur'an](#7-namaz-vakitleri-ezan-ve-kuran)
 8. [Medya merkezi ve ses](#8-medya-merkezi-ve-ses)
-9. [IPTV / Akış Merkezi](#9-iptv--akış-merkezi)
-10. [Kumanda eşleme ve sistem kısayolları](#10-kumanda-eşleme-ve-sistem-kısayolları)
-11. [Profiller, PIN ve gizlilik](#11-profiller-pin-ve-gizlilik)
-12. [Bildirimler ve izinler](#12-bildirimler-ve-izinler)
-13. [Wallpaper Center ve Icon Studio](#13-wallpaper-center-ve-icon-studio)
-14. [Performance Lab ve cihaz araçları](#14-performance-lab-ve-cihaz-araçları)
-15. [Yedekleme ve geri yükleme](#15-yedekleme-ve-geri-yükleme)
-16. [Güncelleme Merkezi](#16-güncelleme-merkezi)
-17. [Sorun giderme](#17-sorun-giderme)
-18. [Uyumluluk ve bilinçli sınırlar](#18-uyumluluk-ve-bilinçli-sınırlar)
+9. [Kumanda eşleme ve sistem kısayolları](#9-kumanda-eşleme-ve-sistem-kısayolları)
+10. [Profiller, PIN ve gizlilik](#10-profiller-pin-ve-gizlilik)
+11. [Bildirimler ve izinler](#11-bildirimler-ve-izinler)
+12. [Wallpaper Center ve Icon Studio](#12-wallpaper-center-ve-icon-studio)
+13. [Performance Lab ve cihaz araçları](#13-performance-lab-ve-cihaz-araçları)
+14. [Yedekleme ve geri yükleme](#14-yedekleme-ve-geri-yükleme)
+15. [Güncelleme Merkezi](#15-güncelleme-merkezi)
+16. [Sorun giderme](#16-sorun-giderme)
+17. [Uyumluluk ve bilinçli sınırlar](#17-uyumluluk-ve-bilinçli-sınırlar)
 
 ---
 
@@ -56,7 +52,6 @@ Aşağıdaki görseller HayalOS uygulamasından alınmış gerçek ekran görün
 - Uygulama listesinden sık kullandıklarını favoriye veya dock'a ekle.
 - Widget Studio'da ihtiyacın olan kartları etkinleştir.
 - Namaz vakitleri kullanacaksan şehrini ve bildirim izinlerini ayarla.
-- IPTV kullanacaksan yalnızca kendi erişim hakkına sahip olduğun playlist veya sağlayıcı hesabını ekle.
 - Güncelleme Merkezi'nden kurulu sürümü ve güncelleme kanalını kontrol et.
 
 ## 2. Kumanda ile gezinme
@@ -151,69 +146,8 @@ Medya merkezi, Android tarafından bildirilen etkin MediaSession oturumlarından
 - Kaynak uygulamanın MediaSession paylaşması gerekir.
 - Kaynak uygulama oturumu kapatırsa HayalOS'ta medya kartı boşalabilir.
 - Ses profilleri ve açılış sesi seçenekleri cihazın ses altyapısına bağlıdır.
-- Sistem sesi ile uygulama içindeki IPTV oynatıcı ses kontrolleri her cihazda aynı tepkiyi vermeyebilir.
 
-## 9. IPTV / Akış Merkezi
-
-HayalOS kendi kanal veya film kataloğunu, kullanıcı hesabını ya da abonelik hizmetini sağlamaz. Kullanıcının eklediği ve erişim hakkına sahip olduğu kaynakları yönetir.
-
-### Kaynak türleri
-
-| Kaynak | Kullanım |
-|---|---|
-| M3U / M3U8 URL | HTTP/HTTPS playlist adresi |
-| Yerel dosya | Android dosya seçiciden M3U, M3U8, TXT veya ZIP içe aktarma |
-| Xtream Codes | Sunucu adresi, kullanıcı adı ve parola |
-| JSON URL | HTTP/HTTPS üzerinden JSON playlist/API yanıtı |
-| JSON metni | Kaynak ekleme ekranına JSON nesnesi/dizisi yapıştırma |
-
-ZIP içinde desteklenen ilk M3U, M3U8, JSON veya TXT dosyası kullanılır. TXT listesinde her satır bir URL olabilir; kanal adıyla birlikte `Kanal adı|https://...` biçimi de kullanılabilir.
-
-### M3U kaynağı ekleme
-
-1. IPTV / Akış Merkezi'ni aç.
-2. **Kaynak ekle** seç.
-3. Kaynak türü olarak M3U URL'yi seç.
-4. Kaynağa bir ad ver ve tam HTTP/HTTPS adresini gir.
-5. Gerekiyorsa XMLTV/EPG adresini ekle.
-6. Sağlayıcı özel başlık bekliyorsa User-Agent, Referer veya Özel HTTP başlıkları alanlarını doldur.
-7. **Kaydet** ve kaynak satırındaki **Test et** düğmesiyle yanıtı kontrol et.
-8. Kaynağı etkinleştir; Canlı TV, Filmler, Diziler ve Favoriler sekmelerinden içerik seç.
-
-### Xtream Codes
-
-Sunucu adresi, kullanıcı adı ve parola girilir. HayalOS API üzerinden canlı yayınları, VOD filmlerini, dizileri ve bölüm listelerini almaya çalışır. Kullanıcı adı/parola uygulama tarafında Android Keystore kullanılarak şifreli saklanır. Sunucunun API biçimi veya erişim politikası farklıysa içe aktarma başarısız olabilir.
-
-### JSON ve TXT
-
-JSON içeriği veya URL'si desteklenen alan adlarına sahip olmalıdır. Yaygın alanlar `name/title`, `url/stream_url/link`, `logo/icon/thumbnail`, `group/category` ve `type/kind` alanlarıdır. Özel bir API şeması bu alanları farklı adlandırıyorsa önce M3U ya da tanınan JSON biçimine dönüştür.
-
-TXT dosyasında boş satırlar ve yorum satırları atlanır. Geçerli HTTP/HTTPS bağlantısı bulunamazsa listeye kayıt eklenmez.
-
-### EPG / XMLTV
-
-Kaynağa XMLTV adresini ekle. Program bilgileri mümkünse M3U kaydındaki `tvg-id` ile XMLTV kanal kimliği eşleştirilerek gösterilir; kimlik bulunmuyorsa kanal adıyla eşleştirme denenir.
-
-### Oynatıcı kontrolleri
-
-- TV: OK/Enter veya yön tuşları bilgi ve kanal panelini açar; BACK paneli kapatır veya oynatıcıdan çıkar.
-- Mobil: video alanına dokunmak oynatıcı panelini açar/kapatır.
-- Mobilde video üzerinde sola/sağa kaydırma kanal/içerik değiştirir.
-- Panelde kanal/film/dizi/bölüm listesi, favori, ses, sessize alma, altyazı, ses dili, görüntü kalitesi ve uyku zamanlayıcısı gibi desteklenen kontroller bulunur.
-- Görüntü kalitesi seçenekleri yayın kaynağı ayrı video izleri sunuyorsa çalışır; her akışta manuel kalite seçimi bulunmaz.
-- YouTube video sayfaları YouTube'un kendi gömülü oynatıcısıyla açılır. Bu davranış IFrame API, Google/YouTube erişimi, bölge, yaş ve içerik politikalarına bağlıdır.
-- Uzantısız Worker URL'lerinde HLS/DASH türü yanıt başlığından ve manifest içeriğinden algılanabilir. URL'nin `.m3u8` ile bitmesi zorunlu değildir; ancak sunucunun gerçekten oynatılabilir manifest döndürmesi gerekir.
-
-### IPTV sorunlarını ayırma
-
-- **Kaynak yüklenmiyor:** HTTP yanıt kodunu, adresi, yönlendirmeyi, User-Agent/Referer gereksinimini ve HTML hata sayfası dönüp dönmediğini kontrol et.
-- **Kaynak açıldı ama kanal yok:** M3U içinde `#EXTINF` satırları ve ardından HTTP/HTTPS URL satırları olmalı. TXT/JSON biçimi tanınan URL alanları içermeli.
-- **Kanal listede ama video başlamıyor:** Liste adresi ile yayın adresi aynı şey değildir. Gerçek HLS/DASH/MP4 akışı, geçerli erişim izni ve gerekiyorsa doğru HTTP başlıkları gerekir.
-- **YouTube video sayfası oynatılmıyor:** YouTube sayfa URL'si doğrudan Media3 akış URL'si değildir. HayalOS, normal YouTube bağlantılarını gömülü YouTube oynatıcısına yönlendirir; DRM veya erişim kısıtlamasını aşmaya çalışmaz.
-
-> **Mevcut sınır:** Bu IPTV ekranı canlı yayın/VOD oynatmaya yöneliktir. Kendi DVR kayıt motoru, zaman kaydırmalı yayın kaydı, kanal aboneliği veya sağlayıcı hesabı sunmaz.
-
-## 10. Kumanda eşleme ve sistem kısayolları
+## 9. Kumanda eşleme ve sistem kısayolları
 
 **Ayarlar → Kumanda** bölümünde cihaz profili veya özel tuş eşlemesi oluştur.
 
@@ -225,7 +159,7 @@ Kaynağa XMLTV adresini ekle. Program bilgileri mümkünse M3U kaydındaki `tvg-
 
 Tüm tuş kodları tüm kumandalarda sunulmaz. HDMI-CEC, üretici kısayolları ve Android TV sürümü bazı tuşları sistem tarafından tüketebilir.
 
-## 11. Profiller, PIN ve gizlilik
+## 10. Profiller, PIN ve gizlilik
 
 Ana kullanıcı, Çocuk ve Misafir profilleri desteklenir.
 
@@ -236,29 +170,29 @@ Ana kullanıcı, Çocuk ve Misafir profilleri desteklenir.
 
 Profil ve uygulama izinleri, cihazdaki Android uygulama görünürlüğü/erişim politikasıyla birlikte çalışır.
 
-## 12. Bildirimler ve izinler
+## 11. Bildirimler ve izinler
 
 Android izinleri birbirinden ayrıdır:
 - **Bildirim izni:** Android 13 ve üzeri sürümlerde uygulama bildirimi göstermek için.
 - **Bildirim erişimi:** Bildirimleri okuyup HayalOS bildirim merkezine taşıyabilmek için özel erişim.
 - **Kesin alarm:** Namaz vakti gibi belirli zamanlı hatırlatmaların zamanlanması için.
 - **Konum:** Kullanıcının seçtiği konuma göre hava/namaz verileri için, ilgili özellik kullandığında.
-- **Medya/dosya erişimi:** Yerel resim, playlist veya yedek dosyası seçimi için.
+- **Medya/dosya erişimi:** Yerel resim veya yedek dosyası seçimi için.
 - **Erişilebilirlik:** Yalnızca özel sistem kısayolu/Fire TV yönlendirme yardımcısı gibi ilgili özellik açıldığında.
 
 Bildirim erişimi ile bildirim gönderme izni aynı şey değildir. Bir izin ekranı açılsa bile Android ayarlarında ayrıca etkinleştirme gerekebilir.
 
-## 13. Wallpaper Center ve Icon Studio
+## 12. Wallpaper Center ve Icon Studio
 
 Wallpaper Center üzerinden cihazdaki görsellerden bir duvar kâğıdı seçebilir veya desteklenen Wikimedia Commons kataloğunu kullanabilirsin. Icon Studio, uygulama başına desteklenen özel simge görsellerini tanımlar. Bazı URI izinleri Android tarafından cihaz/uygulama kurulumu ile sınırlandırılır; başka cihaza taşırken görseli yeniden seçmek gerekebilir.
 
-## 14. Performance Lab ve cihaz araçları
+## 13. Performance Lab ve cihaz araçları
 
 Performance Lab cihazın sunduğu bellek, launcher heap ve ölçülebilen açılış süresi bilgilerini gösterir. Normal ve Performans Tasarrufu profilleri animasyon/efekt yükünü azaltmak veya normal görsel deneyimi korumak için kullanılabilir. Ölçümler donanım, Android sürümü, soğuk/sıcak başlangıç ve arka plan yükünden etkilenir.
 
 TV/HDMI girişleri Android TV Input Manager'ın sunduğu girişleri listeler. Girişi uygulama içinde önizleme veya sistem genelinde değiştirme yeteneği üreticiye göre kısıtlanabilir. Secure ADB kontrolleri standart uygulama izniyle her cihazda açılıp kapatılamaz; gerekli sistem ayrıcalığı/üretici desteği yoksa bilgilendirme veya sistem ayarlarına yönlendirme gösterilir.
 
-## 15. Yedekleme ve geri yükleme
+## 14. Yedekleme ve geri yükleme
 
 1. **Ayarlar → Yedekleme** bölümüne gir.
 2. Yedek oluştur ile JSON dosyasını kaydet.
@@ -267,7 +201,7 @@ TV/HDMI girişleri Android TV Input Manager'ın sunduğu girişleri listeler. Gi
 
 Yedek; desteklenen kullanıcı ayarlarını, tema başına dock/widget düzenlerini, özel uygulama simgelerini/medya tercihlerini ve bazı kaynak ayarlarını taşır. Ebeveyn PIN özeti ve tuzu yedeğe eklenmez. Android'in dosya URI izinleri, duvar kâğıdı ve özel simgeler farklı cihazda yeniden seçilmeyi gerektirebilir. Bazı eski ayar depolarında migration devam ettiği için geri yükleme sonrası uygulamayı yeniden açıp ilgili ekranları kontrol et.
 
-## 16. Güncelleme Merkezi
+## 15. Güncelleme Merkezi
 
 - **Ayarlar → Güncellemeler** bölümünden uygun GitHub Release kanalını kontrol et.
 - Yeni sürüm notları yeni özellikler, düzeltmeler, performans ve tasarım başlıklarında listelenebilir.
@@ -276,28 +210,25 @@ Yedek; desteklenen kullanıcı ayarlarını, tema başına dock/widget düzenler
 - Wallpaper Center gibi desteklenen içerik paketleri uygulamanın tamamını güncellemeden SHA-256 doğrulamalı manifest üzerinden yenilenebilir. Çalıştırılabilir kod yine APK güncellemesi ile gelir.
 - Debug ve normal Release kanalları aynı imza/kurulum kanalı olmayabilir. Güncelleme reddedilirse mevcut uygulamanın hangi kanaldan kurulduğunu kontrol et.
 
-## 17. Sorun giderme
+## 16. Sorun giderme
 
 | Belirti | Kontrol |
 |---|---|
 | Ana ekran açılmıyor | HayalOS HOME uygulaması olarak seçilmiş mi; cihazı yeniden başlatıp tekrar dene |
 | Widget boş | Widget etkin mi; internet/konum/ilgili izin açık mı; veri kaynağı yanıt veriyor mu |
 | Ezan bildirimi yok | Şehir, bildirim, kesin alarm ve pil kısıtlamalarını kontrol et |
-| IPTV kaynağı yüklenmiyor | URL/HTTP yanıtı, M3U/JSON/TXT biçimi, User-Agent/Referer ve sağlayıcı erişimini kontrol et |
-| IPTV kanal açılıyor ama video başlamıyor | Yayın URL'si gerçek akış mı; gerekli başlıklar ve yayın izni var mı |
 | YouTube sayfası açılmıyor | IFrame API erişimi, ağ filtresi, bölge/yaş ve YouTube içerik koşullarını kontrol et |
 | Kumanda tuşu çalışmıyor | Tuş testini kullan; üretici/CEC tuşu Android tarafından yakalanıyor olabilir |
 | Güncelleme yüklenmiyor | Bildirim/kurulum izni, imza uyumu, depolama ve Android yükleyici ekranını kontrol et |
 
 Hata bildirirken cihaz markası/modelini, Android sürümünü, seçili temayı, ekran adını, hatayı tekrar ettiren adımları ve varsa hata ekranı görüntüsünü ekle.
 
-## 18. Uyumluluk ve bilinçli sınırlar
+## 17. Uyumluluk ve bilinçli sınırlar
 
 - Minimum Android sürümü API 26'dır; bazı sistem araçları daha yeni Android sürümlerine bağlıdır.
 - Bildirim, kesin alarm, konum, depolama, erişilebilirlik ve APK yükleme izinleri Android sürümüne ve üretici arayüzüne göre farklılık gösterir.
 - TV/HDMI kaynağını tüm üreticilerde uygulama içinden değiştirmek mümkün değildir.
 - Secure ADB ve sistem genelindeki uygulama değiştirici gibi işlevler üretici/özel sistem izinleri gerektirebilir.
-- IPTV kaynaklarının erişilebilirliği, yayın lisansı, coğrafi kısıt, şifreleme/DRM ve sağlayıcı API'sine bağlıdır. HayalOS DRM veya erişim kontrollerini atlatmaz.
 - Haber, hava, spor, döviz ve duvar kâğıdı gibi çevrim içi alanlar internet ve üçüncü taraf veri servislerinin erişilebilirliğine bağlıdır.
 - Room ve Preferences DataStore kullanılmaktadır; bazı eski modüllerde SharedPreferences erişimi halen bulunduğundan veri deposu geçişi sürmektedir.
 

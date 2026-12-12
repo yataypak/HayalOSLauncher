@@ -153,8 +153,7 @@ fun SuAssistantPage(
                         model = ollamaModel,
                         prompt = raw,
                         appNames = apps.map { "${it.label} (paket: ${it.pkg})" },
-                        contentNames = IptvHomeContentRepository.read(context).map { it.title } +
-                            runCatching { TvContentRepository.readPublishedPrograms(context).map { it.title } }.getOrDefault(emptyList())
+                        contentNames = runCatching { TvContentRepository.readPublishedPrograms(context).map { it.title } }.getOrDefault(emptyList())
                     )
                 }
                 answer = decision.reply
@@ -167,31 +166,22 @@ fun SuAssistantPage(
                         } else answer = "${decision.target} adlı yüklü bir uygulama bulamadım."
                     }
                     "open_tv_content" -> {
-                        val catalog = IptvHomeContentRepository.read(context)
-                        val item = catalog.maxByOrNull { suMatchScore(suNormalize(decision.target), it.title) }
-                        if (item != null && suMatchScore(suNormalize(decision.target), item.title) >= 40) {
-                            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
-                            answer = "${item.title} açılıyor."
-                            onNavigate("iptv")
-                        } else {
-                            val tvItem = runCatching { TvContentRepository.readPublishedPrograms(context) }
-                                .getOrDefault(emptyList())
-                                .maxByOrNull { suMatchScore(suNormalize(decision.target), it.title) }
-                            if (tvItem != null && suMatchScore(suNormalize(decision.target), tvItem.title) >= 40) {
-                                val intent = runCatching { Intent.parseUri(tvItem.intentUri, Intent.URI_INTENT_SCHEME) }.getOrNull()
-                                val opened = intent?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess } == true
-                                if (opened) answer = "${tvItem.title} açılıyor."
-                                else {
-                                    val provider = apps.firstOrNull { it.pkg == tvItem.packageName }
-                                    if (provider != null) { answer = "${tvItem.title} için ${provider.label} açılıyor."; onOpenApp(provider) }
-                                    else answer = "${tvItem.title} bulundu ancak uygulama açılamadı."
-                                }
-                            } else answer = "Bu adla eşleşen kayıtlı bir IPTV veya TV içeriği bulamadım."
-                        }
+                        val tvItem = runCatching { TvContentRepository.readPublishedPrograms(context) }
+                            .getOrDefault(emptyList())
+                            .maxByOrNull { suMatchScore(suNormalize(decision.target), it.title) }
+                        if (tvItem != null && suMatchScore(suNormalize(decision.target), tvItem.title) >= 40) {
+                            val intent = runCatching { Intent.parseUri(tvItem.intentUri, Intent.URI_INTENT_SCHEME) }.getOrNull()
+                            val opened = intent?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess } == true
+                            if (opened) answer = "${tvItem.title} açılıyor."
+                            else {
+                                val provider = apps.firstOrNull { it.pkg == tvItem.packageName }
+                                if (provider != null) { answer = "${tvItem.title} için ${provider.label} açılıyor."; onOpenApp(provider) }
+                                else answer = "${tvItem.title} bulundu ancak uygulama açılamadı."
+                            }
+                        } else answer = "Android TV tarafından paylaşılan içeriklerde eşleşme bulamadım."
                     }
                     "open_page" -> when (decision.target) {
                         "home" -> onNavigate("home")
-                        "iptv" -> onNavigate("iptv")
                         "apps" -> onNavigate("apps")
                         "settings" -> onNavigate("settings")
                         "games" -> onNavigate("games")
@@ -274,15 +264,6 @@ fun SuAssistantPage(
                     onOpenApp(app)
                 })
             }
-        runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
-            .filter { matches(it.title) }
-            .take(8).forEach { item ->
-                hits += SuSearchHit(item.title, "IPTV • ${item.sourceName}", {
-                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
-                    answer = "${item.title} açılıyor."
-                    onNavigate("iptv")
-                })
-            }
         runCatching { TvContentRepository.readPublishedPrograms(context) }.getOrDefault(emptyList())
             .filter { suNormalize(it.title).contains(query) }
             .take(8).forEach { item ->
@@ -348,20 +329,6 @@ fun SuAssistantPage(
 
         val asksForContent = listOf("kanal", "film", "dizi", "bolum", "episode", "movie", "series")
             .any { normalized.contains(it) }
-        val cachedContent = runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
-        val contentMatch = cachedContent
-            .map { it to suMatchScore(target, it.title) }
-            .filter { it.second >= 45 }
-            .maxByOrNull { it.second }
-            ?.first
-
-        if (asksForContent && contentMatch != null) {
-            IptvHomeContentRepository.requestOpen(context, contentMatch.sourceId, contentMatch.id)
-            answer = "${contentMatch.title} açılıyor."
-            onNavigate("iptv")
-            return
-        }
-
         val publishedTvMatch = if (asksForContent) {
             runCatching { TvContentRepository.readPublishedPrograms(context) }
                 .getOrDefault(emptyList())
@@ -403,18 +370,7 @@ fun SuAssistantPage(
             return
         }
 
-        if (contentMatch != null) {
-            IptvHomeContentRepository.requestOpen(context, contentMatch.sourceId, contentMatch.id)
-            answer = "${contentMatch.title} açılıyor."
-            onNavigate("iptv")
-            return
-        }
-
         when {
-            normalized.contains("canli tv") || normalized.contains("iptv") -> {
-                answer = "Canlı TV açılıyor."
-                onNavigate("iptv")
-            }
             normalized.contains("ayar") -> {
                 answer = "Ayarlar açılıyor."
                 onNavigate("settings")
