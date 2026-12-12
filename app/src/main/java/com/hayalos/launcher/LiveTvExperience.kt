@@ -93,6 +93,7 @@ internal fun LiveTvExperience(
     var pluginRepoMessage by remember { mutableStateOf("") }
     var pluginRepoBusy by remember { mutableStateOf(false) }
     var savedPluginRepositories by remember { mutableStateOf(LiveTvPluginRepositories.read(context)) }
+    var discoveredPluginRepositories by remember { mutableStateOf(emptyList<LiveTvPluginRepository>()) }
     val pluginRepoScope = rememberCoroutineScope()
     fun verifyPluginRepository(value: String) {
         val address = value.trim()
@@ -108,6 +109,7 @@ internal fun LiveTvExperience(
                 val inspection = LiveTvPluginRepositories.inspect(address)
                 LiveTvPluginRepositories.save(context, inspection.repository)
                 savedPluginRepositories = LiveTvPluginRepositories.read(context)
+                discoveredPluginRepositories = inspection.discoveredRepositories
                 pluginRepoMessage = "Doğrulandı: ${inspection.repository.name} • ${inspection.repository.platform} • ${inspection.repository.providerCount} kayıt. Depo kaydedildi; sağlayıcı çalıştırma motoru henüz etkin değil."
             } catch (error: Exception) {
                 pluginRepoMessage = error.message ?: "Depo doğrulanamadı."
@@ -810,6 +812,38 @@ internal fun LiveTvExperience(
                                                 ) {
                                                     pluginRepoInput = repository.shortCode
                                                     verifyPluginRepository(repository.address)
+                                                }
+                                            }
+                                        }
+                                        if (discoveredPluginRepositories.isNotEmpty()) {
+                                            item {
+                                                Text(
+                                                    "TOPLULUK DİZİNİNDEN BULUNAN DEPOLAR • ${discoveredPluginRepositories.size}",
+                                                    color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black,
+                                                    modifier = Modifier.padding(top = 5.dp)
+                                                )
+                                            }
+                                            items(discoveredPluginRepositories, key = { it.id }) { repository ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                                        .background(Color.White.copy(alpha = .035f))
+                                                        .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(10.dp))
+                                                        .padding(horizontal = 9.dp, vertical = 7.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(repository.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(repository.platform, color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                                        Text(repository.address, color = mutedText, fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                    LiveAction("KOPYALA", Icons.Rounded.ContentCopy, mutedText) {
+                                                        copyPluginRepositoryAddress(repository.address)
+                                                    }
+                                                    LiveAction("DOĞRULA", Icons.Rounded.Verified, accent) {
+                                                        pluginRepoInput = repository.address
+                                                        verifyPluginRepository(repository.address)
+                                                    }
                                                 }
                                             }
                                         }
