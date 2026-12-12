@@ -1285,6 +1285,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     val themedGlass = oceanTheme || LocalTheme.current.id == "glass-label"
     val themeHues = LocalTheme.current.hues
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var cloudStreamItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -1427,6 +1428,16 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     .map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotBlank() }.toSet()
 
                 continueItems = recent
+                // CloudStream does not expose a public catalogue API to other apps.
+                // Show its real Android media-session/Watch Next items as a dedicated,
+                // honest shelf instead of fabricating a catalogue from installed plugins.
+                val cloudStreamPackages = setOf(
+                    "com.lagradost.cloudstream3",
+                    "com.lagradost.cloudstream3.prerelease",
+                    "com.lagradost.cloudstream3.debug"
+                )
+                cloudStreamItems = recent.filter { it.packageName in cloudStreamPackages }
+                    .distinctBy { it.packageName + "|" + it.id }.take(24)
                 movieItems = movies
                 seriesItems = series
                 availableLiveItems = allLive.take(24).map { item ->
@@ -1793,6 +1804,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
+        if (cloudStreamItems.isNotEmpty()) {
+            MosaicContentShelf("CLOUDSTREAM'DE SON İZLENENLER", cloudStreamItems, compact, accent, categoryType = "media",
+                onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(cloudStreamItems.firstOrNull()) }
+            MosaicShelfDivider()
+        }
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider()
