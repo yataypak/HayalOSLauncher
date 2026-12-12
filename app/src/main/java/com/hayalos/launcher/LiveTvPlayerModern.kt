@@ -3,6 +3,7 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -15,6 +16,8 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -63,6 +66,11 @@ import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 
+private fun formatModernPlayerTime(milliseconds: Long): String {
+    val seconds = milliseconds.coerceAtLeast(0L) / 1000L
+    return "%02d:%02d".format(seconds / 60L, seconds % 60L)
+}
+
 @Composable
 internal fun LiveTvCinemaPlayerModern(
     entry: IptvEntry,
@@ -75,6 +83,7 @@ internal fun LiveTvCinemaPlayerModern(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val accent = LocalTheme.current.hues.a
     val preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
     val preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
@@ -102,7 +111,7 @@ internal fun LiveTvCinemaPlayerModern(
             .setReadTimeoutMs((source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000)
             .setDefaultRequestProperties(headers)
     }
-    val bufferProfile = IptvPreferences.bufferProfile(context)
+    var bufferProfile by rememberSaveable { mutableStateOf(IptvPreferences.bufferProfile(context)) }
     val loadControl = remember(bufferProfile) {
         val values = when (bufferProfile) {
             "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
@@ -146,11 +155,16 @@ internal fun LiveTvCinemaPlayerModern(
 
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var channelPanelVisible by rememberSaveable { mutableStateOf(false) }
+    var settingsPanelVisible by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var muted by rememberSaveable { mutableStateOf(false) }
     var aspectMode by rememberSaveable { mutableIntStateOf(if (IptvPreferences.fillScreen(context)) 2 else 0) }
-    val controlsTimeoutSeconds = IptvPreferences.controlsTimeoutSeconds(context)
+    var controlsTimeoutSeconds by rememberSaveable { mutableIntStateOf(IptvPreferences.controlsTimeoutSeconds(context)) }
+    var autoReconnect by rememberSaveable { mutableStateOf(IptvPreferences.autoReconnect(context)) }
+    var playbackSpeed by rememberSaveable { mutableFloatStateOf(1f) }
+    var currentPosition by remember(entry.id) { mutableLongStateOf(0L) }
+    var mediaDuration by remember(entry.id) { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf("") }
@@ -160,6 +174,7 @@ internal fun LiveTvCinemaPlayerModern(
     val firstChannelFocus = remember { FocusRequester() }
     val channelSearchFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
+    val settingsFocus = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
 
     val categories = remember(channels) {
@@ -188,7 +203,7 @@ internal fun LiveTvCinemaPlayerModern(
             }
             override fun onPlayerError(error: PlaybackException) {
                 loading = false
-                if (IptvPreferences.autoReconnect(context) && reconnectAttempt < 3) {
+                if (autoReconnect && reconnectAttempt < 3) {
                     reconnectAttempt += 1
                     playbackError = "Bağlantı koptu. Yeniden bağlanılıyor ($reconnectAttempt/3)…"
                     reconnectToken += 1
@@ -204,14 +219,26 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(entry.streamUrl, entry.id, entry.sourceId) {
+    LaunchedEffect(entry.streamUrl, entry.id, entry.sourceId, player) {
         playbackError = ""
         loading = true
+        if (entry.streamUrl.isBlank()) {
+            loading = false
+            playbackError = "Bu içerik için oynatılabilir yayın adresi bulunamadı. Kaynağı yeniden yükleyin."
+            return@LaunchedEffect
+        }
         player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
         player.prepare()
         player.playWhenReady = true
         controlsVisible = true
         activityToken++
+    }
+    LaunchedEffect(player, entry.id) {
+        while (true) {
+            currentPosition = player.currentPosition.coerceAtLeast(0L)
+            mediaDuration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            delay(500L)
+        }
     }
     LaunchedEffect(reconnectToken) {
         if (reconnectToken > 0) {
@@ -223,15 +250,16 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(controlsVisible, channelPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
-        if (controlsVisible && !channelPanelVisible && playing && controlsTimeoutSeconds > 0) {
+    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
+        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && playing && controlsTimeoutSeconds > 0) {
             delay(controlsTimeoutSeconds * 1000L)
             controlsVisible = false
         }
     }
-    LaunchedEffect(channelPanelVisible, controlsVisible) {
-        delay(100)
+    LaunchedEffect(channelPanelVisible, settingsPanelVisible, controlsVisible) {
+        delay(120)
         when {
+            settingsPanelVisible -> runCatching { settingsFocus.requestFocus() }
             channelPanelVisible -> runCatching { channelSearchFocus.requestFocus() }
             controlsVisible -> runCatching { firstControlFocus.requestFocus() }
             else -> runCatching { rootFocus.requestFocus() }
@@ -240,20 +268,45 @@ internal fun LiveTvCinemaPlayerModern(
 
     fun revealControls() {
         controlsVisible = true
+        settingsPanelVisible = false
         activityToken++
     }
     fun openChannelPanel() {
+        settingsPanelVisible = false
         channelPanelVisible = true
         controlsVisible = true
         activityToken++
     }
+    fun openSettingsPanel() {
+        channelPanelVisible = false
+        settingsPanelVisible = true
+        controlsVisible = true
+        activityToken++
+    }
     fun changeChannel(step: Int) {
-        channels.getOrNull(channelIndex + step)?.let(onSelect)
+        if (channels.isEmpty()) return
+        val start = channelIndex.takeIf { it >= 0 } ?: if (step >= 0) -1 else 0
+        val target = ((start + step) % channels.size + channels.size) % channels.size
+        channels.getOrNull(target)?.let(onSelect)
+        revealControls()
+    }
+    fun seekBy(deltaMillis: Long) {
+        if (isLiveContent || mediaDuration <= 0L) return
+        player.seekTo((player.currentPosition + deltaMillis).coerceIn(0L, mediaDuration))
+        revealControls()
+    }
+    fun retryPlayback() {
+        playbackError = ""
+        loading = true
+        player.seekToDefaultPosition()
+        player.prepare()
+        player.playWhenReady = true
         revealControls()
     }
 
     BackHandler {
         when {
+            settingsPanelVisible -> settingsPanelVisible = false
             channelPanelVisible -> channelPanelVisible = false
             controlsVisible -> controlsVisible = false
             else -> onBack()
@@ -266,10 +319,9 @@ internal fun LiveTvCinemaPlayerModern(
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                // Keep the overlay alive while the user is navigating its focused
-                // buttons; otherwise the timeout could hide audio/subtitle/quality
-                // controls halfway through D-pad navigation.
-                if (controlsVisible && !channelPanelVisible) {
+                // Reset the inactivity timer during D-pad navigation so the controls
+                // never disappear while the user is moving toward audio/subtitle/quality actions.
+                if (controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
                     when (event.key) {
                         Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight,
                         Key.DirectionCenter, Key.Enter -> activityToken++
@@ -277,53 +329,38 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                 }
                 when (event.key) {
-                    // Dedicated CH+/CH- keys always change channels. D-pad arrows are
-                    // reserved for navigating visible player controls and the channel drawer.
-                    Key.ChannelUp -> {
-                        if (!channelPanelVisible) {
-                            changeChannel(1)
-                            true
-                        } else false
-                    }
-                    Key.ChannelDown -> {
-                        if (!channelPanelVisible) {
-                            changeChannel(-1)
-                            true
-                        } else false
-                    }
+                    Key.ChannelUp -> { if (isLiveContent) changeChannel(1) else seekBy(30_000L); true }
+                    Key.ChannelDown -> { if (isLiveContent) changeChannel(-1) else seekBy(-30_000L); true }
+                    // Let the visible TV menu consume D-pad navigation.
                     Key.DirectionUp -> {
-                        if (!controlsVisible && !channelPanelVisible) {
-                            changeChannel(1)
-                            true
-                        } else false
+                        if (settingsPanelVisible || channelPanelVisible || controlsVisible) false
+                        else { if (isLiveContent) changeChannel(1) else revealControls(); true }
                     }
                     Key.DirectionDown -> {
-                        if (!controlsVisible && !channelPanelVisible) {
-                            changeChannel(-1)
-                            true
-                        } else false
+                        if (settingsPanelVisible || channelPanelVisible || controlsVisible) false
+                        else { if (isLiveContent) changeChannel(-1) else revealControls(); true }
                     }
                     Key.Menu, Key.Info -> {
-                        if (channelPanelVisible) channelPanelVisible = false else openChannelPanel()
+                        if (settingsPanelVisible) settingsPanelVisible = false
+                        else if (channelPanelVisible) channelPanelVisible = false
+                        else openChannelPanel()
                         true
                     }
                     Key.DirectionLeft -> {
-                        if (!controlsVisible && !channelPanelVisible) {
+                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
                             openChannelPanel()
                             true
                         } else false
                     }
                     Key.DirectionRight -> {
-                        if (!controlsVisible && !channelPanelVisible) {
+                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
                             revealControls()
                             true
                         } else false
                     }
-                    // Once controls are visible, let Compose deliver OK/Enter to the
-                    // focused action. The previous handler swallowed the click and
-                    // toggled playback instead, making settings buttons unreachable.
+                    // OK/Enter on a focused button must reach that button.
                     Key.DirectionCenter, Key.Enter -> {
-                        if (!controlsVisible) {
+                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
                             revealControls()
                             true
                         } else false
@@ -335,6 +372,8 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                     Key.MediaPlay -> { player.play(); revealControls(); true }
                     Key.MediaPause, Key.MediaStop -> { player.pause(); revealControls(); true }
+                    Key.MediaFastForward -> { seekBy(30_000L); true }
+                    Key.MediaRewind -> { seekBy(-30_000L); true }
                     Key.MediaNext -> { changeChannel(1); true }
                     Key.MediaPrevious -> { changeChannel(-1); true }
                     else -> false
@@ -398,11 +437,7 @@ internal fun LiveTvCinemaPlayerModern(
                 Text(playbackError, color = Color.White.copy(alpha = .65f), fontSize = 11.sp, maxLines = 2)
                 Spacer(Modifier.height(12.dp))
                 ModernPlayerAction("YENİDEN DENE", Icons.Rounded.Refresh, accent, onClick = {
-                    playbackError = ""
-                    loading = true
-                    player.prepare()
-                    player.play()
-                    revealControls()
+                    retryPlayback()
                 })
             }
         }
@@ -498,7 +533,36 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                         ModernPlayerAction("GÖRÜNTÜ", Icons.Rounded.AspectRatio, accent) {
                             aspectMode = (aspectMode + 1) % 3
+                            IptvPreferences.setFillScreen(context, aspectMode == 2)
                             revealControls()
+                        }
+                        ModernPlayerAction("AYARLAR", Icons.Rounded.Settings, accent) { openSettingsPanel() }
+                        ModernPlayerAction("SES −", Icons.Rounded.VolumeDown, accent) {
+                            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+                            revealControls()
+                        }
+                        ModernPlayerAction("SES +", Icons.Rounded.VolumeUp, accent) {
+                            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+                            revealControls()
+                        }
+                    }
+                    if (!isLiveContent && mediaDuration > 0L) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(formatModernPlayerTime(currentPosition), color = Color.White.copy(alpha = .8f), fontSize = 9.sp)
+                            Box(Modifier.weight(1f).height(8.dp).clip(CircleShape)
+                                .background(Color.White.copy(alpha = .18f))
+                                .pointerInput(mediaDuration) {
+                                    detectTapGestures { point ->
+                                        val fraction = (point.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                        player.seekTo((mediaDuration * fraction).toLong())
+                                        revealControls()
+                                    }
+                                }, contentAlignment = Alignment.CenterStart) {
+                                Box(Modifier.fillMaxWidth((currentPosition.toFloat() / mediaDuration.toFloat()).coerceIn(0f, 1f))
+                                    .height(3.dp).background(accent, CircleShape))
+                            }
+                            Text(formatModernPlayerTime(mediaDuration), color = Color.White.copy(alpha = .58f), fontSize = 9.sp)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -611,7 +675,117 @@ internal fun LiveTvCinemaPlayerModern(
             }
         }
 
-        if (!controlsVisible && !channelPanelVisible) {
+        AnimatedVisibility(
+            visible = settingsPanelVisible,
+            enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(vertical = 18.dp, horizontal = 18.dp)
+        ) {
+            Column(
+                Modifier.widthIn(min = 280.dp, max = 360.dp).fillMaxHeight(.92f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xF20B1422))
+                    .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(18.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("GELİŞMİŞ OYNATICI AYARLARI", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                        Text("Görüntü, bağlantı ve kumanda", color = Color.White.copy(alpha = .55f), fontSize = 9.sp)
+                    }
+                    ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) {
+                        settingsPanelVisible = false
+                        revealControls()
+                    }
+                }
+                Text("TAMPON / BAĞLANTI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text("Yükleme profili", color = Color.White.copy(alpha = .76f), fontSize = 9.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ModernPlayerAction("HIZLI", Icons.Rounded.Bolt, accent, Modifier.weight(1f).focusRequester(settingsFocus),
+                        emphasized = bufferProfile == "fast") {
+                        bufferProfile = "fast"
+                        IptvPreferences.setBufferProfile(context, bufferProfile)
+                        settingsPanelVisible = false
+                        revealControls()
+                    }
+                    ModernPlayerAction("DENGELİ", Icons.Rounded.Tune, accent, Modifier.weight(1f),
+                        emphasized = bufferProfile == "balanced") {
+                        bufferProfile = "balanced"
+                        IptvPreferences.setBufferProfile(context, bufferProfile)
+                        settingsPanelVisible = false
+                        revealControls()
+                    }
+                    ModernPlayerAction("KARARLI", Icons.Rounded.Shield, accent, Modifier.weight(1f),
+                        emphasized = bufferProfile == "stable") {
+                        bufferProfile = "stable"
+                        IptvPreferences.setBufferProfile(context, bufferProfile)
+                        settingsPanelVisible = false
+                        revealControls()
+                    }
+                }
+                ModernPlayerAction(
+                    if (autoReconnect) "OTOMATİK YENİDEN BAĞLAN: AÇIK" else "OTOMATİK YENİDEN BAĞLAN: KAPALI",
+                    Icons.Rounded.Refresh, accent, Modifier.fillMaxWidth(), emphasized = autoReconnect
+                ) {
+                    autoReconnect = !autoReconnect
+                    IptvPreferences.setAutoReconnect(context, autoReconnect)
+                }
+                Text("KONTROL PANELİ", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text("Kumanda kullanılmadığında panelin gizlenme süresi", color = Color.White.copy(alpha = .76f), fontSize = 9.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(0, 4, 6, 10, 15).forEach { seconds ->
+                        val label = if (seconds == 0) "KAPALI" else seconds.toString() + " sn"
+                        ModernPlayerAction(label, Icons.Rounded.Timer, accent, Modifier.weight(1f),
+                            emphasized = controlsTimeoutSeconds == seconds) {
+                            controlsTimeoutSeconds = seconds
+                            IptvPreferences.setControlsTimeoutSeconds(context, seconds)
+                            activityToken++
+                        }
+                    }
+                }
+                Text("GÖRÜNTÜ", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("SIĞDIR" to 0, "YAKINLAŞTIR" to 1, "TAM EKRAN" to 2).forEach { (label, mode) ->
+                        ModernPlayerAction(label, Icons.Rounded.AspectRatio, accent, Modifier.weight(1f),
+                            emphasized = aspectMode == mode) {
+                            aspectMode = mode
+                            IptvPreferences.setFillScreen(context, mode == 2)
+                        }
+                    }
+                }
+                if (!isLiveContent) {
+                    Text("OYNATMA HIZI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
+                            val label = speed.toString() + "×"
+                            ModernPlayerAction(label, Icons.Rounded.Speed, accent, Modifier.weight(1f),
+                                emphasized = playbackSpeed == speed) {
+                                playbackSpeed = speed
+                                player.setPlaybackSpeed(speed)
+                            }
+                        }
+                    }
+                }
+                Text("SES / ALTYAZI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                ModernPlayerAction("SES DİLİ SEÇ", Icons.Rounded.AudioFile, accent, Modifier.fillMaxWidth()) {
+                    runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }
+                }
+                ModernPlayerAction("ALTYAZI DİLİ SEÇ", Icons.Rounded.Subtitles, accent, Modifier.fillMaxWidth()) {
+                    runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }
+                }
+                ModernPlayerAction("YAYINI YENİDEN BAŞLAT", Icons.Rounded.Refresh, accent, Modifier.fillMaxWidth()) {
+                    retryPlayback()
+                    settingsPanelVisible = false
+                }
+                Text(
+                    "Not: Tampon profili değişikliği oynatıcıyı yeniden oluşturarak uygulanır.",
+                    color = Color.White.copy(alpha = .48f), fontSize = 8.sp, lineHeight = 12.sp
+                )
+            }
+        }
+
+        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
             Box(Modifier.align(Alignment.TopEnd).padding(18.dp).clip(CircleShape).background(Color.Black.copy(alpha = .25f))
                 .clickable { revealControls() }.padding(10.dp)) {
                 Icon(Icons.Rounded.TouchApp, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(18.dp))
