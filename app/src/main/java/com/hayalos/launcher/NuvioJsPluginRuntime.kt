@@ -679,6 +679,17 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
         }
     }
 
+    private fun okhttp3.Headers.toPluginResponseHeaders(): Map<String, String> {
+        return names().associateWith { headerName ->
+            values(headerName).joinToString(", ")
+        }
+    }
+
+    private fun truncateString(value: String, maxLength: Int): String {
+        if (maxLength <= 0) return ""
+        return if (value.length <= maxLength) value else value.take(maxLength)
+    }
+
     private data class BoundedReadResult(
         val bytes: ByteArray,
         val truncated: Boolean
