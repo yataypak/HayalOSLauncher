@@ -223,7 +223,7 @@ APK kurulumu her zaman Android'in kullanıcı onayına tabidir. Debug ve Release
 | BACK | Açık menüyü kapatma veya önceki ekrana dönme |
 | HOME | Android'de varsayılan HOME uygulaması HayalOS ise ana ekrana dönme |
 
-Tuşların üreticiye göre değişebileceğini unutma. Ayrıntılar için [Kumanda ve Tuş Eşleme](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md#25-kumanda-profilleri-ve-tuş-eşleme) bölümüne bak.
+Tuşların üreticiye göre değişebileceğini unutma. Ayrıntılar için [Kumanda ve Tuş Eşleme](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md#22-kumanda-profilleri-ve-tuş-eşleme) bölümüne bak.
 
 ## Uyumlu cihazlar ve platform sınırları
 
