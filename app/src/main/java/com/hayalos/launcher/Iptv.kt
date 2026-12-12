@@ -2404,6 +2404,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 (tab == "favorites" && IptvVault.isFavorite(favorites, item.id, item.sourceId) ||
                                     tab == "episode" && item.kind == "episode" && (selectedSeriesId.isBlank() || item.seriesId == selectedSeriesId) ||
                                     tab != "favorites" && tab != "episode" && item.kind == tab) &&
+                                    (showHiddenItems == IptvVault.isHidden(hiddenItems, item.id, item.sourceId)) &&
                                     (query.isBlank() || item.name.contains(query, true) || item.group.contains(query, true)) &&
                                     when {
                                         activeGroup == "Tümü" -> true
@@ -2455,6 +2456,12 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         HayalCategoryChip("EPG yok • $withoutEpgCount",
                                             selected = activeGroup == "epg:none",
                                             onClick = { activeGroup = "epg:none" })
+                                    }
+                                    item {
+                                        val hiddenCount = entries.count { IptvVault.isHidden(hiddenItems, it.id, it.sourceId) }
+                                        HayalCategoryChip("Gizlenenler • $hiddenCount",
+                                            selected = showHiddenItems,
+                                            onClick = { showHiddenItems = !showHiddenItems; activeGroup = "Tümü" })
                                     }
                                     items(liveGenres, key = { "genre:" + it.id }) { category ->
                                         val key = "genre:" + category.id
@@ -2992,6 +2999,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             allEntries = catalogEntries,
                                             favorite = IptvVault.isFavorite(favorites, item.id, item.sourceId),
                                             onFavorite = { favorites = IptvVault.toggleFavorite(context, item.id, item.sourceId) },
+                                             hidden = IptvVault.isHidden(hiddenItems, item.id, item.sourceId),
+                                             onToggleHidden = { hiddenItems = IptvVault.toggleHidden(context, item.id, item.sourceId) },
                                             onClick = {
                                                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
                                                 if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
