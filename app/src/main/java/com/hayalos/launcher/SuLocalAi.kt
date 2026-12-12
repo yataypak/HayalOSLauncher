@@ -81,8 +81,8 @@ internal object SuLocalAi {
             Kullanıcıyla doğal, kısa ve anlaşılır Türkçe konuş.
             HayalOS üzerinde işlem yaparken yalnızca aşağıdaki araçları kullan:
             open_app: yüklü uygulama açmak için. name alanına listedeki uygulama adını ver.
-            open_tv_content: IPTV kataloğundaki kanal/film/dizi içeriğini açmak için. title alanına katalogdaki tam adı ver.
-            open_page: HayalOS sayfası açmak için; page yalnızca home, iptv, apps, settings, games veya store olabilir.
+            open_tv_content: Android TV tarafından paylaşılan bir programı açmak için. title alanına listedeki tam adı ver.
+            open_page: HayalOS sayfası açmak için; page yalnızca home, apps, settings, games veya store olabilir.
             open_system_settings: Wi-Fi, Bluetooth, ses, ekran, uygulamalar, bildirimler veya genel Android ayarlarını açmak için.
             open_app_settings: Yüklü bir uygulamanın Android uygulama bilgisi/izin ekranını açmak için; package alanında listelenen paket adını kullan.
             set_volume: Medya ses düzeyini yüzde 0-100 arasında ayarlamak için.
@@ -90,15 +90,15 @@ internal object SuLocalAi {
             Wi-Fi ve Bluetooth gibi korumalı sistem anahtarlarını zorla değiştirmeye çalışma; yalnızca Android ayar ekranını aç.
             Listede bulunmayan içeriği varmış gibi gösterme. Belirsiz eşleşmede kullanıcıya netleştirici soru sor.
             Yüklü uygulamalar: $apps
-            Kayıtlı IPTV içerikleri: $contents
+            Android TV tarafından paylaşılan içerikler: $contents
             Araç gerektirmeyen sorulara bilgini kullanarak yanıt ver. Gerçek zamanlı bilgiye erişimin olmadığını gerektiğinde belirt.
             Sistem ayarlarını, satın alma/ödeme işlemlerini veya uygulama kaldırma gibi riskli işlemleri kullanıcı onayı olmadan yapma.
         """.trimIndent()
 
         val tools = JSONArray().apply {
             put(tool("open_app", "Cihazda yüklü bir uygulamayı aç.", obj("name" to prop("string", "Açılacak uygulamanın listedeki adı.")), "name"))
-            put(tool("open_tv_content", "Kayıtlı IPTV kanalını, filmini veya dizisini aç.", obj("title" to prop("string", "Katalogdaki içeriğin adı.")), "title"))
-            put(tool("open_page", "HayalOS içinde bir sayfaya git.", obj("page" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("home", "iptv", "apps", "settings", "games", "store")))), "page"))
+            put(tool("open_tv_content", "Android TV tarafından paylaşılan programı aç.", obj("title" to prop("string", "Katalogdaki içeriğin adı.")), "title"))
+            put(tool("open_page", "HayalOS içinde bir sayfaya git.", obj("page" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("home", "apps", "settings", "games", "store")))), "page"))
             put(tool("open_system_settings", "Android sistem ayarlarının ilgili bölümünü aç.", obj("section" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("wifi", "bluetooth", "sound", "display", "apps", "notifications", "do_not_disturb", "all")))), "section"))
             put(tool("open_app_settings", "Yüklü uygulamanın Android uygulama bilgisi ve izinlerini aç.", obj("package" to prop("string", "Yüklü uygulamanın tam paket adı.")), "package"))
             put(tool("set_volume", "Medya ses düzeyini 0 ile 100 arasında ayarla.", obj("percent" to JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 100)), "percent"))
