@@ -41,7 +41,7 @@ internal fun LiveTvExperience(
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE) }
-    var tab by rememberSaveable { mutableStateOf(if (settingsOnly) BeleTab.SETTINGS else BeleTab.HOME) }
+    var tab by rememberSaveable { mutableStateOf(if (settingsOnly) BeleTab.SETTINGS else if (prefs.getBoolean("start_favorites", false)) BeleTab.FAVORITES else BeleTab.HOME) }
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var sourceFilter by rememberSaveable { mutableStateOf("Tümü") }
