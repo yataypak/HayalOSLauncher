@@ -1274,7 +1274,8 @@ private data class MosaicMediaEntry(
     val intentUri: String = "",
     val sourceId: String = "",
     val sourceItemId: String = "",
-    val genres: String = ""
+    val genres: String = "",
+    val artworkBitmap: android.graphics.Bitmap? = null
 )
 
 @Composable
@@ -1334,7 +1335,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val recent = buildList {
                     snapshot.first.filter { MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
                         add(MosaicMediaEntry("media:${item.packageName}:${item.id}", item.title, item.appName,
-                            item.artUri, item.packageName, "media", item.lastPlayedAt, item.positionMs, item.durationMs))
+                            item.artUri, item.packageName, "media", item.lastPlayedAt, item.positionMs, item.durationMs,
+                            artworkBitmap = item.artBitmap))
                     }
                     snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
                         add(MosaicMediaEntry("tv:${item.id}", item.title,
@@ -1667,7 +1669,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
                                             .background(if (themedGlass) Brush.linearGradient(listOf(themeHues.b.copy(alpha = .22f), Color(0xFF152234))) else Brush.linearGradient(listOf(Color(0xFF26364A), Color(0xFF26364A)))), contentAlignment = Alignment.Center) {
-                                            if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
+                                            val artworkModel = item.artwork.takeIf { it.isNotBlank() } ?: item.artworkBitmap
+                                            if (artworkModel != null) AsyncImage(model = artworkModel, contentDescription = item.title,
                                                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
                                         }
