@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -892,18 +893,22 @@ internal fun LiveTvExperience(
                     containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
                     title = { Text(if(editingSource == null) "Yeni yayın kaynağı" else "Kaynağı düzenle", color = Color.White, fontWeight = FontWeight.Bold) },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text("Bağlantı türü", color = Color(0xFFB7C5D5), fontSize = 11.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("m3u" to "M3U / M3U8", "xtream" to "Xtream", "json" to "JSON", "stremio" to "Stremio", "url" to "Tekil URL").forEach { pair ->
-                                    LiveAction(pair.second, null, accent) { sourceKind = pair.first }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(listOf("m3u" to "M3U / M3U8", "xtream" to "Xtream", "json" to "JSON", "stremio" to "Stremio", "url" to "Tekil URL")) { pair ->
+                                    LiveAction((if (sourceKind == pair.first) "✓ " else "") + pair.second, null, accent) { sourceKind = pair.first }
                                 }
                             }
                             OutlinedTextField(sourceTitle, { sourceTitle = it }, label = { Text("Kaynak adı") }, singleLine = true)
                             OutlinedTextField(sourceUrl, { sourceUrl = it }, label = { Text(if(sourceKind == "xtream") "Sunucu adresi" else if(sourceKind == "stremio") "manifest.json adresi" else if(sourceKind == "url") "Yayın adresi (HLS / DASH / MP4)" else if(sourceKind == "json") "JSON / Raw URL" else "M3U / M3U8 / Raw URL") }, singleLine = true)
                             if(sourceKind == "xtream") {
                                 OutlinedTextField(sourceUser, { sourceUser = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
-                                OutlinedTextField(sourcePass, { sourcePass = it }, label = { Text("Şifre") }, singleLine = true)
+                                OutlinedTextField(sourcePass, { sourcePass = it }, label = { Text("Şifre") }, singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation())
                             }
                             OutlinedTextField(sourceEpg, { sourceEpg = it }, label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                             OutlinedTextField(sourceUserAgent, { sourceUserAgent = it }, label = { Text("User-Agent (isteğe bağlı)") }, singleLine = true)
@@ -948,7 +953,7 @@ internal fun LiveTvExperience(
                                     showSourceWizard = false
                                 }
                             }
-                        }) { Text("Kaynağı ekle", color = accent) }
+                        }) { Text(if (editingSource == null) "Kaynağı ekle" else "Değişiklikleri kaydet", color = accent) }
                     },
                     dismissButton = { TextButton(onClick = { showSourceWizard = false }) { Text("Vazgeç", color = Color.White) } }
                 )
