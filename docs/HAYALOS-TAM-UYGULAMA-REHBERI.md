@@ -618,7 +618,7 @@ Sistem uygulama değiştirici veya Fire TV Home yönlendirme gibi özel davranı
 Hava durumu veya en yakın şehir seçimi için gerektiğinde istenir. Konum izni vermeden şehir elle seçilebilir.
 
 ### Medya/dosya
-Android dosya seçici üzerinden playlist, yedek ve duvar kâğıdı seçimi yapılır. Android 13+ medya izinleri cihaz sürümüne göre ayrı sunulabilir.
+Android dosya seçici üzerinden JSON yedek ve duvar kâğıdı seçimi yapılır. Android 13+ medya izinleri cihaz sürümüne göre ayrı sunulabilir.
 
 ### TV içerik listesi izni
 Android TV uygulamalarının yayınladığı program/öneri kartlarını okuyabilmek için READ_TV_LISTINGS izni istenebilir. İzin verilmezse ana ekranda TV uygulamalarından gelen içerik rafı boş kalabilir.
