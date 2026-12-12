@@ -67,7 +67,7 @@ internal fun BelePlayerScreen(
     var radioBlackout by remember { mutableStateOf(context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE).getBoolean("radio_blackout", true)) }
     var info by remember { mutableStateOf(false) }
     var sleepDialog by remember { mutableStateOf(false) }
-    var sleepMinutes by remember { mutableIntStateOf(0) }
+    var sleepMinutes by remember { mutableIntStateOf(context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE).getInt("sleep_timer", 0)) }
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var aspect by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var errorText by remember { mutableStateOf("") }
@@ -131,6 +131,7 @@ internal fun BelePlayerScreen(
             delay(sleepMinutes * 60000L)
             if (youtubeVideoId != null) youtubePlayer?.pause() else player.pause()
             sleepMinutes = 0
+            context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE).edit().putInt("sleep_timer", 0).apply()
             controls = true
         }
     }
@@ -310,7 +311,7 @@ internal fun BelePlayerScreen(
             confirmButton = { TextButton(onClick = { info = false }) { Text("KAPAT") } })
         if (sleepDialog) AlertDialog(onDismissRequest = { sleepDialog = false }, title = { Text("Uyku zamanlayıcısı") },
             text = { Column { listOf(0, 15, 30, 45, 60, 90).forEach { n ->
-                TextButton(onClick = { sleepMinutes = n; sleepDialog = false }) { Text(if (n == 0) "Kapalı" else n.toString() + " dakika") }
+                TextButton(onClick = { sleepMinutes = n; context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE).edit().putInt("sleep_timer", n).apply(); sleepDialog = false }) { Text(if (n == 0) "Kapalı" else n.toString() + " dakika") }
             } } }, confirmButton = { TextButton(onClick = { sleepDialog = false }) { Text("TAMAM") } })
         if (errorText.isNotBlank()) Text(errorText, Modifier.align(Alignment.Center), color = Color.White)
     }
