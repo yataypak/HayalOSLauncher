@@ -3331,8 +3331,7 @@ private fun IptvEntryRow(
         calendar.add(Calendar.DAY_OF_YEAR, 1)
         val dayEnd = calendar.timeInMillis
         epgPrograms.filter {
-            ((item.epgId.isNotBlank() && it.channelId.equals(item.epgId, true)) ||
-                (item.epgId.isBlank() && it.channelId.equals(item.name.trim(), true))) &&
+            epgMatchesChannel(item, it) &&
                 it.startMillis < dayEnd && it.endMillis > dayStart
         }.sortedBy { it.startMillis }
     }
