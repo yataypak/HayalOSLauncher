@@ -116,6 +116,11 @@ internal fun LiveTvExperience(
             }
         }
     }
+    fun copyPluginRepositoryAddress(value: String) {
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("HayalOS depo adresi", value))
+        android.widget.Toast.makeText(context, "Depo adresi kopyalandı", android.widget.Toast.LENGTH_SHORT).show()
+    }
     val sourcePickerFirstFocus = remember { FocusRequester() }
     LaunchedEffect(showReadySourcePicker, readyCategory) {
         if (showReadySourcePicker) {
@@ -723,9 +728,18 @@ internal fun LiveTvExperience(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .08f)))
-                                Text("HAYALOS OYNATMA", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
-                                Text("M3U • Xtream • Stremio • JSON", color = mutedText, fontSize = 8.sp, lineHeight = 12.sp)
-                                Text("Seçilen kaynak doğrudan uygulama kütüphanene eklenir.", color = mutedText, fontSize = 7.sp, lineHeight = 11.sp)
+                                Text(if (readyCategory == "Eklenti depoları") "DEPO YÖNETİMİ" else "HAYALOS OYNATMA",
+                                    color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                Text(
+                                    if (readyCategory == "Eklenti depoları") "CloudStream • Nuvio • GitHub • GitLab"
+                                    else "M3U • Xtream • Stremio • JSON",
+                                    color = mutedText, fontSize = 8.sp, lineHeight = 12.sp
+                                )
+                                Text(
+                                    if (readyCategory == "Eklenti depoları") "Adresler doğrulanır ve kaydedilir; sağlayıcı motoru henüz etkin değil."
+                                    else "Seçilen kaynak doğrudan uygulama kütüphanene eklenir.",
+                                    color = mutedText, fontSize = 7.sp, lineHeight = 11.sp
+                                )
                             }
 
                             if (readyCategory == "Eklenti depoları") {
@@ -786,6 +800,9 @@ internal fun LiveTvExperience(
                                                     Text(repository.address, color = mutedText, fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(repository.description, color = mutedText, fontSize = 7.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                 }
+                                                LiveAction("KOPYALA", Icons.Rounded.ContentCopy, mutedText) {
+                                                    copyPluginRepositoryAddress(repository.address)
+                                                }
                                                 LiveAction(
                                                     if (pluginRepoBusy) "BEKLE" else "DOĞRULA",
                                                     Icons.Rounded.Verified,
@@ -812,6 +829,9 @@ internal fun LiveTvExperience(
                                                         Text(repository.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                                         Text("${repository.platform} • ${repository.providerCount} kayıt • ${repository.format}", color = mutedText, fontSize = 7.sp)
                                                         Text(repository.address, color = mutedText, fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                    LiveAction("KOPYALA", Icons.Rounded.ContentCopy, mutedText) {
+                                                        copyPluginRepositoryAddress(repository.address)
                                                     }
                                                     LiveAction("SİL", Icons.Rounded.Delete, Color(0xFFFF9292)) {
                                                         LiveTvPluginRepositories.remove(context, repository.id)
