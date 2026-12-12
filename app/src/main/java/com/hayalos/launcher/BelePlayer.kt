@@ -74,6 +74,7 @@ internal fun BelePlayerScreen(
     var multiMode by remember { mutableStateOf(false) }
     val secondaryEntries = remember { mutableStateListOf<IptvEntry>() }
     val secondaryPlayers = remember { mutableStateMapOf<String, ExoPlayer>() }
+    val secondaryMuted = remember { mutableStateMapOf<String, Boolean>() }
     val radioChannel = remember(entry) { (entry.name + " " + entry.group).contains(Regex("(?i)radio|radyo|fm|am")) }
     var radioBlackout by remember { mutableStateOf(context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE).getBoolean("radio_blackout", true)) }
     var info by remember { mutableStateOf(false) }
@@ -222,11 +223,13 @@ internal fun BelePlayerScreen(
         extra.playWhenReady = true
         val key = item.sourceId + "|" + item.id
         secondaryPlayers[key] = extra
+        secondaryMuted[key] = false
         secondaryEntries.add(item)
     }
     fun removeSecondary(item: IptvEntry) {
         val key = item.sourceId + "|" + item.id
         secondaryPlayers.remove(key)?.release()
+        secondaryMuted.remove(key)
         secondaryEntries.removeAll { it.sourceId == item.sourceId && it.id == item.id }
     }
     DisposableEffect(youtubePlayer) {
@@ -244,6 +247,7 @@ internal fun BelePlayerScreen(
         player.release()
         secondaryPlayers.values.forEach { it.release() }
         secondaryPlayers.clear()
+        secondaryMuted.clear()
     } }
     BackHandler { if (channelDrawer || info || sleepDialog) { channelDrawer = false; info = false; sleepDialog = false } else onBack() }
 
@@ -318,6 +322,15 @@ internal fun BelePlayerScreen(
                         } }, update = { it.player = extra }, modifier = Modifier.width(148.dp).height(84.dp))
                         Column(Modifier.weight(1f).padding(start = 5.dp)) {
                             Text(item.name, color = Color.White, fontSize = 8.sp, maxLines = 2)
+                            TextButton(onClick = {
+                                val key = item.sourceId + "|" + item.id
+                                val muted = secondaryMuted[key] == true
+                                secondaryMuted[key] = !muted
+                                extra.volume = if (muted) 1f else 0f
+                            }) { Text(if (secondaryMuted[item.sourceId + "|" + item.id] == true) "SES AÇ" else "SESSİZ", color = accent, fontSize = 8.sp) }
+                            TextButton(onClick = { onSelect(item); removeSecondary(item) }) {
+                                Text("ANA EKRAN", color = Color.White, fontSize = 8.sp)
+                            }
                             TextButton(onClick = { removeSecondary(item) }) { Text("KALDIR", color = Color(0xFFFF8A80), fontSize = 8.sp) }
                         }
                     }
