@@ -106,7 +106,10 @@ internal fun LiveTvExperience(
                     Text("Televizyon", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
                 Text(entries.size.toString() + " içerik  •  " + sources.size + " kaynak", color = muted, fontSize = 10.sp)
-                IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Yenile", tint = Color.White) }
+                IconButton(onClick = onRefresh, enabled = !loading) {
+                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = accent, strokeWidth = 2.dp)
+                    else Icon(Icons.Rounded.Refresh, "Yenile", tint = Color.White)
+                }
                 IconButton(onClick = onBack) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(panel).padding(5.dp),
@@ -131,6 +134,7 @@ internal fun LiveTvExperience(
                                 .background(Brush.linearGradient(listOf(Color(0xFF203A50), Color(0xFF101722))))) {
                                 if (hero != null && hero.logo.isNotBlank()) AsyncImage(model = hero.logo, contentDescription = hero.name,
                                     modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080D14)))))
                                 Column(Modifier.align(Alignment.BottomStart).padding(22.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Text("CANLI YAYIN", color = accent, fontWeight = FontWeight.Black, fontSize = 10.sp)
                                     Text(hero?.name ?: "Kanallarını keşfet", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
@@ -156,8 +160,24 @@ internal fun LiveTvExperience(
                                             .clickable { sourceFilter = src.id; tab = BeleTab.CHANNELS }.padding(10.dp)) {
                                             Text(src.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                             Text(src.type.uppercase() + " • " + count + " içerik", color = muted, fontSize = 8.sp)
-                                            Text(if (src.id == activeSourceId) "ETKİN KAYNAK" else "KANALLARI GÖR",
-                                                color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                            val testing = sourceTestId == src.id
+                                            val testPassed = sourceTestMessage.contains("bağlantı başarılı", true)
+                                            val testRunning = sourceTestMessage.contains("kontrol ediliyor", true)
+                                            Text(when {
+                                                testing && testRunning -> "BAĞLANTI TEST EDİLİYOR"
+                                                sourceTestId == src.id && testPassed -> "BAĞLANTI BAŞARILI"
+                                                sourceTestId == src.id && sourceTestMessage.isNotBlank() -> "TEST SONUCU: HATA"
+                                                src.id == activeSourceId -> "ETKİN KAYNAK • TEST BEKLİYOR"
+                                                else -> "TEST BEKLİYOR"
+                                            }, color = when {
+                                                testing && testRunning -> accent
+                                                sourceTestId == src.id && testPassed -> Color(0xFF7BDFA5)
+                                                sourceTestId == src.id && sourceTestMessage.isNotBlank() -> Color(0xFFFF8A80)
+                                                else -> muted
+                                            }, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                            if (sourceTestId == src.id && !testRunning && sourceTestMessage.isNotBlank()) {
+                                                Text(sourceTestMessage, color = muted, fontSize = 7.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            }
                                         }
                                     }
                                 }
@@ -277,7 +297,15 @@ internal fun LiveTvExperience(
                             }
                             if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
                             else if (visible.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(error.ifBlank { "İçerik bulunamadı. Kaynak ekleyerek başlayabilirsin." }, color = muted, fontSize = 11.sp)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(if (error.isNotBlank()) Icons.Rounded.CloudOff else Icons.Rounded.LiveTv, null,
+                                        tint = if (error.isNotBlank()) Color(0xFFFF8A80) else muted, modifier = Modifier.size(30.dp))
+                                    Text(if (error.isNotBlank()) "Kaynak yüklenemedi" else "Henüz içerik yok",
+                                        color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (error.isNotBlank()) error else "Kaynak ekleyebilir veya listeyi yenileyebilirsin.",
+                                        color = muted, fontSize = 10.sp, maxLines = 3)
+                                    if (error.isNotBlank()) OutlinedButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, null); Text("TEKRAR DENE") }
+                                }
                             } else LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 items(visible, key = { it.sourceId + "|" + it.id }) { item ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2736)),
