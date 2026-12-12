@@ -73,6 +73,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -551,6 +552,21 @@ internal object IptvPreferences {
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     fun autoPlay(context: Context) = prefs(context).getBoolean("auto_play", true)
     fun setAutoPlay(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_play", value).apply() }
+    fun lastLiveChannel(context: Context): Pair<String, String>? {
+        val source = prefs(context).getString("last_live_source", "").orEmpty()
+        val channel = prefs(context).getString("last_live_channel", "").orEmpty()
+        return if (source.isNotBlank() && channel.isNotBlank()) source to channel else null
+    }
+    fun setLastLiveChannel(context: Context, sourceId: String, channelId: String) {
+        if (sourceId.isBlank() || channelId.isBlank()) return
+        prefs(context).edit().putString("last_live_source", sourceId)
+            .putString("last_live_channel", channelId).apply()
+    }
+    fun hiddenLiveGroups(context: Context): Set<String> =
+        prefs(context).getStringSet("hidden_live_groups", emptySet()).orEmpty().toSet()
+    fun setHiddenLiveGroups(context: Context, groups: Set<String>) {
+        prefs(context).edit().putStringSet("hidden_live_groups", groups.toSet()).apply()
+    }
     fun preferTurkish(context: Context) = prefs(context).getBoolean("prefer_turkish", true)
     fun setPreferTurkish(context: Context, value: Boolean) { prefs(context).edit().putBoolean("prefer_turkish", value).apply() }
     fun fillScreen(context: Context) = prefs(context).getBoolean("fill_screen", false)
@@ -4741,8 +4757,8 @@ private fun IptvPlayerScreen(
                 }
             }
         }
-        if (overlayVisible) {
-            // Yayın bilgisi HUD'u: video kapanmadan kanal ve program bilgisi görünür.
+        if (overlayVisible && selectedKind != "live") {
+            // Film ve dizi oynatıcısında ayrıntılı kontrol paneli korunur.
             Row(
                 Modifier.align(Alignment.TopEnd)
                     .padding(start = if (selectedKind == "live") 204.dp else 350.dp, top = 16.dp, end = 18.dp)
@@ -5196,7 +5212,227 @@ private fun IptvPlayerScreen(
                         showSleepDialog = true
                     }
                 }
+            if (overlayVisible && selectedKind == "live") {
+                IptvBeleşLiveOverlay(
+                    entry, playerChannelGroups, playerChannelGroup,
+                    { playerChannelGroup = it },
+                    playerFilteredItems.filter { it.kind == "live" }, favorites,
+                    currentEpgProgram, nextEpgProgram, playerChannelQuery,
+                    { playerChannelQuery = it }, selectChannel,
+                    { onFavorite(entry.id, entry.sourceId) },
+                    { stepPlayback(-1) }, { stepPlayback(1) },
+                    { showProgramInfo = true },
+                    {
+                        muted = !muted
+                        audio.adjustStreamVolume(
+                            android.media.AudioManager.STREAM_MUSIC,
+                            if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
+                            android.media.AudioManager.FLAG_SHOW_UI
+                        )
+                        volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                        volumeVisible = true
+                    },
+                    muted,
+                    {
+                        TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
+                            .setShowDisableOption(true).build().show()
+                    },
+                    {
+                        TrackSelectionDialogBuilder(context, "Ses dili", exoPlayer, C.TRACK_TYPE_AUDIO)
+                            .setShowDisableOption(false).build().show()
+                    },
+                    {
+                        val videoGroups = trackSelector.currentMappedTrackInfo?.getTrackGroups(C.TRACK_TYPE_VIDEO)
+                        if (videoGroups == null || videoGroups.length == 0) showQualityInfo = true
+                        else TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
+                            .setShowDisableOption(false).build().show()
+                    },
+                    { showSleepDialog = true }, sleepMinutes > 0,
+                    { overlayVisible = false }
+                )
+            }
+
             } 
+        }
+    }
+}
+
+
+@Composable
+private fun IptvBeleşLiveOverlay(
+    entry: IptvEntry,
+    groups: List<String>,
+    selectedGroup: String,
+    onGroupSelected: (String) -> Unit,
+    channels: List<IptvEntry>,
+    favorites: Set<String>,
+    currentProgram: IptvProgram?,
+    nextProgram: IptvProgram?,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSelectChannel: (IptvEntry) -> Unit,
+    onFavorite: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onProgramInfo: () -> Unit,
+    onMute: () -> Unit,
+    muted: Boolean,
+    onSubtitles: () -> Unit,
+    onAudio: () -> Unit,
+    onQuality: () -> Unit,
+    onSleep: () -> Unit,
+    sleepActive: Boolean,
+    onClose: () -> Unit
+) {
+    val accent = LocalTheme.current.hues.a
+    val width = LocalConfiguration.current.screenWidthDp
+    val categoryColors = listOf(
+        Color(0xFF159B8C), Color(0xFFE58A16), Color(0xFFD4A900),
+        Color(0xFFB33F87), Color(0xFF397FB8), Color(0xFF249B67),
+        Color(0xFF7955B7), Color(0xFFC65C25), Color(0xFF377D87)
+    )
+    val timeFormat = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.align(Alignment.TopStart).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color(0xD9000000), Color.Transparent)))
+                .padding(horizontal = if (width >= 1200) 30.dp else 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                if (entry.logo.isNotBlank()) {
+                    AsyncImage(model = entry.logo, contentDescription = entry.name,
+                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(entry.name, color = Color(0xFFFFD83D), fontSize = 17.sp, fontWeight = FontWeight.Black,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Şimdi: ${currentProgram?.title ?: "Program bilgisi yok"}",
+                        color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Sonra: ${nextProgram?.title ?: "Program bilgisi yok"}",
+                        color = Color.White.copy(alpha = .78f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text("▣  Görüntü: Orijinal", color = Color.White, fontSize = 10.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x990A1420))
+                        .padding(horizontal = 10.dp, vertical = 7.dp))
+            }
+        }
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000), Color(0xF20A1018))))
+                .padding(horizontal = if (width >= 1200) 22.dp else 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            if (currentProgram != null) {
+                val progress = ((System.currentTimeMillis() - currentProgram.startMillis).toFloat() /
+                    (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("◀ ${timeFormat.format(java.util.Date(currentProgram.startMillis))}",
+                        color = Color.White, fontSize = 8.sp)
+                    Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .35f))) {
+                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Color(0xFFE13B32), CircleShape))
+                    }
+                    Text("${timeFormat.format(java.util.Date(currentProgram.endMillis))} ▶",
+                        color = Color.White, fontSize = 8.sp)
+                    Text("● CANLI", color = Color(0xFFFF554C), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                groups.forEachIndexed { index, group ->
+                    val color = categoryColors[index % categoryColors.size]
+                    FocusBox(
+                        modifier = Modifier.height(31.dp),
+                        shape = RoundedCornerShape(4.dp),
+                        selected = selectedGroup == group,
+                        onClick = { onGroupSelected(group) }
+                    ) { focused ->
+                        Box(Modifier.background(
+                            if (selectedGroup == group || focused) color else color.copy(alpha = .72f)
+                        ).padding(horizontal = 12.dp, vertical = 7.dp)) {
+                            Text(group.uppercase(), color = Color.White, fontSize = 8.sp,
+                                fontWeight = FontWeight.Black, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = query, onValueChange = onQueryChange,
+                    modifier = Modifier.width(if (width >= 1200) 150.dp else 112.dp).height(48.dp),
+                    singleLine = true, placeholder = { Text("Ara", fontSize = 9.sp) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(14.dp)) },
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 9.sp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = accent, unfocusedBorderColor = Color.White.copy(alpha = .25f),
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                    )
+                )
+                LazyRow(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(channels, key = { it.sourceId + "|" + it.id }) { channel ->
+                        val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
+                        FocusBox(
+                            modifier = Modifier.width(if (width >= 1200) 112.dp else 88.dp).height(50.dp),
+                            shape = RoundedCornerShape(7.dp),
+                            selected = selected,
+                            onClick = { onSelectChannel(channel) }
+                        ) { focused ->
+                            Row(
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                                    .background(if (selected || focused) accent.copy(alpha = .24f) else Color(0xB817202C))
+                                    .border(if (selected || focused) 2.dp else 1.dp,
+                                        if (selected || focused) accent else Color.White.copy(alpha = .10f),
+                                        RoundedCornerShape(7.dp))
+                                    .padding(horizontal = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                if (channel.logo.isNotBlank()) {
+                                    AsyncImage(model = channel.logo, contentDescription = channel.name,
+                                        modifier = Modifier.size(31.dp).clip(RoundedCornerShape(5.dp)),
+                                        contentScale = ContentScale.Fit)
+                                } else {
+                                    Icon(Icons.Rounded.LiveTv, null, tint = Color.White, modifier = Modifier.size(25.dp))
+                                }
+                                Text(channel.name, color = Color.White, fontSize = 8.sp,
+                                    fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IptvPlayerAction("◀ ÖNCEKİ", false) { onPrevious() }
+                IptvPlayerAction("SONRAKİ ▶", false) { onNext() }
+                IptvPlayerAction(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★ FAVORİ" else "☆ FAVORİ",
+                    IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) { onFavorite() }
+                IptvPlayerAction("YAYIN BİLGİSİ", false) { onProgramInfo() }
+                IptvPlayerAction(if (muted) "SESİ AÇ" else "SESSİZ", muted) { onMute() }
+                IptvPlayerAction("ALTYAZI", false) { onSubtitles() }
+                IptvPlayerAction("SES DİLİ", false) { onAudio() }
+                IptvPlayerAction("KALİTE", false) { onQuality() }
+                IptvPlayerAction(if (sleepActive) "UYKU AÇIK" else "UYKU", sleepActive) { onSleep() }
+                IptvPlayerAction("KAPAT", false) { onClose() }
+            }
         }
     }
 }

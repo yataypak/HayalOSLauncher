@@ -89,6 +89,29 @@ internal fun LiveTvExperience(
     var readyCategory by remember { mutableStateOf("Tümü") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
+    val playItem: (IptvEntry) -> Unit = { item ->
+        if (item.kind == "live") IptvPreferences.setLastLiveChannel(context, item.sourceId, item.id)
+        onPlay(item)
+    }
+    var autoResumeAttempted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(entries, settingsOnly) {
+        if (!settingsOnly && !autoResumeAttempted && IptvPreferences.autoPlay(context)) {
+            val last = IptvPreferences.lastLiveChannel(context)
+            if (last == null) {
+                autoResumeAttempted = true
+            } else {
+                val previousChannel = entries.firstOrNull {
+                    it.kind == "live" && it.sourceId == last.first && it.id == last.second
+                }
+                if (previousChannel != null) {
+                    autoResumeAttempted = true
+                    playItem(previousChannel)
+                }
+            }
+        }
+    }
+    var hiddenLiveGroups by remember { mutableStateOf(IptvPreferences.hiddenLiveGroups(context)) }
+    var showCategoryManager by remember { mutableStateOf(false) }
     var pluginRepoInput by rememberSaveable { mutableStateOf("") }
     var pluginRepoMessage by remember { mutableStateOf("") }
     var pluginRepoBusy by remember { mutableStateOf(false) }
@@ -160,7 +183,7 @@ internal fun LiveTvExperience(
     }
     val visible = if(selectedSeries != null) {
         entries.filter { it.kind == "episode" && it.seriesId == selectedSeries?.seriesId && it.sourceId == selectedSeries?.sourceId }
-    } else remember(entries, route, search, group, favorites, sourceFilter, sortAscending) {
+    } else remember(entries, route, search, group, favorites, sourceFilter, sortAscending, hiddenLiveGroups) {
         val filtered = entries.filter { e ->
             val kind = when(route) {
                 LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
@@ -171,7 +194,8 @@ internal fun LiveTvExperience(
             }
             kind && (search.isBlank() || e.name.contains(search, true) || e.group.contains(search, true)) &&
                 (group == "Tümü" || e.group.equals(group, true)) &&
-                (sourceFilter == "Tümü" || e.sourceId == sourceFilter)
+                (sourceFilter == "Tümü" || e.sourceId == sourceFilter) &&
+                !(route == LiveRoute.LIVE && e.group in hiddenLiveGroups)
         }
         if (sortAscending) filtered.sortedBy { it.name.lowercase() } else filtered.sortedByDescending { it.name.lowercase() }
     }
@@ -187,7 +211,7 @@ internal fun LiveTvExperience(
     }
 
 
-    val topRoutes = listOf(LiveRoute.HOME, LiveRoute.LIVE, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SETTINGS)
+    val topRoutes = listOf(LiveRoute.HOME, LiveRoute.LIVE, LiveRoute.GUIDE, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SETTINGS)
     val routeKind = when(route) {
         LiveRoute.LIVE, LiveRoute.GUIDE -> "live"
         LiveRoute.MOVIES -> "movie"
@@ -229,11 +253,68 @@ internal fun LiveTvExperience(
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveChip("TÜMÜ", group == "Tümü", accent) { group = "Tümü" }
-                    categoryGroups.forEach { category ->
+                    categoryGroups.filterNot { route == LiveRoute.LIVE && it in hiddenLiveGroups }.forEach { category ->
                         val label = localizedLiveCategory(category).first
                         LiveChip(label.uppercase(), group == category, accent) { group = category }
                     }
+                    if (route == LiveRoute.LIVE) LiveAction("KATEGORİLER", Icons.Rounded.Tune, accent) { showCategoryManager = true }
                 }
+            }
+            if (showCategoryManager) {
+                AlertDialog(
+                    onDismissRequest = { showCategoryManager = false },
+                    containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
+                    title = { Text("Kanal kategorileri", color = Color.White, fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(
+                            Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text("Gizlemek istediğin kategorileri seç. Seçimlerin bu cihazda saklanır.",
+                                color = mutedText, fontSize = 9.sp)
+                            categoryGroups.forEach { category ->
+                                val hidden = category in hiddenLiveGroups
+                                FocusBox(
+                                    Modifier.fillMaxWidth().height(38.dp),
+                                    RoundedCornerShape(8.dp),
+                                    selected = !hidden,
+                                    onClick = {
+                                        hiddenLiveGroups = if (hidden) hiddenLiveGroups - category else hiddenLiveGroups + category
+                                        IptvPreferences.setHiddenLiveGroups(context, hiddenLiveGroups)
+                                        if (!hidden && group == category) group = "Tümü"
+                                    }
+                                ) { focused ->
+                                    Row(
+                                        Modifier.fillMaxSize().background(
+                                            if (focused) accent.copy(alpha = .16f) else Color.Transparent
+                                        ).padding(horizontal = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(if (hidden) "○" else "●",
+                                            color = if (hidden) mutedText else accent, fontSize = 13.sp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(localizedLiveCategory(category).first,
+                                            color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                        Text(if (hidden) "GİZLİ" else "GÖRÜNÜR",
+                                            color = if (hidden) mutedText else accent, fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showCategoryManager = false }) {
+                            Text("Tamam", color = accent)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            hiddenLiveGroups = emptySet()
+                            IptvPreferences.setHiddenLiveGroups(context, emptySet())
+                        }) { Text("Tümünü göster", color = Color.White) }
+                    }
+                )
             }
 
             when(route) {
@@ -276,7 +357,7 @@ internal fun LiveTvExperience(
                                 } else {
                                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         items(homeChannels, key = { it.sourceId + "|" + it.id }) { item ->
-                                            FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { onPlay(item) }) { focused ->
+                                            FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { playItem(item) }) { focused ->
                                                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     Icon(Icons.Rounded.LiveTv, null, tint = if (focused) accent else mutedText, modifier = Modifier.size(17.dp))
@@ -474,9 +555,9 @@ internal fun LiveTvExperience(
                 else -> {
                     if(selectedSeries != null) {
                         LiveSeriesDetail(series=selectedSeries!!,episodes=visible,loading=loading,accent=accent,
-                            onBack={selectedSeries=null},onPlay=onPlay)
+                            onBack={selectedSeries=null},onPlay=playItem)
                     } else if(route == LiveRoute.GUIDE) {
-                        LiveGuideTimeline(entries=visible,programs=programs,nowMillis=nowMillis,accent=accent,onPlay=onPlay)
+                        LiveGuideTimeline(entries=visible,programs=programs,nowMillis=nowMillis,accent=accent,onPlay=playItem)
                     } else {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -497,7 +578,7 @@ internal fun LiveTvExperience(
                                 .border(1.dp,Color.White.copy(alpha=.10f),RoundedCornerShape(17.dp))
                                 .clickable {
                                     if(heroItem.kind=="series") { selectedSeries=heroItem; onLoadEpisodes(heroItem) }
-                                    else onPlay(heroItem)
+                                    else playItem(heroItem)
                                 }.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
                                 Box(Modifier.width(if(compact) 62.dp else 118.dp).fillMaxHeight()
                                     .clip(RoundedCornerShape(11.dp)).background(themeColor(Color(0xFF07111E), LocalTheme.current)),contentAlignment=Alignment.Center) {
@@ -514,7 +595,7 @@ internal fun LiveTvExperience(
                                         color=mutedText,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 }
                                 LiveAction(if(heroItem.kind=="live") "İZLE" else "AÇ",Icons.Rounded.PlayArrow,accent) {
-                                    if(heroItem.kind=="series") { selectedSeries=heroItem; onLoadEpisodes(heroItem) } else onPlay(heroItem)
+                                    if(heroItem.kind=="series") { selectedSeries=heroItem; onLoadEpisodes(heroItem) } else playItem(heroItem)
                                 }
                             }
                         }
@@ -558,7 +639,7 @@ internal fun LiveTvExperience(
                                         }
                                         if(next!=null) Text("SONRAKI  ${next.title}",color=mutedText,fontSize=8.sp,maxLines=1,modifier=Modifier.widthIn(max=170.dp))
                                         LiveAction(if(IptvVault.isFavorite(favorites,item.id,item.sourceId)) "★" else "☆",null,Color(0xFFFFD36F)) { onFavorite(item.id,item.sourceId) }
-                                        LiveAction("İZLE",Icons.Rounded.PlayArrow,accent) { onPlay(item) }
+                                        LiveAction("İZLE",Icons.Rounded.PlayArrow,accent) { playItem(item) }
                                     }
                                 }
                             }
@@ -572,7 +653,7 @@ internal fun LiveTvExperience(
                                         .border(if(posterFocused) 2.dp else 1.dp,if(posterFocused) accent else Color.White.copy(alpha=.07f),RoundedCornerShape(15.dp))
                                         .clickable {
                                             previewKey=item.sourceId+"|"+item.id
-                                            if(item.kind=="series") { selectedSeries=item; onLoadEpisodes(item) } else onPlay(item)
+                                            if(item.kind=="series") { selectedSeries=item; onLoadEpisodes(item) } else playItem(item)
                                         }.onFocusChanged { posterFocused = it.isFocused }
                                         .focusable()
                                         .padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -640,7 +721,7 @@ internal fun LiveTvExperience(
                         }
                     },
                     confirmButton = {
-                        TextButton(onClick = { selectedChannelDetail = null; onPlay(channel) }) {
+                        TextButton(onClick = { selectedChannelDetail = null; playItem(channel) }) {
                             Text("Şimdi izle", color = accent)
                         }
                     },
