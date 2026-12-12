@@ -2092,8 +2092,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                 item {
                     GuideScreenshotCard(
                         modifier = Modifier.width(screenshotWidth),
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
                         title = "Gerçek ekran • Güncelleme Merkezi",
                         caption = "Uygulama içindeki Güncelleme Merkezi ve sürüm notları ekranı.",
                         assetName = "guncelleme-merkezi.webp",
