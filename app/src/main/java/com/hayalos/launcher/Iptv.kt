@@ -1985,7 +1985,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
                 onSelect = { item ->
                     val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                    if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type in setOf("xtream", "stremio")) {
+                    if (itemSource != null && item.kind == "series" && item.seriesId.isNotBlank() && itemSource.type in setOf("xtream", "stremio")) {
                         scope.launch {
                             loading = true
                             val episodeResult = runCatching {
