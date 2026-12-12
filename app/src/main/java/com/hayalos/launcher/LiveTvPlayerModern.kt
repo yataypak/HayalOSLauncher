@@ -418,17 +418,9 @@ internal fun LiveTvCinemaPlayerModern(
                         Text(nowProgram?.title ?: "Şu anda yayın bilgisi yok", color = Color.White.copy(alpha = .72f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (nextProgram != null) Text("Sıradaki: ${nextProgram.title}", color = Color.White.copy(alpha = .48f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    ModernPlayerAction(if (isLiveContent) "KANALLAR" else "İÇERİKLER", Icons.Rounded.List, accent, Modifier.focusRequester(firstControlFocus)) { openChannelPanel() }
-                    Spacer(Modifier.width(8.dp))
                     ModernPlayerAction(if (isFavorite) "FAVORİDE" else "FAVORİ", if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
                         onFavorite(entry.id, entry.sourceId)
                         revealControls()
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    ModernPlayerAction("AYARLAR", Icons.Rounded.Tune, accent) {
-                        settingsPanelVisible = true
-                        controlsVisible = true
-                        activityToken++
                     }
                     Spacer(Modifier.width(8.dp))
                     ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent, onClick = onBack)
@@ -439,7 +431,7 @@ internal fun LiveTvCinemaPlayerModern(
                         color = Color.White.copy(alpha = .58f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                     Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ModernPlayerAction(if (isLiveContent) "KANAL LİSTESİ" else "İÇERİK LİSTESİ", Icons.Rounded.List, accent) { openChannelPanel() }
+                        ModernPlayerAction(if (isLiveContent) "KANAL LİSTESİ" else "İÇERİK LİSTESİ", Icons.Rounded.List, accent, Modifier.focusRequester(firstControlFocus)) { openChannelPanel() }
                         if (!isLiveContent) {
                             ModernPlayerAction("10 SN GERİ", Icons.Rounded.Replay10, accent) {
                                 player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
