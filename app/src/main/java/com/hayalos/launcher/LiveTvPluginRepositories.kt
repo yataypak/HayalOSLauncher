@@ -386,9 +386,9 @@ internal object LiveTvPluginRepositories {
                     val target = when (value) {
                         is String -> value
                         is JSONObject -> sequenceOf(
-                            entry.optString("url"),
-                            entry.optString("repoUrl"),
-                            entry.optString("manifest")
+                            value.optString("url"),
+                            value.optString("repoUrl"),
+                            value.optString("manifest")
                         ).firstOrNull { it.startsWith("https://", true) }.orEmpty()
                         else -> ""
                     }.trim()
