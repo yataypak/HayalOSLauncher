@@ -807,7 +807,7 @@ internal fun LiveTvExperience(
                             }
                         }
                         Text(
-                            "Not: Netflix, Prime Video, Disney+ ve benzeri DRM/oturum korumalı servislerin özel içerikleri açık M3U veya Stremio kaynağı değildir. Bu pencere yalnızca HayalOS'un yerel oynatabildiği kaynakları listeler.",
+                            "TiviMate, Kodi, OTT Navigator, Televizo ve IPTV Smarters listeleri M3U / Xtream bağlantısıyla buradan eklenir. CloudStream / Nuvio eklenti depoları ile Netflix, Prime Video ve Disney+ gibi DRM korumalı servisler bu oynatma protokolleri değildir; oynatılabilir kaynak olarak gösterilmez.",
                             color = mutedText, fontSize = 7.sp, lineHeight = 10.sp
                         )
                     }
