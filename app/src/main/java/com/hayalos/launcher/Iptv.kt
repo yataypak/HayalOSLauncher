@@ -173,8 +173,24 @@ internal data class IptvProgram(
     val channelId: String,
     val title: String,
     val startMillis: Long,
-    val endMillis: Long
+    val endMillis: Long,
+    val channelName: String = ""
 )
+
+private fun normalizeEpgChannelName(value: String): String =
+    java.text.Normalizer.normalize(value.trim().lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace("\\p{M}+".toRegex(), "")
+        .replace("[^a-z0-9]+".toRegex(), "")
+
+internal fun epgMatchesChannel(entry: IptvEntry, program: IptvProgram): Boolean {
+    if (entry.epgId.isNotBlank() && program.channelId.equals(entry.epgId.trim(), true)) return true
+    if (program.channelId.equals(entry.name.trim(), true) || program.channelName.equals(entry.name.trim(), true)) return true
+    val channelName = normalizeEpgChannelName(entry.name)
+    return channelName.isNotBlank() && (
+        normalizeEpgChannelName(program.channelId) == channelName ||
+        normalizeEpgChannelName(program.channelName) == channelName
+    )
+}
 
 internal data class IptvEntry(
     val id: String,
@@ -964,7 +980,10 @@ internal object IptvRepository {
         val parser = android.util.Xml.newPullParser()
         parser.setInput(StringReader(xml))
         val result = ArrayList<IptvProgram>()
+        val channelNames = HashMap<String, String>()
+        var xmlChannelId = ""
         var channel = ""
+        var channelName = ""
         var title = ""
         var start = ""
         var stop = ""
@@ -972,21 +991,31 @@ internal object IptvRepository {
         while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
             when (event) {
                 org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name.lowercase()) {
+                    "channel" -> xmlChannelId = parser.getAttributeValue(null, "id").orEmpty()
+                    "display-name" -> if (xmlChannelId.isNotBlank()) {
+                        val displayName = parser.nextText().trim()
+                        if (displayName.isNotBlank()) channelNames[xmlChannelId] = displayName
+                    }
                     "programme" -> {
                         channel = parser.getAttributeValue(null, "channel").orEmpty()
+                        channelName = channelNames[channel].orEmpty()
                         start = parser.getAttributeValue(null, "start").orEmpty()
                         stop = parser.getAttributeValue(null, "stop").orEmpty()
                         title = ""
                     }
                     "title" -> if (channel.isNotBlank()) title = parser.nextText().trim()
                 }
-                org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name.equals("programme", true)) {
-                    val startMs = parseXmlTvDate(start)
-                    val endMs = parseXmlTvDate(stop)
-                    if (channel.isNotBlank() && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
-                        result.add(IptvProgram(channel, title, startMs, endMs))
+                org.xmlpull.v1.XmlPullParser.END_TAG -> when (parser.name.lowercase()) {
+                    "channel" -> xmlChannelId = ""
+                    "programme" -> {
+                        val startMs = parseXmlTvDate(start)
+                        val endMs = parseXmlTvDate(stop)
+                        if (channel.isNotBlank() && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
+                            result.add(IptvProgram(channel, title, startMs, endMs, channelName))
+                        }
+                        channel = ""
+                        channelName = ""
                     }
-                    channel = ""
                 }
             }
             event = parser.next()
@@ -3256,8 +3285,7 @@ private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset
     calendar.add(Calendar.DAY_OF_YEAR, 1)
     val dayEnd = calendar.timeInMillis
     val matching = programs.filter {
-        ((entry.epgId.isNotBlank() && it.channelId.equals(entry.epgId, true)) ||
-            (entry.epgId.isBlank() && it.channelId.equals(entry.name.trim(), true))) &&
+        epgMatchesChannel(entry, it) &&
             it.startMillis < dayEnd && it.endMillis > dayStart
     }.sortedBy { it.startMillis }
     if (dayOffset == 0) {
