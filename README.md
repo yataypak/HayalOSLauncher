@@ -320,3 +320,15 @@ GitHub Actions, <code>4.2.0</code> dalındaki güncellemelerde debug APK derleme
 [Tam kullanım rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md)
 
 </div>
+
+
+## Live TV provider engines
+
+The Live TV source center integrates M3U/M3U8 and Xtream playlists (including TiviMate-compatible
+sources), Stremio add-on manifests/catalogs, and a Nuvio-style JavaScript provider runtime.
+CloudStream CS3 repositories are supported through the GPL-3.0 CloudStream API compatibility layer.
+Repositories and third-party providers are downloaded on demand after the user selects a source;
+provider code is not bundled in the release APK.
+
+Third-party plugins are executable code. Install only repositories you trust. DRM-protected services
+and private subscription catalogs are not converted into public streams.

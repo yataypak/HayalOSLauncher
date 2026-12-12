@@ -1,5 +1,24 @@
 # Third-party notices
 
+## GPL-3.0 provider integration
+
+HayalOS is distributed under the GNU General Public License v3. The Live TV JavaScript provider
+runtime is adapted from NuvioTV (NuvioMedia contributors):
+https://github.com/NuvioMedia/NuvioTV
+
+The CloudStream compatibility integration uses the published CloudStream plugin API:
+https://github.com/recloudstream/cloudstream
+
+Adapted components and the combined HayalOS work are distributed under GPL-3.0. See [LICENSE](LICENSE).
+Third-party providers are downloaded only after the user selects a repository; provider code is not
+bundled into the HayalOS APK. Each provider remains the responsibility of its authors.
+
+## QuickJS-KT
+
+HayalOS uses QuickJS-KT Android to execute Nuvio-style JavaScript providers:
+https://github.com/dokar3/quickjs-kt
+The upstream library is separately licensed; retain its license notice with its distribution.
+
 ## TV Launcher theme model
 
 HayalOS adapts the eight-background theme model and remote-first TV presentation patterns from
