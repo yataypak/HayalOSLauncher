@@ -825,7 +825,7 @@ internal fun normalizeIptvCategory(raw: String): String {
         if (!repaired.isNullOrBlank() && repaired.count { it == '�' } < value.count { it == '�' }) value = repaired
     }
     val normalizedLower = value.lowercase(Locale.ROOT).replace('_', ' ').replace('-', ' ').trim()
-    aliases.firstOrNull { (terms, _) -> terms.any { term -> normalizedLower == term || normalizedLower.endsWith(" $term") || normalizedLower.startsWith("$term ") } }?.let { return it.second }
+    aliases.firstOrNull { (terms, _) -> terms.any { term -> Regex("(^|[^a-z0-9])" + Regex.escape(term) + "($|[^a-z0-9])").containsMatchIn(normalizedLower) } }?.let { return it.second }
     return value.take(80).ifBlank { "Diğer" }
 }
 
