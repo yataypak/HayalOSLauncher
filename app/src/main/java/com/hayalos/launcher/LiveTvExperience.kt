@@ -109,7 +109,9 @@ internal fun LiveTvExperience(
                 val inspection = LiveTvPluginRepositories.inspect(address)
                 LiveTvPluginRepositories.save(context, inspection.repository)
                 savedPluginRepositories = LiveTvPluginRepositories.read(context)
-                discoveredPluginRepositories = inspection.discoveredRepositories
+                if (inspection.repository.format == "JSON listesi") {
+                    discoveredPluginRepositories = inspection.discoveredRepositories
+                }
                 pluginRepoMessage = "Doğrulandı: ${inspection.repository.name} • ${inspection.repository.platform} • ${inspection.repository.providerCount} kayıt. Depo kaydedildi; sağlayıcı çalıştırma motoru henüz etkin değil."
             } catch (error: Exception) {
                 pluginRepoMessage = error.message ?: "Depo doğrulanamadı."
