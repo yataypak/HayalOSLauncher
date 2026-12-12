@@ -1640,6 +1640,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
+        // Ana ekrandaki Kanallar rafı, HayTv Player kaynakları bağlanana kadar
+        // sahte kanal üretmez; kullanıcıyı doğrudan kanal oynatıcısına götürür.
+        MosaicChannelShelf(compact = compact, accent = accent) { ui.go("haytv") }
+        MosaicShelfDivider()
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider()
@@ -1803,6 +1807,43 @@ private fun turkishShelfCardLabel(rawLabel: String, fallbackKind: String): Strin
         "movie" -> "FİLMLER"
         "series" -> "DİZİLER"
         else -> turkishPosterKindLabel(rawLabel).ifBlank { turkishPosterKindLabel(fallbackKind) }
+    }
+}
+
+@Composable
+private fun MosaicChannelShelf(compact: Boolean, accent: Color, onOpen: () -> Unit) {
+    val glassTheme = LocalTheme.current.id == "glass-label"
+    val titleColor = if (glassTheme) LocalTheme.current.hues.a else accent
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("KANALLAR", color = Color.White, fontSize = if (compact) 10.sp else 12.sp,
+                fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f).height(1.dp).background(
+                Brush.horizontalGradient(listOf(titleColor.copy(alpha = .65f), Color.White.copy(alpha = .08f), Color.Transparent))))
+            Text("HayTv Player", color = Color(0xFFB8C3D2), fontSize = 8.sp)
+        }
+        FocusBox(
+            Modifier.fillMaxWidth().height(if (compact) 43.dp else 52.dp),
+            RoundedCornerShape(11.dp), onClick = onOpen
+        ) { focused ->
+            Row(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                    .background(if (focused) titleColor.copy(alpha = .20f) else Color.White.copy(alpha = .045f))
+                    .border(1.dp, if (focused) titleColor else Color.White.copy(alpha = .12f), RoundedCornerShape(11.dp))
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.PlayArrow, null, tint = titleColor, modifier = Modifier.size(21.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Text("Kanal listeni aç", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Kaynak eklediğinde favori kanalların burada görünecek",
+                        color = Color(0xFFAFBAC9), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Rounded.PlayArrow, null, tint = if (focused) Color.White else Color(0xFF9BA8B9))
+            }
+        }
     }
 }
 
@@ -2243,6 +2284,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
+                HayalTopNavItem("HayTv", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.0f)) { ui.go("haytv") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
                 FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
                     .height(if (ultraTiny) 34.dp else 40.dp),
