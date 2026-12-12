@@ -3031,12 +3031,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                         TextButton(onClick = {
                                             var next = hiddenItems
                                             selectedVisible.forEach { item ->
-                                                if (!IptvVault.isHidden(next, item.id, item.sourceId))
+                                                val currentlyHidden = IptvVault.isHidden(next, item.id, item.sourceId)
+                                                if (showHiddenItems && currentlyHidden || !showHiddenItems && !currentlyHidden)
                                                     next = IptvVault.toggleHidden(context, item.id, item.sourceId)
                                             }
                                             hiddenItems = next
                                             selectedEntryKeys = emptySet()
-                                        }) { Text("Gizle", fontSize = 9.sp) }
+                                        }) { Text(if (showHiddenItems) "Gizliden çıkar" else "Gizle", fontSize = 9.sp) }
                                         TextButton(onClick = { selectedEntryKeys = emptySet() }) {
                                             Text("Temizle", fontSize = 9.sp)
                                         }
