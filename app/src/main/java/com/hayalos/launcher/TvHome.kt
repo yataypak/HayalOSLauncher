@@ -58,6 +58,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1288,6 +1290,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var availableLiveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var preferredGenres by remember { mutableStateOf(emptyList<String>()) }
     var watchedTitles by remember { mutableStateOf(emptySet<String>()) }
+    var tvListingsGranted by remember {
+        mutableStateOf(context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED)
+    }
+    val tvListingsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        tvListingsGranted = granted
+    }
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
 
@@ -1732,6 +1742,37 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        if (!tvListingsGranted) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = .045f))
+                    .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("UYGULAMA KATALOG ÖNERİLERİ", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Netflix, Prime Video ve diğer uygulamaların Android TV'ye yayınladığı poster/önerileri okuyabilmek için izin ver.",
+                        color = Color(0xFFB5C4D2), fontSize = 7.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                FocusBox(Modifier.width(94.dp).height(30.dp), RoundedCornerShape(8.dp), onClick = {
+                    tvListingsPermissionLauncher.launch("android.permission.READ_TV_LISTINGS")
+                }) { focused ->
+                    Box(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                            .background(if (focused) accent.copy(alpha = .35f) else accent.copy(alpha = .16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("İZİN VER", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
