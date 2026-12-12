@@ -24,10 +24,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import org.json.JSONArray
+import org.json.JSONObject
 
 private enum class BeleTab(val label: String) {
     HOME("Ana panel"), CHANNELS("Kanallar"), MOVIES("Filmler"), SERIES("Diziler"),
-    FAVORITES("Favoriler"), GUIDE("TV rehberi"), RADIO("Radyo"), SOURCES("Kaynaklar"), SETTINGS("IPTV ayarları")
+    FAVORITES("Favoriler"), PLAYLISTS("Listelerim"), GUIDE("TV rehberi"), RADIO("Radyo"), SOURCES("Kaynaklar"), SETTINGS("IPTV ayarları")
 }
 
 @Composable
@@ -51,6 +53,11 @@ internal fun LiveTvExperience(
     var radioBlackout by remember { mutableStateOf(prefs.getBoolean("radio_blackout", true)) }
     var startFavorites by remember { mutableStateOf(prefs.getBoolean("start_favorites", false)) }
     var sleepTimer by remember { mutableIntStateOf(prefs.getInt("sleep_timer", 0)) }
+    var playlists by remember { mutableStateOf(readBelePlaylists(prefs.getString("custom_playlists", "{}").orEmpty())) }
+    var activePlaylist by rememberSaveable { mutableStateOf("") }
+    var playlistName by rememberSaveable { mutableStateOf("") }
+    var playlistBuilder by rememberSaveable { mutableStateOf(false) }
+    var selectedForPlaylist by remember { mutableStateOf(setOf<String>()) }
     val accent = LocalTheme.current.hues.a
     val panel = Color(0xFF121C29)
     val muted = Color(0xFF91A0B2)
@@ -61,6 +68,7 @@ internal fun LiveTvExperience(
         BeleTab.SERIES -> if (selectedSeries == null) entries.filter { it.kind == "series" } else entries.filter { it.kind == "episode" && it.seriesId == selectedSeries?.seriesId && it.sourceId == selectedSeries?.sourceId }
         BeleTab.RADIO -> radios
         BeleTab.FAVORITES -> entries.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) || (it.sourceId + "|" + it.id) in radioFavorites }
+        BeleTab.PLAYLISTS -> if (playlistBuilder || activePlaylist.isBlank()) entries else entries.filter { (it.sourceId + "|" + it.id) in playlists[activePlaylist].orEmpty() }
         else -> tv
     }
     val groups = remember(catalog) { listOf("Tümü") + catalog.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
@@ -131,7 +139,41 @@ internal fun LiveTvExperience(
                         }
                     }
                 }
-                BeleTab.CHANNELS, BeleTab.MOVIES, BeleTab.SERIES, BeleTab.FAVORITES, BeleTab.RADIO -> {
+                BeleTab.CHANNELS, BeleTab.MOVIES, BeleTab.SERIES, BeleTab.FAVORITES, BeleTab.PLAYLISTS, BeleTab.RADIO -> {
+                    if (tab == BeleTab.PLAYLISTS) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(panel).padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                OutlinedTextField(playlistName, { playlistName = it }, Modifier.weight(1f), singleLine = true,
+                                    label = { Text("Yeni liste adı") }, placeholder = { Text("Örn. Spor kanallarım") })
+                                Button(onClick = { playlistBuilder = true; activePlaylist = ""; selectedForPlaylist = emptySet() },
+                                    colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text("OLUŞTUR") }
+                                if (playlistBuilder) TextButton(onClick = {
+                                    val name = playlistName.trim()
+                                    if (name.isNotBlank() && selectedForPlaylist.isNotEmpty()) {
+                                        playlists = playlists + (name to selectedForPlaylist)
+                                        prefs.edit().putString("custom_playlists", writeBelePlaylists(playlists)).apply()
+                                        activePlaylist = name
+                                        playlistBuilder = false
+                                        playlistName = ""
+                                        selectedForPlaylist = emptySet()
+                                    }
+                                }) { Text("KAYDET") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                playlists.keys.sorted().forEach { name ->
+                                    TextButton(onClick = { activePlaylist = name; playlistBuilder = false; selectedForPlaylist = emptySet() }) {
+                                        Text(if (activePlaylist == name && !playlistBuilder) "✓ $name" else name, color = accent, fontSize = 9.sp)
+                                    }
+                                }
+                                if (activePlaylist.isNotBlank() && !playlistBuilder) TextButton(onClick = {
+                                    playlists = playlists - activePlaylist
+                                    prefs.edit().putString("custom_playlists", writeBelePlaylists(playlists)).apply()
+                                    activePlaylist = ""
+                                }) { Text("LİSTEYİ SİL", color = Color(0xFFFF8A80), fontSize = 8.sp) }
+                            }
+                            Text(if (playlistBuilder) "Listene eklemek istediğin kanalları/içerikleri seç." else if (activePlaylist.isBlank()) "Kendi listen için OLUŞTUR'a dokun." else "$activePlaylist • ${playlists[activePlaylist].orEmpty().size} içerik", color = muted, fontSize = 9.sp)
+                        }
+                    }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(search, { search = it }, Modifier.weight(1f), singleLine = true,
                             placeholder = { Text("Ara…") }, leadingIcon = { Icon(Icons.Rounded.Search, null) })
@@ -174,7 +216,16 @@ internal fun LiveTvExperience(
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2736)),
                                         verticalAlignment = Alignment.CenterVertically) {
                                         EntryRow(item, accent, muted, Modifier.weight(1f)) {
-                                            if (item.kind == "series") { selectedSeries = item; onLoadEpisodes(item) } else onPlay(item)
+                                            if (tab == BeleTab.PLAYLISTS && playlistBuilder) {
+                                                val key = item.sourceId + "|" + item.id
+                                                selectedForPlaylist = if (key in selectedForPlaylist) selectedForPlaylist - key else selectedForPlaylist + key
+                                            } else if (item.kind == "series") { selectedSeries = item; onLoadEpisodes(item) } else onPlay(item)
+                                        }
+                                        if (tab == BeleTab.PLAYLISTS && playlistBuilder) {
+                                            Checkbox(checked = (item.sourceId + "|" + item.id) in selectedForPlaylist, onCheckedChange = { checked ->
+                                                val key = item.sourceId + "|" + item.id
+                                                selectedForPlaylist = if (checked) selectedForPlaylist + key else selectedForPlaylist - key
+                                            })
                                         }
                                         IconButton(onClick = {
                                             if (tab == BeleTab.RADIO) {
@@ -287,3 +338,15 @@ private fun SettingLine(title: String, value: Boolean, onChange: (Boolean) -> Un
         Switch(checked = value, onCheckedChange = onChange)
     }
 }
+
+private fun readBelePlaylists(raw: String): Map<String, Set<String>> = runCatching {
+    val root = JSONObject(raw)
+    root.keys().asSequence().associateWith { name ->
+        val array = root.optJSONArray(name) ?: JSONArray()
+        (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.toSet()
+    }
+}.getOrDefault(emptyMap())
+
+private fun writeBelePlaylists(playlists: Map<String, Set<String>>): String = JSONObject().apply {
+    playlists.forEach { (name, ids) -> put(name, JSONArray(ids.toList())) }
+}.toString()
