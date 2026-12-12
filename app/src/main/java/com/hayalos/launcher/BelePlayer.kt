@@ -107,14 +107,12 @@ internal fun BelePlayerScreen(
     val index = liveChannels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val currentProgram = remember(entry, programs, clock) {
         programs.firstOrNull { p ->
-            (if (entry.epgId.isNotBlank()) p.channelId.equals(entry.epgId, true) else p.channelId.equals(entry.name, true)) &&
-            clock >= p.startMillis && clock < p.endMillis
+            epgMatchesChannel(entry, p) && clock >= p.startMillis && clock < p.endMillis
         }
     }
     val nextProgram = remember(entry, programs, currentProgram, clock) {
         programs.filter { p ->
-            (if (entry.epgId.isNotBlank()) p.channelId.equals(entry.epgId, true) else p.channelId.equals(entry.name, true)) &&
-            p.startMillis >= (currentProgram?.endMillis ?: clock)
+            epgMatchesChannel(entry, p) && p.startMillis >= (currentProgram?.endMillis ?: clock)
         }.minByOrNull { it.startMillis }
     }
     val selector = remember(context) { DefaultTrackSelector(context) }
@@ -482,7 +480,14 @@ internal fun BelePlayerScreen(
             dismissButton = { TextButton(onClick = { backupDialog = false }) { Text("Vazgeç") } }
         )
         if (info) AlertDialog(onDismissRequest = { info = false }, title = { Text(entry.name) },
-            text = { Text("Şimdi: " + (currentProgram?.title ?: "Bilgi yok") + "\nSonra: " + (nextProgram?.title ?: "Bilgi yok")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Şimdi: " + (currentProgram?.title ?: "Bilgi yok"), color = Color.White, fontWeight = FontWeight.Bold)
+                    if (!currentProgram?.description.isNullOrBlank()) Text(currentProgram?.description.orEmpty(), color = Color.White.copy(.75f), fontSize = 11.sp)
+                    Text("Sonra: " + (nextProgram?.title ?: "Bilgi yok"), color = Color.White, fontWeight = FontWeight.Bold)
+                    if (!nextProgram?.description.isNullOrBlank()) Text(nextProgram?.description.orEmpty(), color = Color.White.copy(.65f), fontSize = 10.sp)
+                }
+            },
             confirmButton = { TextButton(onClick = { info = false }) { Text("KAPAT") } })
         if (sleepDialog) AlertDialog(onDismissRequest = { sleepDialog = false }, title = { Text("Uyku zamanlayıcısı") },
             text = { Column { listOf(0, 15, 30, 45, 60, 90).forEach { n ->
