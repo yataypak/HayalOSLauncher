@@ -29,10 +29,12 @@
 - [x] Güncelleme sonrası ilk açılışta eski M3U/Xtream kaynak kayıtlarını, şifreli kimlik bilgilerini, IPTV tercihlerini, favorileri, eklenti depo kayıtlarını ve eski Android Keystore anahtarını temizle.
 - [x] Kullanım rehberleri, README ve uygulama yardımındaki IPTV yönergelerini temizle.
 - [x] Android TV Provider medya kartları, HayApps, HayGame, HayStore, tema, logo ve güncelleme altyapısını koru.
-- [ ] Derleme ve APK doğrulaması bekliyor; bu dal için henüz Actions sonucu alınmadı.
-  - Dal: `cleanup/remove-live-tv-2026-12-13`
-  - Taslak PR: https://github.com/yataypak/HayalOSLauncher/pull/14
-  - PR hedefi: `feature/live-tv-source-center-player-2026-12-12`
+- [x] Debug ve imzalı Release APK derlemeleri başarılı; kalıcı imza sertifikası, paket adı, SDK metaverisi ve APK hizalama kontrolleri doğrulandı.
+  - Actions Run: https://github.com/yataypak/HayalOSLauncher/actions/runs/49037004356
+  - Release: https://github.com/yataypak/HayalOSLauncher/releases/tag/v4.4.0-ci.2574
+  - PR #14 birleştirildi: https://github.com/yataypak/HayalOSLauncher/pull/14
+  - Birleştirme commit'i: `b2aff47460fcdd7612a9d66368580d83c519f4d0`
+  - Gerçek cihazda son kullanıcı kurulumu henüz yapılmadı.
 
 ## Şu anki sıra
 
