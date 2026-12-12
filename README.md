@@ -28,7 +28,7 @@ Arayüz; farklı tema düzenleri, favori uygulama rafları, yatay/dikey Dock, d�
 
 Aşağıdaki görseller HayalOS'un kullanıcı tarafından paylaşılan gerçek uygulama ekranlarından alınmıştır. Tasarım taslağı veya başka bir launcher'a ait örnek değildir.
 
-### 02 · Güncelleme Merkezi
+### 01 · Güncelleme Merkezi
 
 <div align="center">
   <img src="docs/screenshots/guncelleme-merkezi.webp" alt="HayalOS uygulamasının gerçek Güncelleme Merkezi ekranı" width="300">
@@ -115,7 +115,7 @@ Günlük ibadet bilgilerini ana ekranda takip etmek için ayrılmış kartlar ve
 
 **Kullanım yolu:** Ayarlar → Widget'ler içinden Namaz/Kur'an kartlarını ve ilgili ayarları aç. Bildirim ve alarm davranışı Android izinleri ile üretici pil yönetimine bağlıdır.
 
-### 07 · Medya Merkezi ve bildirimler
+### 06 · Medya Merkezi ve bildirimler
 
 Destekleyen Android uygulamalarından gelen MediaSession bilgilerini ana ekranda göster.
 
@@ -127,7 +127,7 @@ Destekleyen Android uygulamalarından gelen MediaSession bilgilerini ana ekranda
 
 Medya bilgisi, kaynak uygulamanın Android MediaSession paylaşmasına ve gerekli bildirim erişiminin açılmasına bağlıdır. Her video uygulaması bu bilgileri sağlamaz.
 
-### 08 · Kumanda profilleri ve tuş eşleme
+### 07 · Kumanda profilleri ve tuş eşleme
 
 Kumanda kullanımını cihazına göre özelleştir.
 
@@ -141,7 +141,7 @@ Kumanda kullanımını cihazına göre özelleştir.
 
 Eşleştirmeler HayalOS öndeyken uygulanır. Bazı üretici kumandaları belirli tuşları işletim sistemine ayırabilir.
 
-### 09 · Profiller, PIN ve aile kullanımı
+### 08 · Profiller, PIN ve aile kullanımı
 
 - Ana kullanıcı profili.
 - Çocuk profili ve izin verilen uygulama listesi.
@@ -151,7 +151,7 @@ Eşleştirmeler HayalOS öndeyken uygulanır. Bazı üretici kumandaları belirl
 
 Çocuk profilinde uygulama izinlerini değiştirmek için ebeveyn doğrulaması gerekir. Android'in kendi ebeveyn denetimi veya uygulama içi satın alma güvenlik sistemlerinin yerine geçmez.
 
-### 10 · Wallpaper Center ve Icon Studio
+### 09 · Wallpaper Center ve Icon Studio
 
 **Wallpaper Center**
 - Yerel cihaz görselini arka plan olarak seçme.
@@ -165,7 +165,7 @@ Eşleştirmeler HayalOS öndeyken uygulanır. Bazı üretici kumandaları belirl
 
 Görsel katalogları internet erişimine bağlıdır. Yerel dosya URI izinleri başka cihaza taşınırken yeniden istenebilir.
 
-### 11 · Performance Lab
+### 10 · Performance Lab
 
 Cihaz ve launcher performansını gerçek çalışma zamanı ölçümleriyle izle.
 
@@ -181,7 +181,7 @@ Cihaz ve launcher performansını gerçek çalışma zamanı ölçümleriyle izl
 
 Ölçümler cihaz modeline, Android sürümüne ve çalışma koşullarına göre değişir; tüm TV'lerde aynı sonuç beklenmemelidir.
 
-### 12 · Güncelleme Merkezi ve yedekleme
+### 11 · Güncelleme Merkezi ve yedekleme
 
 **Güncelleme Merkezi**
 - GitHub Releases üzerinden sürüm kontrolü.
@@ -235,7 +235,7 @@ Tuşların üreticiye göre değişebileceğini unutma. Ayrıntılar için [Kuma
 | Uygulama paketi | <code>com.hayalos.launcher</code> |
 | Kaynak dalı | <code>4.2.0</code> |
 | Kaynak yapılandırmasındaki sürüm | <code>4.4.0</code> |
-| Teknoloji | Kotlin, Jetpack Compose, Room, Preferences DataStore, Media3 |
+| Teknoloji | Kotlin, Jetpack Compose, Room, Preferences DataStore |
 
 Android bildirim erişimi, kesin alarm, erişilebilirlik, TV Input Manager/HDMI, varsayılan HOME ve Secure ADB davranışları Android sürümüne ve üretici yazılımına bağlıdır. Secure ADB için gereken sistem izni standart uygulama izni değildir; üretici güvenlik ilkeleri doğrudan değişikliği engelleyebilir.
 
@@ -282,13 +282,3 @@ GitHub Actions, <code>4.2.0</code> dalındaki güncellemelerde debug APK derleme
 </div>
 
 
-## Live TV provider engines
-
-
-sources), Stremio add-on manifests/catalogs, and a Nuvio-style JavaScript provider runtime.
-CloudStream CS3 repositories are supported through the GPL-3.0 CloudStream API compatibility layer.
-Repositories and third-party providers are downloaded on demand after the user selects a source;
-provider code is not bundled in the release APK.
-
-Third-party plugins are executable code. Install only repositories you trust. DRM-protected services
-and private subscription catalogs are not converted into public streams.
