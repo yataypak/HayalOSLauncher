@@ -779,7 +779,7 @@ private fun decodeIptvText(bytes: ByteArray, contentType: String? = null): Strin
 }
 
 /** Kaynakların İngilizce kategori etiketlerini Türkçe, tutarlı isimlere dönüştürür. */
-private fun normalizeIptvCategory(raw: String): String {
+internal fun normalizeIptvCategory(raw: String): String {
     var value = raw.trim()
         .replace(Regex("[\\p{Cc}\\p{Cf}]"), " ")
         .replace(Regex("\\s+"), " ")
