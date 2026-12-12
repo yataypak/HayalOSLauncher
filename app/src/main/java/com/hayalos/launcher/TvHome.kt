@@ -1307,6 +1307,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         val catalogRefreshJob = launch(Dispatchers.IO) {
             runCatching { IptvHomeContentRepository.refreshIfEmpty(context) }
         }
+        // Ana ekran açık kaldığında da katalogları periyodik kontrol et; kaynak başına
+        // 12 saatlik önbellek süresi dolmadıysa yeni HTTP isteği yapılmaz.
+        launch(Dispatchers.IO) {
+            while (true) {
+                delay(15L * 60L * 1000L)
+                runCatching { IptvHomeContentRepository.refreshCatalogsIfStale(context) }
+            }
+        }
         while (true) {
             try {
                 val snapshot = withContext(Dispatchers.IO) {
