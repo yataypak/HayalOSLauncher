@@ -2617,7 +2617,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             iptvMatchesCountry(item, iptvCountries.firstOrNull { "country:" + it.id == activeGroup })
                                         tab == "live" && activeGroup == "epg:none" ->
                                             epgPrograms.none { program -> epgMatchesChannel(item, program) }
-                                        else -> item.group == activeGroup
+                                        else -> normalizeIptvCategory(item.group) == activeGroup
                                     }
                             }
                             val matching = if (IptvPreferences.sortAz(context)) matchingUnsorted.sortedBy { it.name.lowercase() } else matchingUnsorted
@@ -2680,7 +2680,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             } else {
                                 val groups = listOf("Tümü") + catalogEntries
                                     .filter { it.kind == if (tab == "favorites") "live" else tab }
-                                    .map { it.group }.filter { it.isNotBlank() }.distinct().sorted()
+                                    .map { normalizeIptvCategory(it.group) }.filter { it.isNotBlank() }.distinct().sorted()
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 5.dp)) {
                                     items(groups) { group ->
                                         GlassButton(group, Icons.Rounded.Movie, selected = activeGroup == group) {
