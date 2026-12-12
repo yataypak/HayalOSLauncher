@@ -192,6 +192,36 @@ internal fun epgMatchesChannel(entry: IptvEntry, program: IptvProgram): Boolean 
     )
 }
 
+internal object IptvEpgMappings {
+    private const val PREFS = "hayalos_iptv_epg_mappings"
+    private const val KEY = "mappings"
+
+    fun load(context: Context): Map<String, String> = runCatching {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "{}") ?: "{}"
+        val json = JSONObject(raw)
+        buildMap {
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = json.optString(key)
+                if (key.isNotBlank() && value.isNotBlank()) put(key, value)
+            }
+        }
+    }.getOrDefault(emptyMap())
+
+    fun save(context: Context, mappings: Map<String, String>) {
+        val json = JSONObject()
+        mappings.forEach { (key, value) -> if (key.isNotBlank() && value.isNotBlank()) json.put(key, value) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json.toString()).apply()
+    }
+
+    fun apply(entries: List<IptvEntry>, mappings: Map<String, String>): List<IptvEntry> =
+        entries.map { entry ->
+            val mappedId = mappings[entry.sourceId + "|" + entry.id]
+            if (mappedId.isNullOrBlank()) entry else entry.copy(epgId = mappedId)
+        }
+}
+
 internal data class IptvEntry(
     val id: String,
     val name: String,
@@ -1683,6 +1713,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         }.getOrDefault(emptyMap()))
     }
     var epgPrograms by remember { mutableStateOf(emptyList<IptvProgram>()) }
+    var epgMappings by remember(context) { mutableStateOf(IptvEpgMappings.load(context)) }
+    var showEpgMappingDialog by remember { mutableStateOf(false) }
     var selectedGuideProgram by remember { mutableStateOf<Pair<IptvEntry, IptvProgram>?>(null) }
     var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
     var guideDayOffset by rememberSaveable { mutableStateOf(0) }
@@ -1766,7 +1798,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     recordSourceHealth(target.id, "Hata · ${it.message ?: "Bağlantı başarısız"}")
                 }
             }
-            entries = loaded.flatMap { (target, items) -> items.map { it.copy(sourceId = target.id) } }
+            epgMappings = IptvEpgMappings.load(context)
+            entries = IptvEpgMappings.apply(loaded.flatMap { (target, items) -> items.map { it.copy(sourceId = target.id) } }, epgMappings)
             activeGroup = "Tümü"
             selectedSeriesId = ""
             if (loaded.isEmpty()) error = "Kaynaklar yüklenemedi: " + failed.joinToString(", ")
@@ -1804,7 +1837,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             error = ""
             runCatching { IptvRepository.load(context, target) }
                 .onSuccess { items ->
-                    entries = entries.filterNot { it.sourceId == target.id } + items.map { it.copy(sourceId = target.id) }
+                    epgMappings = IptvEpgMappings.load(context)
+                    entries = IptvEpgMappings.apply(entries.filterNot { it.sourceId == target.id } + items.map { it.copy(sourceId = target.id) }, epgMappings)
                     IptvHomeContentRepository.save(context, target, items)
                     recordSourceHealth(target.id, "Bağlantı başarılı · ${items.size} içerik")
                     if (target.id == activeSourceId && target.epgUrl.isNotBlank()) {
@@ -2445,8 +2479,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                                                 Text(epgStatus, color = Ink.muted, fontSize = 9.sp)
                                             }
-                                            Text("${epgPrograms.size} program", color = LocalTheme.current.hues.a,
-                                                fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Text("${epgPrograms.size} program", color = LocalTheme.current.hues.a,
+                                                    fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                                GlassButton("EPG eşleştir", Icons.Rounded.Settings) { showEpgMappingDialog = true }
+                                            }
                                         }
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2997,6 +3034,31 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     }
 
     }
+    if (showEpgMappingDialog) {
+        EpgChannelMappingDialog(
+            entries = entries.filter { it.kind == "live" && (sourceDisplayMode != "active" || it.sourceId == activeSourceId) },
+            programs = epgPrograms,
+            mappings = epgMappings,
+            onSave = { entry, xmltvId ->
+                val next = epgMappings.toMutableMap()
+                next[entry.sourceId + "|" + entry.id] = xmltvId
+                epgMappings = next
+                IptvEpgMappings.save(context, next)
+                entries = IptvEpgMappings.apply(entries, next)
+            },
+            onRemove = { entry ->
+                val next = epgMappings.toMutableMap()
+                next.remove(entry.sourceId + "|" + entry.id)
+                epgMappings = next
+                IptvEpgMappings.save(context, next)
+                entries = IptvEpgMappings.apply(entries.map {
+                    if (it.sourceId == entry.sourceId && it.id == entry.id) it.copy(epgId = "") else it
+                }, next)
+            },
+            onDismiss = { showEpgMappingDialog = false }
+        )
+    }
+
     selectedGuideProgram?.let { (guideChannel, guideProgram) ->
         val guideTimeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
         val guideDateFormat = remember { SimpleDateFormat("d MMMM yyyy", Locale.getDefault()) }
@@ -3290,6 +3352,81 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             }
         )
     }
+}
+
+@Composable
+private fun EpgChannelMappingDialog(
+    entries: List<IptvEntry>,
+    programs: List<IptvProgram>,
+    mappings: Map<String, String>,
+    onSave: (IptvEntry, String) -> Unit,
+    onRemove: (IptvEntry) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedEntry by remember(entries, mappings) {
+        mutableStateOf(entries.firstOrNull { (mappings[it.sourceId + "|" + it.id]).isNullOrBlank() } ?: entries.firstOrNull())
+    }
+    var search by remember { mutableStateOf("") }
+    var selectedXmltvId by remember(selectedEntry) {
+        mutableStateOf(selectedEntry?.let { mappings[it.sourceId + "|" + it.id] }.orEmpty())
+    }
+    val options = remember(programs, search) {
+        programs.distinctBy { it.channelId }
+            .filter { search.isBlank() || it.channelId.contains(search, true) || it.channelName.contains(search, true) }
+            .sortedWith(compareBy<IptvProgram> { it.channelName.ifBlank { it.channelId } }.thenBy { it.channelId })
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF142235),
+        title = { Text("Kanal – EPG eşleştirme", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Eşleşmeyen kanalı seç, XMLTV listesinden doğru yayın kimliğini bul ve kaydet.", color = Color.White.copy(alpha = .72f), fontSize = 10.sp)
+                Text("IPTV kanalı • ${entries.size}", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    entries.forEach { entry ->
+                        val key = entry.sourceId + "|" + entry.id
+                        val mapped = mappings[key]
+                        TextButton(onClick = {
+                            selectedEntry = entry
+                            selectedXmltvId = mapped.orEmpty()
+                        }) {
+                            Text((if (selectedEntry?.id == entry.id && selectedEntry?.sourceId == entry.sourceId) "● " else "○ ") +
+                                entry.name + (if (mapped.isNullOrBlank()) " • Eşleşmedi" else " • Eşleşti"),
+                                color = if (selectedEntry?.id == entry.id && selectedEntry?.sourceId == entry.sourceId) LocalTheme.current.hues.a else Color.White,
+                                fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("XMLTV kanal adı veya ID ara") })
+                Text("XMLTV kanalları • ${options.size}", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    options.take(250).forEach { program ->
+                        TextButton(onClick = { selectedXmltvId = program.channelId }) {
+                            Text((if (selectedXmltvId == program.channelId) "✓ " else "") +
+                                (program.channelName.ifBlank { program.channelId }) + "  •  " + program.channelId,
+                                color = if (selectedXmltvId == program.channelId) LocalTheme.current.hues.a else Color.White,
+                                fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (options.isEmpty()) Text("Aramayla eşleşen XMLTV kanalı bulunamadı.", color = Color.White.copy(alpha = .6f), fontSize = 10.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { selectedEntry?.let { entry -> if (selectedXmltvId.isNotBlank()) onSave(entry, selectedXmltvId) } }) {
+                Text("EŞLEŞTİR / KAYDET", color = LocalTheme.current.hues.a)
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { selectedEntry?.let(onRemove) }) { Text("EŞLEŞMEYİ SİL", color = Color(0xFFFF9B91)) }
+                TextButton(onClick = onDismiss) { Text("KAPAT", color = Color.White.copy(alpha = .75f)) }
+            }
+        }
+    )
 }
 
 private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset: Int = 0): String {
