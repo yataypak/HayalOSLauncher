@@ -904,7 +904,7 @@ internal fun LiveTvExperience(
                                             val ready = IptvSource(
                                                 id = java.util.UUID.randomUUID().toString(),
                                                 name = item.title,
-                                                type = "m3u",
+                                                type = item.sourceType,
                                                 address = item.address
                                             )
                                             onCreateSource(ready)
