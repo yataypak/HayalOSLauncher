@@ -44,10 +44,10 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 
 private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    LIVE("Canlı TV", Icons.Rounded.LiveTv), GUIDE("TV Rehberi", Icons.Rounded.Tv),
+    HOME("Ana panel", Icons.Rounded.Home), LIVE("Kanallar", Icons.Rounded.LiveTv), GUIDE("TV Rehberi", Icons.Rounded.Tv),
     MOVIES("Filmler", Icons.Rounded.Movie), SERIES("Diziler", Icons.Rounded.VideoLibrary),
     FAVORITES("Favoriler", Icons.Rounded.Favorite), SOURCES("Kaynak Merkezi", Icons.Rounded.Storage),
-    SETTINGS("Ayarlar", Icons.Rounded.Settings), BACKUPS("Yedekler", Icons.Rounded.Backup)
+    SETTINGS("IPTV ayarları", Icons.Rounded.Settings), BACKUPS("Yedekler", Icons.Rounded.Backup)
 }
 
 @Composable
@@ -59,7 +59,7 @@ internal fun LiveTvExperience(
     onRemoveSource: (String) -> Unit, onLoadEpisodes: (IptvEntry) -> Unit, onPlay: (IptvEntry) -> Unit,
     onFavorite: (String, String) -> Unit
 ) {
-    var route by remember { mutableStateOf(if(settingsOnly) LiveRoute.SETTINGS else LiveRoute.LIVE) }
+    var route by remember { mutableStateOf(if(settingsOnly) LiveRoute.SETTINGS else LiveRoute.HOME) }
     var search by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("Tümü") }
     var sourceFilter by remember { mutableStateOf("Tümü") }
@@ -86,11 +86,6 @@ internal fun LiveTvExperience(
     var readyCategory by remember { mutableStateOf("Tümü") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
-    val sideNavFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        delay(120)
-        runCatching { sideNavFocusRequester.requestFocus() }
-    }
     var autoPlay by remember { mutableStateOf(IptvPreferences.autoPlay(context)) }
     var autoNext by remember { mutableStateOf(IptvPreferences.autoNext(context)) }
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
@@ -146,7 +141,7 @@ internal fun LiveTvExperience(
     }
 
 
-    val topRoutes = listOf(LiveRoute.LIVE, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SOURCES)
+    val topRoutes = listOf(LiveRoute.HOME, LiveRoute.LIVE, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SETTINGS)
     val routeKind = when(route) {
         LiveRoute.LIVE, LiveRoute.GUIDE -> "live"
         LiveRoute.MOVIES -> "movie"
@@ -162,58 +157,7 @@ internal fun LiveTvExperience(
     Row(Modifier.fillMaxSize().background(pageBg)
         .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF101D32), LocalTheme.current), pageBg)))
         .padding(if(compact) 8.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.width(if(sidebarCollapsed) 54.dp else if(compact) 62.dp else 218.dp).fillMaxHeight()
-            .clip(RoundedCornerShape(20.dp)).background(panelBg).padding(if(sidebarCompact) 7.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center) {
-                Icon(Icons.Rounded.LiveTv, null, tint=accent, modifier=Modifier.size(27.dp))
-                if(!sidebarCompact) {
-                    Spacer(Modifier.width(9.dp))
-                    Column {
-                        Text("HAYALOS", color=Color.White, fontSize=17.sp, fontWeight=FontWeight.Black, letterSpacing=1.5.sp)
-                        Text("CANLI TV", color=accent, fontSize=8.sp, fontWeight=FontWeight.Bold, letterSpacing=2.sp)
-                    }
-                }
-            }
-            if (route == LiveRoute.SOURCES) {
-                Text(if(sidebarCompact) "KAYNAK" else "KAYNAK MERKEZİ", color=mutedText, fontSize=8.sp, fontWeight=FontWeight.Black, letterSpacing=1.sp)
-                LiveCategoryItem("Tüm Kaynaklar", Icons.Rounded.Storage, true, sidebarCompact, accent) { route = LiveRoute.SOURCES }
-                LiveCategoryItem("Canlı TV", Icons.Rounded.LiveTv, false, sidebarCompact, accent) { route = LiveRoute.LIVE; group = "Tümü" }
-                LiveCategoryItem("Filmler", Icons.Rounded.Movie, false, sidebarCompact, accent) { route = LiveRoute.MOVIES; group = "Tümü" }
-                LiveCategoryItem("Diziler", Icons.Rounded.VideoLibrary, false, sidebarCompact, accent) { route = LiveRoute.SERIES; group = "Tümü" }
-                LiveCategoryItem("Hazır Kataloglar", Icons.Rounded.Public, false, sidebarCompact, accent) { route = LiveRoute.SOURCES; catalogFilter = "Tümü" }
-                LiveCategoryItem("Yedekler", Icons.Rounded.Backup, false, sidebarCompact, accent) { route = LiveRoute.BACKUPS }
-                Spacer(Modifier.weight(1f))
-            } else {
-                Text(if(sidebarCompact) "TÜR" else "ÜLKE / KATEGORİ", color=mutedText, fontSize=8.sp, fontWeight=FontWeight.Black, letterSpacing=1.sp)
-                LiveCategoryItem("Tümü", Icons.Rounded.Apps, group=="Tümü", sidebarCompact, accent) { group="Tümü" }
-                if(route == LiveRoute.LIVE || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
-                    LazyColumn(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        items(categoryGroups) { category ->
-                            val localized = localizedLiveCategory(category)
-                            val icon = when {
-                                localized.first.contains("spor",true) -> Icons.Rounded.SportsSoccer
-                                localized.first.contains("haber",true) -> Icons.Rounded.Newspaper
-                                localized.first.contains("belgesel",true) -> Icons.Rounded.Public
-                                localized.first.contains("çocuk",true) -> Icons.Rounded.ChildCare
-                                localized.first.contains("film",true) -> Icons.Rounded.Movie
-                                localized.first.contains("dizi",true) -> Icons.Rounded.VideoLibrary
-                                localized.first.contains("müzik",true) -> Icons.Rounded.MusicNote
-                                localized.second != null -> Icons.Rounded.Public
-                                else -> Icons.Rounded.Folder
-                            }
-                            LiveCategoryItem(localized.first, icon, group==category, sidebarCompact, accent, flag = localized.second) { group=category }
-                        }
-                    }
-                } else Spacer(Modifier.weight(1f))
-            }
-            LiveCategoryItem(
-                if (sidebarCollapsed) "Menüyü aç" else "Menüyü kapat",
-                if (sidebarCollapsed) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft,
-                false, sidebarCompact, accent
-            ) { sidebarCollapsed = !sidebarCollapsed }
-        }
+        Spacer(Modifier.width(0.dp))
 
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().height(if(compact) 48.dp else 58.dp), verticalAlignment=Alignment.CenterVertically,
@@ -224,15 +168,99 @@ internal fun LiveTvExperience(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                if(route != LiveRoute.SOURCES && route != LiveRoute.SETTINGS && route != LiveRoute.BACKUPS) {
+                if(route != LiveRoute.SOURCES && route != LiveRoute.SETTINGS && route != LiveRoute.BACKUPS && route != LiveRoute.HOME) {
                     OutlinedTextField(search, { search=it }, Modifier.width(if(compact) 112.dp else 190.dp).height(48.dp),
                         singleLine=true, placeholder={ Text("Ara",fontSize=10.sp) },
                         leadingIcon={ Icon(Icons.Rounded.Search,null,modifier=Modifier.size(16.dp)) })
                 }
+                if (route != LiveRoute.SOURCES) {
+                    LiveAction("KAYNAKLAR", Icons.Rounded.Storage, accent) { route = LiveRoute.SOURCES }
+                }
                 LiveAction("YENİLE", Icons.Rounded.Refresh, accent, onRefresh)
             }
 
+            if (route == LiveRoute.LIVE || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LiveChip("TÜMÜ", group == "Tümü", accent) { group = "Tümü" }
+                    categoryGroups.forEach { category ->
+                        val label = localizedLiveCategory(category).first
+                        LiveChip(label.uppercase(), group == category, accent) { group = category }
+                    }
+                }
+            }
+
             when(route) {
+                LiveRoute.HOME -> {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(if (compact) 118.dp else 154.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF243F60), Color(0xFF111B2B))))
+                                .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(20.dp))
+                                .padding(if (compact) 14.dp else 22.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("HAYALOS • IPTV MERKEZİ", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                                Text("Eğlence tek ekranda.", color = Color.White, fontSize = if (compact) 18.sp else 25.sp, fontWeight = FontWeight.Black)
+                                Text("Canlı yayınlarını, film ve dizi kataloglarını yönet.", color = mutedText, fontSize = 10.sp)
+                                Text("${sources.size} kaynak • ${entries.count { it.kind == "live" }} kanal • ${entries.count { it.kind == "movie" }} film • ${entries.count { it.kind == "series" }} dizi",
+                                    color = Color.White.copy(alpha = .78f), fontSize = 9.sp)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
+                                LiveAction("KAYNAK EKLE", Icons.Rounded.Add, accent) { route = LiveRoute.SOURCES; showReadySourcePicker = true }
+                                LiveAction("KANALLARI AÇ", Icons.Rounded.LiveTv, accent) { route = LiveRoute.LIVE; group = "Tümü" }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1.35f).fillMaxHeight().clip(RoundedCornerShape(16.dp))
+                                .background(panelBg).border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(16.dp))
+                                .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("KANALLAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                    Spacer(Modifier.weight(1f))
+                                    LiveAction("TÜMÜ", Icons.Rounded.ChevronRight, accent) { route = LiveRoute.LIVE }
+                                }
+                                val homeChannels = entries.filter { it.kind == "live" }.take(8)
+                                if (homeChannels.isEmpty()) {
+                                    LiveEmpty("Henüz kanal yok", "Hazır açık yayın listelerinden birini ekleyerek başlayabilirsin.", "KAYNAK EKLE") {
+                                        route = LiveRoute.SOURCES; showReadySourcePicker = true
+                                    }
+                                } else {
+                                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        items(homeChannels, key = { it.sourceId + "|" + it.id }) { item ->
+                                            FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { onPlay(item) }) { focused ->
+                                                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Icon(Icons.Rounded.LiveTv, null, tint = if (focused) accent else mutedText, modifier = Modifier.size(17.dp))
+                                                    Text(item.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                                    Text("İZLE", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp))
+                                .background(panelBg).border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(16.dp))
+                                .padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("FİLM VE DİZİ KÜTÜPHANESİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                Text("${entries.count { it.kind == "movie" }} film", color = mutedText, fontSize = 10.sp)
+                                LiveAction("FİLMLERİ GÖR", Icons.Rounded.Movie, accent) { route = LiveRoute.MOVIES }
+                                Divider(color = Color.White.copy(alpha = .08f))
+                                Text("${entries.count { it.kind == "series" }} dizi", color = mutedText, fontSize = 10.sp)
+                                LiveAction("DİZİLERİ GÖR", Icons.Rounded.VideoLibrary, accent) { route = LiveRoute.SERIES }
+                                Spacer(Modifier.weight(1f))
+                                LiveAction("HAZIR KAYNAK KATALOĞU", Icons.Rounded.Public, accent) {
+                                    route = LiveRoute.SOURCES; showReadySourcePicker = true
+                                }
+                            }
+                        }
+                    }
+                }
+
                 LiveRoute.SOURCES -> {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
