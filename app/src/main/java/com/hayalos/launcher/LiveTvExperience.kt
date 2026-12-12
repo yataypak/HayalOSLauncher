@@ -60,6 +60,7 @@ internal fun LiveTvExperience(
     var playlistBuilder by rememberSaveable { mutableStateOf(false) }
     var selectedForPlaylist by remember { mutableStateOf(setOf<String>()) }
     var recentKeys by remember { mutableStateOf(prefs.getStringSet("recent_live_items", emptySet()).orEmpty().toList()) }
+    var recentRadioKeys by remember { mutableStateOf(prefs.getStringSet("recent_radio_items", emptySet()).orEmpty().toList()) }
     val accent = LocalTheme.current.hues.a
     val panel = Color(0xFF121C29)
     val muted = Color(0xFF91A0B2)
@@ -74,11 +75,18 @@ internal fun LiveTvExperience(
         else -> tv
     }
     val groups = remember(catalog) { listOf("Tümü") + catalog.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
-    val recentItems = remember(entries, recentKeys) { recentKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it.kind == "live" } }
+    val recentItems = remember(entries, recentKeys) { recentKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it.kind == "live" && it !in radios } }
+    val recentRadios = remember(entries, recentRadioKeys) { recentRadioKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it in radios } }
+    val favoriteTv = remember(entries, favorites) { tv.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) } }
     val playAndRemember: (IptvEntry) -> Unit = { item ->
         val key = item.sourceId + "|" + item.id
-        recentKeys = (listOf(key) + recentKeys.filterNot { it == key }).take(12)
-        prefs.edit().putStringSet("recent_live_items", recentKeys.toSet()).apply()
+        if (item in radios) {
+            recentRadioKeys = (listOf(key) + recentRadioKeys.filterNot { it == key }).take(12)
+            prefs.edit().putStringSet("recent_radio_items", recentRadioKeys.toSet()).apply()
+        } else {
+            recentKeys = (listOf(key) + recentKeys.filterNot { it == key }).take(12)
+            prefs.edit().putStringSet("recent_live_items", recentKeys.toSet()).apply()
+        }
         onPlay(item)
     }
     val visible = remember(catalog, search, category, sourceFilter) {
@@ -136,8 +144,23 @@ internal fun LiveTvExperience(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 HomeTile("KANALLAR", tv.size.toString(), Modifier.weight(1f)) { tab = BeleTab.CHANNELS }
                                 HomeTile("RADYO", radios.size.toString(), Modifier.weight(1f)) { tab = BeleTab.RADIO }
-                                HomeTile("FAVORİLER", favorites.size.toString(), Modifier.weight(1f)) { tab = BeleTab.FAVORITES }
+                                HomeTile("FAVORİLER", favoriteTv.size.toString(), Modifier.weight(1f)) { tab = BeleTab.FAVORITES }
                                 HomeTile("REHBER", programs.size.toString(), Modifier.weight(1f)) { tab = BeleTab.GUIDE }
+                            }
+                            if (sources.isNotEmpty()) {
+                                Text("KAYNAKLARIM", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    items(sources, key = { "home-source|" + it.id }) { src ->
+                                        val count = entries.count { it.sourceId == src.id }
+                                        Column(Modifier.width(145.dp).clip(RoundedCornerShape(9.dp)).background(panel)
+                                            .clickable { sourceFilter = src.id; tab = BeleTab.CHANNELS }.padding(10.dp)) {
+                                            Text(src.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                            Text(src.type.uppercase() + " • " + count + " içerik", color = muted, fontSize = 8.sp)
+                                            Text(if (src.id == activeSourceId) "ETKİN KAYNAK" else "KANALLARI GÖR",
+                                                color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                        }
+                                    }
+                                }
                             }
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(15.dp)).background(panel).padding(12.dp),
@@ -158,13 +181,25 @@ internal fun LiveTvExperience(
                             }
                             Divider(color = Color.White.copy(.10f))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("HIZLI KANALLAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                Text("FAVORİ KANALLAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
                                 Spacer(Modifier.weight(1f))
-                                Text(tv.size.toString(), color = muted, fontSize = 9.sp)
+                                Text(favoriteTv.size.toString(), color = muted, fontSize = 9.sp)
                             }
-                            LazyColumn(Modifier.weight(1f)) {
-                                items(tv.filterNot { item -> recentItems.any { it.sourceId == item.sourceId && it.id == item.id } }.take(8),
-                                    key = { "quick|" + it.sourceId + "|" + it.id }) { item ->
+                            if (favoriteTv.isEmpty()) Text("Favori kanal eklediğinde burada görünecek.", color = muted, fontSize = 9.sp)
+                            else LazyColumn(Modifier.weight(1f, fill = false)) {
+                                items(favoriteTv.take(5), key = { "fav|" + it.sourceId + "|" + it.id }) { item ->
+                                    EntryRow(item, accent, muted) { playAndRemember(item) }
+                                }
+                            }
+                            Divider(color = Color.White.copy(.10f))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("SON DİNLENEN RADYOLAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.weight(1f))
+                                Text(recentRadios.size.toString(), color = muted, fontSize = 9.sp)
+                            }
+                            if (recentRadios.isEmpty()) Text("Dinlediğin radyolar burada görünecek.", color = muted, fontSize = 9.sp)
+                            else LazyColumn(Modifier.weight(1f, fill = false)) {
+                                items(recentRadios.take(3), key = { "radio|" + it.sourceId + "|" + it.id }) { item ->
                                     EntryRow(item, accent, muted) { playAndRemember(item) }
                                 }
                             }
