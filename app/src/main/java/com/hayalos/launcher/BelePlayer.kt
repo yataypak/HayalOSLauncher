@@ -81,10 +81,14 @@ internal fun BelePlayerScreen(
         mutableStateOf(context.getSharedPreferences("hayalos_iptv_alternates", android.content.Context.MODE_PRIVATE)
             .getString(entry.sourceId + "|" + entry.id, "").orEmpty())
     }
-    val backupUrls = remember(entry.sourceId, entry.id, entry.streamUrl, backupText) {
-        listOf(entry.streamUrl) + backupText.lineSequence().map { it.trim() }
+    val alternatePrefs = remember(context) { context.getSharedPreferences("hayalos_iptv_alternates", android.content.Context.MODE_PRIVATE) }
+    val lastWorkingKey = remember(entry.sourceId, entry.id) { "last_working|" + entry.sourceId + "|" + entry.id }
+    var lastWorkingUrl by remember(entry.sourceId, entry.id) { mutableStateOf(alternatePrefs.getString(lastWorkingKey, "").orEmpty()) }
+    val backupUrls = remember(entry.sourceId, entry.id, entry.streamUrl, backupText, lastWorkingUrl) {
+        val configured = listOf(entry.streamUrl) + backupText.lineSequence().map { it.trim() }
             .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }
             .filter { it != entry.streamUrl }.distinct().take(5)
+        if (lastWorkingUrl in configured) listOf(lastWorkingUrl) + configured.filterNot { it == lastWorkingUrl } else configured
     }
     var fallbackIndex by remember(entry.sourceId, entry.id) { mutableIntStateOf(0) }
     var playbackSpeed by remember(entry.sourceId, entry.id) { mutableFloatStateOf(1f) }
@@ -128,10 +132,20 @@ internal fun BelePlayerScreen(
     }
     DisposableEffect(player, entry.sourceId, entry.id, backupUrls) {
         val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_READY) {
+                    val activeUrl = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+                    if (activeUrl.isNotBlank() && activeUrl != lastWorkingUrl) {
+                        lastWorkingUrl = activeUrl
+                        alternatePrefs.edit().putString(lastWorkingKey, activeUrl).apply()
+                    }
+                    errorText = ""
+                }
+            }
             override fun onPlayerError(error: PlaybackException) {
                 if (fallbackIndex < backupUrls.lastIndex) {
                     fallbackIndex += 1
-                    errorText = "Ana yayın açılamadı. Yedek bağlantı ${fallbackIndex}/${backupUrls.lastIndex} deneniyor…"
+                    errorText = "Yayın bağlantısı başarısız. Yedek ${fallbackIndex}/${backupUrls.lastIndex} deneniyor…"
                     player.setMediaItem(MediaItem.fromUri(backupUrls[fallbackIndex]))
                     player.prepare()
                     player.playWhenReady = true
@@ -383,6 +397,7 @@ internal fun BelePlayerScreen(
                         maxLines = 6
                     )
                     Text("Kayıtlı bağlantı sayısı: ${backupUrls.size - 1}/5", fontSize = 9.sp, color = Color.Gray)
+                    if (lastWorkingUrl.isNotBlank()) Text("Son çalışan bağlantı otomatik öncelikli denenir.", fontSize = 9.sp, color = Color(0xFF65D6A2))
                     backupUrls.forEachIndexed { idx, url ->
                         if (idx > 0) TextButton(onClick = {
                             fallbackIndex = idx
@@ -400,8 +415,11 @@ internal fun BelePlayerScreen(
                         .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }
                         .filter { it != entry.streamUrl }.distinct().take(5).joinToString("\n")
                     backupText = cleaned
-                    context.getSharedPreferences("hayalos_iptv_alternates", android.content.Context.MODE_PRIVATE)
-                        .edit().putString(entry.sourceId + "|" + entry.id, cleaned).apply()
+                    alternatePrefs.edit().putString(entry.sourceId + "|" + entry.id, cleaned).apply()
+                    if (lastWorkingUrl.isNotBlank() && lastWorkingUrl != entry.streamUrl && lastWorkingUrl !in cleaned.lineSequence()) {
+                        lastWorkingUrl = ""
+                        alternatePrefs.edit().remove(lastWorkingKey).apply()
+                    }
                     backupDialog = false
                 }) { Text("Kaydet") }
             },
