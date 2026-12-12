@@ -492,14 +492,16 @@ internal fun LiveTvExperience(
                                             Text(if (duplicateByUrl) "URL TEKRAR" else "AD TEKRAR",
                                                 color = Color(0xFFFFC36B), fontSize = 7.sp, fontWeight = FontWeight.Black)
                                         }
-                                        IconButton(onClick = {
-                                            val nextHidden = if (itemKey in hiddenChannelKeys) hiddenChannelKeys - itemKey else hiddenChannelKeys + itemKey
-                                            hiddenChannelKeys = nextHidden
-                                            prefs.edit().putStringSet("hidden_channel_keys", nextHidden).apply()
-                                        }) {
-                                            Icon(if (itemKey in hiddenChannelKeys) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                                                if (itemKey in hiddenChannelKeys) "Gizlemeyi kaldır" else "Kanalı gizle",
-                                                tint = if (itemKey in hiddenChannelKeys) accent else muted)
+                                        if (item.kind == "live" && (tab == BeleTab.CHANNELS || tab == BeleTab.FAVORITES)) {
+                                            IconButton(onClick = {
+                                                val nextHidden = if (itemKey in hiddenChannelKeys) hiddenChannelKeys - itemKey else hiddenChannelKeys + itemKey
+                                                hiddenChannelKeys = nextHidden
+                                                prefs.edit().putStringSet("hidden_channel_keys", nextHidden).apply()
+                                            }) {
+                                                Icon(if (itemKey in hiddenChannelKeys) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                                    if (itemKey in hiddenChannelKeys) "Gizlemeyi kaldır" else "Kanalı gizle",
+                                                    tint = if (itemKey in hiddenChannelKeys) accent else muted)
+                                            }
                                         }
                                         IconButton(onClick = {
                                             if (tab == BeleTab.RADIO) {
