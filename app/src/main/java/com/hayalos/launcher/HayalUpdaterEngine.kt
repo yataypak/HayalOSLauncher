@@ -52,6 +52,15 @@ internal object HayalUpdaterEngine {
 
     fun launchPendingInstall(context: Context): String {
         val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+        val pendingTag = prefs.getString("pending_install_tag", null)
+        if (pendingTag != null && HayalUpdateManager.compareVersions(pendingTag, BuildConfig.VERSION_NAME) <= 0) {
+            prefs.getString("pending_apk_path", null)?.let { runCatching { java.io.File(it).delete() } }
+            prefs.edit().remove("pending_apk_path").remove("pending_install_tag")
+                .putString("install_state", "failed")
+                .putString("install_message", "Bekleyen APK kurulu sürümden yeni değil; geri sürüm kurulması engellendi.")
+                .apply()
+            return "Bekleyen APK kurulu sürümden yeni değil; geri sürüm kurulması engellendi."
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
@@ -95,6 +104,7 @@ internal object HayalUpdaterEngine {
         release: HayalUpdateRelease,
         onProgress: (Int) -> Unit
     ): String = installMutex.withLock {
+        require(HayalUpdateManager.compareVersions(release.tag, BuildConfig.VERSION_NAME) > 0) { "Sunucudaki yayın kurulu sürümden yeni değil. Eski sürüm kurulmayacak." }
         withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             try {
