@@ -692,7 +692,7 @@ internal fun LiveTvExperience(
                                 }
                             }
                         }
-                        Text("Bu düzenlemeler uygulamada saklanır; kaynak listesinin kendisini değiştirmez.", uygulamada saklanır; kaynak listesinin kendisini değiştirmez.", color = muted, fontSize = 10.sp)
+                        Text("Bu düzenlemeler uygulamada saklanır; kaynak listesinin kendisini değiştirmez.", color = muted, fontSize = 10.sp)
                     }
                 },
                 confirmButton = {
