@@ -10,8 +10,6 @@ Bu belge HayalOS'un ürün kapsamını, modüllerini, ayarlarını, kullanım se
 
 Aşağıdaki ekran görüntüleri uygulamanın gerçek kullanımından alınmıştır; tasarım maketi değildir.
 
-### IPTV / Canlı TV
-![HayalOS IPTV ve Canlı TV](screenshots/iptv-canli-tv.webp)
 
 Kaynak listeleri, kanal/kategori görünümü ve canlı yayın arayüzü.
 
@@ -151,48 +149,6 @@ Android MediaSession oturumlarını kullanan medya alanı:
 
 Kaynak uygulamanın Android MediaSession paylaşması gerekir. Her video veya yayın uygulaması bu bilgileri sağlamaz; bu durumda medya kartı boş kalabilir.
 
-## 9. IPTV / Akış Merkezi
-
-HayalOS yayın aboneliği, kanal listesi, film kataloğu veya sağlayıcı hesabı sunmaz. Kullanıcı yalnızca erişim hakkına sahip olduğu kaynakları eklemelidir.
-
-### Desteklenen kaynak türleri
-
-| Kaynak | Açıklama |
-|---|---|
-| M3U / M3U8 URL | HTTP/HTTPS playlist adresi |
-| Yerel dosya | Dosya seçiciyle M3U, M3U8, TXT veya ZIP |
-| Xtream Codes | Sunucu, kullanıcı adı ve parola ile API erişimi |
-| JSON URL | JSON playlist/API yanıtı |
-| JSON metni | JSON içeriğini yapıştırarak içe aktarma |
-| TXT | Her satırda URL veya `Kanal adı|https://...` biçimi |
-
-ZIP arşivinde desteklenen ilk M3U, M3U8, JSON veya TXT listesi kullanılır.
-
-### Playlist ve program rehberi
-- M3U kanal adı, logo, grup ve yayın adresi alanlarını okuma
-- Kategori/grup filtreleme
-- Favori kanallar
-- Arama
-- XMLTV/EPG adresi
-- `tvg-id` ile XMLTV kanal kimliği eşleştirmesi; gerekirse kanal adıyla eşleştirme yedeği
-- Sağlayıcı gerektiriyorsa User-Agent, Referer ve özel HTTP başlıkları
-
-### Xtream Codes
-Sunucu adresi, kullanıcı adı ve parola ile API'den canlı yayın, VOD film, dizi ve bölüm bilgileri alınmaya çalışılır. Kimlik bilgileri Android Keystore tabanlı şifreli saklama kullanır. Sunucu API'si veya erişim politikası uyumlu değilse kaynak yüklenmeyebilir.
-
-### Oynatıcı
-- Media3 tabanlı video oynatma
-- HLS/DASH akış türü algılama; uzantısız URL'lerde MIME/manifest kontrolü
-- Desteklenen yayınlarda kalite, ses izi ve altyazı seçimi
-- TV kumandası ile panel/kanal listesi kontrolü
-- Mobilde dokunma ile kontrol paneli ve yatay kaydırma ile içerik değiştirme
-- YouTube watch, youtu.be, live, shorts ve embed bağlantıları için YouTube IFrame tabanlı gömülü oynatma
-
-YouTube oynatımı YouTube'un kendi IFrame API'sine, ağ erişimine, bölge/yaş ve içerik politikalarına bağlıdır. YouTube sayfa adresi doğrudan HLS akış adresi değildir. DRM veya sağlayıcı erişim kısıtlamaları aşılmaz.
-
-### IPTV'nin kapsam dışı özellikleri
-Bu sürüm kendi DVR kayıt motorunu, zaman kaydırmalı yayın kaydını, abonelik/ödeme sistemini veya yayın sağlayıcısını içermez. Kalite seçimi yalnızca kaynak birden fazla görüntü izi sunuyorsa kullanılabilir.
-
 ## 10. Kumanda ve kısayollar
 
 - Cihaz/kumanda profili seçimi
@@ -291,7 +247,6 @@ Ayarlar ekranındaki ana kategoriler:
 13. Marka kimliği
 14. Yedekleme
 15. Sistem
-16. IPTV / Akış
 
 Bazı alt seçenekler yalnızca ilgili modül etkinleştirildiğinde görünür.
 
@@ -301,7 +256,6 @@ Bazı alt seçenekler yalnızca ilgili modül etkinleştirildiğinde görünür.
 - Preferences DataStore ayar ve tema bazlı düzen saklama/migration
 - Room uygulama kullanım kayıtları ve akış önbelleği için
 - Eski SharedPreferences verileri için geriye dönük uyumluluk/migration
-- Xtream kimlik bilgileri için Android Keystore tabanlı koruma
 - Güncelleme içeriğinde SHA-256 bütünlük doğrulaması
 
 Bazı modüllerde eski SharedPreferences erişimi ve migration uyumluluğu sürmektedir; bu nedenle tüm verilerin tek depoya taşındığı varsayılmamalıdır.
@@ -309,7 +263,7 @@ Bazı modüllerde eski SharedPreferences erişimi ve migration uyumluluğu sürm
 ## 19. Sık sorulan sorular
 
 **HayalOS kendi kanal veya film listesini veriyor mu?**  
-Hayır. Kullanıcı kendi erişim hakkına sahip M3U, Xtream, JSON veya yerel playlist kaynağını ekler.
+Bu sürümde kullanıcı tarafından eklenen IPTV kaynakları bulunmaz.
 
 **Her Android TV kumandası destekleniyor mu?**  
 Temel yön/OK/BACK davranışları yaygındır. Üreticiye özel tuşlar ve sistem tarafından tüketilen tuşlar değişebilir.
@@ -335,7 +289,6 @@ Hata bildirirken şu bilgileri ekle:
 - Sorunun görüldüğü ekran ve izlenen adımlar
 - Varsa hata mesajı ve gerçek ekran görüntüsü
 
-Kullanıcı adı, parola, Xtream bilgisi veya özel playlist URL'si gibi gizli erişim bilgilerini herkese açık GitHub sorunlarına ekleme.
 
 ---
 
