@@ -274,7 +274,7 @@ internal fun LiveTvCinemaPlayerModern(
                         } else false
                     }
                     Key.ChannelDown, Key.DirectionDown -> {
-                        if (!channelPanelVisible && !settingsPanelVisible) {
+                        if (!channelPanelVisible) {
                             changeChannel(-1)
                             true
                         } else false
