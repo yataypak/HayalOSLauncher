@@ -358,7 +358,7 @@ internal fun LiveTvExperience(
                                 }
                             }
                             LazyColumn { items(groups) { group ->
-                                val groupCount = catalog.count { categoryFor(it) == group }
+                                val groupCount = if (group == "Tümü") catalog.size else catalog.count { categoryFor(it) == group }
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
                                     .background(if (category == group) accent.copy(.16f) else Color.Transparent)
                                     .clickable { category = group }.padding(horizontal = 6.dp, vertical = 5.dp),
