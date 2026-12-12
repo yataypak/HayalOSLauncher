@@ -579,7 +579,7 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
             // Default User-Agent
             if (!headers.containsKey("User-Agent")) {
                 headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" +
-                    " Nuvio/${4.4.0}"
+                    " Nuvio/4.4.0"
             }
 
             val requestBuilder = Request.Builder()
@@ -738,7 +738,7 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
 
     private fun getStaticPolyfillCode(): String {
         val runtimeUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" +
-            " Nuvio/${4.4.0}"
+            " Nuvio/4.4.0"
         return """
             // Global constants (using globalThis to avoid redeclaration errors)
             globalThis.SCRAPER_ID = __get_scraper_id();

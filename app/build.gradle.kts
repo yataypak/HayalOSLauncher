@@ -79,7 +79,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("androidx.core:core-ktx:1.15.0")
     // Nuvio-compatible JS plugin engine and its HTML/network bridge.
-    implementation("io.github.dokar3:quickjs-kt-android:1.0.5")
+    implementation("io.github.dokar3:quickjs-kt-android:1.0.0-alpha13")
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
