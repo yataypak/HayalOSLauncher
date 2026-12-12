@@ -1278,8 +1278,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     .sortedByDescending { it.timestamp }.take(60)
                 val series = publishedSeries.distinctBy { it.title.trim().lowercase(Locale.ROOT) }
                     .sortedByDescending { it.timestamp }.take(80)
-                // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
-                // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
+                // Öneri sinyali Android TV Provider'ın gerçek Watch Next kayıtlarından çıkarılır.
                 val historyPrograms = snapshot.second.filter { it.watchNext && it.genres.isNotBlank() }
                 preferredGenres = historyPrograms
                     .flatMap { it.genres.split(Regex("[,|;/]")) }
@@ -1313,9 +1312,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             } catch (_: Exception) {
                 // Kaynak güncellemesi başarısız olsa da ana ekran çalışmaya devam eder.
             }
-            // İlk katalog indirmesi sürerken kısa aralıklarla önbelleği kontrol et;
-            // tamamlandıktan sonra normal, düşük ağ trafiğine sahip yenileme aralığına dön.
-            delay(if (catalogRefreshJob.isCompleted) 30_000L else 1_000L)
+            delay(30_000L)
         }
     }
 
@@ -1336,7 +1333,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         if (item == null) return
 
         // CloudStream exposes cloudstreamsearch:// for title searches.
-        // Prefer it when installed; otherwise fall back to the original
         val cloudStreamOpened = runCatching {
             val searchUri = android.net.Uri.parse(
                 "cloudstreamsearch://${android.net.Uri.encode(item.title)}"
