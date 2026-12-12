@@ -39,6 +39,9 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -68,6 +71,10 @@ internal fun BelePlayerScreen(
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var aspect by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var errorText by remember { mutableStateOf("") }
+    val youtubeVideoId = remember(entry.streamUrl) { extractYouTubeVideoId(entry.streamUrl) }
+    var youtubePlayer by remember(entry.id) { mutableStateOf<YouTubePlayer?>(null) }
+    var youtubeSecond by remember(entry.id) { mutableFloatStateOf(0f) }
+    var youtubePlaying by remember(entry.id) { mutableStateOf(false) }
     val liveChannels = remember(entries, entry.sourceId) { entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() && it.sourceId == entry.sourceId } }
     val index = liveChannels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val currentProgram = remember(entry, programs, clock) {
@@ -96,8 +103,9 @@ internal fun BelePlayerScreen(
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build()
     }
-    LaunchedEffect(entry.streamUrl) {
+    LaunchedEffect(entry.streamUrl, youtubeVideoId) {
         errorText = ""
+        if (youtubeVideoId != null) { player.stop(); player.clearMediaItems(); return@LaunchedEffect }
         val path = runCatching { android.net.Uri.parse(entry.streamUrl).path.orEmpty() }.getOrDefault("")
         val ext = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val mime = when (ext) {
@@ -121,7 +129,7 @@ internal fun BelePlayerScreen(
     LaunchedEffect(sleepMinutes) {
         if (sleepMinutes > 0) {
             delay(sleepMinutes * 60000L)
-            player.pause()
+            if (youtubeVideoId != null) youtubePlayer?.pause() else player.pause()
             sleepMinutes = 0
             controls = true
         }
@@ -149,6 +157,17 @@ internal fun BelePlayerScreen(
         secondaryPlayers.remove(key)?.release()
         secondaryEntries.removeAll { it.sourceId == item.sourceId && it.id == item.id }
     }
+    DisposableEffect(youtubePlayer) {
+        val active = youtubePlayer
+        val listener = object : AbstractYouTubePlayerListener() {
+            override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) { youtubeSecond = second }
+            override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                youtubePlaying = state == PlayerConstants.PlayerState.PLAYING
+            }
+        }
+        active?.addListener(listener)
+        onDispose { active?.removeListener(listener) }
+    }
     DisposableEffect(player) { onDispose {
         player.release()
         secondaryPlayers.values.forEach { it.release() }
@@ -161,8 +180,8 @@ internal fun BelePlayerScreen(
         when (event.key) {
             Key.DirectionUp -> { if (liveChannels.isNotEmpty() && index > 0) onSelect(liveChannels[index - 1]); controls = true; true }
             Key.DirectionDown -> { if (liveChannels.isNotEmpty() && index >= 0 && index < liveChannels.lastIndex) onSelect(liveChannels[index + 1]); controls = true; true }
-            Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)); controls = true; true }
-            Key.DirectionRight -> { player.seekTo(if (player.duration > 0) (player.currentPosition + 10000).coerceAtMost(player.duration) else player.currentPosition + 10000); controls = true; true }
+            Key.DirectionLeft -> { if (youtubeVideoId != null) youtubePlayer?.seekTo((youtubeSecond - 10f).coerceAtLeast(0f)) else player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)); controls = true; true }
+            Key.DirectionRight -> { if (youtubeVideoId != null) youtubePlayer?.seekTo(youtubeSecond + 10f) else player.seekTo(if (player.duration > 0) (player.currentPosition + 10000).coerceAtMost(player.duration) else player.currentPosition + 10000); controls = true; true }
             Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { controls = !controls; true }
             Key.Back -> { onBack(); true }
             else -> false
@@ -171,7 +190,15 @@ internal fun BelePlayerScreen(
 
     val activePlayer = player
     Box(Modifier.fillMaxSize().background(Color.Black).then(keyModifier).focusable()) {
-        AndroidView(factory = { viewContext ->
+        if (youtubeVideoId != null) {
+            YouTubeStreamSurface(
+                videoId = youtubeVideoId,
+                autoPlay = IptvPreferences.autoPlay(context),
+                onPlayerReady = { youtubePlayer = it },
+                onPlayerError = { errorText = it },
+                onTap = { controls = !controls }
+            )
+        } else AndroidView(factory = { viewContext ->
             PlayerView(viewContext).apply {
                 useController = false
                 resizeMode = aspect
@@ -245,12 +272,14 @@ internal fun BelePlayerScreen(
                     PlayerButton("KAPAT") { onBack() }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PlayerButton(if (player.isPlaying) "Ⅱ DURAKLAT" else "▶ OYNAT") { if (player.isPlaying) player.pause() else player.play() }
-                    PlayerButton("−10 SN") { player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)) }
-                    PlayerButton("+10 SN") { player.seekTo(player.currentPosition + 10000) }
-                    PlayerButton("ALTYAZI") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }
-                    PlayerButton("SES DİLİ") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).setShowDisableOption(false).build().show() }
-                    PlayerButton("KALİTE") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
+                    PlayerButton(if (youtubeVideoId != null) { if (youtubePlaying) "Ⅱ DURAKLAT" else "▶ OYNAT" } else { if (player.isPlaying) "Ⅱ DURAKLAT" else "▶ OYNAT" }) { if (youtubeVideoId != null) { if (youtubePlaying) youtubePlayer?.pause() else youtubePlayer?.play() } else { if (player.isPlaying) player.pause() else player.play() } }
+                    PlayerButton("−10 SN") { if (youtubeVideoId != null) youtubePlayer?.seekTo((youtubeSecond - 10f).coerceAtLeast(0f)) else player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)) }
+                    PlayerButton("+10 SN") { if (youtubeVideoId != null) youtubePlayer?.seekTo(youtubeSecond + 10f) else player.seekTo(player.currentPosition + 10000) }
+                    if (youtubeVideoId == null) {
+                        PlayerButton("ALTYAZI") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }
+                        PlayerButton("SES DİLİ") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).setShowDisableOption(false).build().show() }
+                        PlayerButton("KALİTE") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
+                    }
                 }
             }
         }
