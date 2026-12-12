@@ -66,11 +66,6 @@ internal object LiveTvPluginRepositories {
             "ptnuvio-js", "Türkçe Nuvio JavaScript sağlayıcı manifesti"
         ),
         LiveTvPluginRepository(
-            "nuvio-tr-short", "Nuvio • Çalışan kısa bağlantı", "NUVIO / CLOUDSTREAM",
-            "https://is.gd/fr3o91", "is.gd/fr3o91",
-            "PT Nuvio deposunun kısa yönlendirmesi"
-        ),
-        LiveTvPluginRepository(
             "nuvio-onrcv", "Nuvio • Türkçe sağlayıcılar", "NUVIO JS",
             "https://raw.githubusercontent.com/onrcvndev/nuvio-plugin-tr/main/manifest.json",
             "onrcvndev/nuvio-plugin-tr", "Bağımsız Türkçe Nuvio JavaScript sağlayıcıları"
@@ -79,6 +74,11 @@ internal object LiveTvPluginRepositories {
             "nuvio-mo7", "Nuvio • Topluluk sağlayıcıları", "NUVIO JS",
             "https://raw.githubusercontent.com/mo7AmMeD64/nuvio-plugins/main/manifest.json",
             "mo7AmMeD64", "Bağımsız Nuvio JavaScript sağlayıcı deposu"
+        ),
+        LiveTvPluginRepository(
+            "nuvio-vinicius", "Nuvio • Çoklu dil sağlayıcıları", "NUVIO JS",
+            "https://raw.githubusercontent.com/viniciusss100/nuvio-plugins/main/manifest.json",
+            "viniciusss100", "Topluluk tarafından paylaşılan çok dilli Nuvio sağlayıcı manifesti"
         ),
         LiveTvPluginRepository(
             "nuvio-cs3", "PT Nuvio • CloudStream CS3", "CLOUDSTREAM / CS3",
@@ -188,7 +188,6 @@ internal object LiveTvPluginRepositories {
             "ptmy53" to featured.first { it.id == "nuvio-cs3" }.address,
             "admknight" to featured.first { it.id == "cloudstream-mega" }.address,
             "yek5353" to featured.first { it.id == "cloudstream-tr" }.address,
-            "is.gd/fr3o91" to featured.first { it.id == "nuvio-cs3" }.address
         )
         aliases[input.lowercase()]?.let { return listOf(it) }
 
