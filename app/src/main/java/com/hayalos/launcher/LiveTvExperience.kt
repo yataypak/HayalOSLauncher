@@ -103,7 +103,6 @@ internal fun LiveTvExperience(
     val recentItems = remember(entries, recentKeys) { recentKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it.kind == "live" && it !in radios } }
     val recentRadios = remember(entries, recentRadioKeys) { recentRadioKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it in radios } }
     val favoriteTv = remember(entries, favorites) { tv.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) } }
-    val favoriteKeys = remember(favorites, tv) { tv.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) }.map { it.sourceId + "|" + it.id }.toSet() }
     val playAndRemember: (IptvEntry) -> Unit = { item ->
         val key = item.sourceId + "|" + item.id
         if (item in radios) {
@@ -115,7 +114,7 @@ internal fun LiveTvExperience(
         }
         onPlay(item)
     }
-    val visible = remember(catalog, search, category, sourceFilter, countryFilter, sortMode, hiddenChannelKeys, showHiddenChannels) {
+    val visible = remember(catalog, search, category, sourceFilter, countryFilter, sortMode, hiddenChannelKeys, showHiddenChannels, channelOrder) {
         val filtered = catalog.filter { item ->
             val key = item.sourceId + "|" + item.id
             (showHiddenChannels == (key in hiddenChannelKeys)) &&
