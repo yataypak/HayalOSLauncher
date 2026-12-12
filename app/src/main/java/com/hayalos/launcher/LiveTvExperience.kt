@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -573,11 +574,15 @@ internal fun LiveTvExperience(
                                 } else {
                                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         items(sources, key = { it.id }) { src ->
+                                            var sourceFocused by remember(src.id) { mutableStateOf(false) }
                                             Column(
                                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                                    .background(if (src.id == activeSourceId) accent.copy(alpha = .15f) else Color.White.copy(alpha = .035f))
-                                                    .border(1.dp, if (src.id == activeSourceId) accent else Color.White.copy(alpha = .07f), RoundedCornerShape(10.dp))
-                                                    .clickable { onSelectSource(src.id) }.padding(8.dp),
+                                                    .background(if (src.id == activeSourceId) accent.copy(alpha = .15f) else if (sourceFocused) accent.copy(alpha = .11f) else Color.White.copy(alpha = .035f))
+                                                    .border(if (sourceFocused) 2.dp else 1.dp, if (sourceFocused || src.id == activeSourceId) accent else Color.White.copy(alpha = .07f), RoundedCornerShape(10.dp))
+                                                    .clickable { onSelectSource(src.id) }
+                                                    .onFocusChanged { sourceFocused = it.isFocused }
+                                                    .focusable()
+                                                    .padding(8.dp),
                                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                                             ) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -688,6 +693,7 @@ internal fun LiveTvExperience(
                         else if(route==LiveRoute.LIVE) {
                             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 items(visible,key={it.sourceId+"|"+it.id}) { item ->
+                                    var channelFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
                                     val current = programs.firstOrNull { p ->
                                         (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
                                             nowMillis>=p.startMillis && nowMillis<p.endMillis
@@ -697,9 +703,11 @@ internal fun LiveTvExperience(
                                             p.startMillis >= (current?.endMillis ?: nowMillis)
                                     }.minByOrNull { it.startMillis }
                                     Row(Modifier.fillMaxWidth().height(if(compact) 66.dp else 76.dp)
-                                        .clip(RoundedCornerShape(13.dp)).background(if(previewKey==item.sourceId+"|"+item.id) themeColor(Color(0xFF20344D), LocalTheme.current) else panelBg)
-                                        .border(if(previewKey==item.sourceId+"|"+item.id) 1.5.dp else 1.dp,if(previewKey==item.sourceId+"|"+item.id) accent else Color.White.copy(alpha=.06f),RoundedCornerShape(13.dp))
+                                        .clip(RoundedCornerShape(13.dp)).background(if(previewKey==item.sourceId+"|"+item.id) themeColor(Color(0xFF20344D), LocalTheme.current) else if(channelFocused) accent.copy(alpha=.12f) else panelBg)
+                                        .border(if(channelFocused) 2.dp else if(previewKey==item.sourceId+"|"+item.id) 1.5.dp else 1.dp,if(channelFocused || previewKey==item.sourceId+"|"+item.id) accent else Color.White.copy(alpha=.06f),RoundedCornerShape(13.dp))
                                         .clickable { previewKey=item.sourceId+"|"+item.id; selectedChannelDetail=item }
+                                        .onFocusChanged { channelFocused = it.isFocused }
+                                        .focusable()
                                         .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),contentAlignment=Alignment.Center) {
                                             if(item.logo.isNotBlank()) AsyncImage(item.logo,item.name,Modifier.fillMaxSize().padding(5.dp))
@@ -725,12 +733,16 @@ internal fun LiveTvExperience(
                             LazyVerticalGrid(columns=GridCells.Adaptive(if(compact) 112.dp else 166.dp),
                                 modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 gridItems(visible,key={it.sourceId+"|"+it.id}) { item ->
-                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(panelBg)
-                                        .border(1.dp,Color.White.copy(alpha=.07f),RoundedCornerShape(15.dp))
+                                    var posterFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                        .background(if(posterFocused) accent.copy(alpha=.13f) else panelBg)
+                                        .border(if(posterFocused) 2.dp else 1.dp,if(posterFocused) accent else Color.White.copy(alpha=.07f),RoundedCornerShape(15.dp))
                                         .clickable {
                                             previewKey=item.sourceId+"|"+item.id
                                             if(item.kind=="series") { selectedSeries=item; onLoadEpisodes(item) } else onPlay(item)
-                                        }.padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                        }.onFocusChanged { posterFocused = it.isFocused }
+                                        .focusable()
+                                        .padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                         Box(Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),contentAlignment=Alignment.Center) {
                                             if(item.logo.isNotBlank()) AsyncImage(item.logo,item.name,Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                                             else Icon(if(item.kind=="series") Icons.Rounded.VideoLibrary else Icons.Rounded.Movie,null,tint=accent,modifier=Modifier.size(32.dp))
