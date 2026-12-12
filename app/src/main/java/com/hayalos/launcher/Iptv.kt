@@ -703,35 +703,78 @@ private object IptvRepository {
         val catalogs = manifest.optJSONArray("catalogs") ?: JSONArray()
         if (catalogs.length() == 0) error("Bu Stremio eklentisi katalog sunmuyor; doğrudan yayın kaynağı olarak kullanılamaz.")
         val result = ArrayList<IptvEntry>()
+
+        fun containsValue(array: JSONArray?, target: String): Boolean {
+            if (array == null) return false
+            return (0 until array.length()).any { array.optString(it).equals(target, true) }
+        }
+
+        // Stremio katalogları en çok 100 kayıtlık sayfalar halinde sunulur.
+        // skip destekleyen kataloglarda ilk üç sayfayı al; gerekli ilave parametresi
+        // olan (ör. year kataloğunun zorunlu genre parametresi) katalogları uydurma
+        // filtreyle çağırıp boş sonuç üretmek yerine güvenli biçimde atla.
         for (i in 0 until minOf(catalogs.length(), 12)) {
             val catalog = catalogs.optJSONObject(i) ?: continue
             val type = catalog.optString("type").ifBlank { "movie" }
             val catalogId = catalog.optString("id")
             if (catalogId.isBlank() || type !in setOf("movie", "series", "tv")) continue
-            val catalogUrl = stremioEndpoint(source.address, "catalog/$type/${Uri.encode(catalogId)}.json")
-            val response = runCatching { jsonRequest(catalogUrl, source) }.getOrNull() ?: continue
-            val metas = response.optJSONArray("metas") ?: continue
-            for (j in 0 until minOf(metas.length(), 250)) {
-                val meta = metas.optJSONObject(j) ?: continue
-                val id = meta.optString("id")
-                val title = meta.optString("name")
-                if (id.isBlank() || title.isBlank()) continue
-                val contentType = meta.optString("type").ifBlank { type }
-                val kind = when (contentType) { "series" -> "series"; "tv" -> "live"; else -> "movie" }
-                result.add(IptvEntry(
-                    id = "stremio:$contentType:$id",
-                    name = title,
-                    streamUrl = "",
-                    group = catalog.optString("name").ifBlank { addonName },
-                    logo = meta.optString("poster").ifBlank { meta.optString("background") },
-                    kind = kind,
-                    description = meta.optString("description").ifBlank { meta.optString("overview") },
-                    imdbRating = meta.optString("imdbRating"),
-                    releaseYear = meta.optString("releaseInfo").take(4).filter(Char::isDigit),
-                    genre = meta.optJSONArray("genres")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.joinToString(" • ") }.orEmpty(),
-                    seriesId = id,
-                    epgId = contentType
-                ))
+
+            val requiredExtras = catalog.optJSONArray("extraRequired")
+            if (requiredExtras != null && requiredExtras.length() > 0) continue
+
+            val extraSupported = catalog.optJSONArray("extraSupported")
+            val extraDefinitions = catalog.optJSONArray("extra")
+            val supportsSkip = containsValue(extraSupported, "skip") ||
+                (extraDefinitions != null && (0 until extraDefinitions.length()).any { index ->
+                    extraDefinitions.optJSONObject(index)?.optString("name")?.equals("skip", true) == true
+                })
+            val pageCount = if (supportsSkip) 3 else 1
+
+            for (page in 0 until pageCount) {
+                val suffix = if (page == 0) "" else "/skip=${page * 100}"
+                val catalogUrl = stremioEndpoint(
+                    source.address,
+                    "catalog/$type/${Uri.encode(catalogId)}$suffix.json"
+                )
+                val response = runCatching { jsonRequest(catalogUrl, source) }.getOrNull() ?: break
+                val metas = response.optJSONArray("metas") ?: break
+                if (metas.length() == 0) break
+
+                for (j in 0 until minOf(metas.length(), 100)) {
+                    val meta = metas.optJSONObject(j) ?: continue
+                    val id = meta.optString("id")
+                    val title = meta.optString("name")
+                    if (id.isBlank() || title.isBlank()) continue
+                    val contentType = meta.optString("type").ifBlank { type }
+                    val kind = when (contentType) {
+                        "series" -> "series"
+                        "tv" -> "live"
+                        else -> "movie"
+                    }
+                    val year = meta.optString("releaseInfo").take(4).filter(Char::isDigit)
+                        .ifBlank { meta.optString("year").take(4).filter(Char::isDigit) }
+                    val genres = meta.optJSONArray("genres")?.let { array ->
+                        (0 until array.length()).map { array.optString(it).trim() }
+                            .filter { it.isNotBlank() }.distinct().joinToString(" • ")
+                    }.orEmpty()
+                    result.add(IptvEntry(
+                        id = "stremio:$contentType:$id",
+                        name = title,
+                        streamUrl = "",
+                        group = catalog.optString("name").ifBlank { addonName },
+                        logo = meta.optString("poster").ifBlank { meta.optString("background") },
+                        kind = kind,
+                        description = meta.optString("description").ifBlank { meta.optString("overview") },
+                        imdbRating = meta.optString("imdbRating"),
+                        releaseYear = year,
+                        genre = genres,
+                        imdbId = id.takeIf { it.startsWith("tt") }.orEmpty(),
+                        seriesId = id,
+                        epgId = contentType
+                    ))
+                }
+
+                if (metas.length() < 100) break
             }
         }
         if (result.isEmpty()) error("Stremio manifest okundu ancak desteklenen film, dizi veya TV kataloğu bulunamadı.")
