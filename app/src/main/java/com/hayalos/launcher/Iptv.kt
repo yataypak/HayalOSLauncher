@@ -1775,16 +1775,28 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         scope.launch {
             sourceTestId = source.id
             sourceTestMessage = "Bağlantı ve liste kontrol ediliyor…"
-            val test = runCatching {
-                val catalog = IptvRepository.load(context, source)
-                val guideCount = if (source.epgUrl.isNotBlank()) IptvRepository.loadEpg(source).size else 0
-                catalog.size to guideCount
+            try {
+                // Playlist is the primary connection test. An optional EPG failure
+                // must not turn a working channel list into a failed source.
+                val catalog = runCatching { IptvRepository.load(context, source) }
+                if (catalog.isFailure) {
+                    sourceTestMessage = "${source.name}: ${catalog.exceptionOrNull()?.message ?: "liste bağlantısı başarısız"}"
+                } else {
+                    val guideResult = if (source.epgUrl.isNotBlank()) {
+                        runCatching { IptvRepository.loadEpg(source).size }
+                    } else null
+                    val guideStatus = when {
+                        guideResult == null -> "EPG adresi eklenmemiş"
+                        guideResult.isSuccess -> "${guideResult.getOrThrow()} EPG programı"
+                        else -> "EPG alınamadı: ${guideResult.exceptionOrNull()?.message ?: "bilinmeyen hata"}"
+                    }
+                    sourceTestMessage = "${source.name}: bağlantı başarılı • ${catalog.getOrThrow().size} içerik • ${guideStatus}"
+                }
+            } catch (error: Exception) {
+                sourceTestMessage = "${source.name}: ${error.message ?: "bağlantı testi başarısız"}"
+            } finally {
+                sourceTestId = ""
             }
-            sourceTestMessage = test.fold(
-                onSuccess = { "${source.name}: bağlantı başarılı • ${it.first} içerik • ${it.second} EPG programı" },
-                onFailure = { "${source.name}: ${it.message ?: "bağlantı başarısız"}" }
-            )
-            sourceTestId = ""
         }
     }
 
