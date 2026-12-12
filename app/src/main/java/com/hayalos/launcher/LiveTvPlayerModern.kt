@@ -440,6 +440,12 @@ internal fun LiveTvCinemaPlayerModern(
                     Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ModernPlayerAction(if (isLiveContent) "KANAL LİSTESİ" else "İÇERİK LİSTESİ", Icons.Rounded.List, accent) { openChannelPanel() }
+                        if (!isLiveContent) {
+                            ModernPlayerAction("10 SN GERİ", Icons.Rounded.Replay10, accent) {
+                                player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
+                                revealControls()
+                            }
+                        }
                         ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) { changeChannel(-1) }
                         ModernPlayerAction(if (playing) "DURAKLAT" else "OYNAT",
                             if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent, emphasized = true) {
@@ -447,6 +453,13 @@ internal fun LiveTvCinemaPlayerModern(
                             revealControls()
                         }
                         ModernPlayerAction("SONRAKİ", Icons.Rounded.SkipNext, accent) { changeChannel(1) }
+                        if (!isLiveContent) {
+                            ModernPlayerAction("10 SN İLERİ", Icons.Rounded.Forward10, accent) {
+                                val end = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                                player.seekTo((player.currentPosition + 10_000L).coerceAtMost(end))
+                                revealControls()
+                            }
+                        }
                     }
                     Spacer(Modifier.height(7.dp))
                     Text("SES VE GÖRÜNTÜ", color = Color.White.copy(alpha = .58f),
