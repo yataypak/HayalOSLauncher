@@ -7,7 +7,8 @@ internal data class LiveTvReadySource(
     val category: String,
     val protocol: String,
     val address: String = "",
-    val externalUrl: String = ""
+    val externalUrl: String = "",
+    val sourceType: String = "m3u"
 ) {
     val canImport: Boolean get() = address.isNotBlank()
 }
@@ -33,7 +34,7 @@ internal object LiveTvReadyCatalog {
         LiveTvReadySource("PublicDomainM3U • Diziler", "Kamu malı ve yasal ücretsiz TV dizileri", "Film / Dizi", "M3U", "https://raw.githubusercontent.com/OnlineM3U/publicdomainm3u/main/series.m3u"),
         LiveTvReadySource("IPTV Nexus • Filmler", "Kamu malı ve Creative Commons filmler", "Film / Dizi", "M3U", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u"),
         LiveTvReadySource("IPTV Nexus • Diziler", "Kamu malı ve Creative Commons diziler", "Film / Dizi", "M3U", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u"),
-        LiveTvReadySource("IPTV Nexus • Stremio", "Canlı TV, film ve dizi kataloğu; doğrudan HTTP yayınları", "Film / Dizi", "Stremio", address = "https://dearbulut.github.io/iptv/stremio/manifest.json"),
+        LiveTvReadySource("IPTV Nexus • Stremio", "Canlı TV, film ve dizi kataloğu; doğrudan HTTP yayınları", "Film / Dizi", "Stremio", address = "https://dearbulut.github.io/iptv/stremio/manifest.json", sourceType = "stremio"),
         LiveTvReadySource("Nexonic • Filmler", "Kamu malı ve açık lisanslı VOD filmleri", "Film / Dizi", "M3U", "https://nexonic-technologies.github.io/nexonic-iptv/playlists/vod/movies.m3u"),
         LiveTvReadySource("Nexonic • Diziler", "Kamu malı ve açık lisanslı VOD dizileri", "Film / Dizi", "M3U", "https://nexonic-technologies.github.io/nexonic-iptv/playlists/vod/series.m3u"),
         LiveTvReadySource("Archive Watch • Kütüphane", "Internet Archive üzerindeki kamu malı filmler ve kanallar", "Film / Dizi", "M3U", "https://archivewatch.org/feeds/archivewatch.m3u"),
