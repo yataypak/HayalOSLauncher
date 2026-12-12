@@ -1373,7 +1373,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 }
                 val movies = (catalog("movie") + publishedMovies)
                     .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
-                    .sortedByDescending { it.timestamp }.take(15)
+                    .sortedByDescending { it.timestamp }.take(60)
                 val series = (catalog("series") + publishedSeries)
                     .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
                     .sortedByDescending { it.timestamp }.take(80)
@@ -1784,8 +1784,8 @@ private val HayalChannelCategoryPalette = listOf(
 )
 
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
-    "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime")
-    "series" -> listOf("Tümü", "Aksiyon", "Dram", "Komedi", "Romantik", "Suç", "Polisiye", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Macera", "Tarih", "Belgesel", "Animasyon", "Anime")
+    "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı")
+    "series" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı", "Reality Şov", "Talk Show", "Yarışma")
     else -> listOf("Tümü", "Ulusal", "Haber", "Spor", "Belgesel", "Sinema", "Dizi", "Çocuk", "Müzik", "Eğlence", "Yaşam", "Eğitim", "Ekonomi", "Uluslararası", "Yerel")
 }
 
@@ -1802,7 +1802,8 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         "Korku" -> listOf("horror", "korku")
         "Bilim Kurgu" -> listOf("science fiction", "sci-fi", "scifi", "bilim kurgu")
         "Fantastik" -> listOf("fantasy", "fantastik")
-        "Polisiye" -> listOf("detective", "polisiye", "mystery", "gizem")
+        "Gizem" -> listOf("mystery", "gizem")
+        "Polisiye" -> listOf("detective", "polisiye", "crime mystery")
         "Suç" -> listOf("crime", "suç")
         "Savaş" -> listOf("war", "savaş")
         "Tarih" -> listOf("history", "historical", "tarih")
@@ -1812,6 +1813,11 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         "Çocuk" -> listOf("kids", "children", "çocuk")
         "Animasyon" -> listOf("animation", "animated", "animasyon")
         "Anime" -> listOf("anime")
+        "Spor" -> listOf("sport", "sports")
+        "Vahşi Batı" -> listOf("western", "vahşi batı")
+        "Reality Şov" -> listOf("reality-tv", "reality tv", "reality")
+        "Talk Show" -> listOf("talk-show", "talk show")
+        "Yarışma" -> listOf("game-show", "game show")
         "Ulusal" -> listOf("ulusal", "national", "genel", "ulke", "ülke")
         "Haber" -> listOf("haber", "news")
         "Spor" -> listOf("spor", "sport", "football", "futbol", "basket")
