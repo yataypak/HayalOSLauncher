@@ -594,7 +594,7 @@ internal fun LiveTvExperience(
                                                 Text("${src.type.uppercase()} • ${if (src.id == activeSourceId) "ETKİN" else "KULLANILABİLİR"}",
                                                     color = if (src.id == activeSourceId) accent else mutedText, fontSize = 7.sp)
                                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                    LiveAction("TEST", Icons.Rounded.WifiTethering, accent) { onTestSource(src) }
+                                                    LiveAction(if (sourceTestId == src.id) "KONTROL..." else "TEST", Icons.Rounded.WifiTethering, accent) { if (sourceTestId != src.id) onTestSource(src) }
                                                     LiveAction("DÜZENLE", Icons.Rounded.Edit, accent) {
                                                         editingSource=src; sourceKind=src.type; sourceTitle=src.name; sourceUrl=src.address
                                                         sourceUser=src.username; sourcePass=src.password; sourceEpg=src.epgUrl
