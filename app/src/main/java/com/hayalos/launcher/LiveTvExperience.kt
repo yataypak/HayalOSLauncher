@@ -136,7 +136,7 @@ internal fun LiveTvExperience(
         }
     }
     val duplicateNames = remember(catalog) { catalog.groupingBy { it.sourceId + "|" + it.name.trim().lowercase() }.eachCount().filterValues { it > 1 }.keys }
-    val duplicateUrls = remember(catalog) { catalog.filter { it.url.isNotBlank() }.groupingBy { it.sourceId + "|" + normalizedIptvStreamUrl(it.url) }.eachCount().filterValues { it > 1 }.keys }
+    val duplicateUrls = remember(catalog) { catalog.filter { it.streamUrl.isNotBlank() }.groupingBy { it.sourceId + "|" + normalizedIptvStreamUrl(it.streamUrl) }.eachCount().filterValues { it > 1 }.keys }
     BackHandler { onBack() }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF080D14))) {
@@ -517,8 +517,8 @@ internal fun LiveTvExperience(
                                         }
                                         val itemKey = item.sourceId + "|" + item.id
                                         val duplicateByName = (item.sourceId + "|" + item.name.trim().lowercase()) in duplicateNames
-                                        val duplicateByUrl = item.url.isNotBlank() &&
-                                            (item.sourceId + "|" + normalizedIptvStreamUrl(item.url)) in duplicateUrls
+                                        val duplicateByUrl = item.streamUrl.isNotBlank() &&
+                                            (item.sourceId + "|" + normalizedIptvStreamUrl(item.streamUrl)) in duplicateUrls
                                         if (duplicateByName || duplicateByUrl) {
                                             Text(if (duplicateByUrl) "URL TEKRAR" else "AD TEKRAR",
                                                 color = Color(0xFFFFC36B), fontSize = 7.sp, fontWeight = FontWeight.Black)
