@@ -633,85 +633,181 @@ internal fun LiveTvExperience(
                 val readyItems = LiveTvReadyCatalog.items.filter {
                     readyCategory == "Tümü" || it.category == readyCategory
                 }
-                AlertDialog(
+                Dialog(
                     onDismissRequest = { showReadySourcePicker = false },
-                    containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
-                    title = { Text("Hazır kaynak ve uygulama kataloğu", color = Color.White, fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column(
-                            Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                "Açık M3U listeleri doğrudan HayalOS'a eklenir. Diğer uygulamaların kendi depo biçimleri harici uygulamada açılır; desteklenmeyen biçimler oynatılabilir kaynak gibi kaydedilmez.",
-                                color = Color(0xFF9EADC2), fontSize = 9.sp
-                            )
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                listOf("Tümü", "Canlı TV", "Film / Dizi", "Uygulama depoları").forEach { category ->
-                                    LiveChip(category.uppercase(), readyCategory == category, accent) {
-                                        readyCategory = category
-                                    }
-                                }
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth(.96f).widthIn(max = 1120.dp).fillMaxHeight(.92f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(themeColor(Color(0xFF0B1422), LocalTheme.current))
+                            .border(1.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(24.dp))
+                            .padding(if (compact) 12.dp else 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = .17f)),
+                                contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.AddToQueue, null, tint = accent, modifier = Modifier.size(24.dp))
                             }
-                            readyItems.forEach { item ->
-                                FocusBox(
-                                    Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                                    RoundedCornerShape(11.dp),
-                                    onClick = {
-                                        if (item.canImport) {
-                                            val ready = IptvSource(
-                                                id = java.util.UUID.randomUUID().toString(),
-                                                name = item.title,
-                                                type = item.sourceType,
-                                                address = item.address
-                                            )
-                                            onCreateSource(ready)
-                                            onSelectSource(ready.id)
-                                            route = LiveRoute.SOURCES
-                                            showReadySourcePicker = false
-                                        } else {
-                                            val intent = android.content.Intent(
-                                                android.content.Intent.ACTION_VIEW,
-                                                android.net.Uri.parse(item.externalUrl)
-                                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            runCatching { context.startActivity(intent) }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("KAYNAK EKLE", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+                                Text("Hazır yayın listeleri ve kendi bağlantın tek pencerede", color = mutedText, fontSize = 9.sp)
+                            }
+                            Text("${LiveTvReadyCatalog.items.size} HAZIR KAYNAK", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                            LiveAction("KAPAT", Icons.Rounded.Close, accent) { showReadySourcePicker = false }
+                        }
+
+                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(
+                                Modifier.width(if (compact) 112.dp else 174.dp).fillMaxHeight()
+                                    .clip(RoundedCornerShape(15.dp)).background(panelBg)
+                                    .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(15.dp))
+                                    .padding(if (compact) 6.dp else 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text("KATEGORİLER", color = mutedText, fontSize = 8.sp, fontWeight = FontWeight.Black,
+                                    letterSpacing = .7.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp))
+                                listOf("Tümü", "Canlı TV", "Filmler", "Diziler").forEach { category ->
+                                    LiveCategoryItem(
+                                        category,
+                                        when (category) {
+                                            "Canlı TV" -> Icons.Rounded.LiveTv
+                                            "Filmler" -> Icons.Rounded.Movie
+                                            "Diziler" -> Icons.Rounded.VideoLibrary
+                                            else -> Icons.Rounded.Apps
+                                        },
+                                        readyCategory == category, compact, accent
+                                    ) { readyCategory = category }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .08f)))
+                                Text("HAYALOS OYNATMA", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                Text("M3U • Xtream • Stremio • JSON", color = mutedText, fontSize = 8.sp, lineHeight = 12.sp)
+                                Text("Seçilen kaynak doğrudan uygulama kütüphanene eklenir.", color = mutedText, fontSize = 7.sp, lineHeight = 11.sp)
+                            }
+
+                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        when (readyCategory) {
+                                            "Canlı TV" -> "HAZIR CANLI TV LİSTELERİ"
+                                            "Filmler" -> "HAZIR FİLM KAYNAKLARI"
+                                            "Diziler" -> "HAZIR DİZİ KAYNAKLARI"
+                                            else -> "TÜM HAZIR KAYNAKLAR"
+                                        },
+                                        color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text("${readyItems.size} sonuç", color = mutedText, fontSize = 8.sp)
+                                }
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(if (compact) 145.dp else 218.dp),
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    contentPadding = PaddingValues(3.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    gridItems(readyItems, key = { it.address }) { item ->
+                                        val itemIcon = when {
+                                            item.sourceType == "stremio" -> Icons.Rounded.Extension
+                                            item.sourceType == "xtream" -> Icons.Rounded.Dns
+                                            item.category == "Canlı TV" -> Icons.Rounded.LiveTv
+                                            item.category == "Filmler" -> Icons.Rounded.Movie
+                                            item.category == "Diziler" -> Icons.Rounded.VideoLibrary
+                                            else -> Icons.Rounded.PlaylistPlay
                                         }
-                                    }
-                                ) { focused ->
-                                    Row(
-                                        Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
-                                            .background(if (focused) accent.copy(alpha = .18f) else Color.White.copy(alpha = .045f))
-                                            .border(1.dp, if (focused) accent else Color.White.copy(alpha = .08f), RoundedCornerShape(11.dp))
-                                            .padding(horizontal = 11.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            if (item.canImport) Icons.Rounded.PlaylistAdd else Icons.Rounded.OpenInNew,
-                                            null, tint = accent, modifier = Modifier.size(19.dp)
-                                        )
-                                        Spacer(Modifier.width(9.dp))
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(item.title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text(item.description, color = Color(0xFF9EADC2), fontSize = 8.sp, maxLines = 2)
-                                            Text(
-                                                if (item.canImport) "HAYALOS'A EKLE • ${item.protocol}" else "DIŞ BAĞLANTI • ${item.protocol}",
-                                                color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black
-                                            )
+                                        FocusBox(
+                                            Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 126.dp),
+                                            RoundedCornerShape(14.dp),
+                                            onClick = {
+                                                val ready = IptvSource(
+                                                    id = java.util.UUID.randomUUID().toString(),
+                                                    name = item.title,
+                                                    type = item.sourceType,
+                                                    address = item.address,
+                                                    username = item.username,
+                                                    password = item.password
+                                                )
+                                                onCreateSource(ready)
+                                                onSelectSource(ready.id)
+                                                route = LiveRoute.SOURCES
+                                                showReadySourcePicker = false
+                                            }
+                                        ) { focused ->
+                                            Column(
+                                                Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                                                    .background(if (focused) accent.copy(alpha = .17f) else Color.White.copy(alpha = .045f))
+                                                    .border(
+                                                        if (focused) 2.dp else 1.dp,
+                                                        if (focused) accent else Color.White.copy(alpha = .08f),
+                                                        RoundedCornerShape(14.dp)
+                                                    )
+                                                    .padding(if (compact) 8.dp else 11.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                    Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp))
+                                                        .background(accent.copy(alpha = .15f)), contentAlignment = Alignment.Center) {
+                                                        Icon(itemIcon, null, tint = accent, modifier = Modifier.size(16.dp))
+                                                    }
+                                                    Spacer(Modifier.width(7.dp))
+                                                    Text(item.protocol.uppercase(), color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                                    Spacer(Modifier.weight(1f))
+                                                    Icon(Icons.Rounded.AddCircle, null, tint = if (focused) Color.White else accent, modifier = Modifier.size(17.dp))
+                                                }
+                                                Text(item.title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                Text(item.description, color = mutedText, fontSize = 7.sp, maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis)
+                                                Spacer(Modifier.weight(1f))
+                                                Text("HAYALOS'A EKLE", color = if (focused) Color.White else accent,
+                                                    fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = .5.sp)
+                                            }
                                         }
-                                        Icon(
-                                            if (item.canImport) Icons.Rounded.AddCircle else Icons.Rounded.ChevronRight,
-                                            null, tint = accent, modifier = Modifier.size(18.dp)
-                                        )
                                     }
                                 }
                             }
                         }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { showReadySourcePicker = false }) { Text("Kapat", color = accent) }
+
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(panelBg).border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("KENDİ KAYNAĞINI EKLE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.weight(1f))
+                                Text("URL, hesap veya cihaz dosyası", color = mutedText, fontSize = 7.sp)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                SourceTypeCard("M3U / M3U8", "URL veya liste", Icons.Rounded.PlaylistPlay, accent, Modifier.weight(1f)) {
+                                    sourceKind = "m3u"; sourceTitle = ""; sourceUrl = ""; editingSource = null
+                                    showReadySourcePicker = false; showSourceWizard = true
+                                }
+                                SourceTypeCard("XTREAM", "Sunucu + hesap", Icons.Rounded.Dns, accent, Modifier.weight(1f)) {
+                                    sourceKind = "xtream"; sourceTitle = ""; sourceUrl = ""; editingSource = null
+                                    showReadySourcePicker = false; showSourceWizard = true
+                                }
+                                SourceTypeCard("STREMIO", "Manifest adresi", Icons.Rounded.Extension, accent, Modifier.weight(1f)) {
+                                    sourceKind = "stremio"; sourceTitle = ""; sourceUrl = ""; editingSource = null
+                                    showReadySourcePicker = false; showSourceWizard = true
+                                }
+                                SourceTypeCard("JSON", "Katalog / API", Icons.Rounded.Code, accent, Modifier.weight(1f)) {
+                                    sourceKind = "json"; sourceTitle = ""; sourceUrl = ""; editingSource = null
+                                    showReadySourcePicker = false; showSourceWizard = true
+                                }
+                                SourceTypeCard("DOSYA", "M3U / JSON", Icons.Rounded.FolderOpen, accent, Modifier.weight(1f)) {
+                                    showReadySourcePicker = false
+                                    sourceFilePicker.launch(arrayOf("*/*"))
+                                }
+                            }
+                        }
+                        Text(
+                            "Not: Netflix, Prime Video, Disney+ ve benzeri DRM/oturum korumalı servislerin özel içerikleri açık M3U veya Stremio kaynağı değildir. Bu pencere yalnızca HayalOS'un yerel oynatabildiği kaynakları listeler.",
+                            color = mutedText, fontSize = 7.sp, lineHeight = 10.sp
+                        )
                     }
-                )
+                }
             }
             if(showSourceWizard) {
                 AlertDialog(
