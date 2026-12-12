@@ -2093,13 +2093,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                 item {
                     GuideScreenshotCard(
                         modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Canlı TV",
-                        caption = "HayalOS IPTV / Canlı TV ekranından alınmış uygulama görüntüsü.",
-                        assetName = "iptv-canli-tv.webp",
-                        imageHeight = 220.dp
-                    )
-                }
-                item {
                     GuideScreenshotCard(
                         modifier = Modifier.width(screenshotWidth),
                         title = "Gerçek ekran • Güncelleme Merkezi",
@@ -2156,7 +2149,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         Panel(Modifier.fillMaxWidth(), "Tam çevrim içi kılavuz") {
-            Text("Bu bölüm uygulama içindeki hızlı başvuru alanıdır. Kurulumdan her menüye, ayar ekranlarına ve IPTV kullanımına kadar tam açıklama ve gerçek uygulama ekranları için kapsamlı GitHub el kitabını aç.", color = Ink.muted, fontSize = 10.sp)
+            Text("Bu bölüm uygulama içindeki hızlı başvuru alanıdır. Kurulumdan menülere ve ayar ekranlarına kadar tam açıklama ve gerçek uygulama ekranları için kapsamlı GitHub el kitabını aç.", color = Ink.muted, fontSize = 10.sp)
             GlassButton("GitHub'da tam uygulama el kitabını aç", Icons.Rounded.OpenInNew) {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher/blob/main/docs/HAYALOS-TAM-UYGULAMA-REHBERI.md")))
