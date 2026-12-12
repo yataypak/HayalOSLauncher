@@ -12,7 +12,6 @@ HayalOS, Android TV ve Google TV cihazlarında ana ekranı, uygulamaları, widge
 Aşağıdaki görseller HayalOS uygulamasından alınmış gerçek ekran görüntüleridir; tasarım taslağı veya temsili mockup değildir.
 
 
-
 ![HayalOS Güncelleme Merkezi ekranı](screenshots/guncelleme-merkezi.webp)
 
 *Güncelleme Merkezi, APK aktarımı, sürüm notları ve içerik güncelleme alanı.*
@@ -27,15 +26,15 @@ Aşağıdaki görseller HayalOS uygulamasından alınmış gerçek ekran görün
 6. [Canlı bilgi kartları](#6-canlı-bilgi-kartları)
 7. [Namaz vakitleri, ezan ve Kur'an](#7-namaz-vakitleri-ezan-ve-kuran)
 8. [Medya merkezi ve ses](#8-medya-merkezi-ve-ses)
-10. [Kumanda eşleme ve sistem kısayolları](#10-kumanda-eşleme-ve-sistem-kısayolları)
-11. [Profiller, PIN ve gizlilik](#11-profiller-pin-ve-gizlilik)
-12. [Bildirimler ve izinler](#12-bildirimler-ve-izinler)
-13. [Wallpaper Center ve Icon Studio](#13-wallpaper-center-ve-icon-studio)
-14. [Performance Lab ve cihaz araçları](#14-performance-lab-ve-cihaz-araçları)
-15. [Yedekleme ve geri yükleme](#15-yedekleme-ve-geri-yükleme)
-16. [Güncelleme Merkezi](#16-güncelleme-merkezi)
-17. [Sorun giderme](#17-sorun-giderme)
-18. [Uyumluluk ve bilinçli sınırlar](#18-uyumluluk-ve-bilinçli-sınırlar)
+9. [Kumanda eşleme ve sistem kısayolları](#9-kumanda-eşleme-ve-sistem-kısayolları)
+10. [Profiller, PIN ve gizlilik](#10-profiller-pin-ve-gizlilik)
+11. [Bildirimler ve izinler](#11-bildirimler-ve-izinler)
+12. [Wallpaper Center ve Icon Studio](#12-wallpaper-center-ve-icon-studio)
+13. [Performance Lab ve cihaz araçları](#13-performance-lab-ve-cihaz-araçları)
+14. [Yedekleme ve geri yükleme](#14-yedekleme-ve-geri-yükleme)
+15. [Güncelleme Merkezi](#15-güncelleme-merkezi)
+16. [Sorun giderme](#16-sorun-giderme)
+17. [Uyumluluk ve bilinçli sınırlar](#17-uyumluluk-ve-bilinçli-sınırlar)
 
 ---
 
@@ -148,7 +147,7 @@ Medya merkezi, Android tarafından bildirilen etkin MediaSession oturumlarından
 - Kaynak uygulama oturumu kapatırsa HayalOS'ta medya kartı boşalabilir.
 - Ses profilleri ve açılış sesi seçenekleri cihazın ses altyapısına bağlıdır.
 
-## 10. Kumanda eşleme ve sistem kısayolları
+## 9. Kumanda eşleme ve sistem kısayolları
 
 **Ayarlar → Kumanda** bölümünde cihaz profili veya özel tuş eşlemesi oluştur.
 
@@ -160,7 +159,7 @@ Medya merkezi, Android tarafından bildirilen etkin MediaSession oturumlarından
 
 Tüm tuş kodları tüm kumandalarda sunulmaz. HDMI-CEC, üretici kısayolları ve Android TV sürümü bazı tuşları sistem tarafından tüketebilir.
 
-## 11. Profiller, PIN ve gizlilik
+## 10. Profiller, PIN ve gizlilik
 
 Ana kullanıcı, Çocuk ve Misafir profilleri desteklenir.
 
@@ -171,29 +170,29 @@ Ana kullanıcı, Çocuk ve Misafir profilleri desteklenir.
 
 Profil ve uygulama izinleri, cihazdaki Android uygulama görünürlüğü/erişim politikasıyla birlikte çalışır.
 
-## 12. Bildirimler ve izinler
+## 11. Bildirimler ve izinler
 
 Android izinleri birbirinden ayrıdır:
 - **Bildirim izni:** Android 13 ve üzeri sürümlerde uygulama bildirimi göstermek için.
 - **Bildirim erişimi:** Bildirimleri okuyup HayalOS bildirim merkezine taşıyabilmek için özel erişim.
 - **Kesin alarm:** Namaz vakti gibi belirli zamanlı hatırlatmaların zamanlanması için.
 - **Konum:** Kullanıcının seçtiği konuma göre hava/namaz verileri için, ilgili özellik kullandığında.
-- **Medya/dosya erişimi:** Yerel resim, playlist veya yedek dosyası seçimi için.
+- **Medya/dosya erişimi:** Yerel resim veya yedek dosyası seçimi için.
 - **Erişilebilirlik:** Yalnızca özel sistem kısayolu/Fire TV yönlendirme yardımcısı gibi ilgili özellik açıldığında.
 
 Bildirim erişimi ile bildirim gönderme izni aynı şey değildir. Bir izin ekranı açılsa bile Android ayarlarında ayrıca etkinleştirme gerekebilir.
 
-## 13. Wallpaper Center ve Icon Studio
+## 12. Wallpaper Center ve Icon Studio
 
 Wallpaper Center üzerinden cihazdaki görsellerden bir duvar kâğıdı seçebilir veya desteklenen Wikimedia Commons kataloğunu kullanabilirsin. Icon Studio, uygulama başına desteklenen özel simge görsellerini tanımlar. Bazı URI izinleri Android tarafından cihaz/uygulama kurulumu ile sınırlandırılır; başka cihaza taşırken görseli yeniden seçmek gerekebilir.
 
-## 14. Performance Lab ve cihaz araçları
+## 13. Performance Lab ve cihaz araçları
 
 Performance Lab cihazın sunduğu bellek, launcher heap ve ölçülebilen açılış süresi bilgilerini gösterir. Normal ve Performans Tasarrufu profilleri animasyon/efekt yükünü azaltmak veya normal görsel deneyimi korumak için kullanılabilir. Ölçümler donanım, Android sürümü, soğuk/sıcak başlangıç ve arka plan yükünden etkilenir.
 
 TV/HDMI girişleri Android TV Input Manager'ın sunduğu girişleri listeler. Girişi uygulama içinde önizleme veya sistem genelinde değiştirme yeteneği üreticiye göre kısıtlanabilir. Secure ADB kontrolleri standart uygulama izniyle her cihazda açılıp kapatılamaz; gerekli sistem ayrıcalığı/üretici desteği yoksa bilgilendirme veya sistem ayarlarına yönlendirme gösterilir.
 
-## 15. Yedekleme ve geri yükleme
+## 14. Yedekleme ve geri yükleme
 
 1. **Ayarlar → Yedekleme** bölümüne gir.
 2. Yedek oluştur ile JSON dosyasını kaydet.
@@ -202,7 +201,7 @@ TV/HDMI girişleri Android TV Input Manager'ın sunduğu girişleri listeler. Gi
 
 Yedek; desteklenen kullanıcı ayarlarını, tema başına dock/widget düzenlerini, özel uygulama simgelerini/medya tercihlerini ve bazı kaynak ayarlarını taşır. Ebeveyn PIN özeti ve tuzu yedeğe eklenmez. Android'in dosya URI izinleri, duvar kâğıdı ve özel simgeler farklı cihazda yeniden seçilmeyi gerektirebilir. Bazı eski ayar depolarında migration devam ettiği için geri yükleme sonrası uygulamayı yeniden açıp ilgili ekranları kontrol et.
 
-## 16. Güncelleme Merkezi
+## 15. Güncelleme Merkezi
 
 - **Ayarlar → Güncellemeler** bölümünden uygun GitHub Release kanalını kontrol et.
 - Yeni sürüm notları yeni özellikler, düzeltmeler, performans ve tasarım başlıklarında listelenebilir.
@@ -211,28 +210,25 @@ Yedek; desteklenen kullanıcı ayarlarını, tema başına dock/widget düzenler
 - Wallpaper Center gibi desteklenen içerik paketleri uygulamanın tamamını güncellemeden SHA-256 doğrulamalı manifest üzerinden yenilenebilir. Çalıştırılabilir kod yine APK güncellemesi ile gelir.
 - Debug ve normal Release kanalları aynı imza/kurulum kanalı olmayabilir. Güncelleme reddedilirse mevcut uygulamanın hangi kanaldan kurulduğunu kontrol et.
 
-## 17. Sorun giderme
+## 16. Sorun giderme
 
 | Belirti | Kontrol |
 |---|---|
 | Ana ekran açılmıyor | HayalOS HOME uygulaması olarak seçilmiş mi; cihazı yeniden başlatıp tekrar dene |
 | Widget boş | Widget etkin mi; internet/konum/ilgili izin açık mı; veri kaynağı yanıt veriyor mu |
 | Ezan bildirimi yok | Şehir, bildirim, kesin alarm ve pil kısıtlamalarını kontrol et |
-| IPTV kaynağı yüklenmiyor | URL/HTTP yanıtı, M3U/JSON/TXT biçimi, User-Agent/Referer ve sağlayıcı erişimini kontrol et |
-| IPTV kanal açılıyor ama video başlamıyor | Yayın URL'si gerçek akış mı; gerekli başlıklar ve yayın izni var mı |
 | YouTube sayfası açılmıyor | IFrame API erişimi, ağ filtresi, bölge/yaş ve YouTube içerik koşullarını kontrol et |
 | Kumanda tuşu çalışmıyor | Tuş testini kullan; üretici/CEC tuşu Android tarafından yakalanıyor olabilir |
 | Güncelleme yüklenmiyor | Bildirim/kurulum izni, imza uyumu, depolama ve Android yükleyici ekranını kontrol et |
 
 Hata bildirirken cihaz markası/modelini, Android sürümünü, seçili temayı, ekran adını, hatayı tekrar ettiren adımları ve varsa hata ekranı görüntüsünü ekle.
 
-## 18. Uyumluluk ve bilinçli sınırlar
+## 17. Uyumluluk ve bilinçli sınırlar
 
 - Minimum Android sürümü API 26'dır; bazı sistem araçları daha yeni Android sürümlerine bağlıdır.
 - Bildirim, kesin alarm, konum, depolama, erişilebilirlik ve APK yükleme izinleri Android sürümüne ve üretici arayüzüne göre farklılık gösterir.
 - TV/HDMI kaynağını tüm üreticilerde uygulama içinden değiştirmek mümkün değildir.
 - Secure ADB ve sistem genelindeki uygulama değiştirici gibi işlevler üretici/özel sistem izinleri gerektirebilir.
-- IPTV kaynaklarının erişilebilirliği, yayın lisansı, coğrafi kısıt, şifreleme/DRM ve sağlayıcı API'sine bağlıdır. HayalOS DRM veya erişim kontrollerini atlatmaz.
 - Haber, hava, spor, döviz ve duvar kâğıdı gibi çevrim içi alanlar internet ve üçüncü taraf veri servislerinin erişilebilirliğine bağlıdır.
 - Room ve Preferences DataStore kullanılmaktadır; bazı eski modüllerde SharedPreferences erişimi halen bulunduğundan veri deposu geçişi sürmektedir.
 
