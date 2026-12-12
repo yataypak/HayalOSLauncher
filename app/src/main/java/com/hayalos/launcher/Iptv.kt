@@ -165,7 +165,8 @@ internal data class IptvSource(
     val userAgent: String = "",
     val referer: String = "",
     val customHeaders: String = "",
-    val timeoutSeconds: Int = 20
+    val timeoutSeconds: Int = 20,
+    val enabled: Boolean = true
 )
 
 internal data class IptvProgram(
@@ -488,7 +489,8 @@ internal object IptvVault {
                         userAgent = item.optString("userAgent"),
                         referer = item.optString("referer"),
                         customHeaders = item.optString("customHeaders"),
-                        timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60)
+                        timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60),
+                        enabled = item.optBoolean("enabled", true)
                     )
                 )
             }
@@ -518,6 +520,7 @@ internal object IptvVault {
                     .put("referer", source.referer)
                     .put("customHeaders", source.customHeaders)
                     .put("timeoutSeconds", source.timeoutSeconds.coerceIn(5, 60))
+                    .put("enabled", source.enabled)
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -1622,6 +1625,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var editTimeout by remember { mutableStateOf("20") }
     var sourceTestId by remember { mutableStateOf("") }
     var sourceTestMessage by remember { mutableStateOf("") }
+    var sourceHealth by remember(context) {
+        mutableStateOf(runCatching {
+            val stored = context.getSharedPreferences("hayalos_iptv_source_health", Context.MODE_PRIVATE)
+                .getString("health", "{}").orEmpty()
+            val json = JSONObject(stored)
+            buildMap { val keys = json.keys(); while (keys.hasNext()) { val key = keys.next(); put(key, json.optString(key)) } }
+        }.getOrDefault(emptyMap()))
+    }
     var epgPrograms by remember { mutableStateOf(emptyList<IptvProgram>()) }
     var selectedGuideProgram by remember { mutableStateOf<Pair<IptvEntry, IptvProgram>?>(null) }
     var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
@@ -1640,6 +1651,17 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         mutableStateOf(displayPrefs.getStringSet("selected_sources", emptySet()).orEmpty().toSet())
     }
     val currentSource = sources.firstOrNull { it.id == activeSourceId }
+
+    fun recordSourceHealth(sourceId: String, status: String) {
+        val next = sourceHealth.toMutableMap()
+        val stamp = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Calendar.getInstance().time)
+        next[sourceId] = "$status • $stamp"
+        sourceHealth = next
+        val json = JSONObject()
+        next.forEach { (id, value) -> json.put(id, value) }
+        context.getSharedPreferences("hayalos_iptv_source_health", Context.MODE_PRIVATE)
+            .edit().putString("health", json.toString()).apply()
+    }
     val playerSource = sources.firstOrNull { it.id == playerEntry?.sourceId } ?: currentSource
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1668,9 +1690,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
 
     fun refresh() {
         val targets = when (sourceDisplayMode) {
-            "all" -> sources
-            "selected" -> sources.filter { it.id in selectedSourceIds }
-            else -> sources.firstOrNull { it.id == activeSourceId }?.let { listOf(it) }.orEmpty()
+            "all" -> sources.filter { it.enabled }
+            "selected" -> sources.filter { it.enabled && it.id in selectedSourceIds }
+            else -> sources.firstOrNull { it.id == activeSourceId && it.enabled }?.let { listOf(it) }.orEmpty()
         }
         if (targets.isEmpty()) {
             entries = emptyList()
@@ -1689,7 +1711,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 result.onSuccess { items ->
                     loaded += target to items
                     IptvHomeContentRepository.save(context, target, items)
-                }.onFailure { failed += target.name }
+                    recordSourceHealth(target.id, "Bağlantı başarılı · ${items.size} içerik")
+                }.onFailure {
+                    failed += target.name
+                    recordSourceHealth(target.id, "Hata · ${it.message ?: "Bağlantı başarısız"}")
+                }
             }
             entries = loaded.flatMap { (target, items) -> items.map { it.copy(sourceId = target.id) } }
             activeGroup = "Tümü"
@@ -1718,8 +1744,36 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         }
     }
 
+    fun refreshSingleSource(sourceId: String) {
+        val target = sources.firstOrNull { it.id == sourceId } ?: return
+        if (!target.enabled) {
+            error = "Bu kaynak devre dışı. Önce kaynağı etkinleştir."
+            return
+        }
+        scope.launch {
+            loading = true
+            error = ""
+            runCatching { IptvRepository.load(context, target) }
+                .onSuccess { items ->
+                    entries = entries.filterNot { it.sourceId == target.id } + items.map { it.copy(sourceId = target.id) }
+                    IptvHomeContentRepository.save(context, target, items)
+                    recordSourceHealth(target.id, "Bağlantı başarılı · ${items.size} içerik")
+                    if (target.id == activeSourceId && target.epgUrl.isNotBlank()) {
+                        runCatching { IptvRepository.loadEpg(target) }
+                            .onSuccess { epgPrograms = it; epgStatus = "${it.size} EPG programı" }
+                            .onFailure { epgStatus = it.message ?: "EPG yüklenemedi" }
+                    }
+                }
+                .onFailure {
+                    recordSourceHealth(target.id, "Hata · ${it.message ?: "Bağlantı başarısız"}")
+                    error = "${target.name}: ${it.message ?: "Kaynak yenilenemedi."}"
+                }
+            loading = false
+        }
+    }
+
     LaunchedEffect(activeSourceId, sources, sourceDisplayMode, selectedSourceIds) {
-        if (sources.isNotEmpty()) refresh() else entries = emptyList()
+        if (sources.any { it.enabled }) refresh() else { entries = emptyList(); loading = false }
     }
 
     LaunchedEffect(tab) {
@@ -1996,6 +2050,19 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                 IptvVault.save(context, sources)
             },
             onRefresh = { refresh() },
+            onRefreshSource = { refreshSingleSource(it) },
+            sourceHealth = sourceHealth,
+            onToggleSourceEnabled = { source ->
+                val updated = source.copy(enabled = !source.enabled)
+                sources = sources.map { if (it.id == source.id) updated else it }
+                IptvVault.save(context, sources)
+                if (!updated.enabled && activeSourceId == source.id) {
+                    activeSourceId = sources.firstOrNull { it.enabled }?.id.orEmpty()
+                    entries = entries.filterNot { it.sourceId == source.id }
+                } else if (updated.enabled && activeSourceId.isBlank()) {
+                    activeSourceId = updated.id
+                }
+            },
             onSelectSource = { activeSourceId = it },
             onEditSource = { beginEditSource(it) },
             onTestSource = { testSource(it) },
