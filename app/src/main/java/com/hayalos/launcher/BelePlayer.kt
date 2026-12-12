@@ -70,6 +70,7 @@ internal fun BelePlayerScreen(
     var channelDrawer by remember { mutableStateOf(false) }
     var drawerSearch by remember { mutableStateOf("") }
     var drawerFavoritesOnly by remember { mutableStateOf(false) }
+    var drawerGroup by remember { mutableStateOf("Tümü") }
     var multiMode by remember { mutableStateOf(false) }
     val secondaryEntries = remember { mutableStateListOf<IptvEntry>() }
     val secondaryPlayers = remember { mutableStateMapOf<String, ExoPlayer>() }
@@ -404,8 +405,19 @@ internal fun BelePlayerScreen(
                         Text(if (drawerFavoritesOnly) "★ Yalnız favoriler gösteriliyor" else "☆ Yalnız favorileri göster",
                             color = if (drawerFavoritesOnly) accent else Color.White, fontSize = 10.sp)
                     }
+                    val drawerGroups = listOf("Tümü") + liveChannels.map { it.group.trim() }
+                        .filter { it.isNotBlank() }.distinct().sorted()
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        drawerGroups.forEach { group ->
+                            PlayerButton(if (drawerGroup == group) "✓ $group" else group) { drawerGroup = group }
+                        }
+                    }
                     val visibleChannels = liveChannels.filter {
-                        (!drawerFavoritesOnly || IptvVault.isFavorite(favorites, it.id, it.sourceId)) &&
+                        (drawerGroup == "Tümü" || it.group.equals(drawerGroup, true)) &&
+                            (!drawerFavoritesOnly || IptvVault.isFavorite(favorites, it.id, it.sourceId)) &&
                             (drawerSearch.isBlank() || it.name.contains(drawerSearch, true) || it.group.contains(drawerSearch, true))
                     }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
