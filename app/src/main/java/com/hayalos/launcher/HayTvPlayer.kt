@@ -1,5 +1,7 @@
 package com.hayalos.launcher
 
+import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -20,6 +22,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 
 private val TvPurple = Color(0xFF9B45FF)
 private val TvGlass = Color(0xC9161B2A)
@@ -34,7 +42,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var playing by remember { mutableStateOf(true) }
     var controls by remember { mutableStateOf(true) }
     var sourceDialog by remember { mutableStateOf(false) }
-    var sourceUrl by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val sourcePrefs = remember { context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE) }
+    var sourceUrl by remember { mutableStateOf(sourcePrefs.getString("source_url", "") ?: "") }
+    var sourceError by remember { mutableStateOf("") }
+    val player = remember(context) { ExoPlayer.Builder(context).build() }
+    DisposableEffect(player) { onDispose { player.release() } }
     androidx.activity.compose.BackHandler(onBack = onBack)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B14)).focusable().onPreviewKeyEvent { event ->
@@ -51,6 +64,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         val compact = maxHeight < 650.dp
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF17243B), Color(0xFF090D19), Color(0xFF291833))))) {
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x667E43C6), Color.Transparent), radius = 1000f)))
+            AndroidView(
+                factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = false; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; setShutterBackgroundColor(android.graphics.Color.BLACK) } },
+                update = { it.player = player },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 420.dp).align(Alignment.Center).padding(horizontal = 34.dp, vertical = 70.dp)
+            )
             Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -99,7 +117,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xE6090D17)).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat") { playing = !playing }
+                    GlassButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat") { if (player.isPlaying) { player.pause(); playing = false } else if (player.mediaItemCount > 0) { player.play(); playing = true } }
                     GlassButton(Icons.Rounded.Replay10, "Geri sar") {}
                     Spacer(Modifier.width(12.dp))
                     Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) }
@@ -114,11 +132,23 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         }
         if (sourceDialog) AlertDialog(onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522), title = { Text("Kaynak ekle", color = Color.White) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Yalnızca yayınını kullanma izniniz bulunan kaynakları ekleyin.", color = Color(0xFFD8D1E4))
-                OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it }, label = { Text("M3U / M3U8 bağlantısı") }, singleLine = true)
-                Text("Xtream, JSON ve yerel dosya içe aktarma sonraki motor adımında bağlanacak.", color = Color(0xFFB9B1C8), fontSize = 12.sp)
+                Text("Yalnızca yayınını kullanma izniniz bulunan doğrudan yayın bağlantılarını ekleyin.", color = Color(0xFFD8D1E4))
+                OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it; sourceError = "" }, label = { Text("HLS / M3U8 / MP4 yayın URL\u0027si") }, singleLine = true)
+                if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF8A8A), fontSize = 12.sp)
+                Text("M3U kanal listesi, Xtream hesabı ve EPG içe aktarma henüz bağlı değil.", color = Color(0xFFB9B1C8), fontSize = 12.sp)
             }
-        }, confirmButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kaydet") } }, dismissButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kapat") } })
+        }, confirmButton = { TextButton(onClick = {
+            val uri = runCatching { Uri.parse(sourceUrl.trim()) }.getOrNull()
+            if (uri != null && (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()) {
+                sourcePrefs.edit().putString("source_url", uri.toString()).apply()
+                player.setMediaItem(MediaItem.fromUri(uri))
+                player.prepare()
+                player.play()
+                playing = true
+                sourceError = ""
+                sourceDialog = false
+            } else sourceError = "Geçerli bir http:// veya https:// yayın adresi girin."
+        }) { Text("Kaydet ve oynat") } }, dismissButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kapat") } })
     }
 }
 
