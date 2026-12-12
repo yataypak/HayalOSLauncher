@@ -447,6 +447,21 @@ internal fun LiveTvExperience(
                                         selectedChannelKeys = emptySet()
                                         bulkSelectMode = false
                                     }) { Text("FAVORİLERDEN ÇIKAR") }
+                                    val selectedLiveKeys = visible.filter {
+                                        (it.sourceId + "|" + it.id) in selectedChannelKeys && it.kind == "live"
+                                    }.map { it.sourceId + "|" + it.id }.toSet()
+                                    if (selectedLiveKeys.isNotEmpty()) {
+                                        val allSelectedHidden = selectedLiveKeys.all { it in hiddenChannelKeys }
+                                        TextButton(onClick = {
+                                            val nextHidden = if (allSelectedHidden) hiddenChannelKeys - selectedLiveKeys else hiddenChannelKeys + selectedLiveKeys
+                                            hiddenChannelKeys = nextHidden
+                                            prefs.edit().putStringSet("hidden_channel_keys", nextHidden).apply()
+                                            selectedChannelKeys = emptySet()
+                                            bulkSelectMode = false
+                                        }) {
+                                            Text(if (allSelectedHidden) "GİZLİLERİ GÖSTER" else "SEÇİLENLERİ GİZLE")
+                                        }
+                                    }
                                     TextButton(onClick = { selectedChannelKeys = emptySet() }) { Text("TEMİZLE") }
                                     Box {
                                         TextButton(onClick = { categoryMoveExpanded = true }) { Text("KATEGORİYE TAŞI") }
