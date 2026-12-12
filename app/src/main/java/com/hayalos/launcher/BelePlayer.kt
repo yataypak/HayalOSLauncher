@@ -53,6 +53,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -67,6 +68,7 @@ internal fun BelePlayerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val playerScope = rememberCoroutineScope()
     val accent = LocalTheme.current.hues.a
     var controls by remember { mutableStateOf(true) }
     val playerFocusRequester = remember { FocusRequester() }
@@ -167,8 +169,12 @@ internal fun BelePlayerScreen(
                 if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 2) {
                     reconnectAttempts += 1
                     errorText = "Yayın kesildi. Yeniden bağlanılıyor… (${reconnectAttempts}/2)"
-                    player.prepare()
-                    player.playWhenReady = true
+                    val retryNumber = reconnectAttempts
+                    playerScope.launch {
+                        delay(if (retryNumber == 1) 900L else 1800L)
+                        player.prepare()
+                        player.playWhenReady = true
+                    }
                 } else if (fallbackIndex < backupUrls.lastIndex) {
                     reconnectAttempts = 0
                     fallbackIndex += 1
