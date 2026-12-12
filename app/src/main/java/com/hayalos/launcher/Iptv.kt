@@ -3522,6 +3522,8 @@ private fun IptvEntryRow(
     allEntries: List<IptvEntry> = emptyList(),
     favorite: Boolean,
     onFavorite: () -> Unit,
+    hidden: Boolean = false,
+    onToggleHidden: () -> Unit = {},
     onFocused: () -> Unit = {},
     onClick: () -> Unit
 ) {
@@ -3607,6 +3609,15 @@ private fun IptvEntryRow(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(Icons.Rounded.Favorite, contentDescription = "Favori",
                     tint = if (favorite) LocalTheme.current.hues.a else if (favoriteFocused) Color.White else themeColor(Color(0xFFB8C4D3), LocalTheme.current))
+            }
+        }
+        FocusBox(Modifier.size(36.dp), RoundedCornerShape(10.dp), selected = hidden, onClick = onToggleHidden) { hiddenFocused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(
+                    if (hidden) Icons.Rounded.Refresh else Icons.Rounded.Delete,
+                    contentDescription = if (hidden) "Gizliden geri al" else "Kanalı gizle",
+                    tint = if (hidden) LocalTheme.current.hues.a else if (hiddenFocused) Color.White else themeColor(Color(0xFFB8C4D3), LocalTheme.current)
+                )
             }
         }
         androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = "Oynat", tint = accent)
