@@ -1,6 +1,6 @@
 # HAYALOS — Tam Uygulama, Kurulum ve Kullanım El Kitabı
 
-> **Bu belge uygulamayı ilk kez açan kullanıcı içindir.** Kurulum, ilk açılış, ana ekran, her menü, her ayar kategorisi, kumanda kullanımı, modüller, IPTV ve sorun giderme adım adım anlatılır.
+> **Bu belge uygulamayı ilk kez açan kullanıcı içindir.** Kurulum, ilk açılış, ana ekran, her menü, her ayar kategorisi, kumanda kullanımı, modüller adım adım anlatılır.
 >
 > Platform: Android TV · Google TV · TV Box · uyumlu Android telefon/tablet  
 > GitHub deposu: yataypak/HayalOSLauncher · kaynak dalı: 4.2.0  
@@ -35,9 +35,6 @@ Bu sayfadaki bölüm adlarını soldaki İçindekiler listesinden seçebilirsin.
 19. Namaz vakitleri ve ezan
 20. Kur'an okuyucu ve Kur'an widget'ı
 21. Medya Merkezi ve Devam Et
-22. IPTV / Akış Merkezi
-23. IPTV kaynak ekleme adımları
-24. IPTV oynatıcı kullanımı
 25. Kumanda profilleri ve tuş eşleme
 26. Profiller, ebeveyn PIN'i ve gizlilik
 27. Bildirimler ve izinler
@@ -56,7 +53,7 @@ Bu sayfadaki bölüm adlarını soldaki İçindekiler listesinden seçebilirsin.
 
 ## 1. HayalOS nedir?
 
-HayalOS, Android TV ve Google TV cihazlarında Android'in ana ekranı olarak kullanılabilen bir launcher uygulamasıdır. Kurulu uygulamalara, kişiselleştirilebilir ana ekran bileşenlerine, TV kumandası kontrollerine, medya bilgilerine, kullanıcı tarafından eklenen IPTV listelerine ve cihaz araçlarına tek bir arayüzden ulaşmayı amaçlar.
+HayalOS, Android TV ve Google TV cihazlarında Android'in ana ekranı olarak kullanılabilen bir launcher uygulamasıdır. Kurulu uygulamalara, kişiselleştirilebilir ana ekran bileşenlerine, TV kumandası kontrollerine, medya bilgilerine ve cihaz araçlarına tek bir arayüzden ulaşmayı amaçlar.
 
 HayalOS bir Android işletim sistemi, kanal sağlayıcısı veya abonelik hizmeti değildir. Cihazdaki Android sürümü ve üreticinin izin verdiği sistem API'leri sınırları içinde çalışan bir uygulamadır.
 
@@ -68,7 +65,6 @@ HayalOS bir Android işletim sistemi, kanal sağlayıcısı veya abonelik hizmet
 - Hava durumu, haber, spor ve döviz akışları
 - Namaz vakitleri, ezan hatırlatması ve Kur'an okuyucu
 - Android MediaSession tabanlı Medya Merkezi
-- M3U/M3U8, Xtream, JSON ve TXT destekli IPTV / Akış Merkezi
 - Kumanda profilleri, tuş eşleme ve tuş testi
 - Ana kullanıcı, Çocuk ve Misafir profilleri
 - Bildirim Merkezi ve İzin/Erişim Merkezi
@@ -139,10 +135,8 @@ Mevcut uygulamanın üzerine kurulum için APK imzasının önceki kurulumla uyu
 4. Kumandadaki HOME tuşuna basarak HayalOS'un açıldığını doğrula.
 
 <figure>
-  <img src="screenshots/iptv-canli-tv.webp" alt="Kullanıcının gerçek HayalOS IPTV ve Canlı TV ekran görüntüsü">
 </figure>
 
-*Gerçek cihaz ekranı — kullanıcının paylaştığı HayalOS IPTV / Canlı TV arayüzü.*
 
 ## 4. İlk açılışta neler olur?
 
@@ -166,7 +160,6 @@ HayalOS açıldığında tüm uygulama simgelerinin ve ağ widget'larının yük
 - Hava durumu internet bağlantısı ve seçili şehir gerektirir.
 - Medya bilgisi için kaynak uygulamanın MediaSession paylaşması gerekir.
 - Haber/spor/döviz modülleri kapalıysa ağ isteği yapılmaz.
-- IPTV ekranı kullanıcı playlist veya Xtream kaynağı eklemeden kanal listesi göstermez.
 
 ### İlk kullanım için önerilen sıra
 
@@ -177,7 +170,6 @@ HayalOS açıldığında tüm uygulama simgelerinin ve ağ widget'larının yük
 5. Dock satırı ve simge boyutunu ayarla.
 6. Kullanacağın widget ve modülleri aç.
 7. Namaz, bildirim veya medya özelliklerini kullanacaksan ilgili izinleri denetle.
-8. IPTV kullanacaksan yalnızca erişim hakkın olan kaynağı ekle.
 9. Güncelleme Merkezi'nden kurulu sürüm ve yayın kanalını kontrol et.
 
 ## 5. HayalOS'u varsayılan ana ekran yapma
@@ -205,7 +197,6 @@ TV ana ekranında solda birincil gezinme menüsü, ortada geniş ana içerik/spo
 ### Sol ana gezinme
 
 - **Ana Ekran:** Ana görünüm ve uygulama/medya raflarına döner.
-- **Canlı TV:** IPTV / Akış ekranını açar.
 - **Oyunlar:** Oyun Merkezi'ne gider.
 - **Uygulamalar:** Uygulama Merkezi'ni açar.
 - **Kütüphane:** Medya Merkezi / şimdi oynatılıyor ve devam bilgilerine gider.
@@ -559,141 +550,6 @@ Her video uygulaması başlık, kapak veya oynatma kontrolü paylaşmaz. Kaynak 
 
 Misafir profilinde kişisel medya geçmişi ve Devam Et verisi gösterilmez; misafir kullanımının kişisel geçmişe kaydedilmesi engellenir.
 
-## 22. IPTV / Akış Merkezi
-
-HayalOS'un IPTV bölümü kullanıcı tarafından eklenen akış kaynaklarını okur. HayalOS'un kendi yayın kanalı, film aboneliği, M3U listesi, Xtream üyeliği veya şifre hizmeti yoktur.
-
-### Ana kategoriler
-Kaynakta bulunan içerik türüne göre Canlı TV, Filmler, Diziler, Bölümler ve Favoriler görünümleri sunulabilir. Kategori ve ülke filtreleri ile arama, kaynak listesinden gelen veriye göre çalışır.
-
-### Kaynak türleri
-- M3U / M3U8 URL
-- Android dosya seçiciden M3U/M3U8 yerel dosyası
-- ZIP içinde desteklenen ilk M3U/M3U8/JSON/TXT listesi
-- Xtream Codes sunucusu
-- JSON URL veya yapıştırılan JSON metni
-- TXT satır listesi
-
-### Kaynak ekleme ekranına ulaşma
-1. Ana ekrandaki Canlı TV düğmesine gir veya Ayarlar → IPTV / Akış → IPTV / Akış Merkezi satırını aç.
-2. Kaynak yönetimi sekmesine gir.
-3. Kaynak ekle düğmesine bas.
-4. Kaynak türünü seç.
-5. Kaynak bilgilerini doldur.
-6. Kaydet.
-7. Kaynak satırındaki Test et düğmesini kullan.
-8. Test başarılıysa kaynağı seç/etkinleştir ve içerik listesini yenile.
-
-## 23. IPTV kaynak ekleme adımları
-
-### A. M3U / M3U8 URL
-
-1. Kaynak türü olarak M3U seç.
-2. Kaynak adı alanına ayırt edici bir ad yaz.
-3. M3U URL alanına tam HTTP/HTTPS adresini yapıştır.
-4. Sağlayıcı XMLTV/EPG adresi veriyorsa EPG alanına yaz.
-5. Sağlayıcı özel HTTP başlığı bekliyorsa User-Agent, Referer ve özel başlıkları doldur.
-6. Zaman aşımını 5–60 saniye içinde seç; varsayılan değer genellikle 20 saniyedir.
-7. Kaydet ve Test et.
-8. Kaynağı etkinleştir.
-
-### B. Yerel M3U / M3U8 / TXT / ZIP dosyası
-
-1. Kaynak ekle ekranını aç.
-2. Dosya seç düğmesine bas.
-3. Android dosya seçicisinden dosyanı seç.
-4. Uygulama dosyaya kalıcı okuma izni almaya çalışır.
-5. Kaynak kaydedildiğinde listeyi yükle.
-
-ZIP arşivindeki desteklenen ilk M3U, M3U8, JSON veya TXT dosyası okunur. Bozuk şifreli arşiv veya tanınmayan dosya bulunursa içe aktarma başarısız olur.
-
-### C. Xtream Codes
-
-1. Kaynak türünü Xtream olarak seç.
-2. Kaynak adı gir.
-3. Sunucu adresini yaz.
-4. Kullanıcı adını ve parolayı gir.
-5. Gerekirse EPG ve özel HTTP başlıklarını ayarla.
-6. Kaydet ve bağlantıyı test et.
-7. Sunucu destekliyorsa canlı yayın, VOD, dizi ve bölüm listeleri yüklenir.
-
-Xtream kullanıcı adı/parolası Android Keystore kullanılarak şifrelenmiş şekilde saklanır. Bu bilgiler herkese açık GitHub sorunlarına, ekran görüntülerine veya destek mesajlarına yazılmamalıdır.
-
-### D. JSON URL veya JSON metni
-
-JSON URL alanına HTTP/HTTPS adresi yazabilir veya JSON içeriğini yapıştırabilirsin. Yaygın olarak tanınan alanlar:
-
-- İsim: name veya title
-- Yayın adresi: url, stream_url veya link
-- Görsel: logo, icon veya thumbnail
-- Grup: group veya category
-- Tür: type veya kind
-
-JSON yapısı bu alanlardan tamamen farklıysa otomatik eşleştirme çalışmayabilir. Özel sağlayıcı API'sini tanınan JSON yapısına dönüştürmek veya M3U olarak dışa aktarmak gerekebilir.
-
-### E. TXT satır listesi
-
-Her satıra bir yayın URL'si yaz. İstersen şu biçimi kullan: Kanal adı|https://yayın-adresi. Boş satırlar ve yorumlar atlanır. Geçerli HTTP/HTTPS adresi yoksa kayıt eklenmez.
-
-### F. XMLTV / EPG
-
-1. Kaynak düzenleme ekranını aç.
-2. XMLTV / EPG URL alanına sağlayıcının rehber adresini gir.
-3. Kaydet.
-4. Kanal listesini yeniden yükle.
-
-EPG eşleştirmesi önce M3U içindeki tvg-id ile XMLTV kanal kimliğini eşleştirir; bulunamazsa kanal adıyla eşleştirme yedeği dener. Sağlayıcının kimlikleri uyuşmuyorsa program saati görünmeyebilir.
-
-### G. Özel HTTP başlıkları
-
-Yalnızca sağlayıcı istiyorsa doldur:
-- User-Agent: Kaynağın beklediği uygulama/tarayıcı bilgisi.
-- Referer: Sağlayıcının istediği yönlendiren adres.
-- Özel başlıklar: Her satırda Başlık-Adı: Değer.
-- Zaman aşımı: Bağlantı yanıtı için bekleme süresi.
-
-Şifre veya oturum anahtarı gibi gizli verileri herkese açık URL'ye eklemekten kaçın.
-
-## 24. IPTV oynatıcı kullanımı
-
-### TV kumandası
-- OK/Enter veya yön tuşu oynatıcı bilgi/panel katmanını açıp kapatır.
-- Panel açıkken Canlı TV, Filmler, Diziler ve Bölümler gibi mevcut içerik türleri arasında geçiş yapılabilir.
-- Kanal şeridinde başka bir kanala gidip OK/Enter ile seç.
-- BACK önce görünür paneli kapatır; tekrar BACK oynatıcıdan çıkar.
-
-### Mobil dokunma
-- Video alanına dokunarak kontrol panelini göster/gizle.
-- Video alanında sola/sağa kaydırarak listede başka kanal/içerik seç.
-- Paneldeki yatay kanal listesi üzerinden de doğrudan seçim yap.
-
-### Oynatıcı araçları
-Kaynağın sunduğu akış türüne göre:
-- Ses seviyesi ve sessize alma
-- Ses dili/iz seçimi
-- Altyazı izi seçimi
-- Görüntü kalitesi/çözünürlük seçimi
-- Uyku zamanlayıcısı
-- Favoriye ekleme
-- Kanal ve içerik listesi
-
-Görüntü kalitesi seçeneği her yayında bulunmaz. Yayın tek bir görüntü izi sağlıyorsa kalite seçenekleri sınırlı olur.
-
-### Akış türleri
-M3U8 uzantılı yayınlar HLS, MPD uzantılı yayınlar DASH olarak ele alınır. Uzantısız URL'lerde uygulama MIME başlığı/manifest yanıtı üzerinden türü algılamaya çalışır. URL bir HTML hata sayfası döndürüyorsa oynatıcı yayın başlatamaz.
-
-### YouTube adresleri
-YouTube watch, youtu.be, live, shorts ve embed adresleri desteklenen durumda YouTube IFrame oynatıcıya yönlendirilir. Bu oynatma YouTube IFrame API, internet erişimi, bölge/yaş kısıtları ve videonun kullanılabilirliğine bağlıdır. DRM, ücretli erişim veya bölge kısıtlamaları aşılmaz.
-
-### IPTV sorunlarını ayırma
-- Kaynak yüklenmiyorsa URL, HTTP yanıtı, yönlendirme, User-Agent ve Referer gereksinimini kontrol et.
-- Kaynak açıldı ama içerik yoksa liste formatında kanal/başlık ve geçerli yayın URL'si bulunmalı.
-- Kanal listede ama video başlamıyorsa liste adresi ile gerçek medya akış adresini ayır.
-- Sadece siyah ekran varsa URL'nin HLS/DASH/MP4 gibi oynatılabilir veri döndürdüğünü ve sağlayıcının erişime izin verdiğini doğrula.
-- EPG boşsa XMLTV adresini ve kanal kimliği eşleşmesini kontrol et.
-
-**Bu sürümün sınırı:** IPTV oynatıcı canlı yayın ve VOD/bölüm izlemeye odaklıdır. Bu el kitabı DVR kayıt motoru, zaman kaydırmalı TV kaydı veya yayın sağlayıcılığı vaat etmez.
-
 ## 25. Kumanda profilleri ve tuş eşleme
 
 Ayarlar → Kumanda.
@@ -941,12 +797,6 @@ Parola, Xtream kullanıcı adı, abonelik bilgisi, özel playlist URL'si veya ki
 Bu galeride yalnızca gerçek çalışan uygulamadan alınmış ekranlar yayınlanır. Kullanıcının gerçek cihazından alınan görseller ile otomatik Android TV emülatör çekimleri ayrı etiketlenir.
 
 ### Kullanıcının gerçek cihazından paylaşılan ekranlar
-
-**IPTV / Canlı TV**
-
-![HayalOS IPTV / Canlı TV gerçek ekranı](screenshots/iptv-canli-tv.webp)
-
-Bu ekran, kullanıcı tarafından paylaşılan HayalOS Canlı TV/akış arayüzüdür.
 
 **Güncelleme Merkezi**
 
