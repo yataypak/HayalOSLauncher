@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.C
 import androidx.media3.datasource.DefaultDataSource
@@ -72,6 +76,18 @@ internal fun BelePlayerScreen(
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var aspect by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var errorText by remember { mutableStateOf("") }
+    var backupDialog by remember { mutableStateOf(false) }
+    var backupText by remember(entry.sourceId, entry.id) {
+        mutableStateOf(context.getSharedPreferences("hayalos_iptv_alternates", android.content.Context.MODE_PRIVATE)
+            .getString(entry.sourceId + "|" + entry.id, "").orEmpty())
+    }
+    val backupUrls = remember(entry.sourceId, entry.id, entry.streamUrl, backupText) {
+        listOf(entry.streamUrl) + backupText.lineSequence().map { it.trim() }
+            .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }
+            .filter { it != entry.streamUrl }.distinct().take(5)
+    }
+    var fallbackIndex by remember(entry.sourceId, entry.id) { mutableIntStateOf(0) }
+    var playbackSpeed by remember(entry.sourceId, entry.id) { mutableFloatStateOf(1f) }
     val youtubeVideoId = remember(entry.streamUrl) { extractYouTubeVideoId(entry.streamUrl) }
     var youtubePlayer by remember(entry.id) { mutableStateOf<YouTubePlayer?>(null) }
     var youtubeSecond by remember(entry.id) { mutableFloatStateOf(0f) }
@@ -104,7 +120,25 @@ internal fun BelePlayerScreen(
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build()
     }
+    DisposableEffect(player, entry.sourceId, entry.id, backupUrls) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                if (fallbackIndex < backupUrls.lastIndex) {
+                    fallbackIndex += 1
+                    errorText = "Ana yayın açılamadı. Yedek bağlantı ${fallbackIndex}/${backupUrls.lastIndex} deneniyor…"
+                    player.setMediaItem(MediaItem.fromUri(backupUrls[fallbackIndex]))
+                    player.prepare()
+                    player.playWhenReady = true
+                } else {
+                    errorText = "Yayın açılamadı. ${error.errorCodeName}"
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
     LaunchedEffect(entry.streamUrl, youtubeVideoId) {
+        fallbackIndex = 0
         errorText = ""
         if (youtubeVideoId != null) { player.stop(); player.clearMediaItems(); return@LaunchedEffect }
         val path = runCatching { android.net.Uri.parse(entry.streamUrl).path.orEmpty() }.getOrDefault("")
@@ -114,7 +148,7 @@ internal fun BelePlayerScreen(
             "mpd" -> MimeTypes.APPLICATION_MPD
             else -> null
         }
-        player.setMediaItem(MediaItem.Builder().setUri(entry.streamUrl).apply { if (mime != null) setMimeType(mime) }.build())
+        player.setMediaItem(MediaItem.Builder().setUri(backupUrls.first()).apply { if (mime != null) setMimeType(mime) }.build())
         player.prepare()
         player.playWhenReady = IptvPreferences.autoPlay(context)
     }
@@ -209,7 +243,22 @@ internal fun BelePlayerScreen(
         }, update = { view ->
             view.player = activePlayer
             view.resizeMode = aspect
-        }, modifier = Modifier.fillMaxSize())
+        }, modifier = Modifier.fillMaxSize().pointerInput(player, radioChannel) {
+            if (!radioChannel) detectTapGestures(
+                onLongPress = {
+                    playbackSpeed = 2f
+                    player.setPlaybackParameters(PlaybackParameters(2f))
+                    controls = true
+                },
+                onPress = {
+                    tryAwaitRelease()
+                    if (playbackSpeed == 2f) {
+                        playbackSpeed = 1f
+                        player.setPlaybackParameters(PlaybackParameters(1f))
+                    }
+                }
+            )
+        })
         if (radioChannel && radioBlackout) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -262,6 +311,7 @@ internal fun BelePlayerScreen(
                     PlayerButton("SONRAKİ") { if (index >= 0 && index < liveChannels.lastIndex) onSelect(liveChannels[index + 1]) }
                     PlayerButton(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★ FAVORİ" else "☆ FAVORİ") { onFavorite(entry.id, entry.sourceId) }
                     PlayerButton("BİLGİ") { info = true }
+                    PlayerButton("YEDEK LİNK") { backupDialog = true }
                     if (radioChannel) PlayerButton(if (radioBlackout) "EKRANI AÇ" else "KARART") { radioBlackout = !radioBlackout; context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE).edit().putBoolean("radio_blackout", radioBlackout).apply() }
                     PlayerButton("GÖRÜNTÜ") {
                         aspect = when (aspect) {
@@ -278,6 +328,11 @@ internal fun BelePlayerScreen(
                     PlayerButton("−10 SN") { if (youtubeVideoId != null) youtubePlayer?.seekTo((youtubeSecond - 10f).coerceAtLeast(0f)) else player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)) }
                     PlayerButton("+10 SN") { if (youtubeVideoId != null) youtubePlayer?.seekTo(youtubeSecond + 10f) else player.seekTo(player.currentPosition + 10000) }
                     if (youtubeVideoId == null) {
+                        PlayerButton("HIZ ×${playbackSpeed}") {
+                            val speeds = listOf(1f, 1.25f, 1.5f, 2f)
+                            playbackSpeed = speeds[(speeds.indexOf(playbackSpeed).coerceAtLeast(0) + 1) % speeds.size]
+                            player.setPlaybackParameters(PlaybackParameters(playbackSpeed))
+                        }
                         PlayerButton("ALTYAZI") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }
                         PlayerButton("SES DİLİ") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).setShowDisableOption(false).build().show() }
                         PlayerButton("KALİTE") { androidx.media3.ui.TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
@@ -307,6 +362,45 @@ internal fun BelePlayerScreen(
                 Spacer(Modifier.weight(1f).fillMaxHeight().clickable { channelDrawer = false; multiMode = false; secondaryPlayers.values.forEach { it.release() }; secondaryPlayers.clear(); secondaryEntries.clear() })
             }
         }
+        if (backupDialog) AlertDialog(
+            onDismissRequest = { backupDialog = false },
+            title = { Text("Yedek yayın bağlantıları") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Her satıra bir alternatif yayın adresi gir. En fazla 5 yedek bağlantı saklanır; hata olduğunda sırayla denenir.", fontSize = 11.sp)
+                    androidx.compose.material3.OutlinedTextField(
+                        value = backupText,
+                        onValueChange = { backupText = it },
+                        modifier = Modifier.fillMaxWidth().height(150.dp),
+                        placeholder = { Text("https://yedek-yayin-1/...\nhttps://yedek-yayin-2/...") },
+                        minLines = 4,
+                        maxLines = 6
+                    )
+                    Text("Kayıtlı bağlantı sayısı: ${backupUrls.size - 1}/5", fontSize = 9.sp, color = Color.Gray)
+                    backupUrls.forEachIndexed { idx, url ->
+                        if (idx > 0) TextButton(onClick = {
+                            fallbackIndex = idx
+                            player.setMediaItem(MediaItem.fromUri(url))
+                            player.prepare()
+                            player.playWhenReady = true
+                            backupDialog = false
+                        }) { Text("Yedek ${idx}: Şimdi dene") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleaned = backupText.lineSequence().map { it.trim() }
+                        .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }
+                        .filter { it != entry.streamUrl }.distinct().take(5).joinToString("\n")
+                    backupText = cleaned
+                    context.getSharedPreferences("hayalos_iptv_alternates", android.content.Context.MODE_PRIVATE)
+                        .edit().putString(entry.sourceId + "|" + entry.id, cleaned).apply()
+                    backupDialog = false
+                }) { Text("Kaydet") }
+            },
+            dismissButton = { TextButton(onClick = { backupDialog = false }) { Text("Vazgeç") } }
+        )
         if (info) AlertDialog(onDismissRequest = { info = false }, title = { Text(entry.name) },
             text = { Text("Şimdi: " + (currentProgram?.title ?: "Bilgi yok") + "\nSonra: " + (nextProgram?.title ?: "Bilgi yok")) },
             confirmButton = { TextButton(onClick = { info = false }) { Text("KAPAT") } })
