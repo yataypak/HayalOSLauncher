@@ -88,6 +88,13 @@ internal fun LiveTvExperience(
     var readyCategory by remember { mutableStateOf("Tümü") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
+    val sourcePickerFirstFocus = remember { FocusRequester() }
+    LaunchedEffect(showReadySourcePicker) {
+        if (showReadySourcePicker) {
+            delay(120)
+            runCatching { sourcePickerFirstFocus.requestFocus() }
+        }
+    }
     var autoPlay by remember { mutableStateOf(IptvPreferences.autoPlay(context)) }
     var autoNext by remember { mutableStateOf(IptvPreferences.autoNext(context)) }
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
@@ -719,7 +726,8 @@ internal fun LiveTvExperience(
                                             else -> Icons.Rounded.PlaylistPlay
                                         }
                                         FocusBox(
-                                            Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 126.dp),
+                                            Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 126.dp)
+                                                .then(if (item == readyItems.firstOrNull()) Modifier.focusRequester(sourcePickerFirstFocus) else Modifier),
                                             RoundedCornerShape(14.dp),
                                             onClick = {
                                                 val existing = sources.firstOrNull {
