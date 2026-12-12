@@ -595,7 +595,7 @@ internal object IptvVault {
         prefs.edit().putStringSet("favorites", next).apply()
         return next
     }
-}
+
     fun hiddenItems(context: Context): Set<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet("hidden_items", emptySet()).orEmpty().toSet()
