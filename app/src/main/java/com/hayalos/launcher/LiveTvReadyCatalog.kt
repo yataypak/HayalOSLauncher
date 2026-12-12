@@ -3,7 +3,7 @@ package com.hayalos.launcher
 /**
  * Kaynak merkezi için HayalOS içinde doğrudan çözümlenebilen kaynaklar.
  * Uygulama mağazası/depo bağlantıları burada tutulmaz: bu kartların tamamı
- * M3U, Xtream veya Stremio protokolüyle içerik yükler.
+ * M3U ve Stremio protokolüyle içerik yükler. Yalnızca doğrudan çözümlenebilen kaynaklar listelenir.
  */
 internal data class LiveTvReadySource(
     val title: String,
@@ -95,12 +95,8 @@ internal object LiveTvReadyCatalog {
             "https://dearbulut.github.io/iptv/playlists/vod/series.m3u"
         ),
         LiveTvReadySource(
-            "IPTV Nexus • Film ve dizi", "Ücretsiz VOD kataloğu • Xtream API", "Tümü", "Xtream",
-            "https://iptv-nexus-xtream.bulutworks.workers.dev", "xtream", "country", "public"
-        ),
-        LiveTvReadySource(
-            "IPTV Nexus • Stremio", "Canlı TV, film ve dizi kataloğu • Stremio manifest", "Tümü", "Stremio",
-            "https://dearbulut.github.io/iptv/stremio/manifest.json", "stremio"
+            "Stremio • Public Domain Movies", "Resmî Stremio dizinindeki kamu malı film kataloğu • doğrudan oynatma", "Filmler", "Stremio",
+            "https://caching.stremio.net/publicdomainmovies.now.sh/manifest.json", "stremio"
         )
     )
 }

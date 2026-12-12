@@ -751,7 +751,7 @@ internal fun LiveTvExperience(
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text("CLOUDSTREAM + NUVIO DEPO MERKEZİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                                            Text("GitHub / GitLab adresi, manifest veya kısa kod doğrula ve kaydet.", color = mutedText, fontSize = 8.sp)
+                                            Text("GitHub / GitLab manifestini denetler ve cihazına kaydeder. Bu işlem tek başına eklenti kodunu çalıştırmaz.", color = mutedText, fontSize = 8.sp)
                                         }
                                         Text("${savedPluginRepositories.size} KAYITLI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                     }
@@ -767,7 +767,7 @@ internal fun LiveTvExperience(
                                             placeholder = { Text("Örn. ptnuvio, cspr veya owner/repo") }
                                         )
                                         LiveAction(
-                                            if (pluginRepoBusy) "KONTROL..." else "DOĞRULA + EKLE",
+                                            if (pluginRepoBusy) "KONTROL..." else "DEPOYU DOĞRULA + KAYDET",
                                             Icons.Rounded.Verified,
                                             accent
                                         ) { verifyPluginRepository(pluginRepoInput) }

@@ -319,6 +319,15 @@ internal fun LiveTvCinemaPlayerModern(
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Reset the inactivity timer during D-pad navigation so the controls
+                // never disappear while the user is moving toward audio/subtitle/quality actions.
+                if (controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
+                    when (event.key) {
+                        Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight,
+                        Key.DirectionCenter, Key.Enter -> activityToken++
+                        else -> Unit
+                    }
+                }
                 when (event.key) {
                     Key.ChannelUp -> { if (isLiveContent) changeChannel(1) else seekBy(30_000L); true }
                     Key.ChannelDown -> { if (isLiveContent) changeChannel(-1) else seekBy(-30_000L); true }
