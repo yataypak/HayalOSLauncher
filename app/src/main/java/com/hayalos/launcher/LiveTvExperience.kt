@@ -61,6 +61,8 @@ internal fun LiveTvExperience(
     var playlistName by rememberSaveable { mutableStateOf("") }
     var playlistBuilder by rememberSaveable { mutableStateOf(false) }
     var selectedForPlaylist by remember { mutableStateOf(setOf<String>()) }
+    var bulkSelectMode by rememberSaveable { mutableStateOf(false) }
+    var selectedChannelKeys by remember { mutableStateOf(setOf<String>()) }
     var recentKeys by remember { mutableStateOf(prefs.getStringSet("recent_live_items", emptySet()).orEmpty().toList()) }
     var recentRadioKeys by remember { mutableStateOf(prefs.getStringSet("recent_radio_items", emptySet()).orEmpty().toList()) }
     val accent = LocalTheme.current.hues.a
@@ -315,6 +317,12 @@ internal fun LiveTvExperience(
                                 }
                             }
                         }
+                        if (tab == BeleTab.CHANNELS || tab == BeleTab.FAVORITES) {
+                            OutlinedButton(onClick = {
+                                bulkSelectMode = !bulkSelectMode
+                                selectedChannelKeys = emptySet()
+                            }) { Icon(Icons.Rounded.Checklist, null); Text(if (bulkSelectMode) "Seçimi kapat" else "Çoklu seç") }
+                        }
                         OutlinedButton(onClick = { categoriesVisible = !categoriesVisible }) { Icon(Icons.Rounded.FilterList, null); Text("Filtre") }
                         if (tab == BeleTab.RADIO) OutlinedButton(onClick = {
                             radioBlackout = !radioBlackout; prefs.edit().putBoolean("radio_blackout", radioBlackout).apply()
@@ -339,6 +347,18 @@ internal fun LiveTvExperience(
                                 if (selectedSeries != null && tab == BeleTab.SERIES) TextButton(onClick = { selectedSeries = null; category = "Tümü" }) { Text("DİZİLERE DÖN", color = accent, fontSize = 8.sp) }
                                 Spacer(Modifier.weight(1f)); Text(visible.size.toString() + " sonuç" + if (duplicateNames.isNotEmpty()) " • " + duplicateNames.size + " yinelenen ad" else "", color = muted, fontSize = 9.sp)
                             }
+                            if (bulkSelectMode && selectedChannelKeys.isNotEmpty()) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(selectedChannelKeys.size.toString() + " kanal seçildi", color = accent, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = {
+                                        visible.filter { (it.sourceId + "|" + it.id) in selectedChannelKeys }
+                                            .forEach { onFavorite(it.id, it.sourceId) }
+                                        selectedChannelKeys = emptySet()
+                                        bulkSelectMode = false
+                                    }) { Text("FAVORİLERE EKLE") }
+                                    TextButton(onClick = { selectedChannelKeys = emptySet() }) { Text("TEMİZLE") }
+                                }
+                            }
                             if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
                             else if (visible.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -354,6 +374,12 @@ internal fun LiveTvExperience(
                                 items(visible, key = { it.sourceId + "|" + it.id }) { item ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2736)),
                                         verticalAlignment = Alignment.CenterVertically) {
+                                        if (bulkSelectMode && (tab == BeleTab.CHANNELS || tab == BeleTab.FAVORITES)) {
+                                            val key = item.sourceId + "|" + item.id
+                                            Checkbox(checked = key in selectedChannelKeys, onCheckedChange = { checked ->
+                                                selectedChannelKeys = if (checked) selectedChannelKeys + key else selectedChannelKeys - key
+                                            })
+                                        }
                                         if (item.channelNumber.isNotBlank()) Text(item.channelNumber, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 8.dp))
                                         EntryRow(item, accent, muted, Modifier.weight(1f)) {
                                             if (tab == BeleTab.PLAYLISTS && playlistBuilder) {
