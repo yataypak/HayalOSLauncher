@@ -804,7 +804,17 @@ private fun normalizeIptvCategory(raw: String): String {
         listOf("general", "general tv", "all channels") to "Genel",
         listOf("turkey", "türkiye", "turkish") to "Türkiye",
         listOf("radio", "radios") to "Radyo",
-        listOf("documentary tv") to "Belgesel"
+        listOf("documentary tv") to "Belgesel",
+        listOf("religion", "religious", "faith", "spiritual") to "Dini Yayınlar",
+        listOf("lifestyle", "life style") to "Yaşam",
+        listOf("weather", "weather channel") to "Hava Durumu",
+        listOf("shopping", "shop", "teleshopping") to "Alışveriş",
+        listOf("premium", "premium channels") to "Premium Kanallar",
+        listOf("local channels", "local tv") to "Yerel Kanallar",
+        listOf("international channels", "world channels") to "Uluslararası",
+        listOf("kids and family", "kids family", "family") to "Aile ve Çocuk",
+        listOf("cinema", "cinema channels") to "Sinema",
+        listOf("entertainment tv") to "Eğlence"
     )
     aliases.firstOrNull { (terms, _) -> lower in terms }?.let { return it.second }
     // Sık görülen yanlış UTF-8/Latin-1 dönüşüm izlerini düzelt.
@@ -1086,7 +1096,7 @@ internal object IptvRepository {
                     id = "stremio:$contentType:$id",
                     name = title,
                     streamUrl = "",
-                    group = request.catalogName,
+                    group = normalizeIptvCategory(request.catalogName),
                     logo = meta.optString("poster").ifBlank { meta.optString("background") },
                     kind = kind,
                     description = meta.optString("description").ifBlank { meta.optString("overview") },
@@ -1613,7 +1623,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     out.write(buffer, 0, count)
                 }
             }
-            return out.toString("UTF-8")
+            return decodeIptvText(out.toByteArray(), connection.contentType)
         } finally {
             connection.disconnect()
         }
