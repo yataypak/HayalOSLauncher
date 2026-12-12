@@ -262,8 +262,6 @@ Bazı modüllerde eski SharedPreferences erişimi ve migration uyumluluğu sürm
 
 ## 19. Sık sorulan sorular
 
-**HayalOS kendi kanal veya film listesini veriyor mu?**  
-Bu sürümde kullanıcı tarafından eklenen IPTV kaynakları bulunmaz.
 
 **Her Android TV kumandası destekleniyor mu?**  
 Temel yön/OK/BACK davranışları yaygındır. Üreticiye özel tuşlar ve sistem tarafından tüketilen tuşlar değişebilir.
