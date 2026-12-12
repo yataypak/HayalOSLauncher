@@ -751,7 +751,6 @@ HayalOS ayar ve kullanıcı verileri birden fazla Android saklama altyapısı ku
 - Preferences DataStore: genel ayarlar, tema bazlı tercihlerin bir kısmı ve eski ayar depolarından migration.
 - Room: uygulama kullanım kayıtları ve akış önbelleği.
 - SharedPreferences: bazı eski/özel modül tercihleri ve devam eden geriye dönük uyumluluk alanları.
-- Android Keystore: Xtream kaynak kimlik bilgilerinin şifreleme anahtarı yönetimi.
 - Android Document Provider: kullanıcının seçtiği playlist, JSON yedek ve görsel dosyaları için içerik URI erişimi.
 
 **Tüm ayarlar tek depoya taşınmış değildir.** Bazı eski modüllerde SharedPreferences erişimi sürer; migration/geriye dönük uyumluluk devam etmektedir.
@@ -772,8 +771,6 @@ HayalOS ayar ve kullanıcı verileri birden fazla Android saklama altyapısı ku
 | Ezan bildirimi yok | Şehir, bildirim izni, kesin alarm izni, pil kısıtlaması ve saat |
 | Medya bilgisi yok | Bildirim erişimi ve kaynak MediaSession paylaşımı |
 | Bildirim Merkezi boş | Bildirim erişimi özel izni açık mı kontrol et |
-| IPTV kaynağı yüklenmiyor | URL, HTTP/HTTPS, yanıt türü, User-Agent/Referer, erişim hakkı |
-| IPTV listesi var ama yayın başlamıyor | Kanal adresi gerçek medya akışı mı, sağlayıcı erişimi açık mı |
 | EPG görünmüyor | XMLTV URL'si, tvg-id / kanal kimliği eşleşmesi |
 | YouTube video açılmıyor | IFrame API erişimi, internet, bölge/yaş ve YouTube içerik koşulları |
 | Wallpaper görselleri gelmiyor | İnternet bağlantısını kontrol et, tekrar dene |
@@ -790,7 +787,7 @@ HayalOS ayar ve kullanıcı verileri birden fazla Android saklama altyapısı ku
 - Sorunu oluşturan tuşlar veya dokunma adımları
 - Ekran görüntüsü ve varsa Performance Lab raporu
 
-Parola, Xtream kullanıcı adı, abonelik bilgisi, özel playlist URL'si veya kişisel bildirim içeriği gibi gizli verileri herkese açık GitHub issue'larına ekleme.
+Parola, abonelik bilgisi veya kişisel bildirim içeriği gibi gizli verileri herkese açık GitHub issue'larına ekleme.
 
 ## 36. Ekran galerisi ve görüntü açıklamaları
 
@@ -811,13 +808,11 @@ Android TV emülatöründe gerçek APK çalıştırılarak alınan ekran görün
 - [Android TV emülatör ekran galerisi](screenshots/tv-emulator/)
 - [Ekran çekimi envanteri](screenshots/tv-emulator/screenshots.json)
 
-Her ekranın dosya adı, çözünürlüğü ve ne gösterdiği envanter dosyasında açıklanır. Kullanıcı playlist'i, Xtream hesabı veya kişisel medya verisi test emülatörüne eklenmez; bu nedenle IPTV kaynak ekranı boş durum gösterebilir.
+Her ekranın dosya adı, çözünürlüğü ve ne gösterdiği envanter dosyasında açıklanır.
 
 ## 37. Gizlilik, güvenlik ve kullanım sınırları
 
-- IPTV abonelikleri, M3U URL'leri ve Xtream hesapları kullanıcı tarafından sağlanır.
 - Erişim hakkın olmayan yayınları kullanma.
-- Xtream kullanıcı adı/parolası ekran görüntüsü veya açık GitHub issue'sunda paylaşılmamalıdır.
 - Bildirim erişimi ve erişilebilirlik hizmetleri güçlü izinlerdir; yalnızca kullandığın özelliğe ver.
 - PIN özeti yedeğe eklenmez.
 - HDMI değiştirme ve Secure ADB, üretici/system privilege kısıtlamalarına tabidir.
