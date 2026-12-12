@@ -117,7 +117,7 @@ internal fun LiveTvExperience(
         }
     }
     val sourcePickerFirstFocus = remember { FocusRequester() }
-    LaunchedEffect(showReadySourcePicker) {
+    LaunchedEffect(showReadySourcePicker, readyCategory) {
         if (showReadySourcePicker) {
             delay(120)
             runCatching { sourcePickerFirstFocus.requestFocus() }
@@ -741,7 +741,9 @@ internal fun LiveTvExperience(
                                         OutlinedTextField(
                                             value = pluginRepoInput,
                                             onValueChange = { pluginRepoInput = it },
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).then(
+                                                if (readyCategory == "Eklenti depoları") Modifier.focusRequester(sourcePickerFirstFocus) else Modifier
+                                            ),
                                             singleLine = true,
                                             label = { Text("Depo URL'si / kısa kod") },
                                             placeholder = { Text("Örn. ptnuvio, cspr veya owner/repo") }
