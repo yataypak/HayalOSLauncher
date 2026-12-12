@@ -936,7 +936,7 @@ internal fun LiveTvExperience(
                                             Text(item.title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(item.description, color = Color(0xFF9EADC2), fontSize = 8.sp, maxLines = 2)
                                             Text(
-                                                if (item.canImport) "HAYALOS'A EKLE • ${item.protocol}" else "HARİCİ DEPO • ${item.protocol}",
+                                                if (item.canImport) "HAYALOS'A EKLE • ${item.protocol}" else "DIŞ BAĞLANTI • ${item.protocol}",
                                                 color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black
                                             )
                                         }
