@@ -1325,27 +1325,38 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         .distinctBy { it.sourceId + "|" + it.id }
                         .groupBy { it.sourceId.ifBlank { it.sourceName } }
                         .toSortedMap()
-                    val queues = bySource.mapValues { (_, entries) -> entries.takeLast(16).asReversed() }
+                    val queues = bySource.mapValues { (_, entries) -> entries.takeLast(120).asReversed() }
                     return buildList {
                         val rounds = queues.values.maxOfOrNull { it.size } ?: 0
                         for (round in 0 until rounds) {
                             queues.values.forEach { entries ->
                                 entries.getOrNull(round)?.let { item ->
+                                    val builtinStremio = item.sourceId == "builtin-stremio-cinemeta"
+                                    val contentId = item.id.substringAfterLast(':')
+                                    val stremioDeepLink = if (builtinStremio && contentId.isNotBlank()) {
+                                        when (item.kind) {
+                                            "movie" -> "stremio:///detail/movie/$contentId/$contentId"
+                                            "series" -> "stremio:///detail/series/$contentId"
+                                            else -> ""
+                                        }
+                                    } else ""
                                     add(MosaicMediaEntry(
                                         id = "iptv:${item.sourceId}:${item.id}",
                                         title = item.title,
                                         subtitle = item.group.ifBlank { item.sourceName },
                                         artwork = item.logo,
-                                        packageName = "",
+                                        packageName = if (builtinStremio) "com.stremio.one" else "",
                                         kind = item.kind,
                                         timestamp = 0L,
-                                        sourceId = item.sourceId,
-                                        sourceItemId = item.id
+                                        intentUri = stremioDeepLink,
+                                        sourceId = item.sourceId.takeUnless { builtinStremio }.orEmpty(),
+                                        sourceItemId = item.id.takeUnless { builtinStremio }.orEmpty(),
+                                        genres = item.genre
                                     ))
                                 }
                             }
                         }
-                    }.take(24)
+                    }.take(150)
                 }
 
                 val publishedMovies = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "movie" }.map { item ->
@@ -1779,8 +1790,8 @@ private fun mediaShelfCategories(type: String): List<String> = when (type) {
 }
 
 private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: String): Boolean {
-    val group = item.subtitle.trim().lowercase(Locale.ROOT)
-    val title = item.title.trim().lowercase(Locale.ROOT)
+    val sourceGroup = item.subtitle.trim().lowercase(Locale.ROOT)
+    val genres = item.genres.trim().lowercase(Locale.ROOT)
     val terms = when (category) {
         "Aksiyon" -> listOf("action", "aksiyon")
         "Macera" -> listOf("adventure", "macera")
@@ -1815,13 +1826,12 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         "Yerel" -> listOf("yerel", "local", "bölgesel")
         else -> emptyList()
     }
-    // Kategori bilgisi olmayan kayıtları tahmin ederek yanlış rafa taşımayız.
-    val metadata = if (group.isNotBlank()) group else ""
+    // Film/dizi türleri gerçek genre alanından; IPTV canlı yayın kategorileri kaynak grubundan okunur.
+    val metadata = if (type == "live") sourceGroup else listOf(genres, sourceGroup).filter { it.isNotBlank() }.joinToString(" ")
     if (metadata.isBlank()) return false
     return terms.any { term -> metadata.contains(term) } ||
-        (type == "live" && category == "Ulusal" && (metadata == "tv" || metadata == "general"))
+        (type == "live" && category == "Ulusal" && (sourceGroup == "tv" || sourceGroup == "general"))
 }
-
 
 private fun openMosaicContent(context: android.content.Context, item: MosaicMediaEntry) {
     val intent = runCatching {
@@ -1902,8 +1912,13 @@ private fun turkishPosterKindLabel(rawKind: String): String {
 }
 
 private fun turkishShelfCardLabel(rawLabel: String, fallbackKind: String): String {
-    val translated = turkishPosterKindLabel(rawLabel)
-    return translated.ifBlank { turkishPosterKindLabel(fallbackKind) }
+    // Genre/group text is a filter field, not a media-type badge.
+    return when (fallbackKind) {
+        "movie" -> "FİLMLER"
+        "series" -> "DİZİLER"
+        "live" -> turkishPosterKindLabel(rawLabel).ifBlank { "TV KANALI" }
+        else -> turkishPosterKindLabel(rawLabel).ifBlank { turkishPosterKindLabel(fallbackKind) }
+    }
 }
 
 @Composable
