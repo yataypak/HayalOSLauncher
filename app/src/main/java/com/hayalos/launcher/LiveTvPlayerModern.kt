@@ -587,7 +587,7 @@ internal fun LiveTvCinemaPlayerModern(
         }
 
         AnimatedVisibility(settingsPanelVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.CenterEnd).padding(20.dp)) {
-            Column(Modifier.width(270.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xF20B1422))
+            Column(Modifier.focusGroup().width(270.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xF20B1422))
                 .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(20.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
