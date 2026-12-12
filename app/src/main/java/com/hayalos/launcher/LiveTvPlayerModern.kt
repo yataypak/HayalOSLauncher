@@ -437,7 +437,7 @@ internal fun LiveTvCinemaPlayerModern(
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 34.dp, vertical = 24.dp)) {
                     Text(if (isLiveContent) "KANAL KONTROLLERİ" else "OYNATMA KONTROLLERİ",
                         color = Color.White.copy(alpha = .58f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ModernPlayerAction(if (isLiveContent) "KANAL LİSTESİ" else "İÇERİK LİSTESİ", Icons.Rounded.List, accent) { openChannelPanel() }
                         ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) { changeChannel(-1) }
@@ -451,7 +451,7 @@ internal fun LiveTvCinemaPlayerModern(
                     Spacer(Modifier.height(7.dp))
                     Text("SES VE GÖRÜNTÜ", color = Color.White.copy(alpha = .58f),
                         fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ModernPlayerAction(if (muted) "SESSİZ" else "SES",
                             if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, accent) {
@@ -530,7 +530,7 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         categories.forEach { item ->
                             val selected = item == category
                             var focused by remember(item) { mutableStateOf(false) }
