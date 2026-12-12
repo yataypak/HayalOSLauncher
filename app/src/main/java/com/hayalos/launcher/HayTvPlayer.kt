@@ -10,6 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,39 +33,58 @@ private val TvGlass = Color(0xC9161B2A)
 
 @Composable
 fun HayTvPlayerPage(onBack: () -> Unit) {
-    val channels = listOf("TRT 1", "TRT HABER", "a tv", "NOW", "SHOW", "STAR", "KANAL D", "TV8")
-    val categories = listOf("Tümü", "Ulusal", "Haber", "Spor", "Belgesel", "Çocuk", "Müzik", "Yerel", "Favoriler")
+    var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
+    val categories = remember(channels) { listOf("Tümü") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() + listOf("Favoriler") }
     var channel by remember { mutableIntStateOf(0) }
     var category by remember { mutableStateOf("Tümü") }
-    var favorite by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(true) }
+    var favorites by remember { mutableStateOf(IptvVault.favorites(LocalContext.current)) }
+    var loading by remember { mutableStateOf(false) }
+    var sourceError by remember { mutableStateOf("") }
     var controls by remember { mutableStateOf(true) }
     var sourceDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     var sourceUrl by remember { mutableStateOf(prefs.getString("source_url", "") ?: "") }
-    DisposableEffect(player) { onDispose { player.release() } }
-    LaunchedEffect(sourceUrl) {
-        if (sourceUrl.startsWith("https://") || sourceUrl.startsWith("http://")) {
-            player.setMediaItem(MediaItem.fromUri(sourceUrl))
-            player.prepare()
-            player.playWhenReady = true
+    val scope = rememberCoroutineScope()
+    val currentChannel = channels.getOrNull(channel)
+    val visibleChannels = remember(channels, category, favorites) {
+        when (category) {
+            "Tümü" -> channels
+            "Favoriler" -> channels.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) }
+            else -> channels.filter { (it.group.ifBlank { "Diğer" }) == category }
         }
     }
+    LaunchedEffect(Unit) {
+        val saved = IptvVault.load(context).firstOrNull()
+        if (saved != null) {
+            loading = true
+            runCatching { IptvRepository.load(context, saved).filter { it.kind == "live" }.map { it.copy(sourceId = saved.id) } }
+                .onSuccess { channels = it; channel = 0 }
+                .onFailure { sourceError = it.message ?: "Kaynak yüklenemedi." }
+            loading = false
+        }
+    }
+    LaunchedEffect(currentChannel?.streamUrl) {
+        val stream = currentChannel?.streamUrl ?: return@LaunchedEffect
+        player.setMediaItem(MediaItem.fromUri(stream))
+        player.prepare()
+        player.playWhenReady = true
+    }
+    DisposableEffect(player) { onDispose { player.release() } }
     androidx.activity.compose.BackHandler(onBack = onBack)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B14)).focusable().onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (event.key) {
-                Key.DirectionUp -> { channel = (channel - 1).coerceAtLeast(0); true }
-                Key.DirectionDown -> { channel = (channel + 1).coerceAtMost(channels.lastIndex); true }
-                Key.DirectionLeft -> { channel = (channel - 1).coerceAtLeast(0); true }
-                Key.DirectionRight -> { channel = (channel + 1).coerceAtMost(channels.lastIndex); true }
+                Key.DirectionUp -> { if (channels.isNotEmpty()) channel = (channel - 1).coerceAtLeast(0); true }
+                Key.DirectionDown -> { if (channels.isNotEmpty()) channel = (channel + 1).coerceAtMost(channels.lastIndex); true }
+                Key.DirectionLeft -> { if (channels.isNotEmpty()) channel = (channel - 1).coerceAtLeast(0); true }
+                Key.DirectionRight -> { if (channels.isNotEmpty()) channel = (channel + 1).coerceAtMost(channels.lastIndex); true }
                 Key.Enter, Key.DirectionCenter -> { controls = !controls; true }
                 else -> false
             }
-        }.pointerInput(channel) { detectHorizontalDragGestures { change, amount -> if (amount > 35f) channel = (channel - 1).coerceAtLeast(0) else if (amount < -35f) channel = (channel + 1).coerceAtMost(channels.lastIndex) } }) {
+        }.pointerInput(channel, channels.size) { detectHorizontalDragGestures { change, amount -> if (channels.isNotEmpty() && amount > 35f) channel = (channel - 1).coerceAtLeast(0) else if (channels.isNotEmpty() && amount < -35f) channel = (channel + 1).coerceAtMost(channels.lastIndex) } }) {
         val compact = maxHeight < 650.dp
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF17243B), Color(0xFF090D19), Color(0xFF291833))))) {
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x667E43C6), Color.Transparent), radius = 1000f)))
@@ -80,7 +101,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         Column { Text("HayTv Player", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("CANLI YAYIN", color = Color(0xFFC6A6F0), fontSize = 10.sp, letterSpacing = 2.sp) }
                     }
                     Spacer(Modifier.weight(1f))
-                    GlassPill { Row(verticalAlignment = Alignment.CenterVertically) { Text(channels[channel], color = Color.White, fontWeight = FontWeight.SemiBold); Spacer(Modifier.width(10.dp)); Box(Modifier.size(7.dp).clip(CircleShape).background(Color.Red)); Text(" CANLI", color = Color.White, fontSize = 12.sp) } }
+                    GlassPill { Row(verticalAlignment = Alignment.CenterVertically) { Text(currentChannel?.name ?: "Kaynak ekleyin", color = Color.White, fontWeight = FontWeight.SemiBold); Spacer(Modifier.width(10.dp)); Box(Modifier.size(7.dp).clip(CircleShape).background(Color.Red)); Text(" CANLI", color = Color.White, fontSize = 12.sp) } }
                     Spacer(Modifier.width(10.dp))
                     GlassButton(Icons.Rounded.Wifi, "Bağlantı") {}
                     GlassButton(Icons.Rounded.Settings, "Ayarlar") { controls = !controls }
@@ -93,7 +114,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                             Text("%70", color = Color.White, fontSize = 11.sp)
                             Box(Modifier.width(5.dp).height(70.dp).clip(CircleShape).background(TvPurple))
                             Divider(color = Color.White.copy(.18f), modifier = Modifier.width(36.dp))
-                            SideAction(Icons.Rounded.Star, "Favori", favorite) { favorite = !favorite }
+                            SideAction(Icons.Rounded.Star, "Favori", currentChannel?.let { IptvVault.isFavorite(favorites, it.id, it.sourceId) } == true) { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } }
                             SideAction(Icons.Rounded.AspectRatio, "Görüntü") {}
                             SideAction(Icons.Rounded.ClosedCaption, "Altyazı") {}
                             SideAction(Icons.Rounded.Audiotrack, "Ses dili") {}
@@ -103,9 +124,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     Spacer(Modifier.weight(1f))
                     Column(Modifier.weight(4f).padding(start = 14.dp)) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(TvGlass).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(19.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF252B3B)), contentAlignment = Alignment.Center) { Text(channels[channel], color = Color.White, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, fontSize = 15.sp) }
+                            Box(Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF252B3B)), contentAlignment = Alignment.Center) { Text(currentChannel?.name ?: "HayTv", color = Color.White, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, fontSize = 15.sp) }
                             Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(if (channel == 0) "Canlı yayın" else channels[channel], color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Yayın bilgisi ve program açıklaması", color = Color(0xFFCBD0DA), fontSize = 13.sp) }
+                            Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(currentChannel?.name ?: "Henüz kanal yok", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Yayın bilgisi ve program açıklaması", color = Color(0xFFCBD0DA), fontSize = 13.sp) }
                             Column(Modifier.width(190.dp)) { Text("YAYIN DURUMU", color = Color(0xFFC7A8EF), fontSize = 10.sp); Text("Canlı yayın", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) } }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -114,7 +135,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         }
                         Spacer(Modifier.height(9.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            channels.forEachIndexed { index, name -> val selected = index == channel; Column(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(14.dp)).background(if (selected) Color(0xFF291642) else TvGlass).border(if (selected) 2.dp else 1.dp, if (selected) TvPurple else Color.White.copy(.12f), RoundedCornerShape(14.dp)).clickable { channel = index }.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1); Text(if (selected) "SEÇİLİ" else "CANLI", color = Color(0xFFB9BFCB), fontSize = 8.sp) } }
+                            visibleChannels.take(8).forEach { entry -> val index = channels.indexOf(entry); val selected = index == channel; Column(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(14.dp)).background(if (selected) Color(0xFF291642) else TvGlass).border(if (selected) 2.dp else 1.dp, if (selected) TvPurple else Color.White.copy(.12f), RoundedCornerShape(14.dp)).clickable { channel = index }.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(entry.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1); Text(if (selected) "SEÇİLİ" else entry.group.ifBlank { "CANLI" }, color = Color(0xFFB9BFCB), fontSize = 8.sp, maxLines = 1) } }
                         }
                     }
                 }
@@ -136,17 +157,38 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         if (sourceDialog) AlertDialog(onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522), title = { Text("Kaynak ekle", color = Color.White) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Yalnızca yayınını kullanma izniniz bulunan kaynakları ekleyin.", color = Color(0xFFD8D1E4))
-                OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it }, label = { Text("M3U / M3U8 bağlantısı") }, singleLine = true)
-                Text("Xtream, JSON ve yerel dosya içe aktarma sonraki motor adımında bağlanacak.", color = Color(0xFFB9B1C8), fontSize = 12.sp)
+                OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it; sourceError = "" }, label = { Text("M3U listesi veya doğrudan M3U8 yayın adresi") }, singleLine = true)
+                if (loading) CircularProgressIndicator(color = TvPurple)
+                if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A), fontSize = 12.sp)
+                Text("M3U listeleri ayrıştırılır; kanal adı, kategori ve logo bilgileri kaynaktan alınır.", color = Color(0xFFB9B1C8), fontSize = 12.sp)
             }
         }, confirmButton = { TextButton(onClick = {
             val parsed = runCatching { android.net.Uri.parse(sourceUrl.trim()) }.getOrNull()
-            if (parsed != null && parsed.scheme in listOf("http", "https") && !parsed.host.isNullOrBlank()) {
-                sourceUrl = parsed.toString()
-                prefs.edit().putString("source_url", sourceUrl).apply()
-                sourceDialog = false
-            }
-        }) { Text("Kaydet ve oynat") } }, dismissButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kapat") } })
+            if (parsed != null && parsed.scheme in listOf("http", "https") && !parsed.host.isNullOrBlank() && !loading) {
+                scope.launch {
+                    loading = true
+                    sourceError = ""
+                    val address = parsed.toString()
+                    val type = if (parsed.path.orEmpty().endsWith(".m3u", true)) "m3u" else "url"
+                    val source = IptvSource(
+                        id = "haytv-" + address.hashCode(), name = "HayTv Kaynağı",
+                        type = type, address = address
+                    )
+                    runCatching {
+                        val loaded = IptvRepository.load(context, source).filter { it.kind == "live" }
+                        require(loaded.isNotEmpty()) { "Kaynakta canlı kanal bulunamadı." }
+                        val saved = (IptvVault.load(context).filterNot { it.id == source.id } + source)
+                        IptvVault.save(context, saved)
+                        prefs.edit().putString("source_url", address).apply()
+                        channels = loaded.map { it.copy(sourceId = source.id) }
+                        channel = 0
+                        category = "Tümü"
+                        sourceDialog = false
+                    }.onFailure { sourceError = it.message ?: "Kaynak içe aktarılamadı." }
+                    loading = false
+                }
+            } else if (!loading) sourceError = "Geçerli bir http:// veya https:// adresi girin."
+        }) { Text(if (loading) "Yükleniyor…" else "Kaydet ve içe aktar") } }, dismissButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kapat") } })
     }
 }
 
