@@ -68,7 +68,7 @@ internal fun BelePlayerScreen(
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var aspect by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var errorText by remember { mutableStateOf("") }
-    val liveChannels = remember(entries) { entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() } }
+    val liveChannels = remember(entries, entry.sourceId) { entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() && it.sourceId == entry.sourceId } }
     val index = liveChannels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val currentProgram = remember(entry, programs, clock) {
         programs.firstOrNull { p ->
@@ -233,7 +233,7 @@ internal fun BelePlayerScreen(
                     PlayerButton("SONRAKİ") { if (index >= 0 && index < liveChannels.lastIndex) onSelect(liveChannels[index + 1]) }
                     PlayerButton(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★ FAVORİ" else "☆ FAVORİ") { onFavorite(entry.id, entry.sourceId) }
                     PlayerButton("BİLGİ") { info = true }
-                    if (radioChannel) PlayerButton(if (radioBlackout) "EKRANI AÇ" else "KARART") { radioBlackout = !radioBlackout }
+                    if (radioChannel) PlayerButton(if (radioBlackout) "EKRANI AÇ" else "KARART") { radioBlackout = !radioBlackout; context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE).edit().putBoolean("radio_blackout", radioBlackout).apply() }
                     PlayerButton("GÖRÜNTÜ") {
                         aspect = when (aspect) {
                             AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
