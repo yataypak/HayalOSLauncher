@@ -127,7 +127,7 @@ internal fun LiveTvCinemaPlayerModern(
             entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
         } else {
             entries.filter { item ->
-                item.streamUrl.isNotBlank() &&
+                (item.streamUrl.isNotBlank() || item.id.startsWith("stremio:")) &&
                     (item.kind == entry.kind ||
                         (entry.kind == "episode" && item.kind == "episode" && item.seriesId == entry.seriesId))
             }
