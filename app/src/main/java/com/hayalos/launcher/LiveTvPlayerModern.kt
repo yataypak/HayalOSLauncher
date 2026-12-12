@@ -146,7 +146,6 @@ internal fun LiveTvCinemaPlayerModern(
 
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var channelPanelVisible by rememberSaveable { mutableStateOf(false) }
-    var settingsPanelVisible by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var muted by rememberSaveable { mutableStateOf(false) }
@@ -161,7 +160,6 @@ internal fun LiveTvCinemaPlayerModern(
     val firstChannelFocus = remember { FocusRequester() }
     val channelSearchFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
-    val firstSettingsFocus = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
 
     val categories = remember(channels) {
@@ -225,17 +223,16 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
-        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && playing && controlsTimeoutSeconds > 0) {
+    LaunchedEffect(controlsVisible, channelPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
+        if (controlsVisible && !channelPanelVisible && playing && controlsTimeoutSeconds > 0) {
             delay(controlsTimeoutSeconds * 1000L)
             controlsVisible = false
         }
     }
-    LaunchedEffect(channelPanelVisible, controlsVisible, settingsPanelVisible) {
+    LaunchedEffect(channelPanelVisible, controlsVisible) {
         delay(100)
         when {
             channelPanelVisible -> runCatching { channelSearchFocus.requestFocus() }
-            settingsPanelVisible -> runCatching { firstSettingsFocus.requestFocus() }
             controlsVisible -> runCatching { firstControlFocus.requestFocus() }
             else -> runCatching { rootFocus.requestFocus() }
         }
@@ -247,7 +244,6 @@ internal fun LiveTvCinemaPlayerModern(
     }
     fun openChannelPanel() {
         channelPanelVisible = true
-        settingsPanelVisible = false
         controlsVisible = true
         activityToken++
     }
@@ -258,7 +254,6 @@ internal fun LiveTvCinemaPlayerModern(
 
     BackHandler {
         when {
-            settingsPanelVisible -> settingsPanelVisible = false
             channelPanelVisible -> channelPanelVisible = false
             controlsVisible -> controlsVisible = false
             else -> onBack()
@@ -273,7 +268,7 @@ internal fun LiveTvCinemaPlayerModern(
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.ChannelUp, Key.DirectionUp -> {
-                        if (!channelPanelVisible && !settingsPanelVisible) {
+                        if (!channelPanelVisible) {
                             changeChannel(1)
                             true
                         } else false
@@ -302,7 +297,7 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                     Key.DirectionCenter, Key.Enter -> {
                         if (!controlsVisible) revealControls()
-                        else if (!channelPanelVisible && !settingsPanelVisible) {
+                        else if (!channelPanelVisible) {
                             if (playing) player.pause() else player.play()
                             revealControls()
                         }
@@ -591,34 +586,7 @@ internal fun LiveTvCinemaPlayerModern(
             }
         }
 
-        AnimatedVisibility(settingsPanelVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.CenterEnd).padding(20.dp)) {
-            Column(Modifier.focusGroup().width(270.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xF20B1422))
-                .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(20.dp)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("YAYIN AYARLARI", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) { settingsPanelVisible = false }
-                }
-                ModernPlayerAction("SES DİLİ", Icons.Rounded.AudioFile, accent,
-                    Modifier.fillMaxWidth().focusRequester(firstSettingsFocus)) {
-                    runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }
-                }
-                ModernPlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent, Modifier.fillMaxWidth()) {
-                    runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }
-                }
-                ModernPlayerAction("GÖRÜNTÜ KALİTESİ", Icons.Rounded.HighQuality, accent, Modifier.fillMaxWidth()) {
-                    runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }
-                }
-                ModernPlayerAction("GÖRÜNTÜ ORANI", Icons.Rounded.AspectRatio, accent, Modifier.fillMaxWidth()) { aspectMode = (aspectMode + 1) % 3 }
-                ModernPlayerAction(if (muted) "SESİ AÇ" else "SESSİZE AL", if (muted) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, accent, Modifier.fillMaxWidth()) {
-                    muted = !muted
-                    player.volume = if (muted) 0f else 1f
-                }
-                Text("Yayın kaynağı: ${source?.name ?: "Varsayılan"}", color = Color.White.copy(alpha = .5f), fontSize = 9.sp, maxLines = 2)
-            }
-        }
-
-        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
+        if (!controlsVisible && !channelPanelVisible) {
             Box(Modifier.align(Alignment.TopEnd).padding(18.dp).clip(CircleShape).background(Color.Black.copy(alpha = .25f))
                 .clickable { revealControls() }.padding(10.dp)) {
                 Icon(Icons.Rounded.TouchApp, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(18.dp))
