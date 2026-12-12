@@ -280,8 +280,10 @@ internal fun LiveTvExperience(
                                         Text("HAZIR KAYNAK KATALOĞU", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
                                         Text("Açık yayın listeleri • GitHub ve GitLab depolarından içe aktar", color = mutedText, fontSize = 8.sp)
                                     }
-                                    listOf("Tümü", "Açık yayınlar", "M3U / M3U8", "Xtream", "Stremio", "Cloudstream", "Nuvio", "TiviMate", "GitHub", "GitLab", "JSON", "İş akışları").forEach { filter ->
-                                        LiveChip(filter.uppercase(), catalogFilter == filter, accent) { catalogFilter = filter }
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        listOf("Tümü", "Açık yayınlar", "M3U / M3U8", "Xtream", "Stremio", "Cloudstream", "Nuvio", "TiviMate", "GitHub", "GitLab", "JSON", "İş akışları").forEach { filter ->
+                                            LiveChip(filter.uppercase(), catalogFilter == filter, accent) { catalogFilter = filter }
+                                        }
                                     }
                                 }
                                 if (catalogFilter in setOf("Tümü", "GitHub", "Açık yayınlar")) {
@@ -830,7 +832,10 @@ internal fun LiveTvExperience(
                     Triple("IPTV-ORG • Dünya", "Dünya kanalları • M3U", "https://iptv-org.github.io/iptv/index.m3u"),
                     Triple("IPTV-ORG • Türkiye", "Türkiye kanalları • M3U", "https://iptv-org.github.io/iptv/countries/tr.m3u"),
                     Triple("IPTV-ORG • Kategoriler", "Türlere göre kanallar • M3U", "https://iptv-org.github.io/iptv/index.category.m3u"),
-                    Triple("IPTV-ORG • Diller", "Dillere göre kanallar • M3U", "https://iptv-org.github.io/iptv/index.language.m3u")
+                    Triple("IPTV-ORG • Diller", "Yayın diline göre • M3U", "https://iptv-org.github.io/iptv/index.language.m3u"),
+                    Triple("Legal Free IPTV", "Açık lisanslı canlı yayın + VOD • M3U", "https://biskyt.github.io/legalFreeIPTVplaylist/playlist.m3u"),
+                    Triple("IPTV Nexus • Türkiye", "Kontrol edilen ücretsiz yayınlar • M3U", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u"),
+                    Triple("IPTV Nexus • Çalışan kanallar", "Son sağlık kontrolünden geçenler • M3U", "https://dearbulut.github.io/iptv/playlists/online.m3u")
                 )
                 AlertDialog(
                     onDismissRequest = { showReadySourcePicker = false },
