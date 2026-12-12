@@ -33,6 +33,14 @@ internal object LiveTvReadyCatalog {
         LiveTvReadySource("TiviMate • Kaynak uyumluluğu", "M3U / M3U8 ve Xtream bağlantıları kullanır; bu listeleri yukarıdan ekleyebilirsin", "Uygulama depoları", "M3U / Xtream", externalUrl = "https://tivimate.com/"),
         LiveTvReadySource("Kodi • IPTV uyumluluğu", "PVR IPTV Simple Client ile M3U ve XMLTV listeleri", "Uygulama depoları", "M3U / XMLTV", externalUrl = "https://kodi.tv/"),
         LiveTvReadySource("OTT Navigator • Kaynak uyumluluğu", "M3U ve Xtream bağlantıları", "Uygulama depoları", "M3U / Xtream", externalUrl = "https://ottnavigator.com/"),
-        LiveTvReadySource("Televizo • Kaynak uyumluluğu", "M3U ve Xtream bağlantıları", "Uygulama depoları", "M3U / Xtream", externalUrl = "https://televizo.net/")
+        LiveTvReadySource("Televizo • Kaynak uyumluluğu", "M3U ve Xtream bağlantıları", "Uygulama depoları", "M3U / Xtream", externalUrl = "https://televizo.net/"),
+        LiveTvReadySource("Netflix", "Abonelik servisi • M3U veya herkese açık kaynak deposu sunmaz", "Uygulama depoları", "Resmî servis", externalUrl = "https://www.netflix.com/"),
+        LiveTvReadySource("Prime Video", "Abonelik servisi • kendi uygulaması ve hesabı üzerinden çalışır", "Uygulama depoları", "Resmî servis", externalUrl = "https://www.primevideo.com/"),
+        LiveTvReadySource("Disney+", "Abonelik servisi • kendi uygulaması ve hesabı üzerinden çalışır", "Uygulama depoları", "Resmî servis", externalUrl = "https://www.disneyplus.com/"),
+        LiveTvReadySource("Hulu", "Abonelik servisi • bölge ve hesap erişimine bağlıdır", "Uygulama depoları", "Resmî servis", externalUrl = "https://www.hulu.com/"),
+        LiveTvReadySource("Exxen", "Abonelik servisi • kendi uygulaması ve hesabı üzerinden çalışır", "Uygulama depoları", "Resmî servis", externalUrl = "https://www.exxen.com/"),
+        LiveTvReadySource("YouTube", "Video ve kanal uygulaması • resmî hizmet sayfası", "Uygulama depoları", "Resmî servis", externalUrl = "https://www.youtube.com/"),
+        LiveTvReadySource("Max", "Abonelik servisi • kendi uygulaması ve hesabı üzerinden çalışır", "Uygulama depoları", "Resmî servis", externalUrl = "https://www.max.com/"),
+        LiveTvReadySource("Apple TV+", "Abonelik servisi • kendi uygulaması ve hesabı üzerinden çalışır", "Uygulama depoları", "Resmî servis", externalUrl = "https://tv.apple.com/")
     )
 }
