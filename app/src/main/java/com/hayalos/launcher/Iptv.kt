@@ -109,6 +109,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFram
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1773,6 +1774,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var sourceTimeout by remember { mutableStateOf("20") }
     var editingSource by remember { mutableStateOf<IptvSource?>(null) }
     var editName by remember { mutableStateOf("") }
+    var editUsername by remember { mutableStateOf("") }
+    var editPassword by remember { mutableStateOf("") }
     var editEpgUrl by remember { mutableStateOf("") }
     var editUserAgent by remember { mutableStateOf("") }
     var editReferer by remember { mutableStateOf("") }
@@ -2040,6 +2043,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     fun beginEditSource(source: IptvSource) {
         editingSource = source
         editName = source.name
+        editUsername = source.username
+        editPassword = source.password
         editEpgUrl = source.epgUrl
         editUserAgent = source.userAgent
         editReferer = source.referer
@@ -2051,6 +2056,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         val current = editingSource ?: return
         val updated = current.copy(
             name = editName.trim().ifBlank { current.name },
+            username = editUsername.trim(),
+            password = editPassword,
             epgUrl = editEpgUrl.trim(),
             userAgent = editUserAgent.trim(),
             referer = editReferer.trim(),
@@ -3297,6 +3304,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(value = editName, onValueChange = { editName = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("Kaynak adı") }, singleLine = true)
+                    if (editingSource?.type == "xtream") {
+                        Text("Xtream hesap bilgileri", color = Ink.text, fontSize = 12.sp)
+                        OutlinedTextField(value = editUsername, onValueChange = { editUsername = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("Kullanıcı adı") }, singleLine = true)
+                        OutlinedTextField(value = editPassword, onValueChange = { editPassword = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("Şifre") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                    }
                     Text("EPG ve yayın sunucusu seçenekleri", color = Ink.text, fontSize = 12.sp)
                     OutlinedTextField(value = editEpgUrl, onValueChange = { editEpgUrl = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("XMLTV / EPG adresleri • Her satıra bir URL") }, minLines = 2, maxLines = 5)
                     OutlinedTextField(value = editUserAgent, onValueChange = { editUserAgent = it }, readOnly = !editInputEnabled, modifier = Modifier.fillMaxWidth().then(editInputGate), label = { Text("User-Agent") }, singleLine = true)
