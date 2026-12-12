@@ -137,15 +137,16 @@ internal fun BelePlayerScreen(
         }
     }
 
+    val activePlayer = player
     Box(Modifier.fillMaxSize().background(Color.Black).then(keyModifier).focusable()) {
         AndroidView(factory = { viewContext ->
             PlayerView(viewContext).apply {
                 useController = false
                 resizeMode = aspect
-                player = player
+                this.player = activePlayer
             }
         }, update = { view ->
-            view.player = player
+            view.player = activePlayer
             view.resizeMode = aspect
         }, modifier = Modifier.fillMaxSize())
         if (controls) {
