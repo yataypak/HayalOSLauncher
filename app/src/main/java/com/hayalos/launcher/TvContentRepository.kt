@@ -381,7 +381,13 @@ object MobileMediaContentRepository {
                         ?: description?.iconBitmap
                 }.getOrNull()
                 val state = playback?.state ?: 0
-                val position = playback?.position?.coerceAtLeast(0L) ?: 0L
+                val rawPosition = playback?.position?.coerceAtLeast(0L) ?: 0L
+                // PlaybackState.position tek başına sabit bir anlık değerdir. Oynatma
+                // sürüyorsa son güncellemeden beri geçen süreyi ekleyerek gerçek konumu hesapla.
+                val position = if (state == android.media.session.PlaybackState.STATE_PLAYING && playback != null) {
+                    val elapsed = (android.os.SystemClock.elapsedRealtime() - playback.lastPositionUpdateTime).coerceAtLeast(0L)
+                    (rawPosition + (elapsed * playback.playbackSpeed).toLong()).coerceAtLeast(0L)
+                } else rawPosition
                 val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0L)
                 MobileMediaContent(
                     id = mobileContentId(packageName, title),
@@ -407,6 +413,33 @@ object MobileMediaContentRepository {
         val merged = merge(history, noticeItems, active)
         persist(safe, merged)
         return MobileMediaSnapshot(merged, true, controllers.size)
+    }
+
+    /**
+     * Ana ekrandaki izlemeye devam kartından, hâlâ kayıtlı medya oturumu varsa
+     * doğrudan oynatmayı sürdürür. Oturum kapanmışsa çağıran uygulama açılışına düşer.
+     */
+    fun resume(context: Context, packageName: String, title: String): Boolean {
+        if (packageName.isBlank()) return false
+        val listener = ComponentName(context.applicationContext, HayalNotificationListener::class.java)
+        val controllers = runCatching {
+            val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            manager.getActiveSessions(listener)
+        }.getOrDefault(emptyList())
+        val normalizedTitle = title.trim().lowercase(java.util.Locale.ROOT)
+        val controller = controllers.firstOrNull { candidate ->
+            if (candidate.packageName != packageName) return@firstOrNull false
+            val metadata = candidate.metadata ?: return@firstOrNull true
+            val candidateTitle = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
+                ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+                ?: metadata.description?.title?.toString().orEmpty()
+            candidateTitle.trim().lowercase(java.util.Locale.ROOT) == normalizedTitle
+        } ?: return false
+        return runCatching {
+            controller.sessionActivity?.send()
+            controller.transportControls.play()
+            true
+        }.getOrDefault(false)
     }
 
     private fun readMediaNotices(context: Context): List<MobileMediaContent> =
