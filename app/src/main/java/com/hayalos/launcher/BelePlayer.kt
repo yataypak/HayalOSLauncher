@@ -456,12 +456,17 @@ internal fun BelePlayerScreen(
                     }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(visibleChannels, key = { it.sourceId + "|" + it.id }) { channel ->
+                            var rowFocused by remember(channel.sourceId, channel.id) { mutableStateOf(false) }
+                            val currentChannel = channel.id == entry.id && channel.sourceId == entry.sourceId
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                .background(if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(.2f) else Color(0xFF192637))
+                                .background(if (rowFocused || currentChannel) accent.copy(.24f) else Color(0xFF192637))
+                                .border(1.dp, if (rowFocused) accent else Color.Transparent, RoundedCornerShape(8.dp))
                                 .clickable {
                                     if (multiMode) addSecondary(channel)
                                     else { channelDrawer = false; onSelect(channel) }
-                                }.then(if (channel == visibleChannels.firstOrNull()) Modifier.focusRequester(drawerFocusRequester) else Modifier).focusable().padding(8.dp),
+                                }.onFocusChanged { rowFocused = it.isFocused }
+                                .then(if (channel == visibleChannels.firstOrNull()) Modifier.focusRequester(drawerFocusRequester) else Modifier)
+                                .focusable().padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text(channel.name, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
                                 if (channel.id == entry.id && channel.sourceId == entry.sourceId) Text("ŞİMDİ", color = accent, fontSize = 8.sp)
