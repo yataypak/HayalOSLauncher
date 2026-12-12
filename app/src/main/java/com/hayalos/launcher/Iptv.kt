@@ -626,7 +626,7 @@ internal object IptvPreferences {
 private const val IPTV_DEFAULT_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-private object IptvRepository {
+internal object IptvRepository {
     fun requestHeaders(source: IptvSource): Map<String, String> = buildMap {
         source.referer.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
         source.customHeaders.lineSequence().forEach { line ->
