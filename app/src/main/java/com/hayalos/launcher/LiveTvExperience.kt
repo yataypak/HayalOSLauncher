@@ -39,6 +39,7 @@ internal fun LiveTvExperience(
     favorites: Set<String>, loading: Boolean, error: String, sourceTestId: String, sourceTestMessage: String, onBack: () -> Unit,
     onAddSource: () -> Unit, onCreateSource: (IptvSource) -> Unit, onUpdateSource: (IptvSource) -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
     onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
+    onRefreshSource: (String) -> Unit, sourceHealth: Map<String, String>, onToggleSourceEnabled: (IptvSource) -> Unit,
     onRemoveSource: (String) -> Unit, onLoadEpisodes: (IptvEntry) -> Unit, onPlay: (IptvEntry) -> Unit,
     onFavorite: (String, String) -> Unit
 ) {
@@ -635,11 +636,15 @@ internal fun LiveTvExperience(
                                 Icon(Icons.Rounded.PlaylistPlay, null, tint = accent)
                                 Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
                                     Text(src.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    Text(src.type.uppercase() + if (src.id == activeSourceId) " • ETKİN" else "", color = muted, fontSize = 8.sp)
+                                    Text(src.type.uppercase() + if (src.id == activeSourceId) " • SEÇİLİ" else "", color = muted, fontSize = 8.sp)
+                                    Text(if (src.enabled) "ETKİN" else "DEVRE DIŞI", color = if (src.enabled) Color(0xFF65D6A2) else Color(0xFFE6A35C), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    sourceHealth[src.id]?.let { Text("Son durum: $it", color = muted, fontSize = 8.sp, maxLines = 2) }
                                     if (sourceTestId == src.id) Text(sourceTestMessage, color = accent, fontSize = 8.sp)
                                 }
-                                TextButton(onClick = { onSelectSource(src.id); onRefresh() }) { Text("AÇ") }
+                                TextButton(onClick = { onSelectSource(src.id); onRefresh() }, enabled = src.enabled) { Text("AÇ") }
+                                TextButton(onClick = { onRefreshSource(src.id) }, enabled = src.enabled) { Text("YENİLE") }
                                 TextButton(onClick = { onTestSource(src) }) { Text("TEST") }
+                                TextButton(onClick = { onToggleSourceEnabled(src) }) { Text(if (src.enabled) "KAPAT" else "ETKİNLEŞTİR") }
                                 TextButton(onClick = { onEditSource(src) }) { Text("DÜZENLE") }
                                 TextButton(onClick = { onRemoveSource(src.id) }) { Text("SİL") }
                             }
