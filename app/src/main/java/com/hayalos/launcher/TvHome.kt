@@ -1678,16 +1678,10 @@ private val HayalSeriesCategoryPalette = listOf(
     Color(0xFFD94A8C), Color(0xFFB62F48), Color(0xFF244C83), Color(0xFF148D83),
     Color(0xFFE27625), Color(0xFF354E9C), Color(0xFFC13A87), Color(0xFF398D83)
 )
-private val HayalChannelCategoryPalette = listOf(
-    Color(0xFFE5C34D), Color(0xFF167FC0), Color(0xFFD83D52), Color(0xFF268E48),
-    Color(0xFF168D83), Color(0xFF244C83), Color(0xFF8736B5), Color(0xFFE0A52E),
-    Color(0xFFC13A87), Color(0xFFE27625), Color(0xFF6E4C9C), Color(0xFF398D83)
-)
-
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
     "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı")
     "series" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı", "Reality Şov", "Talk Show", "Yarışma")
-    else -> listOf("Tümü", "Ulusal", "Haber", "Spor", "Belgesel", "Sinema", "Dizi", "Çocuk", "Müzik", "Eğlence", "Yaşam", "Eğitim", "Ekonomi", "Uluslararası", "Yerel")
+    else -> listOf("Tümü")
 }
 
 private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: String): Boolean {
@@ -1719,24 +1713,11 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         "Reality Şov" -> listOf("reality-tv", "reality tv", "reality")
         "Talk Show" -> listOf("talk-show", "talk show")
         "Yarışma" -> listOf("game-show", "game show")
-        "Ulusal" -> listOf("ulusal", "national", "genel", "ulke", "ülke")
-        "Haber" -> listOf("haber", "news")
-        "Spor" -> listOf("spor", "sport", "football", "futbol", "basket")
-        "Sinema" -> listOf("sinema", "movie", "film", "cinema")
-        "Dizi" -> listOf("dizi", "series")
-        "Müzik" -> listOf("müzik", "music", "klip")
-        "Eğlence" -> listOf("eğlence", "entertainment", "show")
-        "Yaşam" -> listOf("yaşam", "life", "lifestyle")
-        "Eğitim" -> listOf("eğitim", "education")
-        "Ekonomi" -> listOf("ekonomi", "finance", "business")
-        "Uluslararası" -> listOf("international", "uluslararası", "world", "dünya")
-        "Yerel" -> listOf("yerel", "local", "bölgesel")
         else -> emptyList()
     }
-    val metadata = if (type == "live") sourceGroup else listOf(genres, sourceGroup).filter { it.isNotBlank() }.joinToString(" ")
+    val metadata = listOf(genres, sourceGroup).filter { it.isNotBlank() }.joinToString(" ")
     if (metadata.isBlank()) return false
-    return terms.any { term -> metadata.contains(term) } ||
-        (type == "live" && category == "Ulusal" && (sourceGroup == "tv" || sourceGroup == "general"))
+    return terms.any { term -> metadata.contains(term) }
 }
 
 private fun openMosaicContent(context: android.content.Context, item: MosaicMediaEntry) {
@@ -1771,7 +1752,6 @@ private fun turkishPosterKindLabel(rawKind: String): String {
         key in setOf("classic_movie", "classic_movies", "classic_film", "classic_films", "classics") -> "KLASİK FİLM"
         key in setOf("series", "tv_series", "show", "shows", "tv_show", "tv_shows",
             "season", "seasons", "episode", "episodes", "tv_episode", "tv_episodes", "miniseries") -> "DİZİLER"
-        key in setOf("live", "channel", "channels", "tv", "live_tv", "live_channel", "live_channels") -> "TV KANALI"
         key in setOf("news", "new", "breaking_news", "news_channel") || key.contains("news") -> "HABER"
         key in setOf("general", "generic", "default", "misc", "miscellaneous", "other", "others") -> "DİĞER"
         key.contains("documentary") || key == "doc" || key == "docs" -> "BELGESEL"
@@ -1822,7 +1802,6 @@ private fun turkishShelfCardLabel(rawLabel: String, fallbackKind: String): Strin
     return when (fallbackKind) {
         "movie" -> "FİLMLER"
         "series" -> "DİZİLER"
-        "live" -> turkishPosterKindLabel(rawLabel).ifBlank { "TV KANALI" }
         else -> turkishPosterKindLabel(rawLabel).ifBlank { turkishPosterKindLabel(fallbackKind) }
     }
 }
@@ -1844,12 +1823,10 @@ private fun MosaicContentShelf(
     val shelfAccent = if (glassTheme) when (categoryType) {
         "movie" -> themeHues.a
         "series" -> themeHues.b
-        "live" -> themeHues.c
         else -> accent
     } else when (categoryType) {
         "movie" -> Color(0xFFFFC85A)
         "series" -> Color(0xFF65DAD4)
-        "live" -> Color(0xFFFFA66B)
         else -> accent
     }
     var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
@@ -1985,7 +1962,6 @@ private fun MosaicContentShelf(
                 val palette = when (categoryType) {
                     "movie" -> HayalMovieCategoryPalette
                     "series" -> HayalSeriesCategoryPalette
-                    "live" -> HayalChannelCategoryPalette
                     else -> HayalMovieCategoryPalette
                 }
                 val categoryColor = themeColor(palette[index % palette.size], LocalTheme.current)
@@ -2057,7 +2033,7 @@ private fun MosaicContentShelf(
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
+                    FocusBox(Modifier.width(if (compact) 128.dp else 210.dp).height(shelfCardHeight),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
@@ -2073,7 +2049,7 @@ private fun MosaicContentShelf(
                                 RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
-                                modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
+                                modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
@@ -2083,7 +2059,6 @@ private fun MosaicContentShelf(
                                     cardLabel.contains("HABER") -> Color(0xFF66B8FF)
                                     cardLabel.contains("BELGESEL") || cardLabel.contains("DOĞA") -> Color(0xFF65DDB0)
                                     cardLabel.contains("DİZİ") || item.kind == "series" -> Color(0xFFC2A0FF)
-                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> Color(0xFF62E5DD)
                                     cardLabel.contains("KLASİK") -> Color(0xFFE6B978)
                                     cardLabel.contains("SPOR") -> Color(0xFFFF8F72)
                                     else -> Color(0xFFFFCF78)
