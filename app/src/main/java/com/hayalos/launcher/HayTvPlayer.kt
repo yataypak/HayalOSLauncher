@@ -20,6 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 
 private val TvPurple = Color(0xFF9B45FF)
 private val TvGlass = Color(0xC9161B2A)
@@ -34,7 +39,18 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var playing by remember { mutableStateOf(true) }
     var controls by remember { mutableStateOf(true) }
     var sourceDialog by remember { mutableStateOf(false) }
-    var sourceUrl by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val player = remember { ExoPlayer.Builder(context).build() }
+    val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
+    var sourceUrl by remember { mutableStateOf(prefs.getString("source_url", "") ?: "") }
+    DisposableEffect(player) { onDispose { player.release() } }
+    LaunchedEffect(sourceUrl) {
+        if (sourceUrl.startsWith("https://") || sourceUrl.startsWith("http://")) {
+            player.setMediaItem(MediaItem.fromUri(sourceUrl))
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
     androidx.activity.compose.BackHandler(onBack = onBack)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B14)).focusable().onPreviewKeyEvent { event ->
@@ -51,6 +67,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         val compact = maxHeight < 650.dp
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF17243B), Color(0xFF090D19), Color(0xFF291833))))) {
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x667E43C6), Color.Transparent), radius = 1000f)))
+            AndroidView(
+                factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = false; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT) } },
+                update = { it.player = player },
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(.58f).align(Alignment.TopCenter)
+            )
             Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -99,7 +120,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xE6090D17)).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat") { playing = !playing }
+                    GlassButton(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat") { if (player.isPlaying) player.pause() else player.play(); playing = player.isPlaying }
                     GlassButton(Icons.Rounded.Replay10, "Geri sar") {}
                     Spacer(Modifier.width(12.dp))
                     Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) }
@@ -118,7 +139,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it }, label = { Text("M3U / M3U8 bağlantısı") }, singleLine = true)
                 Text("Xtream, JSON ve yerel dosya içe aktarma sonraki motor adımında bağlanacak.", color = Color(0xFFB9B1C8), fontSize = 12.sp)
             }
-        }, confirmButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kaydet") } }, dismissButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kapat") } })
+        }, confirmButton = { TextButton(onClick = {
+            val parsed = runCatching { android.net.Uri.parse(sourceUrl.trim()) }.getOrNull()
+            if (parsed != null && parsed.scheme in listOf("http", "https") && !parsed.host.isNullOrBlank()) {
+                sourceUrl = parsed.toString()
+                prefs.edit().putString("source_url", sourceUrl).apply()
+                sourceDialog = false
+            }
+        }) { Text("Kaydet ve oynat") } }, dismissButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kapat") } })
     }
 }
 
