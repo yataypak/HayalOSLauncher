@@ -1238,11 +1238,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     LaunchedEffect(context) {
         delay(500L)
         while (true) {
-                delay(15L * 60L * 1000L)
-                runCatching { IptvHomeContentRepository.refreshCatalogsIfStale(context) }
-            }
-        }
-        while (true) {
             try {
                 val snapshot = withContext(Dispatchers.IO) {
                     val mobile = runCatching { MobileMediaContentRepository.refresh(context) }.getOrNull()
@@ -1285,7 +1280,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     .sortedByDescending { it.timestamp }.take(80)
                 // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
                 // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
-                // sanatçı veya IPTV grup adları film türüymüş gibi yorumlanmaz.
                 val historyPrograms = snapshot.second.filter { it.watchNext && it.genres.isNotBlank() }
                 preferredGenres = historyPrograms
                     .flatMap { it.genres.split(Regex("[,|;/]")) }
@@ -1601,19 +1595,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                                 "app", "game" -> if (app != null) {
                                                     Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                                                 }
-                                                "channel" -> if (mediaEntry?.artwork?.isNotBlank() == true) {
-                                                    AsyncImage(model = mediaEntry.artwork, contentDescription = mediaEntry.title,
-                                                        modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                                } else {
-                                                    Icon(Icons.Rounded.LiveTv, null, tint = Color.White.copy(alpha = .8f),
-                                                        modifier = Modifier.align(Alignment.Center).size(30.dp))
-                                                }
                                             }
                                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
                                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp)) {
                                                 Text(when (type) { "game" -> "OYUN"; else -> "UYGULAMA" },
                                                     color = accent, fontSize = 6.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                                                Text(app?.label ?: mediaEntry?.title.orEmpty(), color = Color.White,
+                                                Text(app?.label.orEmpty(), color = Color.White,
                                                     fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         }
@@ -2091,7 +2078,7 @@ private fun MosaicContentShelf(
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
-                            else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
+                            else Icon(Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
@@ -2108,7 +2095,6 @@ private fun MosaicContentShelf(
                                 val badgeIcon = when {
                                     cardLabel.contains("HABER") -> Icons.Rounded.Movie
                                     cardLabel.contains("DİZİ") || item.kind == "series" -> Icons.Rounded.AutoAwesome
-                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> Icons.Rounded.LiveTv
                                     cardLabel.contains("BELGESEL") -> Icons.Rounded.WaterDrop
                                     else -> Icons.Rounded.Movie
                                 }
