@@ -37,7 +37,17 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var sourceUrl by remember { mutableStateOf("") }
     androidx.activity.compose.BackHandler(onBack = onBack)
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B14)).focusable().onPreviewKeyEvent { event ->\n            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false\n            when (event.key) {\n                Key.DirectionUp -> { channel = (channel - 1).coerceAtLeast(0); true }\n                Key.DirectionDown -> { channel = (channel + 1).coerceAtMost(channels.lastIndex); true }\n                Key.DirectionLeft -> { channel = (channel - 1).coerceAtLeast(0); true }\n                Key.DirectionRight -> { channel = (channel + 1).coerceAtMost(channels.lastIndex); true }\n                Key.Enter, Key.DirectionCenter -> { controls = !controls; true }\n                else -> false\n            }\n        }.pointerInput(channel) { detectHorizontalDragGestures { change, amount -> if (amount > 35f) channel = (channel - 1).coerceAtLeast(0) else if (amount < -35f) channel = (channel + 1).coerceAtMost(channels.lastIndex) } }) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B14)).focusable().onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.DirectionUp -> { channel = (channel - 1).coerceAtLeast(0); true }
+                Key.DirectionDown -> { channel = (channel + 1).coerceAtMost(channels.lastIndex); true }
+                Key.DirectionLeft -> { channel = (channel - 1).coerceAtLeast(0); true }
+                Key.DirectionRight -> { channel = (channel + 1).coerceAtMost(channels.lastIndex); true }
+                Key.Enter, Key.DirectionCenter -> { controls = !controls; true }
+                else -> false
+            }
+        }.pointerInput(channel) { detectHorizontalDragGestures { change, amount -> if (amount > 35f) channel = (channel - 1).coerceAtLeast(0) else if (amount < -35f) channel = (channel + 1).coerceAtMost(channels.lastIndex) } }) {
         val compact = maxHeight < 650.dp
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF17243B), Color(0xFF090D19), Color(0xFF291833))))) {
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x667E43C6), Color.Transparent), radius = 1000f)))
