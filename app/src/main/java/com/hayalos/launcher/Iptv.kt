@@ -277,19 +277,19 @@ object IptvHomeContentRepository {
         // Automatically discover video-catalog addons from Stremio's official GitHub index.
         // Only HTTPS manifests advertising movie/series catalogs enter the home feed.
         val officialAddonsIndex = "https://raw.githubusercontent.com/Stremio/stremio-official-addons/master/index.json"
-        val discoveredOfficial = runCatching {
-            val index = JSONArray(downloadText(officialAddonsIndex, builtin))
-            buildList {
+        val discoveredOfficial: List<IptvSource> = runCatching {
+            val index = JSONArray(IptvRepository.downloadText(officialAddonsIndex, builtin))
+            buildList<IptvSource> {
                 for (i in 0 until minOf(index.length(), 120)) {
-                    val descriptor = index.optJSONObject(i) ?: continue
-                    val manifest = descriptor.optJSONObject("manifest") ?: continue
+                    val descriptor: JSONObject = index.optJSONObject(i) ?: continue
+                    val manifest: JSONObject = descriptor.optJSONObject("manifest") ?: continue
                     val transportUrl = descriptor.optString("transportUrl").trim()
                     if (!transportUrl.startsWith("https://", true) ||
                         !transportUrl.substringBefore('?').endsWith("/manifest.json", true)) continue
-                    val catalogs = manifest.optJSONArray("catalogs") ?: continue
+                    val catalogs: JSONArray = manifest.optJSONArray("catalogs") ?: continue
                     val hasVideoCatalog = (0 until catalogs.length()).any { catalogIndex ->
-                        val catalog = catalogs.optJSONObject(catalogIndex) ?: return@any false
-                        catalog.optString("type") in setOf("movie", "series")
+                        val catalog: JSONObject = catalogs.optJSONObject(catalogIndex) ?: return@any false
+                        catalog.optString("type") == "movie" || catalog.optString("type") == "series"
                     }
                     if (!hasVideoCatalog) continue
                     val addonId = manifest.optString("id").ifBlank { transportUrl }
@@ -993,7 +993,7 @@ private object IptvRepository {
         format.parse(normalized)?.time
     }.getOrNull()
 
-    private fun downloadText(address: String, source: IptvSource? = null): String {
+    fun downloadText(address: String, source: IptvSource? = null): String {
         require(address.startsWith("http://", true) || address.startsWith("https://", true)) {
             "M3U adresi http:// veya https:// ile başlamalı."
         }
