@@ -66,6 +66,7 @@ internal fun BelePlayerScreen(
     var controls by remember { mutableStateOf(true) }
     var channelDrawer by remember { mutableStateOf(false) }
     var drawerSearch by remember { mutableStateOf("") }
+    var drawerFavoritesOnly by remember { mutableStateOf(false) }
     var multiMode by remember { mutableStateOf(false) }
     val secondaryEntries = remember { mutableStateListOf<IptvEntry>() }
     val secondaryPlayers = remember { mutableStateMapOf<String, ExoPlayer>() }
@@ -388,12 +389,22 @@ internal fun BelePlayerScreen(
                         singleLine = true,
                         label = { Text("Kanal ara") }
                     )
-                    val visibleChannels = liveChannels.filter { drawerSearch.isBlank() || it.name.contains(drawerSearch, true) || it.group.contains(drawerSearch, true) }
+                    TextButton(onClick = { drawerFavoritesOnly = !drawerFavoritesOnly }) {
+                        Text(if (drawerFavoritesOnly) "★ Yalnız favoriler gösteriliyor" else "☆ Yalnız favorileri göster",
+                            color = if (drawerFavoritesOnly) accent else Color.White, fontSize = 10.sp)
+                    }
+                    val visibleChannels = liveChannels.filter {
+                        (!drawerFavoritesOnly || IptvVault.isFavorite(favorites, it.id, it.sourceId)) &&
+                            (drawerSearch.isBlank() || it.name.contains(drawerSearch, true) || it.group.contains(drawerSearch, true))
+                    }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(visibleChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                 .background(if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(.2f) else Color(0xFF192637))
-                                .clickable { channelDrawer = false; if (multiMode) addSecondary(channel) else onSelect(channel) }.padding(8.dp),
+                                .clickable {
+                                    if (multiMode) addSecondary(channel)
+                                    else { channelDrawer = false; onSelect(channel) }
+                                }.padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text(channel.name, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
                                 if (channel.id == entry.id && channel.sourceId == entry.sourceId) Text("ŞİMDİ", color = accent, fontSize = 8.sp)
