@@ -193,7 +193,9 @@ internal data class IptvEntry(
     val genre: String = "",
     val imdbId: String = "",
     val epgId: String = "",
-    val sourceId: String = ""
+    val sourceId: String = "",
+    val country: String = "",
+    val channelNumber: String = ""
 )
 
 /** Ana ekran rafı için güvenli katalog özeti; yayın URL'leri ve hesap bilgileri burada tutulmaz. */
@@ -1231,7 +1233,9 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                             streamUrl = url, group = group, logo = logo, kind = kind,
                             description = field(value, listOf("description", "plot", "overview", "summary")),
                             versionLabel = quality,
-                            epgId = channelId
+                            epgId = channelId,
+                            country = field(value, listOf("tvg-country", "country", "country_name", "countryCode", "region")),
+                            channelNumber = field(value, listOf("tvg-chno", "channel-number", "channel_number", "number", "position"))
                         ))
                     }
                     val keys = value.keys()
@@ -1290,6 +1294,8 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         var group = ""
         var logo = ""
         var tvgId = ""
+        var tvgCountry = ""
+        var channelNumber = ""
         var channelName = ""
         val attrRegex = Regex("""([\w-]+)\s*=\s*["']([^"']*)["']""")
         text.lineSequence().forEach { raw ->
@@ -1306,6 +1312,8 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                     group = attrs["group-title"].orEmpty()
                     logo = attrs["tvg-logo"].orEmpty()
                     tvgId = attrs["tvg-id"].orEmpty()
+                    tvgCountry = attrs["tvg-country"].orEmpty().ifBlank { attrs["country"].orEmpty() }
+                    channelNumber = attrs["tvg-chno"].orEmpty().ifBlank { attrs["channel-number"].orEmpty() }
                 }
                 line.isNotBlank() && !line.startsWith("#") && info.isNotBlank() -> {
                     // Bazı M3U kaynakları VOD/dizi türünü URL uzantısında değil EXTINF
@@ -1327,7 +1335,9 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                             logo = logo,
                             kind = kind,
                             epgId = tvgId,
-                            versionLabel = extension.uppercase().ifBlank { "Akış" }
+                            versionLabel = extension.uppercase().ifBlank { "Akış" },
+                            country = tvgCountry,
+                            channelNumber = channelNumber
                         )
                     )
                     info = ""
