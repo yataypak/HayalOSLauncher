@@ -78,6 +78,7 @@ import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import androidx.compose.ui.Alignment
@@ -1292,8 +1293,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     LaunchedEffect(context) {
         delay(500L)
-        // Eski katalog şeması kaldırıldığında kayıtlı IPTV kaynaklarını bir kez arka planda yenile.
-        runCatching { IptvHomeContentRepository.refreshIfEmpty(context) }
+        // Katalogları arka planda yenile; ilk açılışta önbellekteki kartları bekletme.
+        val catalogRefreshJob = launch(Dispatchers.IO) {
+            runCatching { IptvHomeContentRepository.refreshIfEmpty(context) }
+        }
         while (true) {
             try {
                 val snapshot = withContext(Dispatchers.IO) {
@@ -1432,7 +1435,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             } catch (_: Exception) {
                 // Kaynak güncellemesi başarısız olsa da ana ekran çalışmaya devam eder.
             }
-            delay(30_000L)
+            // İlk katalog indirmesi sürerken kısa aralıklarla önbelleği kontrol et;
+            // tamamlandıktan sonra normal, düşük ağ trafiğine sahip yenileme aralığına dön.
+            delay(if (catalogRefreshJob.isCompleted) 30_000L else 1_000L)
         }
     }
 
