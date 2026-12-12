@@ -548,6 +548,72 @@ internal fun LiveTvExperience(
                 }
             }
         }
+        if (categoryCreateMode || categoryDialogTarget != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    categoryCreateMode = false
+                    categoryDialogTarget = null
+                },
+                title = { Text(if (categoryCreateMode) "Yeni kategori" else "Kategori adını düzenle") },
+                text = {
+                    OutlinedTextField(
+                        value = categoryNameDraft,
+                        onValueChange = { categoryNameDraft = it },
+                        singleLine = true,
+                        label = { Text("Kategori adı") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val name = categoryNameDraft.trim()
+                        if (name.isNotBlank()) {
+                            if (categoryCreateMode) {
+                                if (name !in customCategories && name !in groups) {
+                                    customCategories = customCategories + name
+                                    prefs.edit().putStringSet("custom_categories", customCategories.toSet()).apply()
+                                }
+                            } else {
+                                val target = categoryDialogTarget
+                                if (target != null && name != target) {
+                                    val next = categoryLabels.toMutableMap().apply { put(target, name) }
+                                    categoryLabels = next
+                                    prefs.edit().putString("category_labels", writeCategoryMap(next)).apply()
+                                } else if (target != null) {
+                                    val next = categoryLabels.toMutableMap().apply { remove(target) }
+                                    categoryLabels = next
+                                    prefs.edit().putString("category_labels", writeCategoryMap(next)).apply()
+                                }
+                            }
+                        }
+                        categoryCreateMode = false
+                        categoryDialogTarget = null
+                    }) { Text("KAYDET") }
+                },
+                dismissButton = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val target = categoryDialogTarget
+                        if (!categoryCreateMode && target != null && target in customCategories) {
+                            TextButton(onClick = {
+                                customCategories = customCategories - target
+                                prefs.edit().putStringSet("custom_categories", customCategories.toSet()).apply()
+                                val nextAssignments = categoryAssignments.filterValues { it != target }
+                                categoryAssignments = nextAssignments
+                                prefs.edit().putString("category_assignments", writeCategoryMap(nextAssignments)).apply()
+                                val nextLabels = categoryLabels - target
+                                categoryLabels = nextLabels
+                                prefs.edit().putString("category_labels", writeCategoryMap(nextLabels)).apply()
+                                if (category == target) category = "Tümü"
+                                categoryDialogTarget = null
+                            }) { Text("SİL", color = Color(0xFFFF8A80)) }
+                        }
+                        TextButton(onClick = {
+                            categoryCreateMode = false
+                            categoryDialogTarget = null
+                        }) { Text("İPTAL") }
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -595,4 +661,14 @@ private fun readBelePlaylists(raw: String): Map<String, Set<String>> = runCatchi
 
 private fun writeBelePlaylists(playlists: Map<String, Set<String>>): String = JSONObject().apply {
     playlists.forEach { (name, ids) -> put(name, JSONArray(ids.toList())) }
+}.toString()
+
+
+private fun readCategoryMap(raw: String): Map<String, String> = runCatching {
+    val root = JSONObject(raw)
+    root.keys().asSequence().associateWith { root.optString(it) }.filterValues { it.isNotBlank() }
+}.getOrDefault(emptyMap())
+
+private fun writeCategoryMap(values: Map<String, String>): String = JSONObject().apply {
+    values.forEach { (key, value) -> put(key, value) }
 }.toString()
