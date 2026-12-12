@@ -629,7 +629,7 @@ internal fun LiveTvExperience(
                             guideSearch.isBlank() ||
                                 channel.name.contains(guideSearch, true) ||
                                 programs.any { program ->
-                                    program.channelId.equals(channel.epgId.ifBlank { channel.name }, true) &&
+                                    epgMatchesChannel(channel, program) &&
                                         program.title.contains(guideSearch, true)
                                 }
                         }
@@ -642,7 +642,7 @@ internal fun LiveTvExperience(
                             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 items(guideChannels, key = { "guide|" + it.sourceId + "|" + it.id }) { channel ->
                                     val guideId = channel.epgId.ifBlank { channel.name }
-                                    val schedule = programs.filter { it.channelId.equals(guideId, true) }
+                                    val schedule = programs.filter { epgMatchesChannel(channel, it) }
                                         .sortedBy { it.startMillis }
                                     val current = schedule.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
                                     val upcoming = schedule.filter { it.startMillis >= (current?.endMillis ?: nowMillis) }.take(3)
