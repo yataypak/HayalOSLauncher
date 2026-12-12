@@ -371,9 +371,6 @@ fun SuAssistantPage(
         }
 
         when {
-            normalized.contains("canli tv") || normalized.contains("iptv") -> {
-                answer = "Bu bölüm artık bulunmuyor. Yüklü bir TV uygulamasını açabilirim."
-            }
             normalized.contains("ayar") -> {
                 answer = "Ayarlar açılıyor."
                 onNavigate("settings")
