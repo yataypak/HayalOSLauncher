@@ -68,6 +68,7 @@ internal fun LiveTvExperience(
     }
     var tab by rememberSaveable { mutableStateOf(if (settingsOnly) BeleTab.SETTINGS else if (prefs.getBoolean("start_favorites", false)) BeleTab.FAVORITES else BeleTab.HOME) }
     var search by rememberSaveable { mutableStateOf("") }
+    var guideSearch by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var sourceFilter by rememberSaveable { mutableStateOf("Tümü") }
     var countryFilter by rememberSaveable { mutableStateOf("Tümü") }
@@ -607,17 +608,90 @@ internal fun LiveTvExperience(
                     }
                 }
                 BeleTab.GUIDE -> {
-                    Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(panel).padding(12.dp)) {
-                        Text("ŞİMDİ / SONRA", color = Color.White, fontWeight = FontWeight.Black)
-                        LazyColumn { items(tv, key = { it.sourceId + it.id }) { channel ->
-                            val now = programs.firstOrNull { it.channelId.equals(channel.epgId.ifBlank { channel.name }, true) && nowMillis >= it.startMillis && nowMillis < it.endMillis }
-                            val later = programs.filter { it.channelId.equals(channel.epgId.ifBlank { channel.name }, true) && it.startMillis >= (now?.endMillis ?: nowMillis) }.minByOrNull { it.startMillis }
-                            Column(Modifier.fillMaxWidth().clickable { onPlay(channel) }.padding(9.dp)) {
-                                Text(channel.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("Şimdi: " + (now?.title ?: "Bilgi yok") + "   •   Sonra: " + (later?.title ?: "—"), color = muted, fontSize = 9.sp)
-                                Divider(color = Color.White.copy(.08f))
+                    Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(panel).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("ELEKTRONİK TV REHBERİ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                Text("Şu anki yayınlar ve sıradaki programlar", color = muted, fontSize = 9.sp)
                             }
-                        } }
+                            Text(programs.size.toString() + " program", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedTextField(
+                            value = guideSearch,
+                            onValueChange = { guideSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("Kanal veya program ara…") },
+                            leadingIcon = { Icon(Icons.Rounded.Search, null) }
+                        )
+                        val guideChannels = tv.filter { channel ->
+                            guideSearch.isBlank() ||
+                                channel.name.contains(guideSearch, true) ||
+                                programs.any { program ->
+                                    program.channelId.equals(channel.epgId.ifBlank { channel.name }, true) &&
+                                        program.title.contains(guideSearch, true)
+                                }
+                        }
+                        if (guideChannels.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Text(if (tv.isEmpty()) "Önce bir IPTV kaynağı ekleyip kanalları yükle." else "Aramayla eşleşen kanal veya program bulunamadı.",
+                                    color = muted, fontSize = 11.sp)
+                            }
+                        } else {
+                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                items(guideChannels, key = { "guide|" + it.sourceId + "|" + it.id }) { channel ->
+                                    val guideId = channel.epgId.ifBlank { channel.name }
+                                    val schedule = programs.filter { it.channelId.equals(guideId, true) }
+                                        .sortedBy { it.startMillis }
+                                    val current = schedule.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
+                                    val upcoming = schedule.filter { it.startMillis >= (current?.endMillis ?: nowMillis) }.take(3)
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                        .background(Color.White.copy(.035f)).clickable { onPlay(channel) }.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            if (channel.logo.isNotBlank()) {
+                                                AsyncImage(model = channel.logo, contentDescription = null,
+                                                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)),
+                                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                                Spacer(Modifier.width(8.dp))
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                Text(channel.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(if (current != null) "ŞİMDİ YAYINDA" else if (schedule.isEmpty()) "EPG bilgisi yok" else "ŞU ANDA YAYIN YOK",
+                                                    color = if (current != null) accent else muted, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                            }
+                                            Text("İZLE  ›", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                        }
+                                        if (current != null) {
+                                            val duration = (current.endMillis - current.startMillis).coerceAtLeast(1L)
+                                            val progress = ((nowMillis - current.startMillis).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                                            Text(current.title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(4.dp),
+                                                color = accent, trackColor = Color.White.copy(.12f))
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(android.text.format.DateFormat.format("HH:mm", current.startMillis).toString(), color = muted, fontSize = 8.sp)
+                                                Text("%" + (progress * 100).toInt(), color = accent, fontSize = 8.sp)
+                                                Text(android.text.format.DateFormat.format("HH:mm", current.endMillis).toString(), color = muted, fontSize = 8.sp)
+                                            }
+                                        } else if (schedule.isEmpty()) {
+                                            Text("Bu kanal için eşleşen program verisi bulunamadı.", color = muted, fontSize = 9.sp)
+                                        }
+                                        upcoming.forEach { program ->
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(android.text.format.DateFormat.format("HH:mm", program.startMillis).toString(),
+                                                    color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.width(42.dp))
+                                                Text(program.title, color = Color.White.copy(.82f), fontSize = 9.sp,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 BeleTab.SOURCES -> {
