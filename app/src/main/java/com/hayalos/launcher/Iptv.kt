@@ -692,6 +692,8 @@ internal object IptvPreferences {
     fun setAutoReconnect(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_reconnect", value).apply() }
     fun refreshMinutes(context: Context) = prefs(context).getInt("refresh_minutes", 0)
     fun setRefreshMinutes(context: Context, value: Int) { prefs(context).edit().putInt("refresh_minutes", value).apply() }
+    fun epgRefreshMinutes(context: Context) = prefs(context).getInt("epg_refresh_minutes", 60).coerceIn(0, 1440)
+    fun setEpgRefreshMinutes(context: Context, value: Int) { prefs(context).edit().putInt("epg_refresh_minutes", value.coerceIn(0, 1440)).apply() }
     fun bufferProfile(context: Context) = prefs(context).getString("buffer_profile", "balanced").orEmpty()
     fun setBufferProfile(context: Context, value: String) { prefs(context).edit().putString("buffer_profile", value).apply() }
     fun controlsTimeoutSeconds(context: Context) = prefs(context).getInt("controls_timeout_seconds", 6).coerceIn(0, 30)
@@ -1801,6 +1803,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
     var guideDayOffset by rememberSaveable { mutableStateOf(0) }
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
+    var epgRefreshInterval by remember { mutableStateOf(IptvPreferences.epgRefreshMinutes(context)) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var highlightedLiveId by remember { mutableStateOf("") }
     var liveClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -2009,6 +2012,35 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             while (true) {
                 delay(minutes * 60_000L)
                 if (playerEntry == null) refresh()
+            }
+        }
+    }
+
+    // EPG yenilemesini kanal listesinden bağımsız tut: yayın izlerken listeyi yeniden indirme.
+    LaunchedEffect(activeSourceId, epgRefreshInterval, sourceDisplayMode, selectedSourceIds, sources) {
+        val minutes = epgRefreshInterval
+        if (minutes > 0) {
+            while (true) {
+                delay(minutes * 60_000L)
+                val epgTargets = when (sourceDisplayMode) {
+                    "all" -> sources.filter { it.enabled && it.epgUrl.isNotBlank() }
+                    "selected" -> sources.filter { it.enabled && it.id in selectedSourceIds && it.epgUrl.isNotBlank() }
+                    else -> sources.filter { it.enabled && it.id == activeSourceId && it.epgUrl.isNotBlank() }
+                }
+                val refreshed = mutableListOf<IptvProgram>()
+                val failures = mutableListOf<String>()
+                for (target in epgTargets) {
+                    runCatching { IptvRepository.loadEpg(target) }
+                        .onSuccess { refreshed.addAll(it) }
+                        .onFailure { failures.add(target.name) }
+                }
+                if (refreshed.isNotEmpty()) {
+                    epgPrograms = refreshed.distinctBy { "${it.channelId}|${it.startMillis}|${it.endMillis}|${it.title}" }
+                        .sortedBy { it.startMillis }
+                    epgStatus = "${epgPrograms.size} program güncellendi"
+                } else if (epgTargets.isNotEmpty()) {
+                    epgStatus = "EPG yenilenemedi: ${failures.joinToString(", ")}"
+                }
             }
         }
     }
@@ -3864,6 +3896,7 @@ private fun IptvSettingsContent(
     var autoNext by remember { mutableStateOf(IptvPreferences.autoNext(context)) }
     var autoReconnect by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
     var refreshMinutes by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
+    var epgRefreshMinutes by remember { mutableStateOf(IptvPreferences.epgRefreshMinutes(context)) }
     var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
     var controlsTimeoutSeconds by remember { mutableStateOf(IptvPreferences.controlsTimeoutSeconds(context)) }
     var preferredAudioLanguages by remember { mutableStateOf(IptvPreferences.preferredAudioLanguages(context)) }
@@ -4175,6 +4208,17 @@ private fun IptvSettingsContent(
                         refreshMinutes = option.first
                         IptvPreferences.setRefreshMinutes(context, option.first)
                         onRefreshIntervalChanged(option.first)
+                    }
+                }
+            }
+            androidx.compose.material3.HorizontalDivider(color = Ink.line)
+            Text("EPG program rehberi yenileme", color = Ink.text, fontSize = 12.sp)
+            Text("Program akışını ayrı yeniler; canlı yayın listesini yeniden indirmez. Uygulama açıkken çalışır.", color = Ink.muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "Kapalı", 30 to "30 dk", 60 to "1 saat", 180 to "3 saat", 360 to "6 saat").forEach { option ->
+                    GlassButton(option.second, Icons.Rounded.Schedule, selected = epgRefreshMinutes == option.first) {
+                        epgRefreshMinutes = option.first
+                        IptvPreferences.setEpgRefreshMinutes(context, option.first)
                     }
                 }
             }
