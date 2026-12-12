@@ -33,16 +33,16 @@ private val TvGlass = Color(0xC9161B2A)
 
 @Composable
 fun HayTvPlayerPage(onBack: () -> Unit) {
+    val context = LocalContext.current
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     val categories = remember(channels) { listOf("Tümü") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() + listOf("Favoriler") }
     var channel by remember { mutableIntStateOf(0) }
     var category by remember { mutableStateOf("Tümü") }
-    var favorites by remember { mutableStateOf(IptvVault.favorites(LocalContext.current)) }
+    var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
     var loading by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
     var controls by remember { mutableStateOf(true) }
     var sourceDialog by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     var sourceUrl by remember { mutableStateOf(prefs.getString("source_url", "") ?: "") }
