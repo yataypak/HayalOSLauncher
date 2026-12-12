@@ -531,13 +531,15 @@ internal fun LiveTvCinemaPlayerModern(
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         categories.forEach { item ->
                             val selected = item == category
+                            var focused by remember(item) { mutableStateOf(false) }
                             Box(Modifier.clip(RoundedCornerShape(30.dp))
-                                .background(if (selected) accent.copy(alpha = .24f) else Color.White.copy(alpha = .06f))
-                                .border(1.dp, if (selected) accent.copy(alpha = .8f) else Color.Transparent, RoundedCornerShape(30.dp))
+                                .background(if (selected) accent.copy(alpha = .24f) else if (focused) accent.copy(alpha = .14f) else Color.White.copy(alpha = .06f))
+                                .border(if (focused) 2.dp else 1.dp, if (focused || selected) accent.copy(alpha = .9f) else Color.Transparent, RoundedCornerShape(30.dp))
+                                .onFocusChanged { focused = it.isFocused }
                                 .clickable { category = item }
                                 .focusable()
                                 .padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                Text(item, color = if (selected) Color.White else Color.White.copy(alpha = .65f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(item, color = if (selected || focused) Color.White else Color.White.copy(alpha = .65f), fontSize = 9.sp, fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
                             }
                         }
                     }
