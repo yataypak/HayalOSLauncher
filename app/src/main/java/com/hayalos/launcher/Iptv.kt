@@ -2067,22 +2067,29 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             },
             onLoadEpisodes = { item ->
                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                if(itemSource != null && item.seriesId.isNotBlank()) {
-                    scope.launch {
-                        loading = true
-                        error = ""
-                        val episodeResult = runCatching {
-                            if (itemSource.type == "stremio") IptvRepository.loadStremioEpisodes(itemSource, item)
-                            else IptvRepository.loadEpisodes(itemSource, item.seriesId)
-                        }
-                        episodeResult
-                            .onSuccess { episodes ->
-                                if(episodes.isEmpty()) error = "Bu dizi için sezon veya bölüm bulunamadı."
-                                else entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId } +
-                                    episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
+                if (itemSource != null && item.seriesId.isNotBlank()) {
+                    val localEpisodesExist = entries.any {
+                        it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId
+                    }
+                    when (itemSource.type) {
+                        "stremio", "xtream" -> scope.launch {
+                            loading = true
+                            error = ""
+                            val episodeResult = runCatching {
+                                if (itemSource.type == "stremio") IptvRepository.loadStremioEpisodes(itemSource, item)
+                                else IptvRepository.loadEpisodes(itemSource, item.seriesId)
                             }
-                            .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
-                        loading = false
+                            episodeResult
+                                .onSuccess { episodes ->
+                                    if (episodes.isEmpty()) error = "Bu dizi için sezon veya bölüm bulunamadı."
+                                    else entries = entries.filterNot {
+                                        it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId
+                                    } + episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
+                                }
+                                .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
+                            loading = false
+                        }
+                        else -> if (!localEpisodesExist) error = "Bu listede diziye ait oynatılabilir bölüm bulunamadı."
                     }
                 }
             },
