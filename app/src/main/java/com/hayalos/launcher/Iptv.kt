@@ -174,7 +174,8 @@ internal data class IptvProgram(
     val title: String,
     val startMillis: Long,
     val endMillis: Long,
-    val channelName: String = ""
+    val channelName: String = "",
+    val description: String = ""
 )
 
 private fun normalizeEpgChannelName(value: String): String =
@@ -1053,6 +1054,7 @@ internal object IptvRepository {
         var channel = ""
         var channelName = ""
         var title = ""
+        var description = ""
         var start = ""
         var stop = ""
         var event = parser.eventType
@@ -1070,8 +1072,10 @@ internal object IptvRepository {
                         start = parser.getAttributeValue(null, "start").orEmpty()
                         stop = parser.getAttributeValue(null, "stop").orEmpty()
                         title = ""
+                        description = ""
                     }
                     "title" -> if (channel.isNotBlank()) title = parser.nextText().trim()
+                    "desc" -> if (channel.isNotBlank()) description = parser.nextText().trim()
                 }
                 org.xmlpull.v1.XmlPullParser.END_TAG -> when (parser.name.lowercase()) {
                     "channel" -> xmlChannelId = ""
@@ -1079,7 +1083,7 @@ internal object IptvRepository {
                         val startMs = parseXmlTvDate(start)
                         val endMs = parseXmlTvDate(stop)
                         if (channel.isNotBlank() && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
-                            result.add(IptvProgram(channel, title, startMs, endMs, channelName))
+                            result.add(IptvProgram(channel, title, startMs, endMs, channelName, description))
                         }
                         channel = ""
                         channelName = ""
@@ -3196,7 +3200,17 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             color = Color.White.copy(alpha = .65f), fontSize = 11.sp
                         )
                     }
-                    Text("Program açıklaması bu EPG kaynağında sağlanmıyor.", color = Color.White.copy(alpha = .48f), fontSize = 10.sp)
+                    Text(
+                        guideProgram.description
+                            .replace(Regex("<[^>]*>"), " ")
+                            .replace("&amp;", "&")
+                            .replace("&lt;", "<")
+                            .replace("&gt;", ">")
+                            .trim()
+                            .ifBlank { "Bu EPG kaynağında program açıklaması bulunmuyor." },
+                        color = Color.White.copy(alpha = .78f),
+                        fontSize = 11.sp
+                    )
                 }
             },
             confirmButton = {
