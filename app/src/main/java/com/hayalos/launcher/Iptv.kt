@@ -1788,7 +1788,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             val loaded = mutableListOf<Pair<IptvSource, List<IptvEntry>>>()
             val failed = mutableListOf<String>()
             for (target in targets) {
-                val result = runCatching { IptvRepository.load(context, target) }
+                var result = runCatching { IptvRepository.load(context, target) }
+                repeat(2) { attempt ->
+                    if (result.isFailure) {
+                        delay(700L * (attempt + 1))
+                        result = runCatching { IptvRepository.load(context, target) }
+                    }
+                }
                 result.onSuccess { items ->
                     loaded += target to items
                     IptvHomeContentRepository.save(context, target, items)
@@ -1835,7 +1841,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         scope.launch {
             loading = true
             error = ""
-            runCatching { IptvRepository.load(context, target) }
+            var sourceResult = runCatching { IptvRepository.load(context, target) }
+            repeat(2) { attempt ->
+                if (sourceResult.isFailure) {
+                    delay(700L * (attempt + 1))
+                    sourceResult = runCatching { IptvRepository.load(context, target) }
+                }
+            }
+            sourceResult
                 .onSuccess { items ->
                     epgMappings = IptvEpgMappings.load(context)
                     entries = IptvEpgMappings.apply(entries.filterNot { it.sourceId == target.id } + items.map { it.copy(sourceId = target.id) }, epgMappings)
