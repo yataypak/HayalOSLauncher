@@ -57,6 +57,11 @@ internal fun BelePlayerScreen(
     val accent = LocalTheme.current.hues.a
     var controls by remember { mutableStateOf(true) }
     var channelDrawer by remember { mutableStateOf(false) }
+    var multiMode by remember { mutableStateOf(false) }
+    val secondaryEntries = remember { mutableStateListOf<IptvEntry>() }
+    val secondaryPlayers = remember { mutableStateMapOf<String, ExoPlayer>() }
+    val radioChannel = remember(entry) { (entry.name + " " + entry.group).contains(Regex("(?i)radio|radyo|fm|am")) }
+    var radioBlackout by remember { mutableStateOf(context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE).getBoolean("radio_blackout", true)) }
     var info by remember { mutableStateOf(false) }
     var sleepDialog by remember { mutableStateOf(false) }
     var sleepMinutes by remember { mutableIntStateOf(0) }
@@ -121,7 +126,34 @@ internal fun BelePlayerScreen(
             controls = true
         }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    fun addSecondary(item: IptvEntry) {
+        if (item.id == entry.id && item.sourceId == entry.sourceId) return
+        if (secondaryPlayers.containsKey(item.sourceId + "|" + item.id)) return
+        if (secondaryPlayers.size >= 3) return
+        val headers = source?.let { IptvRepository.requestHeaders(it) }.orEmpty()
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS IPTV/1.0")
+            .setDefaultRequestProperties(headers)
+        val extra = ExoPlayer.Builder(context)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
+            .build()
+        extra.setMediaItem(MediaItem.fromUri(item.streamUrl))
+        extra.prepare()
+        extra.playWhenReady = true
+        val key = item.sourceId + "|" + item.id
+        secondaryPlayers[key] = extra
+        secondaryEntries.add(item)
+    }
+    fun removeSecondary(item: IptvEntry) {
+        val key = item.sourceId + "|" + item.id
+        secondaryPlayers.remove(key)?.release()
+        secondaryEntries.removeAll { it.sourceId == item.sourceId && it.id == item.id }
+    }
+    DisposableEffect(player) { onDispose {
+        player.release()
+        secondaryPlayers.values.forEach { it.release() }
+        secondaryPlayers.clear()
+    } }
     BackHandler { if (channelDrawer || info || sleepDialog) { channelDrawer = false; info = false; sleepDialog = false } else onBack() }
 
     val keyModifier = Modifier.onPreviewKeyEvent { event ->
@@ -149,6 +181,35 @@ internal fun BelePlayerScreen(
             view.player = activePlayer
             view.resizeMode = aspect
         }, modifier = Modifier.fillMaxSize())
+        if (radioChannel && radioBlackout) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Radio, null, tint = accent, modifier = Modifier.size(48.dp))
+                    Text(entry.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Text("RADYO YAYINI", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (multiMode && secondaryEntries.isNotEmpty()) {
+            Column(Modifier.align(Alignment.TopEnd).padding(top = 112.dp, end = 18.dp).width(224.dp)
+                .background(Color(0xD9101824), RoundedCornerShape(10.dp)).padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                secondaryEntries.toList().forEach { item ->
+                    val extra = secondaryPlayers[item.sourceId + "|" + item.id]
+                    if (extra != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        AndroidView(factory = { viewContext -> PlayerView(viewContext).apply {
+                            useController = false
+                            this.player = extra
+                        } }, update = { it.player = extra }, modifier = Modifier.width(148.dp).height(84.dp))
+                        Column(Modifier.weight(1f).padding(start = 5.dp)) {
+                            Text(item.name, color = Color.White, fontSize = 8.sp, maxLines = 2)
+                            TextButton(onClick = { removeSecondary(item) }) { Text("KALDIR", color = Color(0xFFFF8A80), fontSize = 8.sp) }
+                        }
+                    }
+                }
+                Text("Eşzamanlı yayın: " + (secondaryEntries.size + 1), color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         if (controls) {
             Column(Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xD9000000), Color.Transparent)))
@@ -167,10 +228,12 @@ internal fun BelePlayerScreen(
                 .padding(horizontal = 20.dp, vertical = 15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlayerButton("ÖNCEKİ") { if (index > 0) onSelect(liveChannels[index - 1]) }
-                    PlayerButton("KANALLAR") { channelDrawer = true }
+                    PlayerButton("KANALLAR") { multiMode = false; channelDrawer = true }
+                    PlayerButton("ÇOKLU EKRAN") { multiMode = true; channelDrawer = true }
                     PlayerButton("SONRAKİ") { if (index >= 0 && index < liveChannels.lastIndex) onSelect(liveChannels[index + 1]) }
                     PlayerButton(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★ FAVORİ" else "☆ FAVORİ") { onFavorite(entry.id, entry.sourceId) }
                     PlayerButton("BİLGİ") { info = true }
+                    if (radioChannel) PlayerButton(if (radioBlackout) "EKRANI AÇ" else "KARART") { radioBlackout = !radioBlackout }
                     PlayerButton("GÖRÜNTÜ") {
                         aspect = when (aspect) {
                             AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
@@ -195,14 +258,14 @@ internal fun BelePlayerScreen(
             Row(Modifier.fillMaxSize().background(Color(0x99000000))) {
                 Column(Modifier.fillMaxHeight().width(340.dp).background(Color(0xF20D1723)).padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("KANALLAR", color = Color.White, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        Text(if (multiMode) "ÇOKLU EKRANA KANAL EKLE" else "KANALLAR", color = Color.White, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                         IconButton(onClick = { channelDrawer = false }) { Icon(Icons.Rounded.Close, null, tint = Color.White) }
                     }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(liveChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                 .background(if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(.2f) else Color(0xFF192637))
-                                .clickable { channelDrawer = false; onSelect(channel) }.padding(8.dp),
+                                .clickable { channelDrawer = false; if (multiMode) addSecondary(channel) else onSelect(channel) }.padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text(channel.name, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
                                 if (channel.id == entry.id && channel.sourceId == entry.sourceId) Text("ŞİMDİ", color = accent, fontSize = 8.sp)
@@ -210,7 +273,7 @@ internal fun BelePlayerScreen(
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f).fillMaxHeight().clickable { channelDrawer = false })
+                Spacer(Modifier.weight(1f).fillMaxHeight().clickable { channelDrawer = false; multiMode = false })
             }
         }
         if (info) AlertDialog(onDismissRequest = { info = false }, title = { Text(entry.name) },
