@@ -274,10 +274,41 @@ object IptvHomeContentRepository {
             type = "stremio",
             address = BUILTIN_CINEMETA_MANIFEST
         )
+        // Automatically discover video-catalog addons from Stremio's official GitHub index.
+        // Only HTTPS manifests advertising movie/series catalogs enter the home feed.
+        val officialAddonsIndex = "https://raw.githubusercontent.com/Stremio/stremio-official-addons/master/index.json"
+        val discoveredOfficial = runCatching {
+            val index = JSONArray(downloadText(officialAddonsIndex, builtin))
+            buildList {
+                for (i in 0 until minOf(index.length(), 120)) {
+                    val descriptor = index.optJSONObject(i) ?: continue
+                    val manifest = descriptor.optJSONObject("manifest") ?: continue
+                    val transportUrl = descriptor.optString("transportUrl").trim()
+                    if (!transportUrl.startsWith("https://", true) ||
+                        !transportUrl.substringBefore('?').endsWith("/manifest.json", true)) continue
+                    val catalogs = manifest.optJSONArray("catalogs") ?: continue
+                    val hasVideoCatalog = (0 until catalogs.length()).any { catalogIndex ->
+                        val catalog = catalogs.optJSONObject(catalogIndex) ?: return@any false
+                        catalog.optString("type") in setOf("movie", "series")
+                    }
+                    if (!hasVideoCatalog) continue
+                    val addonId = manifest.optString("id").ifBlank { transportUrl }
+                    if (addonId == "com.linvo.cinemeta") continue
+                    add(IptvSource(
+                        id = "stremio-official-" + addonId.hashCode(),
+                        name = "Stremio • " + manifest.optString("name").ifBlank { "Eklenti" },
+                        type = "stremio",
+                        address = transportUrl
+                    ))
+                }
+            }
+        }.getOrDefault(emptyList())
+
         val sources = buildList {
             add(builtin)
+            addAll(discoveredOfficial)
             addAll(IptvVault.load(appContext).filter { it.type.equals("stremio", true) })
-        }.distinctBy { it.id }
+        }.distinctBy { it.id }.take(32)
         val now = System.currentTimeMillis()
         for (source in sources) {
             val stampKey = KEY_SOURCE_REFRESH_PREFIX + source.id.hashCode()
