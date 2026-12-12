@@ -35,7 +35,7 @@ private enum class BeleTab(val label: String) {
 
 @Composable
 internal fun LiveTvExperience(
-    entries: List<IptvEntry>, sources: List<IptvSource>, programs: List<IptvProgram>, nowMillis: Long, activeSourceId: String, settingsOnly: Boolean = false,
+    rawEntries: List<IptvEntry>, sources: List<IptvSource>, programs: List<IptvProgram>, nowMillis: Long, activeSourceId: String, settingsOnly: Boolean = false,
     favorites: Set<String>, loading: Boolean, error: String, sourceTestId: String, sourceTestMessage: String, onBack: () -> Unit,
     onAddSource: () -> Unit, onCreateSource: (IptvSource) -> Unit, onUpdateSource: (IptvSource) -> Unit, onRefresh: () -> Unit, onSelectSource: (String) -> Unit,
     onEditSource: (IptvSource) -> Unit, onTestSource: (IptvSource) -> Unit,
@@ -44,6 +44,25 @@ internal fun LiveTvExperience(
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hayalos_beletv", android.content.Context.MODE_PRIVATE) }
+    var channelOverrides by remember { mutableStateOf(readChannelOverrides(prefs.getString("channel_overrides", "{}").orEmpty())) }
+    var editingChannel by remember { mutableStateOf<IptvEntry?>(null) }
+    var editName by rememberSaveable { mutableStateOf("") }
+    var editLogo by rememberSaveable { mutableStateOf("") }
+    var editStream by rememberSaveable { mutableStateOf("") }
+    var editNumber by rememberSaveable { mutableStateOf("") }
+    var editCountry by rememberSaveable { mutableStateOf("") }
+    val entries = remember(rawEntries, channelOverrides) {
+        rawEntries.map { item ->
+            val changes = channelOverrides[item.sourceId + "|" + item.id].orEmpty()
+            item.copy(
+                name = changes["name"] ?: item.name,
+                logo = changes["logo"] ?: item.logo,
+                streamUrl = changes["streamUrl"] ?: item.streamUrl,
+                channelNumber = changes["channelNumber"] ?: item.channelNumber,
+                country = changes["country"] ?: item.country
+            )
+        }
+    }
     var tab by rememberSaveable { mutableStateOf(if (settingsOnly) BeleTab.SETTINGS else if (prefs.getBoolean("start_favorites", false)) BeleTab.FAVORITES else BeleTab.HOME) }
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
@@ -561,6 +580,16 @@ internal fun LiveTvExperience(
                                                     tint = if (itemKey in hiddenChannelKeys) accent else muted)
                                             }
                                         }
+                                        if (item.kind == "live" && (tab == BeleTab.CHANNELS || tab == BeleTab.FAVORITES)) {
+                                            IconButton(onClick = {
+                                                editingChannel = item
+                                                editName = item.name
+                                                editLogo = item.logo
+                                                editStream = item.streamUrl
+                                                editNumber = item.channelNumber
+                                                editCountry = item.country
+                                            }) { Icon(Icons.Rounded.Edit, "Kanalı düzenle", tint = accent) }
+                                        }
                                         IconButton(onClick = {
                                             if (tab == BeleTab.RADIO) {
                                                 radioFavorites = if ((item.sourceId + "|" + item.id) in radioFavorites) radioFavorites - (item.sourceId + "|" + item.id) else radioFavorites + (item.sourceId + "|" + item.id)
@@ -635,6 +664,42 @@ internal fun LiveTvExperience(
                     }
                 }
             }
+        }
+        if (editingChannel != null) {
+            AlertDialog(
+                onDismissRequest = { editingChannel = null },
+                title = { Text("Kanalı düzenle") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        OutlinedTextField(editName, { editName = it }, label = { Text("Kanal adı") }, singleLine = true)
+                        OutlinedTextField(editLogo, { editLogo = it }, label = { Text("Logo URL") }, singleLine = true)
+                        OutlinedTextField(editStream, { editStream = it }, label = { Text("Yayın URL") }, singleLine = true)
+                        OutlinedTextField(editNumber, { editNumber = it }, label = { Text("Kanal numarası") }, singleLine = true)
+                        OutlinedTextField(editCountry, { editCountry = it }, label = { Text("Ülke") }, singleLine = true)
+                        Text("Bu düzenlemeler uygulamada saklanır; kaynak listesinin kendisini değiştirmez.", color = muted, fontSize = 10.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val item = editingChannel
+                        if (item != null && editName.isNotBlank()) {
+                            val key = item.sourceId + "|" + item.id
+                            val next = channelOverrides.toMutableMap()
+                            next[key] = mapOf(
+                                "name" to editName.trim(),
+                                "logo" to editLogo.trim(),
+                                "streamUrl" to editStream.trim(),
+                                "channelNumber" to editNumber.trim(),
+                                "country" to editCountry.trim()
+                            )
+                            channelOverrides = next
+                            prefs.edit().putString("channel_overrides", writeChannelOverrides(next)).apply()
+                        }
+                        editingChannel = null
+                    }) { Text("KAYDET") }
+                },
+                dismissButton = { TextButton(onClick = { editingChannel = null }) { Text("İPTAL") } }
+            )
         }
         if (categoryCreateMode || categoryDialogTarget != null) {
             AlertDialog(
@@ -775,6 +840,18 @@ private fun writeBelePlaylists(playlists: Map<String, Set<String>>): String = JS
     playlists.forEach { (name, ids) -> put(name, JSONArray(ids.toList())) }
 }.toString()
 
+
+private fun readChannelOverrides(raw: String): Map<String, Map<String, String>> = runCatching {
+    val root = JSONObject(raw)
+    root.keys().asSequence().associateWith { key ->
+        val item = root.optJSONObject(key) ?: JSONObject()
+        item.keys().asSequence().associateWith { field -> item.optString(field) }
+    }
+}.getOrDefault(emptyMap())
+
+private fun writeChannelOverrides(values: Map<String, Map<String, String>>): String = JSONObject().apply {
+    values.forEach { (key, fields) -> put(key, JSONObject(fields)) }
+}.toString()
 
 private fun readCategoryMap(raw: String): Map<String, String> = runCatching {
     val root = JSONObject(raw)
