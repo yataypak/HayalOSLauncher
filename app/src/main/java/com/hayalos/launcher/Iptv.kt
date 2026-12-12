@@ -577,10 +577,12 @@ internal object IptvVault {
 
     /** Dışa aktarılan dosyada Xtream kullanıcı adı/şifresi ve özel başlıklar tutulmaz. */
     fun exportPortable(sources: List<IptvSource>): String {
+        val portableSources = sources.filter { it.type.lowercase(Locale.ROOT) in setOf("m3u", "xtream", "json", "stremio") }
         val root = JSONObject().put("application", "com.hayalos.launcher.iptv")
             .put("format", 1).put("createdAt", System.currentTimeMillis())
+            .put("skippedLocalFiles", sources.size - portableSources.size)
         val array = JSONArray()
-        sources.forEach { source ->
+        portableSources.forEach { source ->
             array.put(JSONObject()
                 .put("id", source.id).put("name", source.name).put("type", source.type)
                 .put("address", source.address).put("epgUrl", source.epgUrl)
@@ -606,7 +608,8 @@ internal object IptvVault {
             val item = array.optJSONObject(i) ?: continue
             val type = item.optString("type").lowercase(Locale.ROOT)
             val address = item.optString("address").trim()
-            if (type !in setOf("m3u", "xtream", "json", "file", "stremio") || address.isBlank()) continue
+            // Yerel dosya yolları başka cihazda geçerli olmayacağından taşınabilir yedeğe alınmaz.
+            if (type !in setOf("m3u", "xtream", "json", "stremio") || address.isBlank()) continue
             if (type + "|" + address in existingAddresses) continue
             val originalId = item.optString("id").ifBlank { UUID.randomUUID().toString() }
             val id = if (originalId in existingIds) UUID.randomUUID().toString() else originalId
@@ -3944,7 +3947,7 @@ private fun IptvSettingsContent(
                 importSourceLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
             }
         }
-        Text("Güvenlik: Yedek dosyası Xtream kullanıcı adı/şifresi ve özel istek başlıklarını içermez. İçe aktarılan Xtream hesaplarında bilgileri yeniden girmen gerekir.", color = Ink.muted, fontSize = 9.sp)
+        Text("Güvenlik: Xtream kullanıcı adı/şifresi ve özel istek başlıkları yedeklenmez; hesap bilgilerini yeniden gir. Cihaza özel yerel dosya yolları da taşınabilir yedeğe eklenmez.", color = Ink.muted, fontSize = 9.sp)
         if (sourceBackupMessage.isNotBlank()) Text(sourceBackupMessage, color = LocalTheme.current.hues.a, fontSize = 10.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Panel(Modifier.weight(1f)) {
