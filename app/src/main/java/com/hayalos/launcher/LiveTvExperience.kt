@@ -255,9 +255,8 @@ internal fun LiveTvExperience(
                                 Text("${entries.count { it.kind == "series" }} dizi", color = mutedText, fontSize = 10.sp)
                                 LiveAction("DİZİLERİ GÖR", Icons.Rounded.VideoLibrary, accent) { route = LiveRoute.SERIES }
                                 Spacer(Modifier.weight(1f))
-                                LiveAction("HAZIR KAYNAK KATALOĞU", Icons.Rounded.Public, accent) {
-                                    route = LiveRoute.SOURCES; showReadySourcePicker = true
-                                }
+                                Text("Hazır canlı yayın, film ve dizi listeleri tek kaynak ekleme penceresinde.",
+                                    color = mutedText, fontSize = 8.sp, lineHeight = 12.sp)
                             }
                         }
                     }
@@ -400,7 +399,8 @@ internal fun LiveTvExperience(
                                 Text("Stremio manifest", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Text("JSON / yerel dosya", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.weight(1f))
-                                LiveAction("HAZIR KAYNAKLAR", Icons.Rounded.Public, accent) { showReadySourcePicker = true }
+                                Text("Hazır kaynaklar ve kendi bağlantıların, üstteki tek KAYNAK EKLE penceresinde yönetilir.",
+                                    color = mutedText, fontSize = 8.sp, lineHeight = 12.sp)
                             }
                         }
                     }
