@@ -1698,7 +1698,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
 
     fun saveSource() {
         val name = sourceName.trim().ifBlank {
-            when (sourceType) { "xtream" -> "Xtream kaynağı"; "json" -> "JSON listesi"; "stremio" -> "Stremio eklentisi"; else -> "M3U listesi" }
+            when (sourceType) { "xtream" -> "Xtream kaynağı"; "json" -> "JSON listesi"; "stremio" -> "Stremio / Nuvio kataloğu"; else -> "M3U listesi" }
         }
         if (sourceAddress.isBlank()) {
             addError = if (sourceType == "json") "JSON URL veya içeriğini gir." else "Sunucu veya M3U adresini gir."
@@ -2946,7 +2946,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         RadioButton(selected = sourceType == "json", onClick = { sourceType = "json"; addError = "" })
                         Text("JSON")
                         RadioButton(selected = sourceType == "stremio", onClick = { sourceType = "stremio"; addError = "" })
-                        Text("Stremio")
+                        Text("Stremio / Nuvio")
                     }
                     if (sourceType == "m3u") {
                         Text("HAZIR KAYNAK KÜTÜPHANESİ", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
@@ -2984,7 +2984,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         onValueChange = { sourceAddress = it; addError = "" },
                         readOnly = !sourceInputEnabled,
                         modifier = Modifier.fillMaxWidth().then(sourceInputGate),
-                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; "stremio" -> "Stremio eklenti manifest.json adresi"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
+                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; "stremio" -> "Stremio / Nuvio uyumlu manifest.json adresi"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
                         singleLine = sourceType != "json",
                         minLines = if (sourceType == "json") 5 else 1,
                         maxLines = if (sourceType == "json") 8 else 1
@@ -3004,7 +3004,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                         when (sourceType) {
                             "xtream" -> "Sunucu adresi ve kullanıcı bilgileri gir; tam player_api.php URL'sini de yapıştırabilirsin."
                             "json" -> "JSON içeriği doğrudan kaydedilir; Dosya seç ile JSON dosyası da eklenebilir."
-                            "stremio" -> "Stremio uyumlu manifest.json adresi eklenir. Kataloglar okunur; yalnızca eklentinin doğrudan HTTP(S) yayınları oynatılır."
+                            "stremio" -> "Stremio protokolü uyumlu Nuvio eklentileri de eklenebilir. Katalog, afiş, tür ve açıklama verileri alınır. Özel Nuvio QuickJS eklentileri ve uygulamanın özel verileri otomatik okunmaz."
                             else -> "M3U / M3U8 URL'si veya Dosya seç. Uzantısız Worker bağlantıları da denenir."
                         },
                         color = Ink.muted, fontSize = 10.sp
