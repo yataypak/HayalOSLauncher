@@ -107,15 +107,21 @@ internal fun BelePlayerScreen(
         }.minByOrNull { it.startMillis }
     }
     val selector = remember(context) { DefaultTrackSelector(context) }
-    val player = remember(context, source?.id, source?.userAgent, source?.referer) {
+    val bufferProfile = remember(context) { IptvPreferences.bufferProfile(context) }
+    val player = remember(context, source?.id, source?.userAgent, source?.referer, bufferProfile) {
         val headers = source?.let { IptvRepository.requestHeaders(it) }.orEmpty()
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS IPTV/1.0")
             .setConnectTimeoutMs(((source?.timeoutSeconds ?: 20).coerceIn(5, 60)) * 1000)
             .setReadTimeoutMs(((source?.timeoutSeconds ?: 20).coerceIn(5, 60)) * 1000)
             .setDefaultRequestProperties(headers)
+        val buffer = when (bufferProfile) {
+            "fast" -> intArrayOf(3000, 15000, 500, 1200)
+            "stable" -> intArrayOf(15000, 90000, 2500, 5000)
+            else -> intArrayOf(8000, 45000, 1000, 2500)
+        }
         val load = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(8000, 45000, 1000, 2500).build()
+            .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build()
         ExoPlayer.Builder(context).setTrackSelector(selector).setLoadControl(load)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build()
