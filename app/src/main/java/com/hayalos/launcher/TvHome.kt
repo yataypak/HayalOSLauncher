@@ -1317,7 +1317,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri,
                             genres = item.genres))
                     }
-                }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(15)
+                }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(60)
 
                 fun catalog(kind: String): List<MosaicMediaEntry> {
                     val bySource = snapshot.third.asSequence()
@@ -1356,19 +1356,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                 }
                             }
                         }
-                    }.take(150)
+                    }.take(300)
                 }
 
                 val publishedMovies = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "movie" }.map { item ->
                     MosaicMediaEntry("tv:${item.id}", item.title,
                         item.genres.ifBlank { item.packageName.substringAfterLast('.') },
-                        item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri,
+                        item.posterUri, item.packageName, "movie", item.lastEngagement, intentUri = item.intentUri,
                         genres = item.genres)
                 }
                 val publishedSeries = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "series" }.map { item ->
                     MosaicMediaEntry("tv:${item.id}", item.title,
                         item.genres.ifBlank { item.packageName.substringAfterLast('.') },
-                        item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri,
+                        item.posterUri, item.packageName, "series", item.lastEngagement, intentUri = item.intentUri,
                         genres = item.genres)
                 }
                 val movies = (catalog("movie") + publishedMovies)
@@ -1376,7 +1376,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     .sortedByDescending { it.timestamp }.take(15)
                 val series = (catalog("series") + publishedSeries)
                     .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
-                    .sortedByDescending { it.timestamp }.take(36)
+                    .sortedByDescending { it.timestamp }.take(80)
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
                 // Favori kanal varsa önce onları göster; favori henüz seçilmemişse
