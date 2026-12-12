@@ -284,8 +284,11 @@ object IptvHomeContentRepository {
                     val descriptor: JSONObject = index.optJSONObject(i) ?: continue
                     val manifest: JSONObject = descriptor.optJSONObject("manifest") ?: continue
                     val transportUrl = descriptor.optString("transportUrl").trim()
+                    // Stremio addon transportUrl may be a manifest path or a versioned
+                    // base path (for example /stremio/v1); the protocol appends resources
+                    // to either form, so do not discard valid non-manifest suffixes.
                     if (!transportUrl.startsWith("https://", true) ||
-                        !transportUrl.substringBefore('?').endsWith("/manifest.json", true)) continue
+                        Uri.parse(transportUrl).host.isNullOrBlank()) continue
                     val catalogs: JSONArray = manifest.optJSONArray("catalogs") ?: continue
                     val hasVideoCatalog = (0 until catalogs.length()).any { catalogIndex ->
                         val catalog: JSONObject = catalogs.optJSONObject(catalogIndex) ?: return@any false
@@ -739,8 +742,8 @@ private object IptvRepository {
         require(source.address.startsWith("https://", true) || source.address.startsWith("http://", true)) {
             "Stremio manifest adresi http:// veya https:// ile başlamalı."
         }
-        require(source.address.substringBefore('?').endsWith("/manifest.json", true)) {
-            "Stremio eklenti adresi manifest.json ile bitmeli."
+        require(Uri.parse(source.address).host?.isNotBlank() == true) {
+            "Stremio eklenti adresi geçerli bir sunucu adresi olmalı."
         }
         val manifest = jsonRequest(source.address, source)
         val addonName = manifest.optString("name").ifBlank { source.name }
