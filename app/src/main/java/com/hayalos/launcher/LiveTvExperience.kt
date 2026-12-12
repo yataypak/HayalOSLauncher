@@ -773,7 +773,7 @@ internal fun LiveTvExperience(
                                         ) { verifyPluginRepository(pluginRepoInput) }
                                     }
                                     Text(
-                                        "Kısayollar: cspr • 0094 • ptnuvio • admknight • Yek5353 • ptmy53",
+                                        "Kısayollar: cspr • 0094 • ptnuvio • ptnuvio-js • admknight • Yek5353",
                                         color = mutedText, fontSize = 8.sp
                                     )
                                     if (pluginRepoMessage.isNotBlank()) {
