@@ -3840,7 +3840,7 @@ private fun IptvPreferenceSwitch(
 
 
 /** YouTube sayfa adreslerinden video kimliğini çıkarır; kanal/playlist sayfalarını tahmin etmez. */
-private fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
+internal fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
     val uri = Uri.parse(rawUrl.trim())
     val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching null
     val isYouTubeHost = host == "youtu.be" ||
@@ -3858,7 +3858,7 @@ private fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
 }.getOrNull()
 
 @Composable
-private fun YouTubeStreamSurface(
+internal fun YouTubeStreamSurface(
     videoId: String,
     autoPlay: Boolean,
     onPlayerReady: (YouTubePlayer) -> Unit,
