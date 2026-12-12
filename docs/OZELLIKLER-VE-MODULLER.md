@@ -181,7 +181,7 @@ PIN özeti ve salt güvenlik nedeniyle yedek dosyasına eklenmez. Profil özelli
 | Bildirim erişimi | Bildirimleri okuyup launcher içindeki bildirim merkezinde göstermek |
 | Kesin alarm | Namaz/hatırlatma zamanlaması |
 | Konum | Konum tabanlı hava durumu veya ilgili içerik |
-| Dosya/medya seçimi | Yerel playlist, duvar kâğıdı ve yedek seçimi |
+| Dosya/medya seçimi | Yerel duvar kâğıdı ve yedek seçimi |
 | Erişilebilirlik | Yalnızca desteklenen sistem uygulama değiştirici/kısayol işlevleri |
 
 Bildirim gönderme izni ve bildirimleri okuma erişimi birbirinden farklı Android ayarlarıdır. Erişilebilirlik izni yalnızca ilgili özelliğe ihtiyaç duyulduğunda etkinleştirilmelidir.
