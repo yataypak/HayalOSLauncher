@@ -1795,7 +1795,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             } catch (error: Exception) {
                 sourceTestMessage = "${source.name}: ${error.message ?: "bağlantı testi başarısız"}"
             } finally {
-                sourceTestId = ""
+                // Keep the last tested source selected so the dashboard can display
+                // its real test result until another source test is started.
             }
         }
     }
