@@ -51,6 +51,8 @@ internal fun LiveTvExperience(
     var editStream by rememberSaveable { mutableStateOf("") }
     var editNumber by rememberSaveable { mutableStateOf("") }
     var editCountry by rememberSaveable { mutableStateOf("") }
+    var editCategory by rememberSaveable { mutableStateOf("") }
+    var editCategoryExpanded by remember { mutableStateOf(false) }
     val entries = remember(rawEntries, channelOverrides) {
         rawEntries.map { item ->
             val changes = channelOverrides[item.sourceId + "|" + item.id].orEmpty()
@@ -588,6 +590,7 @@ internal fun LiveTvExperience(
                                                 editStream = item.streamUrl
                                                 editNumber = item.channelNumber
                                                 editCountry = item.country
+                                                editCategory = categoryFor(item)
                                             }) { Icon(Icons.Rounded.Edit, "Kanalı düzenle", tint = accent) }
                                         }
                                         IconButton(onClick = {
@@ -676,7 +679,20 @@ internal fun LiveTvExperience(
                         OutlinedTextField(editStream, { editStream = it }, label = { Text("Yayın URL") }, singleLine = true)
                         OutlinedTextField(editNumber, { editNumber = it }, label = { Text("Kanal numarası") }, singleLine = true)
                         OutlinedTextField(editCountry, { editCountry = it }, label = { Text("Ülke") }, singleLine = true)
-                        Text("Bu düzenlemeler uygulamada saklanır; kaynak listesinin kendisini değiştirmez.", color = muted, fontSize = 10.sp)
+                        Box {
+                            OutlinedButton(onClick = { editCategoryExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Kategori: " + editCategory, maxLines = 1)
+                            }
+                            DropdownMenu(expanded = editCategoryExpanded, onDismissRequest = { editCategoryExpanded = false }) {
+                                (listOf("Varsayılan") + customCategories).distinct().forEach { option ->
+                                    DropdownMenuItem(text = { Text(if (option == "Varsayılan") "Kaynak kategorisi" else categoryLabels[option] ?: option) }, onClick = {
+                                        editCategory = option
+                                        editCategoryExpanded = false
+                                    })
+                                }
+                            }
+                        }
+                        Text("Bu düzenlemeler uygulamada saklanır; kaynak listesinin kendisini değiştirmez.", uygulamada saklanır; kaynak listesinin kendisini değiştirmez.", color = muted, fontSize = 10.sp)
                     }
                 },
                 confirmButton = {
@@ -694,6 +710,11 @@ internal fun LiveTvExperience(
                             )
                             channelOverrides = next
                             prefs.edit().putString("channel_overrides", writeChannelOverrides(next)).apply()
+                            val assignments = categoryAssignments.toMutableMap()
+                            if (editCategory.isBlank() || editCategory == "Varsayılan") assignments.remove(key)
+                            else assignments[key] = editCategory
+                            categoryAssignments = assignments
+                            prefs.edit().putString("category_assignments", writeCategoryMap(assignments)).apply()
                         }
                         editingChannel = null
                     }) { Text("KAYDET") }
