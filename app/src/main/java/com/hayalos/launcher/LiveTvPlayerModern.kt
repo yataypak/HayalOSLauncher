@@ -161,6 +161,7 @@ internal fun LiveTvCinemaPlayerModern(
     val firstChannelFocus = remember { FocusRequester() }
     val channelSearchFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
+    val firstSettingsFocus = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
 
     val categories = remember(channels) {
@@ -234,7 +235,8 @@ internal fun LiveTvCinemaPlayerModern(
         delay(100)
         when {
             channelPanelVisible -> runCatching { channelSearchFocus.requestFocus() }
-            controlsVisible && !settingsPanelVisible -> runCatching { firstControlFocus.requestFocus() }
+            settingsPanelVisible -> runCatching { firstSettingsFocus.requestFocus() }
+            controlsVisible -> runCatching { firstControlFocus.requestFocus() }
             else -> runCatching { rootFocus.requestFocus() }
         }
     }
@@ -592,7 +594,8 @@ internal fun LiveTvCinemaPlayerModern(
                     Text("YAYIN AYARLARI", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) { settingsPanelVisible = false }
                 }
-                ModernPlayerAction("SES DİLİ", Icons.Rounded.AudioFile, accent, Modifier.fillMaxWidth()) {
+                ModernPlayerAction("SES DİLİ", Icons.Rounded.AudioFile, accent,
+                    Modifier.fillMaxWidth().focusRequester(firstSettingsFocus)) {
                     runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }
                 }
                 ModernPlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent, Modifier.fillMaxWidth()) {
