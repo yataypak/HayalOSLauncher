@@ -814,6 +814,8 @@ private fun normalizeIptvCategory(raw: String): String {
         }.getOrNull()
         if (!repaired.isNullOrBlank() && repaired.count { it == '�' } < value.count { it == '�' }) value = repaired
     }
+    val normalizedLower = value.lowercase(Locale.ROOT).replace('_', ' ').replace('-', ' ').trim()
+    aliases.firstOrNull { (terms, _) -> terms.any { term -> normalizedLower == term || normalizedLower.endsWith(" $term") || normalizedLower.startsWith("$term ") } }?.let { return it.second }
     return value.take(80).ifBlank { "Diğer" }
 }
 
@@ -1458,7 +1460,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                         result.add(IptvEntry(
                             id = "json-" + result.size + "-" + url.hashCode(),
                             name = name.ifBlank { url.substringAfterLast('/').substringBefore('?').ifBlank { "İçerik " + (result.size + 1) } },
-                            streamUrl = url, group = group, logo = logo, kind = kind,
+                            streamUrl = url, group = normalizeIptvCategory(group), logo = logo, kind = kind,
                             description = field(value, listOf("description", "plot", "overview", "summary")),
                             versionLabel = quality,
                             epgId = channelId,
@@ -1559,7 +1561,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                             id = "m3u-" + result.size + "-" + line.hashCode(),
                             name = channelName.ifBlank { line.substringAfterLast('/') },
                             streamUrl = line,
-                            group = group,
+                            group = normalizeIptvCategory(group),
                             logo = logo,
                             kind = kind,
                             epgId = tvgId,
