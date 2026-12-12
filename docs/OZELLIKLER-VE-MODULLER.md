@@ -149,7 +149,7 @@ Android MediaSession oturumlarını kullanan medya alanı:
 
 Kaynak uygulamanın Android MediaSession paylaşması gerekir. Her video veya yayın uygulaması bu bilgileri sağlamaz; bu durumda medya kartı boş kalabilir.
 
-## 10. Kumanda ve kısayollar
+## 9. Kumanda ve kısayollar
 
 - Cihaz/kumanda profili seçimi
 - Fiziksel tuş yakalama
@@ -161,7 +161,7 @@ Kaynak uygulamanın Android MediaSession paylaşması gerekir. Her video veya ya
 
 Üretici kısayolları, HDMI-CEC ve Android sistem tuşları uygulamaya ulaşmayabilir. Bu nedenle tüm kumanda tuşları her cihazda yeniden eşlenebilir değildir.
 
-## 11. Profiller, PIN ve gizlilik
+## 9. Profiller, PIN ve gizlilik
 
 - Ana kullanıcı profili
 - Çocuk profili ve izin verilen uygulama listesi
@@ -171,7 +171,7 @@ Kaynak uygulamanın Android MediaSession paylaşması gerekir. Her video veya ya
 
 PIN özeti ve salt güvenlik nedeniyle yedek dosyasına eklenmez. Profil özellikleri Android'in uygulama görünürlüğü ve cihaz politikalarıyla birlikte çalışır.
 
-## 12. Bildirim ve izin merkezi
+## 9. Bildirim ve izin merkezi
 
 İlgili modüle göre aşağıdaki Android izinleri/özel erişimleri gerekebilir:
 
@@ -186,7 +186,7 @@ PIN özeti ve salt güvenlik nedeniyle yedek dosyasına eklenmez. Profil özelli
 
 Bildirim gönderme izni ve bildirimleri okuma erişimi birbirinden farklı Android ayarlarıdır. Erişilebilirlik izni yalnızca ilgili özelliğe ihtiyaç duyulduğunda etkinleştirilmelidir.
 
-## 13. Wallpaper Center ve Icon Studio
+## 9. Wallpaper Center ve Icon Studio
 
 - Cihazdan duvar kâğıdı seçme
 - Desteklenen Wikimedia Commons görsel kataloğu
@@ -194,7 +194,7 @@ Bildirim gönderme izni ve bildirimleri okuma erişimi birbirinden farklı Andro
 
 Android'in içerik URI izinleri nedeniyle başka cihaza geçerken özel görsellerin yeniden seçilmesi gerekebilir.
 
-## 14. Performance Lab ve cihaz araçları
+## 9. Performance Lab ve cihaz araçları
 
 ### Performance Lab
 - Sistem RAM bilgisi
@@ -208,7 +208,7 @@ Android'in içerik URI izinleri nedeniyle başka cihaza geçerken özel görsell
 ### TV girişleri ve ADB
 Android TV Input Manager tarafından sağlanan HDMI/TV girişleri listelenebilir. Uygulama içinden giriş değiştirme veya önizleme üretici API'si ve sistem ayrıcalıklarına bağlıdır. Secure ADB işlemleri standart üçüncü taraf uygulama izniyle her cihazda gerçekleştirilemez; gerekli sistem erişimi yoksa yalnızca durum veya sistem ayarına yönlendirme sağlanabilir.
 
-## 15. Yedekleme ve geri yükleme
+## 9. Yedekleme ve geri yükleme
 
 JSON yedekleme desteklenen tema, dock, widget, uygulama, namaz/ezan, özel akış ve kişiselleştirme tercihlerini taşır. Geri yükleme kapsamı uygulama sürümüne göre değişebilir.
 
@@ -217,7 +217,7 @@ JSON yedekleme desteklenen tema, dock, widget, uygulama, namaz/ezan, özel akı�
 - Uzaktan içerik katalogları gerekirse yeniden indirilir.
 - Geri yükleme sonrasında ana ekran ve ilgili ayarlar kontrol edilmelidir.
 
-## 16. Güncelleme Merkezi
+## 9. Güncelleme Merkezi
 
 - GitHub Releases üzerinden uygun sürüm ve APK varlıklarını kontrol etme
 - Türkçe sürüm notları
@@ -228,7 +228,7 @@ JSON yedekleme desteklenen tema, dock, widget, uygulama, namaz/ezan, özel akı�
 
 APK kurulumu Android güvenli paket yükleyicisinde kullanıcı onayı gerektirir. Debug ve Release imzaları farklıysa mevcut uygulamanın üzerine doğrudan kurulum mümkün olmayabilir. Uzaktan içerik güncellemesi çalıştırılabilir kodu değiştirmez; uygulama kodu APK ile güncellenir.
 
-## 17. Ayarlar haritası
+## 9. Ayarlar haritası
 
 Ayarlar ekranındaki ana kategoriler:
 
@@ -250,7 +250,7 @@ Ayarlar ekranındaki ana kategoriler:
 
 Bazı alt seçenekler yalnızca ilgili modül etkinleştirildiğinde görünür.
 
-## 18. Veri saklama ve teknik yapı
+## 9. Veri saklama ve teknik yapı
 
 - Kotlin + Jetpack Compose arayüzü
 - Preferences DataStore ayar ve tema bazlı düzen saklama/migration
@@ -260,7 +260,7 @@ Bazı alt seçenekler yalnızca ilgili modül etkinleştirildiğinde görünür.
 
 Bazı modüllerde eski SharedPreferences erişimi ve migration uyumluluğu sürmektedir; bu nedenle tüm verilerin tek depoya taşındığı varsayılmamalıdır.
 
-## 19. Sık sorulan sorular
+## 9. Sık sorulan sorular
 
 
 **Her Android TV kumandası destekleniyor mu?**  
@@ -278,7 +278,7 @@ Hayır. Tema kompozisyonu ve kart türü yerleşimi etkiler.
 **Bir özellik neden veri göstermiyor?**  
 İlgili modülün etkin, internetin erişilebilir, gerekli iznin verilmiş ve veri sağlayıcısının yanıt veriyor olması gerekir.
 
-## 20. Destek ve hata bildirimi
+## 9. Destek ve hata bildirimi
 
 Hata bildirirken şu bilgileri ekle:
 - TV/telefon marka ve model
