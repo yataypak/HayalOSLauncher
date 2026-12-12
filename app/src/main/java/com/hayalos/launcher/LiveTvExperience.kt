@@ -59,7 +59,7 @@ internal fun LiveTvExperience(
         BeleTab.MOVIES -> entries.filter { it.kind == "movie" }
         BeleTab.SERIES -> entries.filter { it.kind == "series" }
         BeleTab.RADIO -> radios
-        BeleTab.FAVORITES -> entries.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) || it.id in radioFavorites }
+        BeleTab.FAVORITES -> entries.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) || (it.sourceId + "|" + it.id) in radioFavorites }
         else -> tv
     }
     val groups = remember(catalog) { listOf("Tümü") + catalog.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
@@ -176,7 +176,7 @@ internal fun LiveTvExperience(
                                         }
                                         IconButton(onClick = {
                                             if (tab == BeleTab.RADIO) {
-                                                radioFavorites = if (item.id in radioFavorites) radioFavorites - item.id else radioFavorites + item.id
+                                                radioFavorites = if ((item.sourceId + "|" + item.id) in radioFavorites) radioFavorites - item.id else radioFavorites + item.id
                                                 prefs.edit().putStringSet("radio_favorites", radioFavorites).apply()
                                             } else onFavorite(item.id, item.sourceId)
                                         }) { Icon(Icons.Rounded.Favorite, null, tint = if (IptvVault.isFavorite(favorites, item.id, item.sourceId) || item.id in radioFavorites) accent else muted) }
