@@ -266,6 +266,16 @@ internal fun LiveTvCinemaPlayerModern(
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Keep the overlay alive while the user is navigating its focused
+                // buttons; otherwise the timeout could hide audio/subtitle/quality
+                // controls halfway through D-pad navigation.
+                if (controlsVisible && !channelPanelVisible) {
+                    when (event.key) {
+                        Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight,
+                        Key.DirectionCenter, Key.Enter -> activityToken++
+                        else -> Unit
+                    }
+                }
                 when (event.key) {
                     // Dedicated CH+/CH- keys always change channels. D-pad arrows are
                     // reserved for navigating visible player controls and the channel drawer.
