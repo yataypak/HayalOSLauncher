@@ -271,15 +271,15 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 }
                 CircularUpdateAction(
                     title = when {
-                        externalState == "completed" -> "İndirildi"
                         !checking && !isNewer -> "Güncel"
+                        externalState == "completed" -> "İndirildi"
                         else -> "APK indir"
                     },
-                    subtitle = when (externalState) {
-                        "downloading" -> "$externalProgress%"
-                        "paused" -> "Durakladı"
-                        "completed" -> "Hazır"
-                        "failed" -> "Hata"
+                    subtitle = when {
+                        externalState == "downloading" -> "$externalProgress%"
+                        externalState == "paused" -> "Durakladı"
+                        externalState == "completed" -> "Hazır"
+                        externalState == "failed" -> "Hata"
                         !checking && !isNewer -> "Yeni sürüm yok"
                         else -> "Dosya"
                     },
