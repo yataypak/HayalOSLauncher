@@ -1640,6 +1640,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
+        // Ana ekrandaki Kanallar rafı, HayTv Player kaynakları bağlanana kadar
+        // sahte kanal üretmez; kullanıcıyı doğrudan kanal oynatıcısına götürür.
+        MosaicChannelShelf(compact = compact, accent = accent) { ui.go("haytv") }
+        MosaicShelfDivider()
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider()
