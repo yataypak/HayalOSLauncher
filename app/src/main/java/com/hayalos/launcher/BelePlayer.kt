@@ -211,7 +211,7 @@ internal fun BelePlayerScreen(
         if (radioChannel && radioBlackout) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Radio, null, tint = accent, modifier = Modifier.size(48.dp))
+                    Icon(Icons.Rounded.MusicNote, null, tint = accent, modifier = Modifier.size(48.dp))
                     Text(entry.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
                     Text("RADYO YAYINI", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
@@ -302,7 +302,7 @@ internal fun BelePlayerScreen(
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f).fillMaxHeight().clickable { channelDrawer = false; multiMode = false })
+                Spacer(Modifier.weight(1f).fillMaxHeight().clickable { channelDrawer = false; multiMode = false; secondaryPlayers.values.forEach { it.release() }; secondaryPlayers.clear(); secondaryEntries.clear() })
             }
         }
         if (info) AlertDialog(onDismissRequest = { info = false }, title = { Text(entry.name) },
