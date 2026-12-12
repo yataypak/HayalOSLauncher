@@ -48,6 +48,7 @@ internal fun LiveTvExperience(
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var sourceFilter by rememberSaveable { mutableStateOf("Tümü") }
+    var sortMode by rememberSaveable { mutableStateOf("Varsayılan") }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var categoriesVisible by rememberSaveable { mutableStateOf(true) }
     var radioFavorites by remember { mutableStateOf(prefs.getStringSet("radio_favorites", emptySet()).orEmpty()) }
@@ -89,11 +90,17 @@ internal fun LiveTvExperience(
         }
         onPlay(item)
     }
-    val visible = remember(catalog, search, category, sourceFilter) {
-        catalog.filter { item ->
+    val visible = remember(catalog, search, category, sourceFilter, sortMode) {
+        val filtered = catalog.filter { item ->
             (search.isBlank() || item.name.contains(search, true) || item.group.contains(search, true)) &&
             (category == "Tümü" || item.group.ifBlank { "Diğer" } == category) &&
             (sourceFilter == "Tümü" || item.sourceId == sourceFilter)
+        }
+        when (sortMode) {
+            "A-Z" -> filtered.sortedBy { it.name.lowercase() }
+            "Z-A" -> filtered.sortedByDescending { it.name.lowercase() }
+            "Kategori" -> filtered.sortedWith(compareBy<IptvEntry> { it.group.lowercase() }.thenBy { it.name.lowercase() })
+            else -> filtered
         }
     }
     BackHandler { onBack() }
@@ -274,6 +281,21 @@ internal fun LiveTvExperience(
                                 }
                             }
                         }
+                        var sortExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { sortExpanded = true }) {
+                                Icon(Icons.Rounded.Sort, null)
+                                Text(sortMode)
+                            }
+                            DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
+                                listOf("Varsayılan", "A-Z", "Z-A", "Kategori").forEach { mode ->
+                                    DropdownMenuItem(text = { Text(mode) }, onClick = {
+                                        sortMode = mode
+                                        sortExpanded = false
+                                    })
+                                }
+                            }
+                        }
                         OutlinedButton(onClick = { categoriesVisible = !categoriesVisible }) { Icon(Icons.Rounded.FilterList, null); Text("Filtre") }
                         if (tab == BeleTab.RADIO) OutlinedButton(onClick = {
                             radioBlackout = !radioBlackout; prefs.edit().putBoolean("radio_blackout", radioBlackout).apply()
@@ -283,10 +305,13 @@ internal fun LiveTvExperience(
                         if (categoriesVisible) Column(Modifier.width(190.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(panel).padding(10.dp)) {
                             Text("KATEGORİLER", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Black)
                             LazyColumn { items(groups) { group ->
-                                Text(group, Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
+                                val groupCount = catalog.count { it.group.ifBlank { "Diğer" } == group }
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
                                     .background(if (category == group) accent.copy(.16f) else Color.Transparent)
-                                    .clickable { category = group }.padding(10.dp),
-                                    color = if (category == group) accent else Color.White, fontSize = 10.sp)
+                                    .clickable { category = group }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(group, color = if (category == group) accent else Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                    Text(groupCount.toString(), color = muted, fontSize = 8.sp)
+                                }
                             } }
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(panel).padding(10.dp)) {
