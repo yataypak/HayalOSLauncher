@@ -3873,22 +3873,29 @@ private fun IptvSettingsContent(
     var pinMode by remember { mutableStateOf("set") }
     var unlockAdultAfterPin by remember { mutableStateOf(false) }
     var settingsSection by remember { mutableStateOf("all") }
+    var sourceBackupMessage by remember { mutableStateOf("") }
     val exportSourceLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                it.write(IptvVault.exportPortable(sources))
-            } ?: error("Yedek dosyası oluşturulamadı.")
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(IptvVault.exportPortable(sources))
+                } ?: error("Yedek dosyası oluşturulamadı.")
+            }.onSuccess { sourceBackupMessage = "Kaynak yedeği güvenli biçimde kaydedildi." }
+                .onFailure { sourceBackupMessage = it.message ?: "Yedek dışa aktarılamadı." }
         }
     }
     val importSourceLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) runCatching {
-            val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: error("Yedek dosyası okunamadı.")
-            onImportSources(IptvVault.importPortable(raw, sources))
+        if (uri != null) {
+            runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("Yedek dosyası okunamadı.")
+                onImportSources(IptvVault.importPortable(raw, sources))
+            }.onSuccess { sourceBackupMessage = "Kaynaklar içe aktarıldı. Xtream hesap bilgilerini kaynak ayarlarından yeniden gir." }
+                .onFailure { sourceBackupMessage = it.message ?: "Kaynak yedeği içe aktarılamadı." }
         }
     }
     val settingsSections = listOf(
@@ -3938,6 +3945,7 @@ private fun IptvSettingsContent(
             }
         }
         Text("Güvenlik: Yedek dosyası Xtream kullanıcı adı/şifresi ve özel istek başlıklarını içermez. İçe aktarılan Xtream hesaplarında bilgileri yeniden girmen gerekir.", color = Ink.muted, fontSize = 9.sp)
+        if (sourceBackupMessage.isNotBlank()) Text(sourceBackupMessage, color = LocalTheme.current.hues.a, fontSize = 10.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Panel(Modifier.weight(1f)) {
                 Text("KAYNAK", color = Ink.muted, fontSize = 9.sp)
