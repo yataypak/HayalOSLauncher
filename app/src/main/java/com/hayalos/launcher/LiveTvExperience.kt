@@ -73,6 +73,7 @@ internal fun LiveTvExperience(
     var categoryMoveExpanded by remember { mutableStateOf(false) }
     var hiddenChannelKeys by remember { mutableStateOf(prefs.getStringSet("hidden_channel_keys", emptySet()).orEmpty()) }
     var showHiddenChannels by rememberSaveable { mutableStateOf(false) }
+    var channelOrder by remember { mutableStateOf(readStringList(prefs.getString("channel_order", "[]").orEmpty())) }
     var recentKeys by remember { mutableStateOf(prefs.getStringSet("recent_live_items", emptySet()).orEmpty().toList()) }
     var recentRadioKeys by remember { mutableStateOf(prefs.getStringSet("recent_radio_items", emptySet()).orEmpty().toList()) }
     val accent = LocalTheme.current.hues.a
@@ -102,6 +103,7 @@ internal fun LiveTvExperience(
     val recentItems = remember(entries, recentKeys) { recentKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it.kind == "live" && it !in radios } }
     val recentRadios = remember(entries, recentRadioKeys) { recentRadioKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it in radios } }
     val favoriteTv = remember(entries, favorites) { tv.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) } }
+    val favoriteKeys = remember(favorites, tv) { tv.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) }.map { it.sourceId + "|" + it.id }.toSet() }
     val playAndRemember: (IptvEntry) -> Unit = { item ->
         val key = item.sourceId + "|" + item.id
         if (item in radios) {
@@ -127,6 +129,10 @@ internal fun LiveTvExperience(
             "Z-A" -> filtered.sortedByDescending { it.name.lowercase() }
             "Kategori" -> filtered.sortedWith(compareBy<IptvEntry> { it.group.lowercase() }.thenBy { it.name.lowercase() })
             "Kanal no" -> filtered.sortedWith(compareBy<IptvEntry> { it.channelNumber.toDoubleOrNull() ?: Double.MAX_VALUE }.thenBy { it.name.lowercase() })
+            "Özel" -> filtered.sortedBy { item ->
+                val index = channelOrder.indexOf(item.sourceId + "|" + item.id)
+                if (index < 0) Int.MAX_VALUE else index
+            }
             else -> filtered
         }
     }
@@ -317,9 +323,14 @@ internal fun LiveTvExperience(
                                 Text(sortMode)
                             }
                             DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                                listOf("Varsayılan", "Kanal no", "A-Z", "Z-A", "Kategori").forEach { mode ->
+                                listOf("Varsayılan", "Kanal no", "A-Z", "Z-A", "Kategori", "Özel").forEach { mode ->
                                     DropdownMenuItem(text = { Text(mode) }, onClick = {
                                         sortMode = mode
+                                        if (mode == "Özel") {
+                                            val merged = (channelOrder + catalog.map { it.sourceId + "|" + it.id }).distinct()
+                                            channelOrder = merged
+                                            prefs.edit().putString("channel_order", writeStringList(merged)).apply()
+                                        }
                                         sortExpanded = false
                                     })
                                 }
@@ -426,11 +437,17 @@ internal fun LiveTvExperience(
                                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(selectedChannelKeys.size.toString() + " kanal seçildi", color = accent, fontSize = 9.sp, modifier = Modifier.weight(1f))
                                     TextButton(onClick = {
-                                        visible.filter { (it.sourceId + "|" + it.id) in selectedChannelKeys }
+                                        visible.filter { (it.sourceId + "|" + it.id) in selectedChannelKeys && it.kind == "live" && !IptvVault.isFavorite(favorites, it.id, it.sourceId) }
                                             .forEach { onFavorite(it.id, it.sourceId) }
                                         selectedChannelKeys = emptySet()
                                         bulkSelectMode = false
                                     }) { Text("FAVORİLERE EKLE") }
+                                    if (tab == BeleTab.FAVORITES) TextButton(onClick = {
+                                        visible.filter { (it.sourceId + "|" + it.id) in selectedChannelKeys && it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }
+                                            .forEach { onFavorite(it.id, it.sourceId) }
+                                        selectedChannelKeys = emptySet()
+                                        bulkSelectMode = false
+                                    }) { Text("FAVORİLERDEN ÇIKAR") }
                                     TextButton(onClick = { selectedChannelKeys = emptySet() }) { Text("TEMİZLE") }
                                     Box {
                                         TextButton(onClick = { categoryMoveExpanded = true }) { Text("KATEGORİYE TAŞI") }
@@ -493,6 +510,33 @@ internal fun LiveTvExperience(
                                                 color = Color(0xFFFFC36B), fontSize = 7.sp, fontWeight = FontWeight.Black)
                                         }
                                         if (item.kind == "live" && (tab == BeleTab.CHANNELS || tab == BeleTab.FAVORITES)) {
+                                            if (tab == BeleTab.CHANNELS) {
+                                                val orderIndex = channelOrder.indexOf(itemKey)
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    IconButton(enabled = sortMode == "Özel" && orderIndex > 0, onClick = {
+                                                        val next = channelOrder.toMutableList()
+                                                        if (orderIndex > 0) {
+                                                            val moved = next.removeAt(orderIndex)
+                                                            next.add(orderIndex - 1, moved)
+                                                            channelOrder = next
+                                                            prefs.edit().putString("channel_order", writeStringList(next)).apply()
+                                                        }
+                                                    }, modifier = Modifier.size(30.dp)) {
+                                                        Icon(Icons.Rounded.KeyboardArrowUp, "Kanalı yukarı taşı", tint = if (sortMode == "Özel" && orderIndex > 0) accent else muted)
+                                                    }
+                                                    IconButton(enabled = sortMode == "Özel" && orderIndex >= 0 && orderIndex < channelOrder.lastIndex, onClick = {
+                                                        val next = channelOrder.toMutableList()
+                                                        if (orderIndex >= 0 && orderIndex < next.lastIndex) {
+                                                            val moved = next.removeAt(orderIndex)
+                                                            next.add(orderIndex + 1, moved)
+                                                            channelOrder = next
+                                                            prefs.edit().putString("channel_order", writeStringList(next)).apply()
+                                                        }
+                                                    }, modifier = Modifier.size(30.dp)) {
+                                                        Icon(Icons.Rounded.KeyboardArrowDown, "Kanalı aşağı taşı", tint = if (sortMode == "Özel" && orderIndex >= 0 && orderIndex < channelOrder.lastIndex) accent else muted)
+                                                    }
+                                                }
+                                            }
                                             IconButton(onClick = {
                                                 val nextHidden = if (itemKey in hiddenChannelKeys) hiddenChannelKeys - itemKey else hiddenChannelKeys + itemKey
                                                 hiddenChannelKeys = nextHidden
@@ -646,6 +690,13 @@ internal fun LiveTvExperience(
         }
     }
 }
+
+private fun readStringList(raw: String): List<String> = runCatching {
+    val array = JSONArray(raw)
+    (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+}.getOrDefault(emptyList())
+
+private fun writeStringList(values: List<String>): String = JSONArray(values).toString()
 
 private fun normalizedIptvStreamUrl(raw: String): String {
     val value = raw.trim()
