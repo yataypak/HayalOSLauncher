@@ -1290,8 +1290,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var availableLiveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var preferredGenres by remember { mutableStateOf(emptyList<String>()) }
     var watchedTitles by remember { mutableStateOf(emptySet<String>()) }
-    var tvListingsGranted by remember {
-        mutableStateOf(context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED)
+    val tvListingsSupported = remember(context) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
+    var tvListingsGranted by remember(context) {
+        mutableStateOf(!tvListingsSupported ||
+            context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED)
     }
     val tvListingsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -1755,7 +1759,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
-        if (!tvListingsGranted) {
+        if (tvListingsSupported && !tvListingsGranted) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(10.dp))
