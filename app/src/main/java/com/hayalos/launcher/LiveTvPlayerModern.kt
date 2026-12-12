@@ -267,14 +267,28 @@ internal fun LiveTvCinemaPlayerModern(
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.ChannelUp, Key.DirectionUp -> {
+                    // Dedicated CH+/CH- keys always change channels. D-pad arrows are
+                    // reserved for navigating visible player controls and the channel drawer.
+                    Key.ChannelUp -> {
                         if (!channelPanelVisible) {
                             changeChannel(1)
                             true
                         } else false
                     }
-                    Key.ChannelDown, Key.DirectionDown -> {
+                    Key.ChannelDown -> {
                         if (!channelPanelVisible) {
+                            changeChannel(-1)
+                            true
+                        } else false
+                    }
+                    Key.DirectionUp -> {
+                        if (!controlsVisible && !channelPanelVisible) {
+                            changeChannel(1)
+                            true
+                        } else false
+                    }
+                    Key.DirectionDown -> {
+                        if (!controlsVisible && !channelPanelVisible) {
                             changeChannel(-1)
                             true
                         } else false
@@ -295,13 +309,14 @@ internal fun LiveTvCinemaPlayerModern(
                             true
                         } else false
                     }
+                    // Once controls are visible, let Compose deliver OK/Enter to the
+                    // focused action. The previous handler swallowed the click and
+                    // toggled playback instead, making settings buttons unreachable.
                     Key.DirectionCenter, Key.Enter -> {
-                        if (!controlsVisible) revealControls()
-                        else if (!channelPanelVisible) {
-                            if (playing) player.pause() else player.play()
+                        if (!controlsVisible) {
                             revealControls()
-                        }
-                        true
+                            true
+                        } else false
                     }
                     Key.MediaPlayPause -> {
                         if (playing) player.pause() else player.play()
