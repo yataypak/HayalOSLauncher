@@ -10,7 +10,7 @@ val hayalSigningReady = listOf("HAYALOS_KEYSTORE_PATH", "HAYALOS_STORE_PASSWORD"
 
 android {
     namespace = "com.hayalos.launcher"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.hayalos.launcher"
