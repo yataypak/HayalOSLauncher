@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -339,7 +342,11 @@ internal fun BelePlayerScreen(
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
                 .padding(horizontal = 20.dp, vertical = 15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     PlayerButton("ÖNCEKİ") { if (index > 0) onSelect(liveChannels[index - 1]) }
                     PlayerButton("KANALLAR") { drawerSearch = ""; multiMode = false; channelDrawer = true }
                     PlayerButton("ÇOKLU EKRAN") { drawerSearch = ""; multiMode = true; channelDrawer = true }
@@ -358,7 +365,11 @@ internal fun BelePlayerScreen(
                     PlayerButton("UYKU") { sleepDialog = true }
                     PlayerButton("KAPAT") { onBack() }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     PlayerButton(if (youtubeVideoId != null) { if (youtubePlaying) "Ⅱ DURAKLAT" else "▶ OYNAT" } else { if (player.isPlaying) "Ⅱ DURAKLAT" else "▶ OYNAT" }) { if (youtubeVideoId != null) { if (youtubePlaying) youtubePlayer?.pause() else youtubePlayer?.play() } else { if (player.isPlaying) player.pause() else player.play() } }
                     PlayerButton("−10 SN") { if (youtubeVideoId != null) youtubePlayer?.seekTo((youtubeSecond - 10f).coerceAtLeast(0f)) else player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)) }
                     PlayerButton("+10 SN") { if (youtubeVideoId != null) youtubePlayer?.seekTo(youtubeSecond + 10f) else player.seekTo(player.currentPosition + 10000) }
