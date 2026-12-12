@@ -48,6 +48,7 @@ internal fun LiveTvExperience(
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var sourceFilter by rememberSaveable { mutableStateOf("Tümü") }
+    var countryFilter by rememberSaveable { mutableStateOf("Tümü") }
     var sortMode by rememberSaveable { mutableStateOf("Varsayılan") }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var categoriesVisible by rememberSaveable { mutableStateOf(true) }
@@ -76,6 +77,7 @@ internal fun LiveTvExperience(
         else -> tv
     }
     val groups = remember(catalog) { listOf("Tümü") + catalog.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
+    val countries = remember(catalog) { listOf("Tümü") + catalog.map { it.country.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
     val recentItems = remember(entries, recentKeys) { recentKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it.kind == "live" && it !in radios } }
     val recentRadios = remember(entries, recentRadioKeys) { recentRadioKeys.mapNotNull { key -> entries.firstOrNull { it.sourceId + "|" + it.id == key } }.filter { it in radios } }
     val favoriteTv = remember(entries, favorites) { tv.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) } }
@@ -90,19 +92,22 @@ internal fun LiveTvExperience(
         }
         onPlay(item)
     }
-    val visible = remember(catalog, search, category, sourceFilter, sortMode) {
+    val visible = remember(catalog, search, category, sourceFilter, countryFilter, sortMode) {
         val filtered = catalog.filter { item ->
-            (search.isBlank() || item.name.contains(search, true) || item.group.contains(search, true)) &&
+            (search.isBlank() || item.name.contains(search, true) || item.group.contains(search, true) || item.channelNumber.contains(search, true)) &&
             (category == "Tümü" || item.group.ifBlank { "Diğer" } == category) &&
-            (sourceFilter == "Tümü" || item.sourceId == sourceFilter)
+            (sourceFilter == "Tümü" || item.sourceId == sourceFilter) &&
+            (countryFilter == "Tümü" || item.country.equals(countryFilter, true))
         }
         when (sortMode) {
             "A-Z" -> filtered.sortedBy { it.name.lowercase() }
             "Z-A" -> filtered.sortedByDescending { it.name.lowercase() }
             "Kategori" -> filtered.sortedWith(compareBy<IptvEntry> { it.group.lowercase() }.thenBy { it.name.lowercase() })
+            "Kanal no" -> filtered.sortedWith(compareBy<IptvEntry> { it.channelNumber.toDoubleOrNull() ?: Double.MAX_VALUE }.thenBy { it.name.lowercase() })
             else -> filtered
         }
     }
+    val duplicateNames = remember(catalog) { catalog.groupingBy { it.sourceId + "|" + it.name.trim().lowercase() }.eachCount().filterValues { it > 1 }.keys }
     BackHandler { onBack() }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF080D14))) {
@@ -288,11 +293,25 @@ internal fun LiveTvExperience(
                                 Text(sortMode)
                             }
                             DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                                listOf("Varsayılan", "A-Z", "Z-A", "Kategori").forEach { mode ->
+                                listOf("Varsayılan", "Kanal no", "A-Z", "Z-A", "Kategori").forEach { mode ->
                                     DropdownMenuItem(text = { Text(mode) }, onClick = {
                                         sortMode = mode
                                         sortExpanded = false
                                     })
+                                }
+                            }
+                        }
+                        if (countries.size > 1) {
+                            var countryExpanded by remember { mutableStateOf(false) }
+                            Box {
+                                OutlinedButton(onClick = { countryExpanded = true }) { Text(if (countryFilter == "Tümü") "Ülke" else countryFilter) }
+                                DropdownMenu(countryExpanded, { countryExpanded = false }) {
+                                    countries.forEach { country ->
+                                        DropdownMenuItem(text = { Text(country) }, onClick = {
+                                            countryFilter = country
+                                            countryExpanded = false
+                                        })
+                                    }
                                 }
                             }
                         }
@@ -318,7 +337,7 @@ internal fun LiveTvExperience(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (selectedSeries != null && tab == BeleTab.SERIES) selectedSeries!!.name else tab.label.uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
                                 if (selectedSeries != null && tab == BeleTab.SERIES) TextButton(onClick = { selectedSeries = null; category = "Tümü" }) { Text("DİZİLERE DÖN", color = accent, fontSize = 8.sp) }
-                                Spacer(Modifier.weight(1f)); Text(visible.size.toString() + " sonuç", color = muted, fontSize = 9.sp)
+                                Spacer(Modifier.weight(1f)); Text(visible.size.toString() + " sonuç" + if (duplicateNames.isNotEmpty()) " • " + duplicateNames.size + " yinelenen ad" else "", color = muted, fontSize = 9.sp)
                             }
                             if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
                             else if (visible.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -335,6 +354,7 @@ internal fun LiveTvExperience(
                                 items(visible, key = { it.sourceId + "|" + it.id }) { item ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2736)),
                                         verticalAlignment = Alignment.CenterVertically) {
+                                        if (item.channelNumber.isNotBlank()) Text(item.channelNumber, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 8.dp))
                                         EntryRow(item, accent, muted, Modifier.weight(1f)) {
                                             if (tab == BeleTab.PLAYLISTS && playlistBuilder) {
                                                 val key = item.sourceId + "|" + item.id
@@ -346,6 +366,9 @@ internal fun LiveTvExperience(
                                                 val key = item.sourceId + "|" + item.id
                                                 selectedForPlaylist = if (checked) selectedForPlaylist + key else selectedForPlaylist - key
                                             })
+                                        }
+                                        if ((item.sourceId + "|" + item.name.trim().lowercase()) in duplicateNames) {
+                                            Text("TEKRAR", color = Color(0xFFFFC36B), fontSize = 7.sp, fontWeight = FontWeight.Black)
                                         }
                                         IconButton(onClick = {
                                             if (tab == BeleTab.RADIO) {
