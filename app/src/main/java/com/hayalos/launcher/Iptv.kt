@@ -1590,6 +1590,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     var selectedSeriesId by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showCloudStreamRepoDialog by remember { mutableStateOf(false) }
+    var cloudStreamRepoUrl by remember { mutableStateOf("") }
     var sourceType by remember { mutableStateOf("m3u") }
     var sourceName by remember { mutableStateOf("") }
     var sourceAddress by remember { mutableStateOf("") }
@@ -2125,6 +2127,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             sources = sources,
                             activeSourceId = activeSourceId,
                             onAdd = { showAddDialog = true },
+                            onCloudStreamRepo = { showCloudStreamRepoDialog = true },
                             onAddCommunity = { name, address, epg ->
                                 pendingCommunitySource = Triple(name, address, epg)
                             },
@@ -3042,6 +3045,49 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
         )
     }
 
+    if (showCloudStreamRepoDialog) {
+        val (repoInputEnabled, repoInputGate) = rememberTvKeyboardGate()
+        AlertDialog(
+            onDismissRequest = { showCloudStreamRepoDialog = false },
+            title = { Text("CloudStream deposu ekle", color = Color.White, fontWeight = FontWeight.Bold) },
+            containerColor = themeColor(Color(0xFF182538), LocalTheme.current),
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("CloudStream repo.json adresini HTTPS olarak gir. HayalOS bu adresi CloudStream uygulamasına aktarır; eklentiler CloudStream içinde yönetilir.", color = Ink.muted, fontSize = 11.sp)
+                    OutlinedTextField(
+                        value = cloudStreamRepoUrl,
+                        onValueChange = { cloudStreamRepoUrl = it },
+                        readOnly = !repoInputEnabled,
+                        modifier = Modifier.fillMaxWidth().then(repoInputGate),
+                        singleLine = true,
+                        label = { Text("HTTPS depo adresi") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val raw = cloudStreamRepoUrl.trim()
+                    val parsed = runCatching { Uri.parse(raw) }.getOrNull()
+                    if (parsed?.scheme.equals("https", true) && !parsed.host.isNullOrBlank()) {
+                        val hostPath = raw.removePrefix("https://").trimEnd('/')
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("cloudstreamrepo://$hostPath"))
+                        val opened = runCatching { context.startActivity(intent); true }.getOrDefault(false)
+                        if (!opened) {
+                            android.widget.Toast.makeText(context, "CloudStream bulunamadı. Depoyu eklemek için CloudStream'u yükle.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                        showCloudStreamRepoDialog = false
+                        cloudStreamRepoUrl = ""
+                    } else {
+                        android.widget.Toast.makeText(context, "Geçerli bir HTTPS depo adresi gir.", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("CloudStream'e aktar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCloudStreamRepoDialog = false }) { Text("İptal") }
+            }
+        )
+    }
+
     if (showAddDialog) {
         val (sourceInputEnabled, sourceInputGate) = rememberTvKeyboardGate()
         AlertDialog(
@@ -3355,6 +3401,7 @@ private fun IptvSettingsContent(
     sources: List<IptvSource>,
     activeSourceId: String,
     onAdd: () -> Unit,
+    onCloudStreamRepo: () -> Unit,
     onAddCommunity: (String, String, String) -> Unit,
     onSelect: (String) -> Unit,
     onEdit: (IptvSource) -> Unit,
@@ -3413,6 +3460,11 @@ private fun IptvSettingsContent(
             }
         }
         if (settingsSection == "all" || settingsSection == "sources") {
+        Panel(Modifier.fillMaxWidth()) {
+            Text("CLOUDSTREAM EKLENTİ DEPOSU", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("CloudStream yüklüyse HTTPS depo adresini doğrudan onun depo ekleme ekranına aktar. Bu işlem HayalOS IPTV kaynaklarını değiştirmez.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("CloudStream deposu ekle", Icons.Rounded.Add, onClick = onCloudStreamRepo)
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Kayıtlı kaynaklar", color = Ink.text, fontSize = 18.sp)
