@@ -22,7 +22,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester\nimport androidx.compose.ui.focus.focusRequester\nimport androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -66,7 +68,8 @@ internal fun BelePlayerScreen(
 ) {
     val context = LocalContext.current
     val accent = LocalTheme.current.hues.a
-    var controls by remember { mutableStateOf(true) }\n    val playerFocusRequester = remember { FocusRequester() }
+    var controls by remember { mutableStateOf(true) }
+    val playerFocusRequester = remember { FocusRequester() }
     var channelDrawer by remember { mutableStateOf(false) }
     var drawerSearch by remember { mutableStateOf("") }
     var drawerFavoritesOnly by remember { mutableStateOf(false) }
@@ -189,7 +192,10 @@ internal fun BelePlayerScreen(
     LaunchedEffect(Unit) {
         while (true) { clock = System.currentTimeMillis(); delay(30000) }
     }
-    LaunchedEffect(controls, entry.id) {
+    LaunchedEffect(controls, entry.id, channelDrawer, info, sleepDialog) {
+        if (!controls && !channelDrawer && !info && !sleepDialog) {
+            runCatching { playerFocusRequester.requestFocus() }
+        }
         if (controls && !channelDrawer && !info && !sleepDialog) {
             val timeoutSeconds = IptvPreferences.controlsTimeoutSeconds(context)
             if (timeoutSeconds > 0) {
