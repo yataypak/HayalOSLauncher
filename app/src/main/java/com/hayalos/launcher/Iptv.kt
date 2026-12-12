@@ -3029,6 +3029,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                             favorites = next
                                         }) { Text("Favorile", fontSize = 9.sp) }
                                         TextButton(onClick = {
+                                            var next = favorites
+                                            selectedVisible.forEach { item ->
+                                                if (IptvVault.isFavorite(next, item.id, item.sourceId))
+                                                    next = IptvVault.toggleFavorite(context, item.id, item.sourceId)
+                                            }
+                                            favorites = next
+                                        }) { Text("Favoriden çıkar", fontSize = 9.sp) }
+                                        TextButton(onClick = {
                                             var next = hiddenItems
                                             selectedVisible.forEach { item ->
                                                 val currentlyHidden = IptvVault.isHidden(next, item.id, item.sourceId)
