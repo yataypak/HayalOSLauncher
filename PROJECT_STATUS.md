@@ -19,6 +19,20 @@
 - [!] Hata veya engel
 - [~] Üzerinde çalışılıyor
 
+## Son kullanıcı isteği — Canlı TV / IPTV sisteminin kaldırılması
+
+- [x] Ana gezinme ve ekran yönlendirmelerinden Canlı TV/IPTV bağlantılarını kaldır.
+- [x] IPTV sayfası, oynatıcılar, kaynak katalogları, EPG ve IPTV'ye özel Kotlin dosyalarını sil.
+- [x] Ayarlar içindeki IPTV kategorisini ve IPTV tercih kontrollerini kaldır.
+- [x] Ana ekrandaki IPTV kanal kataloğu/kanal rafı bağlantısını kaldır.
+- [x] IPTV'ye ait Media3 oynatıcı bağımlılıklarını kaldır; diğer medya oturumu özelliklerini koru.
+- [x] Kullanım rehberleri, README ve uygulama yardımındaki IPTV yönergelerini temizle.
+- [x] Android TV Provider medya kartları, HayApps, HayGame, HayStore, tema, logo ve güncelleme altyapısını koru.
+- [ ] Derleme ve APK doğrulaması bekliyor; bu dal için henüz Actions sonucu alınmadı.
+  - Dal: `cleanup/remove-live-tv-2026-12-13`
+  - Taslak PR: https://github.com/yataypak/HayalOSLauncher/pull/14
+  - PR hedefi: `feature/live-tv-source-center-player-2026-12-12`
+
 ## Şu anki sıra
 
 **Aşama 1 — Ana sayfa ve genel arayüz denetimi**
