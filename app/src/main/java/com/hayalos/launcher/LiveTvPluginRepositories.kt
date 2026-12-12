@@ -395,10 +395,21 @@ internal object LiveTvPluginRepositories {
                     if (!target.startsWith("https://", true)) continue
                     val targetUri = Uri.parse(target)
                     val targetHost = targetUri.host.orEmpty()
-                    val tail = targetUri.pathSegments.lastOrNull().orEmpty()
+                    val segments = targetUri.pathSegments
+                    val tail = segments.lastOrNull().orEmpty()
                         .removeSuffix(".json").replace('-', ' ').replace('_', ' ')
-                    val title = entry?.optString("name")?.takeIf { it.isNotBlank() }
-                        ?: listOf(targetHost, tail).filter { it.isNotBlank() }.joinToString(" • ")
+                    val inferredName = when {
+                        targetHost.equals("raw.githubusercontent.com", true) && segments.size >= 2 ->
+                            "${segments[0]}/${segments[1]}"
+                        targetHost.contains("gitlab", true) -> {
+                            val projectParts = segments.takeWhile { it != "-" }
+                            projectParts.joinToString("/").ifBlank { targetHost }
+                        }
+                        targetHost.contains("disroot", true) && segments.size >= 2 ->
+                            "${segments[0]}/${segments[1]}"
+                        else -> listOf(targetHost, tail).filter { it.isNotBlank() }.joinToString(" • ")
+                    }
+                    val title = entry?.optString("name")?.takeIf { it.isNotBlank() } ?: inferredName
                     add(
                         LiveTvPluginRepository(
                             id = "discovered-" + target.hashCode(),
