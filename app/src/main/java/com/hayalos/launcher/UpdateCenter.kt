@@ -161,8 +161,10 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     val release = check?.release
-    val isNewer = release?.let { HayalUpdateManager.compareVersions(it.tag, BuildConfig.VERSION_NAME) > 0 } == true
     val currentVersion = BuildConfig.VERSION_NAME
+    val releaseComparison = release?.let { HayalUpdateManager.compareVersions(it.tag, currentVersion) }
+    val isNewer = releaseComparison != null && releaseComparison > 0
+    val serverReleaseIsOlder = releaseComparison != null && releaseComparison < 0
     val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
     val checkedText = if (lastCheck > 0L) {
         SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck))
@@ -173,7 +175,8 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         installing -> "İndiriliyor"
         installState == "paused" -> "Devam et"
         installState == "permission_required" -> "İzin ver"
-        pendingInstall -> "Kurulum ekranı"
+        pendingInstall && isNewer -> "Kurulum ekranı"
+        !checking && !isNewer -> "Güncel"
         else -> "Güncelle"
     }
 
@@ -215,6 +218,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             checking -> "KONTROL EDİLİYOR"
                             check?.failed == true -> "BAĞLANTI HATASI"
                             isNewer -> "YENİ SÜRÜM HAZIR"
+                            serverReleaseIsOlder -> "KURULU SÜRÜM DAHA YENİ"
                             else -> "SÜRÜM DURUMU"
                         },
                         color = if (check?.failed == true) Color(0xFFFF8D8D) else hues.a,
@@ -226,6 +230,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             checking -> "Yayın bilgileri alınıyor…"
                             check?.failed == true -> "Kontrol başarısız"
                             isNewer -> release?.tag.orEmpty()
+                            serverReleaseIsOlder -> "Yayımlanan sürümden daha yenisiniz"
                             else -> "HayalOS güncel"
                         },
                         color = Color.White,
@@ -243,17 +248,39 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         UpdateGlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (isNewer) "YAYIN BİLGİSİ" else "SÜRÜM NOTU", color = hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black)
-                    Text(release?.title ?: if (checking) "Sürüm bilgisi bekleniyor" else "Yeni yayın bulunamadı", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(release?.let { "${it.tag} • ${updateDateLabel(it.publishedAt)}" } ?: (check?.message ?: "Yayın kataloğu kontrol edilmedi."), color = Color(0xFF9FB0C1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (isNewer) "YENİ SÜRÜM" else "SÜRÜM DURUMU", color = hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        when {
+                            isNewer -> release?.title.orEmpty()
+                            checking -> "Sürüm bilgisi bekleniyor"
+                            check?.failed == true -> "Yayın bilgisi alınamadı"
+                            serverReleaseIsOlder -> "Kurulu sürümünüz daha yeni"
+                            else -> "Yeni yayın bulunamadı"
+                        },
+                        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        when {
+                            isNewer -> release?.let { it.tag + " • " + updateDateLabel(it.publishedAt) }.orEmpty()
+                            serverReleaseIsOlder -> "Sunucudaki son paket " + release?.tag.orEmpty() + "; kurulu sürüm " + currentVersion + ". Eski sürüm kurulmayacak."
+                            else -> check?.message ?: "Yayın kataloğu kontrol edilmedi."
+                        },
+                        color = Color(0xFF9FB0C1), fontSize = 8.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
+                    )
                 }
                 CircularUpdateAction(
-                    title = if (externalState == "completed") "İndirildi" else "APK indir",
-                    subtitle = when (externalState) {
-                        "downloading" -> "$externalProgress%"
-                        "paused" -> "Durakladı"
-                        "completed" -> "Hazır"
-                        "failed" -> "Hata"
+                    title = when {
+                        !checking && !isNewer -> "Güncel"
+                        externalState == "completed" -> "İndirildi"
+                        else -> "APK indir"
+                    },
+                    subtitle = when {
+                        externalState == "downloading" -> "$externalProgress%"
+                        externalState == "paused" -> "Durakladı"
+                        externalState == "completed" -> "Hazır"
+                        externalState == "failed" -> "Hata"
+                        !checking && !isNewer -> "Yeni sürüm yok"
                         else -> "Dosya"
                     },
                     icon = Icons.Rounded.Download,
@@ -279,6 +306,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 CircularUpdateAction(
                     title = updateActionLabel,
                     subtitle = when {
+                        !checking && !isNewer -> "Yeni sürüm yok"
                         installing -> "$installProgress%"
                         installState == "permission_required" -> "APK yükleme izni"
                         pendingInstall -> "Android kurulum"
@@ -364,7 +392,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (selectedTab) {
-                0 -> UpdateNewsTab(release?.notes.orEmpty())
+                0 -> UpdateNewsTab(if (isNewer) release?.notes.orEmpty() else "")
                 1 -> UpdateHistoryTab(context, installState, installMessage, installProgress, externalProgress)
                 2 -> UpdateReportsTab(context, prefs, shareConsent, { allowed ->
                     shareConsent = allowed

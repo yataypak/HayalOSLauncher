@@ -274,6 +274,7 @@ internal object HayalUpdateManager {
     }
 
     fun downloadApkToDownloads(context: Context, release: HayalUpdateRelease): Long {
+        require(compareVersions(release.tag, BuildConfig.VERSION_NAME) > 0) { "Sunucudaki yayın kurulu sürümden yeni değil. Eski sürüm indirme engellendi." }
         require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "APK doğrulama bilgisi eksik." }
@@ -298,7 +299,10 @@ internal object HayalUpdateManager {
         context: Context,
         release: HayalUpdateRelease,
         onProgress: (Int) -> Unit
-    ): String = HayalUpdaterEngine.downloadAndInstall(context, release, onProgress)
+    ): String {
+        require(compareVersions(release.tag, BuildConfig.VERSION_NAME) > 0) { "Sunucudaki yayın kurulu sürümden yeni değil. Eski sürüm kurulmayacak." }
+        return HayalUpdaterEngine.downloadAndInstall(context, release, onProgress)
+    }
 
     internal fun downloadVerifiedApk(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
         require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
