@@ -89,6 +89,8 @@ internal fun LiveTvExperience(
     var readyCategory by remember { mutableStateOf("Tümü") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
+    var hiddenLiveGroups by remember { mutableStateOf(IptvPreferences.hiddenLiveGroups(context)) }
+    var showCategoryManager by remember { mutableStateOf(false) }
     var pluginRepoInput by rememberSaveable { mutableStateOf("") }
     var pluginRepoMessage by remember { mutableStateOf("") }
     var pluginRepoBusy by remember { mutableStateOf(false) }

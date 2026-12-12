@@ -73,6 +73,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -551,6 +552,11 @@ internal object IptvPreferences {
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     fun autoPlay(context: Context) = prefs(context).getBoolean("auto_play", true)
     fun setAutoPlay(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto_play", value).apply() }
+    fun hiddenLiveGroups(context: Context): Set<String> =
+        prefs(context).getStringSet("hidden_live_groups", emptySet()).orEmpty().toSet()
+    fun setHiddenLiveGroups(context: Context, groups: Set<String>) {
+        prefs(context).edit().putStringSet("hidden_live_groups", groups.toSet()).apply()
+    }
     fun preferTurkish(context: Context) = prefs(context).getBoolean("prefer_turkish", true)
     fun setPreferTurkish(context: Context, value: Boolean) { prefs(context).edit().putBoolean("prefer_turkish", value).apply() }
     fun fillScreen(context: Context) = prefs(context).getBoolean("fill_screen", false)
