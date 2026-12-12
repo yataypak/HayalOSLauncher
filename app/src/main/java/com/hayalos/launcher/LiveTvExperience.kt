@@ -45,6 +45,7 @@ internal fun LiveTvExperience(
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var sourceFilter by rememberSaveable { mutableStateOf("Tümü") }
+    var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var categoriesVisible by rememberSaveable { mutableStateOf(true) }
     var radioFavorites by remember { mutableStateOf(prefs.getStringSet("radio_favorites", emptySet()).orEmpty()) }
     var radioBlackout by remember { mutableStateOf(prefs.getBoolean("radio_blackout", true)) }
@@ -57,7 +58,7 @@ internal fun LiveTvExperience(
     val tv = remember(entries, radios) { entries.filter { it.kind == "live" && it !in radios } }
     val catalog = when (tab) {
         BeleTab.MOVIES -> entries.filter { it.kind == "movie" }
-        BeleTab.SERIES -> entries.filter { it.kind == "series" }
+        BeleTab.SERIES -> if (selectedSeries == null) entries.filter { it.kind == "series" } else entries.filter { it.kind == "episode" && it.seriesId == selectedSeries?.seriesId && it.sourceId == selectedSeries?.sourceId }
         BeleTab.RADIO -> radios
         BeleTab.FAVORITES -> entries.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) || (it.sourceId + "|" + it.id) in radioFavorites }
         else -> tv
@@ -89,7 +90,7 @@ internal fun LiveTvExperience(
                     val active = tab == item
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                         .background(if (active) accent else Color.Transparent)
-                        .clickable { tab = item; category = "Tümü" }.padding(vertical = 12.dp),
+                        .clickable { tab = item; category = "Tümü"; selectedSeries = null }.padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center) {
                         Text(item.label, color = if (active) Color.Black else Color.White, fontSize = 9.sp,
                             fontWeight = if (active) FontWeight.Black else FontWeight.Medium, maxLines = 1)
@@ -161,7 +162,8 @@ internal fun LiveTvExperience(
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(panel).padding(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(tab.label.uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                Text(if (selectedSeries != null && tab == BeleTab.SERIES) selectedSeries!!.name else tab.label.uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                if (selectedSeries != null && tab == BeleTab.SERIES) TextButton(onClick = { selectedSeries = null; category = "Tümü" }) { Text("DİZİLERE DÖN", color = accent, fontSize = 8.sp) }
                                 Spacer(Modifier.weight(1f)); Text(visible.size.toString() + " sonuç", color = muted, fontSize = 9.sp)
                             }
                             if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
@@ -172,7 +174,7 @@ internal fun LiveTvExperience(
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2736)),
                                         verticalAlignment = Alignment.CenterVertically) {
                                         EntryRow(item, accent, muted, Modifier.weight(1f)) {
-                                            if (item.kind == "series") onLoadEpisodes(item) else onPlay(item)
+                                            if (item.kind == "series") { selectedSeries = item; onLoadEpisodes(item) } else onPlay(item)
                                         }
                                         IconButton(onClick = {
                                             if (tab == BeleTab.RADIO) {
