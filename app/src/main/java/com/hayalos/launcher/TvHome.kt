@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -125,7 +124,6 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 HLogo(if (compact) 28.dp else 36.dp)
                 HayalTopNavItem("ANA", Icons.Rounded.Home, compact = compact, ultraCompact = false, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
-                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("iptv") }
                 HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.2f)) { ui.goApps("Tümü") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.8f)) { ui.go("games") }
@@ -497,7 +495,6 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
                 }
             }
             UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
-            UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
             UbuntuDockAction("TÜMÜ", Icons.Rounded.GridView) { ui.goApps("Tümü") }
             // HayApp Center menüde hazırlanmış bir yer tutucudur; henüz etkin değildir.
             Box(
@@ -566,67 +563,11 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
  * sağ hızlı erişim paneli ve altta uygulama rafı.
  */
 @Composable
-private fun IptvCatalogRail(
-    ui: UiCtx,
-    catalog: List<IptvHomeItem>,
-    kind: String,
-    heading: String,
-    compact: Boolean
-) {
-    // Bazı IPTV listeleri aynı kanal/film kimliğini birden fazla kez yayınlayabilir.
-    // LazyRow anahtarları benzersiz olmalı; aksi halde Compose çalışma anında çöker.
-    val entries = catalog.asSequence()
-        .filter { it.kind == kind }
-        .distinctBy { it.sourceId + "|" + it.id }
-        .take(15)
-        .toList()
-    if (entries.isEmpty()) return
-    val poster = kind == "movie" || kind == "series"
-    val oceanTheme = LocalTheme.current.id == "ember"
-    val hues = LocalTheme.current.hues
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(heading, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(entries, key = { "iptv-${it.sourceId}-${it.id}" }) { entry ->
-                FocusBox(
-                    Modifier.width(if (poster) if (compact) 76.dp else 88.dp else if (compact) 94.dp else 108.dp)
-                        .height(if (poster) if (compact) 92.dp else 106.dp else if (compact) 66.dp else 76.dp),
-                    RoundedCornerShape(11.dp),
-                    onClick = { ui.go("iptv") }
-                ) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 15.dp else 11.dp))
-                        .background(if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) themeColor(Color(0xFF24364F), LocalTheme.current) else themeColor(Color(0xFF111D2E), LocalTheme.current))))
-                        .border(if (focused) 2.dp else 1.dp, if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current))), RoundedCornerShape(if (oceanTheme) 15.dp else 11.dp))) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(if (kind == "live") "CANLI TV" else "HAYALOS", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
-                        if (entry.logo.isNotBlank()) {
-                            AsyncImage(
-                                model = entry.logo,
-                                contentDescription = entry.title,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
-                            )
-                        }
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(entry.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(entry.group.ifBlank { entry.sourceName }, color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     val context = LocalContext.current
     val mobile = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     var programs by remember { mutableStateOf(emptyList<TvContentItem>()) }
     var mobileItems by remember { mutableStateOf(emptyList<MobileMediaContent>()) }
-    var iptvCatalog by remember { mutableStateOf(emptyList<IptvHomeItem>()) }
     var posterOverrides by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var permissionGranted by remember { mutableStateOf(false) }
     var mobileMediaAccess by remember { mutableStateOf(false) }
@@ -664,10 +605,6 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     withContext(Dispatchers.IO) { TvContentRepository.readPublishedPrograms(context) }
                 }.getOrDefault(emptyList()) else emptyList()
             }
-            // Bozuk/erişilemeyen IPTV önbelleği ana ekranın Compose görevini düşürmemeli.
-            iptvCatalog = runCatching {
-                withContext(Dispatchers.IO) { IptvHomeContentRepository.read(context) }
-            }.getOrDefault(emptyList())
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -919,9 +856,6 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                 }
             }
         }
-        IptvCatalogRail(ui, iptvCatalog, "movie", "FİLM KÜTÜPHANESİ", compact)
-        IptvCatalogRail(ui, iptvCatalog, "series", "DİZİ KÜTÜPHANESİ", compact)
-        IptvCatalogRail(ui, iptvCatalog, "live", "CANLI TV KANALLARI", compact)
     }
 }
 
@@ -987,7 +921,6 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         HLogo(if (compact) 32.dp else 38.dp)
                     }
                     GlassButton("Ana Ekran", Icons.Rounded.Home, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp), selected = true) { ui.go("home") }
-                    GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("iptv") }
                     GlassButton("Oyunlar", Icons.Rounded.SportsEsports, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("games") }
                     GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Tümü") }
                     GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Favoriler") }
@@ -1272,8 +1205,6 @@ private data class MosaicMediaEntry(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val intentUri: String = "",
-    val sourceId: String = "",
-    val sourceItemId: String = "",
     val genres: String = "",
     val artworkBitmap: android.graphics.Bitmap? = null
 )
@@ -1287,8 +1218,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
-    var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
-    var availableLiveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var preferredGenres by remember { mutableStateOf(emptyList<String>()) }
     var watchedTitles by remember { mutableStateOf(emptySet<String>()) }
     val tvListingsSupported = remember(context) {
@@ -1308,14 +1237,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
     LaunchedEffect(context) {
         delay(500L)
-        // Katalogları arka planda yenile; ilk açılışta önbellekteki kartları bekletme.
-        val catalogRefreshJob = launch(Dispatchers.IO) {
-            runCatching { IptvHomeContentRepository.refreshIfEmpty(context) }
-        }
-        // Ana ekran açık kaldığında da katalogları periyodik kontrol et; kaynak başına
-        // 12 saatlik önbellek süresi dolmadıysa yeni HTTP isteği yapılmaz.
-        launch(Dispatchers.IO) {
-            while (true) {
+        while (true) {
                 delay(15L * 60L * 1000L)
                 runCatching { IptvHomeContentRepository.refreshCatalogsIfStale(context) }
             }
@@ -1329,8 +1251,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             TvContentRepository.readPublishedPrograms(context)
                         } else emptyList()
                     }.getOrDefault(emptyList())
-                    val iptv = runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
-                    Triple(mobile?.items.orEmpty(), tv, iptv)
+                    Pair(mobile?.items.orEmpty(), tv)
                 }
                 val recent = buildList {
                     snapshot.first.filter { MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
@@ -1346,46 +1267,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     }
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(60)
 
-                fun catalog(kind: String): List<MosaicMediaEntry> {
-                    val bySource = snapshot.third.asSequence()
-                        .filter { it.kind == kind && it.title.isNotBlank() }
-                        .distinctBy { it.sourceId + "|" + it.id }
-                        .groupBy { it.sourceId.ifBlank { it.sourceName } }
-                        .toSortedMap()
-                    val queues = bySource.mapValues { (_, entries) -> entries.takeLast(120).asReversed() }
-                    return buildList {
-                        val rounds = queues.values.maxOfOrNull { it.size } ?: 0
-                        for (round in 0 until rounds) {
-                            queues.values.forEach { entries ->
-                                entries.getOrNull(round)?.let { item ->
-                                    val builtinStremio = item.sourceId == "builtin-stremio-cinemeta"
-                                    val contentId = item.id.substringAfterLast(':')
-                                    val stremioDeepLink = if (builtinStremio && contentId.isNotBlank()) {
-                                        when (item.kind) {
-                                            "movie" -> "stremio:///detail/movie/$contentId/$contentId"
-                                            "series" -> "stremio:///detail/series/$contentId"
-                                            else -> ""
-                                        }
-                                    } else ""
-                                    add(MosaicMediaEntry(
-                                        id = "iptv:${item.sourceId}:${item.id}",
-                                        title = item.title,
-                                        subtitle = item.group.ifBlank { item.sourceName },
-                                        artwork = item.logo,
-                                        packageName = if (builtinStremio) "com.stremio.one" else "",
-                                        kind = item.kind,
-                                        timestamp = 0L,
-                                        intentUri = stremioDeepLink,
-                                        sourceId = item.sourceId.takeUnless { builtinStremio }.orEmpty(),
-                                        sourceItemId = item.id.takeUnless { builtinStremio }.orEmpty(),
-                                        genres = item.genre
-                                    ))
-                                }
-                            }
-                        }
-                    }.take(300)
-                }
-
                 val publishedMovies = snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) && it.contentType == "movie" }.map { item ->
                     MosaicMediaEntry("tv:${item.id}", item.title,
                         item.genres.ifBlank { item.packageName.substringAfterLast('.') },
@@ -1398,21 +1279,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         item.posterUri, item.packageName, "series", item.lastEngagement, intentUri = item.intentUri,
                         genres = item.genres)
                 }
-                val movies = (catalog("movie") + publishedMovies)
-                    .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
+                val movies = publishedMovies.distinctBy { it.title.trim().lowercase(Locale.ROOT) }
                     .sortedByDescending { it.timestamp }.take(60)
-                val series = (catalog("series") + publishedSeries)
-                    .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
+                val series = publishedSeries.distinctBy { it.title.trim().lowercase(Locale.ROOT) }
                     .sortedByDescending { it.timestamp }.take(80)
-                val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
-                    .distinctBy { it.sourceId + "|" + it.id }
-                // Favori kanal varsa önce onları göster; favori henüz seçilmemişse
-                // cihazdaki IPTV kaynaklarının kullanılabilir kanallarını da ana sayfaya taşı.
-                // Böylece yeni kurulumda Kanallar rafı boş kalmaz.
-                val favoriteIds = IptvVault.favorites(context)
-                val favoriteLive = allLive.filter { it.id in favoriteIds }
-                val shownLive = (favoriteLive.ifEmpty { allLive })
-                    .take(24)
                 // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
                 // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
                 // sanatçı veya IPTV grup adları film türüymüş gibi yorumlanmaz.
@@ -1429,16 +1299,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
-                availableLiveItems = allLive.take(24).map { item ->
-                    MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
-                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id)
-                }
-                liveItems = shownLive.map { item ->
-                    MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
-                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id)
-                }
 
                 val missing = (recent + movies.take(3) + series.take(3))
                     .filter { it.artwork.isBlank() && it.kind in setOf("movie", "series", "media", "tv") }
@@ -1471,22 +1331,18 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     val quickGames = ui.apps.filter { it.kind == Kind.GAME }
         .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }
             .thenByDescending { ui.store.last[it.pkg] ?: 0L }).take(2)
-    val quickChannels = availableLiveItems.take(2)
     val quickEntries = buildList {
         quickApps.getOrNull(0)?.let { add(Triple("app", it, null as MosaicMediaEntry?)) }
         quickGames.getOrNull(0)?.let { add(Triple("game", it, null as MosaicMediaEntry?)) }
-        quickChannels.getOrNull(0)?.let { add(Triple("channel", null as TvApp?, it)) }
         quickApps.getOrNull(1)?.let { add(Triple("app", it, null as MosaicMediaEntry?)) }
         quickGames.getOrNull(1)?.let { add(Triple("game", it, null as MosaicMediaEntry?)) }
-        quickChannels.getOrNull(1)?.let { add(Triple("channel", null as TvApp?, it)) }
     }
 
     fun openHomeMediaEntry(item: MosaicMediaEntry?) {
-        if (item == null) { ui.go("iptv"); return }
+        if (item == null) return
 
         // CloudStream exposes cloudstreamsearch:// for title searches.
         // Prefer it when installed; otherwise fall back to the original
-        // HayalOS IPTV/catalog resolver or Android media intent.
         val cloudStreamOpened = runCatching {
             val searchUri = android.net.Uri.parse(
                 "cloudstreamsearch://${android.net.Uri.encode(item.title)}"
@@ -1496,12 +1352,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         }.getOrDefault(false)
         if (cloudStreamOpened) return
 
-        if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
-            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-            ui.go("iptv")
-        } else {
-            openMosaicContent(context, item)
-        }
+        openMosaicContent(context, item)
     }
 
     val featuredItems = remember(movieItems, seriesItems, preferredGenres, watchedTitles) {
@@ -1677,7 +1528,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             val resumed = item.kind == "media" &&
                                                 MobileMediaContentRepository.resume(context, item.packageName, item.title)
                                             val launched = resumed || (item.packageName.isNotBlank() && launchPkg(context, item.packageName))
-                                            if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
+                                            if (!launched) ui.go("nowplaying")
                                         }
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
@@ -1740,10 +1591,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         onClick = {
                                             when (type) {
                                                 "app", "game" -> app?.let { ui.open(it) }
-                                                "channel" -> {
-                                                    mediaEntry?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.sourceItemId) }
-                                                    ui.go("iptv")
-                                                }
                                             }
                                         }
                                     ) { focused ->
@@ -1764,7 +1611,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             }
                                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
                                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp)) {
-                                                Text(when (type) { "game" -> "OYUN"; "channel" -> "CANLI TV"; else -> "UYGULAMA" },
+                                                Text(when (type) { "game" -> "OYUN"; else -> "UYGULAMA" },
                                                     color = accent, fontSize = 6.sp, fontWeight = FontWeight.Black, maxLines = 1)
                                                 Text(app?.label ?: mediaEntry?.title.orEmpty(), color = Color.White,
                                                     fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1815,14 +1662,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         MosaicShelfDivider()
         MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
-        MosaicShelfDivider()
-        MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live",
-            onEntryClick = { item ->
-                if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
-                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-                    ui.go("iptv")
-                } else ui.go("iptv")
-            }) { ui.go("iptv") }
+
     }
 }
 
@@ -1910,7 +1750,6 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         "Yerel" -> listOf("yerel", "local", "bölgesel")
         else -> emptyList()
     }
-    // Film/dizi türleri gerçek genre alanından; IPTV canlı yayın kategorileri kaynak grubundan okunur.
     val metadata = if (type == "live") sourceGroup else listOf(genres, sourceGroup).filter { it.isNotBlank() }.joinToString(" ")
     if (metadata.isBlank()) return false
     return terms.any { term -> metadata.contains(term) } ||
@@ -2055,7 +1894,6 @@ private fun MosaicContentShelf(
     val shelfIcon = when (categoryType) {
         "movie" -> Icons.Rounded.Movie
         "series" -> Icons.Rounded.AutoAwesome
-        "live" -> Icons.Rounded.LiveTv
         else -> Icons.Rounded.Movie
     }
     val railShape = RoundedCornerShape(topStart = 11.dp, bottomStart = 11.dp, topEnd = 7.dp, bottomEnd = 7.dp)
@@ -2228,7 +2066,7 @@ private fun MosaicContentShelf(
         if (filteredEntries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
                 .background(themeColor(Color(0x441B2738), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
-                Text(if (entries.isEmpty() && categoryType == "live") "Favoriye eklediğin kanallar burada görünecek. Canlı TV bölümünden yıldız simgesiyle favori ekleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
+                Text(if (entries.isEmpty()) "Bu bölümde henüz içerik yok." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
@@ -2376,7 +2214,6 @@ private fun HayalTopNavItem(
                 "UYGULAMALAR" -> "UYG."
                 "HAYSTORE" -> "MAĞAZA"
                 "AYARLAR" -> "AYAR"
-                "CANLI TV" -> "TV"
                 else -> label
             } else label
             Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
@@ -2446,7 +2283,6 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
-                HayalTopNavItem("CANLI TV", Icons.Rounded.LiveTv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("iptv") }
                 HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
