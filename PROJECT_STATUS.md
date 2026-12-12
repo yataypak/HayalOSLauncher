@@ -31,7 +31,6 @@
   - Run ID: `48864849299`
   - https://github.com/yataypak/HayalOSLauncher/actions/runs/48864849299
   - Gerçek cihaz kurulum testi henüz yapılmadı.
-- [x] Üst menü hedeflerini kod üzerinden denetle: Ana, Canlı TV, Uygulamalar, HayStore, Oyunlar, Ayarlar, Ara ve SU hedefleri MainActivity içindeki ekran yönlendirmeleriyle eşleşiyor.
 - [x] Üst durum araçlarını kod üzerinden denetle:
   - Hava durumu: Open-Meteo canlı API, şehir ayarına bağlı.
   - Döviz: Frankfurter ana kaynak; ER-API yedek kaynak.
@@ -44,7 +43,6 @@
   - Not: Market Merkezi açıldığında ayrıca anlık piyasa verisi alıyor; üst çubuk döviz akışı periyodik feed kullanıyor.
 - [x] Hızlı ayarlar ve bildirim ekranının hedeflerini kod üzerinden denetle. Wi-Fi/Bluetooth yönetimi sistem ayarlarına gider; ses seviyesi uygulama içinden ayarlanır.
 - [ ] TV/telefon üzerinde üst menü, durum araçları, hızlı ayarlar ve bildirim paneli için gerçek cihaz testi.
-- [x] Kanallar rafında favori yoksa kullanılabilir IPTV kanallarını göster; favoriler varsa favorileri öne al.
   - Commit: `58acf0b51bf32111ec7263a32b8589f59f93fb25`
   - Build #2360: Run ID `48874884412`, Debug + imzalı Release + imza sertifikası doğrulama + APK yayınlama başarılı.
 - [~] Afiş, film, dizi, kanal ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
@@ -89,7 +87,7 @@ Durum: Kod denetimi sürüyor; cihaz testi bekliyor.
 - [ ] TV, telefon, tablet ve TV Box ekran uyumu
 - [ ] Gerçek cihaz doğrulaması
 
-**Medya kaynağı denetim notu:** Ana sayfa gerçek Android TV Provider kayıtlarını (READ_TV_LISTINGS izni varsa), aktif medya oturumlarını/bildirimlerini ve IPTV kaynaklarını kullanıyor. Desteklemeyen uygulamaların özel katalogları kendiliğinden okunamaz; boş veriler uydurulmamalı. Eksik posterler için Cinemeta tür bazlı metadata araması, iTunes yedeği ve yerel önbellek kullanılıyor. Bu sınırları ve gerçek kart davranışını doğrula.
+**Medya kaynağı denetim notu:** Ana sayfa gerçek Android TV Provider kayıtlarını (READ_TV_LISTINGS izni varsa), aktif medya oturumlarını/bildirimlerini  kullanıyor. Desteklemeyen uygulamaların özel katalogları kendiliğinden okunamaz; boş veriler uydurulmamalı. Eksik posterler için Cinemeta tür bazlı metadata araması, iTunes yedeği ve yerel önbellek kullanılıyor. Bu sınırları ve gerçek kart davranışını doğrula.
 
 ### 2. Ayarlar bölümü
 Durum: Bekliyor.
@@ -103,20 +101,6 @@ Durum: Bekliyor.
 - [ ] Yedekleme / geri yükleme
 - [ ] Güncelleme ve sürüm bilgisi
 - [ ] Her kontrolün gerçekten ayarı değiştirdiğini doğrula
-
-### 3. HayTV / IPTV
-Durum: Kod değişiklikleri yapıldı; kapsamlı test bekliyor.
-- [ ] Ana panel, Kanallar, Filmler, Diziler, Favoriler, IPTV ayarları
-- [ ] M3U, URL, Xtream, JSON, dosya ve hazır kaynak ekleme
-- [ ] Kaynak düzenleme, silme ve yenileme
-- [ ] Arama, kategori, ülke ve filtreler
-- [ ] Oynatıcı: ses, altyazı, kalite, dil ve favori
-- [ ] Kumanda ile bütün oynatıcı kontrollerine erişim
-- [ ] Kanal değiştirme, EPG ve zap bilgisi
-- [ ] Tampon profilleri, otomatik yeniden bağlanma ve sonraki kanal
-- [ ] Mini oynatıcı ve çoklu/bölünmüş ekran
-- [ ] Tercih edilen ses/altyazı dili ve kontrollerin otomatik gizlenmesi
-- [ ] Gerçek IPTV listeleriyle TV cihazı testi
 
 ### 4. HayStore
 Durum: Güvenlik ve katalog kodu güncellendi; gerçek API/cihaz testi bekliyor.
@@ -167,12 +151,10 @@ Durum: Bekliyor.
 - [ ] Son APK ve workflow bağlantıları bu dosyaya kaydedildi
 
 ## Son bilinen derleme kayıtları
-- #2355 — IPTV dil tercihi / track selector: başarılı.
 - #2356 — HayStore APK imza doğrulaması: başarılı.
 - #2357 — HayStore imza düzeltmesi tetikleyici derlemesi: başarılı.
 - #2358 — Ana sayfa Ara/SU ayrımı: Debug + imzalı Release başarılı; gerçek cihaz testi bekliyor.
 - #2359 — Devam Et TV içerik bağlantısı: Debug + imzalı Release başarılı; cihaz testi bekliyor.
-- #2360 — Favori yokken Kanallar rafında tüm kullanılabilir IPTV kanallarını gösterme: Debug + imzalı Release başarılı.
 - #2363 — Cinemeta/iTunes afiş eşleştirme güncellemesi: Run ID `48875360961`, derleme devam ediyor.
 - #2364 — Eşzamanlı poster çözümleme güncellemesi: Run ID `48875398156`, derleme devam ediyor.
 - #2365 — Yayınlanan TV/MediaSession içerikleri için eşzamanlı poster çözümleme: Run ID `48875529832`, önceki derleme çalışması.
