@@ -574,6 +574,57 @@ internal object IptvVault {
             .edit().putString(DATA, seal(array.toString())).apply()
     }
 
+    /** Dışa aktarılan dosyada Xtream kullanıcı adı/şifresi ve özel başlıklar tutulmaz. */
+    fun exportPortable(sources: List<IptvSource>): String {
+        val root = JSONObject().put("application", "com.hayalos.launcher.iptv")
+            .put("format", 1).put("createdAt", System.currentTimeMillis())
+        val array = JSONArray()
+        sources.forEach { source ->
+            array.put(JSONObject()
+                .put("id", source.id).put("name", source.name).put("type", source.type)
+                .put("address", source.address).put("epgUrl", source.epgUrl)
+                .put("timeoutSeconds", source.timeoutSeconds.coerceIn(5, 60))
+                .put("enabled", source.enabled))
+        }
+        return root.put("sources", array).toString(2)
+    }
+
+    /** Kaynakları güvenli biçimde içe aktarır; kimlik bilgileri hiçbir zaman yedekten alınmaz. */
+    fun importPortable(raw: String, current: List<IptvSource>): List<IptvSource> {
+        require(raw.isNotBlank() && raw.length <= 2 * 1024 * 1024) { "Yedek dosyası boş veya 2 MB sınırını aşıyor." }
+        val root = JSONObject(raw)
+        require(root.optString("application") == "com.hayalos.launcher.iptv" && root.optInt("format") == 1) {
+            "Bu IPTV kaynak yedeği desteklenmiyor."
+        }
+        val array = root.optJSONArray("sources") ?: error("Yedekte kaynak listesi bulunamadı.")
+        require(array.length() in 1..500) { "Yedekte aktarılabilir kaynak bulunamadı veya kaynak sayısı sınırı aşıldı." }
+        val result = current.toMutableList()
+        val existingIds = result.map { it.id }.toMutableSet()
+        val existingAddresses = result.map { it.type + "|" + it.address }.toMutableSet()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val type = item.optString("type").lowercase(Locale.ROOT)
+            val address = item.optString("address").trim()
+            if (type !in setOf("m3u", "xtream", "json", "file", "stremio") || address.isBlank()) continue
+            if (type + "|" + address in existingAddresses) continue
+            val originalId = item.optString("id").ifBlank { UUID.randomUUID().toString() }
+            val id = if (originalId in existingIds) UUID.randomUUID().toString() else originalId
+            existingIds.add(id)
+            existingAddresses.add(type + "|" + address)
+            result.add(IptvSource(
+                id = id,
+                name = item.optString("name").ifBlank { "İçe aktarılan kaynak" },
+                type = type,
+                address = address,
+                epgUrl = item.optString("epgUrl"),
+                timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60),
+                enabled = item.optBoolean("enabled", true)
+            ))
+        }
+        require(result.size > current.size) { "Yedekte yeni kaynak bulunamadı; mevcut kaynaklar değiştirilmedi." }
+        return result
+    }
+
     fun favorites(context: Context): Set<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet("favorites", emptySet()).orEmpty().toSet()
@@ -2311,6 +2362,12 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                             testingSourceId = sourceTestId,
                             testMessage = sourceTestMessage,
                             epgStatus = epgStatus,
+                            onImportSources = { imported ->
+                                sources = imported
+                                IptvVault.save(context, sources)
+                                activeSourceId = sources.firstOrNull { it.enabled }?.id.orEmpty()
+                                refresh()
+                            },
                             onRefreshIntervalChanged = { refreshInterval = it },
                             onRemove = { id ->
                                 sources = sources.filterNot { it.id == id }
@@ -3778,6 +3835,7 @@ private fun IptvSettingsContent(
     testingSourceId: String,
     testMessage: String,
     epgStatus: String,
+    onImportSources: (List<IptvSource>) -> Unit,
     onRefreshIntervalChanged: (Int) -> Unit,
     onRemove: (String) -> Unit,
     onRefresh: () -> Unit
@@ -3803,6 +3861,24 @@ private fun IptvSettingsContent(
     var pinMode by remember { mutableStateOf("set") }
     var unlockAdultAfterPin by remember { mutableStateOf(false) }
     var settingsSection by remember { mutableStateOf("all") }
+    val exportSourceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                it.write(IptvVault.exportPortable(sources))
+            } ?: error("Yedek dosyası oluşturulamadı.")
+        }
+    }
+    val importSourceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) runCatching {
+            val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("Yedek dosyası okunamadı.")
+            onImportSources(IptvVault.importPortable(raw, sources))
+        }
+    }
     val settingsSections = listOf(
         "all" to "Genel",
         "sources" to "Kaynaklar",
@@ -3841,6 +3917,15 @@ private fun IptvSettingsContent(
             }
             GlassButton("Kaynak ekle", Icons.Rounded.Add, onClick = onAdd)
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("Yedek dışa aktar", Icons.Rounded.Download) {
+                exportSourceLauncher.launch("HayalOS-IPTV-Kaynaklari.json")
+            }
+            GlassButton("Yedekten içe aktar", Icons.Rounded.Upload) {
+                importSourceLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
+            }
+        }
+        Text("Güvenlik: Yedek dosyası Xtream kullanıcı adı/şifresi ve özel istek başlıklarını içermez. İçe aktarılan Xtream hesaplarında bilgileri yeniden girmen gerekir.", color = Ink.muted, fontSize = 9.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Panel(Modifier.weight(1f)) {
                 Text("KAYNAK", color = Ink.muted, fontSize = 9.sp)
