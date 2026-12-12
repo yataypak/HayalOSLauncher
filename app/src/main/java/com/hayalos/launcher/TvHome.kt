@@ -1834,7 +1834,7 @@ private fun MosaicChannelShelf(compact: Boolean, accent: Color, onOpen: () -> Un
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.LiveTv, null, tint = titleColor, modifier = Modifier.size(21.dp))
+                Icon(Icons.Rounded.PlayArrow, null, tint = titleColor, modifier = Modifier.size(21.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     Text("Kanal listeni aç", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
