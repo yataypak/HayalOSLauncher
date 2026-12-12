@@ -70,6 +70,8 @@ internal fun BelePlayerScreen(
     val accent = LocalTheme.current.hues.a
     var controls by remember { mutableStateOf(true) }
     val playerFocusRequester = remember { FocusRequester() }
+    val controlsFocusRequester = remember { FocusRequester() }
+    val drawerFocusRequester = remember { FocusRequester() }
     var channelDrawer by remember { mutableStateOf(false) }
     var drawerSearch by remember { mutableStateOf("") }
     var drawerFavoritesOnly by remember { mutableStateOf(false) }
@@ -205,7 +207,13 @@ internal fun BelePlayerScreen(
         if (!controls && !channelDrawer && !info && !sleepDialog) {
             runCatching { playerFocusRequester.requestFocus() }
         }
+        if (channelDrawer) {
+            delay(80)
+            runCatching { drawerFocusRequester.requestFocus() }
+        }
         if (controls && !channelDrawer && !info && !sleepDialog) {
+            delay(80)
+            runCatching { controlsFocusRequester.requestFocus() }
             val timeoutSeconds = IptvPreferences.controlsTimeoutSeconds(context)
             if (timeoutSeconds > 0) {
                 delay(timeoutSeconds * 1000L)
@@ -374,7 +382,7 @@ internal fun BelePlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    PlayerButton("ÖNCEKİ") { if (index > 0) onSelect(liveChannels[index - 1]) }
+                    PlayerButton("ÖNCEKİ", focusRequester = controlsFocusRequester) { if (index > 0) onSelect(liveChannels[index - 1]) }
                     PlayerButton("KANALLAR") { drawerSearch = ""; multiMode = false; channelDrawer = true }
                     PlayerButton("ÇOKLU EKRAN") { drawerSearch = ""; multiMode = true; channelDrawer = true }
                     PlayerButton("SONRAKİ") { if (index >= 0 && index < liveChannels.lastIndex) onSelect(liveChannels[index + 1]) }
@@ -453,7 +461,7 @@ internal fun BelePlayerScreen(
                                 .clickable {
                                     if (multiMode) addSecondary(channel)
                                     else { channelDrawer = false; onSelect(channel) }
-                                }.focusable().padding(8.dp),
+                                }.then(if (channel == visibleChannels.firstOrNull()) Modifier.focusRequester(drawerFocusRequester) else Modifier).focusable().padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text(channel.name, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
                                 if (channel.id == entry.id && channel.sourceId == entry.sourceId) Text("ŞİMDİ", color = accent, fontSize = 8.sp)
@@ -526,10 +534,11 @@ internal fun BelePlayerScreen(
 }
 
 @Composable
-private fun PlayerButton(label: String, onClick: () -> Unit) {
+private fun PlayerButton(label: String, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
     val accent = LocalTheme.current.hues.a
     var focused by remember { mutableStateOf(false) }
-    Box(Modifier.clip(RoundedCornerShape(8.dp))
+    val focusModifier = focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
+    Box(Modifier.then(focusModifier).clip(RoundedCornerShape(8.dp))
         .background(if (focused) accent else Color(0xB51B2938))
         .border(1.dp, if (focused) accent else Color.White.copy(.12f), RoundedCornerShape(8.dp))
         .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).focusable()
