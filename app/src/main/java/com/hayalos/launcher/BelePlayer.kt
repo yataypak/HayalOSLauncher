@@ -65,6 +65,7 @@ internal fun BelePlayerScreen(
     val accent = LocalTheme.current.hues.a
     var controls by remember { mutableStateOf(true) }
     var channelDrawer by remember { mutableStateOf(false) }
+    var drawerSearch by remember { mutableStateOf("") }
     var multiMode by remember { mutableStateOf(false) }
     val secondaryEntries = remember { mutableStateListOf<IptvEntry>() }
     val secondaryPlayers = remember { mutableStateMapOf<String, ExoPlayer>() }
@@ -339,8 +340,8 @@ internal fun BelePlayerScreen(
                 .padding(horizontal = 20.dp, vertical = 15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlayerButton("ÖNCEKİ") { if (index > 0) onSelect(liveChannels[index - 1]) }
-                    PlayerButton("KANALLAR") { multiMode = false; channelDrawer = true }
-                    PlayerButton("ÇOKLU EKRAN") { multiMode = true; channelDrawer = true }
+                    PlayerButton("KANALLAR") { drawerSearch = ""; multiMode = false; channelDrawer = true }
+                    PlayerButton("ÇOKLU EKRAN") { drawerSearch = ""; multiMode = true; channelDrawer = true }
                     PlayerButton("SONRAKİ") { if (index >= 0 && index < liveChannels.lastIndex) onSelect(liveChannels[index + 1]) }
                     PlayerButton(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★ FAVORİ" else "☆ FAVORİ") { onFavorite(entry.id, entry.sourceId) }
                     PlayerButton("BİLGİ") { info = true }
@@ -380,8 +381,16 @@ internal fun BelePlayerScreen(
                         Text(if (multiMode) "ÇOKLU EKRANA KANAL EKLE" else "KANALLAR", color = Color.White, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                         IconButton(onClick = { channelDrawer = false }) { Icon(Icons.Rounded.Close, null, tint = Color.White) }
                     }
+                    OutlinedTextField(
+                        value = drawerSearch,
+                        onValueChange = { drawerSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        singleLine = true,
+                        label = { Text("Kanal ara") }
+                    )
+                    val visibleChannels = liveChannels.filter { drawerSearch.isBlank() || it.name.contains(drawerSearch, true) || it.group.contains(drawerSearch, true) }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(liveChannels, key = { it.sourceId + "|" + it.id }) { channel ->
+                        items(visibleChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                 .background(if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(.2f) else Color(0xFF192637))
                                 .clickable { channelDrawer = false; if (multiMode) addSecondary(channel) else onSelect(channel) }.padding(8.dp),
