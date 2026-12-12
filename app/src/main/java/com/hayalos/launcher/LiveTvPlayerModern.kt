@@ -433,16 +433,31 @@ internal fun LiveTvCinemaPlayerModern(
                 }
 
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 34.dp, vertical = 24.dp)) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        ModernPlayerAction(if (isLiveContent) "KANAL" else "LİSTE", Icons.Rounded.List, accent) { openChannelPanel() }
+                    Text(if (isLiveContent) "KANAL KONTROLLERİ" else "OYNATMA KONTROLLERİ",
+                        color = Color.White.copy(alpha = .58f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ModernPlayerAction(if (isLiveContent) "KANAL LİSTESİ" else "İÇERİK LİSTESİ", Icons.Rounded.List, accent) { openChannelPanel() }
                         ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) { changeChannel(-1) }
-                        ModernPlayerAction(if (playing) "DURAKLAT" else "OYNAT", if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent, emphasized = true) {
+                        ModernPlayerAction(if (playing) "DURAKLAT" else "OYNAT",
+                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent, emphasized = true) {
                             if (playing) player.pause() else player.play()
                             revealControls()
                         }
                         ModernPlayerAction("SONRAKİ", Icons.Rounded.SkipNext, accent) { changeChannel(1) }
-                        Spacer(Modifier.weight(1f))
-                        ModernPlayerAction(if (muted) "SESSİZ" else "SES", if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, accent) {
+                        ModernPlayerAction(if (isFavorite) "FAVORİDE" else "FAVORİ",
+                            if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
+                            onFavorite(entry.id, entry.sourceId)
+                            revealControls()
+                        }
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    Text("SES VE GÖRÜNTÜ", color = Color.White.copy(alpha = .58f),
+                        fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ModernPlayerAction(if (muted) "SESSİZ" else "SES",
+                            if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, accent) {
                             muted = !muted
                             player.volume = if (muted) 0f else 1f
                             revealControls()
