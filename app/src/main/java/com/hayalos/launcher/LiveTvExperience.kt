@@ -249,7 +249,7 @@ internal fun LiveTvExperience(
                                 Text("FİLM VE DİZİ KÜTÜPHANESİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
                                 Text("${entries.count { it.kind == "movie" }} film", color = mutedText, fontSize = 10.sp)
                                 LiveAction("FİLMLERİ GÖR", Icons.Rounded.Movie, accent) { route = LiveRoute.MOVIES }
-                                Divider(color = Color.White.copy(alpha = .08f))
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .08f)))
                                 Text("${entries.count { it.kind == "series" }} dizi", color = mutedText, fontSize = 10.sp)
                                 LiveAction("DİZİLERİ GÖR", Icons.Rounded.VideoLibrary, accent) { route = LiveRoute.SERIES }
                                 Spacer(Modifier.weight(1f))
