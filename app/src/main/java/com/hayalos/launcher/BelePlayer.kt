@@ -446,7 +446,7 @@ internal fun BelePlayerScreen(
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f).fillMaxHeight().clickable { channelDrawer = false; multiMode = false; secondaryPlayers.values.forEach { it.release() }; secondaryPlayers.clear(); secondaryEntries.clear() })
+                Spacer(Modifier.weight(1f).fillMaxHeight().clickable { channelDrawer = false; multiMode = false; secondaryPlayers.values.forEach { it.release() }; secondaryPlayers.clear(); secondaryMuted.clear(); secondaryEntries.clear() })
             }
         }
         if (backupDialog) AlertDialog(
