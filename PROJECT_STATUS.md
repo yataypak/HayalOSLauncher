@@ -45,7 +45,7 @@
 - [ ] TV/telefon üzerinde üst menü, durum araçları, hızlı ayarlar ve bildirim paneli için gerçek cihaz testi.
   - Commit: `58acf0b51bf32111ec7263a32b8589f59f93fb25`
   - Build #2360: Run ID `48874884412`, Debug + imzalı Release + imza sertifikası doğrulama + APK yayınlama başarılı.
-- [~] Afiş, film, dizi, kanal ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
+- [~] Afiş, film, dizi ve Devam Et kartlarının kaynak ve gerçek veri davranışını denetle.
   - GitHub örnek incelemesi: Lite Home Launcher, TMDB + Stremio Cinemeta metadata ve ayrı görsel önbelleği kullanıyor: https://github.com/madeinusmate/android-tv-lite-launcher
   - Stremio katalog modeli: içerik başlığı/türü/poster URL'si metadata kaydından geliyor: https://github.com/Stremio/stremio-addon-guide/blob/master/docs/step3.md
   - HayalOS poster çözümü güncellendi: önce Cinemeta'da film/dizi türüne göre arama, sonra iTunes yedeği; daha sıkı başlık eşleşmesi; olumlu afiş 30 gün, başarısız arama 6 saat önbellekleniyor.
