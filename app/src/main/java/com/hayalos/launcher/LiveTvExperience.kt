@@ -44,6 +44,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     HOME("Ana panel", Icons.Rounded.Home), LIVE("Kanallar", Icons.Rounded.LiveTv), GUIDE("TV Rehberi", Icons.Rounded.Tv),
@@ -88,6 +89,33 @@ internal fun LiveTvExperience(
     var readyCategory by remember { mutableStateOf("Tümü") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
+    var pluginRepoInput by rememberSaveable { mutableStateOf("") }
+    var pluginRepoMessage by remember { mutableStateOf("") }
+    var pluginRepoBusy by remember { mutableStateOf(false) }
+    var savedPluginRepositories by remember { mutableStateOf(LiveTvPluginRepositories.read(context)) }
+    val pluginRepoScope = rememberCoroutineScope()
+    fun verifyPluginRepository(value: String) {
+        val address = value.trim()
+        if (address.isBlank()) {
+            pluginRepoMessage = "Depo URL'si veya kısa kod yaz."
+            return
+        }
+        if (pluginRepoBusy) return
+        pluginRepoBusy = true
+        pluginRepoMessage = "Depo belgesi denetleniyor..."
+        pluginRepoScope.launch {
+            try {
+                val inspection = LiveTvPluginRepositories.inspect(address)
+                LiveTvPluginRepositories.save(context, inspection.repository)
+                savedPluginRepositories = LiveTvPluginRepositories.read(context)
+                pluginRepoMessage = "Doğrulandı: ${inspection.repository.name} • ${inspection.repository.platform} • ${inspection.repository.providerCount} kayıt. Depo kaydedildi; sağlayıcı çalıştırma motoru henüz etkin değil."
+            } catch (error: Exception) {
+                pluginRepoMessage = error.message ?: "Depo doğrulanamadı."
+            } finally {
+                pluginRepoBusy = false
+            }
+        }
+    }
     val sourcePickerFirstFocus = remember { FocusRequester() }
     LaunchedEffect(showReadySourcePicker) {
         if (showReadySourcePicker) {
@@ -662,7 +690,11 @@ internal fun LiveTvExperience(
                                 Text("KAYNAK EKLE", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                                 Text("Hazır yayın listeleri ve kendi bağlantın tek pencerede", color = mutedText, fontSize = 9.sp)
                             }
-                            Text("${LiveTvReadyCatalog.items.size} HAZIR KAYNAK", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                            Text(
+                                if (readyCategory == "Eklenti depoları") "${savedPluginRepositories.size} KAYITLI DEPO"
+                                else "${LiveTvReadyCatalog.items.size} HAZIR KAYNAK",
+                                color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black
+                            )
                             LiveAction("KAPAT", Icons.Rounded.Close, accent) { showReadySourcePicker = false }
                         }
 
@@ -676,13 +708,14 @@ internal fun LiveTvExperience(
                             ) {
                                 Text("KATEGORİLER", color = mutedText, fontSize = 8.sp, fontWeight = FontWeight.Black,
                                     letterSpacing = .7.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp))
-                                listOf("Tümü", "Canlı TV", "Filmler", "Diziler").forEach { category ->
+                                listOf("Tümü", "Canlı TV", "Filmler", "Diziler", "Eklenti depoları").forEach { category ->
                                     LiveCategoryItem(
                                         category,
                                         when (category) {
                                             "Canlı TV" -> Icons.Rounded.LiveTv
                                             "Filmler" -> Icons.Rounded.Movie
                                             "Diziler" -> Icons.Rounded.VideoLibrary
+                                            "Eklenti depoları" -> Icons.Rounded.Extension
                                             else -> Icons.Rounded.Apps
                                         },
                                         readyCategory == category, compact, accent
@@ -695,6 +728,99 @@ internal fun LiveTvExperience(
                                 Text("Seçilen kaynak doğrudan uygulama kütüphanene eklenir.", color = mutedText, fontSize = 7.sp, lineHeight = 11.sp)
                             }
 
+                            if (readyCategory == "Eklenti depoları") {
+                                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("CLOUDSTREAM + NUVIO DEPO MERKEZİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                            Text("GitHub / GitLab adresi, manifest veya kısa kod doğrula ve kaydet.", color = mutedText, fontSize = 8.sp)
+                                        }
+                                        Text("${savedPluginRepositories.size} KAYITLI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(
+                                            value = pluginRepoInput,
+                                            onValueChange = { pluginRepoInput = it },
+                                            modifier = Modifier.weight(1f),
+                                            singleLine = true,
+                                            label = { Text("Depo URL'si / kısa kod") },
+                                            placeholder = { Text("Örn. ptnuvio, cspr veya owner/repo") }
+                                        )
+                                        LiveAction(
+                                            if (pluginRepoBusy) "KONTROL..." else "DOĞRULA + EKLE",
+                                            Icons.Rounded.Verified,
+                                            accent
+                                        ) { verifyPluginRepository(pluginRepoInput) }
+                                    }
+                                    Text(
+                                        "Kısayollar: cspr • 0094 • ptnuvio • admknight • Yek5353 • ptmy53",
+                                        color = mutedText, fontSize = 8.sp
+                                    )
+                                    if (pluginRepoMessage.isNotBlank()) {
+                                        Text(pluginRepoMessage, color = if (pluginRepoBusy) accent else Color(0xFFB9D8C8), fontSize = 8.sp, lineHeight = 12.sp)
+                                    }
+                                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        item {
+                                            Text("ÖNERİLEN HAZIR DEPOLAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                        }
+                                        items(LiveTvPluginRepositories.featured, key = { it.id }) { repository ->
+                                            Row(
+                                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                                    .background(Color.White.copy(alpha = .045f))
+                                                    .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                            ) {
+                                                Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(accent.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        if (repository.platform.contains("NUVIO")) Icons.Rounded.Extension else Icons.Rounded.Code,
+                                                        null, tint = accent, modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(repository.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(repository.shortCode + " • " + repository.platform, color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                                    Text(repository.address, color = mutedText, fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(repository.description, color = mutedText, fontSize = 7.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                }
+                                                LiveAction(
+                                                    if (pluginRepoBusy) "BEKLE" else "DOĞRULA",
+                                                    Icons.Rounded.Verified,
+                                                    accent
+                                                ) {
+                                                    pluginRepoInput = repository.shortCode
+                                                    verifyPluginRepository(repository.address)
+                                                }
+                                            }
+                                        }
+                                        if (savedPluginRepositories.isNotEmpty()) {
+                                            item {
+                                                Text("KAYDEDİLEN DEPOLAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black,
+                                                    modifier = Modifier.padding(top = 5.dp))
+                                            }
+                                            items(savedPluginRepositories, key = { it.id }) { repository ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                                        .background(panelBg).border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(10.dp))
+                                                        .padding(horizontal = 9.dp, vertical = 7.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(repository.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                                        Text("${repository.platform} • ${repository.providerCount} kayıt • ${repository.format}", color = mutedText, fontSize = 7.sp)
+                                                        Text(repository.address, color = mutedText, fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                    LiveAction("SİL", Icons.Rounded.Delete, Color(0xFFFF9292)) {
+                                                        LiveTvPluginRepositories.remove(context, repository.id)
+                                                        savedPluginRepositories = LiveTvPluginRepositories.read(context)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
                             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
@@ -781,6 +907,7 @@ internal fun LiveTvExperience(
                                     }
                                 }
                             }
+                            }
                         }
 
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
@@ -815,7 +942,7 @@ internal fun LiveTvExperience(
                             }
                         }
                         Text(
-                            "TiviMate, Kodi, OTT Navigator, Televizo ve IPTV Smarters listeleri M3U / Xtream bağlantısıyla buradan eklenir. CloudStream / Nuvio eklenti depoları ile Netflix, Prime Video ve Disney+ gibi DRM korumalı servisler bu oynatma protokolleri değildir; oynatılabilir kaynak olarak gösterilmez.",
+                            "M3U / Xtream / Stremio kaynakları doğrudan oynatılır. CloudStream ve Nuvio depoları burada biçim ve adres açısından doğrulanıp kaydedilir; JavaScript / CS3 sağlayıcı motoru eklenmeden eklentiler henüz çalıştırılmaz.",
                             color = mutedText, fontSize = 7.sp, lineHeight = 10.sp
                         )
                     }
