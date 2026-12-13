@@ -169,6 +169,12 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     val postNotif = Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
+    val appNotificationsEnabled = Build.VERSION.SDK_INT < 24 || runCatching {
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()
+    }.getOrDefault(false)
+    val notificationChannelCount = if (Build.VERSION.SDK_INT >= 26) runCatching {
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notificationChannels.size
+    }.getOrDefault(0) else 0
     val microphone = granted(ctx, Manifest.permission.RECORD_AUDIO)
     val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)
     val writeSettingsAllowed = Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(ctx)
@@ -185,13 +191,15 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
 
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("İzin ve erişim merkezi", "İzinler yalnızca ilgili özellik kullanıldığında istenir; seçimler Android tarafından yönetilir.", onBack)
+        PageHeader("İzin ve erişim merkezi", "İlk açılış izinleri ve tüm özel sistem erişimleri burada görüntülenir; her izni daha sonra değiştirebilirsin.", onBack)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (refresh > 0) "Son kontrol: güncel" else "İzin durumunu kontrol et", color = Ink.muted, fontSize = 10.sp)
             GlassButton("Yenile", Icons.Rounded.Settings) { refresh++ }
         }
         Panel(Modifier.fillMaxWidth(), "Bildirim sistemi") {
             Text("Android bildirim izni: " + if (postNotif) "Verildi" else "Gerekli", color = if (postNotif) h.a else Ink.muted, fontSize = 11.sp)
+            Text("HayalOS uygulama bildirimleri: " + if (appNotificationsEnabled) "Açık" else "Kapalı", color = if (appNotificationsEnabled) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Tanımlı bildirim kategorisi: $notificationChannelCount", color = Ink.muted, fontSize = 10.sp)
             Text("Bildirim dinleme izni: " + if (listener) "Açık" else "Kapalı", color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
             Text("Canlı servis bağlantısı: " + if (listenerConnected) "Bağlı" else if (listener) "Yeniden bağlanması bekleniyor" else "İzin bekleniyor", color = if (listenerConnected) h.a else Ink.muted, fontSize = 11.sp)
             Text("Bildirim merkezi ve medya oturumları için Android'in özel Bildirim Erişimi izni gerekir. TV üreticisine göre ayar ekranının adı değişebilir.", color = Ink.muted, fontSize = 10.sp)
