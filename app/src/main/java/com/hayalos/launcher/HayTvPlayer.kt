@@ -1328,6 +1328,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
+                view.requestLayout()
                 view.subtitleView?.apply {
                     setApplyEmbeddedStyles(false)
                     setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleTextSize)
@@ -1540,7 +1541,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.24f)
+                .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.16f)
                 .height(categoryHeight).clip(RoundedCornerShape(24.dp))
                 .background(Color(0xE6090C14))
                 .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(24.dp))
