@@ -5200,3 +5200,8 @@ private fun IptvPlayerScreen(
         }
     }
 }
+
+
+/** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
+internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): List<IptvEntry> =
+    IptvRepository.load(context, source)
