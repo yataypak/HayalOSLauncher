@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Xml
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -803,6 +804,7 @@ private object IptvRepository {
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
                 "stalker" -> loadStalkerCatalog(source)
+                "enigma2" -> loadEnigma2(source)
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
@@ -822,6 +824,72 @@ private object IptvRepository {
                 else -> parsePlaylist(downloadText(normalizeRepositoryRawUrl(source.address), source), source.address)
             }
         }
+
+    /**
+     * OpenWebif / Enigma2 receiver integration. The XML service reference is resolved
+     * by the receiver's streaming port; direct HTTP references embedded in bouquet
+     * entries are kept unchanged.
+     */
+    private fun loadEnigma2(source: IptvSource): List<IptvEntry> {
+        val base = source.address.trim().trimEnd('/')
+        require(base.startsWith("http://", true) || base.startsWith("https://", true)) {
+            "Enigma2/OpenWebif adresi http:// veya https:// ile başlamalı."
+        }
+        val host = Uri.parse(base).host?.takeIf { it.isNotBlank() }
+            ?: error("Enigma2 sunucu adresi geçersiz.")
+        val response = readResponse("$base/web/getallservices", source)
+        val parser = Xml.newPullParser()
+        parser.setInput(StringReader(response))
+        val result = ArrayList<IptvEntry>()
+        var event = parser.eventType
+        var currentName = ""
+        var currentReference = ""
+        var currentTag = ""
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> {
+                    currentTag = parser.name.orEmpty().lowercase(Locale.ROOT)
+                    if (currentTag == "e2service") {
+                        currentName = ""
+                        currentReference = ""
+                    }
+                }
+                org.xmlpull.v1.XmlPullParser.TEXT -> {
+                    when (currentTag) {
+                        "e2servicename" -> currentName = parser.text?.trim().orEmpty()
+                        "e2servicereference" -> currentReference = parser.text?.trim().orEmpty()
+                    }
+                }
+                org.xmlpull.v1.XmlPullParser.END_TAG -> {
+                    if (parser.name.equals("e2service", true) && currentReference.isNotBlank()) {
+                        val embedded = Regex("""(?i)https?%3a(?:%2f|/)(?:%2f|/)[^\s]+|https?://[^\s]+""")
+                            .find(currentReference)?.value?.let(Uri::decode)
+                        val stream = embedded?.takeIf {
+                            val uri = runCatching { Uri.parse(it) }.getOrNull()
+                            uri != null && (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !uri.host.isNullOrBlank()
+                        } ?: run {
+                            val serviceRef = Uri.encode(currentReference, ":")
+                            "http://$host:8001/$serviceRef"
+                        }
+                        if (currentName.isNotBlank()) {
+                            result += IptvEntry(
+                                id = "enigma2-" + currentReference.hashCode(),
+                                name = currentName,
+                                streamUrl = stream,
+                                group = "Enigma2",
+                                kind = "live",
+                                versionLabel = "ENIGMA2"
+                            )
+                        }
+                    }
+                    currentTag = ""
+                }
+            }
+            event = parser.next()
+        }
+        if (result.isEmpty()) error("OpenWebif kanal listesi boş döndü. Web arayüzü erişimini, kullanıcı bilgilerini ve alıcının açık olduğunu kontrol et.")
+        return result.distinctBy { it.id }
+    }
 
     private fun stalkerPortalUrl(source: IptvSource, parameters: Map<String, String>): String {
         val base = source.address.trim().trimEnd('/')
@@ -847,6 +915,13 @@ private object IptvRepository {
         connection.setRequestProperty("Cookie", "mac=$mac; stb_lang=en; timezone=Europe%2FIstanbul")
         if (token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
         requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        if (source.type == "enigma2" && source.username.isNotBlank()) {
+            val credentials = Base64.encodeToString(
+                (source.username + ":" + source.password).toByteArray(Charsets.UTF_8),
+                Base64.NO_WRAP
+            )
+            connection.setRequestProperty("Authorization", "Basic " + credentials)
+        }
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("Stalker portal HTTP $status yanıtı verdi.")
