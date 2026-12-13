@@ -731,6 +731,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         player.volume = volume
     }
 
+    fun exitPlayerPlayback() {
+        runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+        onBack()
+    }
+
     fun handlePlayerBack() {
         when {
             toolsDrawer -> toolsDrawer = false
@@ -746,8 +751,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             controlsVisible -> controlsVisible = false
             else -> {
                 // Sayfadan tamamen çıkarken yayın arka planda yaşamaya devam etmesin.
-                runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
-                onBack()
+                exitPlayerPlayback()
             }
         }
     }
@@ -2586,7 +2590,7 @@ private fun PlayerBottomControls(
         PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
         PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
         PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
-        PlayerBottomIcon(Icons.Rounded.ArrowBack, "Geri", wide, onBack)
+        PlayerBottomIcon(Icons.Rounded.ArrowBack, "Geri", wide) { exitPlayerPlayback() }
     }
 }
 
