@@ -927,7 +927,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
                 val captureAction = keyCaptureAction
                 if (captureAction != null) {
-                    remoteKeyMappings = remoteKeyMappings + (captureAction to pressedKeyCode)
+                    remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
                     prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
                     keyCaptureAction = null
                     return@onKeyEvent true
@@ -2212,7 +2212,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).onPreviewKeyEvent { event ->
                     val captureAction = keyCaptureAction
                     if (event.type == KeyEventType.KeyDown && captureAction != null) {
-                        remoteKeyMappings = remoteKeyMappings + (captureAction to event.nativeKeyEvent.keyCode)
+                        remoteKeyMappings = remoteKeyMappings.filterValues { it != event.nativeKeyEvent.keyCode } + (captureAction to event.nativeKeyEvent.keyCode)
                         prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
                         keyCaptureAction = null
                         true
