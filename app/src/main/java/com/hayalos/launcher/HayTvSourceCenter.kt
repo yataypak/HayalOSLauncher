@@ -206,7 +206,7 @@ internal fun HayTvSourceCenter(
                 Text("HayalOS yayınları barındırmaz veya yeniden yayımlamaz; bağlantıyı üçüncü taraf kaynaktan alır. Ücretsiz erişim, her kullanım veya yeniden dağıtım için otomatik telif izni anlamına gelmez. Yalnızca bulunduğun ülkede izleme ve kullanma hakkına sahip olduğun yayınları ekle. Yayın sahibi talebi, bölge kısıtı ve kullanım şartları geçerlidir.", color = Color(0xFFE8DDBF), fontSize = 11.sp)
                 Text("Kaynak: " + item.repository, color = Color(0xFFB9A7E8), fontSize = 10.sp)
             } },
-                Text(item.title + " kaynağını HayTv Player'a eklemek üzeresin.", color = Color.White)
+            confirmButton = { TextButton(onClick = { pending = null; onImport(item.title, item.url, item.type, "", "", "") }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Vazgeç", color = Color.White) } })
     }
     if (customConsent) {
