@@ -211,8 +211,12 @@ fun FocusBox(
             .clip(surfaceShape)
             .background(fill)
             .border(
-                if (focused) (if (focusStyle == 1) 1.1.dp else 1.4.dp) else 0.8.dp,
-                if (focused) (if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = 0.88f) else h.a.copy(alpha = 0.72f + focusIntensity * 0.08f)) else if (selected) h.a.copy(alpha = 0.72f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
+                if (focused) (if (focusStyle == 1) 0.95.dp else 1.15.dp) else 0.8.dp,
+                if (focused) {
+                    val focusBorderAlpha = 0.48f + focusIntensity * 0.08f
+                    if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = focusBorderAlpha)
+                    else h.a.copy(alpha = focusBorderAlpha)
+                } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
             .onPreviewKeyEvent { e ->
