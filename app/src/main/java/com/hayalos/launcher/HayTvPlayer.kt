@@ -237,6 +237,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var phoneRemoteDialog by remember { mutableStateOf(false) }
     var phoneRemoteUrl by remember { mutableStateOf("") }
     var phoneRemoteError by remember { mutableStateOf("") }
+    var keyCaptureAction by remember { mutableStateOf<String?>(null) }
+    var remoteKeyMappings by remember { mutableStateOf<Map<String, Int>>(runCatching { prefs.getString("remote_key_mappings", "").orEmpty().split(";").filter { it.contains(":") }.associate { part -> val pair = part.split(":", limit = 2); pair[0] to pair[1].toInt() } }.getOrDefault(emptyMap())) }
     var captionDialog by remember { mutableStateOf(false) }
     var captionEnabled by remember { mutableStateOf(false) }
     var captionPermissionGranted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
@@ -922,6 +924,28 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         Modifier.fillMaxSize().background(Color.Black).focusable()
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val pressedKeyCode = event.nativeKeyEvent.keyCode
+                val captureAction = keyCaptureAction
+                if (captureAction != null) {
+                    remoteKeyMappings = remoteKeyMappings + (captureAction to pressedKeyCode)
+                    prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
+                    keyCaptureAction = null
+                    return@onKeyEvent true
+                }
+                val mappedAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode }?.key
+                if (mappedAction != null) {
+                    when (mappedAction) {
+                        "play_pause" -> if (player.isPlaying) player.pause() else player.play()
+                        "controls" -> controlsVisible = !controlsVisible
+                        "channel_prev" -> stepChannel(-1)
+                        "channel_next" -> stepChannel(1)
+                        "volume_up" -> adjustVolume(.05f)
+                        "volume_down" -> adjustVolume(-.05f)
+                        "tools" -> { controlsVisible = true; toolsDrawer = !toolsDrawer; libraryDialog = false }
+                        "back" -> handlePlayerBack()
+                    }
+                    return@onKeyEvent true
+                }
                 val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
                 when (event.nativeKeyEvent.keyCode) {
                     android.view.KeyEvent.KEYCODE_MENU,
@@ -2185,6 +2209,48 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text("Görüntü modu: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect], color = Color.White)
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
+                Text("Kumanda eşlemesi", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                Text(
+                    if (keyCaptureAction == null) "Bir işlev için 'Tuş ata' seçip kumandada kullanmak istediğin tuşa bas." else "Şimdi kumandada bir tuşa bas: " + when (keyCaptureAction) {
+                        "play_pause" -> "Oynat / Duraklat"
+                        "controls" -> "Kontrolleri göster / gizle"
+                        "channel_prev" -> "Önceki kanal"
+                        "channel_next" -> "Sonraki kanal"
+                        "volume_up" -> "Sesi artır"
+                        "volume_down" -> "Sesi azalt"
+                        "tools" -> "Araçlar menüsü"
+                        else -> "Geri"
+                    },
+                    color = if (keyCaptureAction == null) HayTextMuted else HayPurpleBright,
+                    fontSize = 11.sp
+                )
+                listOf(
+                    "play_pause" to "Oynat / Duraklat",
+                    "controls" to "Kontrolleri göster / gizle",
+                    "channel_prev" to "Önceki kanal",
+                    "channel_next" to "Sonraki kanal",
+                    "volume_up" to "Sesi artır",
+                    "volume_down" to "Sesi azalt",
+                    "tools" to "Araçlar menüsü",
+                    "back" to "Geri"
+                ).forEach { (action, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                        val assignedCode = remoteKeyMappings[action]
+                        Text(
+                            assignedCode?.let { android.view.KeyEvent.keyCodeToString(it).removePrefix("KEYCODE_") } ?: "Varsayılan",
+                            color = HayTextMuted,
+                            fontSize = 10.sp
+                        )
+                        TextButton(onClick = { keyCaptureAction = action }) { Text("Tuş ata") }
+                        if (assignedCode != null) {
+                            TextButton(onClick = {
+                                remoteKeyMappings = remoteKeyMappings - action
+                                prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
+                            }) { Text("Sıfırla") }
+                        }
+                    }
+                }
                 TextButton(onClick = {
                     runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
                         .onFailure { playbackError = "Bu yayında görüntü kalitesi seçimi desteklenmiyor." }
