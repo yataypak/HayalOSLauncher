@@ -25,3 +25,7 @@ dependencyResolutionManagement {
 rootProject.name = "HayalOS"
 include(":app")
 include(":updater")
+
+// OpenGateVPN's GPL-3.0 OpenVPN engine, pinned as a source submodule.
+include(":vpnLib")
+project(":vpnLib").projectDir = file("third_party/OpenGateVPN/vpnLib")
