@@ -2594,7 +2594,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
         return
     }
 
-    LiveTvExperience(
+    if (true) {
+        LiveTvExperience(
             entries = entries,
             sources = sources,
             programs = epgPrograms,
@@ -2674,6 +2675,360 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
 
             onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) }
         )
+    }
+
+    if (showCloudStreamRepoDialog) {
+        val (repoInputEnabled, repoInputGate) = rememberTvKeyboardGate()
+        AlertDialog(
+            onDismissRequest = { showCloudStreamRepoDialog = false },
+            title = { Text("CloudStream deposu ekle", color = Color.White, fontWeight = FontWeight.Bold) },
+            containerColor = themeColor(Color(0xFF182538), LocalTheme.current),
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("CloudStream repo.json adresini HTTPS olarak gir. HayalOS bu adresi CloudStream uygulamasına aktarır; eklentiler CloudStream içinde yönetilir.", color = Ink.muted, fontSize = 11.sp)
+                    OutlinedTextField(
+                        value = cloudStreamRepoUrl,
+                        onValueChange = { cloudStreamRepoUrl = it },
+                        readOnly = !repoInputEnabled,
+                        modifier = Modifier.fillMaxWidth().then(repoInputGate),
+                        singleLine = true,
+                        label = { Text("HTTPS depo adresi") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val raw = cloudStreamRepoUrl.trim()
+                    val parsed = runCatching { Uri.parse(raw) }.getOrNull()
+                    if (parsed != null && parsed.scheme.equals("https", true) && !parsed.host.isNullOrBlank()) {
+                        val hostPath = raw.removePrefix("https://").trimEnd('/')
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("cloudstreamrepo://$hostPath"))
+                        val opened = runCatching { context.startActivity(intent); true }.getOrDefault(false)
+                        if (!opened) {
+                            android.widget.Toast.makeText(context, "CloudStream bulunamadı. Depoyu eklemek için CloudStream'u yükle.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                        showCloudStreamRepoDialog = false
+                        cloudStreamRepoUrl = ""
+                    } else {
+                        android.widget.Toast.makeText(context, "Geçerli bir HTTPS depo adresi gir.", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("CloudStream'e aktar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCloudStreamRepoDialog = false }) { Text("İptal") }
+            }
+        )
+    }
+
+    if (showAddDialog) {
+        val (sourceInputEnabled, sourceInputGate) = rememberTvKeyboardGate()
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false; addError = "" },
+            title = { Text("IPTV kaynağı ekle", color = Color.White, fontWeight = FontWeight.Bold) },
+            containerColor = themeColor(Color(0xFF182538), LocalTheme.current),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
+            text = {
+                Column(
+                    Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = sourceType == "m3u", onClick = { sourceType = "m3u"; addError = "" })
+                        Text("M3U URL")
+                        RadioButton(selected = sourceType == "xtream", onClick = { sourceType = "xtream"; addError = "" })
+                        Text("Xtream")
+                        RadioButton(selected = sourceType == "json", onClick = { sourceType = "json"; addError = "" })
+                        Text("JSON")
+                        RadioButton(selected = sourceType == "stremio", onClick = { sourceType = "stremio"; addError = "" })
+                        Text("Stremio / Nuvio")
+                    }
+                    if (sourceType == "m3u") {
+                        Text("HAZIR KAYNAK KÜTÜPHANESİ", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                        Text("Canlı TV ayarlarında bulunan hazır kaynak adresleri burada toplandı. Birini seçtiğinde bağlantı kontrol ve onay ekranına geçilir.", color = Ink.muted, fontSize = 9.sp)
+                        val communitySources = listOf(
+                            Triple("IPTV-ORG • Dünya kanalları", "https://iptv-org.github.io/iptv/index.m3u", ""),
+                            Triple("IPTV-ORG • Türkiye kanalları", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
+                            Triple("IPTV-ORG • Spor", "https://iptv-org.github.io/iptv/categories/sports.m3u", ""),
+                            Triple("IPTV Nexus • Türkiye", "https://dearbulut.github.io/iptv/playlists/country/tr.m3u", ""),
+                            Triple("IPTV Nexus • Filmler", "https://dearbulut.github.io/iptv/playlists/vod/movies.m3u", ""),
+                            Triple("IPTV Nexus • Diziler", "https://dearbulut.github.io/iptv/playlists/vod/series.m3u", "")
+                        )
+                        communitySources.chunked(6).forEach { sourceRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                sourceRow.forEach { sourceChoice ->
+                                    FocusBox(Modifier.weight(1f).height(43.dp), RoundedCornerShape(8.dp), onClick = {
+                                        pendingCommunitySource = Triple("Açık kaynak • ${sourceChoice.first}", sourceChoice.second, sourceChoice.third)
+                                    }) { focused ->
+                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                            .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .24f) else Color.White.copy(alpha = .045f))
+                                            .border(1.dp, if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .09f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+                                            Text(sourceChoice.first, color = Color.White, fontSize = 8.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        }
+                                    }
+                                }
+                                repeat(6 - sourceRow.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                        Text("GitHub / GitLab bağlantısı veya kendi M3U adresin için aşağıdaki adres alanını kullanabilirsin.", color = Ink.muted, fontSize = 9.sp)
+                    }
+                    OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kaynak adı") }, singleLine = true)
+                    OutlinedTextField(
+                        value = sourceAddress,
+                        onValueChange = { sourceAddress = it; addError = "" },
+                        readOnly = !sourceInputEnabled,
+                        modifier = Modifier.fillMaxWidth().then(sourceInputGate),
+                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; "stremio" -> "Stremio / Nuvio uyumlu manifest.json adresi"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
+                        singleLine = sourceType != "json",
+                        minLines = if (sourceType == "json") 5 else 1,
+                        maxLines = if (sourceType == "json") 8 else 1
+                    )
+                    if (sourceType == "xtream") {
+                        OutlinedTextField(value = sourceUser, onValueChange = { sourceUser = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kullanıcı adı") }, singleLine = true)
+                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Şifre") }, singleLine = true)
+                    }
+                    Text("Gelişmiş kaynak seçenekleri", color = Ink.text, fontSize = 12.sp)
+                    OutlinedTextField(value = sourceEpgUrl, onValueChange = { sourceEpgUrl = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("XMLTV / EPG adresi (isteğe bağlı)") }, singleLine = true)
+                    OutlinedTextField(value = sourceUserAgent, onValueChange = { sourceUserAgent = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel User-Agent") }, singleLine = true)
+                    OutlinedTextField(value = sourceReferer, onValueChange = { sourceReferer = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Referer adresi") }, singleLine = true)
+                    OutlinedTextField(value = sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
+                    OutlinedTextField(value = sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Bağlantı zaman aşımı (5–60 sn)") }, singleLine = true)
+                    if (addError.isNotBlank()) Text(addError, color = themeColor(Color(0xFFFFB4A9), LocalTheme.current), fontSize = 11.sp)
+                    Text(
+                        when (sourceType) {
+                            "xtream" -> "Sunucu adresi ve kullanıcı bilgileri gir; tam player_api.php URL'sini de yapıştırabilirsin."
+                            "json" -> "JSON içeriği doğrudan kaydedilir; Dosya seç ile JSON dosyası da eklenebilir."
+                            "stremio" -> "Stremio protokolü uyumlu Nuvio eklentileri de eklenebilir. Katalog, afiş, tür ve açıklama verileri alınır. Özel Nuvio QuickJS eklentileri ve uygulamanın özel verileri otomatik okunmaz."
+                            else -> "M3U / M3U8 URL'si veya Dosya seç. Uzantısız Worker bağlantıları da denenir."
+                        },
+                        color = Ink.muted, fontSize = 10.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { saveSource() }) { Text("Kaydet") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showAddDialog = false
+                        filePicker.launch(arrayOf("audio/x-mpegurl", "application/x-mpegURL", "audio/mpegurl", "application/octet-stream", "*/*"))
+                    }) { Text("Dosya seç") }
+                    TextButton(onClick = { showAddDialog = false; addError = "" }) { Text("Vazgeç") }
+                }
+            }
+        )
+    }
+}
+
+private fun epgMatches(entry: IptvEntry, program: IptvProgram): Boolean =
+    (entry.sourceId.isBlank() || program.sourceId == entry.sourceId) &&
+        (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
+        else program.channelId.equals(entry.name.trim(), true))
+
+private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset: Int = 0): String {
+    if (entry.kind != "live" || programs.isEmpty()) return ""
+    val calendar = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_YEAR, dayOffset)
+    }
+    val dayStart = calendar.timeInMillis
+    calendar.add(Calendar.DAY_OF_YEAR, 1)
+    val dayEnd = calendar.timeInMillis
+    val matching = programs.filter {
+        epgMatches(entry, it) &&
+            it.startMillis < dayEnd && it.endMillis > dayStart
+    }.sortedBy { it.startMillis }
+    if (dayOffset == 0) {
+        val now = System.currentTimeMillis()
+        val current = matching.firstOrNull { now >= it.startMillis && now < it.endMillis }
+        val next = matching.firstOrNull { it.startMillis >= now }
+        return buildList {
+            current?.let { add("Şimdi: ${it.title}") }
+            next?.let { add("Sonra: ${it.title}") }
+        }.joinToString("  •  ")
+    }
+    return buildList {
+        matching.getOrNull(0)?.let { add("İlk: ${it.title}") }
+        matching.getOrNull(1)?.let { add("Sonra: ${it.title}") }
+    }.joinToString("  •  ")
+}
+
+@Composable
+private fun IptvEntryRow(
+    item: IptvEntry,
+    epgLine: String = "",
+    epgPrograms: List<IptvProgram> = emptyList(),
+    guideDayOffset: Int = 0,
+    allEntries: List<IptvEntry> = emptyList(),
+    favorite: Boolean,
+    onFavorite: () -> Unit,
+    onFocused: () -> Unit = {},
+    onClick: () -> Unit
+) {
+    val poster = item.kind == "movie" || item.kind == "series"
+    val accent = LocalTheme.current.hues.a
+    var focused by remember { mutableStateOf(false) }
+    var showDetails by remember { mutableStateOf(false) }
+    val todayPrograms = remember(item.id, epgPrograms, guideDayOffset) {
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_YEAR, guideDayOffset)
+        }
+        val dayStart = calendar.timeInMillis
+        calendar.add(Calendar.DAY_OF_YEAR, 1)
+        val dayEnd = calendar.timeInMillis
+        epgPrograms.filter {
+            ((item.epgId.isNotBlank() && it.channelId.equals(item.epgId, true)) ||
+                (item.epgId.isBlank() && it.channelId.equals(item.name.trim(), true))) &&
+                it.startMillis < dayEnd && it.endMillis > dayStart
+        }.sortedBy { it.startMillis }
+    }
+    val seriesEpisodes = allEntries.filter { it.kind == "episode" && it.seriesId == item.seriesId }
+    val seasonCount = seriesEpisodes.map { it.group }.filter { it.isNotBlank() }.distinct().size
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.CutCornerShape(12.dp))
+            .background(if (focused) accent.copy(alpha = .24f) else themeColor(Color(0xAA172438), LocalTheme.current))
+            .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .10f), androidx.compose.foundation.shape.CutCornerShape(12.dp))
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (item.logo.isNotBlank()) {
+            AsyncImage(
+                model = item.logo,
+                contentDescription = item.name,
+                modifier = Modifier.size(
+                    width = if (poster) 66.dp else 54.dp,
+                    height = if (poster) 94.dp else 54.dp
+                ).clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
+                    .background(themeColor(Color(0xFF162235), LocalTheme.current)),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                Modifier.size(width = if (poster) 66.dp else 54.dp, height = if (poster) 94.dp else 54.dp)
+                    .clip(RoundedCornerShape(if (poster) 8.dp else 12.dp))
+                    .background(themeColor(Color(0xFF162235), LocalTheme.current)),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.Icon(
+                    if (poster) Icons.Rounded.Movie else Icons.Rounded.LiveTv,
+                    null,
+                    tint = accent,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(item.name, color = Color.White, fontSize = 13.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
+            Text(item.group.ifBlank { if (poster) "Film / dizi" else "Canlı yayın" }, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 10.sp, maxLines = 1)
+            if (item.description.isNotBlank() && poster) {
+                Text(item.description, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 9.sp, maxLines = 2)
+            }
+            if (item.versionLabel.isNotBlank() && poster) {
+                Text(item.versionLabel, color = accent, fontSize = 9.sp, maxLines = 1)
+            }
+            if (epgLine.isNotBlank()) {
+                Text(epgLine, color = accent, fontSize = 9.sp, maxLines = 1)
+            }
+        }
+        FocusBox(Modifier.size(36.dp), RoundedCornerShape(10.dp), selected = showDetails, onClick = { showDetails = true }) { infoFocused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(Icons.Rounded.Info, contentDescription = "Tüm yayın / içerik bilgileri",
+                    tint = if (infoFocused || showDetails) accent else themeColor(Color(0xFFB8C4D3), LocalTheme.current))
+            }
+        }
+        FocusBox(Modifier.size(36.dp), RoundedCornerShape(10.dp), selected = favorite, onClick = onFavorite) { favoriteFocused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(Icons.Rounded.Favorite, contentDescription = "Favori",
+                    tint = if (favorite) LocalTheme.current.hues.a else if (favoriteFocused) Color.White else themeColor(Color(0xFFB8C4D3), LocalTheme.current))
+            }
+        }
+        androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = "Oynat", tint = accent)
+    }
+    if (showDetails) {
+        AlertDialog(
+            onDismissRequest = { showDetails = false },
+            containerColor = themeColor(Color(0xFF182538), LocalTheme.current),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (item.logo.isNotBlank()) AsyncImage(model = item.logo, contentDescription = item.name,
+                        modifier = Modifier.size(width = 58.dp, height = 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                    Column {
+                        Text(item.name, color = Ink.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(if (item.kind == "live") "GÜNLÜK YAYIN AKIŞI" else if (item.kind == "movie") "FİLM BİLGİLERİ" else "DİZİ BİLGİLERİ",
+                            color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            text = {
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (item.kind == "live") {
+                        val now = System.currentTimeMillis()
+                        if (todayPrograms.isEmpty()) {
+                            Text("Bu kanal için bugüne ait EPG programı bulunamadı.", color = Ink.muted, fontSize = 12.sp)
+                        }
+                        todayPrograms.forEach { program ->
+                            val isCurrent = now >= program.startMillis && now < program.endMillis
+                            val progress = ((now - program.startMillis).toFloat() /
+                                (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (isCurrent) accent.copy(alpha = .16f) else themeColor(Color(0x221B2B40), LocalTheme.current))
+                                .border(if (isCurrent) 1.5.dp else 1.dp,
+                                    if (isCurrent) accent.copy(alpha = .85f) else accent.copy(alpha = .16f),
+                                    RoundedCornerShape(12.dp))
+                                .padding(horizontal = 11.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.startMillis))} – ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(program.endMillis))}",
+                                        color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.weight(1f))
+                                    if (isCurrent) Text("ŞİMDİ YAYINDA", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                }
+                                Text(program.title, color = Ink.text, fontSize = 12.sp, fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium)
+                                if (isCurrent) {
+                                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp))
+                                        .background(accent.copy(alpha = .20f))) {
+                                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val type = item.genre.ifBlank { item.group }.ifBlank { "Tür bilgisi yok" }
+                        Text(type, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (item.imdbRating.isNotBlank()) Text("IMDb ★ ${item.imdbRating}", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        listOf("Yayın yılı" to item.releaseYear, "Yayın tarihi" to item.releaseDate, "Teknik / ses bilgisi" to item.versionLabel,
+                            "Yönetmen" to item.director, "Oyuncular" to item.cast, "IMDb kimliği" to item.imdbId)
+                            .filter { it.second.isNotBlank() }.forEach { (label, value) ->
+                                Text("$label: $value", color = Ink.text, fontSize = 11.sp)
+                            }
+                        if (item.kind == "series") {
+                            Text("Sezon: ${if (seasonCount > 0) seasonCount else "Kaynakta belirtilmemiş"}  •  Bölüm: ${if (seriesEpisodes.isNotEmpty()) seriesEpisodes.size else "Kaynakta belirtilmemiş"}",
+                                color = Ink.text, fontSize = 11.sp)
+                        }
+                        Text(item.description.ifBlank { "Özet bilgisi kaynakta bulunmuyor." }, color = Ink.muted, fontSize = 11.sp)
+                        Text("Afiş ve diğer bilgiler IPTV sağlayıcısının sunduğu verilerle sınırlıdır.", color = Ink.muted, fontSize = 9.sp)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDetails = false }) { Text("Kapat") } }
+        )
+    }
 }
 
 /** YouTube sayfa adreslerinden video kimliğini çıkarır; kanal/playlist sayfalarını tahmin etmez. */
