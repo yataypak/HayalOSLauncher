@@ -5,6 +5,7 @@ package com.hayalos.launcher
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.util.Rational
+import android.util.TypedValue
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -45,6 +46,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
@@ -234,6 +236,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var volume by remember { mutableFloatStateOf(1f) }
     var aspect by remember { mutableIntStateOf(0) }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
+    var subtitleTextSize by remember { mutableFloatStateOf(prefs.getFloat("subtitle_text_size", 18f).coerceIn(12f, 32f)) }
+    var subtitleTextColor by remember { mutableIntStateOf(prefs.getInt("subtitle_text_color", android.graphics.Color.WHITE)) }
     var controlsVisible by remember { mutableStateOf(true) }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
@@ -874,6 +878,18 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+                view.subtitleView?.apply {
+                    setApplyEmbeddedStyles(false)
+                    setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleTextSize)
+                    setStyle(CaptionStyleCompat(
+                        subtitleTextColor,
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                        CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                        android.graphics.Color.BLACK,
+                        null
+                    ))
                 }
             },
             modifier = Modifier.fillMaxSize()
@@ -1607,6 +1623,24 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         prefs.edit().putBoolean("start_with_favorites", enabled).apply()
                         if (enabled && channels.any { IptvVault.isFavorite(favorites, it.id, it.sourceId) }) category = "Favoriler"
                     })
+                }
+                Text("Altyazı boyutu: ${subtitleTextSize.toInt()} sp", color = Color.White)
+                Slider(value = subtitleTextSize, onValueChange = {
+                    subtitleTextSize = it
+                    prefs.edit().putFloat("subtitle_text_size", it).apply()
+                }, valueRange = 12f..32f)
+                Text("Altyazı rengi", color = Color.White)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "Beyaz" to android.graphics.Color.WHITE,
+                        "Sarı" to android.graphics.Color.YELLOW,
+                        "Camgöbeği" to android.graphics.Color.CYAN
+                    ).forEach { (label, colorValue) ->
+                        FilterChip(selected = subtitleTextColor == colorValue, onClick = {
+                            subtitleTextColor = colorValue
+                            prefs.edit().putInt("subtitle_text_color", colorValue).apply()
+                        }, label = { Text(label) })
+                    }
                 }
                 Text("Kategori görünürlüğü", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 categoryItems.filter { it.title !in setOf("Tümü", "Favoriler") }.forEach { item ->
