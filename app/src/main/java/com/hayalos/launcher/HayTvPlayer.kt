@@ -201,7 +201,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     LaunchedEffect(shownChannels, currentChannel?.id, currentChannel?.sourceId) {
         browseChannelIndex = selectedChannelPosition
     }
-    val firstVisibleChannel = (selectedChannelPosition - 3).coerceIn(0, (shownChannels.size - 8).coerceAtLeast(0))
+    val firstVisibleChannel = (browseChannelIndex - 3).coerceIn(0, (shownChannels.size - 8).coerceAtLeast(0))
     val visibleChannels = shownChannels.drop(firstVisibleChannel).take(8)
 
     fun setMediaMode(mode: String) {
