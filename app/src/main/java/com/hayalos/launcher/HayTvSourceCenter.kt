@@ -75,6 +75,7 @@ internal fun HayTvSourceCenter(
     var search by remember { mutableStateOf("") }
     var sourceName by remember { mutableStateOf("Kişisel IPTV Kaynağım") }
     var address by remember { mutableStateOf("") }
+    var customFormat by remember { mutableStateOf("m3u") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var epg by remember { mutableStateOf("") }
@@ -162,6 +163,13 @@ internal fun HayTvSourceCenter(
                             Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isFile -> "M3U, M3U8, JSON, TXT veya ZIP biçimindeki dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8, JSON veya tekil HLS/DASH yayın adresi ekleyebilirsin." }, color = muted, fontSize = 12.sp)
                             OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
                                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line))
+                            if (section == "M3U / URL") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("m3u" to "M3U", "url" to "Tekil URL", "json" to "JSON", "stremio" to "Stremio").forEach { (value, label) ->
+                                        FilterChip(selected = customFormat == value, onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
+                                    }
+                                }
+                            }
                             if (isFile) {
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(panel).border(1.dp, line, RoundedCornerShape(14.dp)).clickable(onClick = onPickFile).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.FolderOpen, null, tint = accent)
@@ -218,7 +226,7 @@ internal fun HayTvSourceCenter(
             "Xtream" -> "xtream"
             "Dosya" -> "file"
             "GitHub / GitLab" -> if (address.substringBefore("?").endsWith(".json", true)) "json" else "m3u"
-            else -> if (address.trimStart().startsWith("{") || address.trimStart().startsWith("[")) "json" else if (address.contains(".m3u", true) || address.contains("playlist", true)) "m3u" else "url"
+            else -> customFormat
         }
         val url = if (section == "Dosya") selectedFileUri else address.trim()
         AlertDialog(onDismissRequest = { customConsent = false }, containerColor = Color(0xFF171522),
