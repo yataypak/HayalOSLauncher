@@ -63,7 +63,37 @@ private val hayTvReadySources = listOf(
         "Proje, yalnızca hak sahiplerinin ücretsiz sunduğu akışlara bağlantı verdiğini ve kanal başına hukuki dayanak/kanıt yayımladığını bildirir. HayalOS dış kaynağı ayrıca denetleyemez.", icon = Icons.Rounded.GppGood),
     HayTvReadySource("gitlab-iptv-org", "IPTV-Org • GitLab arşivi", "Ülke ve kategoriye göre topluluk yayın listeleri", "Topluluk listeleri",
         "https://iptv-org.gitlab.io/iptv/index.country.m3u", "gitlab.com/iptv-org/iptv",
-        "Bu arşiv kullanıcı katkılı yayın bağlantıları içerir. Depoda bulunması veya ücretsiz erişim, her kanalın yeniden kullanım hakkını kanıtlamaz. İçe aktarmadan önce kanalın yayıncı koşullarını ayrıca doğrula.", icon = Icons.Rounded.Code)
+        "Bu arşiv kullanıcı katkılı yayın bağlantıları içerir. Depoda bulunması veya ücretsiz erişim, her kanalın yeniden kullanım hakkını kanıtlamaz. İçe aktarmadan önce kanalın yayıncı koşullarını ayrıca doğrula.", icon = Icons.Rounded.Code),
+    HayTvReadySource("iptv-org-world", "IPTV-Org • Dünya listesi", "Küresel yayın kataloğu; ülke ve dil etiketleri", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/index.m3u", "github.com/iptv-org/iptv",
+        "Topluluk tarafından derlenen bağlantı listesidir. Kanalın erişilebilir olması yayın hakkı vermez; bölgesel kısıtları ve yayıncı şartlarını kontrol et.", icon = Icons.Rounded.Public),
+    HayTvReadySource("iptv-org-country", "IPTV-Org • Ülkelere göre", "Ülke bazında ayrılmış yayın listeleri", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/index.country.m3u", "github.com/iptv-org/iptv",
+        "Ülke etiketlerine göre gruplanmış topluluk listesidir. Her akışın yasal durumu ayrıca doğrulanmalıdır.", icon = Icons.Rounded.Flag),
+    HayTvReadySource("iptv-org-language", "IPTV-Org • Dillere göre", "Yayın diline göre düzenlenmiş küresel liste", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/index.language.m3u", "github.com/iptv-org/iptv",
+        "Dil etiketlerine göre gruplanmış topluluk listesidir; belirli bir ülkedeki kanallarla sınırlı değildir.", icon = Icons.Rounded.Language),
+    HayTvReadySource("iptv-org-category", "IPTV-Org • Kategoriler", "Haber, spor, belgesel, müzik ve diğer kategoriler", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/index.category.m3u", "github.com/iptv-org/iptv",
+        "Kategori bazlı topluluk listesidir. Üçüncü taraf akışların kullanılabilirliği ve yayın hakları değişebilir.", icon = Icons.Rounded.Category),
+    HayTvReadySource("iptv-org-news", "IPTV-Org • Haber", "Haber kategorisindeki yayınlar", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/categories/news.m3u", "github.com/iptv-org/iptv",
+        "Kategori filtresidir; yalnızca yayıncı tarafından ücretsiz ve bulunduğun bölgede izlenmesine izin verilen akışları kullan.", icon = Icons.Rounded.Newspaper),
+    HayTvReadySource("iptv-org-sports", "IPTV-Org • Spor", "Spor kategorisindeki yayınlar", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/categories/sports.m3u", "github.com/iptv-org/iptv",
+        "Kategori filtresidir; spor yayınları için bölgesel ve abonelik kısıtları olabilir.", icon = Icons.Rounded.Sports),
+    HayTvReadySource("iptv-org-docs", "IPTV-Org • Belgesel", "Belgesel kategorisindeki yayınlar", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/categories/documentary.m3u", "github.com/iptv-org/iptv",
+        "Kategori filtresidir; her kanalın yayın ve kullanım koşulları geçerlidir.", icon = Icons.Rounded.Explore),
+    HayTvReadySource("iptv-org-kids", "IPTV-Org • Çocuk", "Çocuk ve aile kategorisindeki yayınlar", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/categories/kids.m3u", "github.com/iptv-org/iptv",
+        "Kategori filtresidir; içerik sınıflandırması kaynak topluluğundan gelir, ebeveyn denetimi yerine geçmez.", icon = Icons.Rounded.ChildCare),
+    HayTvReadySource("iptv-org-music", "IPTV-Org • Müzik", "Müzik kategorisindeki yayınlar", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/categories/music.m3u", "github.com/iptv-org/iptv",
+        "Kategori filtresidir; yayıncıların bölgesel erişim ve kullanım şartları geçerlidir.", icon = Icons.Rounded.MusicNote),
+    HayTvReadySource("iptv-org-movies", "IPTV-Org • Film", "Film kategorisindeki yayınlar", "Topluluk listeleri",
+        "https://iptv-org.github.io/iptv/categories/movies.m3u", "github.com/iptv-org/iptv",
+        "Bu liste film kategorisindeki akış bağlantılarını toplar; telif veya izleme izni garantisi vermez.", icon = Icons.Rounded.Movie)
 )
 
 @Composable
@@ -174,13 +204,21 @@ internal fun HayTvSourceCenter(
                         val isRepo = section == "GitHub / GitLab"
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                             Text(when { isXtream -> "Xtream hesabını bağla"; isStalker -> "Stalker / MAG portalını bağla"; isFile -> "Cihazından liste dosyası ekle"; isRepo -> "GitHub / GitLab veya başka depo bağlantısı"; else -> "Kendi yayın adresini ekle" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isStalker -> "Portal adresini ve sağlayıcının cihazına tanımladığı MAC adresini gir. Yalnızca yetkili olduğun portalı kullan."; isFile -> "M3U, M3U8, JSON, TXT veya ZIP biçimindeki dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8, JSON veya tekil HLS/DASH yayın adresi ekleyebilirsin." }, color = muted, fontSize = 12.sp)
+                            Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isStalker -> "Portal adresini ve sağlayıcının cihazına tanımladığı MAC adresini gir. Yalnızca yetkili olduğun portalı kullan."; isFile -> "M3U, M3U8, JSON, TXT veya ZIP biçimindeki dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8 oynatma listesi, JSON/TXT katalogu veya tekil HLS (.m3u8) ve MPEG-DASH (.mpd) yayın bağlantısı ekleyebilirsin." }, color = muted, fontSize = 12.sp)
                             OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
                                 colors = fieldColors)
                             if (section == "M3U / URL") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("m3u" to "M3U", "url" to "Tekil URL", "json" to "JSON", "stremio" to "Stremio").forEach { (value, label) ->
-                                        FilterChip(selected = customFormat == value, onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
+                                    listOf(
+                                        "m3u" to "M3U / M3U8",
+                                        "url" to "Tekil yayın",
+                                        "url" to "HLS",
+                                        "url" to "DASH",
+                                        "json" to "JSON",
+                                        "m3u" to "TXT listesi",
+                                        "stremio" to "Stremio"
+                                    ).forEach { (value, label) ->
+                                        FilterChip(selected = customFormat == value && label !in setOf("HLS", "DASH", "TXT listesi"), onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
                                     }
                                 }
                             }
@@ -209,7 +247,7 @@ internal fun HayTvSourceCenter(
                                 Text("Stalker portal sürümüne ve sağlayıcı MAC yetkisine bağlıdır. Her portal aynı MAG API uç noktalarını sunmayabilir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             }
                             OutlinedTextField(value = epg, onValueChange = { epg = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true, colors = fieldColors)
-                            if (isRepo) Text("GitHub 'blob' ve GitLab '-/blob' dosya bağlantıları içe aktarımda ham dosya adresine dönüştürülür.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
+                            if (isRepo) Text("GitHub blob/raw, GitLab -/blob/-/raw ve desteklenen kısa depo/dosya yolları içe aktarımda ham dosya adresine dönüştürülür. Depodaki M3U, M3U8, JSON veya TXT dosyasının doğrudan dosya bağlantısını kullan.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { customConsent = true }, enabled = !loading && (if (isFile) selectedFileUri.startsWith("content://") else address.isNotBlank()) && (!isXtream || (username.isNotBlank() && password.isNotBlank())) && (!isStalker || username.isNotBlank()),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF704CC5))) {
