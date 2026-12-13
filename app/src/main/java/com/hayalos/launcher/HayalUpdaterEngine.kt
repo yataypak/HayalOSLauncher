@@ -122,12 +122,27 @@ internal object HayalUpdaterEngine {
                 ) {
                     onProgress(80)
                 } else {
+                    // A previous interrupted attempt may have left a full-length but corrupt .part.
+                    // Such a file cannot be resumed with Range (its offset is already at EOF).
+                    // Validate it once, then discard it and restart cleanly if its digest is wrong.
+                    if (partialApk.isFile && partialApk.length() >= release.apkSize) {
+                        val completePartIsValid = partialApk.length() == release.apkSize &&
+                            HayalUpdateManager.sha256(partialApk).equals(release.sha256, ignoreCase = true)
+                        if (completePartIsValid) {
+                            require(partialApk.renameTo(apk)) { "Doğrulanmış APK tamamlandı ancak dosya kaydedilemedi." }
+                            onProgress(80)
+                        } else {
+                            partialApk.delete()
+                        }
+                    }
+                    if (!apk.isFile) {
                     HayalUpdateManager.downloadVerifiedApk(release, partialApk) { percent ->
                         onProgress(percent)
                         HayalUpdateManager.recordHistory(context, release, "downloading", "APK indiriliyor.", percent)
                         HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", "$percent% • ${release.tag}", percent, true)
                     }
                     require(partialApk.renameTo(apk)) { "İndirilen APK tamamlandı ancak dosya kaydedilemedi." }
+                    }
                 }
                 require(apk.isFile && apk.length() == release.apkSize) {
                     "İndirilen APK boyutu yayın bilgisiyle eşleşmiyor."
