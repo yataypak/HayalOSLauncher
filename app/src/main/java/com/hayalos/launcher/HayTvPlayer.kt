@@ -2050,10 +2050,7 @@ private fun HayTvMultiViewDialog(
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (columnIndex in 0..1) {
                             val slotIndex = rowIndex * 2 + columnIndex
-                            if (slotCount == 2 && columnIndex == 1) {
-                                Spacer(Modifier.weight(1f))
-                            } else {
-                                key(slotIndex) {
+                            key(slotIndex) {
                                     val selectedId = selectedIds.getOrNull(slotIndex).orEmpty()
                                     val entry = entries.firstOrNull { it.id == selectedId } ?: entries.getOrNull(slotIndex)
                                     var menuOpen by remember { mutableStateOf(false) }
@@ -2107,7 +2104,6 @@ private fun HayTvMultiViewDialog(
                                         )
                                     }
                                 }
-                            }
                         }
                     }
                     if (rowIndex == 0 && slotCount == 4) Spacer(Modifier.height(8.dp))
