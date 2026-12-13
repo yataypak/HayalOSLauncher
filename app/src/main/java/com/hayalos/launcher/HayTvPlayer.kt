@@ -2724,7 +2724,17 @@ private fun HayTvMultiViewDialog(
                                         val listener = object : Player.Listener {
                                             override fun onPlayerError(error: PlaybackException) {
                                                 tileError = true
-                                                tileErrorMessage = error.message?.take(100).orEmpty()
+                                                val detail = error.message.orEmpty().lowercase(Locale.ROOT)
+                                                tileErrorMessage = when {
+                                                    detail.contains("behind live window") -> "Canlı yayın akışı yenilenmeli."
+                                                    detail.contains("404") || detail.contains("403") || detail.contains("http") ->
+                                                        "Yayın kaynağına erişilemiyor."
+                                                    detail.contains("decoder") || detail.contains("decode") ->
+                                                        "Bu yayın biçimi cihazda açılamıyor."
+                                                    detail.contains("timeout") || detail.contains("timed out") ->
+                                                        "Bağlantı zaman aşımına uğradı."
+                                                    else -> "Yayın oynatılamadı. Kaynağı veya internet bağlantısını kontrol edin."
+                                                }
                                                 tileBuffering = false
                                             }
                                             override fun onPlaybackStateChanged(playbackState: Int) {
