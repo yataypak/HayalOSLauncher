@@ -65,6 +65,7 @@ internal fun LiveTvExperience(
     var route by remember { mutableStateOf(if(settingsOnly) LiveRoute.SETTINGS else LiveRoute.HOME) }
     var search by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("Tümü") }
+    var homeChannelGroup by remember { mutableStateOf("Tümü") }
     var sourceFilter by remember { mutableStateOf("Tümü") }
     var sortAscending by remember { mutableStateOf(true) }
     var previewKey by remember { mutableStateOf("") }
@@ -170,7 +171,7 @@ internal fun LiveTvExperience(
                 else -> true
             }
             kind && (search.isBlank() || e.name.contains(search, true) || e.group.contains(search, true)) &&
-                (group == "Tümü" || e.group.equals(group, true)) &&
+                (group == "Tümü" || e.group.ifBlank { "Diğer" }.equals(group, true)) &&
                 (sourceFilter == "Tümü" || e.sourceId == sourceFilter)
         }
         if (sortAscending) filtered.sortedBy { it.name.lowercase() } else filtered.sortedByDescending { it.name.lowercase() }
@@ -195,6 +196,9 @@ internal fun LiveTvExperience(
         else -> ""
     }
     val categoryGroups = remember(groups, route) { groups.filter { it != "Tümü" } }
+    val homeChannels = remember(entries) { entries.filter { it.kind == "live" } }
+    val homeChannelGroups = remember(homeChannels) { listOf("Tümü") + homeChannels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
+    val homeVisibleChannels = remember(homeChannels, homeChannelGroup) { if (homeChannelGroup == "Tümü") homeChannels.take(8) else homeChannels.filter { it.group.ifBlank { "Diğer" }.equals(homeChannelGroup, true) }.take(8) }
     val selectedItem = visible.firstOrNull { it.sourceId + "|" + it.id == previewKey } ?: visible.firstOrNull()
     val pageBg = themeColor(Color(0xFF080D18), LocalTheme.current)
     val panelBg = themeColor(Color(0xFF111B2B), LocalTheme.current)
@@ -268,14 +272,18 @@ internal fun LiveTvExperience(
                                     Spacer(Modifier.weight(1f))
                                     LiveAction("TÜMÜ", Icons.Rounded.ChevronRight, accent) { route = LiveRoute.LIVE }
                                 }
-                                val homeChannels = entries.filter { it.kind == "live" }.take(8)
                                 if (homeChannels.isEmpty()) {
                                     LiveEmpty("Henüz kanal yok", "Hazır açık yayın listelerinden birini ekleyerek başlayabilirsin.", "KAYNAK EKLE") {
                                         route = LiveRoute.SOURCES; showReadySourcePicker = true
                                     }
                                 } else {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        homeChannelGroups.forEach { category ->
+                                            LiveChip(category.uppercase(), homeChannelGroup == category, accent) { homeChannelGroup = category }
+                                        }
+                                    }
                                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        items(homeChannels, key = { it.sourceId + "|" + it.id + "|" + it.kind + "|" + it.seriesId }) { item ->
+                                        items(homeVisibleChannels, key = { it.sourceId + "|" + it.id + "|" + it.kind + "|" + it.seriesId }) { item ->
                                             FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { onPlay(item) }) { focused ->
                                                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
