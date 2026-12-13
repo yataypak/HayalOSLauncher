@@ -58,6 +58,21 @@ private val HayTextMuted = Color(0xFFD0D1DA)
 
 private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0)
 
+private fun hayLiveCategoryMatches(entry: IptvEntry, selected: String): Boolean {
+    val group = entry.group.lowercase(Locale("tr", "TR"))
+    return when (selected) {
+        "Ulusal" -> listOf("ulusal", "national", "genel", "ulke").any { group.contains(it) }
+        "Spor" -> listOf("spor", "sport", "beinsport", "tivibu sport").any { group.contains(it) }
+        "Film" -> listOf("film", "movie", "cinema").any { group.contains(it) }
+        "Dizi" -> listOf("dizi", "series", "tv show").any { group.contains(it) }
+        "Belgesel" -> listOf("belgesel", "documentary").any { group.contains(it) }
+        "Çocuk" -> listOf("çocuk", "cocuk", "kids", "children").any { group.contains(it) }
+        "Müzik" -> listOf("müzik", "muzik", "music").any { group.contains(it) }
+        "Yerel" -> listOf("yerel", "local", "regional").any { group.contains(it) }
+        else -> false
+    }
+}
+
 private fun hayCategoryIcon(title: String, mode: String): ImageVector {
     val key = title.lowercase(Locale("tr", "TR"))
     return when {
@@ -140,7 +155,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                             when (title) {
                                 "Tümü" -> true
                                 "Favoriler" -> IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-                                else -> true
+                                else -> hayLiveCategoryMatches(entry, title)
                             }
                         })
                 }
@@ -168,20 +183,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     fun belongsToCategory(entry: IptvEntry, selected: String): Boolean {
         if (selected == "Tümü") return true
         if (selected == "Favoriler") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-        if (mediaMode == "live") {
-            val group = entry.group.lowercase(Locale("tr", "TR"))
-            return when (selected) {
-                "Ulusal" -> listOf("ulusal", "national", "genel", "ulke").any { group.contains(it) }
-                "Spor" -> listOf("spor", "sport", "beinsport", "tivibu sport").any { group.contains(it) }
-                "Film" -> listOf("film", "movie", "cinema").any { group.contains(it) }
-                "Dizi" -> listOf("dizi", "series", "tv show").any { group.contains(it) }
-                "Belgesel" -> listOf("belgesel", "documentary").any { group.contains(it) }
-                "Çocuk" -> listOf("çocuk", "cocuk", "kids", "children").any { group.contains(it) }
-                "Müzik" -> listOf("müzik", "muzik", "music").any { group.contains(it) }
-                "Yerel" -> listOf("yerel", "local", "regional").any { group.contains(it) }
-                else -> false
-            }
-        }
+        if (mediaMode == "live") return hayLiveCategoryMatches(entry, selected)
         return entry.group.contains(selected, true) || entry.genre.contains(selected, true)
     }
 
