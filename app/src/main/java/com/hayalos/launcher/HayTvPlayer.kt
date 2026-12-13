@@ -2857,6 +2857,7 @@ private fun HayTvMultiViewDialog(
                                                 color = Color.White, fontSize = 9.sp
                                             )
                                         }
+                                        if (entry != null && streamPlayer != null) {
                                         Row(
                                             modifier = Modifier.align(Alignment.BottomStart)
                                                 .padding(6.dp)
@@ -2944,6 +2945,7 @@ private fun HayTvMultiViewDialog(
                                                     }
                                                 }
                                             }
+                                        }
                                         }
                                         if (tileError) {
                                             Column(
