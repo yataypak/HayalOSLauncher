@@ -2445,6 +2445,8 @@ private fun HayTvMultiViewDialog(
                     }
                     FilterChip(selected = slotCount == 2, onClick = { slotCount = 2; maximizedSlot = -1 }, label = { Text("2 ekran") })
                     Spacer(Modifier.width(6.dp))
+                    FilterChip(selected = slotCount == 3, onClick = { slotCount = 3; maximizedSlot = -1 }, label = { Text("3 ekran") })
+                    Spacer(Modifier.width(6.dp))
                     FilterChip(selected = slotCount == 4, onClick = { slotCount = 4; maximizedSlot = -1 }, label = { Text("4 ekran") })
                     TextButton(onClick = { allMuted = !allMuted }) {
                         Text(if (allMuted) "Tüm sesi aç" else "Tüm sesi kapat", color = if (allMuted) HayPurpleBright else Color.White, fontSize = 10.sp)
@@ -2487,8 +2489,16 @@ private fun HayTvMultiViewDialog(
                                                 val targetSlot = when (event.key) {
                                                     Key.DirectionLeft -> if (slotIndex % 2 == 1) slotIndex - 1 else -1
                                                     Key.DirectionRight -> if (slotIndex % 2 == 0 && slotIndex + 1 < slotCount) slotIndex + 1 else -1
-                                                    Key.DirectionUp -> if (slotCount == 4 && slotIndex >= 2) slotIndex - 2 else -1
-                                                    Key.DirectionDown -> if (slotCount == 4 && slotIndex < 2) slotIndex + 2 else -1
+                                                    Key.DirectionUp -> when {
+                                                        slotCount == 4 && slotIndex >= 2 -> slotIndex - 2
+                                                        slotCount == 3 && slotIndex == 2 -> 0
+                                                        else -> -1
+                                                    }
+                                                    Key.DirectionDown -> when {
+                                                        slotCount == 4 && slotIndex < 2 -> slotIndex + 2
+                                                        slotCount == 3 && slotIndex < 2 -> 2
+                                                        else -> -1
+                                                    }
                                                     else -> -1
                                                 }
                                                 if (targetSlot in 0 until slotCount) {
