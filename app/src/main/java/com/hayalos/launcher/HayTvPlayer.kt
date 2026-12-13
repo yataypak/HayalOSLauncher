@@ -2026,7 +2026,7 @@ private fun HayTvMultiViewDialog(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    var slotCount by remember { mutableIntStateOf(4) }
+    var slotCount by remember { mutableIntStateOf(2) }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     LaunchedEffect(entries, initialEntry?.id) {
         selectedIds.clear()
