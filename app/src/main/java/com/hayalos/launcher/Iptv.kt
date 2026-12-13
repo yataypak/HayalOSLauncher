@@ -2594,8 +2594,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
         return
     }
 
-    if (true) {
-        LiveTvExperience(
+    LiveTvExperience(
             entries = entries,
             sources = sources,
             programs = epgPrograms,
@@ -2745,7 +2744,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                     }
                     if (sourceType == "m3u") {
                         Text("HAZIR KAYNAK KÜTÜPHANESİ", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-                        Text("Canlı TV ayarlarında bulunan hazır kaynak adresleri burada toplandı. Birini seçtiğinde bağlantı kontrol ve onay ekranına geçilir.", color = Ink.muted, fontSize = 9.sp)
+                        Text("Hazır kaynaklardan birini seçebilir veya kendi yayın bağlantını ekleyebilirsin. Seçilen kaynak bağlantı kontrolünden sonra kaydedilir.", color = Ink.muted, fontSize = 9.sp)
                         val communitySources = listOf(
                             Triple("IPTV-ORG • Dünya kanalları", "https://iptv-org.github.io/iptv/index.m3u", ""),
                             Triple("IPTV-ORG • Türkiye kanalları", "https://iptv-org.github.io/iptv/countries/tr.m3u", "https://iptv-org.github.io/epg/guides/tr.xml"),
