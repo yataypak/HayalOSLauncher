@@ -29,8 +29,6 @@ import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
@@ -61,7 +59,6 @@ internal data class HayalUpdateCheck(
 
 internal object HayalUpdateManager {
     private const val PREFS = "hayalos_update"
-    private const val API_URL = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page="
     private const val MAX_APK_BYTES = 350L * 1024L * 1024L
     private const val MAX_CATALOG_BYTES = 8 * 1024 * 1024
     private const val WORK_NAME = "hayalos_update_check_v2"
@@ -70,7 +67,6 @@ internal object HayalUpdateManager {
     private const val LEGACY_STARTUP_WORK_NAME = "hayalos_github_release_watch_startup"
     private const val NOTIFICATION_CHANNEL = "hayalos_updates_v2"
     private const val INSTALL_NOTIFICATION_CHANNEL = "hayalos_install_v2"
-    private val installMutex = Mutex()
     private val allowedIntervals = setOf(15, 30, 60, 180, 360, 720, 1440)
 
     fun compareVersions(left: String, right: String): Int {
@@ -104,6 +100,7 @@ internal object HayalUpdateManager {
                 // CI publishes APKs under the HayalOS product filename; retain legacy names too.
                 val expectedAssetNames = setOf(
                     if (debugChannel) "HayalOS-debug-$releaseVersion-ci.$run.apk" else "HayalOS-$releaseVersion-ci.$run.apk",
+                    if (debugChannel) "HayalOS-latest-debug.apk" else "HayalOS-latest.apk",
                     if (debugChannel) "app-debug.apk" else "app-release.apk"
                 )
                 var selected: HayalUpdateRelease? = null
@@ -155,102 +152,121 @@ internal object HayalUpdateManager {
         }
     }
 
+    /**
+     * Reads one deterministic release-channel endpoint instead of scanning hundreds of
+     * historical CI releases. The workflow maintains the two moving aliases:
+     *   latest       -> signed production/CI APK
+     *   latest-debug -> signed debug APK
+     *
+     * The alias release title is the canonical version contract, e.g.
+     * "HayalOS 4.4.0-ci.1839" or "HayalOS 4.4.0-debug.1839".
+     * APK assets still carry GitHub's SHA-256 digest and are re-verified before install.
+     */
     private fun requestCatalog(context: Context, channel: String): Pair<JSONArray, Boolean> {
+        require(channel == "ci" || channel == "debug") { "Bilinmeyen güncelleme kanalı." }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val merged = JSONArray()
-        val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-" + Regex.escape(channel) + "\\.([0-9]+)$")
-        var foundUsableChannelRelease = false
-
-        // A page is considered complete only when it contains a release for this
-        // install channel AND that release has the exact expected, uploaded,
-        // SHA-256-addressable APK. A tag without its APK must not stop pagination.
+        val alias = if (channel == "debug") "latest-debug" else "latest"
+        val endpoint = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases/tags/$alias"
+        val cachedRaw = prefs.getString("v3_release_catalog", null)
+        val cachedChannel = prefs.getString("v3_release_catalog_channel", "")
+        val cachedEtag = prefs.getString("v3_release_catalog_etag_$channel", null)
+        val cachedCatalog = if (cachedChannel == channel) runCatching { JSONArray(cachedRaw.orEmpty()) }.getOrNull() else null
         try {
-            for (page in 1..10) {
-                var connection: HttpURLConnection? = null
-                try {
-                    val active = (URL(API_URL + page).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 12000
-                        readTimeout = 18000
-                        instanceFollowRedirects = false
-                        useCaches = false
-                        setRequestProperty("Accept", "application/vnd.github+json")
-                        setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                        setRequestProperty("User-Agent", "HayalOS-Updater/5")
-                        setRequestProperty("Cache-Control", "no-cache, no-store")
-                        setRequestProperty("Pragma", "no-cache")
-                    }
-                    connection = active
-                    val code = active.responseCode
-                    if (code == 403 || code == 429) {
-                        throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Son kayıtlı yayın bilgisi deneniyor.")
-                    }
-                    require(code == HttpURLConnection.HTTP_OK) {
-                        "GitHub yayın kataloğu alınamadı (HTTP $code, sayfa $page)."
-                    }
-                    val body = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    require(body.length in 2..MAX_CATALOG_BYTES) {
-                        "GitHub yayın kataloğu boş veya beklenenden büyük."
-                    }
-                    val parsed = JSONArray(body)
-                    for (index in 0 until parsed.length()) {
-                        val item = parsed.optJSONObject(index) ?: continue
-                        merged.put(item)
-                        if (item.optBoolean("draft", false)) continue
-                        val tag = item.optString("tag_name").trim()
-                        val match = tagPattern.matchEntire(tag) ?: continue
-                        val version = match.groupValues.getOrNull(1) ?: continue
-                        val run = match.groupValues.getOrNull(2) ?: continue
-                        val expectedName = if (channel == "debug") {
-                            "HayalOS-debug-$version-ci.$run.apk"
-                        } else {
-                            "HayalOS-$version-ci.$run.apk"
-                        }
-                        val assets = item.optJSONArray("assets") ?: continue
-                        for (assetIndex in 0 until assets.length()) {
-                            val asset = assets.optJSONObject(assetIndex) ?: continue
-                            val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
-                            if (asset.optString("name") == expectedName &&
-                                asset.optString("state") == "uploaded" &&
-                                asset.optLong("size", 0L) in 1L..MAX_APK_BYTES &&
-                                digest.matches(Regex("[a-f0-9]{64}")) &&
-                                isTrustedAsset(asset.optString("browser_download_url")) &&
-                                isTrustedReleasePage(item.optString("html_url"))
-                            ) {
-                                foundUsableChannelRelease = true
-                                break
-                            }
-                        }
-                        if (foundUsableChannelRelease) break
-                    }
-                    if (foundUsableChannelRelease || parsed.length() < 100) break
-                } finally {
-                    connection?.disconnect()
+            val active = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 12000
+                readTimeout = 18000
+                instanceFollowRedirects = false
+                useCaches = false
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                setRequestProperty("User-Agent", "HayalOS-Updater/6")
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
+                if (!cachedEtag.isNullOrBlank() && cachedCatalog?.length() == 1) {
+                    setRequestProperty("If-None-Match", cachedEtag)
                 }
             }
-            require(foundUsableChannelRelease) {
-                "Bu kurulum kanalı için doğrulanmış APK bulunamadı. Yayın sayfaları tarandı."
+            try {
+                val code = active.responseCode
+                if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                    val unchanged = cachedCatalog
+                        ?: throw IllegalStateException("GitHub katalogı değişmedi yanıtı verdi ancak yerel doğrulanmış kayıt bulunamadı.")
+                    prefs.edit().putLong("v3_release_catalog_saved_at", System.currentTimeMillis()).apply()
+                    return unchanged to true
+                }
+                if (code == 403 || code == 429) {
+                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Biraz sonra tekrar dene.")
+                }
+                require(code == HttpURLConnection.HTTP_OK) {
+                    if (code == HttpURLConnection.HTTP_NOT_FOUND) "Güncelleme kanalı henüz yayınlanmamış ($alias)."
+                    else "Güncelleme kataloğu alınamadı (HTTP $code)."
+                }
+                val raw = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                require(raw.length in 2..MAX_CATALOG_BYTES) { "Güncelleme kataloğu boş veya beklenenden büyük." }
+                val release = org.json.JSONObject(raw)
+                require(!release.optBoolean("draft", true)) { "Güncelleme yayını henüz taslak durumda." }
+
+                val title = release.optString("name").trim()
+                val versionMatch = Regex("^HayalOS\\s+(\\d+(?:\\.\\d+){1,3}-(?:ci|debug)\\.\\d+)$")
+                    .matchEntire(title)
+                    ?: throw IllegalStateException("Yayın sürüm başlığı geçersiz. Beklenen: HayalOS 4.4.0-$channel.numara")
+                val version = versionMatch.groupValues[1]
+                require(version.substringAfterLast('-').substringBefore('.') == channel) {
+                    "Yayın kanalı kurulu uygulama kanalıyla eşleşmiyor."
+                }
+                val run = version.substringAfterLast('.').toLongOrNull()
+                    ?: throw IllegalStateException("Yayın derleme numarası okunamadı.")
+                require(run > 0L) { "Yayın derleme numarası geçersiz." }
+
+                val expectedAsset = if (channel == "debug") "HayalOS-latest-debug.apk" else "HayalOS-latest.apk"
+                val assets = release.optJSONArray("assets") ?: org.json.JSONArray()
+                var validAsset: org.json.JSONObject? = null
+                for (index in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(index) ?: continue
+                    val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
+                    if (asset.optString("name") == expectedAsset &&
+                        asset.optString("state") == "uploaded" &&
+                        asset.optLong("size", 0L) in 1L..MAX_APK_BYTES &&
+                        digest.matches(Regex("[a-f0-9]{64}")) &&
+                        isTrustedAsset(asset.optString("browser_download_url"))
+                    ) {
+                        validAsset = asset
+                        break
+                    }
+                }
+                require(validAsset != null) { "Güncel APK dosyası eksik veya SHA-256 bilgisi geçersiz." }
+                val pageUrl = release.optString("html_url")
+                require(isTrustedReleasePage(pageUrl)) { "Güncelleme yayın adresi güvenilir değil." }
+
+                // Normalize the fixed alias into the same versioned release shape consumed by
+                // the UI, version comparator, history and verified downloader.
+                release.put("tag_name", "v$version")
+                release.put("assets", org.json.JSONArray().put(validAsset))
+                val normalized = org.json.JSONArray().put(release)
+                prefs.edit()
+                    .putString("v3_release_catalog", normalized.toString())
+                    .putString("v3_release_catalog_channel", channel)
+                    .putString("v3_release_catalog_etag_$channel", active.getHeaderField("ETag").orEmpty())
+                    .putLong("v3_release_catalog_saved_at", System.currentTimeMillis())
+                    .apply()
+                return normalized to false
+            } finally {
+                active.disconnect()
             }
-            require(merged.length() > 0) { "GitHub yayın kataloğunda yayın bulunamadı." }
-            val body = merged.toString()
-            require(body.length <= MAX_CATALOG_BYTES) { "GitHub yayın kataloğu beklenenden büyük." }
-            prefs.edit()
-                .putString("v2_release_catalog", body)
-                .putString("v2_release_catalog_channel", channel)
-                .putLong("v2_release_catalog_saved_at", System.currentTimeMillis())
-                .apply()
-            return merged to false
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
-            val cached = prefs.getString("v2_release_catalog", null)
-            val cachedChannel = prefs.getString("v2_release_catalog_channel", "")
-            val savedAt = prefs.getLong("v2_release_catalog_saved_at", 0L)
+            val cached = prefs.getString("v3_release_catalog", null)
+            val cachedChannel = prefs.getString("v3_release_catalog_channel", "")
+            val savedAt = prefs.getLong("v3_release_catalog_saved_at", 0L)
             if (cachedChannel == channel && isFreshCache(cached, savedAt)) {
-                val parsedCache = runCatching { JSONArray(cached.orEmpty()) }.getOrNull()
-                if (parsedCache != null && parsedCache.length() > 0) {
+                val parsed = runCatching { JSONArray(cached.orEmpty()) }.getOrNull()
+                if (parsed != null && parsed.length() == 1) {
                     prefs.edit().putString(
                         "last_check_message",
-                        "GitHub'a erişilemedi; son doğrulanmış yayın kataloğu kullanılıyor."
+                        "GitHub'a ulaşılamadı; son doğrulanmış $alias kataloğu kullanılıyor."
                     ).apply()
-                    return parsedCache to true
+                    return parsed to true
                 }
             }
             throw error

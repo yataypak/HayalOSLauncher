@@ -160,8 +160,12 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
 
-    val release = check?.release
-    val isNewer = release?.let { HayalUpdateManager.compareVersions(it.tag, BuildConfig.VERSION_NAME) > 0 } == true
+    // Never present an older/equal release as an incoming update or show its notes/actions.
+    // The catalogue can legitimately lag behind a locally installed CI build.
+    val release = check?.release?.takeIf {
+        HayalUpdateManager.compareVersions(it.tag, BuildConfig.VERSION_NAME) > 0
+    }
+    val isNewer = release != null
     val currentVersion = BuildConfig.VERSION_NAME
     val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
     val checkedText = if (lastCheck > 0L) {

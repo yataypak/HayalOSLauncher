@@ -146,8 +146,14 @@ jobs:
               sleep $((ATTEMPT * 5))
             done
           else
-            gh release create latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS - En Güncel Debug APK" --notes "En son başarılı geliştirme derlemesi. Test sürümüdür."
+            gh release create latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS 4.4.0-debug.${GITHUB_RUN_NUMBER}" --notes "HayalOS güncelleme kanalı. Sürüm 4.4.0-debug.${GITHUB_RUN_NUMBER}. Test sürümüdür."
           fi
+          # The moving channel alias exposes the exact build version to the in-app updater.
+          TAG="v4.4.0-debug.${GITHUB_RUN_NUMBER}"
+          NOTES_FILE="$RUNNER_TEMP/hayalos-latest-debug-notes.md"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$NOTES_FILE"
+          printf '\n\nHayalOS-Version: 4.4.0-debug.%s\n' "$GITHUB_RUN_NUMBER" >> "$NOTES_FILE"
+          gh release edit latest-debug --repo "$GITHUB_REPOSITORY" --title "HayalOS 4.4.0-debug.${GITHUB_RUN_NUMBER}" --notes-file "$NOTES_FILE"
 
       - name: Build signed release APK
         if: ${{ steps.signing.outputs.available == 'true' }}
@@ -298,7 +304,7 @@ jobs:
                 break
               fi
             else
-              if gh release create latest "$RUNNER_TEMP/HayalOS-latest.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS - En Güncel İmzalı APK" --notes "En son başarılı ve imza sertifikası doğrulanmış HayalOS APK'sı. Mevcut sürümün üzerine kurulum içindir."; then
+              if gh release create latest "$RUNNER_TEMP/HayalOS-latest.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS 4.4.0-ci.${GITHUB_RUN_NUMBER}" --notes "HayalOS güncelleme kanalı. Sürüm 4.4.0-ci.${GITHUB_RUN_NUMBER}. İmza sertifikası doğrulanmış APK."; then
                 UPDATED=true
                 break
               fi
@@ -307,8 +313,15 @@ jobs:
             sleep $((ATTEMPT * 10))
           done
           if [ "$UPDATED" != true ]; then
-            echo "::warning::Sabit APK bağlantısı güncellenemedi; Actions artifact korundu."
+            echo "::warning::Sabit APK bağlantısı güncellenemedi; Actions artifact korundu. Eski APK için yeni sürüm metaverisi yayımlanmayacak."
+            exit 0
           fi
+          # Refresh alias metadata only after the versioned signed release and APK exist.
+          TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
+          NOTES_FILE="$RUNNER_TEMP/hayalos-latest-release-notes.md"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$NOTES_FILE"
+          printf '\n\nHayalOS-Version: 4.4.0-ci.%s\n' "$GITHUB_RUN_NUMBER" >> "$NOTES_FILE"
+          gh release edit latest --repo "$GITHUB_REPOSITORY" --title "HayalOS 4.4.0-ci.${GITHUB_RUN_NUMBER}" --notes-file "$NOTES_FILE"
           exit 0
 
       - name: Preserve build history and published releases
