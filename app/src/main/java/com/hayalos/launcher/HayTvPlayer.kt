@@ -2355,11 +2355,12 @@ private fun HayTvMultiViewDialog(
     val context = LocalContext.current
     var slotCount by remember { mutableIntStateOf(2) }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
-    LaunchedEffect(entries, initialEntry?.id) {
+    fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
+    LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
         selectedIds.clear()
-        val ordered = (listOfNotNull(initialEntry?.id) + entries.map { it.id }).distinct()
+        val ordered = (listOfNotNull(initialEntry?.let(::entryKey)) + entries.map(::entryKey)).distinct()
         selectedIds.addAll(ordered.take(4))
-        while (selectedIds.size < 4) selectedIds.add(entries.getOrNull(selectedIds.size)?.id.orEmpty())
+        while (selectedIds.size < 4) selectedIds.add(entries.getOrNull(selectedIds.size)?.let(::entryKey).orEmpty())
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF070910)) {
@@ -2381,7 +2382,7 @@ private fun HayTvMultiViewDialog(
                             val slotIndex = rowIndex * 2 + columnIndex
                             key(slotIndex) {
                                     val selectedId = selectedIds.getOrNull(slotIndex).orEmpty()
-                                    val entry = entries.firstOrNull { it.id == selectedId } ?: entries.getOrNull(slotIndex)
+                                    val entry = entries.firstOrNull { entryKey(it) == selectedId } ?: entries.getOrNull(slotIndex)
                                     var menuOpen by remember { mutableStateOf(false) }
                                     Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                                         .background(Color(0xFF151927)).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(12.dp))
@@ -2400,14 +2401,14 @@ private fun HayTvMultiViewDialog(
                                                         text = { Text(candidate.name, maxLines = 1) },
                                                         onClick = {
                                                             while (selectedIds.size <= slotIndex) selectedIds.add("")
-                                                            selectedIds[slotIndex] = candidate.id
+                                                            selectedIds[slotIndex] = entryKey(candidate)
                                                             menuOpen = false
                                                         }
                                                     )
                                                 }
                                             }
                                         }
-                                        val streamPlayer = remember(entry?.streamUrl) {
+                                        val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl) {
                                             entry?.let {
                                                 ExoPlayer.Builder(context).build().apply {
                                                     setMediaItem(MediaItem.fromUri(it.streamUrl))
