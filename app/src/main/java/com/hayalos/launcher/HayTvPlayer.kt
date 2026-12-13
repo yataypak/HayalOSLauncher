@@ -392,6 +392,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     LaunchedEffect(controlsVisible) {
         if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
     }
+    var browseChannelIndex by remember { mutableIntStateOf(0) }
     LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog &&
             !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog) {
@@ -399,7 +400,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             controlsVisible = false
         }
     }
-    var browseChannelIndex by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var radioNowPlaying by remember { mutableStateOf("") }
