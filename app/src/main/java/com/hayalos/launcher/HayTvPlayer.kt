@@ -1529,7 +1529,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             if (mediaMode == "live") {
                 Spacer(Modifier.weight(1f))
                 PlayerBottomControls(
-                    wide = wide, volume = volume,
+                    wide = wide, volume = volume, speed = playbackSpeed,
                     onVolumeChange = { volume = it; player.volume = it },
                     onMultiView = {
                         val liveEntries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
@@ -1544,7 +1544,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     onSubtitles = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } },
                     onAudio = { openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili") },
                     onSpeed = {
-                        playbackSpeed = when (playbackSpeed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
+                        playbackSpeed = when (playbackSpeed) {
+                            .5f -> .75f; .75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f
+                            1.5f -> 2f; 2f -> .5f; else -> 1f
+                        }
                         player.setPlaybackSpeed(playbackSpeed)
                     },
                     onQuality = { openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi") },
@@ -1568,7 +1571,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Icon(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
                 }
                 PlayerBottomControls(
-                    wide = wide, volume = volume,
+                    wide = wide, volume = volume, speed = playbackSpeed,
                     onVolumeChange = { volume = it; player.volume = it },
                     onMultiView = { },
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
@@ -1576,7 +1579,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     onSubtitles = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } },
                     onAudio = { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() } },
                     onSpeed = {
-                        playbackSpeed = when (playbackSpeed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
+                        playbackSpeed = when (playbackSpeed) {
+                            .5f -> .75f; .75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f
+                            1.5f -> 2f; 2f -> .5f; else -> 1f
+                        }
                         player.setPlaybackSpeed(playbackSpeed)
                     },
                     onQuality = {
@@ -2492,6 +2498,7 @@ private fun TopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 private fun PlayerBottomControls(
     wide: Boolean,
     volume: Float,
+    speed: Float,
     onVolumeChange: (Float) -> Unit,
     onMultiView: () -> Unit,
     onFavorite: () -> Unit,
@@ -2527,10 +2534,30 @@ private fun PlayerBottomControls(
         PlayerBottomIcon(Icons.Rounded.Tv, "Görüntü oranı", wide, onAspect)
         PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
         PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
-        if (!live) PlayerBottomIcon(Icons.Rounded.Speed, "Oynatma hızı", wide, onSpeed)
+        PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
         PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
         PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
         PlayerBottomIcon(Icons.Rounded.ArrowBack, "Geri", wide, onBack)
+    }
+}
+
+@Composable
+private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit) {
+    val size = if (wide) 34.dp else 27.dp
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.height(size).clip(shape)
+            .background(Color.White.copy(alpha = .09f))
+            .border(1.dp, Color.White.copy(alpha = .14f), shape)
+            .clickable(onClick = onClick).focusable()
+            .padding(horizontal = if (wide) 7.dp else 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Icon(Icons.Rounded.Speed, "Oynatma hızı", tint = Color.White,
+            modifier = Modifier.size(if (wide) 17.dp else 14.dp))
+        Text(text = speed.toString() + "x", color = Color.White,
+            fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
