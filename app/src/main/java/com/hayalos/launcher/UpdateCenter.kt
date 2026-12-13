@@ -129,7 +129,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     LaunchedEffect(refreshKey) {
         checking = true
-        check = withContext(Dispatchers.IO) { HayalUpdateManager.checkForUpdate(context) }
+        check = withContext(Dispatchers.IO) { HayalUpdateManager.checkForUpdate(context, forceRefresh = refreshKey > 0) }
         lastCheck = prefs.getLong("last_check_time", System.currentTimeMillis())
         checking = false
     }
