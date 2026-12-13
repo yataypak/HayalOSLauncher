@@ -55,6 +55,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var programs by remember { mutableStateOf<List<IptvProgram>>(emptyList()) }
     var controls by remember { mutableStateOf(true) }
     var aspect by remember { mutableIntStateOf(0) }
+    var playerVolume by remember { mutableFloatStateOf(1f) }
     var showChannelInfo by remember { mutableStateOf(false) }
     var sourceDialog by remember { mutableStateOf(false) }
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -138,9 +139,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     if (controls) {
                         Column(Modifier.width(66.dp).clip(RoundedCornerShape(22.dp)).background(TvGlass).border(1.dp, Color.White.copy(.14f), RoundedCornerShape(22.dp)).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                            Icon(Icons.Rounded.VolumeUp, null, tint = Color.White)
-                            Text("%70", color = Color.White, fontSize = 11.sp)
-                            Box(Modifier.width(5.dp).height(70.dp).clip(CircleShape).background(TvPurple))
+                            SideAction(Icons.Rounded.VolumeUp, "Ses +") { playerVolume = (playerVolume + .1f).coerceAtMost(1f); player.volume = playerVolume }
+                            Text("${(playerVolume * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
+                            SideAction(Icons.Rounded.VolumeDown, "Ses −") { playerVolume = (playerVolume - .1f).coerceAtLeast(0f); player.volume = playerVolume }
                             Divider(color = Color.White.copy(.18f), modifier = Modifier.width(36.dp))
                             SideAction(Icons.Rounded.Star, "Favori", currentChannel?.let { IptvVault.isFavorite(favorites, it.id, it.sourceId) } == true) { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } }
                             SideAction(Icons.Rounded.AspectRatio, "Görüntü") { aspect = (aspect + 1) % 3 }
