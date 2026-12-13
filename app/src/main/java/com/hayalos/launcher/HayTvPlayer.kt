@@ -208,6 +208,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val channelEntryFocusRequester = remember { FocusRequester() }
     val toolsFirstFocusRequester = remember { FocusRequester() }
     val libraryFirstFocusRequester = remember { FocusRequester() }
+    val sourceListFocusRequester = remember { FocusRequester() }
+    val sourceFormFocusRequester = remember { FocusRequester() }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -955,6 +957,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     LaunchedEffect(libraryDialog) {
         if (libraryDialog) { kotlinx.coroutines.yield(); runCatching { libraryFirstFocusRequester.requestFocus() } }
     }
+    LaunchedEffect(sourceListDialog) {
+        if (sourceListDialog) { kotlinx.coroutines.yield(); runCatching { sourceListFocusRequester.requestFocus() } }
+    }
+    LaunchedEffect(sourceDialog) {
+        if (sourceDialog) { kotlinx.coroutines.yield(); runCatching { sourceFormFocusRequester.requestFocus() } }
+    }
 
     BackHandler(onBack = ::handlePlayerBack)
 
@@ -1605,6 +1613,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A))
                     sources.forEach { item ->
+                        var sourceRowFocused by remember(item.id) { mutableStateOf(false) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
                             scope.launch {
@@ -1629,7 +1638,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 loading = false
                                 if (sourceError.isBlank()) sourceListDialog = false
                             }
-                        }, modifier = Modifier.weight(1f), enabled = !loading) {
+                        }, modifier = Modifier.weight(1f)
+                            .then(if (item == sources.firstOrNull()) Modifier.focusRequester(sourceListFocusRequester) else Modifier)
+                            .onFocusChanged { sourceRowFocused = it.isFocused }
+                            .border(if (sourceRowFocused) 1.5.dp else 1.dp, if (sourceRowFocused) HayPurpleBright else Color.Transparent, RoundedCornerShape(9.dp)), enabled = !loading) {
                             Column(Modifier.fillMaxWidth()) {
                                 Text(item.name + if (item.id == activeSourceId) " • ETKİN" else "", color = Color.White)
                                 Text(if (item.type == "xtream") "Xtream" else item.type.uppercase(), color = HayTextMuted, fontSize = 11.sp)
@@ -1685,7 +1697,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 sourceListDialog = false
                 sourceCenterError = ""
                 sourceCenterVisible = true
-            }) { Text("Kaynak ekle") } },
+            }, modifier = if (sources.isEmpty()) Modifier.focusRequester(sourceListFocusRequester) else Modifier) { Text("Kaynak ekle") } },
             dismissButton = { TextButton(onClick = { sourceListDialog = false }) { Text("Kapat") } }
         )
         if (sourceCenterVisible) {
@@ -1713,7 +1725,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Text("Kaynağını tanımla ve bağlantı bilgilerini gir. Alanlar dar ekranda kesilmeden kaydırılabilir.", color = HayTextMuted, fontSize = 12.sp)
                     OutlinedTextField(
                         value = sourceName, onValueChange = { sourceName = it },
-                        modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kaynak adı") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().focusRequester(sourceFormFocusRequester).hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kaynak adı") }, singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
                     )
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1739,7 +1751,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 "stremio" -> "Stremio manifest adresi"
                                 else -> "M3U liste adresi"
                             }) },
-                            modifier = Modifier.fillMaxWidth(),
                             minLines = if (sourceType == "json") 4 else 1,
                             maxLines = if (sourceType == "json") 8 else 1,
                             singleLine = sourceType != "json",
