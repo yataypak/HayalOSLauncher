@@ -820,7 +820,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun adjustVolume(delta: Float) {
         volume = (volume + delta).coerceIn(0f, 1f)
+        muted = false
         player.volume = volume
+    }
+
+    fun cycleAspectMode() {
+        aspect = (aspect + 1) % 3
+        prefs.edit().putInt("player_aspect_mode", aspect).apply()
+    }
+
+    fun toggleMute() {
+        muted = !muted
+        player.volume = if (muted) 0f else volume.coerceIn(0f, 1f)
     }
 
     fun exitPlayerPlayback() {
