@@ -1246,14 +1246,25 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     )
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(1) }
+    var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 15, 12)) }
+    fun openSettingsGroup(index: Int) {
+        mainGroup = index
+        val ids = settingsGroups.getOrNull(index)?.second.orEmpty()
+        val remembered = groupTabMemory.getOrNull(index)
+        tab = remembered?.takeIf { it in ids } ?: ids.firstOrNull() ?: 1
+    }
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
-    // Kategori değişince önceki arama yeni kategoriyi yanlışlıkla boş göstermesin.
+    // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
     LaunchedEffect(tab) {
         settingQuery = ""
-        // Kaydedilmiş alt menü seçimi geri yüklendiğinde ana kategori de onunla eşleşsin.
         val matchingGroup = settingsGroups.indexOfFirst { tab in it.second }
-        if (matchingGroup >= 0 && mainGroup != matchingGroup) mainGroup = matchingGroup
+        if (matchingGroup >= 0) {
+            if (mainGroup != matchingGroup) mainGroup = matchingGroup
+            if (groupTabMemory.getOrNull(matchingGroup) != tab) {
+                groupTabMemory = groupTabMemory.toMutableList().also { it[matchingGroup] = tab }
+            }
+        }
     }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
@@ -1940,8 +1951,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                         val (title, ids) = settingsGroups[index]
                         SettingsCategoryItem(title, mainGroup == index,
                             Modifier.width(190.dp).height(46.dp)) {
-                            mainGroup = index
-                            tab = ids.firstOrNull() ?: 1
+                            openSettingsGroup(index)
                         }
                     }
                 }
@@ -1965,8 +1975,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                             modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 3.dp))
                         settingsGroups.forEachIndexed { index, group ->
                             SettingsCategoryItem(group.first, mainGroup == index, Modifier.fillMaxWidth().height(52.dp)) {
-                                mainGroup = index
-                                tab = group.second.firstOrNull() ?: 1
+                                openSettingsGroup(index)
                             }
                         }
                     }
