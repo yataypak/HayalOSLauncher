@@ -383,7 +383,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
             Text("₿ Au Ξ ▥", color = hues.a, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
-        FocusBox(Modifier.width(if (ultraCompact) 30.dp else if (narrow) 82.dp else if (compact) 126.dp else 150.dp).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
+        FocusBox(Modifier.width(if (ultraCompact) 30.dp else if (narrow) 90.dp else if (compact) 138.dp else 166.dp).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
             val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
             val imsakTime = todayPrayerTimes.firstOrNull { it.name == "İmsak" }?.millis
             var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
