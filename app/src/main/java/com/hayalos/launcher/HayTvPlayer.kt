@@ -214,6 +214,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var epgDialog by remember { mutableStateOf(false) }
     var settingsDialog by remember { mutableStateOf(false) }
     var quickMenuDialog by remember { mutableStateOf(false) }
+    var backupDialog by remember { mutableStateOf(false) }
+    var backupPassphrase by remember { mutableStateOf("") }
+    var backupStatus by remember { mutableStateOf("") }
+    var channelRailVertical by remember { mutableStateOf(prefs.getBoolean("channel_rail_vertical", false)) }
     var infoDialog by remember { mutableStateOf(false) }
     var historyDialog by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
@@ -231,6 +235,28 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var sourcePassword by remember { mutableStateOf("") }
     var epgAddress by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
+    val exportBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            backupStatus = runCatching {
+                val data = IptvVault.exportBackup(context, backupPassphrase)
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(data) }
+                    ?: error("Yedek dosyası oluşturulamadı.")
+                "Kaynak ve favori yedeği güvenli biçimde kaydedildi."
+            }.getOrElse { it.message ?: "Yedek oluşturulamadı." }
+        }
+    }
+    val importBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            backupStatus = runCatching {
+                val data = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("Yedek dosyası okunamadı.")
+                val count = IptvVault.importBackup(context, data, backupPassphrase)
+                sources = IptvVault.load(context)
+                favorites = IptvVault.favorites(context)
+                "$count kaynak ve favoriler geri yüklendi."
+            }.getOrElse { it.message ?: "Yedek geri yüklenemedi." }
+        }
+    }
     val choosePlaylistFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -1200,58 +1226,110 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             }
         }
 
-        // Eight channel cards, with neon outline for the selected stream.
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.09f)
-                .height(cardHeight),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)
-        ) {
-            IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
-                Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
-            }
-            visibleChannels.forEachIndexed { visibleIndex, entry ->
-                val absoluteIndex = firstVisibleChannel + visibleIndex
-                val selected = absoluteIndex == browseChannelIndex
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().shadow(if (selected) 14.dp else 0.dp, RoundedCornerShape(15.dp))
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(if (selected) Color(0xD9231239) else Color(0xC90A0C12))
-                        .border(if (selected) 2.dp else 1.dp, if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
-                        .clickable { selectChannel(absoluteIndex) }.focusable().padding(6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    if (!entry.logo.isNullOrBlank()) {
-                        AsyncImage(model = entry.logo, contentDescription = entry.name,
-                            contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop,
-                            modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
-                    } else {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text(entry.name.take(16), color = Color.White, fontSize = if (wide) 17.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Channel rail supports the original horizontal layout and an optional compact vertical list.
+        if (channelRailVertical) {
+            Column(
+                Modifier.align(Alignment.CenterEnd)
+                    .padding(end = horizontal, top = screenHeight * 0.19f, bottom = bottomBarHeight + 8.dp)
+                    .width(if (wide) 154.dp else 112.dp)
+                    .heightIn(max = screenHeight * 0.62f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xD9090C14))
+                    .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(18.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Rounded.KeyboardArrowUp, "Önceki kanal", tint = Color.White)
+                }
+                visibleChannels.take(6).forEachIndexed { visibleIndex, entry ->
+                    val absoluteIndex = firstVisibleChannel + visibleIndex
+                    val selected = absoluteIndex == browseChannelIndex
+                    Row(
+                        Modifier.fillMaxWidth().height(if (wide) 48.dp else 42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) Color(0xD9231239) else Color(0x99131822))
+                            .border(if (selected) 1.5.dp else .6.dp, if (selected) HayPurpleBright else Color.White.copy(.12f), RoundedCornerShape(10.dp))
+                            .clickable { selectChannel(absoluteIndex) }.focusable().padding(horizontal = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (entry.logo.isNotBlank()) {
+                            AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(if (wide) 34.dp else 27.dp).clip(RoundedCornerShape(5.dp)))
+                        } else {
+                            Box(Modifier.size(if (wide) 34.dp else 27.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
+                                Text(entry.name.take(1), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
                         }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Text("${absoluteIndex + 1}", color = HayPurpleBright, fontSize = if (wide) 9.sp else 6.sp, fontWeight = FontWeight.Black)
-                        Spacer(Modifier.width(4.dp))
-                        Box(Modifier.size(if (wide) 8.dp else 5.dp).clip(CircleShape).background(Color.Red))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            when {
-                                entry.kind == "live" -> "CANLI"
-                                entry.kind == "episode" -> entry.group.ifBlank { "BÖLÜM" }.uppercase()
-                                entry.kind == "movie" -> entry.releaseYear.ifBlank { "FİLM" }
-                                else -> "DİZİ"
-                            },
-                            color = Color.White, fontSize = if (wide) 10.sp else 7.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                            Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 8.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${absoluteIndex + 1} • " + if (entry.kind == "live") "CANLI" else entry.kind.uppercase(),
+                                color = HayPurpleBright, fontSize = if (wide) 8.sp else 7.sp, maxLines = 1)
+                        }
+                        if (selected) Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright, modifier = Modifier.size(15.dp))
                     }
                 }
+                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, "Sonraki kanal", tint = Color.White)
+                }
             }
-            IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
-                Icon(Icons.Rounded.ChevronRight, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
+        } else {
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.09f)
+                    .height(cardHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)
+            ) {
+                IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
+                    Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
+                }
+                visibleChannels.forEachIndexed { visibleIndex, entry ->
+                    val absoluteIndex = firstVisibleChannel + visibleIndex
+                    val selected = absoluteIndex == browseChannelIndex
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().shadow(if (selected) 14.dp else 0.dp, RoundedCornerShape(15.dp))
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(if (selected) Color(0xD9231239) else Color(0xC90A0C12))
+                            .border(if (selected) 2.dp else 1.dp, if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
+                            .clickable { selectChannel(absoluteIndex) }.focusable().padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        if (!entry.logo.isNullOrBlank()) {
+                            AsyncImage(model = entry.logo, contentDescription = entry.name,
+                                contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop,
+                                modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
+                        } else {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(entry.name.take(16), color = Color.White, fontSize = if (wide) 17.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            Text("${absoluteIndex + 1}", color = HayPurpleBright, fontSize = if (wide) 9.sp else 6.sp, fontWeight = FontWeight.Black)
+                            Spacer(Modifier.width(4.dp))
+                            Box(Modifier.size(if (wide) 8.dp else 5.dp).clip(CircleShape).background(Color.Red))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                when {
+                                    entry.kind == "live" -> "CANLI"
+                                    entry.kind == "episode" -> entry.group.ifBlank { "BÖLÜM" }.uppercase()
+                                    entry.kind == "movie" -> entry.releaseYear.ifBlank { "FİLM" }
+                                    else -> "DİZİ"
+                                },
+                                color = Color.White, fontSize = if (wide) 10.sp else 7.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
+                    Icon(Icons.Rounded.ChevronRight, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
+                }
             }
         }
 
@@ -1647,6 +1725,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 if (mediaMode == "live") TextButton(onClick = { quickMenuDialog = false; epgDialog = true }) { Text("Elektronik program rehberi") }
                 TextButton(onClick = { quickMenuDialog = false; sourceListDialog = true }) { Text("Kaynak seç") }
                 TextButton(onClick = { quickMenuDialog = false; historyDialog = true }) { Text("İzleme geçmişi") }
+                TextButton(onClick = { quickMenuDialog = false; backupDialog = true; backupStatus = "" }) { Text("Kaynak ve favori yedekleme") }
                 TextButton(onClick = {
                     quickMenuDialog = false
                     runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
@@ -1659,6 +1738,29 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             } },
             confirmButton = { TextButton(onClick = { quickMenuDialog = false }) { Text("Kapat") } }
         )
+        if (backupDialog) AlertDialog(
+            onDismissRequest = { backupDialog = false; backupStatus = "" },
+            containerColor = Color(0xFF171522),
+            title = { Text("Şifreli kaynak yedeği", color = Color.White) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Xtream kullanıcı bilgileri dahil kaynaklar ve favoriler, yalnızca senin belirlediğin parola ile şifrelenir. Yedek parolasını unutma; başka cihazda geri yüklemek için aynı parola gerekir.", color = HayTextMuted, fontSize = 12.sp)
+                OutlinedTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it.take(128) },
+                    label = { Text("Yedek parolası (en az 8 karakter)") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                if (backupStatus.isNotBlank()) Text(backupStatus, color = if (backupStatus.contains("kaydedildi") || backupStatus.contains("geri yüklendi")) Color(0xFF75D6AD) else Color(0xFFFFA0A0), fontSize = 11.sp)
+            } },
+            confirmButton = { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(enabled = backupPassphrase.length >= 8, onClick = {
+                    backupStatus = ""
+                    exportBackupFile.launch("HayTv-Yedek-${System.currentTimeMillis()}.json")
+                }) { Text("Dışa aktar") }
+                TextButton(enabled = backupPassphrase.length >= 8, onClick = {
+                    backupStatus = ""
+                    importBackupFile.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+                }) { Text("Geri yükle") }
+            } },
+            dismissButton = { TextButton(onClick = { backupDialog = false; backupStatus = "" }) { Text("Kapat") } }
+        )
         if (settingsDialog) AlertDialog(
             onDismissRequest = { settingsDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Player ayarları", color = Color.White) },
@@ -1670,6 +1772,17 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
                         .onFailure { playbackError = "Bu yayında görüntü kalitesi seçimi desteklenmiyor." }
                 }) { Text("Görüntü kalitesini seç") }
+                Text("Kanal listesi yönü", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = !channelRailVertical, onClick = {
+                        channelRailVertical = false
+                        prefs.edit().putBoolean("channel_rail_vertical", false).apply()
+                    }, label = { Text("Yatay") })
+                    FilterChip(selected = channelRailVertical, onClick = {
+                        channelRailVertical = true
+                        prefs.edit().putBoolean("channel_rail_vertical", true).apply()
+                    }, label = { Text("Dikey") })
+                }
                 Text("Bilgi paneli konumu", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf("left" to "Sol", "right" to "Sağ", "bottom" to "Alt").forEach { (value, label) ->
