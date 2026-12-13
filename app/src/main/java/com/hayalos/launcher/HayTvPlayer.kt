@@ -2500,8 +2500,11 @@ private fun MediaModePill(
 
 @Composable
 private fun TopPill(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: String, wide: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.clip(CircleShape).background(Color(0xD9101118)).border(1.dp, Color.White.copy(.13f), CircleShape)
+        Modifier.onFocusChanged { focused = it.isFocused }
+            .clip(CircleShape).background(if (focused) HayPurple.copy(alpha = .36f) else Color(0xD9101118))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(.13f), CircleShape)
             .clickable(onClick = onClick).focusable().padding(horizontal = if (wide) 16.dp else 9.dp, vertical = if (wide) 10.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -2512,9 +2515,12 @@ private fun TopPill(icon: androidx.compose.ui.graphics.vector.ImageVector?, labe
 
 @Composable
 private fun TopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, wide: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Box(
-        Modifier.size(if (wide) 48.dp else 34.dp).clip(CircleShape).background(Color(0xD9101118))
-            .border(1.dp, Color.White.copy(.13f), CircleShape).clickable(onClick = onClick).focusable(),
+        Modifier.size(if (wide) 48.dp else 34.dp).onFocusChanged { focused = it.isFocused }
+            .clip(CircleShape).background(if (focused) HayPurple.copy(alpha = .36f) else Color(0xD9101118))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(.13f), CircleShape)
+            .clickable(onClick = onClick).focusable(),
         contentAlignment = Alignment.Center
     ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(if (wide) 22.dp else 16.dp)) }
 }
@@ -2568,12 +2574,13 @@ private fun PlayerBottomControls(
 
 @Composable
 private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     val size = if (wide) 34.dp else 27.dp
     val shape = RoundedCornerShape(10.dp)
     Row(
-        Modifier.height(size).clip(shape)
-            .background(Color.White.copy(alpha = .09f))
-            .border(1.dp, Color.White.copy(alpha = .14f), shape)
+        Modifier.height(size).onFocusChanged { focused = it.isFocused }.clip(shape)
+            .background(if (focused) HayPurple.copy(alpha = .36f) else Color.White.copy(alpha = .09f))
+            .border(if (focused) 1.8.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .14f), shape)
             .clickable(onClick = onClick).focusable()
             .padding(horizontal = if (wide) 7.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
