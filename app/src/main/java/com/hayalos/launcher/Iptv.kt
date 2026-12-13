@@ -1263,6 +1263,9 @@ private object IptvRepository {
     private fun parseImportedBytes(bytes: ByteArray, baseAddress: String = ""): List<IptvEntry> {
         require(bytes.size <= 50 * 1024 * 1024) { "Liste dosyası 50 MB sınırını aşıyor." }
         val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").trim()
+        if (text.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) }) {
+            return parseEnigma2Bouquet(text)
+        }
         if (text.startsWith("PK")) {
             java.util.zip.ZipInputStream(bytes.inputStream()).use { archive ->
                 var entry = archive.nextEntry
@@ -1291,6 +1294,53 @@ private object IptvRepository {
         }
         return if (text.startsWith("{") || text.startsWith("[")) parseJsonPlaylist(text, baseAddress)
         else parsePlaylist(text, baseAddress)
+    }
+
+    /**
+     * Enigma2 bouquet (.tv/.radio) dosyaları: yalnızca satırda gerçek HTTP(S) akış
+     * adresi bulunan servis referanslarını içe aktarır. DVB servis kimliklerini
+     * rastgele URL'ye dönüştürmez; bunlar ayrıca tuner/receiver bağlamı gerektirir.
+     */
+    private fun parseEnigma2Bouquet(text: String): List<IptvEntry> {
+        val result = ArrayList<IptvEntry>()
+        var pendingName = ""
+        var index = 0
+        val streamPattern = Regex("""(?i)https?%3a%2f%2f[^\s]+|https?://[^\s]+""")
+        text.lineSequence().forEach { raw ->
+            val line = raw.trim().removePrefix("\uFEFF")
+            when {
+                line.startsWith("#DESCRIPTION ", true) -> {
+                    pendingName = line.substringAfter(' ').trim()
+                }
+                line.startsWith("#SERVICE ", true) -> {
+                    val reference = line.substringAfter(' ').trim()
+                    val match = streamPattern.find(reference)
+                    if (match != null) {
+                        val stream = Uri.decode(match.value)
+                            .trimEnd(',', ';', ')', ']', '"', '\'')
+                        val uri = runCatching { Uri.parse(stream) }.getOrNull()
+                        if (uri != null && (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !uri.host.isNullOrBlank()) {
+                            index++
+                            val fallbackName = uri.lastPathSegment?.substringBefore('?')
+                                ?.substringBeforeLast('.')?.replace(Regex("[-_]+"), " ")
+                                ?.ifBlank { "Enigma2 Kanal $index" } ?: "Enigma2 Kanal $index"
+                            result += IptvEntry(
+                                id = "enigma2-" + stream.hashCode(),
+                                name = pendingName.ifBlank { fallbackName },
+                                streamUrl = stream,
+                                group = "Enigma2 Bouquet",
+                                kind = "live",
+                                versionLabel = uri.lastPathSegment.orEmpty().substringAfterLast('.', "")
+                                    .uppercase(Locale.ROOT).ifBlank { "AKIŞ" }
+                            )
+                        }
+                    }
+                    pendingName = ""
+                }
+            }
+        }
+        if (result.isEmpty()) error("Enigma2 bouquet dosyasında doğrudan HTTP(S) yayın adresi bulunamadı. DVB servis referansları tek başına akış URL'si değildir.")
+        return result.distinctBy { it.streamUrl }
     }
 
     /** GitHub ve GitLab dosya sayfalarını doğrudan indirilebilir ham dosya adreslerine dönüştürür. */
