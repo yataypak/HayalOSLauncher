@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
@@ -105,6 +106,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         it.channelId == currentChannel?.epgId &&
             it.startMillis <= System.currentTimeMillis() && it.endMillis > System.currentTimeMillis()
     }
+    val nextProgram = programs
+        .filter { it.channelId == currentChannel?.epgId && it.startMillis > System.currentTimeMillis() }
+        .minByOrNull { it.startMillis }
     fun belongsToCategory(entry: IptvEntry, selected: String): Boolean {
         if (selected == "Tümü") return true
         if (selected == "Favoriler") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
@@ -127,6 +131,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     val shownChannels = remember(filteredChannels, searchText) {
         if (searchText.isBlank()) filteredChannels else filteredChannels.filter { it.name.contains(searchText, true) || it.group.contains(searchText, true) }
     }
+    val selectedChannelPosition = shownChannels.indexOf(currentChannel).coerceAtLeast(0)
+    val firstVisibleChannel = (selectedChannelPosition - 3).coerceIn(0, (shownChannels.size - 8).coerceAtLeast(0))
+    val visibleChannels = shownChannels.drop(firstVisibleChannel).take(8)
     fun selectChannel(index: Int) {
         if (shownChannels.isEmpty()) return
         val next = index.coerceIn(0, shownChannels.lastIndex)
@@ -210,10 +217,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             }
     ) {
         val wide = maxWidth >= 900.dp
-        val horizontal = if (wide) 22.dp else 10.dp
-        val sideRailWidth = if (wide) 66.dp else 48.dp
-        val cardHeight = if (wide) 94.dp else 70.dp
-        val bottomBarHeight = if (wide) 58.dp else 48.dp
+        // Reference proportions are derived from the screen so 16:9 TVs keep the same layout.
+        val horizontal = maxWidth * 0.015f
+        val sideRailWidth = maxWidth * 0.060f
+        val topBarHeight = maxHeight * 0.075f
+        val infoPanelWidth = maxWidth * 0.225f
+        val infoPanelHeight = maxHeight * 0.29f
+        val cardHeight = maxHeight * 0.14f
+        val categoryHeight = maxHeight * 0.068f
+        val bottomBarHeight = maxHeight * 0.08f
 
         // Live video is always the full-screen background, never a small embedded window.
         AndroidView(
@@ -247,13 +259,13 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
         // Top navigation row — anchored exactly to the reference image.
         Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 7.dp).height(if (wide) 52.dp else 44.dp),
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 4.dp).height(topBarHeight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 5.dp)
         ) {
             Row(Modifier.weight(1f).clickable { controlsVisible = true }, verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(if (wide) 43.dp else 32.dp).clip(RoundedCornerShape(10.dp)).background(HayPurple), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(if (wide) 34.dp else 25.dp))
+                Box(Modifier.size(if (wide) 48.dp else 34.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright, modifier = Modifier.size(if (wide) 48.dp else 34.dp))
                 }
                 Spacer(Modifier.width(9.dp))
                 Column(verticalArrangement = Arrangement.spacedBy((-3).dp)) {
@@ -274,12 +286,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
         // Channel/program information card on the left.
         Column(
-            Modifier.align(Alignment.CenterStart).padding(start = horizontal, top = 38.dp)
-                .width(if (wide) 340.dp else 220.dp)
+            Modifier.align(Alignment.TopStart).padding(start = horizontal, top = maxHeight * 0.18f)
+                .width(infoPanelWidth).height(infoPanelHeight)
                 .clip(RoundedCornerShape(if (wide) 24.dp else 16.dp))
                 .background(HayPanel).border(1.dp, HayLine, RoundedCornerShape(if (wide) 24.dp else 16.dp))
                 .padding(if (wide) 18.dp else 10.dp),
-            verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)
+            verticalArrangement = Arrangement.SpaceEvenly
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!currentChannel?.logo.isNullOrBlank()) {
@@ -310,20 +322,66 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape).background(HayPurpleBright))
                 }
             }
-            Text("Sonraki: EPG verisi varsa gösterilir", color = HayTextMuted, fontSize = if (wide) 12.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                nextProgram?.let { "Sonraki: ${it.title}" } ?: "Sonraki program bilgisi yok",
+                color = HayTextMuted, fontSize = if (wide) 12.sp else 8.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        // Channel logo and live badge at the upper-right, matching the reference screen.
+        if (currentChannel != null) {
+            Row(
+                Modifier.align(Alignment.TopEnd)
+                    .padding(end = horizontal, top = maxHeight * 0.105f)
+                    .width(sideRailWidth * 1.75f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
+            ) {
+                if (!currentChannel.logo.isNullOrBlank()) {
+                    AsyncImage(
+                        model = currentChannel.logo,
+                        contentDescription = currentChannel.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.weight(1f).height(maxHeight * 0.035f)
+                    )
+                } else {
+                    Text(
+                        currentChannel.name,
+                        color = Color.White,
+                        fontSize = if (wide) 10.sp else 7.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.width(5.dp))
+                Text("CANLI", color = Color.White, fontSize = if (wide) 11.sp else 8.sp, fontWeight = FontWeight.Bold)
+            }
         }
 
         // Slim right-side glass control rail.
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = horizontal, top = 66.dp, bottom = 220.dp)
-                .width(sideRailWidth).clip(RoundedCornerShape(28.dp)).background(Color(0xE6090A10))
+            Modifier.align(Alignment.TopEnd).padding(end = horizontal, top = maxHeight * 0.14f)
+                .width(sideRailWidth).height(maxHeight * 0.54f)
+                .clip(RoundedCornerShape(28.dp)).background(Color(0xE6090A10))
                 .border(1.dp, Color.White.copy(.14f), RoundedCornerShape(28.dp))
                 .padding(vertical = if (wide) 12.dp else 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly
         ) {
             Icon(Icons.Rounded.VolumeUp, null, tint = Color.White, modifier = Modifier.size(if (wide) 24.dp else 18.dp))
-            Slider(value = volume, onValueChange = { volume = it; player.volume = it }, modifier = Modifier.height(if (wide) 105.dp else 70.dp).width(if (wide) 42.dp else 32.dp), colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = HayPurple, inactiveTrackColor = Color.White.copy(.22f)))
+            Slider(
+                value = volume,
+                onValueChange = { volume = it; player.volume = it },
+                modifier = Modifier.width(maxHeight * 0.125f).height(if (wide) 34.dp else 28.dp)
+                    .graphicsLayer(rotationZ = -90f),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = HayPurple,
+                    inactiveTrackColor = Color.White.copy(.22f)
+                )
+            )
             Text("${(volume * 100).toInt()}%", color = Color.White, fontSize = if (wide) 11.sp else 8.sp)
             RailAction(Icons.Rounded.Star, "Favori", wide) {
                 currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) }
@@ -341,8 +399,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
         // Category ribbon.
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = if (wide) 164.dp else 125.dp)
-                .height(if (wide) 56.dp else 42.dp).clip(RoundedCornerShape(30.dp))
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(horizontal = horizontal, bottom = maxHeight * 0.24f)
+                .height(categoryHeight).clip(RoundedCornerShape(30.dp))
                 .background(Color(0xD9090C12)).border(1.dp, Color.White.copy(.16f), RoundedCornerShape(30.dp))
                 .horizontalScroll(rememberScrollState()).padding(horizontal = if (wide) 12.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -366,7 +425,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
         // Eight channel cards, with neon outline for the selected stream.
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = if (wide) 68.dp else 54.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(horizontal = horizontal, bottom = maxHeight * 0.09f)
                 .height(cardHeight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)
@@ -374,7 +434,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
                 Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
             }
-            shownChannels.take(8).forEach { entry ->
+            visibleChannels.forEach { entry ->
                 val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
                 Column(
                     Modifier.weight(1f).fillMaxHeight().shadow(if (selected) 14.dp else 0.dp, RoundedCornerShape(15.dp))
