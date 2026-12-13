@@ -214,6 +214,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val player = remember { ExoPlayer.Builder(context).build() }
+    val playerLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(playerLifecycleOwner, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                // HOME tuşu, uygulama değiştirme veya ekran kapanması durumunda sesi kes.
+                runCatching { player.playWhenReady = false; player.pause() }
+            }
+        }
+        playerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            playerLifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { player.playWhenReady = false; player.pause() }
+        }
+    }
 
     var allEntries by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
@@ -730,7 +744,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 controlsVisible = true
             }
             controlsVisible -> controlsVisible = false
-            else -> onBack()
+            else -> {
+                // Sayfadan tamamen çıkarken yayın arka planda yaşamaya devam etmesin.
+                runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+                onBack()
+            }
         }
     }
 
@@ -2910,7 +2928,7 @@ private fun HayTvMultiViewDialog(
                                         androidx.compose.material3.OutlinedTextField(
                                             value = pickerSearch,
                                             onValueChange = { pickerSearch = it },
-                                            modifier = Modifier.width(260.dp).padding(horizontal = 10.dp).hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController),
+                                            modifier = Modifier.width(260.dp).padding(horizontal = 10.dp),
                                             singleLine = true,
                                             placeholder = { Text("Kanal veya kaynak ara") }
                                         )
