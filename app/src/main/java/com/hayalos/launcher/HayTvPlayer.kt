@@ -1702,30 +1702,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(if (wide) 46.dp else 34.dp)) {
-                Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(if (wide) 34.dp else 24.dp))
-            }
+            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 46.dp, 34.dp) { if (player.isPlaying) player.pause() else player.play() }
             if (mediaMode != "live" && mediaMode != "radio") {
-                IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
-                }
-                IconButton(onClick = { seekBy(-10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.Replay10, "10 saniye geri sar", tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
-                }
+                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 38.dp, 28.dp) { stepChannel(-1) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 38.dp, 28.dp) { seekBy(-10_000L) }
             }
             if (mediaMode == "live" || mediaMode == "radio") {
-                IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, "Önceki kanal", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
-                }
-                IconButton(onClick = { seekBy(-10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.Replay10, "10 saniye geri", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
-                }
-                IconButton(onClick = { seekBy(10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.Forward10, "10 saniye ileri", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
-                }
-                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.SkipNext, "Sonraki kanal", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
-                }
+                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki kanal", wide, 38.dp, 28.dp) { stepChannel(-1) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri", wide, 38.dp, 28.dp) { seekBy(-10_000L) }
+                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 38.dp, 28.dp) { seekBy(10_000L) }
+                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 38.dp, 28.dp) { stepChannel(1) }
                 PlayerBottomControls(
                     wide = wide, modifier = Modifier.weight(1f), volume = volume, speed = playbackSpeed,
                     onVolumeChange = { volume = it; player.volume = it },
@@ -1763,12 +1749,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text(if (duration > 0L) "${timeLabel(position)} / ${timeLabel(duration)}" else "00:00 / --:--",
                     color = Color.White, fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.widthIn(min = if (wide) 95.dp else 48.dp), maxLines = 1)
-                IconButton(onClick = { seekBy(10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.Forward10, "10 saniye ileri sar", tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
-                }
-                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
-                }
+                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 38.dp, 28.dp) { seekBy(10_000L) }
+                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 38.dp, 28.dp) { stepChannel(1) }
                 PlayerBottomControls(
                     wide = wide, modifier = Modifier.weight(1f), volume = volume, speed = playbackSpeed,
                     onVolumeChange = { volume = it; player.volume = it },
