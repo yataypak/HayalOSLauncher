@@ -2813,6 +2813,54 @@ private fun PlayerBottomControls(
 }
 
 @Composable
+private fun PlayerTransportButton(
+    icon: ImageVector,
+    description: String,
+    wide: Boolean,
+    largeSize: androidx.compose.ui.unit.Dp,
+    compactSize: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val size = if (wide) largeSize else compactSize
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        Modifier.size(size)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (focused) Color(0xFF5D2AB5) else Color(0xCC171A25))
+            .border(if (focused) 2.2.dp else 1.dp,
+                if (focused) Color.White else Color.White.copy(.22f), shape)
+            .clickable(onClick = onClick)
+            .focusable(),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, description, tint = Color.White,
+            modifier = Modifier.size(if (wide) 25.dp else 19.dp))
+    }
+}
+
+@Composable
+private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        Modifier.size(if (wide) 34.dp else 27.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (muted) Color(0xFFB3263A) else Color(0xFF16864A))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(.22f), shape)
+            .clickable(onClick = onClick)
+            .focusable(),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+            if (muted) "Sesi aç" else "Sesi kapat", tint = Color.White,
+            modifier = Modifier.size(if (wide) 19.dp else 15.dp))
+    }
+}
+
+@Composable
 private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val size = if (wide) 34.dp else 27.dp
