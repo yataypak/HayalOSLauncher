@@ -1406,6 +1406,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .padding(end = horizontal, top = screenHeight * 0.19f, bottom = bottomBarHeight + 8.dp)
                     .width(if (wide) 154.dp else 112.dp)
                     .heightIn(max = screenHeight * 0.62f)
+                    .focusGroup()
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xD9090C14))
                     .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(18.dp))
@@ -1453,7 +1454,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Row(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.09f)
-                    .height(cardHeight),
+                    .height(cardHeight).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)
             ) {
