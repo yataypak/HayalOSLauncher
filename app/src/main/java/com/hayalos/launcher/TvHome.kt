@@ -127,11 +127,9 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
                 HLogo(if (compact) 28.dp else 36.dp)
                 HayalTopNavItem("ANA", Icons.Rounded.Home, compact = compact, ultraCompact = false, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("haytv") }
-                HayalTopNavItem("WEB", Icons.Rounded.Language, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.65f)) { ui.go("haytv-web") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.8f)) { ui.go("games") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("settings") }
-                HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, suStyle = true, modifier = Modifier.weight(.75f)) { ui.go("su") }
                 FocusBox(Modifier.size(if (compact) 36.dp else 44.dp), RoundedCornerShape(9.dp), onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .30f), theme.hues.b.copy(alpha = .20f))) else if (theme.id == "glass-label") Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .16f), theme.hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(themeColor(Color(0x221FFFFFFF), LocalTheme.current), themeColor(Color(0x221FFFFFFF), LocalTheme.current))), RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center) {
@@ -340,16 +338,15 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
             }
             FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
-                Box(
-                    Modifier.fillMaxSize()
-                         .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .16f), Color.Transparent)) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = 0.16f) else Color.Transparent, if (focused) hues.a.copy(alpha = 0.16f) else Color.Transparent)))
-                        .border(if (glassTheme) 1.dp else 0.dp, hues.c.copy(alpha = if (focused) .85f else .32f), RoundedCornerShape(6.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (ultraCompact) 13.dp else 15.dp))
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Notifications, null,
+                        tint = if (focused) Color.White else hues.a.copy(alpha = .92f),
+                        modifier = Modifier.size(if (ultraCompact) 15.dp else 17.dp))
                     if (ui.live.notifCount > 0) {
-                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
+                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(CircleShape).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
+                    if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
+                        .clip(RoundedCornerShape(2.dp)).background(hues.a))
                 }
             }
         }
@@ -361,10 +358,12 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
     FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(6.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
-            .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = .16f) else Color.Transparent, if (focused) hues.a.copy(alpha = .16f) else Color.Transparent)))
-    .border(if (glassTheme) 1.dp else 0.dp, if (focused) hues.a else hues.c.copy(alpha = .55f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (tiny) 13.dp else if (ultraCompact) 15.dp else if (compact) 17.dp else 19.dp))
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label,
+                tint = if (focused) Color.White else hues.a.copy(alpha = .92f),
+                modifier = Modifier.size(if (tiny) 15.dp else if (ultraCompact) 16.dp else if (compact) 18.dp else 20.dp))
+            if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
+                .clip(RoundedCornerShape(2.dp)).background(hues.a))
         }
     }
 }
@@ -2036,11 +2035,19 @@ private fun MosaicContentShelf(
     }
     val posterRowState = rememberLazyListState()
     var focusedPosterIndex by remember(categoryType) { mutableIntStateOf(-1) }
-    LaunchedEffect(filteredEntries.size, focusedPosterIndex) {
+    LaunchedEffect(filteredEntries.size, focusedPosterIndex, categoryType) {
         if (filteredEntries.size > 1 && focusedPosterIndex < 0) {
+            // Raflar 2,5 dakikada bir değişir; üç raf 45 saniye arayla sırayla ilerler.
+            val phaseDelay = when (categoryType) {
+                "movie" -> 0L
+                "series" -> 45_000L
+                "live" -> 90_000L
+                else -> 0L
+            }
+            delay(phaseDelay)
             while (true) {
-                delay(5_500L)
-                if (focusedPosterIndex < 0 && !posterRowState.isScrollInProgress) {
+                delay(150_000L)
+                if (focusedPosterIndex < 0 && !posterRowState.isScrollInProgress && filteredEntries.size > 1) {
                     val next = (posterRowState.firstVisibleItemIndex + 1) % filteredEntries.size
                     posterRowState.animateScrollToItem(next)
                 }
@@ -2446,7 +2453,6 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
-                HayalTopNavItem("WEB", Icons.Rounded.Language, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.65f)) { ui.go("haytv-web") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
                 HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
@@ -2460,16 +2466,6 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
                             modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
                         if (!ultraTiny) Text("Ara", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 8.sp else 9.sp, maxLines = 1)
-                    }
-                }
-                FocusBox(Modifier.size(if (ultraTiny) 25.dp else if (compact) 34.dp else 40.dp),
-                    RoundedCornerShape(10.dp), onClick = { ui.go("su") }) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                        .background(if (focused) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .28f), theme.hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(Color.White.copy(alpha = .07f), Color.White.copy(alpha = .04f))))
-                        .border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .14f), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.SmartToy, "SU Yapay Zekâ", tint = if (focused) Color.White else theme.hues.c,
-                            modifier = Modifier.size(if (ultraTiny) 15.dp else 19.dp))
                     }
                 }
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
