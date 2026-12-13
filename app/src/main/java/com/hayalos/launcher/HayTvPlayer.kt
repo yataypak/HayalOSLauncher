@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -124,7 +126,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     Spacer(Modifier.weight(1f))
                     Column(Modifier.weight(4f).padding(start = 14.dp)) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(TvGlass).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(19.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF252B3B)), contentAlignment = Alignment.Center) { Text(currentChannel?.name ?: "HayTv", color = Color.White, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, fontSize = 15.sp) }
+                            Box(Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF252B3B)), contentAlignment = Alignment.Center) { if (!currentChannel?.logo.isNullOrBlank()) AsyncImage(model = currentChannel?.logo, contentDescription = currentChannel?.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp)) else Text(currentChannel?.name ?: "HayTv", color = Color.White, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, fontSize = 15.sp) }
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(currentChannel?.name ?: "Henüz kanal yok", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text(currentChannel?.group?.ifBlank { "Canlı kanal" } ?: "M3U veya yayın adresi ekleyin", color = Color(0xFFCBD0DA), fontSize = 13.sp) }
                             Column(Modifier.width(190.dp)) { Text("YAYIN DURUMU", color = Color(0xFFC7A8EF), fontSize = 10.sp); Text(if (currentChannel == null) "Kaynak bekleniyor" else "Kanal seçildi", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) } }
