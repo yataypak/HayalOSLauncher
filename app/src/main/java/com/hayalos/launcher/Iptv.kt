@@ -893,13 +893,8 @@ private object IptvRepository {
         val channelId = entry.id.removePrefix("stalker:")
         require(channelId.isNotBlank() && channelId != entry.id) { "Stalker kanal kimliği geçersiz." }
         val token = stalkerHandshake(source)
-        val response = stalkerRequest(source, token, mapOf("type" to "itv", "action" to "get_all_channels"))
-        val channels = response.optJSONArray("data") ?: JSONArray()
-        val channel = (0 until channels.length()).asSequence().mapNotNull { channels.optJSONObject(it) }
-            .firstOrNull { it.optString("id").ifBlank { it.optString("ch_id") } == channelId }
-            ?: error("Stalker kanal kaydı artık mevcut değil.")
-        val cmd = channel.optString("cmd").ifBlank { channel.optString("url") }
-        if (cmd.isBlank()) error("Stalker kanal yayın komutu bulunamadı.")
+        val cmd = entry.description
+        if (cmd.isBlank()) error("Stalker kanal yayın komutu bulunamadı. Kanal listesini yenile.")
         val created = stalkerRequest(source, token, mapOf("type" to "itv", "action" to "create_link", "cmd" to cmd, "series" to "", "forced_storage" to "0", "disable_ad" to "0"))
         val raw = created.optString("cmd").ifBlank { created.optString("url") }.removePrefix("ffmpeg ").removePrefix("auto ").trim()
         require(raw.startsWith("http://", true) || raw.startsWith("https://", true)) { "Stalker portal oynatılabilir HTTP(S) yayın bağlantısı döndürmedi." }
