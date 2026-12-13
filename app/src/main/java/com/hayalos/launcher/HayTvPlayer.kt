@@ -2408,16 +2408,29 @@ private fun HayTvMultiViewDialog(
                                                 Icon(Icons.Rounded.ExpandMore, null, tint = Color.White)
                                             }
                                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                                entries.take(250).forEach { candidate ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(sourceNames[candidate.sourceId]?.let { candidate.name + " • " + it } ?: candidate.name, maxLines = 1) },
-                                                        onClick = {
-                                                            while (selectedIds.size <= slotIndex) selectedIds.add("")
-                                                            selectedIds[slotIndex] = entryKey(candidate)
-                                                            menuOpen = false
+                                                entries.asSequence()
+                                                    .filter { candidate ->
+                                                        val candidateKey = entryKey(candidate)
+                                                        candidateKey == selectedId || selectedIds.withIndex().none { (otherIndex, otherKey) ->
+                                                            otherIndex != slotIndex && otherKey == candidateKey
                                                         }
-                                                    )
-                                                }
+                                                    }
+                                                    .take(250)
+                                                    .forEach { candidate ->
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Text(
+                                                                    sourceNames[candidate.sourceId]?.let { candidate.name + " • " + it } ?: candidate.name,
+                                                                    maxLines = 1
+                                                                )
+                                                            },
+                                                            onClick = {
+                                                                while (selectedIds.size <= slotIndex) selectedIds.add("")
+                                                                selectedIds[slotIndex] = entryKey(candidate)
+                                                                menuOpen = false
+                                                            }
+                                                        )
+                                                    }
                                             }
                                         }
                                         val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl) {
