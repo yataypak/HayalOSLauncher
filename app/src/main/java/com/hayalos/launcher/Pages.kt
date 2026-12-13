@@ -1610,6 +1610,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("SU yapay zekâ asistanı", "Sesli ve yazılı komutlarla uygulama, kanal, film ve dizi aç", "Asistanı aç") { ui.go("su") },
         )
         10 -> listOf(
+            SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem erişimlerini tek ekrandan yönet", "Yönet") { ui.go("permissions") },
+            SRow("Mikrofon izni", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "SU sesli komutları için izin verildi" else "Sesli komutlar için izin gerekiyor", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
+                val activity = ctx.findActivity()
+                if (activity != null) activity.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4311)
+                else ui.go("permissions")
+            },
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
             SRow("Bildirim köprüsü erişimi", if (HayalNotificationListener.connected) "Bildirim dinleme erişimi etkin" else "Android'de HayalOS Bildirim Köprüsü izni bekleniyor", if (HayalNotificationListener.connected) "Etkin" else "İzin ver") {
                 ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
