@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.hayalos.launcher
 
 import androidx.compose.foundation.*
@@ -27,8 +29,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.TrackSelectionDialogBuilder
 
 private val TvPurple = Color(0xFF9B45FF)
 private val TvGlass = Color(0xC9161B2A)
@@ -49,6 +54,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var epgAddress by remember { mutableStateOf("") }
     var programs by remember { mutableStateOf<List<IptvProgram>>(emptyList()) }
     var controls by remember { mutableStateOf(true) }
+    var aspect by remember { mutableIntStateOf(0) }
+    var showChannelInfo by remember { mutableStateOf(false) }
     var sourceDialog by remember { mutableStateOf(false) }
     val player = remember { ExoPlayer.Builder(context).build() }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
@@ -110,8 +117,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF17243B), Color(0xFF090D19), Color(0xFF291833))))) {
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x667E43C6), Color.Transparent), radius = 1000f)))
             AndroidView(
-                factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = false; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT) } },
-                update = { it.player = player },
+                factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = false; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT); resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT } },
+                update = { view -> view.player = player; view.resizeMode = when (aspect) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT } },
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(.58f).align(Alignment.TopCenter)
             )
             Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp)) {
@@ -136,10 +143,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                             Box(Modifier.width(5.dp).height(70.dp).clip(CircleShape).background(TvPurple))
                             Divider(color = Color.White.copy(.18f), modifier = Modifier.width(36.dp))
                             SideAction(Icons.Rounded.Star, "Favori", currentChannel?.let { IptvVault.isFavorite(favorites, it.id, it.sourceId) } == true) { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } }
-                            SideAction(Icons.Rounded.AspectRatio, "Görüntü") {}
-                            SideAction(Icons.Rounded.ClosedCaption, "Altyazı") {}
-                            SideAction(Icons.Rounded.Audiotrack, "Ses dili") {}
-                            SideAction(Icons.Rounded.Info, "Bilgi") {}
+                            SideAction(Icons.Rounded.AspectRatio, "Görüntü") { aspect = (aspect + 1) % 3 }
+                            SideAction(Icons.Rounded.ClosedCaption, "Altyazı") { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } }
+                            SideAction(Icons.Rounded.Audiotrack, "Ses dili") { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() } }
+                            SideAction(Icons.Rounded.Info, "Bilgi") { showChannelInfo = true }
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -163,7 +170,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xE6090D17)).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     GlassButton(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat") { if (player.isPlaying) player.pause() else player.play() }
-                    GlassButton(Icons.Rounded.Replay10, "Geri sar") {}
+                    GlassButton(Icons.Rounded.SkipPrevious, "Önceki kanal") { stepChannel(-1) }
+                    GlassButton(Icons.Rounded.SkipNext, "Sonraki kanal") { stepChannel(1) }
                     Spacer(Modifier.width(12.dp))
                     Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) }
                     Spacer(Modifier.width(16.dp))
@@ -175,6 +183,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }
             }
         }
+        if (showChannelInfo) AlertDialog(onDismissRequest = { showChannelInfo = false }, containerColor = Color(0xFF171522), title = { Text("Kanal bilgisi", color = Color.White) }, text = { Column { Text(currentChannel?.name ?: "Kanal seçilmedi", color = Color.White); Text(currentChannel?.group ?: "Kategori bilgisi yok", color = Color(0xFFB9B1C8)); Text(currentChannel?.epgId?.takeIf { it.isNotBlank() } ?: "EPG kimliği yok", color = Color(0xFFB9B1C8)); Text(currentProgram?.title ?: "Şu anki program bilgisi yok", color = Color.White) } }, confirmButton = { TextButton(onClick = { showChannelInfo = false }) { Text("Kapat") } })
         if (sourceDialog) AlertDialog(onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522), title = { Text("Kaynak ekle", color = Color.White) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Yalnızca yayınını kullanma izniniz bulunan kaynakları ekleyin.", color = Color(0xFFD8D1E4))
