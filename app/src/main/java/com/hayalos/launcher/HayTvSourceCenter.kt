@@ -288,7 +288,7 @@ internal fun HayTvSourceCenter(
                                 OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Şifre") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                             }
                             if (isStalker) {
-                                OutlinedTextField(value = username, onValueChange = { username = it.uppercase() }, modifier = Modifier.fillMaxWidth(), label = { Text("Cihaza tanımlı MAC adresi") }, placeholder = { Text("AA:BB:CC:DD:EE:FF") }, singleLine = true, colors = fieldColors)
+                                OutlinedTextField(value = username, onValueChange = { username = it.uppercase() }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Cihaza tanımlı MAC adresi") }, placeholder = { Text("AA:BB:CC:DD:EE:FF") }, singleLine = true, colors = fieldColors)
                                 Text("Stalker portal sürümüne ve sağlayıcı MAC yetkisine bağlıdır. Her portal aynı MAG API uç noktalarını sunmayabilir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             }
                             OutlinedTextField(value = epg, onValueChange = { epg = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true, colors = fieldColors)
