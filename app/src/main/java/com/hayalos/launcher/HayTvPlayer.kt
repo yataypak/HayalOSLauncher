@@ -354,7 +354,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
 
     fun seekBy(delta: Long) {
-        if (duration > 0L && mediaMode != "live") player.seekTo((player.currentPosition + delta).coerceIn(0L, duration))
+        if (duration > 0L && (mediaMode != "live" || player.isCurrentMediaItemSeekable)) {
+            player.seekTo((player.currentPosition + delta).coerceIn(0L, duration))
+        }
     }
 
     fun adjustVolume(delta: Float) {
@@ -496,12 +498,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 when (event.key) {
                     Key.DirectionLeft -> {
                         if (controlsVisible) moveBrowseChannel(-1)
-                        else if (mediaMode == "live") stepChannel(-1) else seekBy(-10_000L)
+                        else seekBy(-10_000L)
                         true
                     }
                     Key.DirectionRight -> {
                         if (controlsVisible) moveBrowseChannel(1)
-                        else if (mediaMode == "live") stepChannel(1) else seekBy(10_000L)
+                        else seekBy(10_000L)
                         true
                     }
                     Key.DirectionUp -> {
