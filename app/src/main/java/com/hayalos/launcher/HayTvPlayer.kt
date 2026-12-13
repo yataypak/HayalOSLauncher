@@ -459,7 +459,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val item = currentChannel ?: return@LaunchedEffect
         val source = sources.firstOrNull { it.id == item.sourceId } ?: return@LaunchedEffect
         if (source.type == "nexus" && programs.none { hayEpgChannelMatches(it.channelId, item) }) {
-            val channelGuide = runCatching { IptvNexusCatalog.loadChannelEpg(item, source) }.getOrDefault(emptyList())
+            val channelGuide = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
+                .filter { program -> hayEpgChannelMatches(program.channelId, item) }
             if (channelGuide.isNotEmpty()) {
                 programs = (programs + channelGuide)
                     .distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
@@ -951,7 +952,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             controlsVisible = true
         }
     }
-    LaunchedEffect(currentChannel?.id, currentChannel?.streamUrl, currentChannel?.streamUserAgent, currentChannel?.streamReferer) {
+    LaunchedEffect(currentChannel?.id, currentChannel?.streamUrl, currentChannel?.sourceId) {
         val item = currentChannel ?: return@LaunchedEffect
         reconnectAttempts = 0
         val stream = item.streamUrl
@@ -964,7 +965,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         duration = 0L
         val source = sources.firstOrNull { it.id == item.sourceId }
         val requestHeaders = linkedMapOf<String, String>()
-        val referer = item.streamReferer.ifBlank { source?.referer.orEmpty() }
+        val referer = source?.referer.orEmpty()
         if (referer.isNotBlank()) requestHeaders["Referer"] = referer
         source?.customHeaders?.lineSequence()?.forEach { line ->
             val separator = line.indexOf(':')
@@ -978,7 +979,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
         httpDataSourceFactory.setUserAgent(
-            item.streamUserAgent.ifBlank { source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4.0 (Android TV)" }
+            source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4.0 (Android TV)"
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         player.setMediaItem(MediaItem.fromUri(stream))
