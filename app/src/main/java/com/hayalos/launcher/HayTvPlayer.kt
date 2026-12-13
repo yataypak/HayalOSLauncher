@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
@@ -1201,15 +1202,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
 
-        // Slim right-side glass control rail.
+        // Existing right-side glass rail: keep its position and visual language,
+        // but make the full control set reachable by touch and D-pad scrolling.
         Column(
             Modifier.align(Alignment.TopEnd).padding(end = horizontal, top = screenHeight * 0.14f)
                 .width(sideRailWidth).height(maxHeight * 0.54f)
                 .clip(RoundedCornerShape(28.dp)).background(Color(0xE6090A10))
                 .border(1.dp, Color.White.copy(.14f), RoundedCornerShape(28.dp))
-                .padding(vertical = if (wide) 12.dp else 6.dp),
+                .verticalScroll(rememberScrollState())
+                .focusGroup()
+                .padding(vertical = if (wide) 8.dp else 5.dp, horizontal = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceEvenly
+            verticalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp)
         ) {
             Icon(Icons.Rounded.VolumeUp, null, tint = Color.White, modifier = Modifier.size(if (wide) 24.dp else 18.dp))
             Slider(
@@ -2159,9 +2163,39 @@ private fun TopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 
 @Composable
 private fun RailAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, wide: Boolean, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick).focusable(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Icon(icon, label, tint = Color.White, modifier = Modifier.size(if (wide) 23.dp else 17.dp))
-        if (!wide) Text(label, color = Color.White, fontSize = 6.sp, maxLines = 1)
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(11.dp)
+    Column(
+        Modifier.fillMaxWidth().height(if (wide) 48.dp else 42.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (focused) HayPurple.copy(alpha = .30f) else Color.White.copy(alpha = .035f))
+            .border(
+                if (focused) 1.4.dp else .7.dp,
+                if (focused) HayPurpleBright else Color.White.copy(alpha = .12f),
+                shape
+            )
+            .clickable(onClick = onClick)
+            .focusable()
+            .padding(horizontal = 2.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(if (wide) 27.dp else 23.dp).clip(CircleShape)
+                .background(if (focused) HayPurple.copy(alpha = .48f) else Color.White.copy(alpha = .075f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, label, tint = Color.White, modifier = Modifier.size(if (wide) 18.dp else 15.dp))
+        }
+        Text(
+            label,
+            color = if (focused) Color.White else HayTextMuted,
+            fontSize = if (wide) 7.5.sp else 5.5.sp,
+            fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
