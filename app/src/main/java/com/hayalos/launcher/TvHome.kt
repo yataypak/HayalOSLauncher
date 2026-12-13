@@ -343,7 +343,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         tint = if (focused) Color.White else hues.a.copy(alpha = .92f),
                         modifier = Modifier.size(if (ultraCompact) 15.dp else 17.dp))
                     if (ui.live.notifCount > 0) {
-                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(CircleShape).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
+                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
                     if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
                         .clip(RoundedCornerShape(2.dp)).background(hues.a))
