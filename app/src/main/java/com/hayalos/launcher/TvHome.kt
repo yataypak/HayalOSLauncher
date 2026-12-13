@@ -383,7 +383,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
             Text("₿ Au Ξ ▥", color = hues.a, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
-        FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 30.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
+        FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 36.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
             val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
             val imsakTime = todayPrayerTimes.firstOrNull { it.name == "İmsak" }?.millis
             var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
@@ -396,7 +396,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("NAMAZ", color = if (focused) hues.a else Color(0xFFBFC8D4), fontSize = if (ultraCompact) 6.sp else 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                        if (!ultraCompact) FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp), onClick = {
+                        FocusBox(Modifier.size(if (ultraCompact) 15.dp else 18.dp), RoundedCornerShape(5.dp), onClick = {
                             adhanEnabled = !adhanEnabled
                             PrayerPrefs.setEnabled(context, adhanEnabled)
                         }) { toggleFocused ->
@@ -405,7 +405,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                             }
                         }
                     }
-                    if (!ultraCompact) Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"}  •  ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"} • ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (ultraCompact) 5.5.sp else if (narrow) 7.sp else 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
