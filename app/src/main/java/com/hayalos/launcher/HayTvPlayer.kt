@@ -2378,6 +2378,9 @@ private fun HayTvMultiViewDialog(
         selectedIds.addAll(ordered.take(4))
         while (selectedIds.size < 4) selectedIds.add("")
     }
+    LaunchedEffect(Unit) {
+        slotFocusRequesters[0].requestFocus()
+    }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF070910)) {
             Column(Modifier.fillMaxSize().padding(12.dp)) {
