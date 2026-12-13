@@ -116,6 +116,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var sourceError by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf("") }
     var sourceDialog by remember { mutableStateOf(false) }
+    var editingSourceId by remember { mutableStateOf("") }
+    var sourceName by remember { mutableStateOf("HayTv Kaynağı") }
+    var deleteSourceId by remember { mutableStateOf("") }
     var sourceListDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
     var epgDialog by remember { mutableStateOf(false) }
@@ -952,6 +955,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A))
                     sources.forEach { item ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
                             scope.launch {
                                 loading = true; sourceError = ""
@@ -975,11 +979,47 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                                 loading = false
                                 if (sourceError.isBlank()) sourceListDialog = false
                             }
-                        }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                        }, modifier = Modifier.weight(1f), enabled = !loading) {
                             Column(Modifier.fillMaxWidth()) {
                                 Text(item.name + if (item.id == activeSourceId) " • ETKİN" else "", color = Color.White)
                                 Text(if (item.type == "xtream") "Xtream" else item.type.uppercase(), color = HayTextMuted, fontSize = 11.sp)
                             }
+                        }
+                        IconButton(onClick = {
+                            editingSourceId = item.id
+                            sourceName = item.name
+                            sourceType = item.type
+                            sourceUrl = item.address
+                            sourceUsername = item.username
+                            sourcePassword = item.password
+                            epgAddress = item.epgUrl
+                            sourceError = ""
+                            sourceListDialog = false
+                            sourceDialog = true
+                        }, enabled = !loading) {
+                            Icon(Icons.Rounded.Settings, "Kaynağı düzenle", tint = HayTextMuted)
+                        }
+                        IconButton(onClick = { deleteSourceId = item.id }, enabled = !loading) {
+                            Icon(Icons.Rounded.Delete, "Kaynağı sil", tint = Color(0xFFFF8A8A))
+                        }
+                        IconButton(onClick = {
+                            scope.launch {
+                                loading = true
+                                sourceError = ""
+                                runCatching {
+                                    val entries = loadHayTvEntries(context, item)
+                                    require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
+                                    IptvHomeContentRepository.save(context, item, entries)
+                                    if (item.id == activeSourceId) {
+                                        allEntries = entries.map { it.copy(sourceId = item.id) }
+                                        setMediaMode(mediaMode)
+                                    }
+                                }.onFailure { sourceError = item.name + ": " + (it.message ?: "Yenilenemedi.") }
+                                loading = false
+                            }
+                        }, enabled = !loading) {
+                            Icon(Icons.Rounded.Refresh, "Kaynağı yenile", tint = HayPurpleBright)
+                        }
                         }
                     }
                 }
@@ -993,6 +1033,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("Yalnızca yayınını kullanma izniniz bulunan kaynakları ekleyin.", color = HayTextMuted)
+                    OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, label = { Text("Kaynak adı") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("m3u" to "M3U", "xtream" to "Xtream", "url" to "Tekil URL", "json" to "JSON", "file" to "Dosya", "stremio" to "Stremio")
                             .forEach { (value, label) ->
@@ -1041,7 +1082,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         scope.launch {
                             loading = true; sourceError = ""
                             val source = IptvSource(
-                                id = "haytv-" + (address + sourceUsername).hashCode(), name = "HayTv Kaynağı",
+                                id = editingSourceId.ifBlank { "haytv-" + (address + sourceUsername).hashCode() },
+                                name = sourceName.trim().ifBlank { "HayTv Kaynağı" },
                                 type = sourceType, address = address, username = sourceUsername.trim(),
                                 password = sourcePassword, epgUrl = epgAddress.trim()
                             )
@@ -1055,6 +1097,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                                 programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
                                 val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
                                 IptvVault.save(context, saved); sources = saved; activeSourceId = source.id
+                                editingSourceId = ""
                                 prefs.edit().putString("source_url", address).apply()
                                 allEntries = entries.map { it.copy(sourceId = source.id) }
                                 val initialMode = when {
@@ -1072,6 +1115,31 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kapat") } }
         )
+        if (deleteSourceId.isNotBlank()) {
+            val target = sources.firstOrNull { it.id == deleteSourceId }
+            AlertDialog(
+                onDismissRequest = { deleteSourceId = "" },
+                containerColor = Color(0xFF171522),
+                title = { Text("Kaynağı sil?", color = Color.White) },
+                text = { Text((target?.name ?: "Bu kaynak") + " ve kayıtlı ana ekran içerikleri silinecek. Bu işlem geri alınamaz.", color = HayTextMuted) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val remaining = sources.filterNot { it.id == deleteSourceId }
+                        IptvVault.save(context, remaining)
+                        IptvHomeContentRepository.removeSource(context, deleteSourceId)
+                        sources = remaining
+                        if (activeSourceId == deleteSourceId) {
+                            activeSourceId = ""
+                            allEntries = emptyList()
+                            channels = emptyList()
+                            player.stop()
+                        }
+                        deleteSourceId = ""
+                    }) { Text("Sil", color = Color(0xFFFF8A8A)) }
+                },
+                dismissButton = { TextButton(onClick = { deleteSourceId = "" }) { Text("Vazgeç") } }
+            )
+        }
         if (searchDialog) AlertDialog(
             onDismissRequest = { searchDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("İçerik ara", color = Color.White) },
