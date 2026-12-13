@@ -300,7 +300,8 @@ internal fun HayTvSourceCenter(
         val type = when (section) {
             "Xtream" -> "xtream"
             "Stalker / MAC" -> "stalker"
-            "Dosya", "Enigma2" -> "file"
+            "Dosya" -> "file"
+            "Enigma2" -> "enigma2"
             "GitHub / GitLab" -> if (address.substringBefore("?").endsWith(".json", true)) "json" else "m3u"
             else -> when (customFormat) {
                 "hls", "dash" -> "url"
