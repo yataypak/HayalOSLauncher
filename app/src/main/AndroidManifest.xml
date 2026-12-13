@@ -55,6 +55,7 @@
         <package android:name="tv.pluto.android" />
     </queries>
     <application
+        android:extractNativeLibs="true"
         android:allowBackup="false"
         android:banner="@drawable/banner_hayalos"
         android:label="HayalOS"
@@ -75,6 +76,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".TvInputActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".HayalVpnActivity" android:exported="false" android:screenOrientation="unspecified" />
         <receiver android:name=".PrayerAlarmReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <receiver android:name=".HayalUpdateInstallReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <receiver android:name=".HayalInstallStatusReceiver" android:enabled="true" android:exported="false" />
