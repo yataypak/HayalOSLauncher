@@ -182,6 +182,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var category by remember { mutableStateOf("Tümü") }
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
+    var favoriteOrderKeys by remember { mutableStateOf(prefs.getString("favorite_order", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var hiddenCategories by remember { mutableStateOf(prefs.getStringSet("hidden_categories", emptySet()).orEmpty().toSet()) }
     var startWithFavorites by remember { mutableStateOf(prefs.getBoolean("start_with_favorites", false)) }
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
@@ -314,8 +315,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
 
     val visibleCategoryItems = categoryItems.filter { it.title in setOf("Tümü", "Favoriler") || it.filterKey !in hiddenCategories }
-    val filteredChannels = remember(channels, category, favorites, mediaMode, selectedSeries) {
-        channels.filter { belongsToCategory(it, category) }
+    val filteredChannels = remember(channels, category, favorites, mediaMode, selectedSeries, favoriteOrderKeys) {
+        val filtered = channels.filter { belongsToCategory(it, category) }
+        if (category == "Favoriler") filtered.sortedWith(compareBy<IptvEntry> {
+            val key = it.sourceId + "|" + it.id
+            favoriteOrderKeys.indexOf(key).let { index -> if (index < 0) Int.MAX_VALUE else index }
+        }.thenBy { it.name.lowercase(Locale("tr", "TR")) }) else filtered
     }
     val shownChannels = remember(filteredChannels, searchText) {
         if (searchText.isBlank()) filteredChannels else filteredChannels.filter {
