@@ -193,7 +193,9 @@ internal data class IptvEntry(
     val genre: String = "",
     val imdbId: String = "",
     val epgId: String = "",
-    val sourceId: String = ""
+    val sourceId: String = "",
+    /** Stalker portal command is kept separate from user-facing plot/description. */
+    val sourceCommand: String = ""
 )
 
 /** Ana ekran rafı için güvenli katalog özeti; yayın URL'leri ve hesap bilgileri burada tutulmaz. */
@@ -894,7 +896,7 @@ private object IptvRepository {
                 streamUrl = "",
                 group = item.optString("tv_genre_title").ifBlank { item.optString("genre_title", "Canlı TV") },
                 logo = item.optString("logo").ifBlank { item.optString("screenshot_uri") },
-                kind = "live", epgId = item.optString("xmltv_id"), description = cmd
+                kind = "live", epgId = item.optString("xmltv_id"), description = "", sourceCommand = cmd
             ))
         }
 
@@ -929,7 +931,8 @@ private object IptvRepository {
                     streamUrl = "", group = item.optString("category_name").ifBlank { categoryName },
                     logo = item.optString("screenshot_uri").ifBlank { item.optString("cover").ifBlank { item.optString("logo") } },
                     kind = if (isSeries) "series" else "movie", seriesId = if (isSeries) id else "",
-                    description = info.optString("description").ifBlank { info.optString("plot") }.ifBlank { cmd },
+                    description = info.optString("description").ifBlank { info.optString("plot") },
+                    sourceCommand = cmd,
                     imdbRating = info.optString("rating"), releaseYear = info.optString("year").take(4).filter(Char::isDigit),
                     releaseDate = info.optString("releasedate"), cast = info.optString("actors").ifBlank { info.optString("cast") },
                     director = info.optString("director"), genre = info.optString("genre"), imdbId = info.optString("imdb_id")
@@ -947,7 +950,7 @@ private object IptvRepository {
             entry.id.startsWith("stalker-series:") || entry.id.startsWith("stalker-episode:")
         require(validId) { "Stalker içerik kimliği geçersiz." }
         val token = stalkerHandshake(source)
-        val cmd = entry.description
+        val cmd = entry.sourceCommand.ifBlank { entry.description }
         if (cmd.isBlank()) error("Stalker yayın komutu bulunamadı. Kataloğu yenile.")
         val created = stalkerRequest(source, token, mapOf(
             "type" to if (isLive) "itv" else "vod",
@@ -1746,7 +1749,8 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                 logo = item.optString("screenshot_uri").ifBlank { item.optString("logo") },
                 kind = "episode",
                 seriesId = cleanId,
-                description = cmd,
+                description = "",
+                sourceCommand = cmd,
                 releaseYear = item.optString("year").take(4).filter(Char::isDigit)
             ))
         }
