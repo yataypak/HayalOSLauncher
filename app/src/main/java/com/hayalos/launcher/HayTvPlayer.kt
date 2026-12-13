@@ -1711,7 +1711,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     allEntries = loaded
                                     activeSourceId = item.id
                                     val initialMode = when {
-                                        loaded.any { it.kind == "live" } -> "live"
+                                        loaded.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
+                                        loaded.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
                                         loaded.any { it.kind == "movie" } -> "movie"
                                         else -> "series"
                                     }
