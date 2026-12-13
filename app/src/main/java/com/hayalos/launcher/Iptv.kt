@@ -1309,7 +1309,7 @@ private object IptvRepository {
         val result = ArrayList<IptvEntry>()
         var pendingName = ""
         var index = 0
-        val streamPattern = Regex("""(?i)https?%3a%2f%2f[^\s]+|https?://[^\s]+""")
+        val streamPattern = Regex("""(?i)https?%3a(?:%2f|/)(?:%2f|/)[^\s]+|https?://[^\s]+""")
         text.lineSequence().forEach { raw ->
             val line = raw.trim().removePrefix("\uFEFF")
             when {
