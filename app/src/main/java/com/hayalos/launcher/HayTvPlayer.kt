@@ -937,8 +937,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             sleepTimerMinutes = 0
         }
     }
-    BackHandler(onBack = ::handlePlayerBack)
-
     LaunchedEffect(Unit) {
         kotlinx.coroutines.yield()
         runCatching { playerRootFocusRequester.requestFocus() }
