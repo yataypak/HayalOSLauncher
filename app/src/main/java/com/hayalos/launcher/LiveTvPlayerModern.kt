@@ -688,7 +688,8 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
-                    Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.focusGroup().fillMaxWidth().height(40.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         categories.forEach { item ->
                             val selected = item == category
                             var focused by remember(item) { mutableStateOf(false) }
@@ -704,7 +705,7 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(filteredChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                             val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
                             val first = channel == filteredChannels.firstOrNull()
