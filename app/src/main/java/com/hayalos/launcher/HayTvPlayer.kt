@@ -1557,11 +1557,36 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         if (settingsDialog) AlertDialog(
             onDismissRequest = { settingsDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Player ayarları", color = Color.White) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Görüntü modu: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect], color = Color.White)
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
                 Text("Kilitli kanal: ${lockedChannelKeys.size} • İzleme geçmişi: ${recentEntryKeys.size}", color = HayTextMuted)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Favorilerle başlat", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = startWithFavorites, onCheckedChange = { enabled ->
+                        startWithFavorites = enabled
+                        prefs.edit().putBoolean("start_with_favorites", enabled).apply()
+                        if (enabled && channels.any { IptvVault.isFavorite(favorites, it.id, it.sourceId) }) category = "Favoriler"
+                    })
+                }
+                Text("Kategori görünürlüğü", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                categoryItems.filter { it.title !in setOf("Tümü", "Favoriler") }.forEach { item ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.title, color = Color.White, modifier = Modifier.weight(1f))
+                        Checkbox(checked = item.filterKey !in hiddenCategories, onCheckedChange = { visible ->
+                            hiddenCategories = if (visible) hiddenCategories - item.filterKey else hiddenCategories + item.filterKey
+                            prefs.edit().putStringSet("hidden_categories", hiddenCategories).apply()
+                            if (!visible && category == item.filterKey) category = "Tümü"
+                        })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (sleepTimerMinutes == 0) "Uyku zamanlayıcısı: Kapalı" else "Uyku zamanlayıcısı: ${sleepTimerMinutes} dk", color = Color.White, modifier = Modifier.weight(1f))
+                    listOf(0, 15, 30, 60, 90).forEach { minutes ->
+                        TextButton(onClick = { sleepTimerMinutes = minutes }) { Text(if (minutes == 0) "Kapat" else minutes.toString(), color = if (sleepTimerMinutes == minutes) HayPurpleBright else Color.White) }
+                    }
+                }
                 TextButton(onClick = { pinInput = ""; pinError = ""; pinSetupDialog = true }) { Text("Ebeveyn PIN'ini ayarla / değiştir") }
             } },
             confirmButton = { TextButton(onClick = { settingsDialog = false }) { Text("Kapat") } }
