@@ -2590,7 +2590,7 @@ private fun PlayerBottomControls(
         PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
         PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
         PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
-        PlayerBottomIcon(Icons.Rounded.ArrowBack, "Geri", wide) { exitPlayerPlayback() }
+        PlayerBottomIcon(Icons.Rounded.ArrowBack, "Geri", wide, onBack)
     }
 }
 
