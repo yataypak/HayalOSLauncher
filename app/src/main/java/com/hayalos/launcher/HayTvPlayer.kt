@@ -1690,6 +1690,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
         if (sourceDialog) AlertDialog(
             onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522),
+            modifier = Modifier.fillMaxWidth(.92f),
             title = { Text("Kaynak ekle", color = Color.White) },
             text = {
                 Column(
@@ -1702,7 +1703,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("m3u" to "M3U", "xtream" to "Xtream", "url" to "Tekil URL", "json" to "JSON", "file" to "Dosya", "stremio" to "Stremio")
                             .forEach { (value, label) ->
                                 FilterChip(selected = sourceType == value, onClick = { sourceType = value; sourceError = "" }, label = { Text(label) })
