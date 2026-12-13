@@ -164,9 +164,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
     val currentChannel = channels.getOrNull(channelIndex)
     val isLiveContent = currentChannel?.kind == "live"
-    val currentProgram = programs.firstOrNull {
-        isLiveContent && currentChannel?.let { hayEpgChannelMatches(it.channelId, it) } == true &&
-            it.startMillis <= System.currentTimeMillis() && it.endMillis > System.currentTimeMillis()
+    val currentProgram = programs.firstOrNull { program ->
+        isLiveContent && currentChannel?.let { channel ->
+            hayEpgChannelMatches(program.channelId, channel)
+        } == true && program.startMillis <= System.currentTimeMillis() &&
+            program.endMillis > System.currentTimeMillis()
     }
     val nextProgram = programs
         .filter { program ->
