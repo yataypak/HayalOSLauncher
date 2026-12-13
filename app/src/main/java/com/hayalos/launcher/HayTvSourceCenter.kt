@@ -54,7 +54,10 @@ private val hayTvReadySources = listOf(
         "Proje yalnızca resmî olarak ücretsiz sunulan kanalları hedeflediğini belirtir. Bu üçüncü taraf topluluk listesindeki her akışın güncel hak durumunu HayalOS ayrıca garanti etmez.", icon = Icons.Rounded.Groups),
     HayTvReadySource("legal-free-live", "Legal Free IPTV • Canlı TV", "Yayıncıların ücretsiz sunduğu canlı yayın bağlantıları", "Topluluk listeleri",
         "https://biskyt.github.io/legalFreeIPTVplaylist/live.m3u", "github.com/biskyt/legalFreeIPTVplaylist",
-        "Proje, yalnızca hak sahiplerinin ücretsiz sunduğu akışlara bağlantı verdiğini ve kanal başına hukuki dayanak/kanıt yayımladığını bildirir. HayalOS dış kaynağı ayrıca denetleyemez.", icon = Icons.Rounded.GppGood)
+        "Proje, yalnızca hak sahiplerinin ücretsiz sunduğu akışlara bağlantı verdiğini ve kanal başına hukuki dayanak/kanıt yayımladığını bildirir. HayalOS dış kaynağı ayrıca denetleyemez.", icon = Icons.Rounded.GppGood),
+    HayTvReadySource("gitlab-iptv-org", "IPTV-Org • GitLab arşivi", "Ülke ve kategoriye göre topluluk yayın listeleri", "Topluluk listeleri",
+        "https://iptv-org.gitlab.io/iptv/index.country.m3u", "gitlab.com/iptv-org/iptv",
+        "Bu arşiv kullanıcı katkılı yayın bağlantıları içerir. Depoda bulunması veya ücretsiz erişim, her kanalın yeniden kullanım hakkını kanıtlamaz. İçe aktarmadan önce kanalın yayıncı koşullarını ayrıca doğrula.", icon = Icons.Rounded.Code)
 )
 
 @Composable
