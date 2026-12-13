@@ -2393,11 +2393,18 @@ private fun HayTvMultiViewDialog(
                                     val selectedId = selectedIds.getOrNull(slotIndex).orEmpty()
                                     val entry = entries.firstOrNull { entryKey(it) == selectedId } ?: entries.getOrNull(slotIndex)
                                     var menuOpen by remember { mutableStateOf(false) }
+                                    var slotFocused by remember { mutableStateOf(false) }
+                                    var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
                                     Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF151927)).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF151927))
+                                        .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
                                         .padding(6.dp)) {
                                         Box {
-                                            Row(Modifier.fillMaxWidth().clickable { menuOpen = true }.padding(5.dp),
+                                            Row(Modifier.fillMaxWidth()
+                                                .clickable { menuOpen = true }
+                                                .focusable()
+                                                .onFocusChanged { slotFocused = it.isFocused }
+                                                .padding(5.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
                                                 Text((slotIndex + 1).toString() + ". " + (entry?.let { item ->
                                                         val sourceLabel = sourceNames[item.sourceId].orEmpty()
@@ -2443,20 +2450,41 @@ private fun HayTvMultiViewDialog(
                                             }
                                         }
                                         DisposableEffect(streamPlayer) {
-                                            onDispose { streamPlayer?.release() }
-                                        }
-                                        AndroidView(
-                                            factory = { viewContext ->
-                                                PlayerView(viewContext).apply {
-                                                    this.player = streamPlayer
-                                                    useController = false
-                                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                                            val listener = object : Player.Listener {
+                                                override fun onPlayerError(error: PlaybackException) {
+                                                    tileError = true
                                                 }
-                                            },
-                                            update = { it.player = streamPlayer },
-                                            modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                        )
+                                                override fun onPlaybackStateChanged(playbackState: Int) {
+                                                    if (playbackState == Player.STATE_READY) tileError = false
+                                                }
+                                            }
+                                            streamPlayer?.addListener(listener)
+                                            onDispose {
+                                                streamPlayer?.removeListener(listener)
+                                                streamPlayer?.release()
+                                            }
+                                        }
+                                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                            .background(Color.Black)) {
+                                            AndroidView(
+                                                factory = { viewContext ->
+                                                    PlayerView(viewContext).apply {
+                                                        this.player = streamPlayer
+                                                        useController = false
+                                                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                                                    }
+                                                },
+                                                update = { it.player = streamPlayer },
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                            if (tileError) {
+                                                Text("Yayın açılamadı", color = Color.White, fontSize = 12.sp,
+                                                    modifier = Modifier.align(Alignment.Center)
+                                                        .background(Color(0xCC7A1824), RoundedCornerShape(6.dp))
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp))
+                                            }
+                                        }
                                     }
                                 }
                         }
