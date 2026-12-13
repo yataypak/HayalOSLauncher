@@ -323,8 +323,18 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         }
     }
 
+    // İlk açılışta izin merkezini göster; özel erişimler Android'in kendi onay ekranlarından açılır.
+    val permissionOnboardingPrefs = remember(ctx) {
+        ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
+    }
+    val firstRunPermissionCenter = remember {
+        !permissionOnboardingPrefs.getBoolean("permission_center_seen", false).also {
+            if (!it) permissionOnboardingPrefs.edit().putBoolean("permission_center_seen", true).apply()
+        }
+    }
+    var permissionReturnPage by remember { mutableStateOf(if (firstRunPermissionCenter) "home" else "settings") }
     // Gezinme durumu
-    var page by remember { mutableStateOf("home") }
+    var page by remember { mutableStateOf(if (firstRunPermissionCenter) "permissions" else "home") }
     var pendingWebStream by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
@@ -417,7 +427,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             quick -> quick = false
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings", "network_privacy") -> page = "settings"
+            page == "permissions" -> page = permissionReturnPage
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings", "network_privacy") -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
@@ -435,7 +446,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
-        { p -> if (p == "perf") perfReturnPage = page; page = p }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
+        { p ->
+            if (p == "perf") perfReturnPage = page
+            if (p == "permissions") permissionReturnPage = page
+            page = p
+        }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
         { AppCache.clear(); tick++ }
     )
@@ -628,7 +643,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "haytv" -> HayTvPlayerPage(onBack = { pendingWebStream = ""; page = "home" }, initialStreamUrl = pendingWebStream)
                 "haytv-web" -> HayTvWebBrowserPage(onBack = { page = "home" }, onOpenInPlayer = { streamUrl -> pendingWebStream = streamUrl; page = "haytv" })
-                "permissions" -> PermissionCenterPage(ui) { page = "settings" }
+                "permissions" -> PermissionCenterPage(ui) { page = permissionReturnPage }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
                 "prayer_settings" -> PrayerSettingsPage { page = "settings" }
