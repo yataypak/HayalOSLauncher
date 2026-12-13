@@ -539,7 +539,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         }
 
         val index = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
-        if (entry.streamUrl.isBlank() && source?.type == "stremio") {
+        if (entry.streamUrl.isBlank() && source?.type in setOf("stremio", "stalker")) {
             scope.launch {
                 loading = true
                 sourceError = ""
