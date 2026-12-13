@@ -2366,18 +2366,29 @@ private fun HayTvMultiViewDialog(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    var slotCount by remember { mutableIntStateOf(2) }
+    val multiPrefs = remember(context) { context.getSharedPreferences("haytv_multiview", android.content.Context.MODE_PRIVATE) }
+    var slotCount by remember { mutableIntStateOf(multiPrefs.getInt("slot_count", 2).coerceIn(2, 4)) }
     var maximizedSlot by remember { mutableIntStateOf(-1) }
     var focusedSlot by remember { mutableIntStateOf(0) }
     val slotFocusRequesters = remember { List(4) { FocusRequester() } }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val mutedSlots = remember { androidx.compose.runtime.mutableStateListOf(false, false, false, false) }
+    val slotVolumes = remember { androidx.compose.runtime.mutableStateListOf(1f, 1f, 1f, 1f) }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
     LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
         selectedIds.clear()
-        val ordered = (listOfNotNull(initialEntry?.let(::entryKey)) + entries.map(::entryKey)).distinct()
+        val availableKeys = entries.map(::entryKey).toSet()
+        val savedKeys = multiPrefs.getString("slot_channels", "").orEmpty()
+            .split("\n").filter { it.isNotBlank() && it in availableKeys }
+        val ordered = (savedKeys + listOfNotNull(initialEntry?.let(::entryKey)) + entries.map(::entryKey)).distinct()
         selectedIds.addAll(ordered.take(4))
         while (selectedIds.size < 4) selectedIds.add("")
+    }
+    LaunchedEffect(selectedIds.toList()) {
+        multiPrefs.edit().putString("slot_channels", selectedIds.joinToString("\n")).apply()
+    }
+    LaunchedEffect(slotCount) {
+        multiPrefs.edit().putInt("slot_count", slotCount).apply()
     }
     LaunchedEffect(Unit) {
         slotFocusRequesters[0].requestFocus()
@@ -2546,18 +2557,24 @@ private fun HayTvMultiViewDialog(
                                                 )
                                             }
                                     }
+                                    Slider(
+                                        value = slotVolumes[slotIndex],
+                                        onValueChange = { slotVolumes[slotIndex] = it },
+                                        modifier = Modifier.fillMaxWidth().height(22.dp),
+                                        enabled = focusedSlot == slotIndex
+                                    )
                                     val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
-                                                volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) 1f else 0f
+                                                volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
                                                 setMediaItem(MediaItem.fromUri(it.streamUrl))
                                                 playWhenReady = true
                                                 prepare()
                                             }
                                         }
                                     }
-                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex]) {
-                                        streamPlayer?.volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) 1f else 0f
+                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex]) {
+                                        streamPlayer?.volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
                                     }
                                     LaunchedEffect(streamPlayer, tileError, tileRetryCount) {
                                         val retryUrl = entry?.streamUrl
@@ -2593,7 +2610,19 @@ private fun HayTvMultiViewDialog(
                                     }
                                     Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                         .background(Color.Black)
-                                        .clickable { focusedSlot = slotIndex; slotFocusRequesters[slotIndex].requestFocus() }) {
+                                        .pointerInput(slotIndex) {
+                                            detectTapGestures(
+                                                onTap = {
+                                                    focusedSlot = slotIndex
+                                                    slotFocusRequesters[slotIndex].requestFocus()
+                                                },
+                                                onDoubleTap = {
+                                                    focusedSlot = slotIndex
+                                                    maximizedSlot = if (maximizedSlot == slotIndex) -1 else slotIndex
+                                                    slotFocusRequesters[slotIndex].requestFocus()
+                                                }
+                                            )
+                                        }) {
                                         AndroidView(
                                             factory = { viewContext ->
                                                 PlayerView(viewContext).apply {
