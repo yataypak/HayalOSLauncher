@@ -1089,10 +1089,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                                     val entries = loadHayTvEntries(context, item)
                                     require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
                                     IptvHomeContentRepository.save(context, item, entries)
-                                    if (item.id == activeSourceId) {
-                                        allEntries = entries.map { it.copy(sourceId = item.id) }
-                                        setMediaMode(mediaMode)
-                                    }
+                                    allEntries = allEntries.filterNot { it.sourceId == item.id } +
+                                        entries.map { it.copy(sourceId = item.id) }
+                                    if (item.id == activeSourceId) setMediaMode(mediaMode)
                                 }.onFailure { sourceError = item.name + ": " + (it.message ?: "Yenilenemedi.") }
                                 loading = false
                             }
@@ -1189,7 +1188,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                                 IptvVault.save(context, saved); sources = saved; activeSourceId = source.id
                                 editingSourceId = ""
                                 prefs.edit().putString("source_url", address).apply()
-                                allEntries = entries.map { it.copy(sourceId = source.id) }
+                                allEntries = allEntries.filterNot { it.sourceId == source.id } +
+                                    entries.map { it.copy(sourceId = source.id) }
                                 val initialMode = when {
                                     allEntries.any { it.kind == "live" } -> "live"
                                     allEntries.any { it.kind == "movie" } -> "movie"
