@@ -304,8 +304,6 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             TopCircle(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
             TopPill(null, "EPG", wide) { epgDialog = true }
             TopCircle(Icons.Rounded.Settings, "Ayarlar", wide) { settingsDialog = true }
-            TopCircle(Icons.Rounded.Tv, "Ekran", wide) { aspect = (aspect + 1) % 3 }
-            TopCircle(Icons.Rounded.Layers, "Çoklu ekran", wide) { settingsDialog = true }
             Text(clock, color = Color.White, fontSize = if (wide) 18.sp else 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp))
             Icon(Icons.Rounded.Wifi, null, tint = Color(0xFF18D98B), modifier = Modifier.size(if (wide) 25.dp else 18.dp))
         }
@@ -517,15 +515,6 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             )
             IconButton(onClick = { seekBy(10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
                 Icon(Icons.Rounded.Forward10, null, tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
-            }
-            IconButton(onClick = { volume = (volume - .1f).coerceAtLeast(0f); player.volume = volume }, modifier = Modifier.size(if (wide) 36.dp else 28.dp)) {
-                Icon(Icons.Rounded.VolumeUp, null, tint = Color.White)
-            }
-            IconButton(onClick = { aspect = (aspect + 1) % 3 }, modifier = Modifier.size(if (wide) 36.dp else 28.dp)) {
-                Icon(Icons.Rounded.Fullscreen, null, tint = Color.White)
-            }
-            IconButton(onClick = { settingsDialog = true }, modifier = Modifier.size(if (wide) 36.dp else 28.dp)) {
-                Icon(Icons.Rounded.Layers, null, tint = Color.White)
             }
         }
 
