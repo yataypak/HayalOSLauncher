@@ -2430,7 +2430,7 @@ private fun HayTvMultiViewDialog(
                                                     true
                                                 } else false
                                             }
-                                            .clickable { menuOpen = true }
+                                            .clickable { focusedSlot = slotIndex; menuOpen = true }
                                             .focusable()
                                             .onFocusChanged {
                                                 slotFocused = it.isFocused
@@ -2448,7 +2448,7 @@ private fun HayTvMultiViewDialog(
                                         }
                                         Row(Modifier.align(Alignment.CenterEnd)) {
                                             TextButton(
-                                                onClick = { maximizedSlot = if (maximizedSlot == slotIndex) -1 else slotIndex },
+                                                onClick = { focusedSlot = slotIndex; maximizedSlot = if (maximizedSlot == slotIndex) -1 else slotIndex; slotFocusRequesters[slotIndex].requestFocus() },
                                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                                             ) {
                                                 Text(if (maximizedSlot == slotIndex) "Küçült" else "Büyüt",
@@ -2475,7 +2475,9 @@ private fun HayTvMultiViewDialog(
                                                         onClick = {
                                                             while (selectedIds.size <= slotIndex) selectedIds.add("")
                                                             selectedIds[slotIndex] = entryKey(candidate)
+                                                            focusedSlot = slotIndex
                                                             menuOpen = false
+                                                            slotFocusRequesters[slotIndex].requestFocus()
                                                         }
                                                     )
                                                 }
