@@ -10,6 +10,7 @@ import android.util.Rational
 import android.util.TypedValue
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -2486,6 +2487,8 @@ private fun HayTvMultiViewDialog(
                                 var tileRetryCount by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableIntStateOf(0) }
                                 var lastPositionMs by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableLongStateOf(-1L) }
                                 var stalledSamples by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableIntStateOf(0) }
+                                var trackMenuType by remember { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
+                                var swipeDistance by remember { mutableFloatStateOf(0f) }
                                 Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF151927))
                                     .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
@@ -2799,6 +2802,92 @@ private fun HayTvMultiViewDialog(
                                             },
                                             modifier = Modifier.fillMaxSize()
                                         )
+                                        Row(
+                                            modifier = Modifier.align(Alignment.BottomStart)
+                                                .padding(6.dp)
+                                                .background(Color(0xCC080B14), RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            listOf(
+                                                Triple(C.TRACK_TYPE_AUDIO, "Ses", Icons.Rounded.VolumeUp),
+                                                Triple(C.TRACK_TYPE_TEXT, "Altyazı", Icons.Rounded.Subtitles),
+                                                Triple(C.TRACK_TYPE_VIDEO, "Kalite", Icons.Rounded.HighQuality)
+                                            ).forEach { (type, label, icon) ->
+                                                Box {
+                                                    TextButton(
+                                                        onClick = {
+                                                            focusedSlot = slotIndex
+                                                            trackMenuType = if (trackMenuType == type) C.TRACK_TYPE_UNKNOWN else type
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                                    ) {
+                                                        Icon(icon, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                                        Spacer(Modifier.width(3.dp))
+                                                        Text(label, color = Color.White, fontSize = 9.sp)
+                                                    }
+                                                    DropdownMenu(
+                                                        expanded = trackMenuType == type,
+                                                        onDismissRequest = { trackMenuType = C.TRACK_TYPE_UNKNOWN }
+                                                    ) {
+                                                        if (type == C.TRACK_TYPE_TEXT) {
+                                                            DropdownMenuItem(
+                                                                text = { Text("Altyazı kapalı") },
+                                                                onClick = {
+                                                                    streamPlayer?.trackSelectionParameters = streamPlayer!!.trackSelectionParameters
+                                                                        .buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                                                                        .clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+                                                                    trackMenuType = C.TRACK_TYPE_UNKNOWN
+                                                                }
+                                                            )
+                                                        }
+                                                        DropdownMenuItem(
+                                                            text = { Text("Otomatik") },
+                                                            onClick = {
+                                                                streamPlayer?.let { active ->
+                                                                    active.trackSelectionParameters = active.trackSelectionParameters.buildUpon()
+                                                                        .setTrackTypeDisabled(type, false)
+                                                                        .clearOverridesOfType(type).build()
+                                                                }
+                                                                trackMenuType = C.TRACK_TYPE_UNKNOWN
+                                                            }
+                                                        )
+                                                        streamPlayer?.currentTracks?.groups?.forEach { group ->
+                                                            if (group.type == type) {
+                                                                for (trackIndex in 0 until group.length) {
+                                                                    if (!group.isTrackSupported(trackIndex)) continue
+                                                                    val format = group.getTrackFormat(trackIndex)
+                                                                    val optionLabel = when (type) {
+                                                                        C.TRACK_TYPE_VIDEO -> buildString {
+                                                                            append(if (format.height > 0) "${format.height}p" else "Video")
+                                                                            if (format.bitrate > 0) append(" • ${format.bitrate / 1000} kbps")
+                                                                        }
+                                                                        else -> listOfNotNull(
+                                                                            format.language?.takeIf { it.isNotBlank() }?.uppercase(Locale.ROOT),
+                                                                            format.label?.takeIf { it.isNotBlank() }
+                                                                        ).joinToString(" • ").ifBlank { if (type == C.TRACK_TYPE_AUDIO) "Ses" else "Altyazı" }
+                                                                    }
+                                                                    DropdownMenuItem(
+                                                                        text = { Text(optionLabel) },
+                                                                        onClick = {
+                                                                            streamPlayer?.let { active ->
+                                                                                active.trackSelectionParameters = active.trackSelectionParameters.buildUpon()
+                                                                                    .setTrackTypeDisabled(type, false)
+                                                                                    .clearOverridesOfType(type)
+                                                                                    .addOverride(TrackSelectionOverride(group.mediaTrackGroup, listOf(trackIndex)))
+                                                                                    .build()
+                                                                            }
+                                                                            trackMenuType = C.TRACK_TYPE_UNKNOWN
+                                                                        }
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                         if (tileError) {
                                             Column(
                                                 modifier = Modifier.align(Alignment.Center)
@@ -2814,10 +2903,19 @@ private fun HayTvMultiViewDialog(
                                                 if (tileRetryCount >= 3) {
                                                     TextButton(
                                                         onClick = {
+                                                            tileError = false
                                                             tileRetryCount = 0
                                                             tileBuffering = true
                                                             lastPositionMs = -1L
                                                             stalledSamples = 0
+                                                            streamPlayer?.let { active ->
+                                                                entry?.streamUrl?.let { url ->
+                                                                    active.stop()
+                                                                    active.setMediaItem(MediaItem.fromUri(url))
+                                                                    active.prepare()
+                                                                    active.playWhenReady = appInForeground
+                                                                }
+                                                            }
                                                         },
                                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
                                                     ) { Text("Tekrar dene", color = Color.White, fontSize = 11.sp) }
