@@ -17,9 +17,10 @@ on:
     branches: [ "4.2.0" ]
   workflow_dispatch:
 
+# Serialize same-branch runs: all builds publish to shared latest aliases,
+# so independent concurrent jobs can delete/replace each other's APK assets.
 concurrency:
-  # Keep every commit independently buildable; publishing retries handle asset-name races.
-  group: hayalos-${{ github.ref }}-${{ github.run_id }}
+  group: hayalos-publish-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
