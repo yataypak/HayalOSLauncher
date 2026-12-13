@@ -1359,9 +1359,26 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         if (epgDialog) AlertDialog(
             onDismissRequest = { epgDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Elektronik Program Rehberi", color = Color.White) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(currentChannel?.name ?: "Kanal seçilmedi", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                if (currentProgram != null) {
+                    Text("ŞU ANDA", color = Color(0xFF75DDBA), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    Text(currentProgram.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.startMillis))} - ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.endMillis))}", color = HayTextMuted, fontSize = 10.sp)
+                }
+                if (nextProgram != null) {
+                    Text("SIRADAKİ PROGRAM", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    Text(nextProgram.title, color = Color.White)
+                }
+                Divider(color = Color.White.copy(.15f))
                 if (programs.isEmpty()) Text("Bu kaynakta görüntülenebilir EPG programı bulunamadı.", color = HayTextMuted)
-                programs.take(30).forEach { program -> Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis))}  ${program.title}", color = Color.White, fontSize = 12.sp) }
+                programs.filter { currentChannel?.let { channel -> hayEpgChannelMatches(it.channelId, channel) } == true }
+                    .sortedBy { it.startMillis }.take(60).forEach { program ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis)), color = HayPurpleBright, fontSize = 11.sp, modifier = Modifier.width(52.dp))
+                            Text(program.title, color = Color.White, fontSize = 12.sp)
+                        }
+                    }
             } },
             confirmButton = { TextButton(onClick = { epgDialog = false }) { Text("Kapat") } }
         )
@@ -1438,6 +1455,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 Text("Görüntü modu: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect], color = Color.White)
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
+                Text("Kilitli kanal: ${lockedChannelKeys.size} • İzleme geçmişi: ${recentEntryKeys.size}", color = HayTextMuted)
+                TextButton(onClick = { pinInput = ""; pinError = ""; pinSetupDialog = true }) { Text("Ebeveyn PIN'ini ayarla / değiştir") }
             } },
             confirmButton = { TextButton(onClick = { settingsDialog = false }) { Text("Kapat") } }
         )
@@ -1459,7 +1478,21 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 if (currentChannel?.releaseYear?.isNotBlank() == true) Text("Yıl: ${currentChannel?.releaseYear}", color = HayTextMuted)
                 if (playbackError.isNotBlank()) Text(playbackError, color = Color(0xFFFF9A9A))
             } },
-            confirmButton = { TextButton(onClick = { infoDialog = false }) { Text("Kapat") } }
+            confirmButton = {
+                Row {
+                    currentChannel?.let { item ->
+                        TextButton(onClick = {
+                            val key = item.sourceId + "|" + item.id
+                            lockedChannelKeys = if (key in lockedChannelKeys) lockedChannelKeys - key else lockedChannelKeys + key
+                            prefs.edit().putStringSet("locked_channels", lockedChannelKeys).apply()
+                            if (prefs.getString("parental_pin", "").isNullOrBlank() && key in lockedChannelKeys) {
+                                pinSetupDialog = true
+                            }
+                        }) { Text(if (currentChannel?.let { isEntryLocked(it) } == true) "Kilidi kaldır" else "Kanalı kilitle") }
+                    }
+                    TextButton(onClick = { infoDialog = false }) { Text("Kapat") }
+                }
+            }
         )
     }
 }
