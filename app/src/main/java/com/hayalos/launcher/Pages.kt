@@ -1831,6 +1831,22 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Gizlilik ve izin denetimi", "Android gizlilik paneli ve uygulama veri erişimi kontrollerini açar", "Gizlilik") { ui.system(Settings.ACTION_PRIVACY_SETTINGS) },
             SRow("Veri kullanımı", "Desteklenen cihazlarda mobil ağ ve veri kullanım ayrıntılarını görüntüler", "Veri kullanımı") { ui.system(Settings.ACTION_DATA_USAGE_SETTINGS) },
             SRow("Ekran koruyucu ayarları", "Android TV'nin uyku ve ekran koruyucu seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DREAM_SETTINGS) },
+            SRow(
+                "Çökme ve tanılama raporu",
+                if (HayalDiagnostics.hasCrashReport(ctx)) "Son uygulama kapanmalarının nedeni ve hata kaydını paylaş. Rapor yalnızca sen dokunduğunda paylaşılır." else "Henüz kayıtlı çökme raporu yok. Canlı TV kapanırsa HayalOS'u yeniden açıp bu raporu paylaş.",
+                if (HayalDiagnostics.hasCrashReport(ctx)) "Raporu paylaş" else "Kayıt yok"
+            ) {
+                if (HayalDiagnostics.hasCrashReport(ctx)) {
+                    runCatching {
+                        HayalDiagnostics.setShareConsent(ctx, true)
+                        ctx.startActivity(HayalDiagnostics.createShareIntent(ctx))
+                    }.onFailure {
+                        Toast.makeText(ctx, "Tanılama raporu paylaşılamadı: ${it.message.orEmpty()}", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    Toast.makeText(ctx, "Önce uygulamayı yeniden aç; kapanma kaydı burada oluşacak.", Toast.LENGTH_LONG).show()
+                }
+            },
             SRow("Performance Lab", "RAM, açılış süresi ve performans profilini ölçer", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
