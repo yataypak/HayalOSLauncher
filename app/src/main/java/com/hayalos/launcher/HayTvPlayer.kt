@@ -1918,7 +1918,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                         .background(Color(0xFF11131F))
                         .border(1.dp, Color.White.copy(.12f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
-                        .clickable(enabled = false) {}
+                        .clickable { /* Keep taps inside the library from dismissing the backdrop. */ }
                         .padding(horizontal = 15.dp, vertical = 14.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
