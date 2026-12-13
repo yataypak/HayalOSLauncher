@@ -329,9 +329,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
     }
     val firstRunPermissionCenter = remember {
-        !permissionOnboardingPrefs.getBoolean("permission_center_seen", false).also {
-            if (!it) permissionOnboardingPrefs.edit().putBoolean("permission_center_seen", true).apply()
-        }
+        val alreadySeen = permissionOnboardingPrefs.getBoolean("permission_center_seen", false)
+        if (!alreadySeen) permissionOnboardingPrefs.edit().putBoolean("permission_center_seen", true).apply()
+        !alreadySeen
     }
     var permissionReturnPage by remember { mutableStateOf(if (firstRunPermissionCenter) "home" else "settings") }
     // Gezinme durumu
