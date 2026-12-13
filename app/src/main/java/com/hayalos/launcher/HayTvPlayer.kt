@@ -2205,7 +2205,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (settingsDialog) AlertDialog(
             onDismissRequest = { settingsDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Player ayarları", color = Color.White) },
-            text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            text = { Column(
+                Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).onPreviewKeyEvent { event ->
+                    val captureAction = keyCaptureAction
+                    if (event.type == KeyEventType.KeyDown && captureAction != null) {
+                        remoteKeyMappings = remoteKeyMappings + (captureAction to event.nativeKeyEvent.keyCode)
+                        prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
+                        keyCaptureAction = null
+                        true
+                    } else false
+                },
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
                 Text("Görüntü modu: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect], color = Color.White)
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
