@@ -98,6 +98,9 @@ private fun hayEpgChannelMatches(programChannelId: String, entry: IptvEntry): Bo
     return normalizedProgram.isNotBlank() && normalizedProgram == normalizedName
 }
 
+private fun hayIsRadioEntry(entry: IptvEntry): Boolean =
+    entry.kind.equals("radio", true) || entry.group.contains("radio", true) || entry.group.contains("radyo", true)
+
 private fun hayLiveCategoryMatches(entry: IptvEntry, selected: String): Boolean {
     val group = entry.group.lowercase(Locale("tr", "TR"))
     val aliases = when (selected) {
@@ -268,13 +271,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         if (mediaMode == "live") {
             val liveOrder = listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
             val recognized = channels.filter { entry -> liveOrder.any { hayLiveCategoryMatches(entry, it) } }
-            val liveTitles = listOf("Tümü", "Favoriler") +
+            val liveTitles = listOf("Tümü", "Favoriler", "Favori TV", "Favori Radyo") +
                 liveOrder.filter { title -> channels.any { hayLiveCategoryMatches(it, title) } } +
                 listOfNotNull("Diğer".takeIf { recognized.size < channels.size })
             liveTitles.map { title ->
                 val count = when (title) {
                     "Tümü" -> channels.size
                     "Favoriler" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) }
+                    "Favori TV" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) && !hayIsRadioEntry(it) }
+                    "Favori Radyo" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) && hayIsRadioEntry(it) }
                     "Diğer" -> channels.count { entry -> liveOrder.none { hayLiveCategoryMatches(entry, it) } }
                     else -> channels.count { entry -> hayLiveCategoryMatches(entry, title) }
                 }
@@ -305,6 +310,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     fun belongsToCategory(entry: IptvEntry, selected: String): Boolean {
         if (selected == "Tümü") return true
         if (selected == "Favoriler") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+        if (selected == "Favori TV") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId) && !hayIsRadioEntry(entry)
+        if (selected == "Favori Radyo") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId) && hayIsRadioEntry(entry)
         if (mediaMode == "live") {
             return if (selected == "Diğer") {
                 listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
@@ -709,6 +716,16 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
+                when (event.nativeKeyEvent.keyCode) {
+                    android.view.KeyEvent.KEYCODE_CHANNEL_UP -> {
+                        if (controlsVisible) moveBrowseChannel(-repeatStep) else stepChannel(-repeatStep)
+                        return@onKeyEvent true
+                    }
+                    android.view.KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                        if (controlsVisible) moveBrowseChannel(repeatStep) else stepChannel(repeatStep)
+                        return@onKeyEvent true
+                    }
+                }
                 when (event.key) {
                     Key.DirectionLeft -> {
                         if (controlsVisible) moveBrowseChannel(-repeatStep)
