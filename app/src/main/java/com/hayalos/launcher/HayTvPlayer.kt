@@ -553,10 +553,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     LaunchedEffect(shownChannels, currentChannel?.id, currentChannel?.sourceId) {
         browseChannelIndex = selectedChannelPosition
     }
-    val channelRailItemCount = if (channelRailVertical) 6 else 8
-    val firstVisibleChannel = (browseChannelIndex - channelRailItemCount / 2)
-        .coerceIn(0, (shownChannels.size - channelRailItemCount).coerceAtLeast(0))
-    val visibleChannels = shownChannels.drop(firstVisibleChannel).take(channelRailItemCount)
+    // Keep the complete channel sequence available to D-pad focus traversal.
+    // The old fixed 6/8-item window caused focus to wrap back to the first items.
+    val firstVisibleChannel = 0
+    val visibleChannels = shownChannels
 
     fun setMediaMode(mode: String) {
         mediaMode = mode
