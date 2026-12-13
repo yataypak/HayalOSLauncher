@@ -218,6 +218,31 @@ internal data class IptvEntry(
     val sourceCommand: String = ""
 )
 
+/** Returns a usable station logo URL even when a playlist omits tvg-logo. */
+internal fun hayChannelLogoUrl(entry: IptvEntry): String {
+    entry.logo.trim().takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }?.let { return it }
+    val normalized = java.text.Normalizer.normalize(entry.name.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .filter { it.isLetterOrDigit() }
+    val knownDomains = mapOf(
+        "trt1" to "trt.net.tr", "trt1hd" to "trt.net.tr", "trthaber" to "trthaber.com",
+        "atv" to "atv.com.tr", "showtv" to "showtv.com.tr", "kanald" to "kanald.com.tr",
+        "startv" to "startv.com.tr", "now" to "nowtv.com.tr", "fox" to "nowtv.com.tr",
+        "tv8" to "tv8.com.tr", "cnnturk" to "cnnturk.com", "ntv" to "ntv.com.tr",
+        "haberturk" to "haberturk.com", "ahaber" to "ahaber.com.tr",
+        "bloomberght" to "bloomberght.com", "tv100" to "tv100.com.tr",
+        "tgrthaber" to "tgrthaber.com", "24tv" to "24tv.com.tr",
+        "kanal7" to "kanal7.com", "teve2" to "teve2.com.tr"
+    )
+    val domain = knownDomains[normalized] ?: runCatching {
+        val website = entry.description.trim().takeIf { it.startsWith("http", true) } ?: return@runCatching ""
+        java.net.URI(website).host.orEmpty()
+    }.getOrDefault("")
+    return domain.takeIf { it.isNotBlank() }?.let {
+        "https://www.google.com/s2/favicons?domain=$it&sz=128"
+    }.orEmpty()
+}
+
 /**
  * Radio Browser topluluk kataloğu. Yayın adresleri istasyonların kendi akışlarıdır;
  * katalog yalnızca istasyon keşfi sağlar ve hiçbir akışı barındırmaz.
