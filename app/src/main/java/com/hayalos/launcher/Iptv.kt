@@ -818,19 +818,19 @@ private object IptvRepository {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
                         ?: error("Seçilen liste dosyası açılamadı.")
-                    input.use { parseImportedBytes(it.readBytes()) }
+                    input.use { parseImportedBytes(it.readBytes(), source.address) }
                 }
                 "json" -> {
                     val value = source.address.trim()
                     if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
                         val downloaded = downloadText(normalizeRepositoryRawUrl(value), source).removePrefix("\uFEFF").trim()
-                        if (downloaded.startsWith("{") || downloaded.startsWith("[")) parseJsonPlaylist(downloaded)
-                        else parsePlaylist(downloaded)
+                        if (downloaded.startsWith("{") || downloaded.startsWith("[")) parseJsonPlaylist(downloaded, source.address)
+                        else parsePlaylist(downloaded, source.address)
                     } else {
                         parseJsonPlaylist(value)
                     }
                 }
-                else -> parsePlaylist(downloadText(normalizeRepositoryRawUrl(source.address), source))
+                else -> parsePlaylist(downloadText(normalizeRepositoryRawUrl(source.address), source), source.address)
             }
         }
 
@@ -1271,7 +1271,7 @@ private object IptvRepository {
         }
     }
 
-    private fun parseImportedBytes(bytes: ByteArray): List<IptvEntry> {
+    private fun parseImportedBytes(bytes: ByteArray, baseAddress: String = ""): List<IptvEntry> {
         require(bytes.size <= 50 * 1024 * 1024) { "Liste dosyası 50 MB sınırını aşıyor." }
         val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").trim()
         if (text.startsWith("PK")) {
@@ -1292,7 +1292,7 @@ private object IptvRepository {
                         val imported = out.toString("UTF-8").removePrefix("\uFEFF").trim()
                         return if (entry.name.substringAfterLast('.', "").equals("json", true) ||
                             imported.startsWith("{") || imported.startsWith("[")
-                        ) parseJsonPlaylist(imported) else parsePlaylist(imported)
+                        ) parseJsonPlaylist(imported, baseAddress) else parsePlaylist(imported, baseAddress)
                     }
                     archive.closeEntry()
                     entry = archive.nextEntry
@@ -1300,8 +1300,8 @@ private object IptvRepository {
             }
             error("ZIP içinde desteklenen M3U veya JSON listesi bulunamadı.")
         }
-        return if (text.startsWith("{") || text.startsWith("[")) parseJsonPlaylist(text)
-        else parsePlaylist(text)
+        return if (text.startsWith("{") || text.startsWith("[")) parseJsonPlaylist(text, baseAddress)
+        else parsePlaylist(text, baseAddress)
     }
 
     /** GitHub ve GitLab dosya sayfalarını doğrudan indirilebilir ham dosya adreslerine dönüştürür. */
@@ -1339,7 +1339,7 @@ internal fun normalizeCommunityPlaylistAddress(input: String): String {
     }
     return value
 }
-private fun parsePlaylist(text: String): List<IptvEntry> {
+private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntry> {
         val normalized = text.trim().removePrefix("\uFEFF")
         val preview = normalized.take(240).lowercase(Locale.ROOT)
         if (preview.startsWith("<!doctype html") || preview.startsWith("<html") || preview.startsWith("<head")) {
@@ -1348,10 +1348,10 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         val parsed: List<IptvEntry> = when {
             normalized.startsWith("#EXTM3U", true) ||
                 normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } ->
-                runCatching { parseM3u(normalized) }.getOrNull()
+                runCatching { parseM3u(normalized, baseAddress) }.getOrNull()
                     ?: parsePlainTextPlaylist(normalized)
                     ?: error("M3U içinde oynatılabilir yayın URL'si bulunamadı.")
-            normalized.startsWith("{") || normalized.startsWith("[") -> parseJsonPlaylist(normalized)
+            normalized.startsWith("{") || normalized.startsWith("[") -> parseJsonPlaylist(normalized, baseAddress)
             else -> parsePlainTextPlaylist(normalized)
                 ?: error("TXT listesinde geçerli http:// veya https:// yayın adresi bulunamadı.")
         }
@@ -1436,7 +1436,19 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         if (videoExtension) return "movie"
         return "live"
     }
-    private fun parseJsonPlaylist(text: String): List<IptvEntry> {
+/** M3U/JSON logoları göreli verilmişse kaynak adresine göre mutlaklaştır. */
+    private fun resolvePlaylistLogo(baseAddress: String, rawLogo: String): String {
+        val logo = rawLogo.trim()
+        if (logo.isBlank()) return ""
+        if (logo.startsWith("https://", true) || logo.startsWith("http://", true)) return logo
+        if (baseAddress.isBlank()) return logo
+        return runCatching {
+            val resolved = URL(URL(baseAddress), logo)
+            if (resolved.protocol.equals("http", true) || resolved.protocol.equals("https", true)) resolved.toString() else ""
+        }.getOrDefault(logo)
+    }
+
+        private fun parseJsonPlaylist(text: String, baseAddress: String = ""): List<IptvEntry> {
         val root: Any = try {
             if (text.trimStart().startsWith("[")) JSONArray(text) else JSONObject(text)
         } catch (_: Exception) { error("JSON biçimi geçersiz veya eksik.") }
@@ -1470,7 +1482,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                         result.add(IptvEntry(
                             id = "json-" + result.size + "-" + url.hashCode(),
                             name = name.ifBlank { url.substringAfterLast('/').substringBefore('?').ifBlank { "İçerik " + (result.size + 1) } },
-                            streamUrl = url, group = group, logo = logo, kind = kind,
+                            streamUrl = url, group = group, logo = resolvePlaylistLogo(baseAddress, logo), kind = kind,
                             description = field(value, listOf("description", "plot", "overview", "summary")),
                             versionLabel = quality,
                             epgId = channelId
@@ -1526,7 +1538,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         return output
     }
 
-    private fun parseM3u(text: String): List<IptvEntry> {
+    private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> {
         val result = ArrayList<IptvEntry>()
         var info = ""
         var group = ""
@@ -1566,7 +1578,7 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
                             name = channelName.ifBlank { line.substringAfterLast('/') },
                             streamUrl = line,
                             group = group,
-                            logo = logo,
+                            logo = resolvePlaylistLogo(baseAddress, logo),
                             kind = kind,
                             epgId = tvgId,
                             versionLabel = extension.uppercase().ifBlank { "Akış" }
