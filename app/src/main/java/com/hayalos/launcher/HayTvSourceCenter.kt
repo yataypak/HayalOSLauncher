@@ -303,6 +303,7 @@ internal fun HayTvSourceCenter(
             "Stalker / MAC" -> "stalker"
             "Dosya" -> "file"
             "Enigma2" -> "enigma2"
+            "TVHeadend" -> "tvheadend"
             "GitHub / GitLab" -> if (address.substringBefore("?").endsWith(".json", true)) "json" else "m3u"
             else -> when (customFormat) {
                 "hls", "dash" -> "url"
