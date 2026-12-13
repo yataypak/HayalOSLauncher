@@ -572,7 +572,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 5.dp)
         ) {
-            Row(Modifier.weight(1f).clickable { controlsVisible = true }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(if (wide) 48.dp else 34.dp), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright, modifier = Modifier.size(if (wide) 48.dp else 34.dp))
                 }
