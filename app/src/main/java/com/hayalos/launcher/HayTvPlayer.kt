@@ -2374,7 +2374,7 @@ private fun HayTvMultiViewDialog(
         selectedIds.clear()
         val ordered = (listOfNotNull(initialEntry?.let(::entryKey)) + entries.map(::entryKey)).distinct()
         selectedIds.addAll(ordered.take(4))
-        while (selectedIds.size < 4) selectedIds.add(entries.getOrNull(selectedIds.size)?.let(::entryKey).orEmpty())
+        while (selectedIds.size < 4) selectedIds.add("")
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF070910)) {
@@ -2382,11 +2382,11 @@ private fun HayTvMultiViewDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("HAYTV • ÇOKLU EKRAN", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        Text("Birden fazla canlı yayın aynı anda oynatılır; performans ve internet hızına bağlıdır.", color = Color(0xFFB8BDCE), fontSize = 10.sp)
+                        Text("Pencereyi seç, kanal ata veya ekranları yer değiştir.", color = Color(0xFFB8BDCE), fontSize = 10.sp)
                     }
-                    FilterChip(selected = slotCount == 2, onClick = { slotCount = 2 }, label = { Text("2 ekran") })
+                    FilterChip(selected = slotCount == 2, onClick = { slotCount = 2; maximizedSlot = -1 }, label = { Text("2 ekran") })
                     Spacer(Modifier.width(6.dp))
-                    FilterChip(selected = slotCount == 4, onClick = { slotCount = 4 }, label = { Text("4 ekran") })
+                    FilterChip(selected = slotCount == 4, onClick = { slotCount = 4; maximizedSlot = -1 }, label = { Text("4 ekran") })
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -2396,8 +2396,9 @@ private fun HayTvMultiViewDialog(
                         rowSlots.forEach { slotIndex ->
                             key(slotIndex) {
                                 val selectedId = selectedIds.getOrNull(slotIndex).orEmpty()
-                                val entry = entries.firstOrNull { entryKey(it) == selectedId } ?: entries.getOrNull(slotIndex)
+                                val entry = entries.firstOrNull { entryKey(it) == selectedId }
                                 var menuOpen by remember { mutableStateOf(false) }
+                                var pickerSearch by remember { mutableStateOf("") }
                                 var slotFocused by remember { mutableStateOf(false) }
                                 var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
                                 var tileBuffering by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(entry != null) }
@@ -2405,18 +2406,16 @@ private fun HayTvMultiViewDialog(
                                     .background(Color(0xFF151927))
                                     .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
                                     .padding(6.dp)) {
-                                    Box {
-                                        Row(Modifier.fillMaxWidth()
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Row(Modifier.weight(1f)
                                             .focusRequester(slotFocusRequesters[slotIndex])
                                             .onPreviewKeyEvent { event ->
                                                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                                if (maximizedSlot == slotIndex) {
-                                                    if (event.key == Key.DirectionLeft || event.key == Key.DirectionRight ||
-                                                        event.key == Key.DirectionUp || event.key == Key.DirectionDown) {
-                                                        maximizedSlot = -1
-                                                        slotFocusRequesters[slotIndex].requestFocus()
-                                                        return@onPreviewKeyEvent true
-                                                    }
+                                                if (maximizedSlot == slotIndex && (event.key == Key.DirectionLeft ||
+                                                    event.key == Key.DirectionRight || event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
+                                                    maximizedSlot = -1
+                                                    slotFocusRequesters[slotIndex].requestFocus()
+                                                    return@onPreviewKeyEvent true
                                                 }
                                                 val targetSlot = when (event.key) {
                                                     Key.DirectionLeft -> if (slotIndex % 2 == 1) slotIndex - 1 else -1
@@ -2438,54 +2437,86 @@ private fun HayTvMultiViewDialog(
                                             }
                                             .padding(5.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
-                                            Text((slotIndex + 1).toString() + ". " + (entry?.let { item ->
-                                                    val sourceLabel = sourceNames[item.sourceId].orEmpty()
-                                                    if (sourceLabel.isBlank()) item.name else item.name + " • " + sourceLabel
-                                                } ?: "Kanal seç"),
+                                            Text("${slotIndex + 1}. " + (entry?.let { item ->
+                                                val sourceLabel = sourceNames[item.sourceId].orEmpty()
+                                                if (sourceLabel.isBlank()) item.name else item.name + " • " + sourceLabel
+                                            } ?: "Boş pencere • Kanal seç"),
                                                 color = Color.White, modifier = Modifier.weight(1f), maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
                                             Icon(Icons.Rounded.ExpandMore, null, tint = Color.White)
                                         }
-                                        Row(Modifier.align(Alignment.CenterEnd)) {
-                                            TextButton(
-                                                onClick = { focusedSlot = slotIndex; maximizedSlot = if (maximizedSlot == slotIndex) -1 else slotIndex; slotFocusRequesters[slotIndex].requestFocus() },
-                                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
-                                            ) {
-                                                Text(if (maximizedSlot == slotIndex) "Küçült" else "Büyüt",
-                                                    color = HayPurpleBright, fontSize = 10.sp)
-                                            }
-                                        }
-                                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                            entries.asSequence()
-                                                .filter { candidate ->
-                                                    val candidateKey = entryKey(candidate)
-                                                    candidateKey == selectedId || selectedIds.withIndex().none { (otherIndex, otherKey) ->
-                                                        otherIndex != slotIndex && otherKey == candidateKey
-                                                    }
+                                        TextButton(
+                                            onClick = {
+                                                focusedSlot = slotIndex
+                                                maximizedSlot = if (maximizedSlot == slotIndex) -1 else slotIndex
+                                                slotFocusRequesters[slotIndex].requestFocus()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                        ) { Text(if (maximizedSlot == slotIndex) "Küçült" else "Büyüt", color = HayPurpleBright, fontSize = 9.sp) }
+                                        TextButton(
+                                            onClick = {
+                                                val other = if (slotIndex % 2 == 0) slotIndex + 1 else slotIndex - 1
+                                                if (other in 0 until slotCount) {
+                                                    val current = selectedIds.getOrNull(slotIndex).orEmpty()
+                                                    val target = selectedIds.getOrNull(other).orEmpty()
+                                                    selectedIds[slotIndex] = target
+                                                    selectedIds[other] = current
                                                 }
-                                                .take(250)
-                                                .forEach { candidate ->
-                                                    DropdownMenuItem(
-                                                        text = {
-                                                            Text(
-                                                                sourceNames[candidate.sourceId]?.let { candidate.name + " • " + it } ?: candidate.name,
-                                                                maxLines = 1
-                                                            )
-                                                        },
-                                                        onClick = {
-                                                            while (selectedIds.size <= slotIndex) selectedIds.add("")
-                                                            selectedIds[slotIndex] = entryKey(candidate)
-                                                            focusedSlot = slotIndex
-                                                            menuOpen = false
-                                                            slotFocusRequesters[slotIndex].requestFocus()
-                                                        }
-                                                    )
-                                                }
-                                        }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                        ) { Text("⇄", color = Color.White, fontSize = 15.sp) }
+                                        TextButton(
+                                            onClick = {
+                                                if (slotIndex < selectedIds.size) selectedIds[slotIndex] = ""
+                                                if (maximizedSlot == slotIndex) maximizedSlot = -1
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                        ) { Text("×", color = Color(0xFFFF8A8A), fontSize = 16.sp) }
                                     }
-                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl) {
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = "" }) {
+                                        DropdownMenuItem(
+                                            text = { Text("Kanal ara") },
+                                            onClick = { pickerSearch = "" },
+                                            enabled = false
+                                        )
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = pickerSearch,
+                                            onValueChange = { pickerSearch = it },
+                                            modifier = Modifier.width(260.dp).padding(horizontal = 10.dp),
+                                            singleLine = true,
+                                            placeholder = { Text("Kanal veya kaynak ara") }
+                                        )
+                                        entries.asSequence()
+                                            .filter { candidate ->
+                                                val candidateKey = entryKey(candidate)
+                                                val available = candidateKey == selectedId || selectedIds.withIndex().none { (otherIndex, otherKey) ->
+                                                    otherIndex != slotIndex && otherKey == candidateKey
+                                                }
+                                                val searchable = (candidate.name + " " + candidate.group + " " + sourceNames[candidate.sourceId].orEmpty())
+                                                    .contains(pickerSearch.trim(), ignoreCase = true)
+                                                available && searchable
+                                            }
+                                            .take(250)
+                                            .forEach { candidate ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(sourceNames[candidate.sourceId]?.let { candidate.name + " • " + it } ?: candidate.name,
+                                                            maxLines = 1)
+                                                    },
+                                                    onClick = {
+                                                        selectedIds[slotIndex] = entryKey(candidate)
+                                                        focusedSlot = slotIndex
+                                                        menuOpen = false
+                                                        pickerSearch = ""
+                                                        slotFocusRequesters[slotIndex].requestFocus()
+                                                    }
+                                                )
+                                            }
+                                    }
+                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, focusedSlot, slotIndex) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
+                                                volume = if (slotIndex == focusedSlot) 1f else 0f
                                                 setMediaItem(MediaItem.fromUri(it.streamUrl))
                                                 playWhenReady = true
                                                 prepare()
@@ -2493,7 +2524,6 @@ private fun HayTvMultiViewDialog(
                                         }
                                     }
                                     LaunchedEffect(streamPlayer, focusedSlot, slotIndex) {
-                                        // Çoklu yayında ses çakışmasını önle: yalnızca odaktaki pencere ses verir.
                                         streamPlayer?.volume = if (slotIndex == focusedSlot) 1f else 0f
                                     }
                                     DisposableEffect(streamPlayer) {
@@ -2504,14 +2534,8 @@ private fun HayTvMultiViewDialog(
                                             }
                                             override fun onPlaybackStateChanged(playbackState: Int) {
                                                 when (playbackState) {
-                                                    Player.STATE_BUFFERING -> {
-                                                        tileBuffering = true
-                                                        tileError = false
-                                                    }
-                                                    Player.STATE_READY -> {
-                                                        tileBuffering = false
-                                                        tileError = false
-                                                    }
+                                                    Player.STATE_BUFFERING -> { tileBuffering = true; tileError = false }
+                                                    Player.STATE_READY -> { tileBuffering = false; tileError = false }
                                                     Player.STATE_IDLE -> tileBuffering = false
                                                 }
                                             }
@@ -2523,7 +2547,8 @@ private fun HayTvMultiViewDialog(
                                         }
                                     }
                                     Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                        .background(Color.Black)) {
+                                        .background(Color.Black)
+                                        .clickable { focusedSlot = slotIndex; slotFocusRequesters[slotIndex].requestFocus() }) {
                                         AndroidView(
                                             factory = { viewContext ->
                                                 PlayerView(viewContext).apply {
@@ -2542,16 +2567,9 @@ private fun HayTvMultiViewDialog(
                                                     .background(Color(0xCC7A1824), RoundedCornerShape(6.dp))
                                                     .padding(horizontal = 10.dp, vertical = 6.dp))
                                         } else if (tileBuffering && entry != null) {
-                                            Column(
-                                                modifier = Modifier.align(Alignment.Center),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(24.dp),
-                                                    color = HayPurpleBright,
-                                                    strokeWidth = 2.dp
-                                                )
+                                            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                CircularProgressIndicator(Modifier.size(24.dp), color = HayPurpleBright, strokeWidth = 2.dp)
                                                 Text("Yayın yükleniyor", color = Color.White.copy(.85f), fontSize = 10.sp)
                                             }
                                         } else if (entry == null) {
@@ -2562,9 +2580,7 @@ private fun HayTvMultiViewDialog(
                                 }
                             }
                         }
-                        if (rowSlots.size == 1 && maximizedSlot < 0 && slotCount == 2) {
-                            Spacer(Modifier.weight(1f))
-                        }
+                        if (rowSlots.size == 1 && maximizedSlot < 0) Spacer(Modifier.weight(1f))
                     }
                 }
             }
