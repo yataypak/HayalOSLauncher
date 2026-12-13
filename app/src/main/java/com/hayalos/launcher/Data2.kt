@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.hayalos.launcher.service.HayalNotificationListener
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -367,14 +368,29 @@ private fun marketJson(url: String): JSONObject? {
     var conn: HttpURLConnection? = null
     return try {
         conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 3000
-            readTimeout = 3000
-            instanceFollowRedirects = false
+            connectTimeout = 7000
+            readTimeout = 8000
+            instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
             setRequestProperty("Accept", "application/json")
         }
         if (conn.responseCode !in 200..299) return null
         JSONObject(readBoundedResponse(conn, 256 * 1024))
+    } catch (_: Exception) { null } finally { conn?.disconnect() }
+}
+
+private fun marketArray(url: String): JSONArray? {
+    var conn: HttpURLConnection? = null
+    return try {
+        conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 7000
+            readTimeout = 9000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "HayalOS-Launcher/4.4 Android TV")
+            setRequestProperty("Accept", "application/json")
+        }
+        if (conn.responseCode !in 200..299) return null
+        JSONArray(readBoundedResponse(conn, 2 * 1024 * 1024))
     } catch (_: Exception) { null } finally { conn?.disconnect() }
 }
 
@@ -400,54 +416,81 @@ private fun marketChange(j: JSONObject?): Double? {
 
 /** Veriler halka açık servislerden alınır; erişilemeyen semboller sahte fiyatla doldurulmaz. */
 fun fetchMarketSnapshot(): MarketSnapshot? {
-    val primaryFx = marketJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=TRY,EUR,GBP,CHF")
-    // Frankfurter yanıt vermezse ücretsiz yedek döviz servisini kullan.
-    val fallbackFx = if (primaryFx?.optJSONObject("rates")?.has("TRY") == true) null
-        else marketJson("https://open.er-api.com/v6/latest/USD")
-    val fx = if (primaryFx?.optJSONObject("rates")?.has("TRY") == true) primaryFx else fallbackFx
+    // TRY bazlı tüm desteklenen fiat para birimleri; kur listesi API'den dinamik gelir.
+    val fx = marketJson("https://api.frankfurter.dev/v1/latest?base=TRY")
+        ?: marketJson("https://open.er-api.com/v6/latest/TRY")
     val rates = fx?.optJSONObject("rates")
-    val usdTry = rates?.optDouble("TRY", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
-    val eurUsd = rates?.optDouble("EUR", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
-    val gbpUsd = rates?.optDouble("GBP", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
-    val chfUsd = rates?.optDouble("CHF", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+    val currencyNames = mapOf(
+        "USD" to "ABD Doları", "EUR" to "Euro", "GBP" to "İngiliz Sterlini", "CHF" to "İsviçre Frangı",
+        "JPY" to "Japon Yeni", "CNY" to "Çin Yuanı", "CAD" to "Kanada Doları", "AUD" to "Avustralya Doları",
+        "SAR" to "Suudi Riyali", "AED" to "BAE Dirhemi", "RUB" to "Rus Rublesi", "INR" to "Hindistan Rupisi",
+        "SEK" to "İsveç Kronu", "NOK" to "Norveç Kronu", "DKK" to "Danimarka Kronu", "PLN" to "Polonya Zlotisi",
+        "KWD" to "Kuveyt Dinarı", "QAR" to "Katar Riyali", "KRW" to "Güney Kore Wonu", "SGD" to "Singapur Doları",
+        "HKD" to "Hong Kong Doları", "NZD" to "Yeni Zelanda Doları", "ZAR" to "Güney Afrika Randı",
+        "BRL" to "Brezilya Reali", "MXN" to "Meksika Pesosu", "THB" to "Tayland Bahtı", "HUF" to "Macar Forinti",
+        "CZK" to "Çek Korunası", "ILS" to "İsrail Şekeli", "TRY" to "Türk Lirası"
+    )
+    val forex = buildList {
+        currencyNames.forEach { (code, name) ->
+            val rate = if (code == "TRY") 1.0 else rates?.optDouble(code, Double.NaN) ?: Double.NaN
+            if (rate.isFinite() && rate > 0.0) add(MarketQuote(name, "$code/TRY", 1.0 / rate, null,
+                when (code) { "USD" -> "$"; "EUR" -> "€"; "GBP" -> "£"; "JPY" -> "¥"; else -> code.take(2) }))
+        }
+    }
 
+    // Ons fiyatından gram, ayar ve yaygın ziynet altınları spot karşılığıyla hesaplanır.
     val goldRaw = marketJson("https://api.gold-api.com/price/XAU")
     val silverRaw = marketJson("https://api.gold-api.com/price/XAG")
+    val usdTry = forex.firstOrNull { it.symbol == "USD/TRY" }?.price
     val goldUsdOz = marketPrice(goldRaw)
     val silverUsdOz = marketPrice(silverRaw)
+    val goldGram24 = if (goldUsdOz != null && usdTry != null) goldUsdOz * usdTry / 31.1034768 else null
     val gold = buildList {
-        if (goldUsdOz != null && usdTry != null) add(MarketQuote("Gram Altın", "24 AYAR", goldUsdOz * usdTry / 31.1034768, marketChange(goldRaw), "Au"))
-        if (goldUsdOz != null && usdTry != null) add(MarketQuote("Ons Altın", "XAU/USD", goldUsdOz * usdTry, marketChange(goldRaw), "✦"))
-        if (silverUsdOz != null && usdTry != null) add(MarketQuote("Gram Gümüş", "XAG", silverUsdOz * usdTry / 31.1034768, marketChange(silverRaw), "Ag"))
+        if (goldGram24 != null) {
+            add(MarketQuote("Gram Altın 24 Ayar", "24 AYAR", goldGram24, marketChange(goldRaw), "Au"))
+            add(MarketQuote("Gram Altın 22 Ayar", "22 AYAR", goldGram24 * 22.0 / 24.0, marketChange(goldRaw), "Au"))
+            add(MarketQuote("Gram Altın 18 Ayar", "18 AYAR", goldGram24 * 18.0 / 24.0, marketChange(goldRaw), "Au"))
+            add(MarketQuote("Gram Altın 14 Ayar", "14 AYAR", goldGram24 * 14.0 / 24.0, marketChange(goldRaw), "Au"))
+            add(MarketQuote("Çeyrek Altın", "1.754 g • 22 ayar", goldGram24 * 1.754 * 22.0 / 24.0, marketChange(goldRaw), "Ç"))
+            add(MarketQuote("Yarım Altın", "3.508 g • 22 ayar", goldGram24 * 3.508 * 22.0 / 24.0, marketChange(goldRaw), "Y"))
+            add(MarketQuote("Tam Altın", "7.016 g • 22 ayar", goldGram24 * 7.016 * 22.0 / 24.0, marketChange(goldRaw), "T"))
+            add(MarketQuote("Cumhuriyet Altını", "7.216 g • 22 ayar", goldGram24 * 7.216 * 22.0 / 24.0, marketChange(goldRaw), "C"))
+            add(MarketQuote("Ons Altın", "XAU/USD", goldUsdOz * usdTry, marketChange(goldRaw), "✦"))
+        }
+        if (silverRaw != null && silverUsdOz != null && usdTry != null) {
+            add(MarketQuote("Gram Gümüş", "XAG", silverUsdOz * usdTry / 31.1034768, marketChange(silverRaw), "Ag"))
+            add(MarketQuote("Ons Gümüş", "XAG/USD", silverUsdOz * usdTry, marketChange(silverRaw), "Ag"))
+        }
     }
 
-    val forex = buildList {
-        if (usdTry != null) add(MarketQuote("Dolar", "USD/TRY", usdTry, null, "$"))
-        if (eurUsd != null && usdTry != null) add(MarketQuote("Euro", "EUR/TRY", usdTry / eurUsd, null, "€"))
-        if (gbpUsd != null && usdTry != null) add(MarketQuote("Sterlin", "GBP/TRY", usdTry / gbpUsd, null, "£"))
-        if (chfUsd != null && usdTry != null) add(MarketQuote("İsviçre Frangı", "CHF/TRY", usdTry / chfUsd, null, "₣"))
+    // CoinGecko'nun TRY bazlı piyasa sıralaması: Bitcoin ve geniş altcoin listesi.
+    val coinArray = marketArray("https://api.coingecko.com/api/v3/coins/markets?vs_currency=try&order=market_cap_desc&per_page=250&page=1&sparkline=false&price_change_percentage=24h")
+    val crypto = buildList {
+        if (coinArray != null) for (i in 0 until coinArray.length()) {
+            val coin = coinArray.optJSONObject(i) ?: continue
+            val price = coin.optDouble("current_price", Double.NaN)
+            if (!price.isFinite() || price <= 0.0) continue
+            val symbol = coin.optString("symbol").uppercase(Locale.ROOT)
+            val name = coin.optString("name").ifBlank { symbol }
+            val change = coin.optDouble("price_change_percentage_24h", Double.NaN).takeIf { it.isFinite() }
+            add(MarketQuote(name, symbol, price, change, if (symbol == "BTC") "₿" else if (symbol == "ETH") "Ξ" else "◆"))
+        }
     }
 
-    val cryptoSymbols = listOf("BTC" to "Bitcoin", "ETH" to "Ethereum", "SOL" to "Solana", "XRP" to "XRP")
-    val crypto = cryptoSymbols.mapNotNull { (symbol, name) ->
-        val raw = marketJson("https://api.gold-api.com/price/$symbol")
-        val usd = marketPrice(raw)
-        if (usd != null && usdTry != null) MarketQuote(name, symbol, usd * usdTry, marketChange(raw), when (symbol) { "BTC" -> "₿"; "ETH" -> "◆"; "SOL" -> "◎"; else -> "✕" }) else null
-    }
-
-    val stockSymbols = listOf(
-        Triple("THYAO.IS", "Türk Hava Yolları", "THY"),
-        Triple("ASELS.IS", "Aselsan", "ASE"),
-        Triple("BIMAS.IS", "BİM", "BİM"),
-        Triple("TUPRS.IS", "Tüpraş", "TUP")
-    )
-    val stocks = stockSymbols.mapNotNull { (ticker, name, icon) ->
-        val raw = marketJson("https://query1.finance.yahoo.com/v8/finance/chart/$ticker?range=1d&interval=5m")
-        val meta = raw?.optJSONObject("chart")?.optJSONArray("result")?.optJSONObject(0)?.optJSONObject("meta")
-        val price = meta?.optDouble("regularMarketPrice", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
-        val previous = meta?.optDouble("chartPreviousClose", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
-            ?: meta?.optDouble("previousClose", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
-        if (price != null) MarketQuote(name, ticker.removeSuffix(".IS"), price, if (previous != null) (price - previous) / previous * 100.0 else null, icon) else null
+    // Yahoo Finance Türkiye aktif hisseler taraması; mevcut fiyatı olan tüm dönen BIST şirketleri.
+    val stockRoot = marketJson("https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?formatted=false&lang=tr-TR&region=TR&scrIds=most_actives&count=250")
+    val stockQuotes = stockRoot?.optJSONObject("finance")?.optJSONArray("result")?.optJSONObject(0)?.optJSONArray("quotes")
+    val stocks = buildList {
+        if (stockQuotes != null) for (i in 0 until stockQuotes.length()) {
+            val q = stockQuotes.optJSONObject(i) ?: continue
+            val ticker = q.optString("symbol")
+            if (!ticker.endsWith(".IS")) continue
+            val price = q.optDouble("regularMarketPrice", Double.NaN)
+            if (!price.isFinite() || price <= 0.0) continue
+            val change = q.optDouble("regularMarketChangePercent", Double.NaN).takeIf { it.isFinite() }
+            add(MarketQuote(q.optString("shortName").ifBlank { ticker.removeSuffix(".IS") },
+                ticker.removeSuffix(".IS"), price, change, "BIST"))
+        }
     }
 
     val snapshot = MarketSnapshot(gold, forex, crypto, stocks, System.currentTimeMillis())
