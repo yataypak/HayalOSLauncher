@@ -3053,7 +3053,24 @@ private fun HayTvMultiViewDialog(
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF070910)) {
-            Column(Modifier.fillMaxSize().padding(12.dp).focusGroup()) {
+            Column(Modifier.fillMaxSize().padding(12.dp).focusGroup().onPreviewKeyEvent { event ->
+                val key = event.nativeKeyEvent
+                if (key.action == android.view.KeyEvent.ACTION_DOWN) {
+                    val directSlot = when (key.keyCode) {
+                        android.view.KeyEvent.KEYCODE_1 -> 0
+                        android.view.KeyEvent.KEYCODE_2 -> 1
+                        android.view.KeyEvent.KEYCODE_3 -> 2
+                        android.view.KeyEvent.KEYCODE_4 -> 3
+                        else -> -1
+                    }
+                    if (directSlot >= 0 && directSlot < slotCount) {
+                        focusedSlot = directSlot
+                        maximizedSlot = -1
+                        slotFocusRequesters[directSlot].requestFocus()
+                        true
+                    } else false
+                } else false
+            }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("HAYTV • ÇOKLU EKRAN", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
@@ -3072,7 +3089,24 @@ private fun HayTvMultiViewDialog(
                     }
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
-                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("PENCEREYE GEÇ:", color = Color(0xFFB8BDCE), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    repeat(slotCount) { slot ->
+                        FilterChip(
+                            selected = focusedSlot == slot,
+                            onClick = {
+                                focusedSlot = slot
+                                maximizedSlot = -1
+                                slotFocusRequesters[slot].requestFocus()
+                            },
+                            label = { Text("Ekran ${slot + 1}", fontSize = 10.sp) }
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("Kumandada 1–4 tuşlarıyla doğrudan geçiş", color = Color(0xFF9BA9BD), fontSize = 8.sp)
+                }
+                Spacer(Modifier.height(6.dp))
                 val visibleSlots = if (maximizedSlot >= 0) listOf(maximizedSlot) else (0 until slotCount).toList()
                 visibleSlots.chunked(2).forEach { rowSlots ->
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
