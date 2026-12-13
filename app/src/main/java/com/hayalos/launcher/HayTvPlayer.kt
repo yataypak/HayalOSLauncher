@@ -57,6 +57,17 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             else -> channels.filter { (it.group.ifBlank { "Diğer" }) == category }
         }
     }
+    fun stepChannel(delta: Int) {
+        if (visibleChannels.isEmpty()) return
+        val position = visibleChannels.indexOf(currentChannel).coerceAtLeast(0)
+        val next = visibleChannels[(position + delta).coerceIn(0, visibleChannels.lastIndex)]
+        channel = channels.indexOf(next).coerceAtLeast(0)
+    }
+    LaunchedEffect(category, visibleChannels) {
+        if (visibleChannels.isNotEmpty() && currentChannel !in visibleChannels) {
+            channel = channels.indexOf(visibleChannels.first()).coerceAtLeast(0)
+        }
+    }
     LaunchedEffect(Unit) {
         val saved = IptvVault.load(context).firstOrNull()
         if (saved != null) {
@@ -79,14 +90,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B14)).focusable().onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (event.key) {
-                Key.DirectionUp -> { if (channels.isNotEmpty()) channel = (channel - 1).coerceAtLeast(0); true }
-                Key.DirectionDown -> { if (channels.isNotEmpty()) channel = (channel + 1).coerceAtMost(channels.lastIndex); true }
-                Key.DirectionLeft -> { if (channels.isNotEmpty()) channel = (channel - 1).coerceAtLeast(0); true }
-                Key.DirectionRight -> { if (channels.isNotEmpty()) channel = (channel + 1).coerceAtMost(channels.lastIndex); true }
+                Key.DirectionUp -> { stepChannel(-1); true }
+                Key.DirectionDown -> { stepChannel(1); true }
+                Key.DirectionLeft -> { stepChannel(-1); true }
+                Key.DirectionRight -> { stepChannel(1); true }
                 Key.Enter, Key.DirectionCenter -> { controls = !controls; true }
                 else -> false
             }
-        }.pointerInput(channel, channels.size) { detectHorizontalDragGestures { change, amount -> if (channels.isNotEmpty() && amount > 35f) channel = (channel - 1).coerceAtLeast(0) else if (channels.isNotEmpty() && amount < -35f) channel = (channel + 1).coerceAtMost(channels.lastIndex) } }) {
+        }.pointerInput(channel, visibleChannels) { detectHorizontalDragGestures { _, amount -> if (amount > 35f) stepChannel(-1) else if (amount < -35f) stepChannel(1) } }) {
         val compact = maxHeight < 650.dp
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF17243B), Color(0xFF090D19), Color(0xFF291833))))) {
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x667E43C6), Color.Transparent), radius = 1000f)))
