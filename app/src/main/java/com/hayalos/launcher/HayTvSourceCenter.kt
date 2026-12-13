@@ -152,7 +152,7 @@ internal fun HayTvSourceCenter(
                                         Text(item.group.uppercase(), color = Color(0xFF69D6B3), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(Modifier.width(7.dp))
-                                    FilledIconButton(onClick = { pending = item }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF704CC5), contentColor = Color.White)) {
+                                    FilledIconButton(onClick = { pending = item }, enabled = !loading, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF704CC5), contentColor = Color.White)) {
                                         Icon(Icons.Rounded.Add, "Kaynağı ekle")
                                     }
                                 }
