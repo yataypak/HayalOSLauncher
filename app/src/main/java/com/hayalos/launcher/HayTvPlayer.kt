@@ -942,9 +942,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             sleepTimerMinutes = 0
         }
     }
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.yield()
-        runCatching { playerRootFocusRequester.requestFocus() }
+    LaunchedEffect(controlsVisible) {
+        if (!controlsVisible) {
+            kotlinx.coroutines.yield()
+            runCatching { playerRootFocusRequester.requestFocus() }
+        }
     }
     LaunchedEffect(controlsVisible, shownChannels.size, toolsDrawer, libraryDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && shownChannels.isNotEmpty()) {
