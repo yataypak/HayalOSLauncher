@@ -639,8 +639,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black).focusable()
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
                 when (event.key) {
                     Key.DirectionLeft -> {
@@ -672,6 +672,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                                 (target.id != currentChannel?.id || target.sourceId != currentChannel?.sourceId)
                             ) {
                                 selectChannel(browseChannelIndex)
+                                true
+                            } else if (target != null) {
+                                // Aynı kanal zaten oynuyorsa ikinci OK listeyi kapatır.
+                                controlsVisible = false
                                 true
                             } else false
                         }
