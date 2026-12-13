@@ -107,7 +107,7 @@ internal fun HayTvSourceCenter(
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xB9161925)).border(1.dp, line, RoundedCornerShape(16.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
+                    listOf("Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
                         val selected = section == label
                         Row(Modifier.clip(RoundedCornerShape(11.dp)).background(if (selected) Color(0xFF6D4AC5) else Color.Transparent).clickable { section = label }.focusable().padding(vertical = 11.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             Icon(icon, null, tint = Color.White, modifier = Modifier.size(15.dp))
@@ -162,11 +162,12 @@ internal fun HayTvSourceCenter(
                     }
                     else -> {
                         val isXtream = section == "Xtream"
+                        val isStalker = section == "Stalker / MAC"
                         val isFile = section == "Dosya"
                         val isRepo = section == "GitHub / GitLab"
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                            Text(when { isXtream -> "Xtream hesabını bağla"; isFile -> "Cihazından liste dosyası ekle"; isRepo -> "GitHub / GitLab veya başka depo bağlantısı"; else -> "Kendi yayın adresini ekle" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isFile -> "M3U, M3U8, JSON, TXT veya ZIP biçimindeki dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8, JSON veya tekil HLS/DASH yayın adresi ekleyebilirsin." }, color = muted, fontSize = 12.sp)
+                            Text(when { isXtream -> "Xtream hesabını bağla"; isStalker -> "Stalker / MAG portalını bağla"; isFile -> "Cihazından liste dosyası ekle"; isRepo -> "GitHub / GitLab veya başka depo bağlantısı"; else -> "Kendi yayın adresini ekle" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isStalker -> "Portal adresini ve sağlayıcının cihazına tanımladığı MAC adresini gir. Yalnızca yetkili olduğun portalı kullan."; isFile -> "M3U, M3U8, JSON, TXT veya ZIP biçimindeki dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8, JSON veya tekil HLS/DASH yayın adresi ekleyebilirsin." }, color = muted, fontSize = 12.sp)
                             OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
                                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line))
                             if (section == "M3U / URL") {
@@ -188,7 +189,7 @@ internal fun HayTvSourceCenter(
                                 }
                             } else {
                                 OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth().heightIn(min = if (isRepo) 88.dp else 56.dp),
-                                    label = { Text(if (isRepo) "GitHub / GitLab raw URL veya dosya bağlantısı" else if (isXtream) "Sunucu adresi" else "M3U / JSON / HLS URL") },
+                                    label = { Text(if (isRepo) "GitHub / GitLab raw URL veya dosya bağlantısı" else if (isXtream || isStalker) "Portal / Sunucu adresi" else "M3U / JSON / HLS URL") },
                                     minLines = if (isRepo) 2 else 1, maxLines = if (isRepo) 4 else 1,
                                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line))
                             }
@@ -196,10 +197,14 @@ internal fun HayTvSourceCenter(
                                 OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true)
                                 OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                             }
+                            if (isStalker) {
+                                OutlinedTextField(value = username, onValueChange = { username = it.uppercase() }, modifier = Modifier.fillMaxWidth(), label = { Text("Cihaza tanımlı MAC adresi") }, placeholder = { Text("AA:BB:CC:DD:EE:FF") }, singleLine = true)
+                                Text("Stalker portal sürümüne ve sağlayıcı MAC yetkisine bağlıdır. Her portal aynı MAG API uç noktalarını sunmayabilir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
+                            }
                             OutlinedTextField(value = epg, onValueChange = { epg = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                             if (isRepo) Text("GitHub 'blob' ve GitLab '-/blob' dosya bağlantıları içe aktarımda ham dosya adresine dönüştürülür.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { customConsent = true }, enabled = !loading && (if (isFile) selectedFileUri.startsWith("content://") else address.isNotBlank()) && (!isXtream || (username.isNotBlank() && password.isNotBlank())),
+                                Button(onClick = { customConsent = true }, enabled = !loading && (if (isFile) selectedFileUri.startsWith("content://") else address.isNotBlank()) && (!isXtream || (username.isNotBlank() && password.isNotBlank())) && (!isStalker || username.isNotBlank()),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF704CC5))) {
                                     Icon(Icons.Rounded.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("İçe aktar")
                                 }
