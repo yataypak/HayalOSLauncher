@@ -360,16 +360,15 @@ internal object IptvNexusCatalog {
         }.distinctBy { it.id }
     }
 
-    suspend fun load(): List<IptvEntry> = withContext(Dispatchers.IO) {
+    suspend fun load(source: IptvSource = HAYALOS_BUILTIN_IPTV_SOURCES.first()): List<IptvEntry> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        if (cachedEntries.isNotEmpty() && now - cachedAt < CACHE_MS) return@withContext cachedEntries
-        val source = HAYALOS_BUILTIN_IPTV_SOURCES.first()
+        if (cachedEntries.isNotEmpty() && now - cachedAt < CACHE_MS && source.address == HAYALOS_BUILTIN_IPTV_SOURCES.first().address) return@withContext cachedEntries
         val loaded = parseChannels(IptvRepository.downloadText(source.address, source))
-        if (loaded.isNotEmpty()) {
+        if (loaded.isNotEmpty() && source.address == HAYALOS_BUILTIN_IPTV_SOURCES.first().address) {
             cachedEntries = loaded
             cachedAt = now
         }
-        loaded.ifEmpty { cachedEntries }
+        loaded.ifEmpty { if (source.address == HAYALOS_BUILTIN_IPTV_SOURCES.first().address) cachedEntries else emptyList() }
     }
 
     private fun normalizeChannelName(value: String): String {
@@ -441,9 +440,13 @@ internal object IptvNexusCatalog {
     suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         if (cachedPrograms.isNotEmpty() && now - cachedEpgAt < CACHE_MS) return@withContext cachedPrograms
-        val entries = runCatching { load() }.getOrDefault(emptyList())
+        val entries = runCatching { load(source) }.getOrDefault(emptyList())
+        val epgAddress = source.epgUrl.ifBlank {
+            if (source.address.contains("/by-country/tr.json", true)) "https://dearbulut.github.io/iptv/epg/tr.xml"
+            else "https://dearbulut.github.io/iptv/epg/guide.xml"
+        }
         val primary = runCatching {
-            val xml = IptvRepository.downloadText(source.epgUrl, source)
+            val xml = IptvRepository.downloadText(epgAddress, source)
             parseGuide(xml, entries, source.id, matchByName = false)
         }.getOrDefault(emptyList())
         val fallback = runCatching {
@@ -1085,7 +1088,7 @@ private object IptvRepository {
                         versionLabel = "RTSP"
                     ))
                 }
-                "nexus" -> IptvNexusCatalog.load()
+                "nexus" -> IptvNexusCatalog.load(source)
                 "radio-browser" -> RadioBrowserCatalog.load()
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
