@@ -2490,6 +2490,10 @@ private fun HayTvMultiViewDialog(
                                             }
                                         }
                                     }
+                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex) {
+                                        // Çoklu yayında ses çakışmasını önle: yalnızca odaktaki pencere ses verir.
+                                        streamPlayer?.volume = if (slotIndex == focusedSlot) 1f else 0f
+                                    }
                                     DisposableEffect(streamPlayer) {
                                         val listener = object : Player.Listener {
                                             override fun onPlayerError(error: PlaybackException) {
