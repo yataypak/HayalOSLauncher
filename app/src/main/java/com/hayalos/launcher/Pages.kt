@@ -1233,7 +1233,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar", "Ağ ve gizlilik")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
     var tab by rememberSaveable { mutableIntStateOf(1) }
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
@@ -1797,6 +1797,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 HayalGamePrefs.setDefaultCategory(ctx, categories[(index + 1) % categories.size])
                 gameSettingsRevision++
             },
+        )
+        17 -> listOf(
+            SRow("DNS ve VPN yönetimi", "Ücretsiz DNS sağlayıcılarını GitHub kataloğundan görüntüle; Android özel DNS ve VPN ayarlarını aç.", "Aç") { ui.go("network_privacy") },
+            SRow("DNS kataloğu kaynağı", "Sağlayıcı listesi HayalOS deposundaki network-dns-providers.json dosyasından yenilenir.", "GitHub") { ui.go("network_privacy") }
         )
         14 -> listOf(
             SRow(
