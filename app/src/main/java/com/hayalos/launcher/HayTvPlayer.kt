@@ -2781,20 +2781,25 @@ private fun HayTvMultiViewDialog(
                                         }
                                         .pointerInput(slotIndex, entry?.sourceId, entry?.id, entries) {
                                             detectHorizontalDragGestures(
+                                                onDragStart = { swipeDistance = 0f },
                                                 onHorizontalDrag = { _, amount -> swipeDistance += amount },
                                                 onDragEnd = {
                                                     if (kotlin.math.abs(swipeDistance) > 55f) {
                                                         val currentIndex = entries.indexOfFirst { entryKey(it) == selectedIds[slotIndex] }
                                                         val direction = if (swipeDistance < 0f) 1 else -1
-                                                        val candidates = entries.withIndex().filter { (index, candidate) ->
-                                                            val notUsed = selectedIds.withIndex().none { (otherIndex, key) ->
+                                                        val available = entries.withIndex().filter { (_, candidate) ->
+                                                            selectedIds.withIndex().none { (otherIndex, key) ->
                                                                 otherIndex != slotIndex && key == entryKey(candidate)
                                                             }
-                                                            notUsed && (if (currentIndex < 0) true else if (direction > 0) index > currentIndex else index < currentIndex)
                                                         }
-                                                        val next = if (direction > 0) candidates.firstOrNull()?.value else candidates.lastOrNull()?.value
-                                                        if (next != null) {
-                                                            selectedIds[slotIndex] = entryKey(next)
+                                                        val directional = available.filter { (index, _) ->
+                                                            currentIndex < 0 || if (direction > 0) index > currentIndex else index < currentIndex
+                                                        }
+                                                        // Channel swipe wraps at the end of the list instead of silently doing nothing.
+                                                        val next = (if (direction > 0) directional.firstOrNull() else directional.lastOrNull())
+                                                            ?: if (direction > 0) available.firstOrNull() else available.lastOrNull()
+                                                        if (next != null && entryKey(next.value) != selectedIds[slotIndex]) {
+                                                            selectedIds[slotIndex] = entryKey(next.value)
                                                             focusedSlot = slotIndex
                                                             slotFocusRequesters[slotIndex].requestFocus()
                                                         }
