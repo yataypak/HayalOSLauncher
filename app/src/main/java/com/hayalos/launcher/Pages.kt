@@ -1269,6 +1269,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
     var mediaFeedSelection by remember { mutableStateOf<Set<String>?>(MediaCardFeedPreferences.selectedPackages(ctx)) }
+    var showCustomShelfDialog by rememberSaveable { mutableStateOf(false) }
+    var customShelfCards by remember { mutableStateOf(CustomHomeShelfPreferences.load(ctx)) }
+    var customShelfTitle by rememberSaveable { mutableStateOf("") }
+    var customShelfPoster by rememberSaveable { mutableStateOf("") }
+    var customShelfUrl by rememberSaveable { mutableStateOf("") }
+    var customShelfKind by rememberSaveable { mutableStateOf("movie") }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
@@ -1392,6 +1398,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Hava durumu şehri", "Hava durumu widget'ının veri aldığı şehri sırayla değiştirir", ui.city.name) { c.cycle("city", c.city, Cities.size) },
             SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() },
             SRow("Kart içerik akışı", "Yüklü ve Android medya bilgisi paylaşan uygulamalardan ana ekran içerik kartlarını otomatik toplar", if (mediaFeedSelection == null) "Tüm uyumlu uygulamalar" else "${mediaFeedSelection!!.size} uygulama seçili") { showMediaFeedAppPicker = true },
+            SRow("Kişisel raf kartları", "Film, dizi veya kanal rafına kendi afişini ve açılış bağlantını ekle; kartı seçince verdiğin bağlantı açılır", "${customShelfCards.size} özel kart") { showCustomShelfDialog = true },
             SRow("Ana ekranı yeniden yükle", "Uygulama simgesi önbelleğini temizler ve uygulama listesini yeniden tarar", "Yenile") { ui.reload() }
         )
         3 -> listOf(
@@ -2009,6 +2016,79 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         }
     }
+    if (showCustomShelfDialog) {
+        Dialog(onDismissRequest = { showCustomShelfDialog = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val hues = LocalTheme.current.hues
+            Column(
+                Modifier.fillMaxWidth(.84f).heightIn(max = 680.dp).clip(RoundedCornerShape(18.dp))
+                    .background(themeColor(Color(0xFF111D2D), LocalTheme.current))
+                    .border(1.dp, hues.a.copy(alpha = .55f), RoundedCornerShape(18.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Kişisel raf kartları", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Başlık, afiş görseli ve açılacak HTTP(S) bağlantısını ekle. Kaynak bağlantısı bir medya uygulamasıysa ilgili uygulamanın bağlantı yönlendirmesine göre açılır.", color = themeColor(Color(0xFFB9C7DA), LocalTheme.current), fontSize = 9.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("movie" to "FİLM", "series" to "DİZİ", "live" to "KANAL").forEach { (kind, label) ->
+                        FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(8.dp), onClick = { customShelfKind = kind }) { focused ->
+                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                .background(if (customShelfKind == kind || focused) hues.a.copy(alpha = .26f) else Color.White.copy(alpha = .06f)),
+                                contentAlignment = Alignment.Center) {
+                                Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(value = customShelfTitle, onValueChange = { customShelfTitle = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Kart başlığı") })
+                OutlinedTextField(value = customShelfPoster, onValueChange = { customShelfPoster = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Afiş / logo HTTPS bağlantısı") })
+                OutlinedTextField(value = customShelfUrl, onValueChange = { customShelfUrl = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Açılacak içerik bağlantısı") })
+                FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(9.dp), onClick = {
+                    val validUrl = customShelfUrl.trim().startsWith("https://", true) || customShelfUrl.trim().startsWith("http://", true)
+                    if (customShelfTitle.isNotBlank() && validUrl) {
+                        val next = customShelfCards + CustomHomeShelfCard(
+                            id = "user-" + System.currentTimeMillis(), title = customShelfTitle.trim(),
+                            kind = customShelfKind, posterUrl = customShelfPoster.trim(),
+                            targetUrl = customShelfUrl.trim()
+                        )
+                        customShelfCards = next
+                        CustomHomeShelfPreferences.save(ctx, next)
+                        customShelfTitle = ""; customShelfPoster = ""; customShelfUrl = ""
+                    } else {
+                        Toast.makeText(ctx, "Başlık ve geçerli HTTP(S) bağlantısı gerekli.", Toast.LENGTH_SHORT).show()
+                    }
+                }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (focused) hues.a.copy(alpha = .25f) else Color.White.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+                        Text("Rafa ekle", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (customShelfCards.isNotEmpty()) {
+                    Text("Eklenen kartlar", color = hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(customShelfCards, key = { it.id }) { card ->
+                            Row(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .045f)).padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(card.title, color = Color.White, fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                Text(card.kind.uppercase(), color = hues.a, fontSize = 8.sp)
+                                FocusBox(Modifier.size(30.dp), RoundedCornerShape(7.dp), onClick = {
+                                    val next = customShelfCards.filterNot { it.id == card.id }
+                                    customShelfCards = next
+                                    CustomHomeShelfPreferences.save(ctx, next)
+                                }) { focused -> Icon(Icons.Rounded.Delete, "Kartı sil", tint = if (focused) Color.White else Color(0xFFFF8B8B), modifier = Modifier.padding(5.dp)) }
+                            }
+                        }
+                    }
+                }
+                FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(9.dp), onClick = { showCustomShelfDialog = false }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+                        Text("Tamam", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
     if (showMediaFeedAppPicker) {
         Dialog(onDismissRequest = { showMediaFeedAppPicker = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val hues = LocalTheme.current.hues
