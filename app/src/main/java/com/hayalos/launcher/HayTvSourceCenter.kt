@@ -212,13 +212,13 @@ internal fun HayTvSourceCenter(
                                     listOf(
                                         "m3u" to "M3U / M3U8",
                                         "url" to "Tekil yayın",
-                                        "url" to "HLS",
-                                        "url" to "DASH",
+                                        "hls" to "HLS",
+                                        "dash" to "DASH",
                                         "json" to "JSON",
-                                        "m3u" to "TXT listesi",
+                                        "txt" to "TXT listesi",
                                         "stremio" to "Stremio"
                                     ).forEach { (value, label) ->
-                                        FilterChip(selected = customFormat == value && label !in setOf("HLS", "DASH", "TXT listesi"), onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
+                                        FilterChip(selected = customFormat == value, onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
                                     }
                                 }
                             }
@@ -283,7 +283,11 @@ internal fun HayTvSourceCenter(
             "Stalker / MAC" -> "stalker"
             "Dosya" -> "file"
             "GitHub / GitLab" -> if (address.substringBefore("?").endsWith(".json", true)) "json" else "m3u"
-            else -> customFormat
+            else -> when (customFormat) {
+                "hls", "dash" -> "url"
+                "txt" -> "m3u"
+                else -> customFormat
+            }
         }
         val url = if (section == "Dosya") selectedFileUri else address.trim()
         AlertDialog(onDismissRequest = { customConsent = false }, containerColor = Color(0xFF171522),
