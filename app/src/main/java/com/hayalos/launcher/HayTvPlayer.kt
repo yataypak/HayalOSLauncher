@@ -631,8 +631,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 sourceError = failures.joinToString("\n")
             }
             loading = false
-        } else if (pendingHomeOpen != null) {
-            sourceError = "İstenen içerik için kayıtlı kaynak bulunamadı. Önce kaynağı ekleyin."
+        } else {
+            if (pendingHomeOpen != null) {
+                sourceError = "İstenen içerik için kayıtlı kaynak bulunamadı. Önce kaynağı ekleyin."
+            }
+            if (!prefs.getBoolean("source_center_welcome_shown", false)) {
+                sourceCenterVisible = true
+                prefs.edit().putBoolean("source_center_welcome_shown", true).apply()
+            }
         }
     }
     LaunchedEffect(currentChannel?.id, currentChannel?.streamUrl) {
