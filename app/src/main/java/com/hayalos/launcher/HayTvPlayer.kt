@@ -601,6 +601,32 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         scope.launch {
             sourceCenterLoading = true
             sourceCenterError = ""
+            val builtIn = HAYALOS_BUILTIN_IPTV_SOURCES.firstOrNull {
+                it.type == type && (it.address == address.trim() || type == "radio-browser")
+            }
+            if (builtIn != null) {
+                sourceCenterVisible = false
+                activeSourceId = builtIn.id
+                if (builtIn.type == "radio-browser") {
+                    setMediaMode("radio")
+                    sourceCenterLoading = false
+                    return@launch
+                }
+                var builtInEntries = allEntries.filter { it.sourceId == builtIn.id }
+                if (builtInEntries.isEmpty()) {
+                    builtInEntries = runCatching {
+                        loadHayTvEntries(context, builtIn).map { it.copy(sourceId = builtIn.id) }
+                    }.getOrDefault(emptyList())
+                    if (builtInEntries.isNotEmpty()) {
+                        allEntries = allEntries.filterNot { it.sourceId == builtIn.id } + builtInEntries
+                        programs = runCatching { loadHayTvEpg(builtIn) }.getOrDefault(emptyList())
+                    }
+                }
+                if (builtInEntries.isNotEmpty()) setMediaMode("live")
+                else sourceCenterError = "Türkiye TV kataloğu şu anda alınamadı. Daha sonra yeniden deneyin."
+                sourceCenterLoading = false
+                return@launch
+            }
             val source = IptvSource(
                 id = "haytv-" + (address + username).hashCode(),
                 name = name.trim().ifBlank { "HayTv Kaynağı" },
