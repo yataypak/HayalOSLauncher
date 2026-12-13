@@ -254,6 +254,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var historyDialog by remember { mutableStateOf(false) }
     var libraryDialog by remember { mutableStateOf(false) }
     var toolsDrawer by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsVisible) {
+        if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
+    }
     var pinDialog by remember { mutableStateOf(false) }
     var pinSetupDialog by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
@@ -1832,7 +1835,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             } },
             confirmButton = { TextButton(onClick = { epgDialog = false }) { Text("Kapat") } }
         )
-        if (toolsDrawer) {
+        if (controlsVisible && toolsDrawer) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { toolsDrawer = false }) {
                 Column(
                     Modifier.align(Alignment.CenterStart).fillMaxHeight()
@@ -1890,7 +1893,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
             }
         }
-        if (libraryDialog) {
+        if (controlsVisible && libraryDialog) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { libraryDialog = false }) {
                 Column(
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight()
