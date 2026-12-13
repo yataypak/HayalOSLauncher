@@ -59,6 +59,8 @@ import androidx.core.content.ContextCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Metadata
+import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -390,12 +392,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var browseChannelIndex by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    var radioNowPlaying by remember { mutableStateOf("") }
     var clock by remember { mutableStateOf("--:--") }
     var isPlaying by remember { mutableStateOf(false) }
     var lastResumeSavedBucket by remember { mutableLongStateOf(-1L) }
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
     val currentChannel = channels.getOrNull(channelIndex)
+    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id) { radioNowPlaying = "" }
     fun openTrackPicker(type: Int, title: String) {
         val choices = buildList {
             add(HayTvTrackChoice(-1, -1, "Otomatik"))
@@ -1010,6 +1014,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     playbackError = error.message ?: "Yayın oynatılamadı. Kaynak adresini kontrol edin."
                 }
             }
+            override fun onMetadata(metadata: Metadata) {
+                for (index in 0 until metadata.length()) {
+                    val icy = metadata.get(index) as? IcyInfo ?: continue
+                    val title = icy.title?.trim().orEmpty()
+                    if (title.isNotBlank() && (mediaMode == "radio" || currentChannel?.let(::hayIsRadioEntry) == true)) {
+                        radioNowPlaying = title
+                        break
+                    }
+                }
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     reconnectAttempts = 0
@@ -1377,7 +1391,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Text(
                         listOfNotNull(
                             currentChannel?.group?.takeIf { it.isNotBlank() },
-                            if (isLiveContent) currentProgram?.title ?: "CANLI YAYIN" else currentChannel?.releaseYear?.takeIf { it.isNotBlank() }
+                            if (isLiveContent) {
+                                if (currentChannel?.let(::hayIsRadioEntry) == true) radioNowPlaying.ifBlank { currentChannel?.description ?: "RADYO YAYINI" }
+                                else currentProgram?.title ?: "CANLI YAYIN"
+                            } else currentChannel?.releaseYear?.takeIf { it.isNotBlank() }
                         ).joinToString("  •  ").ifBlank { playbackError.ifBlank { "HayalOS Player" } },
                         color = HayTextMuted, fontSize = if (wide) 6.sp else 5.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -1910,7 +1927,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 IptvHomeContentRepository.save(context, source, entries)
                                 programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
                                 val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
-                                IptvVault.save(context, saved); sources = saved; activeSourceId = source.id
+                                IptvVault.save(context, saved); sources = HAYALOS_BUILTIN_IPTV_SOURCES + saved; activeSourceId = source.id
                                 editingSourceId = ""
                                 prefs.edit().putString("source_url", address).apply()
                                 allEntries = allEntries.filterNot { it.sourceId == source.id } +
