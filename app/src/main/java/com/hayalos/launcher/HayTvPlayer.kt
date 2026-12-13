@@ -1467,11 +1467,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             Text(entry.name.take(16), color = Color.White, fontSize = if (wide) 17.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (!entry.logo.isNullOrBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
                         }
+                        Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 7.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             Text("${absoluteIndex + 1}", color = HayPurpleBright, fontSize = if (wide) 9.sp else 6.sp, fontWeight = FontWeight.Black)
                             Spacer(Modifier.width(4.dp))
-                            Box(Modifier.size(if (wide) 8.dp else 5.dp).clip(CircleShape).background(Color.Red))
-                            Spacer(Modifier.width(5.dp))
                             Text(
                                 when {
                                     entry.kind == "live" -> "CANLI"
@@ -1479,7 +1480,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     entry.kind == "movie" -> entry.releaseYear.ifBlank { "FİLM" }
                                     else -> "DİZİ"
                                 },
-                                color = Color.White, fontSize = if (wide) 10.sp else 7.sp, fontWeight = FontWeight.Bold,
+                                color = HayTextMuted, fontSize = if (wide) 8.sp else 6.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
