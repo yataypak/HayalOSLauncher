@@ -135,7 +135,7 @@ internal fun HayTvSourceCenter(
                                     }
                                     Spacer(Modifier.width(11.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(item.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.title + " kaynağını HayTv Player'a eklemek üzeresin.", color = Color.White)
                                         Text(item.subtitle, color = muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Text(item.repository, color = Color(0xFF9D8BC8), fontSize = 9.sp, maxLines = 1)
                                         Text(item.group.uppercase(), color = Color(0xFF69D6B3), fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -201,12 +201,12 @@ internal fun HayTvSourceCenter(
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Yayın ve telif sorumluluğu", color = Color.White, fontWeight = FontWeight.Bold) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("\" + item.title + "\" kaynağını HayTv Player'a eklemek üzeresin.", color = Color.White)
+                Text(item.title + " kaynağını HayTv Player'a eklemek üzeresin.", color = Color.White)
                 Text(item.note, color = Color(0xFFD5D0E3), fontSize = 12.sp)
                 Text("HayalOS yayınları barındırmaz veya yeniden yayımlamaz; bağlantıyı üçüncü taraf kaynaktan alır. Ücretsiz erişim, her kullanım veya yeniden dağıtım için otomatik telif izni anlamına gelmez. Yalnızca bulunduğun ülkede izleme ve kullanma hakkına sahip olduğun yayınları ekle. Yayın sahibi talebi, bölge kısıtı ve kullanım şartları geçerlidir.", color = Color(0xFFE8DDBF), fontSize = 11.sp)
                 Text("Kaynak: " + item.repository, color = Color(0xFFB9A7E8), fontSize = 10.sp)
             } },
-            confirmButton = { TextButton(onClick = { pending = null; onImport(item.title, item.url, item.type, "", "", "") }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
+                Text(item.title + " kaynağını HayTv Player'a eklemek üzeresin.", color = Color.White)
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Vazgeç", color = Color.White) } })
     }
     if (customConsent) {
