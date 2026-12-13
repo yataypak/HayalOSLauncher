@@ -255,10 +255,10 @@ fun fetchWeather(city: City): Weather? {
     return try {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
             "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=16"
-        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 12000; instanceFollowRedirects = true; setRequestProperty("Accept", "application/json"); setRequestProperty("User-Agent", "HayalOS-Launcher/4.2") }
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7&temperature_unit=celsius&wind_speed_unit=kmh"
+        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 18000; instanceFollowRedirects = true; setRequestProperty("Accept", "application/json"); setRequestProperty("User-Agent", "HayalOS-Launcher/4.2") }
         if (conn.responseCode != 200) return null
-        val j = JSONObject(readBoundedResponse(conn, 512 * 1024))
+        val j = JSONObject(readBoundedResponse(conn, 1024 * 1024))
         val cur = j.getJSONObject("current")
         val d = j.getJSONObject("daily")
         val dates = d.getJSONArray("time"); val mx = d.getJSONArray("temperature_2m_max")
@@ -375,7 +375,7 @@ private fun marketJson(url: String): JSONObject? {
             setRequestProperty("Accept", "application/json")
         }
         if (conn.responseCode !in 200..299) return null
-        JSONObject(readBoundedResponse(conn, 256 * 1024))
+        JSONObject(readBoundedResponse(conn, 2 * 1024 * 1024))
     } catch (_: Exception) { null } finally { conn?.disconnect() }
 }
 
