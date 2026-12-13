@@ -1249,7 +1249,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     // Kategori değişince önceki arama yeni kategoriyi yanlışlıkla boş göstermesin.
-    LaunchedEffect(tab) { settingQuery = "" }
+    LaunchedEffect(tab) {
+        settingQuery = ""
+        // Kaydedilmiş alt menü seçimi geri yüklendiğinde ana kategori de onunla eşleşsin.
+        val matchingGroup = settingsGroups.indexOfFirst { tab in it.second }
+        if (matchingGroup >= 0 && mainGroup != matchingGroup) mainGroup = matchingGroup
+    }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
     var mediaFeedSelection by remember { mutableStateOf<Set<String>?>(MediaCardFeedPreferences.selectedPackages(ctx)) }
