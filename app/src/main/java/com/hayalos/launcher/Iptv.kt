@@ -808,6 +808,24 @@ private object IptvRepository {
                             .substringAfterLast('.', "").uppercase(Locale.ROOT).ifBlank { "AKIŞ" }
                     ))
                 }
+                "rtsp" -> {
+                    val address = source.address.trim()
+                    require(address.startsWith("rtsp://", true) || address.startsWith("rtsps://", true)) {
+                        "RTSP kaynağı rtsp:// veya rtsps:// ile başlamalı."
+                    }
+                    val uri = Uri.parse(address)
+                    require(!uri.host.isNullOrBlank()) { "RTSP yayın adresi geçersiz." }
+                    val name = uri.lastPathSegment?.substringBefore('?')?.substringBeforeLast('.')
+                        ?.replace(Regex("[-_]+"), " ")?.ifBlank { "RTSP Yayını" } ?: "RTSP Yayını"
+                    listOf(IptvEntry(
+                        id = "rtsp-" + address.hashCode(),
+                        name = name,
+                        streamUrl = address,
+                        group = "RTSP yayınları",
+                        kind = "live",
+                        versionLabel = "RTSP"
+                    ))
+                }
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
                 "stalker" -> loadStalkerCatalog(source)
