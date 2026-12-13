@@ -236,7 +236,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         }
     }
     val fx = fxItems.getOrNull(fxIndex)
-    val fxLabel = fx?.title?.take(if (narrow) 6 else 10) ?: "PİYASA"
+    val fxLabel = "DÖVİZ"
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
     val dayText = remember(now) { SimpleDateFormat("EEEE", Locale("tr")).format(Date(now)).replaceFirstChar { it.uppercase(Locale("tr")) } }
@@ -258,6 +258,15 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
     }
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
+    LaunchedEffect(showWeatherForecast) {
+        if (showWeatherForecast && ui.live.weather == null) {
+            val fresh = runCatching { withContext(Dispatchers.IO) { fetchWeather(Cities[ui.cfg.city.intValue.coerceIn(0, Cities.lastIndex)]) } }.getOrNull()
+            if (fresh != null) {
+                ui.live.weather = fresh
+                ui.live.weatherFailed = false
+            } else ui.live.weatherFailed = true
+        }
+    }
     LaunchedEffect(showNotifications) {
         if (showNotifications) {
             while (true) {
@@ -372,7 +381,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onClick = { showWeatherForecast = true }
         )
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
-            Text(when (fx?.title?.lowercase(Locale("tr", "TR"))) { "dolar" -> "$"; "euro" -> "€"; "sterlin" -> "£"; else -> fx?.title?.take(1) ?: "₺" }, color = hues.a, fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text("₿ Au Ξ ▥", color = hues.a, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
         FocusBox(Modifier.width(if (ultraCompact) 30.dp else if (narrow) 82.dp else if (compact) 126.dp else 150.dp).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
             val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
