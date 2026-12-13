@@ -341,7 +341,7 @@ fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modi
 
 // ───────────────────────── Saat ─────────────────────────
 @Composable
-fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true) {
+fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true, forceDate: Boolean = false) {
     val context = LocalContext.current
     ClockAppearancePrefs.load(context)
     val scale = ClockAppearancePrefs.sizeScale()
@@ -418,7 +418,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
                     fontWeight = if (clockStyle == 9) FontWeight.Light else if (clockStyle == 8) FontWeight.ExtraBold else LocalTheme.current.clockWeight,
                     style = st, lineHeight = size * scale, maxLines = 1, softWrap = false)
             }
-            if (ui.cfg.showDate.value) Text(date, color = clockColor.copy(alpha = 0.78f), fontSize = dateSize * scale, style = st, maxLines = 1, softWrap = false)
+            if (ui.cfg.showDate.value || forceDate) Text(date, color = clockColor.copy(alpha = 0.78f), fontSize = dateSize * scale, style = st, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -676,22 +676,27 @@ fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
 @Composable
 private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit) {
     val h = LocalTheme.current.hues
-    FocusBox(Modifier.size(30.dp), CircleShape, onClick = onClick) { f ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (f) h.a else tint, modifier = Modifier.size(17.dp)) }
+    FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (focused) Color.White else tint, modifier = Modifier.size(16.dp))
+            if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
+                .clip(RoundedCornerShape(2.dp)).background(h.a))
+        }
     }
 }
 
 @Composable
 fun StatusIcons(ui: UiCtx) {
     val h = LocalTheme.current.hues
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        StatusBtn(Icons.Rounded.Wifi, h.a) { ui.quick() }
         StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, h.a) { ui.quick() }
-        FocusBox(Modifier.size(30.dp), CircleShape, onClick = { ui.go("notif") }) { _ ->
+        FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Notifications, null, tint = h.a, modifier = Modifier.size(17.dp))
-                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(12.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)), contentAlignment = Alignment.Center) {
-                    Text(if (ui.live.notifCount > 9) "9+" else ui.live.notifCount.toString(), color = Color.White, fontSize = 7.sp)
-                }
+                Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else h.a, modifier = Modifier.size(16.dp))
+                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(5.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)))
+                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
+                    .clip(RoundedCornerShape(2.dp)).background(h.a))
             }
         }
     }
