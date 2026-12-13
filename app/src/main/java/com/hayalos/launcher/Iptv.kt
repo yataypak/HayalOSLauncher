@@ -810,7 +810,7 @@ private object IptvRepository {
                 }
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
-                "stalker" -> loadStalkerChannels(source)
+                "stalker" -> loadStalkerCatalog(source)
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
@@ -869,26 +869,77 @@ private object IptvRepository {
             ?: error("Stalker portal oturum anahtarı döndürmedi. MAC yetkisini ve portal adresini kontrol et.")
     }
 
-    private fun loadStalkerChannels(source: IptvSource): List<IptvEntry> {
-        val token = stalkerHandshake(source)
-        val response = stalkerRequest(source, token, mapOf("type" to "itv", "action" to "get_all_channels", "force_ch_link_check" to "0"))
-        val data = response.optJSONArray("data") ?: response.optJSONObject("data")?.optJSONArray("data") ?: JSONArray()
-        val result = ArrayList<IptvEntry>(data.length())
-        for (i in 0 until data.length()) {
-            val item = data.optJSONObject(i) ?: continue
-            val id = item.optString("id").ifBlank { item.optString("ch_id") }
-            if (id.isBlank()) continue
-            val cmd = item.optString("cmd").ifBlank { item.optString("url") }
-            if (cmd.isBlank()) continue
-            result.add(IptvEntry(id = "stalker:$id", name = item.optString("name").ifBlank { "Kanal $id" },
-                streamUrl = "", group = item.optString("tv_genre_title").ifBlank { item.optString("genre_title", "Canlı TV") },
-                logo = item.optString("logo").ifBlank { item.optString("screenshot_uri") }, kind = "live",
-                epgId = item.optString("xmltv_id"), description = cmd))
-        }
-        if (result.isEmpty()) error("Stalker portal kanal listesi döndürmedi. Portalın MAG/Stalker API erişimini kontrol et.")
-        return result
-    }
+    private fun stalkerData(response: JSONObject): JSONArray =
+        response.optJSONArray("data")
+            ?: response.optJSONObject("data")?.optJSONArray("data")
+            ?: response.optJSONObject("data")?.optJSONArray("items")
+            ?: JSONArray()
 
+    private fun loadStalkerCatalog(source: IptvSource): List<IptvEntry> {
+        val token = stalkerHandshake(source)
+        val result = ArrayList<IptvEntry>()
+
+        val liveResponse = stalkerRequest(source, token, mapOf(
+            "type" to "itv", "action" to "get_all_channels", "force_ch_link_check" to "0"
+        ))
+        val live = stalkerData(liveResponse)
+        for (i in 0 until live.length()) {
+            val item = live.optJSONObject(i) ?: continue
+            val id = item.optString("id").ifBlank { item.optString("ch_id") }
+            val cmd = item.optString("cmd").ifBlank { item.optString("url") }
+            if (id.isBlank() || cmd.isBlank()) continue
+            result.add(IptvEntry(
+                id = "stalker:" + id,
+                name = item.optString("name").ifBlank { "Kanal " + id },
+                streamUrl = "",
+                group = item.optString("tv_genre_title").ifBlank { item.optString("genre_title", "Canlı TV") },
+                logo = item.optString("logo").ifBlank { item.optString("screenshot_uri") },
+                kind = "live", epgId = item.optString("xmltv_id"), description = cmd
+            ))
+        }
+
+        // VOD categories are optional: some portals expose one default category only.
+        val categoryResponse = runCatching {
+            stalkerRequest(source, token, mapOf("type" to "vod", "action" to "get_categories"))
+        }.getOrNull()
+        val categories = categoryResponse?.let { stalkerData(it) } ?: JSONArray()
+        val categoryPairs = buildList {
+            for (i in 0 until minOf(categories.length(), 80)) {
+                val category = categories.optJSONObject(i) ?: continue
+                val id = category.optString("id").ifBlank { category.optString("category_id") }
+                if (id.isNotBlank()) add(id to category.optString("title").ifBlank { category.optString("name", "Filmler") })
+            }
+        }
+        val vodCategories = if (categoryPairs.isEmpty()) listOf("0" to "Filmler") else categoryPairs
+        for ((categoryId, categoryName) in vodCategories) {
+            val response = runCatching {
+                stalkerRequest(source, token, mapOf("type" to "vod", "action" to "get_ordered_list", "category" to categoryId, "sortby" to "added"))
+            }.getOrNull() ?: continue
+            val items = stalkerData(response)
+            for (i in 0 until minOf(items.length(), 2500)) {
+                val item = items.optJSONObject(i) ?: continue
+                val id = item.optString("id").ifBlank { item.optString("movie_id") }
+                val cmd = item.optString("cmd").ifBlank { item.optString("url") }
+                if (id.isBlank() || cmd.isBlank()) continue
+                val isSeries = item.optString("is_series") == "1" || item.optString("type").equals("series", true) || item.optString("item_type").equals("series", true)
+                val info = item.optJSONObject("info") ?: item
+                result.add(IptvEntry(
+                    id = (if (isSeries) "stalker-series:" else "stalker-vod:") + id,
+                    name = item.optString("name").ifBlank { item.optString("title") }.ifBlank { if (isSeries) "Dizi " + id else "Film " + id },
+                    streamUrl = "", group = item.optString("category_name").ifBlank { categoryName },
+                    logo = item.optString("screenshot_uri").ifBlank { item.optString("cover").ifBlank { item.optString("logo") } },
+                    kind = if (isSeries) "series" else "movie", seriesId = if (isSeries) id else "",
+                    description = info.optString("description").ifBlank { info.optString("plot") }.ifBlank { cmd },
+                    imdbRating = info.optString("rating"), releaseYear = info.optString("year").take(4).filter(Char::isDigit),
+                    releaseDate = info.optString("releasedate"), cast = info.optString("actors").ifBlank { info.optString("cast") },
+                    director = info.optString("director"), genre = info.optString("genre"), imdbId = info.optString("imdb_id")
+                ))
+            }
+        }
+        val unique = result.distinctBy { it.id }
+        if (unique.isEmpty()) error("Stalker portal kanal veya VOD kataloğu döndürmedi. MAC yetkisini ve portalın MAG API desteğini kontrol et.")
+        return unique
+    }
     private suspend fun resolveStalkerStream(source: IptvSource, entry: IptvEntry): IptvEntry = withContext(Dispatchers.IO) {
         val channelId = entry.id.removePrefix("stalker:")
         require(channelId.isNotBlank() && channelId != entry.id) { "Stalker kanal kimliği geçersiz." }
