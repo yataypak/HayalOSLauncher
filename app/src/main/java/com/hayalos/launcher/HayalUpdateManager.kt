@@ -318,7 +318,10 @@ internal object HayalUpdateManager {
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "APK doğrulama bilgisi eksik." }
         val fileName = "HayalOS-${release.tag}.apk".replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val request = DownloadManager.Request(Uri.parse(release.apkUrl)).apply {
+        val useAssetApi = isTrustedAsset(release.assetApiUrl)
+        val downloadUrl = if (useAssetApi) release.assetApiUrl else release.apkUrl
+        val request = DownloadManager.Request(Uri.parse(downloadUrl)).apply {
+            if (useAssetApi) addRequestHeader("Accept", "application/octet-stream")
             setTitle(fileName)
             setDescription("HayalOS APK • ${release.tag}")
             setMimeType("application/vnd.android.package-archive")
