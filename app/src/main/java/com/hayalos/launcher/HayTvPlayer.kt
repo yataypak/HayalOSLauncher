@@ -1085,14 +1085,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     else -> false
                 }
             }
-            .pointerInput(channelIndex, shownChannels, mediaMode, duration, controlsVisible) {
+            .pointerInput(channelIndex, shownChannels, mediaMode, duration, controlsVisible, channelRailVertical) {
                 var dragX = 0f
                 var dragY = 0f
+                var dragStartX = 0f
                 var controlsWereVisible = controlsVisible
                 detectDragGestures(
-                    onDragStart = {
+                    onDragStart = { start ->
                         dragX = 0f
                         dragY = 0f
+                        dragStartX = start.x
                         controlsWereVisible = controlsVisible
                     },
                     onDrag = { change, amount ->
@@ -1101,27 +1103,36 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         change.consume()
                     },
                     onDragEnd = {
-                        val threshold = 55f
+                        val threshold = 45f
+                        // Sağdaki açık kanal listesindeki dikey hareketleri ana oynatıcı
+                        // yakalamaz; kaydırma listeye bırakılır.
+                        val inChannelRail = channelRailVertical && controlsWereVisible &&
+                            dragStartX >= size.width * .76f
+                        if (inChannelRail && kotlin.math.abs(dragY) > kotlin.math.abs(dragX)) return@detectDragGestures
                         if (kotlin.math.max(kotlin.math.abs(dragX), kotlin.math.abs(dragY)) <= threshold) return@detectDragGestures
-                        if ((mediaMode == "live" || mediaMode == "radio") && kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
-                            // Yatay kaydırma, kontroller açık olsa da doğrudan kanalı değiştirir.
-                            val cards = (kotlin.math.abs(dragX) / 110f).toInt().coerceAtLeast(1)
-                            stepChannel(if (dragX > 0f) -cards else cards)
-                            controlsVisible = true
-                        } else if (!controlsWereVisible && (mediaMode == "live" || mediaMode == "radio")) {
-                            // Kanal listesi kapalıyken dört yöndeki kaydırma da kanal değiştirir.
-                            val delta = if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
-                                if (dragX > 0f) -1 else 1
+                        if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
+                            if (mediaMode == "live" || mediaMode == "radio") {
+                                val steps = (kotlin.math.abs(dragX) / 110f).toInt().coerceAtLeast(1)
+                                stepChannel(if (dragX > 0f) -steps else steps)
                             } else {
-                                if (dragY > 0f) 1 else -1
+                                val ratio = (kotlin.math.abs(dragX) / size.width.coerceAtLeast(1)).coerceIn(.03f, .35f)
+                                val jump = if (duration > 0L) (duration * ratio).toLong() else 10_000L
+                                seekBy(if (dragX > 0f) -jump else jump)
                             }
-                            stepChannel(delta)
-                        } else if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
-                            val ratio = (kotlin.math.abs(dragX) / size.width.coerceAtLeast(1)).coerceIn(.03f, .35f)
-                            val jump = if (duration > 0L) (duration * ratio).toLong() else 10_000L
-                            seekBy(if (dragX > 0f) -jump else jump)
-                        } else {
-                            adjustVolume(-dragY / size.height.coerceAtLeast(1) * .7f)
+                        } else if (!controlsWereVisible) {
+                            val leftSide = dragStartX < size.width / 2f
+                            if (leftSide) {
+                                val activity = context as? Activity
+                                activity?.window?.let { window ->
+                                    val current = window.attributes.screenBrightness.takeIf { it >= 0f } ?: .5f
+                                    val updated = (current - dragY / size.height.coerceAtLeast(1) * .8f).coerceIn(.05f, 1f)
+                                    val attributes = window.attributes
+                                    attributes.screenBrightness = updated
+                                    window.attributes = attributes
+                                }
+                            } else {
+                                adjustVolume(-dragY / size.height.coerceAtLeast(1) * 1.2f)
+                            }
                         }
                     }
                 )
@@ -1135,9 +1146,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }
                 }
             }
-            .pointerInput(Unit) {
+            .pointerInput(mediaMode, duration) {
                 detectTapGestures(
-                    onTap = { controlsVisible = true },
+                    onTap = { controlsVisible = !controlsVisible },
+                    onDoubleTap = { offset ->
+                        val backward = offset.x < size.width / 2f
+                        if (mediaMode != "live" && mediaMode != "radio") seekBy(if (backward) -10_000L else 10_000L)
+                        controlsVisible = true
+                    },
                     onLongPress = { controlsVisible = true; quickMenuDialog = true }
                 )
             }
@@ -1532,9 +1548,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomBarHeight)
                 .background(Brush.verticalGradient(listOf(Color(0xAA07080C), Color(0xF507080C))))
                 .padding(horizontal = horizontal, vertical = 3.dp)
-                .then(if (wide) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+                .then(if (wide) Modifier else Modifier),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (wide) Arrangement.SpaceBetween else Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(if (wide) 46.dp else 34.dp)) {
                 Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(if (wide) 34.dp else 24.dp))
@@ -1561,7 +1577,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Icon(Icons.Rounded.SkipNext, "Sonraki kanal", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
                 }
                 PlayerBottomControls(
-                    wide = wide, volume = volume, speed = playbackSpeed,
+                    wide = wide, modifier = Modifier.weight(1f), volume = volume, speed = playbackSpeed,
                     onVolumeChange = { volume = it; player.volume = it },
                     onMultiView = {
                         val liveEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() }
@@ -2551,6 +2567,7 @@ private fun TopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 @Composable
 private fun PlayerBottomControls(
     wide: Boolean,
+    modifier: Modifier = Modifier,
     volume: Float,
     speed: Float,
     onVolumeChange: (Float) -> Unit,
@@ -2566,8 +2583,8 @@ private fun PlayerBottomControls(
     live: Boolean = true
 ) {
     Row(
-        Modifier.wrapContentWidth(),
-        horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = .9f),
