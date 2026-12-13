@@ -2402,6 +2402,7 @@ private fun HayTvMultiViewDialog(
                                 var menuOpen by remember { mutableStateOf(false) }
                                 var pickerSearch by remember { mutableStateOf("") }
                                 var pickerFavoritesOnly by remember { mutableStateOf(false) }
+                                var swapMenuOpen by remember { mutableStateOf(false) }
                                 var slotFocused by remember { mutableStateOf(false) }
                                 var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
                                 var tileBuffering by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(entry != null) }
@@ -2456,18 +2457,27 @@ private fun HayTvMultiViewDialog(
                                             },
                                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                                         ) { Text(if (maximizedSlot == slotIndex) "Küçült" else "Büyüt", color = HayPurpleBright, fontSize = 9.sp) }
-                                        TextButton(
-                                            onClick = {
-                                                val other = if (slotIndex % 2 == 0) slotIndex + 1 else slotIndex - 1
-                                                if (other in 0 until slotCount) {
-                                                    val current = selectedIds.getOrNull(slotIndex).orEmpty()
-                                                    val target = selectedIds.getOrNull(other).orEmpty()
-                                                    selectedIds[slotIndex] = target
-                                                    selectedIds[other] = current
+                                        Box {
+                                            TextButton(
+                                                onClick = { focusedSlot = slotIndex; swapMenuOpen = true },
+                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                            ) { Text("⇄", color = Color.White, fontSize = 15.sp) }
+                                            DropdownMenu(expanded = swapMenuOpen, onDismissRequest = { swapMenuOpen = false }) {
+                                                (0 until slotCount).filter { it != slotIndex }.forEach { targetSlot ->
+                                                    DropdownMenuItem(
+                                                        text = { Text("${targetSlot + 1}. pencereyle değiştir") },
+                                                        onClick = {
+                                                            val current = selectedIds[slotIndex]
+                                                            selectedIds[slotIndex] = selectedIds[targetSlot]
+                                                            selectedIds[targetSlot] = current
+                                                            focusedSlot = targetSlot
+                                                            swapMenuOpen = false
+                                                            slotFocusRequesters[targetSlot].requestFocus()
+                                                        }
+                                                    )
                                                 }
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                        ) { Text("⇄", color = Color.White, fontSize = 15.sp) }
+                                            }
+                                        }
                                         TextButton(
                                             onClick = {
                                                 if (slotIndex < selectedIds.size) selectedIds[slotIndex] = ""
