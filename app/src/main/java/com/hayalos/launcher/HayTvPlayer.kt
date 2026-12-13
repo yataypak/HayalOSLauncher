@@ -253,6 +253,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var infoDialog by remember { mutableStateOf(false) }
     var historyDialog by remember { mutableStateOf(false) }
     var libraryDialog by remember { mutableStateOf(false) }
+    var toolsDrawer by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
     var pinSetupDialog by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
@@ -920,6 +921,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
                 when (event.nativeKeyEvent.keyCode) {
+                    android.view.KeyEvent.KEYCODE_MENU,
+                    android.view.KeyEvent.KEYCODE_INFO -> {
+                        if (toolsDrawer) toolsDrawer = false
+                        else { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
+                        return@onKeyEvent true
+                    }
                     android.view.KeyEvent.KEYCODE_CHANNEL_UP -> {
                         if (controlsVisible) moveBrowseChannel(-repeatStep) else stepChannel(-repeatStep)
                         return@onKeyEvent true
@@ -975,7 +982,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Key.MediaPlay -> { player.play(); true }
                     Key.MediaPause -> { player.pause(); true }
                     Key.Back, Key.Escape -> {
-                        if (controlsVisible) controlsVisible = false else handlePlayerBack()
+                        when {
+                            toolsDrawer -> toolsDrawer = false
+                            libraryDialog -> libraryDialog = false
+                            controlsVisible -> controlsVisible = false
+                            else -> handlePlayerBack()
+                        }
                         true
                     }
                     else -> false
@@ -1116,11 +1128,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f), fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 }
             }
-            TopPill(Icons.Rounded.Movie, "Kütüphanem", wide) { libraryDialog = true }
-            TopPill(Icons.Rounded.Layers, "Kaynak Seç", wide) { sourceListDialog = true }
-            TopPill(Icons.Rounded.Add, "Kaynak Ekle", wide) { sourceCenterError = ""; sourceCenterVisible = true }
-            TopCircle(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
-            TopPill(Icons.Rounded.History, "Geçmiş", wide) { historyDialog = true }
             if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) TopCircle(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide) {
                 controlsVisible = false
                 runCatching {
@@ -1129,8 +1136,23 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     )
                 }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
             }
-            if (mediaMode == "live") TopPill(null, "EPG", wide) { epgDialog = true }
-            TopCircle(Icons.Rounded.Settings, "Ayarlar", wide) { settingsDialog = true }
+        }
+
+        // Less-used player actions live in a compact drawer attached to the left edge.
+        Box(
+            Modifier.align(Alignment.CenterStart).width(if (wide) 48.dp else 40.dp)
+                .height(if (wide) 142.dp else 124.dp)
+                .clip(RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
+                .background(Color(0xDD171522))
+                .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
+                .clickable { toolsDrawer = true; libraryDialog = false },
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(Icons.Rounded.Tune, null, tint = HayPurpleBright, modifier = Modifier.size(21.dp))
+                Text("ARAÇLAR", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(16.dp))
+            }
         }
 
         // Minimal library handle fixed to the right edge of the player.
@@ -1810,6 +1832,64 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             } },
             confirmButton = { TextButton(onClick = { epgDialog = false }) { Text("Kapat") } }
         )
+        if (toolsDrawer) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { toolsDrawer = false }) {
+                Column(
+                    Modifier.align(Alignment.CenterStart).fillMaxHeight()
+                        .width(if (wide) 330.dp else 278.dp)
+                        .clip(RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp))
+                        .background(Color(0xFF11131F))
+                        .border(1.dp, Color.White.copy(.12f), RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp))
+                        .clickable { /* Keep taps inside the drawer from closing its backdrop. */ }
+                        .padding(horizontal = 15.dp, vertical = 14.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("PLAYER ARAÇLARI", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp)
+                            Text("Seyrek kullanılan işlemler", color = HayTextMuted, fontSize = 10.sp)
+                        }
+                        IconButton(onClick = { toolsDrawer = false }) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
+                    }
+                    Divider(color = Color.White.copy(.12f))
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        @Composable
+                        fun ToolAction(icon: ImageVector, title: String, subtitle: String = "", action: () -> Unit) {
+                            TextButton(onClick = { toolsDrawer = false; action() }, modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                                    Icon(icon, null, tint = HayPurpleBright, modifier = Modifier.size(20.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        if (subtitle.isNotBlank()) Text(subtitle, color = HayTextMuted, fontSize = 9.sp)
+                                    }
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                        ToolAction(Icons.Rounded.Layers, "Kaynak seç", "Kayıtlı yayın kaynakları") { sourceListDialog = true }
+                        ToolAction(Icons.Rounded.Add, "Kaynak ekle", "M3U, Xtream ve dosya") { sourceCenterError = ""; sourceCenterVisible = true }
+                        ToolAction(Icons.Rounded.Search, "Ara", "Kanal, film ve dizi") { searchDialog = true }
+                        ToolAction(Icons.Rounded.History, "İzleme geçmişi", "Son izlenen içerikler") { historyDialog = true }
+                        if (mediaMode == "live") ToolAction(Icons.Rounded.LiveTv, "EPG rehberi", "Yayın akışı ve programlar") { epgDialog = true }
+                        ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
+                        if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+                            ToolAction(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", "Diğer uygulamaların üzerinde izleyin") {
+                                controlsVisible = false
+                                runCatching {
+                                    (context as? Activity)?.enterPictureInPictureMode(
+                                        PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                                    )
+                                }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
+                            }
+                        }
+                    }
+                    Divider(color = Color.White.copy(.12f))
+                    Text("KUMANDA: MENU / INFO tuşuyla aç-kapat", color = HayTextMuted, fontSize = 9.sp,
+                        modifier = Modifier.fillMaxWidth().padding(top = 9.dp))
+                    Text("Dokunmatik / fare: sol kenardaki ARAÇLAR sekmesi", color = HayTextMuted, fontSize = 9.sp)
+                }
+            }
+        }
         if (libraryDialog) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { libraryDialog = false }) {
                 Column(
