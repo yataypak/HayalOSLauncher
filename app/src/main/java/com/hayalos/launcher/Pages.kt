@@ -1819,10 +1819,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 gameSettingsRevision++
             },
         )
-        17 -> listOf(
-            SRow("DNS ve VPN yönetimi", "Ücretsiz DNS sağlayıcılarını GitHub kataloğundan görüntüle; Android özel DNS ve VPN ayarlarını aç.", "Aç") { ui.go("network_privacy") },
-            SRow("DNS kataloğu kaynağı", "Sağlayıcı listesi HayalOS deposundaki network-dns-providers.json dosyasından yenilenir.", "GitHub") { ui.go("network_privacy") }
-        )
         14 -> listOf(
             SRow(
                 "Varsayılan ana ekran uygulaması",
