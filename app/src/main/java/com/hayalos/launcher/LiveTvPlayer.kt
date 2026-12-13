@@ -360,7 +360,7 @@ internal fun LiveTvCinemaPlayer(
                     Text("KÜÇÜK OYNATICI", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
                     Spacer(Modifier.weight(1f))
                     CinemaAction("TAM EKRAN", Icons.Rounded.Fullscreen, accent) { miniMode=false; overlay=true; activity++ }
-                    CinemaAction("KAPAT", Icons.Rounded.Close, accent) { miniMode=false; onBack() }
+                    CinemaAction("KAPAT", Icons.Rounded.Close, accent) { miniMode=false; exitPlayerPlayback() }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Oynatma devam ederken içeriklere göz at", color=Color(0xFF9DAFC1), fontSize=11.sp)
