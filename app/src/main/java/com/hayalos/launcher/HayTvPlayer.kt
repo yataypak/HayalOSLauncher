@@ -1133,6 +1133,23 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             TopCircle(Icons.Rounded.Settings, "Ayarlar", wide) { settingsDialog = true }
         }
 
+        // Minimal library handle fixed to the right edge of the player.
+        Box(
+            Modifier.align(Alignment.CenterEnd).padding(end = 0.dp)
+                .width(if (wide) 48.dp else 40.dp).height(if (wide) 142.dp else 124.dp)
+                .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
+                .background(Color(0xDD171522))
+                .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
+                .clickable { libraryDialog = true },
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(Icons.Rounded.Movie, null, tint = HayPurpleBright, modifier = Modifier.size(21.dp))
+                Text("KÜTÜPHANE", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp, maxLines = 1)
+                Icon(Icons.Rounded.ChevronLeft, null, tint = HayTextMuted, modifier = Modifier.size(16.dp))
+            }
+        }
+
         // The information card adapts to live TV, films and individual episodes.
         Column(
             Modifier.align(infoPanelAlignment)
@@ -1793,55 +1810,69 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             } },
             confirmButton = { TextButton(onClick = { epgDialog = false }) { Text("Kapat") } }
         )
-        if (libraryDialog) AlertDialog(
-            onDismissRequest = { libraryDialog = false },
-            containerColor = Color(0xFF171522),
-            title = { Text("Kütüphanem", color = Color.White) },
-            text = {
-                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("İZLEMEYE DEVAM ET", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    val continueItems = recentEntries.filter { it.kind == "movie" || it.kind == "episode" }
-                    if (continueItems.isEmpty()) Text("Henüz devam eden film veya dizi yok.", color = HayTextMuted, fontSize = 11.sp)
-                    continueItems.forEach { entry ->
-                        TextButton(onClick = { libraryDialog = false; openEntry(entry) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(entry.name + "  •  Devam et", color = Color.White, modifier = Modifier.fillMaxWidth())
+        if (libraryDialog) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { libraryDialog = false }) {
+                Column(
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                        .width(if (wide) 390.dp else 310.dp)
+                        .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                        .background(Color(0xFF11131F))
+                        .border(1.dp, Color.White.copy(.12f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                        .clickable(enabled = false) {}
+                        .padding(horizontal = 15.dp, vertical = 14.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("KÜTÜPHANEM", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+                            Text("İçeriklerin ve kayıtlı kaynakların", color = HayTextMuted, fontSize = 10.sp)
                         }
+                        IconButton(onClick = { libraryDialog = false }) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                     }
-                    Divider(color = Color.White.copy(.15f))
-                    Text("FİLM VE DİZİ KATALOGLARI", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    val catalogItems = allEntries.filter { it.kind == "movie" || it.kind == "series" }.distinctBy { it.sourceId + "|" + it.id }
-                    if (catalogItems.isEmpty()) Text("Katalog içeriği bulunamadı. Kaynak ekleyin veya seçin.", color = HayTextMuted, fontSize = 11.sp)
-                    catalogItems.take(80).forEach { entry ->
-                        TextButton(onClick = { libraryDialog = false; openEntry(entry) }, modifier = Modifier.fillMaxWidth()) {
-                            Text((if (entry.kind == "series") "Dizi • " else "Film • ") + entry.name, color = Color.White, modifier = Modifier.fillMaxWidth(), maxLines = 1)
-                        }
-                    }
-                    Divider(color = Color.White.copy(.15f))
-                    Text("KAYNAKLAR", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    if (sources.isEmpty()) Text("Henüz kayıtlı kaynak yok.", color = HayTextMuted, fontSize = 11.sp)
-                    sources.forEach { source ->
-                        TextButton(onClick = {
-                            activeSourceId = source.id
-                            channels = when (mediaMode) {
-                                "movie" -> allEntries.filter { it.sourceId == source.id && it.kind == "movie" }
-                                "series" -> allEntries.filter { it.sourceId == source.id && it.kind == "series" }
-                                else -> allEntries.filter { it.sourceId == source.id && it.kind == "live" }
+                    Divider(color = Color.White.copy(.12f))
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("İZLEMEYE DEVAM ET", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        val continueItems = recentEntries.filter { it.kind == "movie" || it.kind == "episode" }
+                        if (continueItems.isEmpty()) Text("Henüz devam eden film veya dizi yok.", color = HayTextMuted, fontSize = 11.sp)
+                        continueItems.forEach { entry ->
+                            TextButton(onClick = { libraryDialog = false; openEntry(entry) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(entry.name + "  •  Devam et", color = Color.White, modifier = Modifier.fillMaxWidth(), maxLines = 1)
                             }
-                            category = "Tümü"
-                            channelIndex = 0
-                            libraryDialog = false
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text(source.name + if (source.id == activeSourceId) "  •  Seçili" else "", color = Color.White, modifier = Modifier.fillMaxWidth())
+                        }
+                        Divider(color = Color.White.copy(.12f))
+                        Text("FİLM VE DİZİ KATALOGLARI", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        val catalogItems = allEntries.filter { it.kind == "movie" || it.kind == "series" }.distinctBy { it.sourceId + "|" + it.id }
+                        if (catalogItems.isEmpty()) Text("Katalog içeriği bulunamadı. Kaynak ekleyin veya seçin.", color = HayTextMuted, fontSize = 11.sp)
+                        catalogItems.take(100).forEach { entry ->
+                            TextButton(onClick = { libraryDialog = false; openEntry(entry) }, modifier = Modifier.fillMaxWidth()) {
+                                Text((if (entry.kind == "series") "Dizi • " else "Film • ") + entry.name, color = Color.White, modifier = Modifier.fillMaxWidth(), maxLines = 1)
+                            }
+                        }
+                        Divider(color = Color.White.copy(.12f))
+                        Text("KAYNAKLAR", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        if (sources.isEmpty()) Text("Henüz kayıtlı kaynak yok.", color = HayTextMuted, fontSize = 11.sp)
+                        sources.forEach { source ->
+                            TextButton(onClick = {
+                                activeSourceId = source.id
+                                channels = when (mediaMode) {
+                                    "movie" -> allEntries.filter { it.sourceId == source.id && it.kind == "movie" }
+                                    "series" -> allEntries.filter { it.sourceId == source.id && it.kind == "series" }
+                                    else -> allEntries.filter { it.sourceId == source.id && it.kind == "live" }
+                                }
+                                category = "Tümü"
+                                channelIndex = 0
+                                libraryDialog = false
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(source.name + if (source.id == activeSourceId) "  •  Seçili" else "", color = Color.White, modifier = Modifier.fillMaxWidth(), maxLines = 1)
+                            }
                         }
                     }
-                    Divider(color = Color.White.copy(.15f))
-                    TextButton(onClick = { libraryDialog = false; sourceCenterError = ""; sourceCenterVisible = true }) { Text("Yeni kaynak ekle", color = HayPurpleBright) }
-                    TextButton(onClick = { libraryDialog = false; sourceListDialog = true }) { Text("Kaynakları yönet", color = HayPurpleBright) }
-                    TextButton(onClick = { libraryDialog = false; historyDialog = true }) { Text("İzleme geçmişi", color = HayPurpleBright) }
+                    Divider(color = Color.White.copy(.12f))
+                    TextButton(onClick = { libraryDialog = false; sourceCenterError = ""; sourceCenterVisible = true }, modifier = Modifier.fillMaxWidth()) { Text("＋  Yeni kaynak ekle", color = HayPurpleBright) }
+                    TextButton(onClick = { libraryDialog = false; sourceListDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Kaynakları yönet", color = HayPurpleBright) }
+                    TextButton(onClick = { libraryDialog = false; historyDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("İzleme geçmişi", color = HayPurpleBright) }
                 }
-            },
-            confirmButton = { TextButton(onClick = { libraryDialog = false }) { Text("Kapat") } }
-        )
+            }
+        }
         if (historyDialog) AlertDialog(
             onDismissRequest = { historyDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Son izlenenler", color = Color.White) },
