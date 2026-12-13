@@ -872,10 +872,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
             when (action) {
-                "up" -> if (mediaMode == "live") stepChannel(-1) else adjustVolume(.05f)
-                "down" -> if (mediaMode == "live") stepChannel(1) else adjustVolume(-.05f)
-                "left" -> if (mediaMode == "live") stepChannel(-1) else seekBy(-10_000L)
-                "right" -> if (mediaMode == "live") stepChannel(1) else seekBy(10_000L)
+                "up" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else adjustVolume(.05f)
+                "down" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else adjustVolume(-.05f)
+                "left" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else seekBy(-10_000L)
+                "right" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else seekBy(10_000L)
                 "ok" -> {
                     if (controlsVisible) {
                         val target = shownChannels.getOrNull(browseChannelIndex)
@@ -1004,11 +1004,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }
                     Key.DirectionUp -> {
                         if (controlsVisible) false
-                        else { if (mediaMode == "live") stepChannel(-repeatStep) else adjustVolume(.05f * repeatStep); true }
+                        else { if (mediaMode == "live" || mediaMode == "radio") stepChannel(-repeatStep) else adjustVolume(.05f * repeatStep); true }
                     }
                     Key.DirectionDown -> {
                         if (controlsVisible) false
-                        else { if (mediaMode == "live") stepChannel(repeatStep) else adjustVolume(-.05f * repeatStep); true }
+                        else { if (mediaMode == "live" || mediaMode == "radio") stepChannel(repeatStep) else adjustVolume(-.05f * repeatStep); true }
                     }
                     Key.Enter, Key.DirectionCenter -> {
                         if (event.nativeKeyEvent.repeatCount >= 1) {
@@ -1066,12 +1066,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     onDragEnd = {
                         val threshold = 55f
                         if (kotlin.math.max(kotlin.math.abs(dragX), kotlin.math.abs(dragY)) <= threshold) return@detectDragGestures
-                        if (mediaMode == "live" && kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
+                        if ((mediaMode == "live" || mediaMode == "radio") && kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
                             // Yatay kaydırma, kontroller açık olsa da doğrudan kanalı değiştirir.
                             val cards = (kotlin.math.abs(dragX) / 110f).toInt().coerceAtLeast(1)
                             stepChannel(if (dragX > 0f) -cards else cards)
                             controlsVisible = true
-                        } else if (!controlsWereVisible && mediaMode == "live") {
+                        } else if (!controlsWereVisible && (mediaMode == "live" || mediaMode == "radio")) {
                             // Kanal listesi kapalıyken dört yöndeki kaydırma da kanal değiştirir.
                             val delta = if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
                                 if (dragX > 0f) -1 else 1
@@ -2438,10 +2438,13 @@ private fun MediaModePill(
     title: String, icon: ImageVector, count: Int,
     selected: Boolean, enabled: Boolean, wide: Boolean, onClick: () -> Unit
 ) {
+    var remoteFocused by remember { mutableStateOf(false) }
     Row(
-        Modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Brush.horizontalGradient(listOf(HayPurple, Color(0xFF6428C8))) else Brush.horizontalGradient(listOf(Color(0xD9131620), Color(0xD9131620))))
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) HayPurpleBright else Color.White.copy(.14f), RoundedCornerShape(14.dp))
+        Modifier.onFocusChanged { remoteFocused = it.isFocused }
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected || remoteFocused) Brush.horizontalGradient(listOf(HayPurple, Color(0xFF6428C8))) else Brush.horizontalGradient(listOf(Color(0xD9131620), Color(0xD9131620))))
+            .border(if (remoteFocused) 2.4.dp else if (selected) 1.5.dp else 1.dp,
+                if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.14f), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .focusable(enabled = enabled)
             .padding(horizontal = if (wide) 17.dp else 10.dp, vertical = if (wide) 7.dp else 5.dp),
