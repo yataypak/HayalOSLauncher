@@ -684,9 +684,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
 
     // Oynatma sürerken arayüz kendiliğinden gizlenir; kullanıcı etkileşimi tekrar gösterir.
-    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceCenterVisible, sourceListDialog, searchDialog, epgDialog, settingsDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog) {
         if (controlsVisible && isPlaying && !loading &&
-            !sourceDialog && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog
+            !sourceDialog && !sourceCenterVisible && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog
         ) {
             delay(5_000L)
             controlsVisible = false
