@@ -60,6 +60,18 @@ private val HayTextMuted = Color(0xFFD0D1DA)
 
 private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0)
 
+private fun hayEpgChannelMatches(programChannelId: String, entry: IptvEntry): Boolean {
+    val programId = programChannelId.trim()
+    if (programId.isBlank()) return false
+    if (entry.epgId.isNotBlank() && programId.equals(entry.epgId.trim(), true)) return true
+    if (programId.equals(entry.id.trim(), true)) return true
+    fun normalize(value: String): String = value.lowercase(Locale.ROOT)
+        .filter { it.isLetterOrDigit() }
+    val normalizedProgram = normalize(programId)
+    val normalizedName = normalize(entry.name)
+    return normalizedProgram.isNotBlank() && normalizedProgram == normalizedName
+}
+
 private fun hayLiveCategoryMatches(entry: IptvEntry, selected: String): Boolean {
     val group = entry.group.lowercase(Locale("tr", "TR"))
     return when (selected) {
@@ -153,11 +165,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     val currentChannel = channels.getOrNull(channelIndex)
     val isLiveContent = currentChannel?.kind == "live"
     val currentProgram = programs.firstOrNull {
-        isLiveContent && it.channelId == currentChannel?.epgId &&
+        isLiveContent && currentChannel?.let { hayEpgChannelMatches(it.channelId, it) } == true &&
             it.startMillis <= System.currentTimeMillis() && it.endMillis > System.currentTimeMillis()
     }
     val nextProgram = programs
-        .filter { isLiveContent && it.channelId == currentChannel?.epgId && it.startMillis > System.currentTimeMillis() }
+        .filter { program ->
+            isLiveContent && currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true &&
+                program.startMillis > System.currentTimeMillis()
+        }
         .minByOrNull { it.startMillis }
 
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
