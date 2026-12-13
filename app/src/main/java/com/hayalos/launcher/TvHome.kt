@@ -217,6 +217,8 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
 @Composable
 private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false, ultraCompact: Boolean = false) {
     var showQuickSettings by remember { mutableStateOf(false) }
+    var showNotifications by remember { mutableStateOf(false) }
+    var notificationItems by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.take(8)) }
     var showMarketDialog by remember { mutableStateOf(false) }
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
@@ -256,6 +258,68 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
     }
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
+    LaunchedEffect(showNotifications) {
+        if (showNotifications) {
+            while (true) {
+                notificationItems = HayalNotificationListener.items.toList().distinctBy { it.key }.take(8)
+                delay(700L)
+            }
+        }
+    }
+    if (showNotifications) {
+        Dialog(onDismissRequest = { showNotifications = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x55000000))) {
+                Column(
+                    Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
+                        .fillMaxWidth(.56f).widthIn(max = 320.dp)
+                        .heightIn(max = ((maxHeight - 24.dp).coerceAtLeast(180.dp) * .56f).coerceAtLeast(180.dp))
+                        .verticalScroll(rememberScrollState())
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(themeColor(Color(0xF0121A2E), LocalTheme.current))
+                        .border(1.dp, Brush.linearGradient(listOf(hues.a.copy(alpha = .65f), hues.b.copy(alpha = .35f))), RoundedCornerShape(22.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("BİLDİRİMLER", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            Text("${notificationItems.size} son bildirim", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
+                        }
+                        FocusBox(Modifier.size(28.dp), RoundedCornerShape(8.dp), onClick = { showNotifications = false }) { focused ->
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else hues.a, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                    if (notificationItems.isEmpty()) {
+                        Text("Henüz bildirim yok.", color = themeColor(Color(0xFFCAD4E2), LocalTheme.current), fontSize = 10.sp)
+                    } else notificationItems.forEach { notice ->
+                        FocusBox(Modifier.fillMaxWidth().heightIn(min = 48.dp), RoundedCornerShape(10.dp), onClick = {
+                            val opened = HayalNotificationListener.openNotification(notice.key)
+                            if (!opened) ui.apps.firstOrNull { it.pkg == notice.packageName }?.let { ui.open(it) }
+                            showNotifications = false
+                        }) { focused ->
+                            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(notice.title, color = if (focused) Color.White else themeColor(Color(0xFFE5ECF5), LocalTheme.current),
+                                    fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(notice.body, color = themeColor(Color(0xFF9EACC0), LocalTheme.current),
+                                    fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    FocusBox(Modifier.fillMaxWidth().height(32.dp), RoundedCornerShape(9.dp), onClick = {
+                        showNotifications = false
+                        ui.go("notif")
+                    }) { focused ->
+                        Box(Modifier.fillMaxSize().background(if (focused) hues.a.copy(alpha = .18f) else Color.White.copy(alpha = .04f)),
+                            contentAlignment = Alignment.Center) {
+                            Text("TÜM BİLDİRİMLER", color = if (focused) Color.White else hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
     if (showMarketDialog) MarketPulseDialog { showMarketDialog = false }
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -337,7 +401,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
                 DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
             }
-            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
+            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { showNotifications = true }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Notifications, null,
                         tint = if (focused) Color.White else hues.a.copy(alpha = .92f),
