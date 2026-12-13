@@ -213,6 +213,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var trackDialogTitle by remember { mutableStateOf("") }
     var trackChoices by remember { mutableStateOf<List<HayTvTrackChoice>>(emptyList()) }
     var reconnectAttempts by remember { mutableIntStateOf(0) }
+    var reconnectJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var sourceDialog by remember { mutableStateOf(false) }
     var sourceCenterVisible by remember { mutableStateOf(false) }
     var sourceCenterLoading by remember { mutableStateOf(false) }
@@ -371,7 +372,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }.take(12)
     }
     fun isEntryLocked(entry: IptvEntry): Boolean = (entry.sourceId + "|" + entry.id) in lockedChannelKeys
-    val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}" })
+    val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}|${it.streamUrl}" })
+    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.streamUrl) {
+        reconnectJob?.cancel()
+        reconnectJob = null
+        reconnectAttempts = 0
+    }
     val isLiveContent = currentChannel?.kind == "live"
     val currentProgram = programs.firstOrNull { program ->
         isLiveContent && currentChannel?.let { channel ->
@@ -864,15 +870,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     reconnectAttempts += 1
                     val attempt = reconnectAttempts
                     playbackError = "Yayın bağlantısı koptu. Yeniden bağlanılıyor ($attempt/3)…"
-                    scope.launch {
+                    reconnectJob?.cancel()
+                    reconnectJob = scope.launch {
                         delay(attempt * 1_500L)
-                        // Bekleme sırasında kullanıcı başka kanala geçtiyse eski yayını
-                        // yeniden hazırlama; yalnızca aynı kaynak + kanal için dene.
+                        // Kanal veya yayın adresi değiştiyse eski bağlantı denemesini uygulama.
                         if (currentChannelIdForRetry.value == itemKey) {
-                            player.seekTo(resumePosition)
+                            if (player.isCurrentMediaItemSeekable) player.seekTo(resumePosition)
                             player.prepare()
                             player.playWhenReady = true
                         }
+                        reconnectJob = null
                     }
                 } else {
                     playbackError = error.message ?: "Yayın oynatılamadı. Kaynak adresini kontrol edin."
@@ -887,7 +894,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
         player.addListener(listener)
-        onDispose { player.removeListener(listener); player.release() }
+        onDispose { reconnectJob?.cancel(); player.removeListener(listener); player.release() }
     }
     LaunchedEffect(sleepTimerMinutes) {
         val minutes = sleepTimerMinutes
