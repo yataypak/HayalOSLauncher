@@ -1070,8 +1070,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
             if (mediaMode == "live") TopPill(null, "EPG", wide) { epgDialog = true }
             TopCircle(Icons.Rounded.Settings, "Ayarlar", wide) { settingsDialog = true }
-            Text(clock, color = Color.White, fontSize = if (wide) 18.sp else 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp))
-            Icon(Icons.Rounded.Wifi, null, tint = Color(0xFF18D98B), modifier = Modifier.size(if (wide) 25.dp else 18.dp))
         }
 
         // The information card adapts to live TV, films and individual episodes.
@@ -1109,13 +1107,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .padding(horizontal = 9.dp, vertical = 4.dp)) {
                     Text(
                         when {
-                            isLiveContent -> "CANLI"
+                            isLiveContent -> "TV"
                             currentChannel?.kind == "episode" -> currentChannel.group.ifBlank { "BÖLÜM" }.uppercase()
                             mediaMode == "movie" -> "FİLM"
                             else -> "DİZİ"
                         },
                         color = Color.White, fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Black, maxLines = 1
                     )
+                }
+            }
+            if (isLiveContent) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(if (wide) 7.dp else 5.dp).clip(CircleShape).background(Color(0xFFFF334F)))
+                    Text("CANLI YAYIN", color = Color(0xFFFF6478), fontSize = if (wide) 9.sp else 7.sp,
+                        fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                 }
             }
             Text(currentChannel?.group?.ifBlank { if (isLiveContent) "Canlı yayın" else "Koleksiyon" } ?: "İçerik seçin",
@@ -1201,64 +1206,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     color = Color.White, fontSize = if (wide) 11.sp else 8.sp, fontWeight = FontWeight.Bold
                 )
             }
-        }
-
-        // Existing right-side glass rail: keep its position and visual language,
-        // but make the full control set reachable by touch and D-pad scrolling.
-        Column(
-            Modifier.align(Alignment.TopEnd).padding(end = horizontal, top = screenHeight * 0.14f)
-                .width(sideRailWidth).height(maxHeight * 0.54f)
-                .clip(RoundedCornerShape(28.dp)).background(Color(0xE6090A10))
-                .border(1.dp, Color.White.copy(.14f), RoundedCornerShape(28.dp))
-                .verticalScroll(rememberScrollState())
-                .focusGroup()
-                .padding(vertical = if (wide) 8.dp else 5.dp, horizontal = 3.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp)
-        ) {
-            Icon(Icons.Rounded.VolumeUp, null, tint = Color.White, modifier = Modifier.size(if (wide) 24.dp else 18.dp))
-            Slider(
-                value = volume,
-                onValueChange = { volume = it; player.volume = it },
-                modifier = Modifier.width(screenHeight * 0.125f).height(if (wide) 34.dp else 28.dp)
-                    .graphicsLayer(rotationZ = -90f),
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = HayPurple,
-                    inactiveTrackColor = Color.White.copy(.22f)
-                )
-            )
-            Text("${(volume * 100).toInt()}%", color = Color.White, fontSize = if (wide) 11.sp else 8.sp)
-            if (mediaMode == "live") RailAction(Icons.Rounded.ViewQuilt, "Çoklu ekran", wide) {
-                val liveEntries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
-                if (liveEntries.size >= 2) {
-                    resumeAfterMultiView = player.isPlaying
-                    player.pause()
-                    multiViewDialog = true
-                } else playbackError = "Çoklu ekran için en az iki canlı kanal gerekli."
-            }
-            RailAction(Icons.Rounded.Star, "Favori", wide) {
-                currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) }
-            }
-            RailAction(Icons.Rounded.Tv, "Görüntü", wide) { aspect = (aspect + 1) % 3 }
-            RailAction(Icons.Rounded.ClosedCaption, "Altyazı", wide) {
-                runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }
-            }
-            RailAction(Icons.Rounded.Audiotrack, "Ses dili", wide) {
-                runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }
-            }
-            if (!isLiveContent) {
-                RailAction(Icons.Rounded.Speed, "Hız ${playbackSpeed}x", wide) {
-                    playbackSpeed = when (playbackSpeed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
-                    player.setPlaybackSpeed(playbackSpeed)
-                }
-            }
-            RailAction(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide) {
-                runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
-                    .onFailure { playbackError = "Bu yayında ayrı görüntü kalitesi seçeneği bulunmuyor." }
-            }
-            RailAction(Icons.Rounded.Info, "Bilgi", wide) { infoDialog = true }
-            RailAction(Icons.Rounded.ArrowBack, "Geri", wide, ::handlePlayerBack)
         }
 
         Row(
@@ -1455,11 +1402,32 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
             if (mediaMode == "live") {
                 Spacer(Modifier.weight(1f))
-                Text(currentProgram?.title ?: "CANLI YAYIN", color = Color.White,
-                    fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(2f))
-                Text(clock, color = HayTextMuted, fontSize = if (wide) 12.sp else 9.sp)
-                Spacer(Modifier.weight(1f))
+                PlayerBottomControls(
+                    wide = wide, volume = volume,
+                    onVolumeChange = { volume = it; player.volume = it },
+                    onMultiView = {
+                        val liveEntries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+                        if (liveEntries.size >= 2) {
+                            resumeAfterMultiView = player.isPlaying
+                            player.pause()
+                            multiViewDialog = true
+                        } else playbackError = "Çoklu ekran için en az iki canlı kanal gerekli."
+                    },
+                    onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
+                    onAspect = { aspect = (aspect + 1) % 3 },
+                    onSubtitles = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } },
+                    onAudio = { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() } },
+                    onSpeed = {
+                        playbackSpeed = when (playbackSpeed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
+                        player.setPlaybackSpeed(playbackSpeed)
+                    },
+                    onQuality = {
+                        runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
+                            .onFailure { playbackError = "Bu yayında ayrı görüntü kalitesi seçeneği bulunmuyor." }
+                    },
+                    onInfo = { infoDialog = true },
+                    onBack = ::handlePlayerBack
+                )
             } else {
                 Slider(
                     value = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
@@ -1473,6 +1441,26 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 IconButton(onClick = { seekBy(10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
                     Icon(Icons.Rounded.Forward10, null, tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
                 }
+                PlayerBottomControls(
+                    wide = wide, volume = volume,
+                    onVolumeChange = { volume = it; player.volume = it },
+                    onMultiView = { },
+                    onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
+                    onAspect = { aspect = (aspect + 1) % 3 },
+                    onSubtitles = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } },
+                    onAudio = { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() } },
+                    onSpeed = {
+                        playbackSpeed = when (playbackSpeed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
+                        player.setPlaybackSpeed(playbackSpeed)
+                    },
+                    onQuality = {
+                        runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
+                            .onFailure { playbackError = "Bu yayında ayrı görüntü kalitesi seçeneği bulunmuyor." }
+                    },
+                    onInfo = { infoDialog = true },
+                    onBack = ::handlePlayerBack,
+                    live = false
+                )
             }
             if (mediaMode == "series" && selectedSeries != null) {
                 IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
@@ -2160,6 +2148,66 @@ private fun TopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
             .border(1.dp, Color.White.copy(.13f), CircleShape).clickable(onClick = onClick).focusable(),
         contentAlignment = Alignment.Center
     ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(if (wide) 22.dp else 16.dp)) }
+}
+
+@Composable
+private fun PlayerBottomControls(
+    wide: Boolean,
+    volume: Float,
+    onVolumeChange: (Float) -> Unit,
+    onMultiView: () -> Unit,
+    onFavorite: () -> Unit,
+    onAspect: () -> Unit,
+    onSubtitles: () -> Unit,
+    onAudio: () -> Unit,
+    onSpeed: () -> Unit,
+    onQuality: () -> Unit,
+    onInfo: () -> Unit,
+    onBack: () -> Unit,
+    live: Boolean = true
+) {
+    Row(
+        Modifier.width(if (wide) 390.dp else 230.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (live) PlayerBottomIcon(Icons.Rounded.ViewQuilt, "Çoklu ekran", wide, onMultiView)
+        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
+        PlayerBottomIcon(Icons.Rounded.Tv, "Görüntü oranı", wide, onAspect)
+        PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
+        PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
+        if (!live) PlayerBottomIcon(Icons.Rounded.Speed, "Oynatma hızı", wide, onSpeed)
+        PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
+        PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
+        PlayerBottomIcon(Icons.Rounded.ArrowBack, "Geri", wide, onBack)
+    }
+}
+
+@Composable
+private fun PlayerBottomIcon(
+    icon: ImageVector,
+    description: String,
+    wide: Boolean,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val size = if (wide) 34.dp else 27.dp
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.size(size)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (focused) HayPurple.copy(alpha = .42f) else Color.White.copy(alpha = .075f))
+            .border(if (focused) 1.3.dp else .7.dp,
+                if (focused) HayPurpleBright else Color.White.copy(alpha = .15f), shape)
+            .clickable(onClick = onClick)
+            .focusable(),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, description, tint = Color.White,
+            modifier = Modifier.size(if (wide) 19.dp else 15.dp))
+    }
 }
 
 @Composable
