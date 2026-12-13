@@ -2404,6 +2404,11 @@ private fun HayTvMultiViewDialog(
             multiPrefs.getFloat("slot_volume_$index", 1f).coerceIn(0f, 1f)
         }).toTypedArray())
     }
+    val slotResizeModes = remember(multiPrefs) {
+        androidx.compose.runtime.mutableIntStateListOf(*((0..3).map { index ->
+            multiPrefs.getInt("slot_resize_$index", 0).coerceIn(0, 2)
+        }).toIntArray())
+    }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
     LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
         selectedIds.clear()
@@ -2429,6 +2434,11 @@ private fun HayTvMultiViewDialog(
     LaunchedEffect(mutedSlots.toList()) {
         multiPrefs.edit().apply {
             mutedSlots.forEachIndexed { index, muted -> putBoolean("slot_muted_$index", muted) }
+        }.apply()
+    }
+    LaunchedEffect(slotResizeModes.toList()) {
+        multiPrefs.edit().apply {
+            slotResizeModes.forEachIndexed { index, mode -> putInt("slot_resize_$index", mode.coerceIn(0, 2)) }
         }.apply()
     }
     LaunchedEffect(allMuted) {
@@ -2551,6 +2561,29 @@ private fun HayTvMultiViewDialog(
                                                             focusedSlot = targetSlot
                                                             swapMenuOpen = false
                                                             slotFocusRequesters[targetSlot].requestFocus()
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Box {
+                                            var resizeMenuOpen by remember { mutableStateOf(false) }
+                                            TextButton(
+                                                onClick = { focusedSlot = slotIndex; resizeMenuOpen = true },
+                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                            ) { Text("Görünüm", color = if (slotResizeModes[slotIndex] == 0) Color.White else HayPurpleBright, fontSize = 9.sp) }
+                                            DropdownMenu(
+                                                expanded = resizeMenuOpen,
+                                                onDismissRequest = { resizeMenuOpen = false; slotFocusRequesters[slotIndex].requestFocus() }
+                                            ) {
+                                                listOf("Sığdır", "Doldur", "Yakınlaştır").forEachIndexed { mode, label ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(if (slotResizeModes[slotIndex] == mode) "✓ $label" else label) },
+                                                        onClick = {
+                                                            slotResizeModes[slotIndex] = mode
+                                                            focusedSlot = slotIndex
+                                                            resizeMenuOpen = false
+                                                            slotFocusRequesters[slotIndex].requestFocus()
                                                         }
                                                     )
                                                 }
@@ -2741,11 +2774,22 @@ private fun HayTvMultiViewDialog(
                                                 PlayerView(viewContext).apply {
                                                     this.player = streamPlayer
                                                     useController = false
-                                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                                    resizeMode = when (slotResizeModes[slotIndex]) {
+                                                        1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                                        2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                                    }
                                                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                                                 }
                                             },
-                                            update = { it.player = streamPlayer },
+                                            update = {
+                                                it.player = streamPlayer
+                                                it.resizeMode = when (slotResizeModes[slotIndex]) {
+                                                    1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                                    2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                                }
+                                            },
                                             modifier = Modifier.fillMaxSize()
                                         )
                                         if (tileError) {
