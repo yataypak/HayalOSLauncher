@@ -2474,11 +2474,6 @@ private fun HayTvMultiViewDialog(
                                         ) { Text("×", color = Color(0xFFFF8A8A), fontSize = 16.sp) }
                                     }
                                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = "" }) {
-                                        DropdownMenuItem(
-                                            text = { Text("Kanal ara") },
-                                            onClick = { pickerSearch = "" },
-                                            enabled = false
-                                        )
                                         androidx.compose.material3.OutlinedTextField(
                                             value = pickerSearch,
                                             onValueChange = { pickerSearch = it },
@@ -2513,7 +2508,7 @@ private fun HayTvMultiViewDialog(
                                                 )
                                             }
                                     }
-                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, focusedSlot, slotIndex) {
+                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
                                                 volume = if (slotIndex == focusedSlot) 1f else 0f
