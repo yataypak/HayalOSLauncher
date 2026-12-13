@@ -2770,8 +2770,13 @@ private fun PlayerBottomControls(
     wide: Boolean,
     modifier: Modifier = Modifier,
     volume: Float,
+    muted: Boolean,
     speed: Float,
+    aspectLabel: String,
     onVolumeChange: (Float) -> Unit,
+    onMute: () -> Unit,
+    onPip: () -> Unit,
+    onEpg: () -> Unit,
     onMultiView: () -> Unit,
     onFavorite: () -> Unit,
     onAspect: () -> Unit,
@@ -2784,16 +2789,15 @@ private fun PlayerBottomControls(
     live: Boolean = true
 ) {
     Row(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = .9f),
-            modifier = Modifier.size(if (wide) 17.dp else 13.dp))
+        PlayerMuteButton(muted, wide, onMute)
         Slider(
             value = volume.coerceIn(0f, 1f),
             onValueChange = onVolumeChange,
-            modifier = Modifier.width(if (wide) 58.dp else 38.dp).height(24.dp),
+            modifier = Modifier.width(if (wide) 48.dp else 32.dp).height(24.dp),
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = HayPurpleBright,
@@ -2802,12 +2806,14 @@ private fun PlayerBottomControls(
         )
         if (live) PlayerBottomIcon(Icons.Rounded.ViewQuilt, "Çoklu ekran", wide, onMultiView)
         PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
-        PlayerBottomIcon(Icons.Rounded.Tv, "Görüntü oranı", wide, onAspect)
+        PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect)
         PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
         PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
         PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
         PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
         PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
+        if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "EPG yayın akışı", wide, onEpg)
+        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip)
         PlayerBottomIcon(Icons.Rounded.ArrowBack, "Geri", wide, onBack)
     }
 }
