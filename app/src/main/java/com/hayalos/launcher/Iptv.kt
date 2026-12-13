@@ -300,6 +300,7 @@ internal object IptvNexusCatalog {
     @Volatile private var cachedAt = 0L
     @Volatile private var cachedEntries: List<IptvEntry> = emptyList()
     @Volatile private var cachedEpgAt = 0L
+    @Volatile private var cachedEpgKey = ""
     @Volatile private var cachedPrograms: List<IptvProgram> = emptyList()
 
     private fun categoryLabel(raw: String): String = when (raw.lowercase(Locale.ROOT)) {
@@ -327,14 +328,18 @@ internal object IptvNexusCatalog {
                 if (channelId.isBlank() || name.isBlank()) continue
                 val streams = channel.optJSONArray("streams") ?: continue
                 val candidates = (0 until streams.length()).mapNotNull { streams.optJSONObject(it) }
+                val availability = channel.optString("availability")
+                fun usable(item: JSONObject): Boolean {
+                    val url = item.optString("url")
+                    val status = item.optJSONObject("health")?.optString("status").orEmpty()
+                    return (url.startsWith("https://", true) || url.startsWith("http://", true)) &&
+                        (status == "online" || status == "regional" || status.isBlank() ||
+                            (availability == "regional" && status in setOf("blocked", "timeout")))
+                }
                 val stream = candidates.firstOrNull { item ->
                     item.optString("url").startsWith("https://", true) &&
                         item.optJSONObject("health")?.optString("status") == "online"
-                } ?: candidates.firstOrNull { item ->
-                    val url = item.optString("url")
-                    (url.startsWith("https://", true) || url.startsWith("http://", true)) &&
-                        (item.optJSONObject("health")?.optString("status").isNullOrBlank() || item.optJSONObject("health")?.optString("status") == "online")
-                } ?: continue
+                } ?: candidates.firstOrNull { usable(it) } ?: continue
                 val streamUrl = stream.optString("url").trim()
                 if (streamUrl.isBlank()) continue
                 val categories = channel.optJSONArray("categories")
@@ -439,12 +444,13 @@ internal object IptvNexusCatalog {
 
     suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        if (cachedPrograms.isNotEmpty() && now - cachedEpgAt < CACHE_MS) return@withContext cachedPrograms
-        val entries = runCatching { load(source) }.getOrDefault(emptyList())
         val epgAddress = source.epgUrl.ifBlank {
             if (source.address.contains("/by-country/tr.json", true)) "https://dearbulut.github.io/iptv/epg/tr.xml"
             else "https://dearbulut.github.io/iptv/epg/guide.xml"
         }
+        val cacheKey = source.address + "|" + epgAddress
+        if (cachedPrograms.isNotEmpty() && cachedEpgKey == cacheKey && now - cachedEpgAt < CACHE_MS) return@withContext cachedPrograms
+        val entries = runCatching { load(source) }.getOrDefault(emptyList())
         val primary = runCatching {
             val xml = IptvRepository.downloadText(epgAddress, source)
             parseGuide(xml, entries, source.id, matchByName = false)
@@ -457,6 +463,7 @@ internal object IptvNexusCatalog {
         if (merged.isNotEmpty()) {
             cachedPrograms = merged
             cachedEpgAt = now
+            cachedEpgKey = cacheKey
         }
         merged.ifEmpty { cachedPrograms }
     }
