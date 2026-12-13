@@ -2357,7 +2357,7 @@ private fun HayalTopNavItem(
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp), contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
                     tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (themedGlass) (if (active) hues.a else hues.c) else if (active) themeColor(Color(0xFFFFD52E), LocalTheme.current) else themeColor(Color(0xFFE5E8ED), LocalTheme.current),
-                    modifier = Modifier.size(if (ultraCompact) 15.dp else if (compact) 17.dp else 20.dp))
+                    modifier = Modifier.size(if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
