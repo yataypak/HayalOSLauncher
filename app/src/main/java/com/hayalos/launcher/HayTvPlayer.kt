@@ -204,9 +204,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
     var pendingLockedEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var pendingUnlockKey by remember { mutableStateOf("") }
     var authorizedUnlockKey by remember { mutableStateOf("") }
     var lockedChannelKeys by remember { mutableStateOf(prefs.getStringSet("locked_channels", emptySet()).orEmpty().toSet()) }
-    var recentEntryKeys by remember { mutableStateOf(prefs.getStringSet("recent_entries", emptySet()).orEmpty().toList()) }
+    var recentEntryKeys by remember { mutableStateOf(prefs.getString("recent_entries_ordered", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var sourceType by remember { mutableStateOf("m3u") }
     var sourceUrl by remember { mutableStateOf(prefs.getString("source_url", "") ?: "") }
     var sourceUsername by remember { mutableStateOf("") }
@@ -346,7 +347,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         }
         if (authorizedUnlockKey == entryKey) authorizedUnlockKey = ""
         recentEntryKeys = (listOf(entryKey) + recentEntryKeys.filterNot { it == entryKey }).take(12)
-        prefs.edit().putStringSet("recent_entries", recentEntryKeys.toSet()).apply()
+        prefs.edit().putString("recent_entries_ordered", recentEntryKeys.joinToString("\n")).apply()
         val source = sources.firstOrNull { it.id == entry.sourceId }
         if (activeSourceId != entry.sourceId) {
             activeSourceId = entry.sourceId
@@ -471,9 +472,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         if (navigationItems.isEmpty()) return
         val currentPosition = navigationItems.indexOf(currentChannel).let { if (it < 0) 0 else it }
         val item = navigationItems[(currentPosition + delta).coerceIn(0, navigationItems.lastIndex)]
-        val listIndex = channels.indexOfFirst { it.id == item.id && it.sourceId == item.sourceId }
-        if (listIndex >= 0) channelIndex = listIndex else openEntry(item)
-        if (item.streamUrl.isBlank()) openEntry(item)
+        openEntry(item)
         controlsVisible = true
     }
 
@@ -1400,7 +1399,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     }
                 }
             } },
-            confirmButton = { TextButton(onClick = { recentEntryKeys = emptyList(); prefs.edit().remove("recent_entries").apply() }) { Text("Geçmişi temizle") } },
+            confirmButton = { TextButton(onClick = { recentEntryKeys = emptyList(); prefs.edit().remove("recent_entries_ordered").apply() }) { Text("Geçmişi temizle") } },
             dismissButton = { TextButton(onClick = { historyDialog = false }) { Text("Kapat") } }
         )
         if (pinSetupDialog) AlertDialog(
@@ -1438,6 +1437,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = {
                 if (pinInput == prefs.getString("parental_pin", "")) {
                     pinDialog = false
+                    if (pendingUnlockKey.isNotBlank()) {
+                        lockedChannelKeys = lockedChannelKeys - pendingUnlockKey
+                        prefs.edit().putStringSet("locked_channels", lockedChannelKeys).apply()
+                        pendingUnlockKey = ""
+                    }
                     pendingLockedEntry?.let { pending ->
                         authorizedUnlockKey = pending.sourceId + "|" + pending.id
                         pendingLockedEntry = null
@@ -1483,10 +1487,25 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     currentChannel?.let { item ->
                         TextButton(onClick = {
                             val key = item.sourceId + "|" + item.id
-                            lockedChannelKeys = if (key in lockedChannelKeys) lockedChannelKeys - key else lockedChannelKeys + key
-                            prefs.edit().putStringSet("locked_channels", lockedChannelKeys).apply()
-                            if (prefs.getString("parental_pin", "").isNullOrBlank() && key in lockedChannelKeys) {
-                                pinSetupDialog = true
+                            if (key in lockedChannelKeys) {
+                                if (prefs.getString("parental_pin", "").isNullOrBlank()) {
+                                    pinError = "Kilidi kaldırmak için önce ebeveyn PIN'i oluştur."
+                                    pinInput = ""
+                                    pinSetupDialog = true
+                                } else {
+                                    pendingUnlockKey = key
+                                    pinInput = ""
+                                    pinError = ""
+                                    pinDialog = true
+                                }
+                            } else {
+                                lockedChannelKeys = lockedChannelKeys + key
+                                prefs.edit().putStringSet("locked_channels", lockedChannelKeys).apply()
+                                if (prefs.getString("parental_pin", "").isNullOrBlank()) {
+                                    pinInput = ""
+                                    pinError = ""
+                                    pinSetupDialog = true
+                                }
                             }
                         }) { Text(if (currentChannel?.let { isEntryLocked(it) } == true) "Kilidi kaldır" else "Kanalı kilitle") }
                     }
