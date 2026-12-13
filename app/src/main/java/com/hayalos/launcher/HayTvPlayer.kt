@@ -928,7 +928,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 val headerName = line.substring(0, separator).trim()
                 val headerValue = line.substring(separator + 1).trim()
                 if (headerName.matches(Regex("[A-Za-z0-9-]{1,64}")) && headerValue.length <= 4096 &&
-                    !headerValue.contains('\\r') && !headerValue.contains('\\n')) {
+                    headerValue.none { it == 13.toChar() || it == 10.toChar() }) {
                     requestHeaders[headerName] = headerValue
                 }
             }
