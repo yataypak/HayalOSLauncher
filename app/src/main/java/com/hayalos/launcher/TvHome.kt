@@ -1399,12 +1399,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         item.posterUri, item.packageName, "series", item.lastEngagement, intentUri = item.intentUri,
                         genres = item.genres)
                 }
-                val movies = (catalog("movie") + publishedMovies)
-                    .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
-                    .sortedByDescending { it.timestamp }.take(60)
-                val series = (catalog("series") + publishedSeries)
-                    .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
-                    .sortedByDescending { it.timestamp }.take(80)
+                val customCards = CustomHomeShelfPreferences.load(context).map { card ->
+                    MosaicMediaEntry(
+                        id = card.id, title = card.title, subtitle = card.sourceLabel,
+                        artwork = card.posterUrl, packageName = "", kind = card.kind,
+                        timestamp = 0L, intentUri = card.targetUrl
+                    )
+                }
+                val movies = (catalog("movie") + publishedMovies + customCards.filter { it.kind == "movie" })
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.timestamp }.take(100)
+                val series = (catalog("series") + publishedSeries + customCards.filter { it.kind == "series" })
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.timestamp }.take(100)
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
                 // Favori kanal varsa önce onları göster; favori henüz seçilmemişse
@@ -1439,7 +1446,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
                         sourceId = item.sourceId, sourceItemId = item.id)
-                }
+                } + customCards.filter { it.kind == "live" }
 
                 val missing = (recent + movies.take(3) + series.take(3))
                     .filter { it.artwork.isBlank() && it.kind in setOf("movie", "series", "media", "tv") }
@@ -1809,7 +1816,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
                     ui.go("haytv")
-                } else ui.go("haytv")
+                } else if (item.intentUri.isNotBlank()) openHomeMediaEntry(item) else ui.go("haytv")
             }) { ui.go("haytv") }
     }
 }
@@ -1907,8 +1914,12 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
 
 private fun openMosaicContent(context: android.content.Context, item: MosaicMediaEntry) {
     val intent = runCatching {
-        item.intentUri.takeIf { it.isNotBlank() }?.let {
-            android.content.Intent.parseUri(it, android.content.Intent.URI_INTENT_SCHEME)
+        item.intentUri.takeIf { it.isNotBlank() }?.let { target ->
+            if (target.startsWith("https://", true) || target.startsWith("http://", true)) {
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(target))
+            } else {
+                android.content.Intent.parseUri(target, android.content.Intent.URI_INTENT_SCHEME)
+            }
         }
     }.getOrNull()
     if (intent != null) {
