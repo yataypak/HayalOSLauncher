@@ -200,11 +200,12 @@ internal fun HayTvSourceCenter(
                     else -> {
                         val isXtream = section == "Xtream"
                         val isStalker = section == "Stalker / MAC"
-                        val isFile = section == "Dosya" || section == "Enigma2"
+                        val isFile = section == "Dosya"
+                        val isEnigma2 = section == "Enigma2"
                         val isRepo = section == "GitHub / GitLab"
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                            Text(when { isXtream -> "Xtream hesabını bağla"; isStalker -> "Stalker / MAG portalını bağla"; isFile && section == "Enigma2" -> "Enigma2 bouquet kaynağı ekle"; isFile -> "Cihazından liste dosyası ekle"; isRepo -> "GitHub / GitLab veya başka depo bağlantısı"; else -> "Kendi yayın adresini ekle" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isStalker -> "Portal adresini ve sağlayıcının cihazına tanımladığı MAC adresini gir. Yalnızca yetkili olduğun portalı kullan."; isFile && section == "Enigma2" -> "Enigma2 bouquet.tv / bouquet.radio veya ZIP yedeğini seç. Yalnızca doğrudan HTTP(S) akış adresi içeren servisler içe aktarılır; DVB tuner servis referansları bağımsız yayın adresi değildir."; isFile -> "M3U, M3U8, JSON, TXT, ZIP veya Enigma2 .tv/.radio bouquet dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8 oynatma listesi, JSON/TXT katalogu veya tekil HLS (.m3u8) ve MPEG-DASH (.mpd) yayın bağlantısı ekleyebilirsin." }, color = muted, fontSize = 12.sp)
+                            Text(when { isXtream -> "Xtream hesabını bağla"; isStalker -> "Stalker / MAG portalını bağla"; isEnigma2 -> "Enigma2 / OpenWebif alıcısını bağla"; isFile -> "Cihazından liste dosyası ekle"; isRepo -> "GitHub / GitLab veya başka depo bağlantısı"; else -> "Kendi yayın adresini ekle" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isStalker -> "Portal adresini ve sağlayıcının cihazına tanımladığı MAC adresini gir. Yalnızca yetkili olduğun portalı kullan."; isEnigma2 -> "Enigma2 alıcının OpenWebif adresini gir. Örnek: http://192.168.1.20. Gerekliyse Webif kullanıcı adı ve şifresini ekle. Alıcı aynı ağda ve erişilebilir olmalı."; isFile -> "M3U, M3U8, JSON, TXT, ZIP veya Enigma2 .tv/.radio bouquet dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8 oynatma listesi, JSON/TXT katalogu veya tekil HLS (.m3u8) ve MPEG-DASH (.mpd) yayın bağlantısı ekleyebilirsin." }, color = muted, fontSize = 12.sp)
                             OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
                                 colors = fieldColors)
                             if (section == "M3U / URL") {
@@ -247,9 +248,14 @@ internal fun HayTvSourceCenter(
                                 }
                             } else {
                                 OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth().heightIn(min = if (isRepo) 88.dp else 56.dp),
-                                    label = { Text(if (isRepo) "GitHub / GitLab raw URL veya dosya bağlantısı" else if (isXtream || isStalker) "Portal / Sunucu adresi" else "M3U / JSON / HLS URL") },
+                                    label = { Text(if (isRepo) "GitHub / GitLab raw URL veya dosya bağlantısı" else if (isXtream || isStalker || isEnigma2) "Portal / Sunucu adresi" else "M3U / JSON / HLS URL") },
                                     minLines = if (isRepo) 2 else 1, maxLines = if (isRepo) 4 else 1,
                                     colors = fieldColors)
+                            }
+                            if (isEnigma2) {
+                                OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(), label = { Text("OpenWebif kullanıcı adı (isteğe bağlı)") }, singleLine = true, colors = fieldColors)
+                                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("OpenWebif şifresi (isteğe bağlı)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
+                                Text("Kanal listesi /web/getallservices XML servisinden alınır. Akışlar alıcının 8001 portundan açılır; bazı cihazlarda streaming portu için ayrıca kimlik doğrulama gerekebilir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             }
                             if (isXtream) {
                                 OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true, colors = fieldColors)
@@ -302,7 +308,7 @@ internal fun HayTvSourceCenter(
                 else -> customFormat
             }
         }
-        val url = if (section == "Dosya" || section == "Enigma2") selectedFileUri else address.trim()
+        val url = if (section == "Dosya") selectedFileUri else address.trim()
         AlertDialog(onDismissRequest = { customConsent = false }, containerColor = Color(0xFF171522),
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Kaynak eklemeden önce", color = Color.White) },
