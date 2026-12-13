@@ -311,6 +311,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
 
     // Gezinme durumu
     var page by remember { mutableStateOf("home") }
+    var pendingWebStream by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
     var appsTab by remember { mutableStateOf("Tümü") }
@@ -610,8 +611,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
-                "haytv" -> HayTvPlayerPage { page = "home" }
-                "haytv-web" -> HayTvWebBrowserPage { page = "home" }
+                "haytv" -> HayTvPlayerPage(onBack = { pendingWebStream = ""; page = "home" }, initialStreamUrl = pendingWebStream)
+                "haytv-web" -> HayTvWebBrowserPage(onBack = { page = "home" }, onOpenInPlayer = { streamUrl -> pendingWebStream = streamUrl; page = "haytv" })
                 "permissions" -> PermissionCenterPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
