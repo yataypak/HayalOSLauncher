@@ -45,6 +45,7 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
     var detectedMedia by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var quickMenu by remember { mutableStateOf(false) }
+    var videoControlMode by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     val bg = Color(0xFF080A12)
     val panel = Color(0xE8171A27)
@@ -67,7 +68,22 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(bg)) {
+        Column(Modifier.fillMaxSize().background(bg).onPreviewKeyEvent { event ->
+            val native = event.nativeKeyEvent
+            if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.DirectionCenter) && native.repeatCount >= 1) {
+                quickMenu = true
+                true
+            } else if (videoControlMode && event.type == KeyEventType.KeyDown) {
+                when (event.key) {
+                    Key.DirectionLeft -> { webView?.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.currentTime=Math.max(0,v.currentTime-10);})();", null); true }
+                    Key.DirectionRight -> { webView?.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.currentTime=Math.min(v.duration||1e12,v.currentTime+10);})();", null); true }
+                    Key.DirectionUp -> { webView?.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.volume=Math.min(1,v.volume+.1);})();", null); true }
+                    Key.DirectionDown -> { webView?.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.volume=Math.max(0,v.volume-.1);})();", null); true }
+                    Key.Enter, Key.DirectionCenter -> { webView?.evaluateJavascript("(function(){var v=document.querySelector('video');if(v){if(v.paused)v.play();else v.pause();}})();", null); true }
+                    else -> false
+                }
+            } else false
+        }) {
             Row(
                 Modifier.fillMaxWidth().background(panel).padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -176,7 +192,8 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Kumanda: OK seç • Geri önceki sayfa • Uzun OK hızlı menü", color = Color(0xFFB8BDCE), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                Text(if (videoControlMode) "Video modu: OK oynat/duraklat • Sağ/sol 10 sn • Yukarı/aşağı ses" else "Kumanda: OK seç • Geri önceki sayfa • Uzun OK hızlı menü", color = Color(0xFFB8BDCE), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { videoControlMode = !videoControlMode }) { Text(if (videoControlMode) "Video modu açık" else "Video modu", color = Color.White) }
                 TextButton(onClick = { webView?.reload() }) { Text("Yenile", color = Color.White) }
                 TextButton(onClick = { webView?.loadUrl("https://www.google.com"); address = "https://www.google.com" }) { Text("Ana sayfa", color = Color.White) }
             }
@@ -188,6 +205,7 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
                 title = { Text("HayTv Web • Hızlı Menü", color = Color.White) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        TextButton(onClick = { videoControlMode = !videoControlMode; quickMenu = false }) { Text(if (videoControlMode) "Video kumanda modunu kapat" else "Video kumanda modunu aç") }
                         TextButton(onClick = { webView?.reload(); quickMenu = false }) { Text("Sayfayı yenile") }
                         TextButton(onClick = { webView?.goBack(); quickMenu = false }) { Text("Önceki sayfa") }
                         TextButton(onClick = { webView?.goForward(); quickMenu = false }) { Text("Sonraki sayfa") }
