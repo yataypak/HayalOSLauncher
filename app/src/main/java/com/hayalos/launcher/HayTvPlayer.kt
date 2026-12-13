@@ -941,7 +941,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         "channel_next" -> stepChannel(1)
                         "volume_up" -> adjustVolume(.05f)
                         "volume_down" -> adjustVolume(-.05f)
+                        "seek_back" -> seekBy(-10_000L)
+                        "seek_forward" -> seekBy(10_000L)
                         "tools" -> { controlsVisible = true; toolsDrawer = !toolsDrawer; libraryDialog = false }
+                        "library" -> { controlsVisible = true; libraryDialog = !libraryDialog; toolsDrawer = false }
+                        "mini_player" -> {
+                            if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+                                controlsVisible = false
+                                runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
+                                    .onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
+                            }
+                        }
                         "back" -> handlePlayerBack()
                     }
                     return@onKeyEvent true
@@ -2223,6 +2233,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         "volume_up" -> "Sesi artır"
                         "volume_down" -> "Sesi azalt"
                         "tools" -> "Araçlar menüsü"
+                        "library" -> "Kütüphanem"
+                        "seek_back" -> "10 saniye geri sar"
+                        "seek_forward" -> "10 saniye ileri sar"
+                        "mini_player" -> "Mini oynatıcı"
                         else -> "Geri"
                     },
                     color = if (keyCaptureAction == null) HayTextMuted else HayPurpleBright,
@@ -2236,6 +2250,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     "volume_up" to "Sesi artır",
                     "volume_down" to "Sesi azalt",
                     "tools" to "Araçlar menüsü",
+                    "library" to "Kütüphanem",
+                    "seek_back" to "10 saniye geri sar",
+                    "seek_forward" to "10 saniye ileri sar",
+                    "mini_player" to "Mini oynatıcı",
                     "back" to "Geri"
                 ).forEach { (action, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
