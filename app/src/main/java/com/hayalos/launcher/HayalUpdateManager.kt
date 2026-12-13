@@ -47,7 +47,9 @@ internal data class HayalUpdateRelease(
     val apkUrl: String,
     val publishedAt: String,
     val apkSize: Long,
-    val sha256: String
+    val sha256: String,
+    /** GitHub asset API endpoint used if the browser CDN returns a transient 404. */
+    val assetApiUrl: String = ""
 )
 
 internal data class HayalUpdateCheck(
@@ -123,7 +125,8 @@ internal object HayalUpdateManager {
                         apkUrl = url,
                         publishedAt = item.optString("published_at"),
                         apkSize = size,
-                        sha256 = digest
+                        sha256 = digest,
+                        assetApiUrl = asset.optString("url")
                     )
                     break
                 }
@@ -296,8 +299,12 @@ internal object HayalUpdateManager {
 
     private fun isTrustedAsset(raw: String): Boolean {
         val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
-        return uri.scheme == "https" && uri.host.equals("github.com", true) &&
-            uri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/download/")
+        if (uri.scheme != "https") return false
+        val path = uri.path.orEmpty()
+        return (uri.host.equals("github.com", true) &&
+            path.startsWith("/yataypak/HayalOSLauncher/releases/download/")) ||
+            (uri.host.equals("api.github.com", true) &&
+                Regex("^/repos/yataypak/HayalOSLauncher/releases/assets/[0-9]+$").matches(path))
     }
 
     private fun isTrustedReleasePage(raw: String): Boolean {
@@ -339,9 +346,11 @@ internal object HayalUpdateManager {
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
         var attempt = 0
+        var useAssetApi = false
         while (true) {
             try {
-                downloadToFile(release, destination, onProgress)
+                val downloadRelease = if (useAssetApi) release.copy(apkUrl = release.assetApiUrl) else release
+                downloadToFile(downloadRelease, destination, onProgress)
                 return
             } catch (error: IllegalStateException) {
                 val message = error.message.orEmpty()
@@ -349,10 +358,17 @@ internal object HayalUpdateManager {
                     message.contains("HTTP 416") && destination.length() > 0L -> {
                         destination.delete()
                     }
-                    message.contains("HTTP 404") && attempt < 3 -> {
-                        // Release asset CDN propagation can briefly lag after publication.
+                    message.contains("HTTP 404") && !useAssetApi && isTrustedAsset(release.assetApiUrl) -> {
+                        // Browser-download CDN can briefly return 404 while the immutable
+                        // release asset is still available through GitHub's asset API.
                         destination.delete()
-                        Thread.sleep(1000L * (attempt + 1))
+                        useAssetApi = true
+                        attempt = 0
+                        Thread.sleep(1500L)
+                    }
+                    message.contains("HTTP 404") && attempt < 4 -> {
+                        destination.delete()
+                        Thread.sleep(2000L * (attempt + 1))
                         attempt++
                     }
                     else -> throw error
@@ -371,7 +387,12 @@ internal object HayalUpdateManager {
                 readTimeout = 90000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "HayalOS-Updater/3")
-                setRequestProperty("Accept", "application/vnd.android.package-archive")
+                setRequestProperty(
+                    "Accept",
+                    if (release.apkUrl.startsWith("https://api.github.com/repos/yataypak/HayalOSLauncher/releases/assets/"))
+                        "application/octet-stream"
+                    else "application/vnd.android.package-archive"
+                )
                 setRequestProperty("Cache-Control", "no-cache")
                 if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
             }
