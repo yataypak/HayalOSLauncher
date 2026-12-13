@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -179,7 +180,7 @@ internal fun HayTvSourceCenter(
                             }
                             if (isXtream) {
                                 OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true)
-                                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true)
+                                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                             }
                             OutlinedTextField(value = epg, onValueChange = { epg = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                             if (isRepo) Text("GitHub 'blob' ve GitLab '-/blob' dosya bağlantıları içe aktarımda ham dosya adresine dönüştürülür.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
@@ -216,7 +217,7 @@ internal fun HayTvSourceCenter(
         val type = when (section) {
             "Xtream" -> "xtream"
             "Dosya" -> "file"
-            "GitHub / GitLab" -> "m3u"
+            "GitHub / GitLab" -> if (address.substringBefore("?").endsWith(".json", true)) "json" else "m3u"
             else -> if (address.trimStart().startsWith("{") || address.trimStart().startsWith("[")) "json" else if (address.contains(".m3u", true) || address.contains("playlist", true)) "m3u" else "url"
         }
         val url = if (section == "Dosya") selectedFileUri else address.trim()
