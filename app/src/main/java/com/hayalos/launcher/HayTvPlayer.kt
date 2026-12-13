@@ -127,7 +127,7 @@ private fun hayLiveCategoryMatches(entry: IptvEntry, selected: String): Boolean 
 
 private fun hayCategoryAccent(title: String): Color = when (title) {
     "Tümü" -> Color(0xFF42C7F5)
-    "Favoriler" -> Color(0xFFFFC857)
+    "Favoriler", "Favori TV", "Favori Radyo" -> Color(0xFFFFC857)
     "Ulusal" -> Color(0xFF39D6A5)
     "Haber" -> Color(0xFFFF6B6B)
     "Spor" -> Color(0xFF58A6FF)
@@ -151,6 +151,8 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
     return when {
         key == "tümü" -> Icons.Rounded.GridView
         key == "favoriler" -> Icons.Rounded.Star
+        key == "favori tv" -> Icons.Rounded.Tv
+        key == "favori radyo" -> Icons.Rounded.Radio
         key == "ulusal" -> Icons.Rounded.Public
         key == "spor" -> Icons.Rounded.Sports
         key == "film" -> Icons.Rounded.Movie
@@ -1655,6 +1657,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }
                 Text("Favori kanal sıralaması", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 val favoriteSettingsEntries = channels.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) }
+                    .sortedWith(compareBy<IptvEntry> {
+                        val key = it.sourceId + "|" + it.id
+                        favoriteOrderKeys.indexOf(key).let { index -> if (index < 0) Int.MAX_VALUE else index }
+                    }.thenBy { it.name.lowercase(Locale("tr", "TR")) })
                 if (favoriteSettingsEntries.isEmpty()) {
                     Text("Bu kategoride henüz favori kanal yok.", color = HayTextMuted, fontSize = 11.sp)
                 }
