@@ -163,6 +163,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
     val currentChannel = channels.getOrNull(channelIndex)
+    val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.id)
     val isLiveContent = currentChannel?.kind == "live"
     val currentProgram = programs.firstOrNull { program ->
         isLiveContent && currentChannel?.let { channel ->
@@ -499,7 +500,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                val itemId = currentChannel?.id
+                val itemId = currentChannelIdForRetry.value
                 val resumePosition = player.currentPosition.coerceAtLeast(0L)
                 if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 2 && itemId != null) {
                     reconnectAttempts += 1
@@ -507,7 +508,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     playbackError = "Yayın bağlantısı koptu. Yeniden bağlanılıyor ($attempt/2)…"
                     scope.launch {
                         delay(attempt * 1_500L)
-                        if (currentChannel?.id == itemId) {
+                        if (currentChannelIdForRetry.value == itemId) {
                             player.seekTo(resumePosition)
                             player.prepare()
                             player.playWhenReady = true
