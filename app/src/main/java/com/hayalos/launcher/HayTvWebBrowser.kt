@@ -41,7 +41,7 @@ private class HayTvWebBridge(private val onMediaFound: (String) -> Unit) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
+internal fun HayTvWebBrowserPage(onBack: () -> Unit, onOpenInPlayer: (String) -> Unit) {
     val context = LocalContext.current
     var address by remember { mutableStateOf("https://www.google.com") }
     var currentUrl by remember { mutableStateOf("") }
@@ -210,9 +210,10 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
                         Text(detectedMedia, color = Color(0xFFADB4C8), fontSize = 9.sp, maxLines = 1)
                     }
                     TextButton(onClick = {
-                        webView?.loadUrl(detectedMedia)
+                        val stream = detectedMedia
                         detectedMedia = ""
-                    }) { Text("Aç", color = Color(0xFFB99BFF)) }
+                        onOpenInPlayer(stream)
+                    }) { Text("Player'da oynat", color = Color(0xFFB99BFF)) }
                     IconButton(onClick = { detectedMedia = "" }) {
                         Icon(Icons.Rounded.Close, "Kapat", tint = Color.LightGray)
                     }
