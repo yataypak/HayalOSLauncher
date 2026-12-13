@@ -1358,6 +1358,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f), fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 }
             }
+            if (mediaMode == "live") TopCircle(Icons.Rounded.LiveTv, "EPG yayın akışı", wide) { epgDialog = true }
             if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) TopCircle(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide) {
                 controlsVisible = false
                 runCatching {
@@ -2035,32 +2036,98 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             text = { OutlinedTextField(value = searchText, onValueChange = { searchText = it }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kanal, film, dizi veya tür") }, singleLine = true) },
             confirmButton = { TextButton(onClick = { searchDialog = false }) { Text("Tamam") } }
         )
-        if (epgDialog) AlertDialog(
-            onDismissRequest = { epgDialog = false }, containerColor = Color(0xFF171522),
-            title = { Text("Elektronik Program Rehberi", color = Color.White) },
-            text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(currentChannel?.name ?: "Kanal seçilmedi", color = HayPurpleBright, fontWeight = FontWeight.Bold)
-                if (currentProgram != null) {
-                    Text("ŞU ANDA", color = Color(0xFF75DDBA), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    Text(currentProgram.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.startMillis))} - ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.endMillis))}", color = HayTextMuted, fontSize = 10.sp)
-                }
-                if (nextProgram != null) {
-                    Text("SIRADAKİ PROGRAM", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    Text(nextProgram.title, color = Color.White)
-                }
-                Divider(color = Color.White.copy(.15f))
-                if (programs.isEmpty()) Text("Bu kaynakta görüntülenebilir EPG programı bulunamadı.", color = HayTextMuted)
-                programs.filter { currentChannel?.let { channel -> hayEpgChannelMatches(it.channelId, channel) } == true }
-                    .sortedBy { it.startMillis }.take(60).forEach { program ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis)), color = HayPurpleBright, fontSize = 11.sp, modifier = Modifier.width(52.dp))
-                            Text(program.title, color = Color.White, fontSize = 12.sp)
+        if (epgDialog && mediaMode == "live") {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(Color.Black.copy(alpha = .20f))
+                        .clickable { epgDialog = false }
+                        .focusProperties { canFocus = false }
+                )
+                Column(
+                    Modifier.align(Alignment.CenterEnd)
+                        .padding(end = if (wide) 22.dp else 10.dp, top = topBarHeight + 12.dp, bottom = bottomBarHeight + 12.dp)
+                        .fillMaxHeight(.82f)
+                        .width(if (wide) 340.dp else 270.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xD9161722))
+                        .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(22.dp))
+                        .padding(horizontal = 17.dp, vertical = 15.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("YAYIN AKIŞI", color = Color.White, fontSize = if (wide) 15.sp else 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                            Text(currentChannel?.name ?: "Kanal seçilmedi", color = HayPurpleBright, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { epgDialog = false }) {
+                            Icon(Icons.Rounded.Close, "EPG'yi kapat", tint = Color.White)
                         }
                     }
-            } },
-            confirmButton = { TextButton(onClick = { epgDialog = false }) { Text("Kapat") } }
-        )
+                    Divider(color = Color.White.copy(.16f))
+                    Spacer(Modifier.height(10.dp))
+                    if (currentProgram != null) {
+                        Text("ŞİMDİ YAYINDA", color = Color(0xFF75DDBA), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(currentProgram.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.startMillis))} – ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.endMillis))}",
+                            color = HayTextMuted, fontSize = 10.sp
+                        )
+                    } else {
+                        Text("Şu anda yayın bilgisi yok.", color = HayTextMuted, fontSize = 11.sp)
+                    }
+                    if (nextProgram != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(.06f)).padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.SkipNext, null, tint = HayPurpleBright, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("SIRADAKİ", color = HayPurpleBright, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                Text(nextProgram.title, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Divider(color = Color.White.copy(.12f))
+                    Spacer(Modifier.height(8.dp))
+                    Text("PROGRAM AKIŞI", color = HayTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+                    Spacer(Modifier.height(7.dp))
+                    val channelPrograms = programs
+                        .filter { currentChannel?.let { channel -> hayEpgChannelMatches(it.channelId, channel) } == true }
+                        .sortedBy { it.startMillis }
+                        .take(60)
+                    if (channelPrograms.isEmpty()) {
+                        Text("Bu kanal için EPG programı bulunamadı.", color = HayTextMuted, fontSize = 11.sp)
+                    } else {
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            channelPrograms.forEach { program ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                        .background(if (program == currentProgram) Color(0x332FBD91) else Color.White.copy(.045f))
+                                        .padding(horizontal = 9.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Text(
+                                        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis)),
+                                        color = if (program == currentProgram) Color(0xFF75DDBA) else HayPurpleBright,
+                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.width(43.dp)
+                                    )
+                                    Text(program.title, color = Color.White, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (controlsVisible && toolsDrawer) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { toolsDrawer = false }.focusProperties { canFocus = false })
@@ -2104,7 +2171,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         ToolAction(Icons.Rounded.Add, "Kaynak ekle", "M3U, Xtream ve dosya") { sourceCenterError = ""; sourceCenterVisible = true }
                         ToolAction(Icons.Rounded.Search, "Ara", "Kanal, film ve dizi") { searchDialog = true }
                         ToolAction(Icons.Rounded.History, "İzleme geçmişi", "Son izlenen içerikler") { historyDialog = true }
-                        if (mediaMode == "live") ToolAction(Icons.Rounded.LiveTv, "EPG rehberi", "Yayın akışı ve programlar") { epgDialog = true }
                         ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
                     }
                     Divider(color = Color.White.copy(.12f))
@@ -2294,7 +2360,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             title = { Text("HayTv hızlı menü", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { quickMenuDialog = false; settingsDialog = true }) { Text("Player ayarları") }
-                if (mediaMode == "live") TextButton(onClick = { quickMenuDialog = false; epgDialog = true }) { Text("Elektronik program rehberi") }
+               
                 TextButton(onClick = { quickMenuDialog = false; sourceListDialog = true }) { Text("Kaynak seç") }
                 TextButton(onClick = { quickMenuDialog = false; historyDialog = true }) { Text("İzleme geçmişi") }
                 TextButton(onClick = { quickMenuDialog = false; backupDialog = true; backupStatus = "" }) { Text("Kaynak ve favori yedekleme") }
