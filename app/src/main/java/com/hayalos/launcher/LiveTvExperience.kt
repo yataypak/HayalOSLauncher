@@ -174,7 +174,6 @@ internal fun LiveTvExperience(
         val filtered = entries.filter { e ->
             val kind = when(route) {
                 LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live" && !isRadioEntry(e)
-                LiveRoute.RADIO -> e.kind == "live" && isRadioEntry(e) && !isRadioEntry(e)
                 LiveRoute.RADIO -> e.kind == "live" && isRadioEntry(e)
                 LiveRoute.MOVIES -> e.kind == "movie"
                 LiveRoute.SERIES -> e.kind == "series"
@@ -190,7 +189,8 @@ internal fun LiveTvExperience(
     val groups = remember(entries, route) {
         listOf("Tümü") + entries.filter { e ->
             when(route) {
-                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
+                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live" && !isRadioEntry(e)
+                LiveRoute.RADIO -> e.kind == "live" && isRadioEntry(e)
                 LiveRoute.MOVIES -> e.kind == "movie"
                 LiveRoute.SERIES -> e.kind == "series"
                 else -> false
