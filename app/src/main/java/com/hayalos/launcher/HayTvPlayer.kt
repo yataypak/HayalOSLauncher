@@ -2372,6 +2372,7 @@ private fun HayTvMultiViewDialog(
     var focusedSlot by remember { mutableIntStateOf(0) }
     val slotFocusRequesters = remember { List(4) { FocusRequester() } }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var channelsRestored by remember { mutableStateOf(false) }
     val mutedSlots = remember { androidx.compose.runtime.mutableStateListOf(false, false, false, false) }
     val slotVolumes = remember { androidx.compose.runtime.mutableStateListOf(1f, 1f, 1f, 1f) }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
@@ -2380,12 +2381,13 @@ private fun HayTvMultiViewDialog(
         val availableKeys = entries.map(::entryKey).toSet()
         val savedKeys = multiPrefs.getString("slot_channels", "").orEmpty()
             .split("\n").filter { it.isNotBlank() && it in availableKeys }
-        val ordered = (savedKeys + listOfNotNull(initialEntry?.let(::entryKey)) + entries.map(::entryKey)).distinct()
+        val ordered = (listOfNotNull(initialEntry?.let(::entryKey)) + savedKeys + entries.map(::entryKey)).distinct()
         selectedIds.addAll(ordered.take(4))
         while (selectedIds.size < 4) selectedIds.add("")
+        channelsRestored = true
     }
-    LaunchedEffect(selectedIds.toList()) {
-        multiPrefs.edit().putString("slot_channels", selectedIds.joinToString("\n")).apply()
+    LaunchedEffect(selectedIds.toList(), channelsRestored) {
+        if (channelsRestored) multiPrefs.edit().putString("slot_channels", selectedIds.joinToString("\n")).apply()
     }
     LaunchedEffect(slotCount) {
         multiPrefs.edit().putInt("slot_count", slotCount).apply()
