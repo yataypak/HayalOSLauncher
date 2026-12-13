@@ -225,8 +225,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 sourceError = ""
                 runCatching {
                     val loaded = when (source?.type) {
-                        "xtream" -> source.let { loadHayTvEpisodes(it, entry) }
-                        "stremio" -> source.let { loadHayTvStremioEpisodes(it, entry.copy(seriesId = seriesId)) }
+                        "xtream" -> source?.let { loadHayTvEpisodes(it, entry) }.orEmpty()
+                        "stremio" -> source?.let { loadHayTvStremioEpisodes(it, entry.copy(seriesId = seriesId)) }.orEmpty()
                         else -> allEntries.filter { it.kind == "episode" && it.seriesId == seriesId }
                     }
                     loaded.map { it.copy(sourceId = entry.sourceId, seriesId = seriesId) }
@@ -275,7 +275,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             scope.launch {
                 loading = true
                 sourceError = ""
-                runCatching { resolveHayTvStream(source, entry) }
+                runCatching { source?.let { resolveHayTvStream(it, entry) } ?: error("Kaynak bulunamadı.") }
                     .onSuccess { resolved ->
                         allEntries = allEntries.map {
                             if (it.id == resolved.id && it.sourceId == resolved.sourceId) resolved else it
