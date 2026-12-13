@@ -43,6 +43,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
     var loading by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
+    var sourceType by remember { mutableStateOf("m3u") }
+    var sourceUsername by remember { mutableStateOf("") }
+    var sourcePassword by remember { mutableStateOf("") }
+    var epgAddress by remember { mutableStateOf("") }
+    var programs by remember { mutableStateOf<List<IptvProgram>>(emptyList()) }
     var controls by remember { mutableStateOf(true) }
     var sourceDialog by remember { mutableStateOf(false) }
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -50,6 +55,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var sourceUrl by remember { mutableStateOf(prefs.getString("source_url", "") ?: "") }
     val scope = rememberCoroutineScope()
     val currentChannel = channels.getOrNull(channel)
+    val currentProgram = programs.firstOrNull { it.channelId == currentChannel?.epgId && it.startMillis <= System.currentTimeMillis() && it.endMillis > System.currentTimeMillis() }
     val visibleChannels = remember(channels, category, favorites) {
         when (category) {
             "Tümü" -> channels
@@ -72,8 +78,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         val saved = IptvVault.load(context).firstOrNull()
         if (saved != null) {
             loading = true
-            runCatching { loadHayTvEntries(context, saved).filter { it.kind == "live" }.map { it.copy(sourceId = saved.id) } }
-                .onSuccess { entries -> IptvHomeContentRepository.save(context, saved, entries); channels = entries; channel = 0 }
+            runCatching {
+                val allEntries = loadHayTvEntries(context, saved)
+                IptvHomeContentRepository.save(context, saved, allEntries)
+                programs = loadHayTvEpg(saved)
+                allEntries.filter { it.kind == "live" }.map { it.copy(sourceId = saved.id) }
+            }.onSuccess { entries -> channels = entries; channel = 0 }
                 .onFailure { sourceError = it.message ?: "Kaynak yüklenemedi." }
             loading = false
         }
@@ -139,7 +149,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(TvGlass).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(19.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF252B3B)), contentAlignment = Alignment.Center) { if (!currentChannel?.logo.isNullOrBlank()) AsyncImage(model = currentChannel?.logo, contentDescription = currentChannel?.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp)) else Text(currentChannel?.name ?: "HayTv", color = Color.White, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, fontSize = 15.sp) }
                             Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(currentChannel?.name ?: "Henüz kanal yok", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text(currentChannel?.group?.ifBlank { "Canlı kanal" } ?: "M3U veya yayın adresi ekleyin", color = Color(0xFFCBD0DA), fontSize = 13.sp) }
+                            Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(currentChannel?.name ?: "Henüz kanal yok", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text(currentProgram?.title ?: currentChannel?.group?.ifBlank { "Canlı kanal" } ?: "M3U veya yayın adresi ekleyin", color = Color(0xFFCBD0DA), fontSize = 13.sp) }
                             Column(Modifier.width(190.dp)) { Text("YAYIN DURUMU", color = Color(0xFFC7A8EF), fontSize = 10.sp); Text(if (currentChannel == null) "Kaynak bekleniyor" else "Kanal seçildi", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) } }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -170,10 +180,20 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         if (sourceDialog) AlertDialog(onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522), title = { Text("Kaynak ekle", color = Color.White) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Yalnızca yayınını kullanma izniniz bulunan kaynakları ekleyin.", color = Color(0xFFD8D1E4))
-                OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it; sourceError = "" }, label = { Text("M3U listesi veya doğrudan M3U8 yayın adresi") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("m3u" to "M3U", "xtream" to "Xtream", "url" to "Tekil URL").forEach { (value, label) ->
+                        FilterChip(selected = sourceType == value, onClick = { sourceType = value; sourceError = "" }, label = { Text(label) })
+                    }
+                }
+                OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it; sourceError = "" }, label = { Text(if (sourceType == "xtream") "Xtream sunucu adresi" else if (sourceType == "url") "Doğrudan yayın adresi" else "M3U liste adresi") }, singleLine = true)
+                if (sourceType == "xtream") {
+                    OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
+                    OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, label = { Text("Şifre") }, singleLine = true)
+                }
+                OutlinedTextField(value = epgAddress, onValueChange = { epgAddress = it }, label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                 if (loading) CircularProgressIndicator(color = TvPurple)
                 if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A), fontSize = 12.sp)
-                Text("M3U listeleri ayrıştırılır; kanal adı, kategori ve logo bilgileri kaynaktan alınır.", color = Color(0xFFB9B1C8), fontSize = 12.sp)
+                Text("M3U, Xtream ve XMLTV kaynakları güvenli biçimde kaydedilir; kanal verileri ve program rehberi kaynaktan alınır.", color = Color(0xFFB9B1C8), fontSize = 12.sp)
             }
         }, confirmButton = { TextButton(onClick = {
             val parsed = runCatching { android.net.Uri.parse(sourceUrl.trim()) }.getOrNull()
@@ -182,15 +202,19 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     loading = true
                     sourceError = ""
                     val address = parsed.toString()
-                    val type = if (parsed.path.orEmpty().endsWith(".m3u", true)) "m3u" else "url"
+                    val type = sourceType
                     val source = IptvSource(
-                        id = "haytv-" + address.hashCode(), name = "HayTv Kaynağı",
-                        type = type, address = address
+                        id = "haytv-" + (address + sourceUsername).hashCode(), name = "HayTv Kaynağı",
+                        type = type, address = address, username = sourceUsername.trim(),
+                        password = sourcePassword, epgUrl = epgAddress.trim()
                     )
                     runCatching {
-                        val loaded = loadHayTvEntries(context, source).filter { it.kind == "live" }
+                        require(type != "xtream" || (source.username.isNotBlank() && source.password.isNotBlank())) { "Xtream kullanıcı adı ve şifresi gerekli." }
+                        val allEntries = loadHayTvEntries(context, source)
+                        val loaded = allEntries.filter { it.kind == "live" }
                         require(loaded.isNotEmpty()) { "Kaynakta canlı kanal bulunamadı." }
-                        IptvHomeContentRepository.save(context, source, loaded)
+                        IptvHomeContentRepository.save(context, source, allEntries)
+                        programs = loadHayTvEpg(source)
                         val saved = (IptvVault.load(context).filterNot { it.id == source.id } + source)
                         IptvVault.save(context, saved)
                         prefs.edit().putString("source_url", address).apply()
