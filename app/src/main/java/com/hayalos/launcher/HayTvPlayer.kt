@@ -190,6 +190,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var playbackError by remember { mutableStateOf("") }
     var reconnectAttempts by remember { mutableIntStateOf(0) }
     var sourceDialog by remember { mutableStateOf(false) }
+    var sourceCenterVisible by remember { mutableStateOf(false) }
+    var sourceCenterLoading by remember { mutableStateOf(false) }
+    var sourceCenterError by remember { mutableStateOf("") }
     var editingSourceId by remember { mutableStateOf("") }
     var sourceName by remember { mutableStateOf("HayTv Kaynağı") }
     var deleteSourceId by remember { mutableStateOf("") }
@@ -334,6 +337,50 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         }
         channelIndex = 0
         controlsVisible = true
+    }
+
+    fun importSourceFromCenter(name: String, address: String, type: String, username: String, password: String, epg: String) {
+        scope.launch {
+            sourceCenterLoading = true
+            sourceCenterError = ""
+            val source = IptvSource(
+                id = "haytv-" + (address + username).hashCode(),
+                name = name.trim().ifBlank { "HayTv Kaynağı" },
+                type = type,
+                address = address.trim(),
+                username = username,
+                password = password,
+                epgUrl = epg
+            )
+            runCatching {
+                require(source.address.isNotBlank()) { "Kaynak adresi boş olamaz." }
+                require(source.type != "xtream" || (source.username.isNotBlank() && source.password.isNotBlank())) {
+                    "Xtream kullanıcı adı ve şifresi gerekli."
+                }
+                val entries = loadHayTvEntries(context, source)
+                require(entries.any { it.kind in setOf("live", "movie", "series", "episode") }) {
+                    "Kaynakta içe aktarılabilir TV, film veya dizi içeriği bulunamadı."
+                }
+                val taggedEntries = entries.map { it.copy(sourceId = source.id) }
+                IptvHomeContentRepository.save(context, source, entries)
+                val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
+                IptvVault.save(context, saved)
+                sources = saved
+                activeSourceId = source.id
+                allEntries = allEntries.filterNot { it.sourceId == source.id } + taggedEntries
+                programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
+                val initialMode = when {
+                    taggedEntries.any { it.kind == "live" } -> "live"
+                    taggedEntries.any { it.kind == "movie" } -> "movie"
+                    else -> "series"
+                }
+                setMediaMode(initialMode)
+                sourceCenterVisible = false
+            }.onFailure {
+                sourceCenterError = it.message ?: "Kaynak içe aktarılamadı."
+            }
+            sourceCenterLoading = false
+        }
     }
 
     fun openEntry(entry: IptvEntry) {
@@ -804,7 +851,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }
             }
             TopPill(Icons.Rounded.Layers, "Kaynak Seç", wide) { sourceListDialog = true }
-            TopPill(Icons.Rounded.Add, "Kaynak Ekle", wide) { sourceDialog = true }
+            TopPill(Icons.Rounded.Add, "Kaynak Ekle", wide) { sourceCenterError = ""; sourceCenterVisible = true }
             TopCircle(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
             TopPill(Icons.Rounded.History, "Geçmiş", wide) { historyDialog = true }
             if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) TopCircle(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide) {
@@ -1246,10 +1293,24 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 epgAddress = ""
                 sourceError = ""
                 sourceListDialog = false
-                sourceDialog = true
+                sourceCenterError = ""
+                sourceCenterVisible = true
             }) { Text("Kaynak ekle") } },
             dismissButton = { TextButton(onClick = { sourceListDialog = false }) { Text("Kapat") } }
         )
+        if (sourceCenterVisible) {
+            HayTvSourceCenter(
+                onClose = { sourceCenterVisible = false },
+                onImport = ::importSourceFromCenter,
+                onPickFile = {
+                    sourceUrl = ""
+                    choosePlaylistFile.launch(arrayOf("application/*", "text/*", "application/zip"))
+                },
+                selectedFileUri = sourceUrl,
+                loading = sourceCenterLoading,
+                error = sourceCenterError
+            )
+        }
         if (sourceDialog) AlertDialog(
             onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Kaynak ekle", color = Color.White) },
