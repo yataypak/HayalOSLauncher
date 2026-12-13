@@ -218,12 +218,13 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     ) {
         val wide = maxWidth >= 900.dp
         // Reference proportions are derived from the screen so 16:9 TVs keep the same layout.
+        val screenHeight = maxHeight
         val horizontal = maxWidth * 0.015f
         val sideRailWidth = maxWidth * 0.060f
         val topBarHeight = maxHeight * 0.075f
         val infoPanelWidth = maxWidth * 0.225f
         val infoPanelHeight = maxHeight * 0.29f
-        val cardHeight = maxHeight * 0.14f
+        val cardHeight = screenHeight * 0.14f
         val categoryHeight = maxHeight * 0.068f
         val bottomBarHeight = maxHeight * 0.08f
 
@@ -333,7 +334,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         if (currentChannel != null) {
             Row(
                 Modifier.align(Alignment.TopEnd)
-                    .padding(end = horizontal, top = maxHeight * 0.105f)
+                    .padding(end = horizontal, top = screenHeight * 0.105f)
                     .width(sideRailWidth * 1.75f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End
@@ -343,7 +344,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         model = currentChannel.logo,
                         contentDescription = currentChannel.name,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.weight(1f).height(maxHeight * 0.035f)
+                        modifier = Modifier.weight(1f).height(screenHeight * 0.035f)
                     )
                 } else {
                     Text(
@@ -362,7 +363,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
         // Slim right-side glass control rail.
         Column(
-            Modifier.align(Alignment.TopEnd).padding(end = horizontal, top = maxHeight * 0.14f)
+            Modifier.align(Alignment.TopEnd).padding(end = horizontal, top = screenHeight * 0.14f)
                 .width(sideRailWidth).height(maxHeight * 0.54f)
                 .clip(RoundedCornerShape(28.dp)).background(Color(0xE6090A10))
                 .border(1.dp, Color.White.copy(.14f), RoundedCornerShape(28.dp))
@@ -400,7 +401,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         // Category ribbon.
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = horizontal, bottom = maxHeight * 0.24f)
+                .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.24f)
                 .height(categoryHeight).clip(RoundedCornerShape(30.dp))
                 .background(Color(0xD9090C12)).border(1.dp, Color.White.copy(.16f), RoundedCornerShape(30.dp))
                 .horizontalScroll(rememberScrollState()).padding(horizontal = if (wide) 12.dp else 6.dp),
@@ -426,7 +427,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         // Eight channel cards, with neon outline for the selected stream.
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = horizontal, bottom = maxHeight * 0.09f)
+                .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.09f)
                 .height(cardHeight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)
