@@ -91,6 +91,13 @@ internal fun HayTvSourceCenter(
     val accent = Color(0xFFAA80FF)
     val panel = Color(0xE8171A27)
     val line = Color.White.copy(.12f)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+        focusedBorderColor = accent, unfocusedBorderColor = line,
+        focusedLabelColor = accent, unfocusedLabelColor = muted,
+        focusedPlaceholderColor = muted, unfocusedPlaceholderColor = muted,
+        cursorColor = accent
+    )
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF080A12)) {
@@ -135,7 +142,7 @@ internal fun HayTvSourceCenter(
                         }
                         OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("Kaynak veya kanal listesi ara…", color = muted) }, leadingIcon = { Icon(Icons.Rounded.Search, null, tint = muted) }, singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line, cursorColor = accent))
+                            colors = fieldColors)
                         Spacer(Modifier.height(9.dp))
                         val visible = hayTvReadySources.filter { (category == "Tümü" || it.group == category) && (search.isBlank() || it.title.contains(search, true) || it.subtitle.contains(search, true) || it.repository.contains(search, true)) }
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -169,7 +176,7 @@ internal fun HayTvSourceCenter(
                             Text(when { isXtream -> "Xtream hesabını bağla"; isStalker -> "Stalker / MAG portalını bağla"; isFile -> "Cihazından liste dosyası ekle"; isRepo -> "GitHub / GitLab veya başka depo bağlantısı"; else -> "Kendi yayın adresini ekle" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isStalker -> "Portal adresini ve sağlayıcının cihazına tanımladığı MAC adresini gir. Yalnızca yetkili olduğun portalı kullan."; isFile -> "M3U, M3U8, JSON, TXT veya ZIP biçimindeki dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8, JSON veya tekil HLS/DASH yayın adresi ekleyebilirsin." }, color = muted, fontSize = 12.sp)
                             OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
-                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line))
+                                colors = fieldColors)
                             if (section == "M3U / URL") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf("m3u" to "M3U", "url" to "Tekil URL", "json" to "JSON", "stremio" to "Stremio").forEach { (value, label) ->
@@ -191,17 +198,17 @@ internal fun HayTvSourceCenter(
                                 OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth().heightIn(min = if (isRepo) 88.dp else 56.dp),
                                     label = { Text(if (isRepo) "GitHub / GitLab raw URL veya dosya bağlantısı" else if (isXtream || isStalker) "Portal / Sunucu adresi" else "M3U / JSON / HLS URL") },
                                     minLines = if (isRepo) 2 else 1, maxLines = if (isRepo) 4 else 1,
-                                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line))
+                                    colors = fieldColors)
                             }
                             if (isXtream) {
-                                OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true)
-                                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                                OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true, colors = fieldColors)
+                                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                             }
                             if (isStalker) {
-                                OutlinedTextField(value = username, onValueChange = { username = it.uppercase() }, modifier = Modifier.fillMaxWidth(), label = { Text("Cihaza tanımlı MAC adresi") }, placeholder = { Text("AA:BB:CC:DD:EE:FF") }, singleLine = true)
+                                OutlinedTextField(value = username, onValueChange = { username = it.uppercase() }, modifier = Modifier.fillMaxWidth(), label = { Text("Cihaza tanımlı MAC adresi") }, placeholder = { Text("AA:BB:CC:DD:EE:FF") }, singleLine = true, colors = fieldColors)
                                 Text("Stalker portal sürümüne ve sağlayıcı MAC yetkisine bağlıdır. Her portal aynı MAG API uç noktalarını sunmayabilir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             }
-                            OutlinedTextField(value = epg, onValueChange = { epg = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
+                            OutlinedTextField(value = epg, onValueChange = { epg = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true, colors = fieldColors)
                             if (isRepo) Text("GitHub 'blob' ve GitLab '-/blob' dosya bağlantıları içe aktarımda ham dosya adresine dönüştürülür.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { customConsent = true }, enabled = !loading && (if (isFile) selectedFileUri.startsWith("content://") else address.isNotBlank()) && (!isXtream || (username.isNotBlank() && password.isNotBlank())) && (!isStalker || username.isNotBlank()),
