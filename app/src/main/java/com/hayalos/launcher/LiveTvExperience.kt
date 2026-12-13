@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import java.util.Locale
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
@@ -942,8 +944,16 @@ internal fun LiveTvExperience(
                                             item.category == "Diziler" -> Icons.Rounded.VideoLibrary
                                             else -> Icons.Rounded.PlaylistPlay
                                         }
+                                        val cardBringIntoView = remember { BringIntoViewRequester() }
                                         FocusBox(
-                                            Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 126.dp)
+                                            Modifier.fillMaxWidth().heightIn(min = if (compact) 94.dp else 104.dp)
+                                                .bringIntoViewRequester(cardBringIntoView)
+                                                .onFocusChanged { state ->
+                                                    if (state.isFocused) pluginRepoScope.launch {
+                                                        delay(70)
+                                                        runCatching { cardBringIntoView.bringIntoView() }
+                                                    }
+                                                }
                                                 .then(if (item == readyItems.firstOrNull()) Modifier.focusRequester(sourcePickerFirstFocus) else Modifier),
                                             RoundedCornerShape(14.dp),
                                             onClick = {
@@ -984,7 +994,13 @@ internal fun LiveTvExperience(
                                                     Spacer(Modifier.width(7.dp))
                                                     Text(item.protocol.uppercase(), color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
                                                     Spacer(Modifier.weight(1f))
-                                                    Icon(Icons.Rounded.AddCircle, null, tint = if (focused) Color.White else accent, modifier = Modifier.size(17.dp))
+                                                    Box(Modifier.size(26.dp).clip(CircleShape)
+                                                        .background(if (focused) Color.White else accent.copy(alpha = .16f)),
+                                                        contentAlignment = Alignment.Center) {
+                                                        Icon(Icons.Rounded.Add, null,
+                                                            tint = if (focused) Color(0xFF111827) else accent,
+                                                            modifier = Modifier.size(19.dp))
+                                                    }
                                                 }
                                                 Text(item.title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
