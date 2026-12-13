@@ -455,7 +455,9 @@ fun fetchMarketSnapshot(): MarketSnapshot? {
             add(MarketQuote("Yarım Altın", "3.508 g • 22 ayar", goldGram24 * 3.508 * 22.0 / 24.0, marketChange(goldRaw), "Y"))
             add(MarketQuote("Tam Altın", "7.016 g • 22 ayar", goldGram24 * 7.016 * 22.0 / 24.0, marketChange(goldRaw), "T"))
             add(MarketQuote("Cumhuriyet Altını", "7.216 g • 22 ayar", goldGram24 * 7.216 * 22.0 / 24.0, marketChange(goldRaw), "C"))
-            add(MarketQuote("Ons Altın", "XAU/USD", goldUsdOz * usdTry, marketChange(goldRaw), "✦"))
+            if (goldUsdOz != null && usdTry != null) {
+                add(MarketQuote("Ons Altın", "XAU/USD", goldUsdOz * usdTry, marketChange(goldRaw), "✦"))
+            }
         }
         if (silverRaw != null && silverUsdOz != null && usdTry != null) {
             add(MarketQuote("Gram Gümüş", "XAG", silverUsdOz * usdTry / 31.1034768, marketChange(silverRaw), "Ag"))
