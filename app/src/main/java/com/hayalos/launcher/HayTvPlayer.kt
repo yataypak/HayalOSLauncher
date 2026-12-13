@@ -584,7 +584,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         val item = currentChannel ?: return@LaunchedEffect
         val bucket = position / 5_000L
         if (item.kind != "live" && position > 0L && duration > 0L && bucket != lastResumeSavedBucket) {
-            prefs.edit().putLong("resume_${item.sourceId}_${item.id}", position).apply()
+            if (position >= duration - 30_000L) {
+                prefs.edit().remove("resume_${item.sourceId}_${item.id}").apply()
+            } else {
+                prefs.edit().putLong("resume_${item.sourceId}_${item.id}", position).apply()
+            }
             lastResumeSavedBucket = bucket
         }
     }
@@ -781,7 +785,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             TopPill(Icons.Rounded.Add, "Kaynak Ekle", wide) { sourceDialog = true }
             TopCircle(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
             TopPill(Icons.Rounded.History, "Geçmiş", wide) { historyDialog = true }
-            if (android.os.Build.VERSION.SDK_INT >= 26) TopCircle(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide) {
+            if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) TopCircle(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide) {
                 controlsVisible = false
                 runCatching {
                     (context as? Activity)?.enterPictureInPictureMode(
@@ -1450,7 +1454,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     pinInput = ""
                 } else pinError = "PIN yanlış."
             }) { Text("Aç") } },
-            dismissButton = { TextButton(onClick = { pinDialog = false; pendingLockedEntry = null }) { Text("Vazgeç") } }
+            dismissButton = { TextButton(onClick = { pinDialog = false; pendingLockedEntry = null; pendingUnlockKey = "" }) { Text("Vazgeç") } }
         )
         if (settingsDialog) AlertDialog(
             onDismissRequest = { settingsDialog = false }, containerColor = Color(0xFF171522),
