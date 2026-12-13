@@ -406,16 +406,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         .minByOrNull { it.startMillis }
 
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
-        if (mediaMode == "live") {
+        if (mediaMode == "live" || mediaMode == "radio") {
             val liveOrder = listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
             val recognized = channels.filter { entry -> liveOrder.any { hayLiveCategoryMatches(entry, it) } }
-            val liveTitles = listOf("Tümü", "Favoriler", "Favori TV", "Favori Radyo") +
+            val liveTitles = listOf("Tümü", "Favori TV", "Favori Radyo") +
                 liveOrder.filter { title -> channels.any { hayLiveCategoryMatches(it, title) } } +
                 listOfNotNull("Diğer".takeIf { recognized.size < channels.size })
             liveTitles.map { title ->
                 val count = when (title) {
                     "Tümü" -> channels.size
-                    "Favoriler" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) }
                     "Favori TV" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) && !hayIsRadioEntry(it) }
                     "Favori Radyo" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) && hayIsRadioEntry(it) }
                     "Diğer" -> channels.count { entry -> liveOrder.none { hayLiveCategoryMatches(entry, it) } }
@@ -447,10 +446,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun belongsToCategory(entry: IptvEntry, selected: String): Boolean {
         if (selected == "Tümü") return true
-        if (selected == "Favoriler") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
         if (selected == "Favori TV") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId) && !hayIsRadioEntry(entry)
         if (selected == "Favori Radyo") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId) && hayIsRadioEntry(entry)
-        if (mediaMode == "live") {
+        if (mediaMode == "live" || mediaMode == "radio") {
             return if (selected == "Diğer") {
                 listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
                     .none { hayLiveCategoryMatches(entry, it) }
@@ -459,10 +457,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         return entry.group.contains(selected, true) || entry.genre.contains(selected, true)
     }
 
-    val visibleCategoryItems = categoryItems.filter { it.title in setOf("Tümü", "Favoriler") || it.filterKey !in hiddenCategories }
+    val visibleCategoryItems = categoryItems.filter { it.title == "Tümü" || it.filterKey !in hiddenCategories }
     val filteredChannels = remember(channels, category, favorites, mediaMode, selectedSeries, favoriteOrderKeys) {
         val filtered = channels.filter { belongsToCategory(it, category) }
-        if (category == "Favoriler") filtered.sortedWith(compareBy<IptvEntry> {
+        if (category == "Favori TV" || category == "Favori Radyo") filtered.sortedWith(compareBy<IptvEntry> {
             val key = it.sourceId + "|" + it.id
             favoriteOrderKeys.indexOf(key).let { index -> if (index < 0) Int.MAX_VALUE else index }
         }.thenBy { it.name.lowercase(Locale("tr", "TR")) }) else filtered
@@ -485,7 +483,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         selectedSeries = null
         category = "Tümü"
         channels = when (mode) {
-            "live" -> allEntries.filter { it.kind == "live" }
+            "live" -> allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) }
+            "radio" -> allEntries.filter { it.kind == "live" && hayIsRadioEntry(it) }
             "movie" -> allEntries.filter { it.kind == "movie" }
             else -> allEntries.filter { it.kind == "series" }
         }
@@ -494,7 +493,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             val firstFavorite = channels.indexOfFirst { IptvVault.isFavorite(favorites, it.id, it.sourceId) }
             if (firstFavorite >= 0) {
                 channelIndex = firstFavorite
-                category = "Favoriler"
+                category = "Favori TV"
             }
         }
         controlsVisible = true
@@ -1211,96 +1210,48 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
 
-        // The information card adapts to live TV, films and individual episodes.
-        Column(
-            Modifier.align(infoPanelAlignment)
-                .padding(start = horizontal + 30.dp, top = topBarHeight + 5.dp)
-                .width((infoPanelWidth * 0.82f).coerceAtMost(300.dp))
-                .height((infoPanelHeight * 0.78f).coerceAtMost(190.dp))
-                .clip(RoundedCornerShape(if (wide) 24.dp else 16.dp))
-                .background(HayPanel).border(1.dp, HayLine, RoundedCornerShape(if (wide) 24.dp else 16.dp))
-                .padding(if (wide) 18.dp else 10.dp),
-            verticalArrangement = Arrangement.SpaceEvenly
+        // Centered, compact horizontal information strip; keeps the picture unobstructed.
+        Box(
+            Modifier.align(Alignment.Center)
+                .fillMaxWidth(if (wide) 0.66f else 0.78f)
+                .height(if (wide) 82.dp else 62.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xD9161723))
+                .border(1.dp, HayPurpleBright.copy(alpha = .42f), RoundedCornerShape(18.dp))
+                .padding(horizontal = if (wide) 18.dp else 10.dp, vertical = 7.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!currentChannel?.logo.isNullOrBlank()) {
-                    AsyncImage(model = currentChannel?.logo, contentDescription = currentChannel?.name,
-                        contentScale = if (isLiveContent) ContentScale.Fit else ContentScale.Crop,
-                        modifier = Modifier.size(if (wide) 48.dp else 32.dp).clip(RoundedCornerShape(7.dp)))
-                } else {
-                    Box(Modifier.size(if (wide) 48.dp else 32.dp).clip(CircleShape).background(Color.White.copy(.10f)), contentAlignment = Alignment.Center) {
-                        Icon(if (mediaMode == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint = HayPurpleBright)
-                    }
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 8.dp)) {
+                Box(Modifier.size(if (wide) 52.dp else 38.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
+                    if (!currentChannel?.logo.isNullOrBlank()) {
+                        AsyncImage(model = currentChannel?.logo, contentDescription = currentChannel?.name,
+                            contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(3.dp))
+                    } else Icon(if (mediaMode == "movie" || mediaMode == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
+                        null, tint = HayPurpleBright, modifier = Modifier.size(if (wide) 26.dp else 20.dp))
                 }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    if (currentChannel?.kind == "episode") selectedSeries?.name ?: currentChannel.name else currentChannel?.name ?: "Kaynak seçilmedi",
-                    color = Color.White, fontSize = if (wide) 18.sp else 12.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                )
-                Box(Modifier.clip(CircleShape).background(if (isLiveContent) Color(0xFFE51D36) else HayPurple.copy(alpha = .85f))
-                    .padding(horizontal = 9.dp, vertical = 4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(currentChannel?.name ?: "İçerik seçin", color = Color.White,
+                        fontSize = if (wide) 15.sp else 10.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        when {
-                            isLiveContent -> "TV"
-                            currentChannel?.kind == "episode" -> currentChannel.group.ifBlank { "BÖLÜM" }.uppercase()
-                            mediaMode == "movie" -> "FİLM"
-                            else -> "DİZİ"
-                        },
-                        color = Color.White, fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Black, maxLines = 1
+                        listOfNotNull(
+                            currentChannel?.group?.takeIf { it.isNotBlank() },
+                            if (isLiveContent) currentProgram?.title ?: "CANLI YAYIN" else currentChannel?.releaseYear?.takeIf { it.isNotBlank() }
+                        ).joinToString("  •  ").ifBlank { playbackError.ifBlank { "HayalOS Player" } },
+                        color = HayTextMuted, fontSize = if (wide) 11.sp else 8.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
-            if (isLiveContent) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(if (wide) 7.dp else 5.dp).clip(CircleShape).background(Color(0xFFFF334F)))
-                    Text("CANLI YAYIN", color = Color(0xFFFF6478), fontSize = if (wide) 9.sp else 7.sp,
-                        fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Box(Modifier.clip(CircleShape)
+                    .background(if (isLiveContent) Color(0xFFD92F50) else HayPurple.copy(.9f))
+                    .padding(horizontal = if (wide) 12.dp else 8.dp, vertical = 5.dp)) {
+                    Text(when {
+                        isLiveContent -> if (hayIsRadioEntry(currentChannel ?: return@Box)) "RADYO" else "CANLI TV"
+                        mediaMode == "movie" -> "FİLM"
+                        else -> "DİZİ"
+                    }, color = Color.White, fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Black)
                 }
-            }
-            Text(currentChannel?.group?.ifBlank { if (isLiveContent) "Canlı yayın" else "Koleksiyon" } ?: "İçerik seçin",
-                color = Color.White, fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                when {
-                    isLiveContent -> currentProgram?.title ?: playbackError.ifBlank { currentChannel?.name ?: "M3U veya Xtream kaynağı ekleyin" }
-                    currentChannel?.kind == "episode" -> currentChannel.name
-                    else -> currentChannel?.description?.ifBlank { currentChannel.name } ?: "Film veya dizi kataloğu seçin"
-                },
-                color = Color.White, fontSize = if (wide) 15.sp else 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
-            )
-            Divider(color = Color.White.copy(.17f))
-            if (isLiveContent) {
-                Text(
-                    currentProgram?.let { "Şu An • " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it.startMillis)) }
-                        ?: if (loading) "Kanallar yükleniyor…" else if (sourceError.isNotBlank()) sourceError else "Yayın programı bekleniyor",
-                    color = HayTextMuted, fontSize = if (wide) 12.sp else 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-                if (currentProgram != null) {
-                    val progress = ((System.currentTimeMillis() - currentProgram.startMillis).toFloat() /
-                        (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(.22f))) {
-                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape).background(HayPurpleBright))
-                    }
-                }
-                Text(nextProgram?.let { "Sonraki: ${it.title}" } ?: "Sonraki program bilgisi yok",
-                    color = HayTextMuted, fontSize = if (wide) 12.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else {
-                val metadata = listOfNotNull(
-                    currentChannel?.releaseYear?.takeIf { it.isNotBlank() },
-                    currentChannel?.genre?.takeIf { it.isNotBlank() },
-                    currentChannel?.imdbRating?.takeIf { it.isNotBlank() }?.let { "IMDb $it" }
-                ).joinToString("  •  ")
-                Text(metadata.ifBlank { currentChannel?.director?.takeIf { it.isNotBlank() } ?: "İçerik bilgisi" },
-                    color = HayTextMuted, fontSize = if (wide) 11.sp else 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    when {
-                        currentChannel?.kind == "episode" -> selectedSeries?.name?.let { "Dizi: $it" } ?: currentChannel.group
-                        currentChannel?.cast?.isNotBlank() == true -> "Oyuncular: ${currentChannel.cast}"
-                        else -> currentChannel?.director?.takeIf { it.isNotBlank() }?.let { "Yönetmen: $it" } ?: "İzleme kaldığı yerden devam eder"
-                    },
-                    color = HayTextMuted, fontSize = if (wide) 11.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
             }
         }
 
@@ -1350,9 +1301,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MediaModePill("TV", Icons.Rounded.LiveTv, allEntries.count { it.kind == "live" }, mediaMode == "live",
-                allEntries.any { it.kind == "live" }, wide) { setMediaMode("live") }
-            Spacer(Modifier.width(if (wide) 10.dp else 5.dp))
+            MediaModePill("TV", Icons.Rounded.LiveTv, allEntries.count { it.kind == "live" && !hayIsRadioEntry(it) }, mediaMode == "live",
+                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) }, wide) { setMediaMode("live") }
+            Spacer(Modifier.width(if (wide) 8.dp else 4.dp))
+            MediaModePill("RADYO", Icons.Rounded.Radio, allEntries.count { it.kind == "live" && hayIsRadioEntry(it) }, mediaMode == "radio",
+                allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide) { setMediaMode("radio") }
+            Spacer(Modifier.width(if (wide) 8.dp else 4.dp))
             MediaModePill("FİLM", Icons.Rounded.Movie, allEntries.count { it.kind == "movie" }, mediaMode == "movie",
                 allEntries.any { it.kind == "movie" }, wide) { setMediaMode("movie") }
             Spacer(Modifier.width(if (wide) 10.dp else 5.dp))
@@ -1382,10 +1336,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         ) {
             visibleCategoryItems.forEach { item ->
                 val selected = category == item.filterKey
+                var remoteFocused by remember(item.filterKey) { mutableStateOf(false) }
                 Row(
-                    Modifier.clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) Brush.horizontalGradient(listOf(item.accent.copy(alpha = .95f), item.accent.copy(alpha = .62f))) else Brush.horizontalGradient(listOf(item.accent.copy(alpha = .16f), Color(0x22252B39))))
-                        .border(if (selected) 1.5.dp else .9.dp, item.accent.copy(alpha = if (selected) .95f else .48f), RoundedCornerShape(14.dp))
+                    Modifier.onFocusChanged { remoteFocused = it.isFocused }
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected || remoteFocused) Brush.horizontalGradient(listOf(item.accent.copy(alpha = .98f), item.accent.copy(alpha = .72f))) else Brush.horizontalGradient(listOf(item.accent.copy(alpha = .16f), Color(0x22252B39))))
+                        .border(if (remoteFocused) 2.4.dp else if (selected) 1.5.dp else .9.dp, if (remoteFocused) Color.White else item.accent.copy(alpha = if (selected) .95f else .48f), RoundedCornerShape(14.dp))
                         .clickable {
                             // Kategori yalnızca liste filtresidir; oynatılan yayın değiştirilmez.
                             category = item.filterKey
@@ -1511,9 +1467,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomBarHeight)
                 .background(Brush.verticalGradient(listOf(Color(0xAA07080C), Color(0xF507080C))))
-                .padding(horizontal = horizontal, vertical = 3.dp),
+                .padding(horizontal = horizontal, vertical = 3.dp)
+                .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 5.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 3.dp)
         ) {
             IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(if (wide) 46.dp else 34.dp)) {
                 Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(if (wide) 34.dp else 24.dp))
@@ -1526,8 +1483,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Icon(Icons.Rounded.Replay10, "10 saniye geri sar", tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
                 }
             }
-            if (mediaMode == "live") {
-                Spacer(Modifier.weight(1f))
+            if (mediaMode == "live" || mediaMode == "radio") {
+                IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, "Önceki kanal", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
+                }
+                IconButton(onClick = { seekBy(-10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
+                    Icon(Icons.Rounded.Replay10, "10 saniye geri", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
+                }
+                IconButton(onClick = { seekBy(10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
+                    Icon(Icons.Rounded.Forward10, "10 saniye ileri", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
+                }
+                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
+                    Icon(Icons.Rounded.SkipNext, "Sonraki kanal", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
+                }
                 PlayerBottomControls(
                     wide = wide, volume = volume, speed = playbackSpeed,
                     onVolumeChange = { volume = it; player.volume = it },
