@@ -383,7 +383,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
             Text("₿ Au Ξ ▥", color = hues.a, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
-        FocusBox(Modifier.width(if (ultraCompact) 30.dp else if (narrow) 90.dp else if (compact) 138.dp else 166.dp).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
+        FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 30.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
             val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
             val imsakTime = todayPrayerTimes.firstOrNull { it.name == "İmsak" }?.millis
             var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
@@ -401,11 +401,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                             PrayerPrefs.setEnabled(context, adhanEnabled)
                         }) { toggleFocused ->
                             Box(Modifier.fillMaxSize().background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-                                Text(if (adhanEnabled) "♪" else "×", color = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                Text(if (adhanEnabled) "🔊" else "🔇", color = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), fontSize = 10.sp, fontWeight = FontWeight.Black)
                             }
                         }
                     }
-                    if (!ultraCompact) Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"}  •  ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (narrow) 6.sp else 7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!ultraCompact) Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"}  •  ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
