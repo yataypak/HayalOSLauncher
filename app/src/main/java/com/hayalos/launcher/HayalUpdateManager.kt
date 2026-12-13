@@ -80,11 +80,11 @@ internal object HayalUpdateManager {
         return 0
     }
 
-    suspend fun checkForUpdate(context: Context): HayalUpdateCheck = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(context: Context, forceRefresh: Boolean = false): HayalUpdateCheck = withContext(Dispatchers.IO) {
         try {
             val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
             val channel = if (debugChannel) "debug" else "ci"
-            val (catalog, fromCache) = requestCatalog(context, channel)
+            val (catalog, fromCache) = requestCatalog(context, channel, forceRefresh)
             val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-${channel}\\.([0-9]+)$")
             var newest: HayalUpdateRelease? = null
             var newestRun = -1L
@@ -162,13 +162,23 @@ internal object HayalUpdateManager {
      * "HayalOS 4.4.0-ci.1839" or "HayalOS 4.4.0-debug.1839".
      * APK assets still carry GitHub's SHA-256 digest and are re-verified before install.
      */
-    private fun requestCatalog(context: Context, channel: String): Pair<JSONArray, Boolean> {
+    private fun requestCatalog(context: Context, channel: String, forceRefresh: Boolean): Pair<JSONArray, Boolean> {
         require(channel == "ci" || channel == "debug") { "Bilinmeyen güncelleme kanalı." }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val alias = if (channel == "debug") "latest-debug" else "latest"
         val cachedRaw = prefs.getString("v4_release_catalog", null)
         val cachedChannel = prefs.getString("v4_release_catalog_channel", "")
         val cachedCatalog = if (cachedChannel == channel) runCatching { JSONArray(cachedRaw.orEmpty()) }.getOrNull() else null
+        val cachedAt = prefs.getLong("v4_release_catalog_saved_at", 0L)
+        // Reopening the update center should not wait for two GitHub API round-trips when
+        // the exact same verified immutable release was checked moments ago. The refresh
+        // button explicitly bypasses this short cache.
+        if (!forceRefresh && cachedChannel == channel && cachedCatalog != null &&
+            cachedCatalog.length() == 1 && cachedAt > 0L &&
+            System.currentTimeMillis() - cachedAt <= 90_000L
+        ) {
+            return cachedCatalog to true
+        }
         try {
             // The moving alias is metadata only. Never download its mutable APK asset:
             // GitHub replaces that asset by deleting and re-uploading it, which creates
