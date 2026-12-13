@@ -58,6 +58,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var playerVolume by remember { mutableFloatStateOf(1f) }
     var showChannelInfo by remember { mutableStateOf(false) }
     var sourceDialog by remember { mutableStateOf(false) }
+    var sourceListDialog by remember { mutableStateOf(false) }
+    var sources by remember { mutableStateOf(IptvVault.load(context)) }
+    var activeSourceId by remember { mutableStateOf("") }
     val player = remember { ExoPlayer.Builder(context).build() }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     var sourceUrl by remember { mutableStateOf(prefs.getString("source_url", "") ?: "") }
@@ -83,8 +86,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) {
-        val saved = IptvVault.load(context).firstOrNull()
+        sources = IptvVault.load(context)
+        val saved = sources.firstOrNull()
         if (saved != null) {
+            activeSourceId = saved.id
             loading = true
             runCatching {
                 val allEntries = loadHayTvEntries(context, saved)
@@ -178,12 +183,13 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     Spacer(Modifier.width(16.dp))
                     Text(if (currentChannel == null) "KAYNAK YOK" else "CANLI", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(18.dp))
-                    GlassPill { Row(Modifier.clickable { sourceDialog = true }, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Layers, null, tint = Color.White); Spacer(Modifier.width(7.dp)); Text("Kaynaklar", color = Color.White, fontSize = 13.sp) } }
+                    GlassPill { Row(Modifier.clickable { sourceListDialog = true }, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Layers, null, tint = Color.White); Spacer(Modifier.width(7.dp)); Text("Kaynaklar", color = Color.White, fontSize = 13.sp) } }
                     Spacer(Modifier.width(10.dp))
                     GlassButton(Icons.Rounded.Fullscreen, "Tam ekran") { controls = !controls }
                 }
             }
         }
+        if (sourceListDialog) AlertDialog(onDismissRequest = { sourceListDialog = false }, containerColor = Color(0xFF171522), title = { Text("Kayıtlı kaynaklar", color = Color.White) }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { if (sources.isEmpty()) Text("Henüz kayıtlı kaynak yok.", color = Color(0xFFB9B1C8)); sources.forEach { item -> TextButton(onClick = { scope.launch { loading = true; sourceError = ""; runCatching { val allEntries = loadHayTvEntries(context, item); IptvHomeContentRepository.save(context, item, allEntries); programs = runCatching { loadHayTvEpg(item) }.getOrDefault(emptyList()); channels = allEntries.filter { it.kind == "live" }.map { it.copy(sourceId = item.id) }; require(channels.isNotEmpty()) { "Bu kaynakta canlı kanal bulunamadı." }; channel = 0; category = "Tümü"; activeSourceId = item.id }.onFailure { sourceError = it.message ?: "Kaynak açılamadı." }; loading = false; if (sourceError.isBlank()) sourceListDialog = false } }, modifier = Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth()) { Text(item.name, color = Color.White); Text(if (item.type == "xtream") "Xtream" else item.type.uppercase(), color = Color(0xFFB9B1C8), fontSize = 11.sp) } } } } }, confirmButton = { TextButton(onClick = { sourceListDialog = false; sourceDialog = true }) { Text("Kaynak ekle") } }, dismissButton = { TextButton(onClick = { sourceListDialog = false }) { Text("Kapat") } })
         if (showChannelInfo) AlertDialog(onDismissRequest = { showChannelInfo = false }, containerColor = Color(0xFF171522), title = { Text("Kanal bilgisi", color = Color.White) }, text = { Column { Text(currentChannel?.name ?: "Kanal seçilmedi", color = Color.White); Text(currentChannel?.group ?: "Kategori bilgisi yok", color = Color(0xFFB9B1C8)); Text(currentChannel?.epgId?.takeIf { it.isNotBlank() } ?: "EPG kimliği yok", color = Color(0xFFB9B1C8)); Text(currentProgram?.title ?: "Şu anki program bilgisi yok", color = Color.White) } }, confirmButton = { TextButton(onClick = { showChannelInfo = false }) { Text("Kapat") } })
         if (sourceDialog) AlertDialog(onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522), title = { Text("Kaynak ekle", color = Color.White) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -225,6 +231,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
                         val saved = (IptvVault.load(context).filterNot { it.id == source.id } + source)
                         IptvVault.save(context, saved)
+                        sources = saved
+                        activeSourceId = source.id
                         prefs.edit().putString("source_url", address).apply()
                         channels = loaded.map { it.copy(sourceId = source.id) }
                         channel = 0
