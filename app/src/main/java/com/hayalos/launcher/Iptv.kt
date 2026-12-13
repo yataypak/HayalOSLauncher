@@ -262,10 +262,17 @@ internal object RadioBrowserCatalog {
                 val country = item.optString("country").ifBlank {
                     item.optString("countrycode").uppercase(Locale.ROOT).ifBlank { "Uluslararası" }
                 }
+                val city = item.optString("state").trim()
+                val homepage = item.optString("homepage").trim()
+                val hostIcon = runCatching { java.net.URI(homepage).host?.removePrefix("www.") }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }?.let { "https://www.google.com/s2/favicons?domain=$it&sz=128" }.orEmpty()
+                val stationLogo = item.optString("favicon").takeIf { it.startsWith("http", true) } ?: hostIcon
                 val uuid = item.optString("stationuuid").ifBlank { (name + stream).hashCode().toString() }
                 add(IptvEntry(
                     id = "radio:$uuid", name = name, streamUrl = stream,
-                    group = "Radyo • $country", logo = item.optString("favicon"),
+                    group = if (country.equals("Turkey", true) || country.equals("Türkiye", true) || country == "TR")
+                        "Türkiye • ${city.ifBlank { "Ulusal" }}" else "Radyo • $country",
+                    logo = stationLogo,
                     kind = "live", description = item.optString("language"),
                     genre = item.optString("tags"), epgId = item.optString("countrycode"),
                     sourceId = "radio-browser"
@@ -281,9 +288,12 @@ internal object RadioBrowserCatalog {
         var parsed: List<IptvEntry> = emptyList()
         for (host in hosts) {
             val found = mutableListOf<IptvEntry>()
+            // Ulusal ve yerel istasyonları farklı sıralamalarla sayfalama sınırı içinde topla.
+            // Üç sonuç kümesi istasyon UUID'sine göre aşağıda birleştirilir.
             val queries = listOf(
-                "/json/stations/search?countrycode=TR&limit=500&hidebroken=true&order=votes&reverse=true",
-                "/json/stations/search?limit=1000&hidebroken=true&order=votes&reverse=true"
+                "/json/stations/search?countrycode=TR&limit=1000&hidebroken=true&order=clickcount&reverse=true",
+                "/json/stations/search?countrycode=TR&limit=1000&hidebroken=true&order=votes&reverse=true",
+                "/json/stations/search?countrycode=TR&limit=1000&hidebroken=true&order=name&reverse=false"
             )
             for (query in queries) {
                 val connection = runCatching {
