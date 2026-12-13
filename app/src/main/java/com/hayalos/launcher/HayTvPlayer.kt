@@ -38,6 +38,9 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -2366,6 +2369,21 @@ private fun HayTvMultiViewDialog(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var appInForeground by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> appInForeground = true
+                Lifecycle.Event.ON_STOP -> appInForeground = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val multiPrefs = remember(context) { context.getSharedPreferences("haytv_multiview", android.content.Context.MODE_PRIVATE) }
     var slotCount by remember { mutableIntStateOf(multiPrefs.getInt("slot_count", 2).coerceIn(2, 4)) }
     var maximizedSlot by remember { mutableIntStateOf(-1) }
@@ -2374,7 +2392,11 @@ private fun HayTvMultiViewDialog(
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var channelsRestored by remember { mutableStateOf(false) }
     val mutedSlots = remember { androidx.compose.runtime.mutableStateListOf(false, false, false, false) }
-    val slotVolumes = remember { androidx.compose.runtime.mutableStateListOf(1f, 1f, 1f, 1f) }
+    val slotVolumes = remember(multiPrefs) {
+        androidx.compose.runtime.mutableStateListOf(*((0..3).map { index ->
+            multiPrefs.getFloat("slot_volume_$index", 1f).coerceIn(0f, 1f)
+        }).toTypedArray())
+    }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
     LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
         selectedIds.clear()
@@ -2391,6 +2413,11 @@ private fun HayTvMultiViewDialog(
     }
     LaunchedEffect(slotCount) {
         multiPrefs.edit().putInt("slot_count", slotCount).apply()
+    }
+    LaunchedEffect(slotVolumes.toList()) {
+        multiPrefs.edit().apply {
+            slotVolumes.forEachIndexed { index, volume -> putFloat("slot_volume_$index", volume.coerceIn(0f, 1f)) }
+        }.apply()
     }
     LaunchedEffect(Unit) {
         slotFocusRequesters[0].requestFocus()
@@ -2572,7 +2599,7 @@ private fun HayTvMultiViewDialog(
                                             ExoPlayer.Builder(context).build().apply {
                                                 volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
                                                 setMediaItem(MediaItem.fromUri(it.streamUrl))
-                                                playWhenReady = true
+                                                playWhenReady = appInForeground
                                                 prepare()
                                             }
                                         }
@@ -2580,23 +2607,30 @@ private fun HayTvMultiViewDialog(
                                     LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex]) {
                                         streamPlayer?.volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
                                     }
-                                    LaunchedEffect(streamPlayer, tileError, tileRetryCount) {
+                                    LaunchedEffect(streamPlayer, appInForeground) {
+                                        streamPlayer?.playWhenReady = appInForeground
+                                    }
+                                    LaunchedEffect(streamPlayer, tileError, tileRetryCount, appInForeground) {
                                         val retryUrl = entry?.streamUrl
-                                        if (tileError && streamPlayer != null && retryUrl != null && tileRetryCount < 3) {
+                                        if (tileError && streamPlayer != null && retryUrl != null && tileRetryCount < 3 && appInForeground) {
                                             delay(1200L * (tileRetryCount + 1))
-                                            tileRetryCount += 1
-                                            tileError = false
-                                            tileBuffering = true
-                                            streamPlayer.setMediaItem(MediaItem.fromUri(retryUrl))
-                                            streamPlayer.playWhenReady = true
-                                            streamPlayer.prepare()
+                                            if (appInForeground) {
+                                                tileRetryCount += 1
+                                                tileError = false
+                                                tileBuffering = true
+                                                lastPositionMs = -1L
+                                                stalledSamples = 0
+                                                streamPlayer.setMediaItem(MediaItem.fromUri(retryUrl))
+                                                streamPlayer.playWhenReady = true
+                                                streamPlayer.prepare()
+                                            }
                                         }
                                     }
                                     LaunchedEffect(streamPlayer) {
                                         while (streamPlayer != null) {
                                             delay(10_000L)
                                             val activePlayer = streamPlayer ?: break
-                                            if (activePlayer.isPlaying && activePlayer.playbackState == Player.STATE_READY) {
+                                            if (appInForeground && activePlayer.isPlaying && activePlayer.playbackState == Player.STATE_READY) {
                                                 val position = activePlayer.currentPosition
                                                 if (lastPositionMs >= 0L && position <= lastPositionMs) {
                                                     stalledSamples += 1
@@ -2662,10 +2696,29 @@ private fun HayTvMultiViewDialog(
                                             modifier = Modifier.fillMaxSize()
                                         )
                                         if (tileError) {
-                                            Text("Yayın açılamadı", color = Color.White, fontSize = 12.sp,
+                                            Column(
                                                 modifier = Modifier.align(Alignment.Center)
-                                                    .background(Color(0xCC7A1824), RoundedCornerShape(6.dp))
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp))
+                                                    .background(Color(0xE67A1824), RoundedCornerShape(8.dp))
+                                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    if (tileRetryCount >= 3) "Yayın açılamadı • 3/3" else "Yeniden bağlanıyor • $tileRetryCount/3",
+                                                    color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                                                )
+                                                if (tileRetryCount >= 3) {
+                                                    TextButton(
+                                                        onClick = {
+                                                            tileRetryCount = 0
+                                                            tileBuffering = true
+                                                            lastPositionMs = -1L
+                                                            stalledSamples = 0
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                                                    ) { Text("Tekrar dene", color = Color.White, fontSize = 11.sp) }
+                                                }
+                                            }
                                         } else if (tileBuffering && entry != null) {
                                             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
