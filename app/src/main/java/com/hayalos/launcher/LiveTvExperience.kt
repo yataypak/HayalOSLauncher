@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import java.util.Locale
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
@@ -88,6 +89,7 @@ internal fun LiveTvExperience(
     var sourceError by remember { mutableStateOf("") }
     var catalogFilter by remember { mutableStateOf("Tümü") }
     var readyCategory by remember { mutableStateOf("Tümü") }
+    var readySearch by rememberSaveable { mutableStateOf("") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
     var pluginRepoInput by rememberSaveable { mutableStateOf("") }
@@ -689,8 +691,16 @@ internal fun LiveTvExperience(
                 )
             }
             if (showReadySourcePicker) {
-                val readyItems = LiveTvReadyCatalog.items.filter {
-                    readyCategory == "Tümü" || it.category == readyCategory
+                val readyItems = LiveTvReadyCatalog.items.filter { item ->
+                    val haystack = (item.title + " " + item.description + " " + item.category + " " + item.protocol).lowercase(Locale("tr", "TR"))
+                    val regionMatch = when (readyCategory) {
+                        "Türkiye" -> listOf("türkiye", "turkiye", "turkish", "turkey", "ulusal", "yerel").any { haystack.contains(it) }
+                        "Uluslararası" -> listOf("international", "global", "world", "dünya", "dunya", "europe", "usa", "uk").any { haystack.contains(it) }
+                        "Açık içerik" -> listOf("open", "free", "public", "ücretsiz", "ucretsiz", "açık", "acik").any { haystack.contains(it) }
+                        else -> true
+                    }
+                    (readyCategory == "Tümü" || readyCategory == "Eklenti depoları" || regionMatch) &&
+                        (readySearch.isBlank() || haystack.contains(readySearch.trim().lowercase(Locale("tr", "TR"))))
                 }
                 Dialog(
                     onDismissRequest = { showReadySourcePicker = false },
@@ -714,9 +724,17 @@ internal fun LiveTvExperience(
                                 Text("KAYNAK EKLE", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                                 Text("Hazır yayın listeleri ve kendi bağlantın tek pencerede", color = mutedText, fontSize = 9.sp)
                             }
+                            OutlinedTextField(
+                                value = readySearch,
+                                onValueChange = { readySearch = it },
+                                modifier = Modifier.width(if (compact) 150.dp else 245.dp).height(48.dp),
+                                singleLine = true,
+                                placeholder = { Text("Kaynak ara...", fontSize = 9.sp) },
+                                leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(16.dp)) }
+                            )
                             Text(
-                                if (readyCategory == "Eklenti depoları") "${savedPluginRepositories.size} KAYITLI DEPO"
-                                else "${LiveTvReadyCatalog.items.size} HAZIR KAYNAK",
+                                if (readyCategory == "Eklenti depoları") "${savedPluginRepositories.size} DEPO"
+                                else "${readyItems.size} KAYNAK",
                                 color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black
                             )
                             LiveAction("KAPAT", Icons.Rounded.Close, accent) { showReadySourcePicker = false }
@@ -732,13 +750,13 @@ internal fun LiveTvExperience(
                             ) {
                                 Text("KATEGORİLER", color = mutedText, fontSize = 8.sp, fontWeight = FontWeight.Black,
                                     letterSpacing = .7.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp))
-                                listOf("Tümü", "Canlı TV", "Filmler", "Diziler", "Eklenti depoları").forEach { category ->
+                                listOf("Tümü", "Türkiye", "Uluslararası", "Açık içerik", "Eklenti depoları").forEach { category ->
                                     LiveCategoryItem(
                                         category,
                                         when (category) {
-                                            "Canlı TV" -> Icons.Rounded.LiveTv
-                                            "Filmler" -> Icons.Rounded.Movie
-                                            "Diziler" -> Icons.Rounded.VideoLibrary
+                                            "Türkiye" -> Icons.Rounded.Flag
+                                            "Uluslararası" -> Icons.Rounded.Public
+                                            "Açık içerik" -> Icons.Rounded.Public
                                             "Eklenti depoları" -> Icons.Rounded.Extension
                                             else -> Icons.Rounded.Apps
                                         },
