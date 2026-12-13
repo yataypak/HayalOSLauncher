@@ -172,7 +172,8 @@ internal data class IptvProgram(
     val channelId: String,
     val title: String,
     val startMillis: Long,
-    val endMillis: Long
+    val endMillis: Long,
+    val sourceId: String = ""
 )
 
 internal data class IptvEntry(
@@ -1216,7 +1217,7 @@ private object IptvRepository {
                     val startMs = parseXmlTvDate(start)
                     val endMs = parseXmlTvDate(stop)
                     if (channel.isNotBlank() && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
-                        result.add(IptvProgram(channel, title, startMs, endMs))
+                        result.add(IptvProgram(channel, title, startMs, endMs, source.id))
                     }
                     channel = ""
                 }
@@ -1964,23 +1965,27 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
             selectedSeriesId = ""
             if (loaded.isEmpty()) error = "Kaynaklar yüklenemedi: " + failed.joinToString(", ")
             else if (entries.isEmpty()) error = "Kaynaklar açıldı ancak oynatılabilir içerik bulunamadı."
-            // Kısmen yüklenen kaynakların içeriklerini gizleme; başarısız olanlar listeyi engellemez.
-            val epgSource = if (sourceDisplayMode == "active") targets.firstOrNull() else currentSource
-            if (epgSource?.epgUrl?.isNotBlank() == true) {
-                epgStatus = "EPG rehberi yükleniyor…"
-                runCatching { IptvRepository.loadEpg(epgSource) }
-                    .onSuccess { programs ->
-                        epgPrograms = programs
-                        epgStatus = if (programs.isEmpty()) "EPG verisi bulunamadı" else "${programs.size} program rehbere yüklendi"
-                    }
-                    .onFailure {
-                        epgPrograms = emptyList()
-                        epgStatus = it.message ?: "EPG yüklenemedi"
-                    }
+            // Her başarılı IPTV kaynağının EPG'si kendi sourceId değeriyle birleştirilir.
+            // Böylece aynı tvg-id farklı sağlayıcılarda kullanılsa bile programlar karışmaz.
+            val epgTargets = loaded.map { it.first }.filter { it.epgUrl.isNotBlank() }
+            if (epgTargets.isNotEmpty()) {
+                epgStatus = "EPG rehberleri yükleniyor…"
+                val mergedPrograms = mutableListOf<IptvProgram>()
+                val epgFailures = mutableListOf<String>()
+                epgTargets.forEach { epgSource ->
+                    runCatching { IptvRepository.loadEpg(epgSource) }
+                        .onSuccess { mergedPrograms += it }
+                        .onFailure { epgFailures += epgSource.name }
+                }
+                epgPrograms = mergedPrograms.distinctBy { "${it.sourceId}|${it.channelId}|${it.startMillis}|${it.endMillis}" }
+                epgStatus = when {
+                    epgFailures.isEmpty() && mergedPrograms.isNotEmpty() -> "${mergedPrograms.size} program, ${epgTargets.size} kaynak rehbere yüklendi"
+                    mergedPrograms.isNotEmpty() -> "${mergedPrograms.size} program yüklendi; EPG alınamayan kaynaklar: ${epgFailures.joinToString(", ")}"
+                    else -> "EPG verisi alınamadı: ${epgFailures.joinToString(", ")}"
+                }
             } else {
                 epgPrograms = emptyList()
-                epgStatus = if (sourceDisplayMode == "active") "Bu kaynak için XMLTV / EPG adresi eklenmedi"
-                    else "Birden fazla kaynak görünümünde EPG bilgisi kaynak bazında gösterilir."
+                epgStatus = "Seçili IPTV kaynaklarında XMLTV / EPG adresi eklenmedi"
             }
             loading = false
         }
@@ -2713,8 +2718,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                 contentPadding = PaddingValues(bottom = 16.dp)) {
                                                 items(guideItems, key = { "epg-grid-${it.sourceId}-${it.id}" }) { channel ->
                                                     val channelPrograms = epgPrograms.filter { program ->
-                                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
-                                                            else program.channelId.equals(channel.name.trim(), true)) &&
+                                                        epgMatches(channel, program) &&
                                                             program.startMillis < dayEnd && program.endMillis > dayStart
                                                     }.sortedBy { it.startMillis }
                                                     Row(Modifier.fillMaxWidth().height(76.dp)
@@ -2809,22 +2813,19 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                 } ?: matching.firstOrNull()
                                 val featuredNow = featuredChannel?.let { channel ->
                                     epgPrograms.firstOrNull { program ->
-                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
-                                            else program.channelId.equals(channel.name.trim(), true)) &&
+                                        epgMatches(channel, program) &&
                                             liveClockMillis >= program.startMillis && liveClockMillis < program.endMillis
                                     }
                                 }
                                 val featuredNext = featuredChannel?.let { channel ->
                                     epgPrograms.filter { program ->
-                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
-                                            else program.channelId.equals(channel.name.trim(), true)) &&
+                                        epgMatches(channel, program) &&
                                             program.startMillis >= (featuredNow?.endMillis ?: liveClockMillis)
                                     }.minByOrNull { it.startMillis }
                                 }
                                 val featuredSchedule = featuredChannel?.let { channel ->
                                     epgPrograms.filter { program ->
-                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
-                                            else program.channelId.equals(channel.name.trim(), true)) &&
+                                        epgMatches(channel, program) &&
                                             program.endMillis > liveClockMillis - 30 * 60_000L &&
                                             program.startMillis < liveClockMillis + 4 * 60 * 60_000L
                                     }.sortedBy { it.startMillis }
@@ -2851,8 +2852,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                         it.id == channel.id && it.sourceId == channel.sourceId
                                                     } == true
                                                     val now = epgPrograms.firstOrNull { program ->
-                                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
-                                                            else program.channelId.equals(channel.name.trim(), true)) &&
+                                                        epgMatches(channel, program) &&
                                                             liveClockMillis >= program.startMillis && liveClockMillis < program.endMillis
                                                     }
                                                     FocusBox(
@@ -3053,8 +3053,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                                                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 items(guideChannels, key = { "timeline-${it.sourceId}-${it.id}" }) { channel ->
                                                     val channelPrograms = epgPrograms.filter { program ->
-                                                        (if (channel.epgId.isNotBlank()) program.channelId.equals(channel.epgId, true)
-                                                            else program.channelId.equals(channel.name.trim(), true)) &&
+                                                        epgMatches(channel, program) &&
                                                             program.endMillis > guideStart && program.startMillis < guideEnd
                                                     }.sortedBy { it.startMillis }
                                                     Row(Modifier.fillMaxWidth().height(43.dp),
@@ -3509,6 +3508,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
     }
 }
 
+private fun epgMatches(entry: IptvEntry, program: IptvProgram): Boolean =
+    (entry.sourceId.isBlank() || program.sourceId == entry.sourceId) &&
+        (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
+        else program.channelId.equals(entry.name.trim(), true))
+
 private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset: Int = 0): String {
     if (entry.kind != "live" || programs.isEmpty()) return ""
     val calendar = Calendar.getInstance().apply {
@@ -3522,8 +3526,7 @@ private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset
     calendar.add(Calendar.DAY_OF_YEAR, 1)
     val dayEnd = calendar.timeInMillis
     val matching = programs.filter {
-        ((entry.epgId.isNotBlank() && it.channelId.equals(entry.epgId, true)) ||
-            (entry.epgId.isBlank() && it.channelId.equals(entry.name.trim(), true))) &&
+        epgMatches(entry, it) &&
             it.startMillis < dayEnd && it.endMillis > dayStart
     }.sortedBy { it.startMillis }
     if (dayOffset == 0) {
@@ -4615,15 +4618,13 @@ private fun IptvPlayerScreen(
     }
     val currentEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, epgClockMillis) {
         if (entry.kind != "live") null else epgPrograms.firstOrNull { program ->
-            (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
-                else program.channelId.equals(entry.name.trim(), true)) &&
+            epgMatches(entry, program) &&
                 epgClockMillis >= program.startMillis && epgClockMillis < program.endMillis
         }
     }
     val nextEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, currentEpgProgram) {
         if (entry.kind != "live") null else epgPrograms.filter { program ->
-            (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
-                else program.channelId.equals(entry.name.trim(), true)) &&
+            epgMatches(entry, program) &&
                 program.startMillis >= (currentEpgProgram?.endMillis ?: epgClockMillis)
         }.minByOrNull { it.startMillis }
     }
@@ -5249,13 +5250,11 @@ private fun IptvPlayerScreen(
                             it.kind == "episode" && it.seriesId == item.seriesId
                         } else 0
                         val rowNowProgram = if (item.kind == "live") epgPrograms.firstOrNull { program ->
-                            (if (item.epgId.isNotBlank()) program.channelId.equals(item.epgId, true)
-                                else program.channelId.equals(item.name.trim(), true)) &&
+                            epgMatches(item, program) &&
                                 epgClockMillis >= program.startMillis && epgClockMillis < program.endMillis
                         } else null
                         val rowNextProgram = if (item.kind == "live") epgPrograms.filter { program ->
-                            (if (item.epgId.isNotBlank()) program.channelId.equals(item.epgId, true)
-                                else program.channelId.equals(item.name.trim(), true)) &&
+                            epgMatches(item, program) &&
                                 program.startMillis >= (rowNowProgram?.endMillis ?: epgClockMillis)
                         }.minByOrNull { it.startMillis } else null
                         FocusBox(
