@@ -2,8 +2,10 @@
 
 package com.hayalos.launcher
 
+import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import android.util.Rational
 import android.media.AudioManager
@@ -71,6 +73,15 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+
+private fun findPlayerActivity(context: Context): Activity? {
+    var current: Context? = context
+    while (current != null) {
+        if (current is Activity) return current
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return null
+}
 
 private fun formatModernPlayerTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0L) / 1000L
@@ -320,7 +331,7 @@ internal fun LiveTvCinemaPlayerModern(
     }
     fun enterPlayerPip() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val activity = context.findActivity()
+            val activity = findPlayerActivity(context)
             runCatching {
                 activity?.enterPictureInPictureMode(
                     PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
@@ -752,9 +763,16 @@ internal fun LiveTvCinemaPlayerModern(
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(channels.filter { it.kind == "live" }.take(100), key = { "epg-${it.sourceId}-${it.id}" }) { channel ->
-                        val channelKey = channel.epgId.ifBlank { channel.name.trim() }
-                        val channelNow = programs.firstOrNull { it.channelId.equals(channelKey, true) && nowMillis >= it.startMillis && nowMillis < it.endMillis }
-                        val channelNext = programs.filter { it.channelId.equals(channelKey, true) && it.startMillis >= (channelNow?.endMillis ?: nowMillis) }.minByOrNull { it.startMillis }
+                        // Aynı EPG kanal kimliği farklı kaynaklarda tekrar edebilir.
+                        // Önce kaynak kimliğini, ardından EPG kimliği/kanal adını eşleştir.
+                        val channelKey = channel.epgId.ifBlank { channel.id }
+                        val channelPrograms = programs.asSequence().filter { program ->
+                            (program.sourceId.isBlank() || channel.sourceId.isBlank() || program.sourceId.equals(channel.sourceId, true)) &&
+                                (program.channelId.equals(channelKey, true) || program.channelId.equals(channel.name.trim(), true))
+                        }.sortedBy { it.startMillis }.toList()
+                        val channelNow = channelPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
+                        val channelNext = channelPrograms.firstOrNull { it.startMillis >= (channelNow?.endMillis ?: nowMillis) }
+                        val upcomingPrograms = channelPrograms.filter { it.startMillis >= (channelNow?.endMillis ?: nowMillis) }.take(3)
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
                                 .background(if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(alpha = .18f) else Color.White.copy(alpha = .055f))
@@ -764,7 +782,20 @@ internal fun LiveTvCinemaPlayerModern(
                         ) {
                             Text(channel.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("ŞİMDİ  •  ${channelNow?.title ?: "Program bilgisi bulunamadı"}", color = accent, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("SONRA  •  ${channelNext?.title ?: "Program bilgisi yok"}", color = Color.White.copy(alpha = .65f), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("SONRA  •  ${channelNext?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(it.startMillis)) + "  " + it.title } ?: "Program bilgisi yok"}",
+                                color = Color.White.copy(alpha = .72f), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (upcomingPrograms.isNotEmpty()) {
+                                Spacer(Modifier.height(3.dp))
+                                upcomingPrograms.forEach { scheduled ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(scheduled.startMillis)),
+                                            color = accent.copy(alpha = .9f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(scheduled.title, color = Color.White.copy(alpha = .62f), fontSize = 7.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
                             if (channelNow != null && channelNow.endMillis > channelNow.startMillis) {
                                 val progress = ((nowMillis - channelNow.startMillis).toFloat() / (channelNow.endMillis - channelNow.startMillis).toFloat()).coerceIn(0f, 1f)
                                 Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .15f))) {
