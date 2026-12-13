@@ -25,6 +25,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.key.*
@@ -216,6 +217,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var quickMenuDialog by remember { mutableStateOf(false) }
     var backupDialog by remember { mutableStateOf(false) }
     var multiViewDialog by remember { mutableStateOf(false) }
+    var phoneRemoteDialog by remember { mutableStateOf(false) }
+    var phoneRemoteUrl by remember { mutableStateOf("") }
+    var phoneRemoteError by remember { mutableStateOf("") }
     var resumeAfterMultiView by remember { mutableStateOf(false) }
     var backupPassphrase by remember { mutableStateOf("") }
     var backupStatus by remember { mutableStateOf("") }
@@ -730,6 +734,30 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     val onEpisodeEnded = rememberUpdatedState {
         if (currentChannel?.kind == "episode") stepChannel(1)
     }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.commands.collect { action ->
+            when (action) {
+                "up" -> if (mediaMode == "live") stepChannel(-1) else adjustVolume(.05f)
+                "down" -> if (mediaMode == "live") stepChannel(1) else adjustVolume(-.05f)
+                "left" -> if (mediaMode == "live") stepChannel(-1) else seekBy(-10_000L)
+                "right" -> if (mediaMode == "live") stepChannel(1) else seekBy(10_000L)
+                "ok" -> {
+                    if (controlsVisible) {
+                        val target = shownChannels.getOrNull(browseChannelIndex)
+                        if (target != null && (target.id != currentChannel?.id || target.sourceId != currentChannel?.sourceId)) selectChannel(target)
+                        else controlsVisible = false
+                    } else controlsVisible = true
+                }
+                "back" -> handlePlayerBack()
+                "menu" -> { controlsVisible = true; quickMenuDialog = true }
+                "vol_up" -> adjustVolume(.05f)
+                "vol_down" -> adjustVolume(-.05f)
+                "play_pause" -> if (player.isPlaying) player.pause() else player.play()
+            }
+        }
+    }
+    DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.stop() } }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -1738,6 +1766,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 TextButton(onClick = { quickMenuDialog = false; sourceListDialog = true }) { Text("Kaynak seç") }
                 TextButton(onClick = { quickMenuDialog = false; historyDialog = true }) { Text("İzleme geçmişi") }
                 TextButton(onClick = { quickMenuDialog = false; backupDialog = true; backupStatus = "" }) { Text("Kaynak ve favori yedekleme") }
+                TextButton(onClick = { quickMenuDialog = false; phoneRemoteDialog = true; phoneRemoteError = "" }) { Text("Telefonu kumanda olarak kullan • QR") }
                 TextButton(onClick = {
                     quickMenuDialog = false
                     runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
@@ -1749,6 +1778,33 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }) { Text("Altyazı ve ses") }
             } },
             confirmButton = { TextButton(onClick = { quickMenuDialog = false }) { Text("Kapat") } }
+        )
+        if (phoneRemoteDialog) AlertDialog(
+            onDismissRequest = { phoneRemoteDialog = false; phoneRemoteUrl = ""; HayTvPhoneRemote.stop() },
+            containerColor = Color(0xFF171522),
+            title = { Text("Telefon kumandası", color = Color.White) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Telefon ve TV aynı Wi-Fi ağına bağlı olmalı. QR kodu telefon kamerasıyla okut.", color = HayTextMuted, fontSize = 12.sp)
+                    if (phoneRemoteUrl.isNotBlank()) {
+                        val qr = remember(phoneRemoteUrl) { HayTvPhoneRemote.qrCode(phoneRemoteUrl) }
+                        Image(bitmap = qr.asImageBitmap(), contentDescription = "Telefon kumandası QR kodu", modifier = Modifier.size(220.dp))
+                        Text(phoneRemoteUrl.substringBefore("?"), color = Color(0xFFBDA4FF), fontSize = 11.sp)
+                    }
+                    if (phoneRemoteError.isNotBlank()) Text(phoneRemoteError, color = Color(0xFFFFA0A0), fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = {
+                        phoneRemoteError = ""
+                        runCatching { HayTvPhoneRemote.start().first }
+                            .onSuccess { phoneRemoteUrl = it }
+                            .onFailure { phoneRemoteError = it.message ?: "Telefon kumandası başlatılamadı." }
+                    }) { Text(if (phoneRemoteUrl.isBlank()) "Eşleştir / QR oluştur" else "QR yenile") }
+                    TextButton(onClick = { phoneRemoteDialog = false; phoneRemoteUrl = ""; HayTvPhoneRemote.stop() }) { Text("Kapat") }
+                }
+            }
         )
         if (multiViewDialog) HayTvMultiViewDialog(
             entries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() },
