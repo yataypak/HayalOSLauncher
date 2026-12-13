@@ -313,7 +313,8 @@ jobs:
             sleep $((ATTEMPT * 10))
           done
           if [ "$UPDATED" != true ]; then
-            echo "::warning::Sabit APK bağlantısı güncellenemedi; Actions artifact korundu."
+            echo "::warning::Sabit APK bağlantısı güncellenemedi; Actions artifact korundu. Eski APK için yeni sürüm metaverisi yayımlanmayacak."
+            exit 0
           fi
           # Refresh alias metadata only after the versioned signed release and APK exist.
           TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
