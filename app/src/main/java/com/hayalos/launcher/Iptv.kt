@@ -140,6 +140,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.StringReader
 import java.net.HttpURLConnection
 import java.text.SimpleDateFormat
@@ -5693,8 +5694,123 @@ private fun IptvPlayerScreen(
 
 
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
-internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): List<IptvEntry> =
-    IptvRepository.load(context, source)
+internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): List<IptvEntry> {
+    val entries = IptvRepository.load(context, source)
+    return HayTvLogoCatalog.enrich(context, entries)
+}
+
+/**
+ * Fills missing playlist logos from the public IPTV-ORG channel/logo catalog.
+ * The catalog is cached on disk for seven days; source logos always take precedence.
+ * Unknown/private channels keep the player's designed initials fallback rather than a broken image.
+ */
+private object HayTvLogoCatalog {
+    private const val CACHE_MAX_AGE = 7L * 24L * 60L * 60L * 1000L
+    private const val MAX_CATALOG_BYTES = 12 * 1024 * 1024
+    @Volatile private var logoByChannel: Map<String, String>? = null
+    @Volatile private var channelByName: Map<String, String>? = null
+
+    suspend fun enrich(context: Context, entries: List<IptvEntry>): List<IptvEntry> =
+        withContext(Dispatchers.IO) {
+            if (entries.none { it.kind == "live" && it.logo.isBlank() }) return@withContext entries
+            val index = runCatching { loadIndex(context) }.getOrNull()
+                ?: return@withContext entries
+            entries.map { entry ->
+                if (entry.kind != "live" || entry.logo.isNotBlank()) return@map entry
+                val epgId = entry.epgId.trim()
+                val channelId = epgId.substringBefore("@").takeIf { it.isNotBlank() }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it] }
+                val feedKey = if (epgId.contains("@")) epgId else ""
+                val logo = (if (feedKey.isNotBlank()) index.first[feedKey] else null)
+                    ?: channelId?.let { index.first[it] }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it]?.let(index.first::get) }
+                if (logo.isNullOrBlank()) entry else entry.copy(logo = logo)
+            }
+        }
+
+    private fun loadIndex(context: Context): Pair<Map<String, String>, Map<String, String>> {
+        logoByChannel?.let { logos -> channelByName?.let { names -> return logos to names } }
+        val channelsText = cachedCatalog(context, "channels.json", "https://iptv-org.github.io/api/channels.json")
+        val logosText = cachedCatalog(context, "logos.json", "https://iptv-org.github.io/api/logos.json")
+        val names = HashMap<String, String>()
+        val channels = JSONArray(channelsText)
+        for (i in 0 until channels.length()) {
+            val item = channels.optJSONObject(i) ?: continue
+            val id = item.optString("id").trim()
+            if (id.isBlank()) continue
+            nameKeys(item.optString("name")).forEach { names.putIfAbsent(it, id) }
+            val aliases = item.optJSONArray("alt_names") ?: JSONArray()
+            for (j in 0 until aliases.length()) nameKeys(aliases.optString(j)).forEach { names.putIfAbsent(it, id) }
+        }
+        data class Candidate(val url: String, val inUse: Boolean, val format: String, val area: Int)
+        val candidates = HashMap<String, MutableList<Candidate>>()
+        val logos = JSONArray(logosText)
+        for (i in 0 until logos.length()) {
+            val item = logos.optJSONObject(i) ?: continue
+            val channel = item.optString("channel").trim()
+            val url = item.optString("url").trim()
+            val format = item.optString("format").uppercase(Locale.ROOT)
+            if (channel.isBlank() || !url.startsWith("https://", true)) continue
+            if (format !in setOf("PNG", "JPEG", "JPG", "WEBP", "GIF", "AVIF", "APNG")) continue
+            val feed = item.optString("feed").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+            val key = if (feed.isBlank()) channel else "$channel@$feed"
+            candidates.getOrPut(key) { mutableListOf() }.add(
+                Candidate(url, item.optBoolean("in_use", false), format,
+                    kotlin.math.abs(512 - item.optInt("width", 512)) + kotlin.math.abs(512 - item.optInt("height", 512)))
+            )
+        }
+        val selected = candidates.mapValues { (_, list) ->
+            list.sortedWith(compareByDescending<Candidate> { it.inUse }
+                .thenBy { if (it.format == "PNG" || it.format == "WEBP") 0 else 1 }
+                .thenBy { it.area }).first().url
+        }
+        logoByChannel = selected
+        channelByName = names
+        return selected to names
+    }
+
+    private fun cachedCatalog(context: Context, fileName: String, address: String): String {
+        val directory = File(context.cacheDir, "haytv-logo-catalog").apply { mkdirs() }
+        val file = File(directory, fileName)
+        if (file.isFile && System.currentTimeMillis() - file.lastModified() <= CACHE_MAX_AGE) {
+            return file.readText(Charsets.UTF_8)
+        }
+        return try {
+            val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "HayalOS-HayTv/1")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val responseCode = connection.responseCode
+                require(responseCode == HttpURLConnection.HTTP_OK) {
+                    "Kanal logo kataloğu alınamadı (HTTP $responseCode)."
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                require(bytes.size in 2..MAX_CATALOG_BYTES) { "Kanal logo kataloğu boyutu geçersiz." }
+                file.writeBytes(bytes)
+                bytes.toString(Charsets.UTF_8)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (error: Exception) {
+            if (file.isFile && file.length() in 2..MAX_CATALOG_BYTES.toLong()) file.readText(Charsets.UTF_8)
+            else throw error
+        }
+    }
+
+    private fun nameKeys(value: String): List<String> {
+        val normalized = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "")
+        if (normalized.isBlank()) return emptyList()
+        val trimmed = normalized.replace(Regex("(uhd|fhd|hd|4k)$"), "")
+        return listOf(normalized, trimmed).distinct()
+    }
+}
 
 
 /** HayTv Player için XMLTV program rehberi yükleyicisi. */
