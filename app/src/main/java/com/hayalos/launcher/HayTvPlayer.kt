@@ -1129,7 +1129,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val infoPanelWidth = maxWidth * 0.225f
         val infoPanelHeight = maxHeight * 0.29f
         val infoPanelAlignment = Alignment.TopStart
-        val cardHeight = screenHeight * 0.14f
+        val cardHeight = screenHeight * 0.07f
         val categoryHeight = maxHeight * 0.068f
         val bottomBarHeight = maxHeight * 0.08f
 
@@ -1246,17 +1246,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         // Centered, compact horizontal information strip; keeps the picture unobstructed.
         Box(
-            Modifier.align(Alignment.Center)
-                .fillMaxWidth(if (wide) 0.66f else 0.78f)
-                .height(if (wide) 82.dp else 62.dp)
+            Modifier.align(Alignment.TopCenter)
+                .padding(top = topBarHeight + 7.dp)
+                .fillMaxWidth(if (wide) 0.33f else 0.39f)
+                .height(if (wide) 41.dp else 31.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xD9161723))
                 .border(1.dp, HayPurpleBright.copy(alpha = .42f), RoundedCornerShape(18.dp))
-                .padding(horizontal = if (wide) 18.dp else 10.dp, vertical = 7.dp)
+                .padding(horizontal = if (wide) 9.dp else 5.dp, vertical = 3.dp)
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 8.dp)) {
-                Box(Modifier.size(if (wide) 52.dp else 38.dp).clip(RoundedCornerShape(10.dp))
+                Box(Modifier.size(if (wide) 26.dp else 19.dp).clip(RoundedCornerShape(7.dp))
                     .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
                     if (!currentChannel?.logo.isNullOrBlank()) {
                         AsyncImage(model = currentChannel?.logo, contentDescription = currentChannel?.name,
@@ -1266,14 +1267,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(currentChannel?.name ?: "İçerik seçin", color = Color.White,
-                        fontSize = if (wide) 15.sp else 10.sp, fontWeight = FontWeight.Bold,
+                        fontSize = if (wide) 8.sp else 6.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         listOfNotNull(
                             currentChannel?.group?.takeIf { it.isNotBlank() },
                             if (isLiveContent) currentProgram?.title ?: "CANLI YAYIN" else currentChannel?.releaseYear?.takeIf { it.isNotBlank() }
                         ).joinToString("  •  ").ifBlank { playbackError.ifBlank { "HayalOS Player" } },
-                        color = HayTextMuted, fontSize = if (wide) 11.sp else 8.sp,
+                        color = HayTextMuted, fontSize = if (wide) 6.sp else 5.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -1284,7 +1285,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         isLiveContent -> if ((currentChannel?.let { hayIsRadioEntry(it) } == true)) "RADYO" else "CANLI TV"
                         mediaMode == "movie" -> "FİLM"
                         else -> "DİZİ"
-                    }, color = Color.White, fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Black)
+                    }, color = Color.White, fontSize = if (wide) 6.sp else 5.sp, fontWeight = FontWeight.Black)
                 }
             }
         }
@@ -1424,7 +1425,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     var remoteFocused by remember(entry.id) { mutableStateOf(false) }
                     Row(
                         Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
-                            .fillMaxWidth().height(if (wide) 48.dp else 42.dp)
+                            .fillMaxWidth().height(if (wide) 24.dp else 21.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0x99131822))
                             .border(if (remoteFocused) 2.dp else if (selected) 1.5.dp else .6.dp, if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.12f), RoundedCornerShape(10.dp))
@@ -1432,7 +1433,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             .clickable { selectChannel(absoluteIndex) }.focusable().padding(horizontal = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(if (wide) 34.dp else 27.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(if (wide) 18.dp else 16.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
                             Text(entry.name.trim().take(1).uppercase(Locale("tr", "TR")), color = Color.White, fontWeight = FontWeight.Black)
                             if (entry.logo.isNotBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                         }
@@ -1509,9 +1510,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomBarHeight)
                 .background(Brush.verticalGradient(listOf(Color(0xAA07080C), Color(0xF507080C))))
                 .padding(horizontal = horizontal, vertical = 3.dp)
-                .horizontalScroll(rememberScrollState()),
+                .then(if (wide) Modifier else Modifier.horizontalScroll(rememberScrollState())),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 3.dp)
+            horizontalArrangement = if (wide) Arrangement.SpaceBetween else Arrangement.spacedBy(3.dp)
         ) {
             IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(if (wide) 46.dp else 34.dp)) {
                 Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(if (wide) 34.dp else 24.dp))
@@ -2543,8 +2544,7 @@ private fun PlayerBottomControls(
     live: Boolean = true
 ) {
     Row(
-        Modifier.width(if (wide) 390.dp else 230.dp)
-            .horizontalScroll(rememberScrollState()),
+        Modifier.wrapContentWidth(),
         horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
