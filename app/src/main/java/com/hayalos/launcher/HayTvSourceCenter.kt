@@ -167,7 +167,7 @@ internal fun HayTvSourceCenter(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            listOf("Tümü", "Türkiye", "Uluslararası", "Açık içerik", "Topluluk listeleri").forEach { item ->
+                            listOf("Tümü", "Türkiye", "Uluslararası", "Açık içerik").forEach { item ->
                                 FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item, fontSize = 9.sp) },
                                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF5C3E9E), selectedLabelColor = Color.White, labelColor = muted))
                             }
