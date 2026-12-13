@@ -1986,6 +1986,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         )
         if (multiViewDialog) HayTvMultiViewDialog(
             entries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() },
+            favoriteEntries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
             initialEntry = currentChannel?.takeIf { it.kind == "live" },
             sourceNames = sources.associate { it.id to it.name },
             onClose = {
@@ -2359,6 +2360,7 @@ private fun timeLabel(milliseconds: Long): String {
 @Composable
 private fun HayTvMultiViewDialog(
     entries: List<IptvEntry>,
+    favoriteEntries: List<IptvEntry>,
     initialEntry: IptvEntry?,
     sourceNames: Map<String, String>,
     onClose: () -> Unit
@@ -2399,6 +2401,7 @@ private fun HayTvMultiViewDialog(
                                 val entry = entries.firstOrNull { entryKey(it) == selectedId }
                                 var menuOpen by remember { mutableStateOf(false) }
                                 var pickerSearch by remember { mutableStateOf("") }
+                                var pickerFavoritesOnly by remember { mutableStateOf(false) }
                                 var slotFocused by remember { mutableStateOf(false) }
                                 var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
                                 var tileBuffering by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(entry != null) }
@@ -2473,7 +2476,7 @@ private fun HayTvMultiViewDialog(
                                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                         ) { Text("×", color = Color(0xFFFF8A8A), fontSize = 16.sp) }
                                     }
-                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = "" }) {
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = ""; pickerFavoritesOnly = false }) {
                                         androidx.compose.material3.OutlinedTextField(
                                             value = pickerSearch,
                                             onValueChange = { pickerSearch = it },
@@ -2481,7 +2484,13 @@ private fun HayTvMultiViewDialog(
                                             singleLine = true,
                                             placeholder = { Text("Kanal veya kaynak ara") }
                                         )
-                                        entries.asSequence()
+                                        FilterChip(
+                                            selected = pickerFavoritesOnly,
+                                            onClick = { pickerFavoritesOnly = !pickerFavoritesOnly },
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            label = { Text("★ Favoriler (${favoriteEntries.size})") }
+                                        )
+                                        (if (pickerFavoritesOnly) favoriteEntries else entries).asSequence()
                                             .filter { candidate ->
                                                 val candidateKey = entryKey(candidate)
                                                 val available = candidateKey == selectedId || selectedIds.withIndex().none { (otherIndex, otherKey) ->
@@ -2503,6 +2512,7 @@ private fun HayTvMultiViewDialog(
                                                         focusedSlot = slotIndex
                                                         menuOpen = false
                                                         pickerSearch = ""
+                                                        pickerFavoritesOnly = false
                                                         slotFocusRequesters[slotIndex].requestFocus()
                                                     }
                                                 )
