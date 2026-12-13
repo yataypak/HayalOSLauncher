@@ -614,7 +614,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "recent" -> RecentAppsPage(ui) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
-                "su" -> SuAssistantPage(ui.apps, ui.open, { target -> page = target }) { page = "home" }
                 "store" -> HayStorePage { page = "home" }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
@@ -625,7 +624,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "haytv" -> HayTvPlayerPage(onBack = { pendingWebStream = ""; page = "home" }, initialStreamUrl = pendingWebStream)
-                "haytv-web" -> HayTvWebBrowserPage(onBack = { page = "home" }, onOpenInPlayer = { streamUrl -> pendingWebStream = streamUrl; page = "haytv" })
                 "permissions" -> PermissionCenterPage(ui) { page = permissionReturnPage }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
