@@ -1627,7 +1627,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         10 -> listOf(
             SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem erişimlerini tek ekrandan yönet", "Yönet") { ui.go("permissions") },
-            SRow("Mikrofon izni", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "SU sesli komutları için izin verildi" else "Sesli komutlar için izin gerekiyor", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
+            SRow("Mikrofon izni", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Canlı altyazı için mikrofon izni verildi" else "Canlı altyazı için mikrofon izni gerekiyor", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
                 val activity = ctx.findActivity()
                 if (activity != null) activity.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4311)
                 else ui.go("permissions")
