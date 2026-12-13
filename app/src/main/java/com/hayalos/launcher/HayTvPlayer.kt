@@ -2557,7 +2557,14 @@ private fun HayTvMultiViewDialog(
                                             }
                                         }
                                         IconButton(
-                                            onClick = { slotRefreshGenerations[slotIndex]++ },
+                                            onClick = {
+                                                tileError = false
+                                                tileBuffering = entry != null
+                                                tileRetryCount = 0
+                                                stalledSamples = 0
+                                                lastPositionMs = -1L
+                                                slotRefreshGenerations[slotIndex]++
+                                            },
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Icon(Icons.Rounded.Refresh, "Bu pencerenin yayınını yenile", tint = HayPurpleBright, modifier = Modifier.size(17.dp))
