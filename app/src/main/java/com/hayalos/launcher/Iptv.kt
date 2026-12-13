@@ -863,7 +863,7 @@ private object IptvRepository {
                 org.xmlpull.v1.XmlPullParser.END_TAG -> {
                     if (parser.name.equals("e2service", true) && currentReference.isNotBlank()) {
                         val embedded = Regex("""(?i)https?%3a(?:%2f|/)(?:%2f|/)[^\s]+|https?://[^\s]+""")
-                            .find(currentReference)?.value?.let(Uri::decode)
+                            .find(currentReference)?.value?.let { Uri.decode(it) }
                         val stream = embedded?.takeIf {
                             val uri = runCatching { Uri.parse(it) }.getOrNull()
                             uri != null && (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !uri.host.isNullOrBlank()
