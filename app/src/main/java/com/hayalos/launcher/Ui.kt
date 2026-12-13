@@ -133,7 +133,7 @@ fun FocusBox(
     var pressed by remember { mutableStateOf(false) }
     val h = LocalHues.current
     val isTvOs = LocalTheme.current.id == "tvos26"
-    val surfaceShape = if (isTvOs) RoundedCornerShape(20.dp) else shape
+    val surfaceShape = shape
     val context = LocalContext.current
     val focusPrefs = remember(context) { context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE) }
     val focusStyle = focusPrefs.getInt("style", 0).coerceIn(0, 2)
@@ -142,10 +142,8 @@ fun FocusBox(
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 150 else 110), label = "focusScale")
     val focusAlpha = listOf(0.12f, 0.20f, 0.28f)[focusIntensity]
     val fill = when {
-        focused && isTvOs -> themeColor(Color(0xCC6685A8), LocalTheme.current)
         focused && focusStyle == 1 -> h.a.copy(alpha = focusAlpha)
         focused -> h.a.copy(alpha = focusAlpha * 0.48f)
-        selected && isTvOs -> themeColor(Color(0x664D9CE8), LocalTheme.current)
         selected -> h.a.copy(alpha = 0.20f)
         isTvOs -> themeColor(Color(0x553B4B62), LocalTheme.current)
         else -> if (LocalTheme.current.isBaseVisualTheme()) Ink.glass else themeColor(Ink.glass, LocalTheme.current)
