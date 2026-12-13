@@ -1875,16 +1875,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         ToolAction(Icons.Rounded.History, "İzleme geçmişi", "Son izlenen içerikler") { historyDialog = true }
                         if (mediaMode == "live") ToolAction(Icons.Rounded.LiveTv, "EPG rehberi", "Yayın akışı ve programlar") { epgDialog = true }
                         ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
-                        if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-                            ToolAction(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", "Diğer uygulamaların üzerinde izleyin") {
-                                controlsVisible = false
-                                runCatching {
-                                    (context as? Activity)?.enterPictureInPictureMode(
-                                        PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
-                                    )
-                                }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
-                            }
-                        }
                     }
                     Divider(color = Color.White.copy(.12f))
                     Text("KUMANDA: MENU / INFO tuşuyla aç-kapat", color = HayTextMuted, fontSize = 9.sp,
