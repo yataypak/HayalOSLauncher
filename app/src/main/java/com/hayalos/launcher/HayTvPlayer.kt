@@ -475,6 +475,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 program.startMillis > System.currentTimeMillis()
         }
         .minByOrNull { it.startMillis }
+    val guideProgramItems = remember(programs, currentChannel?.id, currentChannel?.epgId, clock, currentProgram) {
+        val now = System.currentTimeMillis()
+        programs.filter { program ->
+            isLiveContent && currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true &&
+                program.endMillis > now
+        }.sortedBy { it.startMillis }.take(4)
+    }
 
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
         if (mediaMode == "live" || mediaMode == "radio") {
@@ -1371,15 +1378,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f), fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 }
             }
-            if (mediaMode == "live") TopCircle(Icons.Rounded.LiveTv, "EPG yayın akışı", wide) { epgDialog = true }
-            if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) TopCircle(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide) {
-                controlsVisible = false
-                runCatching {
-                    (context as? Activity)?.enterPictureInPictureMode(
-                        PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
-                    )
-                }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
-            }
         }
 
         // Less-used player actions live in a compact drawer attached to the left edge.
@@ -1422,51 +1420,59 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
 
-        // Centered, compact horizontal information strip; keeps the picture unobstructed.
+        // İnce, geniş EPG şeridi: mevcut program ve sıradaki üç program.
         Box(
             Modifier.align(Alignment.TopCenter)
-                .padding(top = topBarHeight + 7.dp)
-                .fillMaxWidth(if (wide) 0.33f else 0.39f)
-                .height(if (wide) 41.dp else 31.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .padding(top = topBarHeight + 5.dp, start = horizontal + 42.dp, end = horizontal + 42.dp)
+                .fillMaxWidth()
+                .height(if (wide) 44.dp else 38.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xD9161723))
-                .border(1.dp, HayPurpleBright.copy(alpha = .42f), RoundedCornerShape(18.dp))
-                .padding(horizontal = if (wide) 9.dp else 5.dp, vertical = 3.dp)
+                .border(1.dp, HayPurpleBright.copy(alpha = .38f), RoundedCornerShape(12.dp))
+                .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = 3.dp)
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 8.dp)) {
-                Box(Modifier.size(if (wide) 26.dp else 19.dp).clip(RoundedCornerShape(7.dp))
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)) {
+                Box(Modifier.size(if (wide) 34.dp else 26.dp).clip(RoundedCornerShape(7.dp))
                     .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
-                    if (!currentChannel?.logo.isNullOrBlank()) {
-                        AsyncImage(model = currentChannel?.logo, contentDescription = currentChannel?.name,
-                            contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(3.dp))
-                    } else Icon(if (mediaMode == "movie" || mediaMode == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
-                        null, tint = HayPurpleBright, modifier = Modifier.size(if (wide) 26.dp else 20.dp))
+                    val logoUrl = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
+                    if (logoUrl.isNotBlank()) AsyncImage(model = logoUrl, contentDescription = currentChannel?.name,
+                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(2.dp))
+                    else Icon(if (mediaMode == "movie" || mediaMode == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
+                        null, tint = HayPurpleBright, modifier = Modifier.size(if (wide) 24.dp else 18.dp))
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.width(if (wide) 112.dp else 72.dp), verticalArrangement = Arrangement.Center) {
                     Text(currentChannel?.name ?: "İçerik seçin", color = Color.White,
-                        fontSize = if (wide) 8.sp else 6.sp, fontWeight = FontWeight.Bold,
+                        fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOfNotNull(
-                            currentChannel?.group?.takeIf { it.isNotBlank() },
-                            if (isLiveContent) {
-                                if (currentChannel?.let(::hayIsRadioEntry) == true) radioNowPlaying.ifBlank { currentChannel?.description ?: "RADYO YAYINI" }
-                                else currentProgram?.title ?: "CANLI YAYIN"
-                            } else currentChannel?.releaseYear?.takeIf { it.isNotBlank() }
-                        ).joinToString("  •  ").ifBlank { playbackError.ifBlank { "HayalOS Player" } },
-                        color = HayTextMuted, fontSize = if (wide) 6.sp else 5.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
+                    Text(if (isLiveContent) "YAYIN AKIŞI" else mediaMode.uppercase(Locale.ROOT),
+                        color = HayTextMuted, fontSize = if (wide) 7.sp else 6.sp, maxLines = 1)
                 }
-                Box(Modifier.clip(CircleShape)
-                    .background(if (isLiveContent) Color(0xFFD92F50) else HayPurple.copy(.9f))
-                    .padding(horizontal = if (wide) 12.dp else 8.dp, vertical = 5.dp)) {
-                    Text(when {
-                        isLiveContent -> if ((currentChannel?.let { hayIsRadioEntry(it) } == true)) "RADYO" else "CANLI TV"
-                        mediaMode == "movie" -> "FİLM"
-                        else -> "DİZİ"
-                    }, color = Color.White, fontSize = if (wide) 6.sp else 5.sp, fontWeight = FontWeight.Black)
+                if (isLiveContent) {
+                    val shownGuide = guideProgramItems.take(4)
+                    repeat(4) { index ->
+                        val program = shownGuide.getOrNull(index)
+                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                            Text(
+                                when {
+                                    program == null -> if (index == 0) "ŞİMDİ" else "SONRAKİ"
+                                    program.startMillis <= System.currentTimeMillis() -> "ŞİMDİ"
+                                    else -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis))
+                                },
+                                color = if (index == 0) HayPurpleBright else HayTextMuted,
+                                fontSize = if (wide) 7.sp else 5.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                            )
+                            Text(program?.title ?: if (index == 0) currentProgram?.title ?: "Program bilgisi yok" else "Program bilgisi yok",
+                                color = Color.White, fontSize = if (wide) 9.sp else 7.sp,
+                                fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                } else {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                        Text(currentChannel?.name ?: "İçerik", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(playbackError.ifBlank { currentChannel?.releaseYear ?: "HayalOS Player" }, color = HayTextMuted, fontSize = 7.sp, maxLines = 1)
+                    }
                 }
             }
         }
