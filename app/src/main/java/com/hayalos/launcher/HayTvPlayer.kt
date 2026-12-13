@@ -2172,6 +2172,18 @@ private fun PlayerBottomControls(
         horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(Icons.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = .9f),
+            modifier = Modifier.size(if (wide) 17.dp else 13.dp))
+        Slider(
+            value = volume.coerceIn(0f, 1f),
+            onValueChange = onVolumeChange,
+            modifier = Modifier.width(if (wide) 58.dp else 38.dp).height(24.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = HayPurpleBright,
+                inactiveTrackColor = Color.White.copy(alpha = .24f)
+            )
+        )
         if (live) PlayerBottomIcon(Icons.Rounded.ViewQuilt, "Çoklu ekran", wide, onMultiView)
         PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
         PlayerBottomIcon(Icons.Rounded.Tv, "Görüntü oranı", wide, onAspect)
