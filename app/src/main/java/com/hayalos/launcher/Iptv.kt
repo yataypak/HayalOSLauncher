@@ -170,6 +170,23 @@ internal data class IptvSource(
     val timeoutSeconds: Int = 20
 )
 
+/** HayalOS'un M3U kullanmayan yerleşik Türkiye TV ve radyo katalogları. */
+internal val HAYALOS_BUILTIN_IPTV_SOURCES = listOf(
+    IptvSource(
+        id = "hayalos-builtin-nexus-tr",
+        name = "HayalOS • Türkiye TV + EPG",
+        type = "nexus",
+        address = "https://dearbulut.github.io/iptv/api/v1/by-country/tr.json",
+        epgUrl = "https://dearbulut.github.io/iptv/epg/tr.xml"
+    ),
+    IptvSource(
+        id = "hayalos-builtin-radio-tr",
+        name = "HayalOS • Türkiye Radyo",
+        type = "radio-browser",
+        address = "https://de1.api.radio-browser.info/json/stations/search?countrycode=TR"
+    )
+)
+
 internal data class IptvProgram(
     val channelId: String,
     val title: String,
@@ -269,6 +286,176 @@ internal object RadioBrowserCatalog {
             cachedAt = now
         }
         parsed.ifEmpty { cachedEntries }
+    }
+}
+
+/**
+ * Türkiye TV kataloğu: IPTV Nexus'un JSON API'sinden kanal, akış sağlığı ve logo alınır.
+ * M3U indirilmez. EPG, aynı API'nin XMLTV rehberinden ve kanal adı eşleştirmeli
+ * Türkiye XMLTV yedeğinden birleştirilir.
+ */
+internal object IptvNexusCatalog {
+    private const val EPG_FALLBACK_URL = "https://raw.githubusercontent.com/ahmethascelik/epghost/main/xmltv.xml"
+    private const val CACHE_MS = 6L * 60L * 60L * 1000L
+    @Volatile private var cachedAt = 0L
+    @Volatile private var cachedEntries: List<IptvEntry> = emptyList()
+    @Volatile private var cachedEpgAt = 0L
+    @Volatile private var cachedPrograms: List<IptvProgram> = emptyList()
+
+    private fun categoryLabel(raw: String): String = when (raw.lowercase(Locale.ROOT)) {
+        "news" -> "Haber"
+        "sports" -> "Spor"
+        "movies" -> "Film"
+        "series" -> "Dizi"
+        "documentary" -> "Belgesel"
+        "kids" -> "Çocuk"
+        "music" -> "Müzik"
+        "business" -> "Ekonomi"
+        "general" -> "Ulusal"
+        "religious" -> "Dini"
+        "auto" -> "Otomobil"
+        else -> raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("tr", "TR")) else it.toString() }
+    }
+
+    private fun parseChannels(body: String): List<IptvEntry> {
+        val root = JSONArray(body)
+        return buildList {
+            for (i in 0 until root.length()) {
+                val channel = root.optJSONObject(i) ?: continue
+                val channelId = channel.optString("id").trim()
+                val name = channel.optString("name").trim()
+                if (channelId.isBlank() || name.isBlank()) continue
+                val streams = channel.optJSONArray("streams") ?: continue
+                val candidates = (0 until streams.length()).mapNotNull { streams.optJSONObject(it) }
+                val stream = candidates.firstOrNull { item ->
+                    item.optString("url").startsWith("https://", true) &&
+                        item.optJSONObject("health")?.optString("status") == "online"
+                } ?: candidates.firstOrNull { item ->
+                    val url = item.optString("url")
+                    (url.startsWith("https://", true) || url.startsWith("http://", true)) &&
+                        (item.optJSONObject("health")?.optString("status").isNullOrBlank() || item.optJSONObject("health")?.optString("status") == "online")
+                } ?: continue
+                val streamUrl = stream.optString("url").trim()
+                if (streamUrl.isBlank()) continue
+                val categories = channel.optJSONArray("categories")
+                val group = buildList {
+                    for (j in 0 until (categories?.length() ?: 0)) {
+                        categories?.optString(j)?.takeIf { it.isNotBlank() }?.let { add(categoryLabel(it)) }
+                    }
+                }.distinct().joinToString(" • ").ifBlank { "Ulusal" }
+                add(IptvEntry(
+                    id = channelId,
+                    name = name,
+                    streamUrl = streamUrl,
+                    group = group,
+                    logo = channel.optString("logo"),
+                    kind = "live",
+                    description = channel.optString("website"),
+                    versionLabel = channel.optString("best_quality"),
+                    genre = categories?.let { array -> (0 until array.length()).map { array.optString(it) }.joinToString(", ") }.orEmpty(),
+                    epgId = channelId,
+                    sourceId = "hayalos-builtin-nexus-tr"
+                ))
+            }
+        }.distinctBy { it.id }
+    }
+
+    suspend fun load(): List<IptvEntry> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        if (cachedEntries.isNotEmpty() && now - cachedAt < CACHE_MS) return@withContext cachedEntries
+        val source = HAYALOS_BUILTIN_IPTV_SOURCES.first()
+        val loaded = parseChannels(IptvRepository.downloadText(source.address, source))
+        if (loaded.isNotEmpty()) {
+            cachedEntries = loaded
+            cachedAt = now
+        }
+        loaded.ifEmpty { cachedEntries }
+    }
+
+    private fun normalizeChannelName(value: String): String {
+        val plain = java.text.Normalizer.normalize(value.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("^(tr|turkiye)[: ._-]*"), "")
+            .replace(Regex("\\b(hd|sd|uhd|4k|tv)\\b"), "")
+        return plain.filter { it.isLetterOrDigit() }
+            .let { if (it == "fox" || it == "foxhd") "now" else it }
+    }
+
+    private fun parseGuide(xml: String, entries: List<IptvEntry>, sourceId: String, matchByName: Boolean): List<IptvProgram> {
+        val parser = android.util.Xml.newPullParser()
+        parser.setInput(StringReader(xml))
+        val names = linkedMapOf<String, MutableList<String>>()
+        val byId = entries.associateBy { it.epgId.ifBlank { it.id } }
+        val byName = entries.associateBy { normalizeChannelName(it.name) }
+        val result = ArrayList<IptvProgram>()
+        var channel = ""
+        var programmeChannel = ""
+        var title = ""
+        var start = ""
+        var stop = ""
+        var event = parser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name.lowercase(Locale.ROOT)) {
+                    "channel" -> channel = parser.getAttributeValue(null, "id").orEmpty()
+                    "display-name" -> if (channel.isNotBlank()) {
+                        val displayName = parser.nextText().trim()
+                        if (displayName.isNotBlank()) names.getOrPut(channel) { mutableListOf() }.add(displayName)
+                    }
+                    "programme" -> {
+                        programmeChannel = parser.getAttributeValue(null, "channel").orEmpty()
+                        start = parser.getAttributeValue(null, "start").orEmpty()
+                        stop = parser.getAttributeValue(null, "stop").orEmpty()
+                        title = ""
+                    }
+                    "title" -> if (programmeChannel.isNotBlank()) title = parser.nextText().trim()
+                }
+                org.xmlpull.v1.XmlPullParser.END_TAG -> when (parser.name.lowercase(Locale.ROOT)) {
+                    "channel" -> channel = ""
+                    "programme" -> {
+                        val startMs = parseXmlTvDateLocal(start)
+                        val endMs = parseXmlTvDateLocal(stop)
+                        val matched = if (matchByName) {
+                            names[programmeChannel].orEmpty().firstNotNullOfOrNull { byName[normalizeChannelName(it)] }
+                        } else byId[programmeChannel]
+                        if (matched != null && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
+                            result.add(IptvProgram(matched.epgId.ifBlank { matched.id }, title, startMs, endMs, sourceId))
+                        }
+                        programmeChannel = ""
+                    }
+                }
+            }
+            event = parser.next()
+        }
+        return result
+    }
+
+    private fun parseXmlTvDateLocal(value: String): Long? = runCatching {
+        val normalized = value.trim()
+        val hasZone = normalized.length >= 19 && normalized.substring(14).trim().matches(Regex("[+-]\\d{4}"))
+        val format = if (hasZone) java.text.SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US)
+        else java.text.SimpleDateFormat("yyyyMMddHHmmss", Locale.US)
+        format.parse(normalized)?.time
+    }.getOrNull()
+
+    suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        if (cachedPrograms.isNotEmpty() && now - cachedEpgAt < CACHE_MS) return@withContext cachedPrograms
+        val entries = runCatching { load() }.getOrDefault(emptyList())
+        val primary = runCatching {
+            val xml = IptvRepository.downloadText(source.epgUrl, source)
+            parseGuide(xml, entries, source.id, matchByName = false)
+        }.getOrDefault(emptyList())
+        val fallback = runCatching {
+            val xml = IptvRepository.downloadText(EPG_FALLBACK_URL, source)
+            parseGuide(xml, entries, source.id, matchByName = true)
+        }.getOrDefault(emptyList())
+        val merged = (primary + fallback).distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
+        if (merged.isNotEmpty()) {
+            cachedPrograms = merged
+            cachedEpgAt = now
+        }
+        merged.ifEmpty { cachedPrograms }
     }
 }
 
@@ -578,7 +765,7 @@ internal object IptvVault {
 
     fun save(context: Context, sources: List<IptvSource>) {
         val array = JSONArray()
-        sources.forEach { source ->
+        sources.filterNot { it.id.startsWith("hayalos-builtin-") }.forEach { source ->
             array.put(
                 JSONObject()
                     .put("id", source.id)
@@ -663,7 +850,7 @@ internal object IptvVault {
                 val item = array.optJSONObject(i) ?: continue
                 val type = item.optString("type")
                 val address = item.optString("address")
-                if (type !in setOf("m3u", "url", "xtream", "stremio", "stalker", "json", "file")) continue
+                if (type !in setOf("m3u", "url", "xtream", "stremio", "stalker", "json", "file", "nexus", "radio-browser")) continue
                 if (address.isBlank() || (type == "file" && address.startsWith("content://"))) continue
                 add(IptvSource(
                     id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
@@ -898,6 +1085,8 @@ private object IptvRepository {
                         versionLabel = "RTSP"
                     ))
                 }
+                "nexus" -> IptvNexusCatalog.load()
+                "radio-browser" -> RadioBrowserCatalog.load()
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
                 "stalker" -> loadStalkerCatalog(source)
@@ -4444,7 +4633,7 @@ private object HayTvLogoCatalog {
 
 /** HayTv Player için XMLTV program rehberi yükleyicisi. */
 internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =
-    IptvRepository.loadEpg(source)
+    if (source.type == "nexus") IptvNexusCatalog.loadEpg(source) else IptvRepository.loadEpg(source)
 
 /** HayTv Player için Xtream sezon/bölüm kataloğu. */
 internal suspend fun loadHayTvEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
