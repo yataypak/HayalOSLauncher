@@ -2400,6 +2400,7 @@ private fun HayTvMultiViewDialog(
                                 var menuOpen by remember { mutableStateOf(false) }
                                 var slotFocused by remember { mutableStateOf(false) }
                                 var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
+                                var tileBuffering by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(entry != null) }
                                 Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF151927))
                                     .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
@@ -2493,9 +2494,20 @@ private fun HayTvMultiViewDialog(
                                         val listener = object : Player.Listener {
                                             override fun onPlayerError(error: PlaybackException) {
                                                 tileError = true
+                                                tileBuffering = false
                                             }
                                             override fun onPlaybackStateChanged(playbackState: Int) {
-                                                if (playbackState == Player.STATE_READY) tileError = false
+                                                when (playbackState) {
+                                                    Player.STATE_BUFFERING -> {
+                                                        tileBuffering = true
+                                                        tileError = false
+                                                    }
+                                                    Player.STATE_READY -> {
+                                                        tileBuffering = false
+                                                        tileError = false
+                                                    }
+                                                    Player.STATE_IDLE -> tileBuffering = false
+                                                }
                                             }
                                         }
                                         streamPlayer?.addListener(listener)
@@ -2523,6 +2535,22 @@ private fun HayTvMultiViewDialog(
                                                 modifier = Modifier.align(Alignment.Center)
                                                     .background(Color(0xCC7A1824), RoundedCornerShape(6.dp))
                                                     .padding(horizontal = 10.dp, vertical = 6.dp))
+                                        } else if (tileBuffering && entry != null) {
+                                            Column(
+                                                modifier = Modifier.align(Alignment.Center),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(24.dp),
+                                                    color = HayPurpleBright,
+                                                    strokeWidth = 2.dp
+                                                )
+                                                Text("Yayın yükleniyor", color = Color.White.copy(.85f), fontSize = 10.sp)
+                                            }
+                                        } else if (entry == null) {
+                                            Text("Kanal seçilmedi", color = Color.White.copy(.65f), fontSize = 11.sp,
+                                                modifier = Modifier.align(Alignment.Center))
                                         }
                                     }
                                 }
