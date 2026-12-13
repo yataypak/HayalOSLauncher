@@ -371,7 +371,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }.take(12)
     }
     fun isEntryLocked(entry: IptvEntry): Boolean = (entry.sourceId + "|" + entry.id) in lockedChannelKeys
-    val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.id)
+    val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}" })
     val isLiveContent = currentChannel?.kind == "live"
     val currentProgram = programs.firstOrNull { program ->
         isLiveContent && currentChannel?.let { channel ->
@@ -858,15 +858,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                val itemId = currentChannelIdForRetry.value
+                val itemKey = currentChannelIdForRetry.value
                 val resumePosition = player.currentPosition.coerceAtLeast(0L)
-                if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 3 && itemId != null) {
+                if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 3 && itemKey != null) {
                     reconnectAttempts += 1
                     val attempt = reconnectAttempts
                     playbackError = "Yayın bağlantısı koptu. Yeniden bağlanılıyor ($attempt/3)…"
                     scope.launch {
                         delay(attempt * 1_500L)
-                        if (currentChannelIdForRetry.value == itemId) {
+                        // Bekleme sırasında kullanıcı başka kanala geçtiyse eski yayını
+                        // yeniden hazırlama; yalnızca aynı kaynak + kanal için dene.
+                        if (currentChannelIdForRetry.value == itemKey) {
                             player.seekTo(resumePosition)
                             player.prepare()
                             player.playWhenReady = true
@@ -877,6 +879,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    reconnectAttempts = 0
+                    playbackError = ""
+                }
                 if (playbackState == Player.STATE_ENDED) onEpisodeEnded.value.invoke()
             }
         }
