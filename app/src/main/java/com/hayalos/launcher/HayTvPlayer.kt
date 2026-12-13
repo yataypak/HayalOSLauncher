@@ -126,8 +126,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(TvGlass).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(19.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF252B3B)), contentAlignment = Alignment.Center) { Text(currentChannel?.name ?: "HayTv", color = Color.White, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, fontSize = 15.sp) }
                             Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(currentChannel?.name ?: "Henüz kanal yok", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text("Yayın bilgisi ve program açıklaması", color = Color(0xFFCBD0DA), fontSize = 13.sp) }
-                            Column(Modifier.width(190.dp)) { Text("YAYIN DURUMU", color = Color(0xFFC7A8EF), fontSize = 10.sp); Text("Canlı yayın", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) } }
+                            Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(currentChannel?.name ?: "Henüz kanal yok", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text(currentChannel?.group?.ifBlank { "Canlı kanal" } ?: "M3U veya yayın adresi ekleyin", color = Color(0xFFCBD0DA), fontSize = 13.sp) }
+                            Column(Modifier.width(190.dp)) { Text("YAYIN DURUMU", color = Color(0xFFC7A8EF), fontSize = 10.sp); Text(if (currentChannel == null) "Kaynak bekleniyor" else "Kanal seçildi", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) } }
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -141,12 +141,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xE6090D17)).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat") { if (player.isPlaying) player.pause() else player.play(); playing = player.isPlaying }
+                    GlassButton(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat") { if (player.isPlaying) player.pause() else player.play() }
                     GlassButton(Icons.Rounded.Replay10, "Geri sar") {}
                     Spacer(Modifier.width(12.dp))
                     Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) }
                     Spacer(Modifier.width(16.dp))
-                    Text("CANLI", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(if (currentChannel == null) "KAYNAK YOK" else "CANLI", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(18.dp))
                     GlassPill { Row(Modifier.clickable { sourceDialog = true }, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Layers, null, tint = Color.White); Spacer(Modifier.width(7.dp)); Text("Kaynaklar", color = Color.White, fontSize = 13.sp) } }
                     Spacer(Modifier.width(10.dp))
