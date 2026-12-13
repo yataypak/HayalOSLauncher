@@ -20,6 +20,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -2365,6 +2367,7 @@ private fun HayTvMultiViewDialog(
     var slotCount by remember { mutableIntStateOf(2) }
     var maximizedSlot by remember { mutableIntStateOf(-1) }
     var focusedSlot by remember { mutableIntStateOf(0) }
+    val slotFocusRequesters = remember { List(4) { FocusRequester() } }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
     LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
@@ -2403,6 +2406,29 @@ private fun HayTvMultiViewDialog(
                                     .padding(6.dp)) {
                                     Box {
                                         Row(Modifier.fillMaxWidth()
+                                            .focusRequester(slotFocusRequesters[slotIndex])
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                                if (maximizedSlot == slotIndex) {
+                                                    if (event.key == Key.DirectionLeft || event.key == Key.DirectionRight ||
+                                                        event.key == Key.DirectionUp || event.key == Key.DirectionDown) {
+                                                        maximizedSlot = -1
+                                                        slotFocusRequesters[slotIndex].requestFocus()
+                                                        return@onPreviewKeyEvent true
+                                                    }
+                                                }
+                                                val targetSlot = when (event.key) {
+                                                    Key.DirectionLeft -> if (slotIndex % 2 == 1) slotIndex - 1 else -1
+                                                    Key.DirectionRight -> if (slotIndex % 2 == 0 && slotIndex + 1 < slotCount) slotIndex + 1 else -1
+                                                    Key.DirectionUp -> if (slotCount == 4 && slotIndex >= 2) slotIndex - 2 else -1
+                                                    Key.DirectionDown -> if (slotCount == 4 && slotIndex < 2) slotIndex + 2 else -1
+                                                    else -> -1
+                                                }
+                                                if (targetSlot in 0 until slotCount) {
+                                                    slotFocusRequesters[targetSlot].requestFocus()
+                                                    true
+                                                } else false
+                                            }
                                             .clickable { menuOpen = true }
                                             .focusable()
                                             .onFocusChanged {
