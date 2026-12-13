@@ -2674,7 +2674,6 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
 
             onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) }
         )
-    }
 
     if (showCloudStreamRepoDialog) {
         val (repoInputEnabled, repoInputGate) = rememberTvKeyboardGate()
