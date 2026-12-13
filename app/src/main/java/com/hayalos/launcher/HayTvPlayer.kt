@@ -698,14 +698,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
 
     fun handlePlayerBack() {
-        if (selectedSeries != null) {
-            selectedSeries = null
-            channels = allEntries.filter { it.kind == "series" }
-            channelIndex = 0
-            category = "Tümü"
-            player.pause()
-            controlsVisible = true
-        } else onBack()
+        when {
+            toolsDrawer -> toolsDrawer = false
+            libraryDialog -> libraryDialog = false
+            selectedSeries != null -> {
+                selectedSeries = null
+                channels = allEntries.filter { it.kind == "series" }
+                channelIndex = 0
+                category = "Tümü"
+                player.pause()
+                controlsVisible = true
+            }
+            controlsVisible -> controlsVisible = false
+            else -> onBack()
+        }
     }
 
     LaunchedEffect(Unit) {
