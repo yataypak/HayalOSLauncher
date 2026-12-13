@@ -2465,7 +2465,7 @@ private fun HayTvMultiViewDialog(
                                                 onClick = { focusedSlot = slotIndex; swapMenuOpen = true },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("⇄", color = Color.White, fontSize = 15.sp) }
-                                            DropdownMenu(expanded = swapMenuOpen, onDismissRequest = { swapMenuOpen = false }) {
+                                            DropdownMenu(expanded = swapMenuOpen, onDismissRequest = { swapMenuOpen = false; slotFocusRequesters[slotIndex].requestFocus() }) {
                                                 (0 until slotCount).filter { it != slotIndex }.forEach { targetSlot ->
                                                     DropdownMenuItem(
                                                         text = { Text("${targetSlot + 1}. pencereyle değiştir") },
@@ -2485,11 +2485,13 @@ private fun HayTvMultiViewDialog(
                                             onClick = {
                                                 if (slotIndex < selectedIds.size) selectedIds[slotIndex] = ""
                                                 if (maximizedSlot == slotIndex) maximizedSlot = -1
+                                                focusedSlot = slotIndex
+                                                slotFocusRequesters[slotIndex].requestFocus()
                                             },
                                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                         ) { Text("×", color = Color(0xFFFF8A8A), fontSize = 16.sp) }
                                     }
-                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = ""; pickerFavoritesOnly = false }) {
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = ""; pickerFavoritesOnly = false; slotFocusRequesters[slotIndex].requestFocus() }) {
                                         androidx.compose.material3.OutlinedTextField(
                                             value = pickerSearch,
                                             onValueChange = { pickerSearch = it },
