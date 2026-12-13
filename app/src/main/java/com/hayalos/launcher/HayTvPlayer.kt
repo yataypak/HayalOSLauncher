@@ -129,6 +129,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var aspect by remember { mutableIntStateOf(0) }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var controlsVisible by remember { mutableStateOf(true) }
+    var browseChannelIndex by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var clock by remember { mutableStateOf("--:--") }
@@ -197,6 +198,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         }
     }
     val selectedChannelPosition = shownChannels.indexOf(currentChannel).coerceAtLeast(0)
+    LaunchedEffect(shownChannels, currentChannel?.id, currentChannel?.sourceId) {
+        browseChannelIndex = selectedChannelPosition
+    }
     val firstVisibleChannel = (selectedChannelPosition - 3).coerceIn(0, (shownChannels.size - 8).coerceAtLeast(0))
     val visibleChannels = shownChannels.drop(firstVisibleChannel).take(8)
 
@@ -314,7 +318,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
     fun selectChannel(index: Int) {
         if (shownChannels.isEmpty()) return
-        openEntry(shownChannels[index.coerceIn(0, shownChannels.lastIndex)])
+        val target = shownChannels[index.coerceIn(0, shownChannels.lastIndex)]
+        openEntry(target)
+        browseChannelIndex = index.coerceIn(0, shownChannels.lastIndex)
+    }
+
+    fun moveBrowseChannel(delta: Int) {
+        if (shownChannels.isEmpty()) return
+        browseChannelIndex = (browseChannelIndex + delta).coerceIn(0, shownChannels.lastIndex)
+        controlsVisible = true
     }
 
     fun stepChannel(delta: Int) {
@@ -450,41 +462,36 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         Modifier.fillMaxSize().background(Color.Black).focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                if (controlsVisible && event.key in setOf(
-                    Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown
-                )) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.DirectionLeft -> {
-                        if (mediaMode == "live") stepChannel(-1) else seekBy(-10_000L)
-                        controlsVisible = true
+                        if (controlsVisible) moveBrowseChannel(-1)
+                        else if (mediaMode == "live") stepChannel(-1) else seekBy(-10_000L)
                         true
                     }
                     Key.DirectionRight -> {
-                        if (mediaMode == "live") stepChannel(1) else seekBy(10_000L)
-                        controlsVisible = true
+                        if (controlsVisible) moveBrowseChannel(1)
+                        else if (mediaMode == "live") stepChannel(1) else seekBy(10_000L)
                         true
                     }
                     Key.DirectionUp -> {
-                        when {
-                            mediaMode == "series" && selectedSeries != null -> stepChannel(-1)
-                            mediaMode == "movie" -> adjustVolume(.05f)
-                            else -> controlsVisible = true
-                        }
-                        true
+                        if (controlsVisible) false
+                        else { if (mediaMode == "live") stepChannel(-1) else adjustVolume(.05f); true }
                     }
                     Key.DirectionDown -> {
-                        when {
-                            mediaMode == "series" && selectedSeries != null -> stepChannel(1)
-                            mediaMode == "movie" -> adjustVolume(-.05f)
-                            else -> controlsVisible = !controlsVisible
-                        }
-                        true
+                        if (controlsVisible) false
+                        else { if (mediaMode == "live") stepChannel(1) else adjustVolume(-.05f); true }
                     }
-                    Key.Enter, Key.DirectionCenter -> { controlsVisible = !controlsVisible; true }
+                    Key.Enter, Key.DirectionCenter -> {
+                        if (controlsVisible) false
+                        else { controlsVisible = true; browseChannelIndex = selectedChannelPosition; true }
+                    }
                     Key.MediaPlayPause -> { if (player.isPlaying) player.pause() else player.play(); true }
                     Key.MediaPlay -> { player.play(); true }
                     Key.MediaPause -> { player.pause(); true }
-                    Key.Back, Key.Escape -> { handlePlayerBack(); true }
+                    Key.Back, Key.Escape -> {
+                        if (controlsVisible) controlsVisible = false else handlePlayerBack()
+                        true
+                    }
                     else -> false
                 }
             }
@@ -495,7 +502,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     onHorizontalDrag = { _, amount -> totalDrag += amount },
                     onDragEnd = {
                         if (kotlin.math.abs(totalDrag) > 55f) {
-                            if (mediaMode == "live") {
+                            if (controlsVisible) {
+                                val cards = (kotlin.math.abs(totalDrag) / 110f).toInt().coerceAtLeast(1)
+                                moveBrowseChannel(if (totalDrag > 0f) -cards else cards)
+                            } else if (mediaMode == "live") {
                                 if (totalDrag > 0f) stepChannel(-1) else stepChannel(1)
                             } else {
                                 val ratio = (kotlin.math.abs(totalDrag) / size.width.coerceAtLeast(1)).coerceIn(.03f, .35f)
@@ -833,14 +843,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
                 Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
             }
-            visibleChannels.forEach { entry ->
-                val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
+            visibleChannels.forEachIndexed { visibleIndex, entry ->
+                val absoluteIndex = firstVisibleChannel + visibleIndex
+                val selected = absoluteIndex == browseChannelIndex
                 Column(
                     Modifier.weight(1f).fillMaxHeight().shadow(if (selected) 14.dp else 0.dp, RoundedCornerShape(15.dp))
                         .clip(RoundedCornerShape(15.dp))
                         .background(if (selected) Color(0xD9231239) else Color(0xC90A0C12))
                         .border(if (selected) 2.dp else 1.dp, if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
-                        .clickable { selectChannel(shownChannels.indexOf(entry)) }.focusable().padding(6.dp),
+                        .clickable { selectChannel(absoluteIndex) }.focusable().padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
