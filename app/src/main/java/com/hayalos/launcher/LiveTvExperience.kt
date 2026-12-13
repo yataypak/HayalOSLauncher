@@ -275,7 +275,7 @@ internal fun LiveTvExperience(
                                     }
                                 } else {
                                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        items(homeChannels, key = { it.sourceId + "|" + it.id }) { item ->
+                                        items(homeChannels, key = { it.sourceId + "|" + it.id + "|" + it.kind + "|" + it.seriesId }) { item ->
                                             FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { onPlay(item) }) { focused ->
                                                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -525,7 +525,7 @@ internal fun LiveTvExperience(
                             if(sources.isEmpty()) "KAYNAKLARI AÇ" else null) { route=LiveRoute.SOURCES }
                         else if(route==LiveRoute.LIVE) {
                             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                                items(visible,key={it.sourceId+"|"+it.id}) { item ->
+                                items(visible,key={it.sourceId+"|"+it.id+"|"+it.kind+"|"+it.seriesId}) { item ->
                                     var channelFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
                                     val current = programs.firstOrNull { p ->
                                         (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
