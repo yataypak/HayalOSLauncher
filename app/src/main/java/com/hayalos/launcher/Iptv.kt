@@ -813,6 +813,7 @@ private object IptvRepository {
                 "stalker" -> loadStalkerCatalog(source)
                 "enigma2" -> loadEnigma2(source)
                 "tvheadend" -> loadTvHeadend(source)
+                "archive" -> parseImportedBytes(readResponseBytes(normalizeRepositoryRawUrl(source.address), source), source.address)
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
@@ -1773,6 +1774,35 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                 }
             }
             return out.toString("UTF-8")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun readResponseBytes(address: String, source: IptvSource): ByteArray {
+        val connection = URL(address).openConnection() as HttpURLConnection
+        val timeout = source.timeoutSeconds.coerceIn(5, 60) * 1000
+        connection.connectTimeout = timeout
+        connection.readTimeout = timeout
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", source.userAgent.takeIf { it.isNotBlank() } ?: IPTV_DEFAULT_USER_AGENT)
+        requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) error("Kaynak sunucusu HTTP $status yanıtı verdi.")
+            val out = ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 50 * 1024 * 1024) error("İndirilen arşiv 50 MB sınırını aşıyor.")
+                    out.write(buffer, 0, count)
+                }
+            }
+            return out.toByteArray()
         } finally {
             connection.disconnect()
         }
