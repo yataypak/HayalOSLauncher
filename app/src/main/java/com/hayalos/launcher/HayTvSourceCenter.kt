@@ -1,0 +1,227 @@
+package com.hayalos.launcher
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+private data class HayTvReadySource(
+    val id: String, val title: String, val subtitle: String, val group: String,
+    val url: String, val repository: String, val note: String,
+    val type: String = "m3u", val icon: ImageVector = Icons.Rounded.LiveTv
+)
+
+private val hayTvReadySources = listOf(
+    HayTvReadySource("tr-official-free", "Türkiye • Ücretsiz TV", "Türkiye yayıncılarının ücretsiz sunduğu TV akışları", "Türkiye",
+        "https://nexonic-technologies.github.io/nexonic-iptv/playlists/countries/tr.m3u", "github.com/nexonic-technologies/nexonic-iptv",
+        "Nexonic IPTV, yayıncıların ücretsiz sunduğu akışları ve kaynak kanıtlarını derlediğini, akışları düzenli kontrol ettiğini bildiriyor. Kanal kullanılabilirliği ve ülke kısıtlamaları değişebilir.", icon = Icons.Rounded.Flag),
+    HayTvReadySource("tr-language", "Türkçe yayınlar", "Türkçe yayın yapan uluslararası ve yerli kanallar", "Türkiye",
+        "https://nexonic-technologies.github.io/nexonic-iptv/playlists/languages/tr.m3u", "github.com/nexonic-technologies/nexonic-iptv",
+        "Dil bazlı toplu listedir; yalnızca Türkiye'de yayın yapan kanalları içerdiği garanti edilmez. Her kanalın yayın ve bölge koşulları geçerlidir.", icon = Icons.Rounded.Language),
+    HayTvReadySource("verified-world", "Doğrulanmış ücretsiz kanallar", "Son 48 saatte çalıştığı kontrol edilen küresel yayınlar", "Uluslararası",
+        "https://nexonic-technologies.github.io/nexonic-iptv/playlists/verified.m3u", "github.com/nexonic-technologies/nexonic-iptv",
+        "Çalışma kontrolü, yayın haklarının kesin hukuki teyidi değildir. Liste yayıncıların ücretsiz sunduğu akışları derlediğini bildirir; bölgesel kısıtlar uygulanabilir.", icon = Icons.Rounded.Verified),
+    HayTvReadySource("open-movies", "Açık lisanslı filmler", "Kamu malı veya açık lisanslı ücretsiz video kataloğu", "Açık içerik",
+        "https://nexonic-technologies.github.io/nexonic-iptv/playlists/vod/movies.m3u", "github.com/nexonic-technologies/nexonic-iptv",
+        "Bu katalog açık lisans/kamu malı içerik olarak tanımlanır. Her içerikte belirtilen lisans ve kullanım koşulları geçerlidir.", icon = Icons.Rounded.Movie),
+    HayTvReadySource("open-series", "Açık lisanslı diziler", "Ücretsiz ve açık lisanslı seri içerikleri", "Açık içerik",
+        "https://nexonic-technologies.github.io/nexonic-iptv/playlists/vod/series.m3u", "github.com/nexonic-technologies/nexonic-iptv",
+        "Bu katalog açık lisans/kamu malı içerik olarak tanımlanır. Her içerikte belirtilen lisans ve kullanım koşulları geçerlidir.", icon = Icons.Rounded.Theaters),
+    HayTvReadySource("free-tv-community", "Free-TV • Ücretsiz yayın seçkisi", "Ücretsiz yayın kriterleriyle topluluk tarafından derlenir", "Topluluk listeleri",
+        "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8", "github.com/Free-TV/IPTV",
+        "Proje yalnızca resmî olarak ücretsiz sunulan kanalları hedeflediğini belirtir. Bu üçüncü taraf topluluk listesindeki her akışın güncel hak durumunu HayalOS ayrıca garanti etmez.", icon = Icons.Rounded.Groups),
+    HayTvReadySource("legal-free-live", "Legal Free IPTV • Canlı TV", "Yayıncıların ücretsiz sunduğu canlı yayın bağlantıları", "Topluluk listeleri",
+        "https://biskyt.github.io/legalFreeIPTVplaylist/live.m3u", "github.com/biskyt/legalFreeIPTVplaylist",
+        "Proje, yalnızca hak sahiplerinin ücretsiz sunduğu akışlara bağlantı verdiğini ve kanal başına hukuki dayanak/kanıt yayımladığını bildirir. HayalOS dış kaynağı ayrıca denetleyemez.", icon = Icons.Rounded.GppGood)
+)
+
+@Composable
+internal fun HayTvSourceCenter(
+    onClose: () -> Unit,
+    onImport: (String, String, String, String, String, String) -> Unit,
+    onPickFile: () -> Unit,
+    selectedFileUri: String,
+    loading: Boolean,
+    error: String
+) {
+    var section by remember { mutableStateOf("Hazır kaynaklar") }
+    var category by remember { mutableStateOf("Tümü") }
+    var search by remember { mutableStateOf("") }
+    var sourceName by remember { mutableStateOf("Kişisel IPTV Kaynağım") }
+    var address by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var epg by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<HayTvReadySource?>(null) }
+    var customConsent by remember { mutableStateOf(false) }
+    val muted = Color(0xFFB8BDCE)
+    val accent = Color(0xFFAA80FF)
+    val panel = Color(0xE8171A27)
+    val line = Color.White.copy(.12f)
+
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize(), color = Color(0xFF080A12)) {
+            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17132A), Color(0xFF080A12), Color(0xFF090D17))))) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF4F46A5)))), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.PlaylistAdd, null, tint = Color.White, modifier = Modifier.size(25.dp))
+                    }
+                    Spacer(Modifier.width(13.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("HAYTV KAYNAK MERKEZİ", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text("Hazır yayınlar • Kişisel listeler • Hesaplar", color = muted, fontSize = 11.sp)
+                    }
+                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xB9161925)).border(1.dp, line, RoundedCornerShape(16.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
+                        val selected = section == label
+                        Row(Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if (selected) Color(0xFF6D4AC5) else Color.Transparent).clickable { section = label }.focusable().padding(vertical = 11.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(icon, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(label, color = Color.White, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                when (section) {
+                    "Hazır kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Hazır yayın katalogları", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("Kaynağı seç, + düğmesine bas ve içe aktar.", color = muted, fontSize = 11.sp)
+                            }
+                            Icon(Icons.Rounded.Security, null, tint = Color(0xFF61D6B1), modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("Tümü", "Türkiye", "Uluslararası", "Açık içerik", "Topluluk listeleri").forEach { item ->
+                                FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item, fontSize = 9.sp) },
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF5C3E9E), selectedLabelColor = Color.White, labelColor = muted))
+                            }
+                        }
+                        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Kaynak veya kanal listesi ara…", color = muted) }, leadingIcon = { Icon(Icons.Rounded.Search, null, tint = muted) }, singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line, cursorColor = accent))
+                        Spacer(Modifier.height(9.dp))
+                        val visible = hayTvReadySources.filter { (category == "Tümü" || it.group == category) && (search.isBlank() || it.title.contains(search, true) || it.subtitle.contains(search, true) || it.repository.contains(search, true)) }
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                            items(visible, key = { it.id }) { item ->
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(panel).border(1.dp, line, RoundedCornerShape(17.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF33264F)), contentAlignment = Alignment.Center) {
+                                        Icon(item.icon, null, tint = accent, modifier = Modifier.size(22.dp))
+                                    }
+                                    Spacer(Modifier.width(11.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(item.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(item.subtitle, color = muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(item.repository, color = Color(0xFF9D8BC8), fontSize = 9.sp, maxLines = 1)
+                                        Text(item.group.uppercase(), color = Color(0xFF69D6B3), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Spacer(Modifier.width(7.dp))
+                                    FilledIconButton(onClick = { pending = item }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF704CC5), contentColor = Color.White)) {
+                                        Icon(Icons.Rounded.Add, "Kaynağı ekle")
+                                    }
+                                }
+                            }
+                            if (visible.isEmpty()) item { Text("Bu bölümde eşleşen kaynak bulunamadı.", color = muted, modifier = Modifier.padding(20.dp)) }
+                        }
+                    }
+                    else -> {
+                        val isXtream = section == "Xtream"
+                        val isFile = section == "Dosya"
+                        val isRepo = section == "GitHub / GitLab"
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Text(when { isXtream -> "Xtream hesabını bağla"; isFile -> "Cihazından liste dosyası ekle"; isRepo -> "GitHub / GitLab veya başka depo bağlantısı"; else -> "Kendi yayın adresini ekle" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text(when { isXtream -> "Servis sağlayıcının verdiği sunucu adresi ve hesap bilgilerini gir."; isFile -> "M3U, M3U8, JSON, TXT veya ZIP biçimindeki dosyanı seç."; isRepo -> "Depodaki dosyanın ham (raw) bağlantısını veya dosya sayfası adresini yapıştır."; else -> "M3U/M3U8, JSON veya tekil HLS/DASH yayın adresi ekleyebilirsin." }, color = muted, fontSize = 12.sp)
+                            OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line))
+                            if (isFile) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(panel).border(1.dp, line, RoundedCornerShape(14.dp)).clickable(onClick = onPickFile).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.FolderOpen, null, tint = accent)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(if (selectedFileUri.isBlank()) "Dosya seç" else "Dosya seçildi", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text(if (selectedFileUri.isBlank()) "Android dosya seçicisini aç" else selectedFileUri.substringAfterLast('/'), color = muted, fontSize = 10.sp, maxLines = 1)
+                                    }
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = muted)
+                                }
+                            } else {
+                                OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth().heightIn(min = if (isRepo) 88.dp else 56.dp),
+                                    label = { Text(if (isRepo) "GitHub / GitLab raw URL veya dosya bağlantısı" else if (isXtream) "Sunucu adresi" else "M3U / JSON / HLS URL") },
+                                    minLines = if (isRepo) 2 else 1, maxLines = if (isRepo) 4 else 1,
+                                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = line))
+                            }
+                            if (isXtream) {
+                                OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true)
+                                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true)
+                            }
+                            OutlinedTextField(value = epg, onValueChange = { epg = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
+                            if (isRepo) Text("GitHub 'blob' ve GitLab '-/blob' dosya bağlantıları içe aktarımda ham dosya adresine dönüştürülür.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { customConsent = true }, enabled = !loading && (if (isFile) selectedFileUri.startsWith("content://") else address.isNotBlank()) && (!isXtream || (username.isNotBlank() && password.isNotBlank())),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF704CC5))) {
+                                    Icon(Icons.Rounded.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("İçe aktar")
+                                }
+                                if (loading) CircularProgressIndicator(Modifier.size(22.dp), color = accent, strokeWidth = 2.dp)
+                            }
+                            if (error.isNotBlank()) Text(error, color = Color(0xFFFF9A9A), fontSize = 12.sp)
+                            Spacer(Modifier.height(24.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pending?.let { item ->
+        AlertDialog(onDismissRequest = { pending = null }, containerColor = Color(0xFF171522),
+            icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
+            title = { Text("Yayın ve telif sorumluluğu", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("\" + item.title + "\" kaynağını HayTv Player'a eklemek üzeresin.", color = Color.White)
+                Text(item.note, color = Color(0xFFD5D0E3), fontSize = 12.sp)
+                Text("HayalOS yayınları barındırmaz veya yeniden yayımlamaz; bağlantıyı üçüncü taraf kaynaktan alır. Ücretsiz erişim, her kullanım veya yeniden dağıtım için otomatik telif izni anlamına gelmez. Yalnızca bulunduğun ülkede izleme ve kullanma hakkına sahip olduğun yayınları ekle. Yayın sahibi talebi, bölge kısıtı ve kullanım şartları geçerlidir.", color = Color(0xFFE8DDBF), fontSize = 11.sp)
+                Text("Kaynak: " + item.repository, color = Color(0xFFB9A7E8), fontSize = 10.sp)
+            } },
+            confirmButton = { TextButton(onClick = { pending = null; onImport(item.title, item.url, item.type, "", "", "") }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Vazgeç", color = Color.White) } })
+    }
+    if (customConsent) {
+        val type = when (section) {
+            "Xtream" -> "xtream"
+            "Dosya" -> "file"
+            "GitHub / GitLab" -> "m3u"
+            else -> if (address.trimStart().startsWith("{") || address.trimStart().startsWith("[")) "json" else if (address.contains(".m3u", true) || address.contains("playlist", true)) "m3u" else "url"
+        }
+        val url = if (section == "Dosya") selectedFileUri else address.trim()
+        AlertDialog(onDismissRequest = { customConsent = false }, containerColor = Color(0xFF171522),
+            icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
+            title = { Text("Kaynak eklemeden önce", color = Color.White) },
+            text = { Text("Bu kaynağın yayınlarını kullanma ve izleme hakkına sahip olduğunu onaylamalısın. Üçüncü taraf M3U/JSON dosyaları veya hesaplar telif ihlali içerebilir. HayalOS kaynak sağlayıcısı değildir; izinsiz yayınları doğrulayamaz. Yasal sorumluluk, kaynağı ekleyen ve kullanan kişiye aittir. Yalnızca yetkili olduğun kaynaklarla devam et.", color = Color(0xFFD5D0E3), fontSize = 12.sp) },
+            confirmButton = { TextButton(onClick = { customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, username.trim(), password, epg.trim()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
+            dismissButton = { TextButton(onClick = { customConsent = false }) { Text("Vazgeç", color = Color.White) } })
+    }
+}
