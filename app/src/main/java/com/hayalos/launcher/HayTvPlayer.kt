@@ -1116,7 +1116,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f), fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 }
             }
-            TopPill(Icons.Rounded.CollectionsBookmark, "Kütüphanem", wide) { libraryDialog = true }
+            TopPill(Icons.Rounded.Movie, "Kütüphanem", wide) { libraryDialog = true }
             TopPill(Icons.Rounded.Layers, "Kaynak Seç", wide) { sourceListDialog = true }
             TopPill(Icons.Rounded.Add, "Kaynak Ekle", wide) { sourceCenterError = ""; sourceCenterVisible = true }
             TopCircle(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
