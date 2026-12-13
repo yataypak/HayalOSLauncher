@@ -167,6 +167,10 @@ internal object HayalUpdateManager {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val alias = if (channel == "debug") "latest-debug" else "latest"
         val endpoint = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases/tags/$alias"
+        val cachedRaw = prefs.getString("v3_release_catalog", null)
+        val cachedChannel = prefs.getString("v3_release_catalog_channel", "")
+        val cachedEtag = prefs.getString("v3_release_catalog_etag_$channel", null)
+        val cachedCatalog = if (cachedChannel == channel) runCatching { JSONArray(cachedRaw.orEmpty()) }.getOrNull() else null
         try {
             val active = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 12000
@@ -178,9 +182,18 @@ internal object HayalUpdateManager {
                 setRequestProperty("User-Agent", "HayalOS-Updater/6")
                 setRequestProperty("Cache-Control", "no-cache, no-store")
                 setRequestProperty("Pragma", "no-cache")
+                if (!cachedEtag.isNullOrBlank() && cachedCatalog?.length() == 1) {
+                    setRequestProperty("If-None-Match", cachedEtag)
+                }
             }
             try {
                 val code = active.responseCode
+                if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                    val unchanged = cachedCatalog
+                        ?: throw IllegalStateException("GitHub katalogı değişmedi yanıtı verdi ancak yerel doğrulanmış kayıt bulunamadı.")
+                    prefs.edit().putLong("v3_release_catalog_saved_at", System.currentTimeMillis()).apply()
+                    return unchanged to true
+                }
                 if (code == 403 || code == 429) {
                     throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Biraz sonra tekrar dene.")
                 }
@@ -233,6 +246,7 @@ internal object HayalUpdateManager {
                 prefs.edit()
                     .putString("v3_release_catalog", normalized.toString())
                     .putString("v3_release_catalog_channel", channel)
+                    .putString("v3_release_catalog_etag_$channel", active.getHeaderField("ETag").orEmpty())
                     .putLong("v3_release_catalog_saved_at", System.currentTimeMillis())
                     .apply()
                 return normalized to false
