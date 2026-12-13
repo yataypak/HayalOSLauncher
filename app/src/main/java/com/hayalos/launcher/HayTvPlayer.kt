@@ -98,13 +98,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onBack)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B14)).focusable().onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (event.type != KeyEventType.KeyDown || controls) return@onPreviewKeyEvent false
             when (event.key) {
-                Key.DirectionUp -> { stepChannel(-1); true }
-                Key.DirectionDown -> { stepChannel(1); true }
-                Key.DirectionLeft -> { stepChannel(-1); true }
-                Key.DirectionRight -> { stepChannel(1); true }
-                Key.Enter, Key.DirectionCenter -> { controls = !controls; true }
+                Key.DirectionUp, Key.DirectionLeft -> { stepChannel(-1); true }
+                Key.DirectionDown, Key.DirectionRight -> { stepChannel(1); true }
+                Key.Enter, Key.DirectionCenter -> { controls = true; true }
                 else -> false
             }
         }.pointerInput(channel, visibleChannels) { detectHorizontalDragGestures { _, amount -> if (amount > 35f) stepChannel(-1) else if (amount < -35f) stepChannel(1) } }) {
