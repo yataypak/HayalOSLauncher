@@ -87,6 +87,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     // Turkish offline speech recognition (Apache-2.0 Vosk engine).
     implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
