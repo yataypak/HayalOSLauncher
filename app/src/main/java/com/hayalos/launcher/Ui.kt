@@ -157,10 +157,10 @@ object FocusAppearanceState {
 
     fun reset(context: Context) {
         val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
-        prefs.edit().putInt("style", 0).putInt("intensity", 1).putInt("scale", 1).putInt("speed", 1).apply()
+        prefs.edit().putInt("style", 0).putInt("intensity", 0).putInt("scale", 0).putInt("speed", 1).apply()
         style = 0
-        intensity = 1
-        scale = 1
+        intensity = 0
+        scale = 0
         speed = 1
         initialized = true
     }
@@ -187,11 +187,11 @@ fun FocusBox(
     remember(context) { FocusAppearanceState.initialize(context) }
     val focusStyle = FocusAppearanceState.style
     val focusIntensity = FocusAppearanceState.intensity
-    val grow = listOf(1.00f, 1.025f, 1.05f)[FocusAppearanceState.scale]
+    val grow = listOf(1.00f, 1.015f, 1.03f)[FocusAppearanceState.scale]
     val focusMotionDuration = if (isTvOs) listOf(110, 160, 220)[FocusAppearanceState.speed]
         else listOf(75, 115, 175)[FocusAppearanceState.speed]
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
-    val focusAlpha = listOf(0.12f, 0.20f, 0.28f)[focusIntensity]
+    val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
     val fill = when {
         focused && focusStyle == 1 -> h.a.copy(alpha = focusAlpha)
         focused -> h.a.copy(alpha = focusAlpha * 0.48f)
@@ -218,9 +218,9 @@ fun FocusBox(
             .clip(surfaceShape)
             .background(fill)
             .border(
-                if (focused) (if (focusStyle == 1) 0.95.dp else 1.15.dp) else 0.8.dp,
+                if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp,
                 if (focused) {
-                    val focusBorderAlpha = 0.48f + focusIntensity * 0.08f
+                    val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
                     if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = focusBorderAlpha)
                     else h.a.copy(alpha = focusBorderAlpha)
                 } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
