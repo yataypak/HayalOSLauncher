@@ -129,7 +129,6 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.8f)) { ui.go("games") }
-                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("settings") }
                 FocusBox(Modifier.size(if (compact) 36.dp else 44.dp), RoundedCornerShape(9.dp), onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .30f), theme.hues.b.copy(alpha = .20f))) else if (theme.id == "glass-label") Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .16f), theme.hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(themeColor(Color(0x221FFFFFFF), LocalTheme.current), themeColor(Color(0x221FFFFFFF), LocalTheme.current))), RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center) {
@@ -240,7 +239,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val fxLabel = fx?.title?.take(if (narrow) 6 else 10) ?: "PİYASA"
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
-    val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)) }
+    val dayText = remember(now) { SimpleDateFormat("EEEE", Locale("tr")).format(Date(now)).replaceFirstChar { it.uppercase(Locale("tr")) } }
+    val dateText = remember(now) { SimpleDateFormat("d MMMM", Locale("tr")).format(Date(now)) }
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
     val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
         ?: fx?.title?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
@@ -374,11 +374,32 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
             Text(when (fx?.title?.lowercase(Locale("tr", "TR"))) { "dolar" -> "$"; "euro" -> "€"; "sterlin" -> "£"; else -> fx?.title?.take(1) ?: "₺" }, color = hues.a, fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         }
-        CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
-            Text("☪", color = hues.a, fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+        FocusBox(Modifier.width(if (ultraCompact) 30.dp else if (narrow) 82.dp else if (compact) 126.dp else 150.dp).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
+            val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
+            val imsakTime = todayPrayerTimes.firstOrNull { it.name == "İmsak" }?.millis
+            var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
+            Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                .background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A))
+                .border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("☪", color = hues.a, fontSize = if (ultraCompact) 12.sp else 17.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Text("NAMAZ", color = if (focused) hues.a else Color(0xFFBFC8D4), fontSize = if (ultraCompact) 6.sp else 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                    if (!ultraCompact) Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"}  •  ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (narrow) 6.sp else 7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                FocusBox(Modifier.size(if (ultraCompact) 15.dp else 22.dp), RoundedCornerShape(6.dp), onClick = {
+                    adhanEnabled = !adhanEnabled
+                    PrayerPrefs.setEnabled(context, adhanEnabled)
+                }) { toggleFocused ->
+                    Box(Modifier.fillMaxSize().background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                        Text(if (adhanEnabled) "♪" else "×", color = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), fontSize = if (ultraCompact) 10.sp else 13.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
         }
         FocusBox(Modifier.width(widths[3]).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp),
-            onClick = { ui.go("settings") }) { focused ->
+            onClick = { }) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                     .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
@@ -386,10 +407,10 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(timeText, color = if (focused) Color(0xFFFFE39A) else Color.White,
-                    fontSize = if (ultraCompact) 7.sp else if (narrow) 9.sp else 12.sp,
-                    fontWeight = FontWeight.Black, maxLines = 1)
-                if (!ultraCompact) Text("SAAT", color = Color(0xFFBFC8D4), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                Text(dayText, color = if (focused) Color(0xFFFFE39A) else Color.White,
+                    fontSize = if (ultraCompact) 7.sp else if (narrow) 8.sp else 10.sp,
+                    fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!ultraCompact) Text(dateText, color = Color(0xFFBFC8D4), fontSize = if (narrow) 6.sp else 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         Column(
@@ -2119,7 +2140,7 @@ private fun MosaicContentShelf(
         }
     }
     val shelfCardHeight = if (compact) 66.dp else 100.dp
-    val shelfCategoryHeight = if (compact) 16.dp else 25.dp
+    val shelfCategoryHeight = if (compact) 22.dp else 29.dp
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfRailWidth = if (compact) 44.dp else 52.dp
     val shelfIcon = when (categoryType) {
@@ -2194,7 +2215,7 @@ private fun MosaicContentShelf(
                             height = if (compact) 15.dp else 19.dp
                         ).graphicsLayer { rotationZ = -90f },
                         color = Color.White,
-                        fontSize = if (compact) 8.sp else 10.5.sp,
+                        fontSize = if (compact) 9.5.sp else 12.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = if (compact) .75.sp else 1.15.sp,
                         maxLines = 1,
@@ -2227,7 +2248,7 @@ private fun MosaicContentShelf(
             Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
@@ -2242,7 +2263,7 @@ private fun MosaicContentShelf(
                     (if (compact) 18f else 24f)).coerceIn(if (compact) 46f else 54f, if (compact) 108f else 132f)
                 val glassTheme = LocalTheme.current.id == "glass-label"
                 val categoryShape = if (glassTheme) RoundedCornerShape(50) else HayalCategoryRibbonShape()
-                FocusBox(Modifier.height(if (compact) 18.dp else 25.dp).width(categoryWidth.dp),
+                FocusBox(Modifier.height(if (compact) 22.dp else 29.dp).width(categoryWidth.dp),
                     categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
@@ -2275,7 +2296,7 @@ private fun MosaicContentShelf(
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
                             Text(category, color = Color.White,
-                                fontSize = if (compact) 7.5.sp else 9.sp,
+                                fontSize = if (compact) 9.sp else 11.sp,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
                                 letterSpacing = if (glassTheme) .15.sp else 0.sp,
                                 maxLines = 1)
@@ -2519,7 +2540,6 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
                 FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
                     .height(if (ultraTiny) 34.dp else 40.dp),
                     RoundedCornerShape(10.dp), onClick = { ui.go("search") }) { focused ->
