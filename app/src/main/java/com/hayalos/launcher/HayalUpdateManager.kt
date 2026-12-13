@@ -414,7 +414,7 @@ internal object HayalUpdateManager {
                 }
             }
             val finalUri = Uri.parse(active.url.toString())
-            val allowedHosts = setOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
+            val allowedHosts = setOf("github.com", "api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
             require(finalUri.scheme == "https" && allowedHosts.any { finalUri.host.equals(it, true) }) {
                 "APK indirme güvenli olmayan bir sunucuya yönlendirildi."
             }
