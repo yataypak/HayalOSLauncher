@@ -1232,7 +1232,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar", "Ağ ve gizlilik")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Kullanılmıyor", "Oyunlar", "Ağ ve gizlilik")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.first != 15 }
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = listOf(
@@ -1240,7 +1240,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         "Uygulama yönetimi" to listOf(4),
         "Kumanda ve medya" to listOf(8, 9, 10),
         "Güvenlik ve gizlilik" to listOf(7, 17),
-        "TV ve eğlence" to listOf(16),
+        "Oyunlar ve eğlence" to listOf(16),
         "Sistem ve bakım" to listOf(12, 13, 14)
     )
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }
