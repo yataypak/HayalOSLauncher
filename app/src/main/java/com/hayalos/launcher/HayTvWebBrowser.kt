@@ -27,11 +27,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
 
 private class HayTvWebBridge(private val onMediaFound: (String) -> Unit) {
     @JavascriptInterface
     fun onMediaFound(url: String) {
-        if (url.startsWith("https://") || url.startsWith("http://")) onMediaFound.invoke(url)
+        if (url.length !in 1..8192) return
+        val parsed = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return
+        val scheme = parsed.scheme?.lowercase()
+        if (scheme == "https" || scheme == "http") onMediaFound.invoke(url)
     }
 }
 
@@ -50,6 +54,32 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
     val bg = Color(0xFF080A12)
     val panel = Color(0xE8171A27)
     val accent = Color(0xFF9A67F5)
+
+    // SPA sitelerinde video öğesi sayfa yüklendikten sonra eklenebilir.
+    LaunchedEffect(webView, detectedMedia) {
+        val activeView = webView ?: return@LaunchedEffect
+        while (detectedMedia.isBlank()) {
+            activeView.evaluateJavascript(
+                "(function(){var vs=Array.from(document.querySelectorAll('video'));var v=vs.find(function(x){return !!(x.currentSrc||x.src);});if(v&&window.HayTvBridge){window.HayTvBridge.onMediaFound(v.currentSrc||v.src);}})();",
+                null
+            )
+            delay(2000)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.apply {
+                stopLoading()
+                loadUrl("about:blank")
+                removeJavascriptInterface("HayTvBridge")
+                webChromeClient = null
+                webViewClient = WebViewClient()
+                destroy()
+            }
+            webView = null
+        }
+    }
 
     fun normalizeUrl(value: String): String {
         val trimmed = value.trim()
