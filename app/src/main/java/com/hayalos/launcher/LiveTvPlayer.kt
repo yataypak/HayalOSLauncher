@@ -5,6 +5,9 @@ package com.hayalos.launcher
 import android.content.Context
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,6 +78,7 @@ internal fun LiveTvCinemaPlayer(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val playerLifecycleOwner = LocalLifecycleOwner.current
     val accent = LocalTheme.current.hues.a
     val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val trackSelector = remember(context) {
@@ -120,6 +124,21 @@ internal fun LiveTvCinemaPlayer(
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpFactory)))
             .setLoadControl(loadControl)
             .build()
+    }
+    DisposableEffect(playerLifecycleOwner, player, secondaryPlayer) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                // Ana ve çoklu ekranın ikinci yayını birlikte susturulur.
+                runCatching { player.playWhenReady = false; player.pause() }
+                runCatching { secondaryPlayer.playWhenReady = false; secondaryPlayer.pause() }
+            }
+        }
+        playerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            playerLifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { player.playWhenReady = false; player.pause() }
+            runCatching { secondaryPlayer.playWhenReady = false; secondaryPlayer.pause() }
+        }
     }
     var overlay by rememberSaveable { mutableStateOf(true) }
     var drawer by rememberSaveable { mutableStateOf(true) }
@@ -231,7 +250,12 @@ internal fun LiveTvCinemaPlayer(
             overlay -> overlay = false
             miniMode -> { miniMode = false; overlay = true }
             splitMode -> { splitMode = false; secondaryPlayer.pause(); overlay = true }
-            else -> onBack()
+            else -> {
+                // Bölüm kapatıldığında her iki ses akışı da durdurulur ve kaynak bırakılır.
+                runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+                runCatching { secondaryPlayer.playWhenReady = false; secondaryPlayer.pause(); secondaryPlayer.stop(); secondaryPlayer.clearMediaItems() }
+                onBack()
+            }
         }
     }
 
