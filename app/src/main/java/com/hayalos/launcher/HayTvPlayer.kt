@@ -2254,13 +2254,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text("Görüntü modu: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect], color = Color.White)
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
+                Text("Akıllı yön tuşları", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                Text("Oynatma modunda ↑ / ← önceki, ↓ / → sonraki kanal veya içerik. OK menü modunu açar. Menü modunda yön tuşları odaklı liste ve ayarlar arasında gezinir; Geri oynatmaya döner. Film ve bölüm geçişinde ileri / geri sarma için kumandanın ayrı medya tuşları kullanılır.", color = HayTextMuted, fontSize = 11.sp)
                 Text("Kumanda eşlemesi", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text(
                     if (keyCaptureAction == null) "Bir işlev için 'Tuş ata' seçip kumandada kullanmak istediğin tuşa bas." else "Şimdi kumandada bir tuşa bas: " + when (keyCaptureAction) {
                         "play_pause" -> "Oynat / Duraklat"
                         "controls" -> "Kontrolleri göster / gizle"
-                        "channel_prev" -> "Önceki kanal"
-                        "channel_next" -> "Sonraki kanal"
+                        "channel_prev" -> "Önceki kanal / içerik"
+                        "channel_next" -> "Sonraki kanal / içerik"
                         "volume_up" -> "Sesi artır"
                         "volume_down" -> "Sesi azalt"
                         "tools" -> "Araçlar menüsü"
@@ -2276,8 +2278,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 listOf(
                     "play_pause" to "Oynat / Duraklat",
                     "controls" to "Kontrolleri göster / gizle",
-                    "channel_prev" to "Önceki kanal",
-                    "channel_next" to "Sonraki kanal",
+                    "channel_prev" to "Önceki kanal / içerik",
+                    "channel_next" to "Sonraki kanal / içerik",
                     "volume_up" to "Sesi artır",
                     "volume_down" to "Sesi azalt",
                     "tools" to "Araçlar menüsü",
