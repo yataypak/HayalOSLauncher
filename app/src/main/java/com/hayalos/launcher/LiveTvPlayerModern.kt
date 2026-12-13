@@ -547,7 +547,7 @@ internal fun LiveTvCinemaPlayerModern(
                     ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent) { exitPlayerPlayback() }
                 }
 
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 34.dp, vertical = 24.dp)) {
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 18.dp)) {
                     Text(if (isLiveContent) "KANAL KONTROLLERİ" else "OYNATMA KONTROLLERİ",
                         color = Color.White.copy(alpha = .58f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                     Row(Modifier.focusGroup().fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
