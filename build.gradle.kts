@@ -6,9 +6,12 @@ plugins {
 }
 
 subprojects {
-    // OpenGateVPN ships ProfileEncryption.kt; ensure its Android library module
-    // compiles Kotlin sources before Java classes that reference it.
-    pluginManager.withPlugin("com.android.library") {
-        if (name == "vpnLib") pluginManager.apply("org.jetbrains.kotlin.android")
+    if (project.name == "vpnLib") {
+        // The pinned OpenGateVPN module applies only the Android library plugin.
+        // Apply Kotlin after its Android plugin/build script is configured so the
+        // ProfileEncryption.kt source is compiled and visible to ProfileManager.java.
+        project.afterEvaluate {
+            project.pluginManager.apply("org.jetbrains.kotlin.android")
+        }
     }
 }
