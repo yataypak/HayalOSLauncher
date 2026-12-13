@@ -2363,6 +2363,8 @@ private fun HayTvMultiViewDialog(
 ) {
     val context = LocalContext.current
     var slotCount by remember { mutableIntStateOf(2) }
+    var maximizedSlot by remember { mutableIntStateOf(-1) }
+    var focusedSlot by remember { mutableIntStateOf(0) }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
     LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
@@ -2385,111 +2387,125 @@ private fun HayTvMultiViewDialog(
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Spacer(Modifier.height(8.dp))
-                for (rowIndex in 0 until (if (slotCount == 2) 1 else 2)) {
+                val visibleSlots = if (maximizedSlot >= 0) listOf(maximizedSlot) else (0 until slotCount).toList()
+                visibleSlots.chunked(2).forEach { rowSlots ->
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (columnIndex in 0..1) {
-                            val slotIndex = rowIndex * 2 + columnIndex
+                        rowSlots.forEach { slotIndex ->
                             key(slotIndex) {
-                                    val selectedId = selectedIds.getOrNull(slotIndex).orEmpty()
-                                    val entry = entries.firstOrNull { entryKey(it) == selectedId } ?: entries.getOrNull(slotIndex)
-                                    var menuOpen by remember { mutableStateOf(false) }
-                                    var slotFocused by remember { mutableStateOf(false) }
-                                    var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
-                                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF151927))
-                                        .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
-                                        .padding(6.dp)) {
-                                        Box {
-                                            Row(Modifier.fillMaxWidth()
-                                                .clickable { menuOpen = true }
-                                                .focusable()
-                                                .onFocusChanged { slotFocused = it.isFocused }
-                                                .padding(5.dp),
-                                                verticalAlignment = Alignment.CenterVertically) {
-                                                Text((slotIndex + 1).toString() + ". " + (entry?.let { item ->
-                                                        val sourceLabel = sourceNames[item.sourceId].orEmpty()
-                                                        if (sourceLabel.isBlank()) item.name else item.name + " • " + sourceLabel
-                                                    } ?: "Kanal seç"),
-                                                    color = Color.White, modifier = Modifier.weight(1f), maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
-                                                Icon(Icons.Rounded.ExpandMore, null, tint = Color.White)
+                                val selectedId = selectedIds.getOrNull(slotIndex).orEmpty()
+                                val entry = entries.firstOrNull { entryKey(it) == selectedId } ?: entries.getOrNull(slotIndex)
+                                var menuOpen by remember { mutableStateOf(false) }
+                                var slotFocused by remember { mutableStateOf(false) }
+                                var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
+                                Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF151927))
+                                    .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
+                                    .padding(6.dp)) {
+                                    Box {
+                                        Row(Modifier.fillMaxWidth()
+                                            .clickable { menuOpen = true }
+                                            .focusable()
+                                            .onFocusChanged {
+                                                slotFocused = it.isFocused
+                                                if (it.isFocused) focusedSlot = slotIndex
                                             }
-                                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                                entries.asSequence()
-                                                    .filter { candidate ->
-                                                        val candidateKey = entryKey(candidate)
-                                                        candidateKey == selectedId || selectedIds.withIndex().none { (otherIndex, otherKey) ->
-                                                            otherIndex != slotIndex && otherKey == candidateKey
+                                            .padding(5.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Text((slotIndex + 1).toString() + ". " + (entry?.let { item ->
+                                                    val sourceLabel = sourceNames[item.sourceId].orEmpty()
+                                                    if (sourceLabel.isBlank()) item.name else item.name + " • " + sourceLabel
+                                                } ?: "Kanal seç"),
+                                                color = Color.White, modifier = Modifier.weight(1f), maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                                            Icon(Icons.Rounded.ExpandMore, null, tint = Color.White)
+                                        }
+                                        Row(Modifier.align(Alignment.CenterEnd)) {
+                                            TextButton(
+                                                onClick = { maximizedSlot = if (maximizedSlot == slotIndex) -1 else slotIndex },
+                                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                            ) {
+                                                Text(if (maximizedSlot == slotIndex) "Küçült" else "Büyüt",
+                                                    color = HayPurpleBright, fontSize = 10.sp)
+                                            }
+                                        }
+                                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                            entries.asSequence()
+                                                .filter { candidate ->
+                                                    val candidateKey = entryKey(candidate)
+                                                    candidateKey == selectedId || selectedIds.withIndex().none { (otherIndex, otherKey) ->
+                                                        otherIndex != slotIndex && otherKey == candidateKey
+                                                    }
+                                                }
+                                                .take(250)
+                                                .forEach { candidate ->
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(
+                                                                sourceNames[candidate.sourceId]?.let { candidate.name + " • " + it } ?: candidate.name,
+                                                                maxLines = 1
+                                                            )
+                                                        },
+                                                        onClick = {
+                                                            while (selectedIds.size <= slotIndex) selectedIds.add("")
+                                                            selectedIds[slotIndex] = entryKey(candidate)
+                                                            menuOpen = false
                                                         }
-                                                    }
-                                                    .take(250)
-                                                    .forEach { candidate ->
-                                                        DropdownMenuItem(
-                                                            text = {
-                                                                Text(
-                                                                    sourceNames[candidate.sourceId]?.let { candidate.name + " • " + it } ?: candidate.name,
-                                                                    maxLines = 1
-                                                                )
-                                                            },
-                                                            onClick = {
-                                                                while (selectedIds.size <= slotIndex) selectedIds.add("")
-                                                                selectedIds[slotIndex] = entryKey(candidate)
-                                                                menuOpen = false
-                                                            }
-                                                        )
-                                                    }
-                                            }
-                                        }
-                                        val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl) {
-                                            entry?.let {
-                                                ExoPlayer.Builder(context).build().apply {
-                                                    setMediaItem(MediaItem.fromUri(it.streamUrl))
-                                                    playWhenReady = true
-                                                    prepare()
+                                                    )
                                                 }
-                                            }
                                         }
-                                        DisposableEffect(streamPlayer) {
-                                            val listener = object : Player.Listener {
-                                                override fun onPlayerError(error: PlaybackException) {
-                                                    tileError = true
-                                                }
-                                                override fun onPlaybackStateChanged(playbackState: Int) {
-                                                    if (playbackState == Player.STATE_READY) tileError = false
-                                                }
-                                            }
-                                            streamPlayer?.addListener(listener)
-                                            onDispose {
-                                                streamPlayer?.removeListener(listener)
-                                                streamPlayer?.release()
-                                            }
-                                        }
-                                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                            .background(Color.Black)) {
-                                            AndroidView(
-                                                factory = { viewContext ->
-                                                    PlayerView(viewContext).apply {
-                                                        this.player = streamPlayer
-                                                        useController = false
-                                                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                                        setShutterBackgroundColor(android.graphics.Color.BLACK)
-                                                    }
-                                                },
-                                                update = { it.player = streamPlayer },
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                            if (tileError) {
-                                                Text("Yayın açılamadı", color = Color.White, fontSize = 12.sp,
-                                                    modifier = Modifier.align(Alignment.Center)
-                                                        .background(Color(0xCC7A1824), RoundedCornerShape(6.dp))
-                                                        .padding(horizontal = 10.dp, vertical = 6.dp))
+                                    }
+                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl) {
+                                        entry?.let {
+                                            ExoPlayer.Builder(context).build().apply {
+                                                setMediaItem(MediaItem.fromUri(it.streamUrl))
+                                                playWhenReady = true
+                                                prepare()
                                             }
                                         }
                                     }
+                                    DisposableEffect(streamPlayer) {
+                                        val listener = object : Player.Listener {
+                                            override fun onPlayerError(error: PlaybackException) {
+                                                tileError = true
+                                            }
+                                            override fun onPlaybackStateChanged(playbackState: Int) {
+                                                if (playbackState == Player.STATE_READY) tileError = false
+                                            }
+                                        }
+                                        streamPlayer?.addListener(listener)
+                                        onDispose {
+                                            streamPlayer?.removeListener(listener)
+                                            streamPlayer?.release()
+                                        }
+                                    }
+                                    Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                        .background(Color.Black)) {
+                                        AndroidView(
+                                            factory = { viewContext ->
+                                                PlayerView(viewContext).apply {
+                                                    this.player = streamPlayer
+                                                    useController = false
+                                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                                                }
+                                            },
+                                            update = { it.player = streamPlayer },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        if (tileError) {
+                                            Text("Yayın açılamadı", color = Color.White, fontSize = 12.sp,
+                                                modifier = Modifier.align(Alignment.Center)
+                                                    .background(Color(0xCC7A1824), RoundedCornerShape(6.dp))
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp))
+                                        }
+                                    }
                                 }
+                            }
+                        }
+                        if (rowSlots.size == 1 && maximizedSlot < 0 && slotCount == 2) {
+                            Spacer(Modifier.weight(1f))
                         }
                     }
-                    if (rowIndex == 0 && slotCount == 4) Spacer(Modifier.height(8.dp))
                 }
             }
         }
