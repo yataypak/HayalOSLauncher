@@ -251,6 +251,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
     fun openEntry(entry: IptvEntry) {
         val source = sources.firstOrNull { it.id == entry.sourceId }
+        if (activeSourceId != entry.sourceId) {
+            activeSourceId = entry.sourceId
+            if (source != null) {
+                scope.launch {
+                    programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
+                }
+            }
+        }
         if (entry.kind == "series") {
             val seriesId = entry.seriesId.ifBlank {
                 entry.id.substringAfter("stremio:series:", "").ifBlank { entry.id }
