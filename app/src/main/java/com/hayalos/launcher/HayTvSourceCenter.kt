@@ -294,7 +294,7 @@ internal fun HayTvSourceCenter(
         val type = when (section) {
             "Xtream" -> "xtream"
             "Stalker / MAC" -> "stalker"
-            "Dosya" -> "file"
+            "Dosya", "Enigma2" -> "file"
             "GitHub / GitLab" -> if (address.substringBefore("?").endsWith(".json", true)) "json" else "m3u"
             else -> when (customFormat) {
                 "hls", "dash" -> "url"
@@ -302,7 +302,7 @@ internal fun HayTvSourceCenter(
                 else -> customFormat
             }
         }
-        val url = if (section == "Dosya") selectedFileUri else address.trim()
+        val url = if (section == "Dosya" || section == "Enigma2") selectedFileUri else address.trim()
         AlertDialog(onDismissRequest = { customConsent = false }, containerColor = Color(0xFF171522),
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Kaynak eklemeden önce", color = Color.White) },
