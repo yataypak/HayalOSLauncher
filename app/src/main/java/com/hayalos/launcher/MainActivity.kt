@@ -64,27 +64,9 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
-    private val suMicrophonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
-            .edit().putBoolean("voice_allowed", granted).apply()
-        if (!granted) Toast.makeText(this,
-            "SU sesli komutları için mikrofon iznini Ayarlar bölümünden açabilirsin.",
-            Toast.LENGTH_LONG).show()
-    }
     private val firstRunNotificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
             .edit().putBoolean("notification_prompt_completed", true).apply()
-        requestFirstRunMicrophonePermission()
-    }
-
-    private fun requestFirstRunMicrophonePermission() {
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
-        lifecycleScope.launch {
-            delay(650L)
-            if (!isFinishing && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                runCatching { suMicrophonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }
-            }
-        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
