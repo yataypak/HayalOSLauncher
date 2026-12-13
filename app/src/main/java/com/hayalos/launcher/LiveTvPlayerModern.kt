@@ -151,12 +151,12 @@ internal fun LiveTvCinemaPlayerModern(
     }
 
     val isLiveContent = entry.kind == "live"
-    val isRadioContent = isLiveContent && (entry.sourceId.equals("radio-browser", true) || entry.group.contains("radyo", true) || entry.id.startsWith("radio:", true))
+    val isRadioContent = isLiveContent && (entry.sourceId.equals("radio-browser", true) || entry.group.contains("radyo", true) || entry.group.contains("radio", true) || entry.id.startsWith("radio:", true))
     val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent) {
         if (isLiveContent) {
             entries.filter { item ->
                 item.kind == "live" && item.streamUrl.isNotBlank() &&
-                    (if (isRadioContent) item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.id.startsWith("radio:", true)
+                    (if (isRadioContent) item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.group.contains("radio", true) || item.id.startsWith("radio:", true)
                     else !(item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.id.startsWith("radio:", true)))
             }
         } else {
