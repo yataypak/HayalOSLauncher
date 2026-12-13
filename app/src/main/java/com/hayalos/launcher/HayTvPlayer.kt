@@ -560,8 +560,19 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         else { if (mediaMode == "live") stepChannel(repeatStep) else adjustVolume(-.05f * repeatStep); true }
                     }
                     Key.Enter, Key.DirectionCenter -> {
-                        if (controlsVisible) false
-                        else { controlsVisible = true; browseChannelIndex = selectedChannelPosition; true }
+                        if (!controlsVisible) {
+                            controlsVisible = true
+                            browseChannelIndex = selectedChannelPosition
+                            true
+                        } else {
+                            val target = shownChannels.getOrNull(browseChannelIndex)
+                            if (target != null &&
+                                (target.id != currentChannel?.id || target.sourceId != currentChannel?.sourceId)
+                            ) {
+                                selectChannel(browseChannelIndex)
+                                true
+                            } else false
+                        }
                     }
                     Key.MediaPlayPause -> { if (player.isPlaying) player.pause() else player.play(); true }
                     Key.MediaPlay -> { player.play(); true }
