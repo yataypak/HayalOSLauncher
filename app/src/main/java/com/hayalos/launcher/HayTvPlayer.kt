@@ -58,7 +58,30 @@ private val HayPanel = Color(0xD9090B12)
 private val HayLine = Color.White.copy(alpha = .16f)
 private val HayTextMuted = Color(0xFFD0D1DA)
 
-private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0, val accent: Color = HayPurpleBright)
+private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0, val accent: Color = HayPurpleBright, val filterKey: String = title)
+
+private fun hayTranslateCategoryTitle(raw: String): String {
+    val key = raw.trim().lowercase(Locale("tr", "TR"))
+    return when (key) {
+        "all", "everything", "tümü" -> "Tümü"
+        "favorites", "favourites", "favorite", "favoriler" -> "Favoriler"
+        "news", "haber", "haberler" -> "Haber"
+        "sports", "sport", "spor" -> "Spor"
+        "movies", "movie", "film", "films", "cinema" -> "Film"
+        "series", "tv series", "shows", "dizi" -> "Dizi"
+        "documentary", "documentaries", "belgesel" -> "Belgesel"
+        "kids", "children", "child", "çocuk" -> "Çocuk"
+        "music", "müzik", "muzik" -> "Müzik"
+        "local", "regional", "yerel" -> "Yerel"
+        "economy", "business", "finance", "ekonomi" -> "Ekonomi"
+        "world", "international", "dünya" -> "Dünya"
+        "entertainment", "variety", "eğlence" -> "Eğlence"
+        "radio", "radyo" -> "Radyo"
+        "education", "educational", "eğitim" -> "Eğitim"
+        "general", "national", "ulusal" -> "Ulusal"
+        else -> raw.trim().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("tr", "TR")) else it.toString() }
+    }
+}
 
 private fun hayEpgChannelMatches(programChannelId: String, entry: IptvEntry): Boolean {
     val programId = programChannelId.trim()
@@ -237,15 +260,16 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 channels.flatMap { entry -> (entry.genre.ifBlank { entry.group }).split(",", "|", ";") }
                     .map { it.trim() }.filter { it.isNotBlank() }.distinct().take(10)
             }
-            (listOf("Tümü", "Favoriler") + dynamic).distinct().map { title ->
+            (listOf("Tümü", "Favoriler") + dynamic).distinct().map { rawTitle ->
+                val title = hayTranslateCategoryTitle(rawTitle)
                 HayCategory(title, hayCategoryIcon(title, mediaMode),
                     channels.count { entry ->
-                        when (title) {
+                        when (rawTitle) {
                             "Tümü" -> true
                             "Favoriler" -> IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-                            else -> entry.group.contains(title, true) || entry.genre.contains(title, true)
+                            else -> entry.group.contains(rawTitle, true) || entry.genre.contains(rawTitle, true)
                         }
-                    })
+                    }, hayCategoryAccent(title), rawTitle)
             }
         }
     }
@@ -936,14 +960,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)
         ) {
             categoryItems.forEach { item ->
-                val selected = category == item.title
+                val selected = category == item.filterKey
                 Row(
                     Modifier.clip(RoundedCornerShape(14.dp))
                         .background(if (selected) Brush.horizontalGradient(listOf(item.accent.copy(alpha = .95f), item.accent.copy(alpha = .62f))) else Brush.horizontalGradient(listOf(item.accent.copy(alpha = .16f), Color(0x22252B39))))
                         .border(if (selected) 1.5.dp else .9.dp, item.accent.copy(alpha = if (selected) .95f else .48f), RoundedCornerShape(14.dp))
                         .clickable {
                             // Kategori yalnızca liste filtresidir; oynatılan yayın değiştirilmez.
-                            category = item.title
+                            category = item.filterKey
                             browseChannelIndex = 0
                             controlsVisible = true
                         }
