@@ -743,13 +743,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             val entries = loadHayTvEntries(context, source)
                                 .map { it.copy(sourceId = source.id) }
                             require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
-                            IptvHomeContentRepository.save(context, source, entries)
                             entries
                         }
                     }
                 }.awaitAll()
             }
             val successfulSources = sourceResults.filter { it.second.isSuccess }.map { it.first }
+            sourceResults.forEach { (source, result) ->
+                result.getOrNull()?.let { IptvHomeContentRepository.save(context, source, it) }
+            }
             val failures = sourceResults.filter { it.second.isFailure }.map { (source, result) ->
                 source.name + ": " + (result.exceptionOrNull()?.message ?: "Yüklenemedi.")
             }
@@ -770,7 +772,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     allEntries.firstOrNull { it.sourceId == sourceKey && it.id == entryKey }
                 }
                 val initialMode = when {
-                    allEntries.any { it.kind == "live" } -> "live"
+                    allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
+                    allEntries.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
                     allEntries.any { it.kind == "movie" } -> "movie"
                     else -> "series"
                 }
@@ -1485,7 +1488,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(if (wide) 46.dp else 34.dp)) {
                 Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(if (wide) 34.dp else 24.dp))
             }
-            if (mediaMode != "live") {
+            if (mediaMode != "live" && mediaMode != "radio") {
                 IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
                     Icon(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
                 }
@@ -1510,7 +1513,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     wide = wide, volume = volume, speed = playbackSpeed,
                     onVolumeChange = { volume = it; player.volume = it },
                     onMultiView = {
-                        val liveEntries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+                        val liveEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() }
                         if (liveEntries.size >= 2) {
                             resumeAfterMultiView = player.isPlaying
                             player.pause()
@@ -1530,7 +1533,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     },
                     onQuality = { openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi") },
                     onInfo = { infoDialog = true },
-                    onBack = ::handlePlayerBack
+                    onBack = ::handlePlayerBack,
+                    live = mediaMode == "live"
                 )
             } else {
                 Slider(
