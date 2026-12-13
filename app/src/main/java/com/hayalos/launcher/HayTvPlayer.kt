@@ -1383,7 +1383,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         // Less-used player actions live in a compact drawer attached to the left edge.
         var toolsHandleFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.align(Alignment.CenterEnd).offset(y = (-58).dp).width(if (wide) 34.dp else 30.dp)
+            Modifier.align(Alignment.CenterEnd).offset(y = (-38).dp).width(if (wide) 34.dp else 30.dp)
                 .height(if (wide) 76.dp else 68.dp)
                 .clip(RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
                 .background(Color(0xDD171522))
@@ -1395,7 +1395,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Icon(Icons.Rounded.Tune, null, tint = HayPurpleBright, modifier = Modifier.size(17.dp))
-                Text("A\nR\nA\nÇ\nL\nA\nR", color = Color.White, fontSize = 6.sp, lineHeight = 7.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text("ARAÇLAR", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
                 Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(13.dp))
             }
         }
@@ -1403,7 +1403,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         // Minimal library handle fixed to the right edge of the player.
         var libraryHandleFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.align(Alignment.CenterEnd).offset(y = 58.dp)
+            Modifier.align(Alignment.CenterEnd).offset(y = 38.dp)
                 .width(if (wide) 34.dp else 30.dp).height(if (wide) 76.dp else 68.dp)
                 .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .background(Color(0xDD171522))
@@ -1415,7 +1415,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Icon(Icons.Rounded.Movie, null, tint = HayPurpleBright, modifier = Modifier.size(17.dp))
-                Text("K\nÜ\nT\nÜ\nP\nH\nA\nN\nE", color = Color.White, fontSize = 5.sp, lineHeight = 6.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text("KÜTÜPHANE", color = Color.White, fontSize = 5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
                 Icon(Icons.Rounded.ChevronLeft, null, tint = HayTextMuted, modifier = Modifier.size(13.dp))
             }
         }
@@ -1474,45 +1474,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         Text(playbackError.ifBlank { currentChannel?.releaseYear ?: "HayalOS Player" }, color = HayTextMuted, fontSize = 7.sp, maxLines = 1)
                     }
                 }
-            }
-        }
-
-        // Channel logo and live badge at the upper-right, matching the reference screen.
-        if (currentChannel != null) {
-            Row(
-                Modifier.align(Alignment.TopEnd)
-                    .padding(end = horizontal, top = screenHeight * 0.105f)
-                    .width(sideRailWidth * 1.75f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
-            ) {
-                if (!currentChannel.logo.isNullOrBlank()) {
-                    AsyncImage(
-                        model = currentChannel.logo,
-                        contentDescription = currentChannel.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.weight(1f).height(screenHeight * 0.035f)
-                    )
-                } else {
-                    Text(
-                        currentChannel.name,
-                        color = Color.White,
-                        fontSize = if (wide) 10.sp else 7.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    when {
-                        isLiveContent -> "CANLI"
-                        currentChannel?.kind == "episode" -> "BÖLÜM"
-                        mediaMode == "movie" -> "FİLM"
-                        else -> "DİZİ"
-                    },
-                    color = Color.White, fontSize = if (wide) 11.sp else 8.sp, fontWeight = FontWeight.Bold
-                )
             }
         }
 
