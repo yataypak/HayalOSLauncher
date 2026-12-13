@@ -214,6 +214,7 @@ internal fun HayTvSourceCenter(
                                     listOf(
                                         "m3u" to "M3U / M3U8",
                                         "url" to "Tekil yayın",
+                                        "rtsp" to "RTSP",
                                         "hls" to "HLS",
                                         "dash" to "DASH",
                                         "json" to "JSON",
@@ -228,6 +229,7 @@ internal fun HayTvSourceCenter(
                                     when (customFormat) {
                                         "m3u" -> "M3U/M3U8: kanal listesi bağlantısı. M3U8, HLS yayınlarında da kullanılan liste uzantısıdır."
                                         "url" -> "Tekil yayın: oynatılabilir doğrudan HTTP(S) adresi."
+                                        "rtsp" -> "RTSP/RTSPS: IP kamera, uydu alıcısı veya RTSP sunucusunun doğrudan rtsp:// adresi."
                                         "hls" -> "HLS: yayıncının verdiği .m3u8 akış adresini gir."
                                         "dash" -> "MPEG-DASH: yayıncının verdiği .mpd akış adresini gir."
                                         "json" -> "JSON: name/title ve url/stream_url/link alanları bulunan katalog."
