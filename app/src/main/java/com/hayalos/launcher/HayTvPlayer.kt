@@ -35,6 +35,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -96,6 +98,13 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
 @Composable
 fun HayTvPlayerPage(onBack: () -> Unit) {
     val context = LocalContext.current
+    val choosePlaylistFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            sourceUrl = uri.toString()
+            sourceError = ""
+        }
+    }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -985,11 +994,30 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("Yalnızca yayınını kullanma izniniz bulunan kaynakları ekleyin.", color = HayTextMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("m3u" to "M3U", "xtream" to "Xtream", "url" to "Tekil URL").forEach { (value, label) ->
-                            FilterChip(selected = sourceType == value, onClick = { sourceType = value }, label = { Text(label) })
-                        }
+                        listOf("m3u" to "M3U", "xtream" to "Xtream", "url" to "Tekil URL", "json" to "JSON", "file" to "Dosya", "stremio" to "Stremio")
+                            .forEach { (value, label) ->
+                                FilterChip(selected = sourceType == value, onClick = { sourceType = value; sourceError = "" }, label = { Text(label) })
+                            }
                     }
-                    OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it; sourceError = "" }, label = { Text(if (sourceType == "xtream") "Xtream sunucu adresi" else if (sourceType == "url") "Yayın adresi" else "M3U liste adresi") }, singleLine = true)
+                    if (sourceType == "file") {
+                        TextButton(onClick = { choosePlaylistFile.launch(arrayOf("application/*", "text/*", "application/zip")) }) {
+                            Text(if (sourceUrl.startsWith("content://")) "Dosya seçildi • Değiştir" else "M3U / JSON / TXT / ZIP dosyası seç")
+                        }
+                        if (sourceUrl.startsWith("content://")) Text(sourceUrl.substringAfterLast('/'), color = HayTextMuted, fontSize = 11.sp)
+                    } else {
+                        OutlinedTextField(
+                            value = sourceUrl,
+                            onValueChange = { sourceUrl = it; sourceError = "" },
+                            label = { Text(when (sourceType) {
+                                "xtream" -> "Xtream sunucu adresi"
+                                "url" -> "Yayın adresi"
+                                "json" -> "JSON URL veya JSON içeriği"
+                                "stremio" -> "Stremio manifest adresi"
+                                else -> "M3U liste adresi"
+                            }) },
+                            singleLine = sourceType != "json"
+                        )
+                    }
                     if (sourceType == "xtream") {
                         OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
                         OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, label = { Text("Şifre") }, singleLine = true)
@@ -1001,11 +1029,17 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val uri = runCatching { android.net.Uri.parse(sourceUrl.trim()) }.getOrNull()
-                    if (uri != null && uri.scheme in listOf("http", "https") && !uri.host.isNullOrBlank() && !loading) {
+                    val address = sourceUrl.trim()
+                    val uri = runCatching { android.net.Uri.parse(address) }.getOrNull()
+                    val isValidAddress = when (sourceType) {
+                        "file" -> address.startsWith("content://")
+                        "json" -> (address.startsWith("http://", true) || address.startsWith("https://", true) ||
+                            address.trimStart().startsWith("{") || address.trimStart().startsWith("["))
+                        else -> uri != null && uri.scheme in listOf("http", "https") && !uri.host.isNullOrBlank()
+                    }
+                    if (isValidAddress && !loading) {
                         scope.launch {
                             loading = true; sourceError = ""
-                            val address = uri.toString()
                             val source = IptvSource(
                                 id = "haytv-" + (address + sourceUsername).hashCode(), name = "HayTv Kaynağı",
                                 type = sourceType, address = address, username = sourceUsername.trim(),
@@ -1033,7 +1067,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                             }.onFailure { sourceError = it.message ?: "Kaynak içe aktarılamadı." }
                             loading = false
                         }
-                    } else if (!loading) sourceError = "Geçerli bir http:// veya https:// adresi girin."
+                    } else if (!loading) sourceError = if (sourceType == "file") "Önce desteklenen bir liste dosyası seçin." else "Geçerli bir http:// veya https:// adresi ya da JSON içeriği girin."
                 }) { Text(if (loading) "Yükleniyor…" else "Kaydet ve içe aktar") }
             },
             dismissButton = { TextButton(onClick = { sourceDialog = false }) { Text("Kapat") } }
