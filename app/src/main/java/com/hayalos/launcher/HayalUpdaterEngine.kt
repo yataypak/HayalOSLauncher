@@ -116,7 +116,9 @@ internal object HayalUpdaterEngine {
                 val safeTag = release.tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
                 val partialApk = File(updateDir, "$safeTag.apk.part")
                 val apk = File(updateDir, "$safeTag.apk")
-                if (apk.exists() && apk.length() != release.apkSize) apk.delete()
+                if (apk.isFile && (apk.length() != release.apkSize ||
+                    !HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true))
+                ) apk.delete()
                 if (apk.isFile && apk.length() == release.apkSize &&
                     HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true)
                 ) {
