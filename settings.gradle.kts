@@ -29,3 +29,10 @@ include(":updater")
 // OpenGateVPN's GPL-3.0 OpenVPN engine, pinned as a source submodule.
 include(":vpnLib")
 project(":vpnLib").projectDir = file("third_party/OpenGateVPN/vpnLib")
+
+// Apply Kotlin to the source VPN module before its Android build script is evaluated.
+gradle.beforeProject { project ->
+    if (project.name == "vpnLib") {
+        project.pluginManager.apply("org.jetbrains.kotlin.android")
+    }
+}
