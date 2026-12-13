@@ -206,6 +206,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     val playerRootFocusRequester = remember { FocusRequester() }
     val channelEntryFocusRequester = remember { FocusRequester() }
+    val toolsFirstFocusRequester = remember { FocusRequester() }
+    val libraryFirstFocusRequester = remember { FocusRequester() }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -947,6 +949,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             runCatching { channelEntryFocusRequester.requestFocus() }
         }
     }
+    LaunchedEffect(toolsDrawer) {
+        if (toolsDrawer) { kotlinx.coroutines.yield(); runCatching { toolsFirstFocusRequester.requestFocus() } }
+    }
+    LaunchedEffect(libraryDialog) {
+        if (libraryDialog) { kotlinx.coroutines.yield(); runCatching { libraryFirstFocusRequester.requestFocus() } }
+    }
 
     BackHandler(onBack = ::handlePlayerBack)
 
@@ -1399,12 +1407,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 visibleChannels.take(6).forEachIndexed { visibleIndex, entry ->
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
+                    var remoteFocused by remember(entry.id) { mutableStateOf(false) }
                     Row(
                         Modifier.then(if (absoluteIndex == firstVisibleChannel) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
                             .fillMaxWidth().height(if (wide) 48.dp else 42.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) Color(0xD9231239) else Color(0x99131822))
-                            .border(if (selected) 1.5.dp else .6.dp, if (selected) HayPurpleBright else Color.White.copy(.12f), RoundedCornerShape(10.dp))
+                            .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0x99131822))
+                            .border(if (remoteFocused) 2.dp else if (selected) 1.5.dp else .6.dp, if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.12f), RoundedCornerShape(10.dp))
+                            .onFocusChanged { remoteFocused = it.isFocused; if (it.isFocused) browseChannelIndex = absoluteIndex }
                             .clickable { selectChannel(absoluteIndex) }.focusable().padding(horizontal = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1440,12 +1450,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 visibleChannels.forEachIndexed { visibleIndex, entry ->
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
+                    var remoteFocused by remember(entry.id) { mutableStateOf(false) }
                     Column(
                         Modifier.then(if (absoluteIndex == firstVisibleChannel) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
-                            .weight(1f).fillMaxHeight().shadow(if (selected) 14.dp else 0.dp, RoundedCornerShape(15.dp))
+                            .weight(1f).fillMaxHeight().shadow(if (selected || remoteFocused) 14.dp else 0.dp, RoundedCornerShape(15.dp))
                             .clip(RoundedCornerShape(15.dp))
-                            .background(if (selected) Color(0xD9231239) else Color(0xC90A0C12))
-                            .border(if (selected) 2.dp else 1.dp, if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
+                            .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0xC90A0C12))
+                            .border(if (remoteFocused) 2.dp else if (selected) 2.dp else 1.dp, if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
+                            .onFocusChanged { remoteFocused = it.isFocused; if (it.isFocused) browseChannelIndex = absoluteIndex }
                             .clickable { selectChannel(absoluteIndex) }.focusable().padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -1880,7 +1892,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         @Composable
                         fun ToolAction(icon: ImageVector, title: String, subtitle: String = "", action: () -> Unit) {
-                            TextButton(onClick = { toolsDrawer = false; action() }, modifier = Modifier.fillMaxWidth(),
+                            var focused by remember(title) { mutableStateOf(false) }
+                            TextButton(onClick = { toolsDrawer = false; action() },
+                                modifier = Modifier.fillMaxWidth()
+                                    .then(if (title == "Kaynak seç") Modifier.focusRequester(toolsFirstFocusRequester) else Modifier)
+                                    .onFocusChanged { focused = it.isFocused }
+                                    .border(if (focused) 1.5.dp else 1.dp, if (focused) HayPurpleBright else Color.Transparent, RoundedCornerShape(10.dp)),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                                     Icon(icon, null, tint = HayPurpleBright, modifier = Modifier.size(20.dp))
@@ -1922,7 +1939,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             Text("KÜTÜPHANEM", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                             Text("İçeriklerin ve kayıtlı kaynakların", color = HayTextMuted, fontSize = 10.sp)
                         }
-                        IconButton(onClick = { libraryDialog = false }) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
+                        IconButton(onClick = { libraryDialog = false }, modifier = Modifier.focusRequester(libraryFirstFocusRequester)) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                     }
                     Divider(color = Color.White.copy(.12f))
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
