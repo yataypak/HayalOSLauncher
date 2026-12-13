@@ -320,6 +320,10 @@ internal fun LiveTvCinemaPlayerModern(
         player.playWhenReady = true
         revealControls()
     }
+    fun exitPlayerPlayback() {
+        runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+        onBack()
+    }
 
     BackHandler {
         when {
@@ -328,8 +332,7 @@ internal fun LiveTvCinemaPlayerModern(
             controlsVisible -> controlsVisible = false
             else -> {
                 // Canlı TV bölümünden çıkış kesin durdurma yapar; yalnızca pause yeterli değil.
-                runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
-                onBack()
+                exitPlayerPlayback()
             }
         }
     }
@@ -499,7 +502,7 @@ internal fun LiveTvCinemaPlayerModern(
                         revealControls()
                     }
                     Spacer(Modifier.width(8.dp))
-                    ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent, onClick = onBack)
+                    ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent) { exitPlayerPlayback() }
                 }
 
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 34.dp, vertical = 24.dp)) {
