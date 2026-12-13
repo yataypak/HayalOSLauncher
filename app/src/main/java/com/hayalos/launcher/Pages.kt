@@ -1181,20 +1181,20 @@ private fun SettingsCategoryItem(
 ) {
     val hues = LocalTheme.current.hues
     val categoryIcon = when (label) {
-        "Görünüm" -> Icons.Rounded.Settings
+        "Görünüm", "Görünüm ve kişiselleştirme" -> Icons.Rounded.Settings
         "Ana ekran" -> Icons.Rounded.Home
         "Widget'ler" -> Icons.Rounded.Dashboard
-        "Uygulamalar" -> Icons.Rounded.Apps
+        "Uygulamalar", "Uygulama yönetimi" -> Icons.Rounded.Apps
         "Dock" -> Icons.Rounded.Storage
         "Akıllı sahneler" -> Icons.Rounded.Star
-        "Profiller ve güvenlik" -> Icons.Rounded.Info
-        "Kumanda" -> Icons.Rounded.Tune
+        "Profiller ve güvenlik", "Güvenlik ve gizlilik" -> Icons.Rounded.Info
+        "Kumanda", "Kumanda ve medya" -> Icons.Rounded.Tune
         "Ses ve medya" -> Icons.Rounded.PlayArrow
         "Bildirim ve izin merkezi" -> Icons.Rounded.Notifications
         "Güncellemeler" -> Icons.Rounded.Refresh
         "Yedekleme" -> Icons.Rounded.Storage
-        "Sistem" -> Icons.Rounded.Settings
-        "IPTV / Akış" -> Icons.Rounded.OpenInNew
+        "Sistem", "Sistem ve bakım" -> Icons.Rounded.Settings
+        "IPTV / Akış", "TV ve eğlence" -> Icons.Rounded.OpenInNew
         "Oyunlar" -> Icons.Rounded.StarBorder
         else -> Icons.Rounded.Tune
     }
@@ -1235,6 +1235,16 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar", "Ağ ve gizlilik")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
+    // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
+    val settingsGroups = listOf(
+        "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
+        "Uygulama yönetimi" to listOf(4),
+        "Kumanda ve medya" to listOf(8, 9, 10),
+        "Güvenlik ve gizlilik" to listOf(7, 17),
+        "TV ve eğlence" to listOf(15, 16),
+        "Sistem ve bakım" to listOf(12, 13, 14)
+    )
+    var mainGroup by rememberSaveable { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(1) }
     LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
@@ -1916,26 +1926,62 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
-            PageHeader("HAYALOS • Yönetim Merkezi", "Tüm ayarlar tek düzenli panelde • kumanda ile hızlı erişim", onBack)
+            PageHeader("HAYALOS • Ayarlar Merkezi", "Ana kategoriler ve düzenli alt menüler • tüm değişiklikler otomatik kaydedilir", onBack)
+            val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
+                .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
             if (compact) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
+                    items(settingsGroups.size) { index ->
+                        val (title, ids) = settingsGroups[index]
+                        SettingsCategoryItem(title, mainGroup == index,
+                            Modifier.width(190.dp).height(46.dp)) {
+                            mainGroup = index
+                            tab = ids.firstOrNull() ?: 1
+                        }
+                    }
+                }
+                Spacer(Modifier.height(7.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
-                    items(visibleTabs.size) { index ->
-                        val (targetTab, title) = visibleTabs[index]
+                    items(activeSubcategories.size) { index ->
+                        val (targetTab, title) = activeSubcategories[index]
                         SettingsCategoryItem(title, tab == targetTab,
-                            Modifier.width(156.dp).height(42.dp)) { tab = targetTab }
+                            Modifier.width(150.dp).height(38.dp)) { tab = targetTab }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) { pageContent() }
             } else {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        visibleTabs.forEach { (targetTab, title) ->
-                            SettingsCategoryItem(title, tab == targetTab, Modifier.fillMaxWidth().height(44.dp)) { tab = targetTab }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.width(190.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = .025f)).border(1.dp, Color.White.copy(alpha = .055f), RoundedCornerShape(18.dp))
+                        .padding(8.dp).verticalScroll(rememberScrollState()).focusRestorer().focusGroup(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("ANA KATEGORİLER", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 3.dp))
+                        settingsGroups.forEachIndexed { index, group ->
+                            SettingsCategoryItem(group.first, mainGroup == index, Modifier.fillMaxWidth().height(52.dp)) {
+                                mainGroup = index
+                                tab = group.second.firstOrNull() ?: 1
+                            }
                         }
                     }
-                    Spacer(Modifier.width(16.dp))
-                    Box(Modifier.weight(1f).fillMaxHeight()) { pageContent() }
+                    Column(Modifier.width(178.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = .018f)).border(1.dp, Color.White.copy(alpha = .045f), RoundedCornerShape(18.dp))
+                        .padding(8.dp).verticalScroll(rememberScrollState()).focusRestorer().focusGroup(),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("ALT MENÜLER", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 3.dp))
+                        activeSubcategories.forEach { (targetTab, title) ->
+                            SettingsCategoryItem(title, tab == targetTab, Modifier.fillMaxWidth().height(43.dp)) {
+                                tab = targetTab
+                            }
+                        }
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = .012f))
+                        .border(1.dp, Color.White.copy(alpha = .045f), RoundedCornerShape(18.dp))
+                        .padding(12.dp)) { pageContent() }
                 }
             }
         }
