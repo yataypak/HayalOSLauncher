@@ -698,7 +698,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val currentPosition = navigationItems.indexOf(currentChannel).let { if (it < 0) 0 else it }
         val item = navigationItems[(currentPosition + delta).coerceIn(0, navigationItems.lastIndex)]
         openEntry(item)
-        controlsVisible = true
+        // Playback navigation must not force the overlay/menu open.
     }
 
     fun seekBy(delta: Long) {
@@ -1730,6 +1730,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     } else {
                         OutlinedTextField(
                             value = sourceUrl,
+                            modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController),
                             onValueChange = { sourceUrl = it; sourceError = "" },
                             label = { Text(when (sourceType) {
                                 "xtream" -> "Xtream sunucu adresi"
@@ -2014,7 +2015,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             title = { Text("Ebeveyn PIN'i oluştur", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Kilitli kanallar için 4-8 haneli PIN belirle.", color = HayTextMuted)
-                OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, label = { Text("Yeni PIN") }, singleLine = true)
+                OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Yeni PIN") }, singleLine = true)
                 if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A8A))
             } },
             confirmButton = { TextButton(onClick = {
@@ -2037,7 +2038,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             title = { Text("Ebeveyn kilidi", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Bu kanal PIN korumasında.", color = HayTextMuted)
-                OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, label = { Text("PIN") }, singleLine = true)
+                OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("PIN") }, singleLine = true)
                 if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A8A))
             } },
             confirmButton = { TextButton(onClick = {
@@ -2202,7 +2203,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             title = { Text("Şifreli kaynak yedeği", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Xtream kullanıcı bilgileri dahil kaynaklar ve favoriler, yalnızca senin belirlediğin parola ile şifrelenir. Yedek parolasını unutma; başka cihazda geri yüklemek için aynı parola gerekir.", color = HayTextMuted, fontSize = 12.sp)
-                OutlinedTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it.take(128) },
+                OutlinedTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it.take(128) }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController),
                     label = { Text("Yedek parolası (en az 8 karakter)") }, singleLine = true,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                 if (backupStatus.isNotBlank()) Text(backupStatus, color = if (backupStatus.contains("kaydedildi") || backupStatus.contains("geri yüklendi")) Color(0xFF75D6AD) else Color(0xFFFFA0A0), fontSize = 11.sp)
