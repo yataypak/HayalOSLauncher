@@ -1985,6 +1985,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (multiViewDialog) HayTvMultiViewDialog(
             entries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() },
             initialEntry = currentChannel?.takeIf { it.kind == "live" },
+            sourceNames = sources.associate { it.id to it.name },
             onClose = {
                 multiViewDialog = false
                 if (resumeAfterMultiView) player.play()
@@ -2357,6 +2358,7 @@ private fun timeLabel(milliseconds: Long): String {
 private fun HayTvMultiViewDialog(
     entries: List<IptvEntry>,
     initialEntry: IptvEntry?,
+    sourceNames: Map<String, String>,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -2397,7 +2399,10 @@ private fun HayTvMultiViewDialog(
                                         Box {
                                             Row(Modifier.fillMaxWidth().clickable { menuOpen = true }.padding(5.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
-                                                Text((slotIndex + 1).toString() + ". " + (entry?.name ?: "Kanal seç"),
+                                                Text((slotIndex + 1).toString() + ". " + (entry?.let { item ->
+                                                        val sourceLabel = sourceNames[item.sourceId].orEmpty()
+                                                        if (sourceLabel.isBlank()) item.name else item.name + " • " + sourceLabel
+                                                    } ?: "Kanal seç"),
                                                     color = Color.White, modifier = Modifier.weight(1f), maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
                                                 Icon(Icons.Rounded.ExpandMore, null, tint = Color.White)
@@ -2405,7 +2410,7 @@ private fun HayTvMultiViewDialog(
                                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                                 entries.take(250).forEach { candidate ->
                                                     DropdownMenuItem(
-                                                        text = { Text(candidate.name, maxLines = 1) },
+                                                        text = { Text(sourceNames[candidate.sourceId]?.let { candidate.name + " • " + it } ?: candidate.name, maxLines = 1) },
                                                         onClick = {
                                                             while (selectedIds.size <= slotIndex) selectedIds.add("")
                                                             selectedIds[slotIndex] = entryKey(candidate)
