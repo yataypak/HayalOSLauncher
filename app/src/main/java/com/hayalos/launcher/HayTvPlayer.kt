@@ -39,6 +39,8 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -80,6 +82,9 @@ private val HayPurpleBright = Color(0xFFA64BFF)
 private val HayPanel = Color(0xD9090B12)
 private val HayLine = Color.White.copy(alpha = .16f)
 private val HayTextMuted = Color(0xFFD0D1DA)
+
+internal fun Modifier.hideHayTvKeyboardOnFocus(isTelevision: Boolean, keyboardController: SoftwareKeyboardController?): Modifier =
+    onFocusChanged { if (isTelevision && it.isFocused) keyboardController?.hide() }
 
 private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0, val accent: Color = HayPurpleBright, val filterKey: String = title)
 private data class HayTvTrackChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
@@ -197,6 +202,10 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
 @Composable
 fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val context = LocalContext.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val playerRootFocusRequester = remember { FocusRequester() }
+    val channelEntryFocusRequester = remember { FocusRequester() }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -334,7 +343,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var subtitleTextColor by remember { mutableIntStateOf(prefs.getInt("subtitle_text_color", android.graphics.Color.WHITE)) }
     var infoPanelPosition by remember { mutableStateOf(prefs.getString("info_panel_position", "left") ?: "left") }
     var infoPanelScale by remember { mutableFloatStateOf(prefs.getFloat("info_panel_scale", 1f).coerceIn(.8f, 1.2f)) }
-    var controlsVisible by remember { mutableStateOf(true) }
+    var controlsVisible by remember { mutableStateOf(false) }
     LaunchedEffect(controlsVisible) {
         if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
     }
@@ -857,15 +866,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
     }
 
-    // Oynatma sürerken arayüz kendiliğinden gizlenir; kullanıcı etkileşimi tekrar gösterir.
-    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceCenterVisible, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog, multiViewDialog) {
-        if (controlsVisible && isPlaying && !loading &&
-            !sourceDialog && !sourceCenterVisible && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !quickMenuDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog && !multiViewDialog
-        ) {
-            delay(5_000L)
-            controlsVisible = false
-        }
-    }
+    // Menü modu kullanıcı tarafından OK/Back ile kapatılır; odak gezinirken otomatik kapanmaz.
     val onEpisodeEnded = rememberUpdatedState {
         if (currentChannel?.kind == "episode") stepChannel(1)
     }
@@ -938,8 +939,23 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
     BackHandler(onBack = ::handlePlayerBack)
 
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.yield()
+        runCatching { playerRootFocusRequester.requestFocus() }
+    }
+    LaunchedEffect(controlsVisible, firstVisibleChannel, shownChannels.size, toolsDrawer, libraryDialog) {
+        if (controlsVisible && !toolsDrawer && !libraryDialog && shownChannels.isNotEmpty()) {
+            kotlinx.coroutines.yield()
+            runCatching { channelEntryFocusRequester.requestFocus() }
+        }
+    }
+
+    BackHandler(onBack = ::handlePlayerBack)
+
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color.Black).focusable()
+        Modifier.fillMaxSize().background(Color.Black)
+            .focusRequester(playerRootFocusRequester)
+            .focusable()
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
@@ -954,7 +970,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 if (mappedAction != null) {
                     when (mappedAction) {
                         "play_pause" -> if (player.isPlaying) player.pause() else player.play()
-                        "controls" -> controlsVisible = !controlsVisible
+                        "controls" -> {
+                            controlsVisible = !controlsVisible
+                            if (controlsVisible) browseChannelIndex = selectedChannelPosition
+                        }
                         "channel_prev" -> stepChannel(-1)
                         "channel_next" -> stepChannel(1)
                         "volume_up" -> adjustVolume(.05f)
@@ -978,8 +997,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 when (event.nativeKeyEvent.keyCode) {
                     android.view.KeyEvent.KEYCODE_MENU,
                     android.view.KeyEvent.KEYCODE_INFO -> {
-                        if (toolsDrawer) toolsDrawer = false
-                        else { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
+                        controlsVisible = true
+                        toolsDrawer = !toolsDrawer
+                        libraryDialog = false
                         return@onKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_CHANNEL_UP -> {
@@ -992,50 +1012,26 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }
                 }
                 when (event.key) {
-                    Key.DirectionLeft -> {
-                        if (controlsVisible) moveBrowseChannel(-repeatStep)
-                        else seekBy(-10_000L)
-                        true
+                    Key.DirectionLeft, Key.DirectionUp -> {
+                        if (controlsVisible) false else { stepChannel(-repeatStep); true }
                     }
-                    Key.DirectionRight -> {
-                        if (controlsVisible) moveBrowseChannel(repeatStep)
-                        else seekBy(10_000L)
-                        true
-                    }
-                    Key.DirectionUp -> {
-                        if (controlsVisible) false
-                        else { if (mediaMode == "live" || mediaMode == "radio") stepChannel(-repeatStep) else adjustVolume(.05f * repeatStep); true }
-                    }
-                    Key.DirectionDown -> {
-                        if (controlsVisible) false
-                        else { if (mediaMode == "live" || mediaMode == "radio") stepChannel(repeatStep) else adjustVolume(-.05f * repeatStep); true }
+                    Key.DirectionRight, Key.DirectionDown -> {
+                        if (controlsVisible) false else { stepChannel(repeatStep); true }
                     }
                     Key.Enter, Key.DirectionCenter -> {
-                        if (event.nativeKeyEvent.repeatCount >= 1) {
-                            quickMenuDialog = true
-                            controlsVisible = true
-                            true
-                        } else if (!controlsVisible) {
+                        if (!controlsVisible) {
                             controlsVisible = true
                             browseChannelIndex = selectedChannelPosition
                             true
-                        } else {
-                            val target = shownChannels.getOrNull(browseChannelIndex)
-                            if (target != null &&
-                                (target.id != currentChannel?.id || target.sourceId != currentChannel?.sourceId)
-                            ) {
-                                selectChannel(browseChannelIndex)
-                                true
-                            } else if (target != null) {
-                                // Aynı kanal zaten oynuyorsa ikinci OK listeyi kapatır.
-                                controlsVisible = false
-                                true
-                            } else false
-                        }
+                        } else false
                     }
+                    Key.MediaNext -> { stepChannel(1); true }
+                    Key.MediaPrevious -> { stepChannel(-1); true }
                     Key.MediaPlayPause -> { if (player.isPlaying) player.pause() else player.play(); true }
                     Key.MediaPlay -> { player.play(); true }
                     Key.MediaPause -> { player.pause(); true }
+                    Key.MediaFastForward -> { if (mediaMode != "live" && mediaMode != "radio") seekBy(30_000L); true }
+                    Key.MediaRewind -> { if (mediaMode != "live" && mediaMode != "radio") seekBy(-30_000L); true }
                     Key.Back, Key.Escape -> {
                         when {
                             toolsDrawer -> toolsDrawer = false
@@ -1190,13 +1186,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
 
         // Less-used player actions live in a compact drawer attached to the left edge.
+        var toolsHandleFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.CenterStart).width(if (wide) 30.dp else 26.dp)
                 .height(if (wide) 116.dp else 104.dp)
                 .clip(RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
                 .background(Color(0xDD171522))
-                .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
-                .clickable { toolsDrawer = true; libraryDialog = false },
+                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
+                .onFocusChanged { toolsHandleFocused = it.isFocused }
+                .clickable { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
+                .focusable(),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1207,13 +1206,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
 
         // Minimal library handle fixed to the right edge of the player.
+        var libraryHandleFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.CenterEnd).padding(end = 0.dp)
                 .width(if (wide) 30.dp else 26.dp).height(if (wide) 116.dp else 104.dp)
                 .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .background(Color(0xDD171522))
-                .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
-                .clickable { libraryDialog = true },
+                .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
+                .onFocusChanged { libraryHandleFocused = it.isFocused }
+                .clickable { controlsVisible = true; libraryDialog = true }
+                .focusable(),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1400,7 +1402,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
                     Row(
-                        Modifier.fillMaxWidth().height(if (wide) 48.dp else 42.dp)
+                        Modifier.then(if (absoluteIndex == firstVisibleChannel) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                            .fillMaxWidth().height(if (wide) 48.dp else 42.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (selected) Color(0xD9231239) else Color(0x99131822))
                             .border(if (selected) 1.5.dp else .6.dp, if (selected) HayPurpleBright else Color.White.copy(.12f), RoundedCornerShape(10.dp))
@@ -1440,7 +1443,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().shadow(if (selected) 14.dp else 0.dp, RoundedCornerShape(15.dp))
+                        Modifier.then(if (absoluteIndex == firstVisibleChannel) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                            .weight(1f).fillMaxHeight().shadow(if (selected) 14.dp else 0.dp, RoundedCornerShape(15.dp))
                             .clip(RoundedCornerShape(15.dp))
                             .background(if (selected) Color(0xD9231239) else Color(0xC90A0C12))
                             .border(if (selected) 2.dp else 1.dp, if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
@@ -1699,7 +1703,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Text("Kaynağını tanımla ve bağlantı bilgilerini gir. Alanlar dar ekranda kesilmeden kaydırılabilir.", color = HayTextMuted, fontSize = 12.sp)
                     OutlinedTextField(
                         value = sourceName, onValueChange = { sourceName = it },
-                        modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kaynak adı") }, singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
                     )
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1732,10 +1736,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         )
                     }
                     if (sourceType == "xtream") {
-                        OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true)
-                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true)
+                        OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kullanıcı adı") }, singleLine = true)
+                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Şifre") }, singleLine = true)
                     }
-                    OutlinedTextField(value = epgAddress, onValueChange = { epgAddress = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
+                    OutlinedTextField(value = epgAddress, onValueChange = { epgAddress = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A), fontSize = 12.sp)
                 }
@@ -1827,7 +1831,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (searchDialog) AlertDialog(
             onDismissRequest = { searchDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("İçerik ara", color = Color.White) },
-            text = { OutlinedTextField(value = searchText, onValueChange = { searchText = it }, label = { Text("Kanal, film, dizi veya tür") }, singleLine = true) },
+            text = { OutlinedTextField(value = searchText, onValueChange = { searchText = it }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kanal, film, dizi veya tür") }, singleLine = true) },
             confirmButton = { TextButton(onClick = { searchDialog = false }) { Text("Tamam") } }
         )
         if (epgDialog) AlertDialog(
@@ -2864,7 +2868,7 @@ private fun HayTvMultiViewDialog(
                                         androidx.compose.material3.OutlinedTextField(
                                             value = pickerSearch,
                                             onValueChange = { pickerSearch = it },
-                                            modifier = Modifier.width(260.dp).padding(horizontal = 10.dp),
+                                            modifier = Modifier.width(260.dp).padding(horizontal = 10.dp).hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController),
                                             singleLine = true,
                                             placeholder = { Text("Kanal veya kaynak ara") }
                                         )
