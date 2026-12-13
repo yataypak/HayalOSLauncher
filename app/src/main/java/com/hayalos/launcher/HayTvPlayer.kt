@@ -1218,11 +1218,22 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         IptvVault.save(context, remaining)
                         IptvHomeContentRepository.removeSource(context, deleteSourceId)
                         sources = remaining
+                        allEntries = allEntries.filterNot { it.sourceId == deleteSourceId }
                         if (activeSourceId == deleteSourceId) {
-                            activeSourceId = ""
-                            allEntries = emptyList()
-                            channels = emptyList()
-                            player.stop()
+                            val nextSource = remaining.firstOrNull()
+                            activeSourceId = nextSource?.id.orEmpty()
+                            if (nextSource != null) {
+                                scope.launch {
+                                    programs = runCatching { loadHayTvEpg(nextSource) }.getOrDefault(emptyList())
+                                }
+                            } else {
+                                programs = emptyList()
+                            }
+                            if (allEntries.isNotEmpty()) setMediaMode(mediaMode)
+                            else {
+                                channels = emptyList()
+                                player.stop()
+                            }
                         }
                         deleteSourceId = ""
                     }) { Text("Sil", color = Color(0xFFFF8A8A)) }
