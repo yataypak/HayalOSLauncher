@@ -233,6 +233,18 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         else -> allEntries.filter { it.kind == "episode" && it.seriesId == seriesId }
                     }
                     loaded.map { it.copy(sourceId = entry.sourceId, seriesId = seriesId) }
+                        .sortedWith(
+                            compareBy<IptvEntry>(
+                                { Regex("\\d+").find(it.group)?.value?.toIntOrNull() ?: Int.MAX_VALUE },
+                                {
+                                    Regex("(?i)(?:S\\d+\\s*E|E)\\s*(\\d+)").find(it.name)
+                                        ?.groupValues?.getOrNull(1)?.toIntOrNull()
+                                        ?: Regex("\\b(\\d+)\\b").find(it.name)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                                        ?: Int.MAX_VALUE
+                                },
+                                { it.name.lowercase(Locale("tr", "TR")) }
+                            )
+                        )
                 }.onSuccess { episodes ->
                     if (episodes.isEmpty()) {
                         sourceError = "Bu dizi için sezon veya bölüm bulunamadı."
@@ -574,13 +586,6 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             TopPill(Icons.Rounded.Add, "Kaynak Ekle", wide) { sourceDialog = true }
             TopCircle(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
             if (mediaMode == "live") TopPill(null, "EPG", wide) { epgDialog = true }
-            else if (selectedSeries != null) TopPill(Icons.Rounded.Theaters, "Bölümler", wide) {
-                channels = allEntries.filter { it.kind == "series" }
-                selectedSeries = null
-                channelIndex = 0
-                category = "Tümü"
-                player.pause()
-            }
             TopCircle(Icons.Rounded.Settings, "Ayarlar", wide) { settingsDialog = true }
             Text(clock, color = Color.White, fontSize = if (wide) 18.sp else 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp))
             Icon(Icons.Rounded.Wifi, null, tint = Color(0xFF18D98B), modifier = Modifier.size(if (wide) 25.dp else 18.dp))
