@@ -51,8 +51,11 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private fun isRadioEntry(entry: IptvEntry): Boolean =
+    entry.sourceId.equals("radio-browser", true) || entry.id.startsWith("radio:", true) || entry.group.contains("radyo", true)
+
 private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    HOME("Ana panel", Icons.Rounded.Home), LIVE("Kanallar", Icons.Rounded.LiveTv), GUIDE("TV Rehberi", Icons.Rounded.Tv),
+    HOME("Ana panel", Icons.Rounded.Home), LIVE("Kanallar", Icons.Rounded.LiveTv), RADIO("Radyolar", Icons.Rounded.MusicNote), GUIDE("TV Rehberi", Icons.Rounded.Tv),
     MOVIES("Filmler", Icons.Rounded.Movie), SERIES("Diziler", Icons.Rounded.VideoLibrary),
     FAVORITES("Favoriler", Icons.Rounded.Favorite), SOURCES("Kaynak Merkezi", Icons.Rounded.Storage),
     SETTINGS("IPTV ayarları", Icons.Rounded.Settings), BACKUPS("Yedekler", Icons.Rounded.Backup)
@@ -170,7 +173,9 @@ internal fun LiveTvExperience(
     } else remember(entries, route, search, group, favorites, sourceFilter, sortAscending) {
         val filtered = entries.filter { e ->
             val kind = when(route) {
-                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
+                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live" && !isRadioEntry(e)
+                LiveRoute.RADIO -> e.kind == "live" && isRadioEntry(e) && !isRadioEntry(e)
+                LiveRoute.RADIO -> e.kind == "live" && isRadioEntry(e)
                 LiveRoute.MOVIES -> e.kind == "movie"
                 LiveRoute.SERIES -> e.kind == "series"
                 LiveRoute.FAVORITES -> IptvVault.isFavorite(favorites, e.id, e.sourceId)
@@ -194,15 +199,16 @@ internal fun LiveTvExperience(
     }
 
 
-    val topRoutes = listOf(LiveRoute.HOME, LiveRoute.LIVE, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SETTINGS)
+    val topRoutes = listOf(LiveRoute.HOME, LiveRoute.LIVE, LiveRoute.RADIO, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SETTINGS)
     val routeKind = when(route) {
-        LiveRoute.LIVE, LiveRoute.GUIDE -> "live"
+        LiveRoute.LIVE, LiveRoute.GUIDE, LiveRoute.RADIO -> "live"
         LiveRoute.MOVIES -> "movie"
         LiveRoute.SERIES -> "series"
         else -> ""
     }
     val categoryGroups = remember(groups, route) { groups.filter { it != "Tümü" } }
-    val homeChannels = remember(entries) { entries.filter { it.kind == "live" } }
+    val homeChannels = remember(entries) { entries.filter { it.kind == "live" && !isRadioEntry(it) } }
+    val radioCount = remember(entries) { entries.count { it.kind == "live" && isRadioEntry(it) } }
     val homeChannelGroups = remember(homeChannels) { listOf("Tümü") + homeChannels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
     val homeVisibleChannels = remember(homeChannels, homeChannelGroup) { if (homeChannelGroup == "Tümü") homeChannels.take(8) else homeChannels.filter { it.group.ifBlank { "Diğer" }.equals(homeChannelGroup, true) }.take(8) }
     val selectedItem = visible.firstOrNull { it.sourceId + "|" + it.id == previewKey } ?: visible.firstOrNull()
@@ -235,7 +241,7 @@ internal fun LiveTvExperience(
                 LiveAction("YENİLE", Icons.Rounded.Refresh, accent, onRefresh)
             }
 
-            if (route == LiveRoute.LIVE || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
+            if (route == LiveRoute.LIVE || route == LiveRoute.RADIO || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveChip("TÜMÜ", group == "Tümü", accent) { group = "Tümü" }
@@ -261,7 +267,7 @@ internal fun LiveTvExperience(
                                 Text("HAYALOS • IPTV MERKEZİ", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
                                 Text("Eğlence tek ekranda.", color = Color.White, fontSize = if (compact) 18.sp else 25.sp, fontWeight = FontWeight.Black)
                                 Text("Canlı yayınlarını, film ve dizi kataloglarını yönet.", color = mutedText, fontSize = 10.sp)
-                                Text("${sources.size} kaynak • ${entries.count { it.kind == "live" }} kanal • ${entries.count { it.kind == "movie" }} film • ${entries.count { it.kind == "series" }} dizi",
+                                Text("${sources.size} kaynak • ${entries.count { it.kind == "live" && !isRadioEntry(it) }} kanal • $radioCount radyo • ${entries.count { it.kind == "movie" }} film • ${entries.count { it.kind == "series" }} dizi",
                                     color = Color.White.copy(alpha = .78f), fontSize = 9.sp)
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
@@ -542,7 +548,7 @@ internal fun LiveTvExperience(
                         else if(visible.isEmpty()) LiveEmpty("İçerik bulunamadı",
                             if(sources.isEmpty()) "Önce Kaynak bölümünden bir IPTV kaynağı ekle." else "Bu kategori için içerik bulunamadı.",
                             if(sources.isEmpty()) "KAYNAKLARI AÇ" else null) { route=LiveRoute.SOURCES }
-                        else if(route==LiveRoute.LIVE) {
+                        else if(route==LiveRoute.LIVE || route==LiveRoute.RADIO) {
                             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 items(visible,key={it.sourceId+"|"+it.id+"|"+it.kind+"|"+it.seriesId}) { item ->
                                     var channelFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
