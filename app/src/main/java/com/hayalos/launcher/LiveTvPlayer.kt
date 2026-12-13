@@ -182,6 +182,11 @@ internal fun LiveTvCinemaPlayer(
         activity++
     }
     val favorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+    fun exitPlayerPlayback() {
+        runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+        runCatching { secondaryPlayer.playWhenReady = false; secondaryPlayer.pause(); secondaryPlayer.stop(); secondaryPlayer.clearMediaItems() }
+        onBack()
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -252,9 +257,7 @@ internal fun LiveTvCinemaPlayer(
             splitMode -> { splitMode = false; secondaryPlayer.pause(); overlay = true }
             else -> {
                 // Bölüm kapatıldığında her iki ses akışı da durdurulur ve kaynak bırakılır.
-                runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
-                runCatching { secondaryPlayer.playWhenReady = false; secondaryPlayer.pause(); secondaryPlayer.stop(); secondaryPlayer.clearMediaItems() }
-                onBack()
+                exitPlayerPlayback()
             }
         }
     }
@@ -517,7 +520,7 @@ internal fun LiveTvCinemaPlayer(
                         CinemaAction(if(favorite) "FAVORİDE" else "FAVORİ", if(favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
                             onFavorite(entry.id, entry.sourceId); activity++
                         }
-                        CinemaAction("GERİ", Icons.Rounded.ArrowBack, accent, onClick = onBack)
+                        CinemaAction("GERİ", Icons.Rounded.ArrowBack, accent) { exitPlayerPlayback() }
                     }
                     Spacer(Modifier.weight(1f))
                     if(entry.kind != "live" && mediaDuration > 0L) {
