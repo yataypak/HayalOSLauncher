@@ -941,14 +941,27 @@ private object IptvRepository {
         return unique
     }
     private suspend fun resolveStalkerStream(source: IptvSource, entry: IptvEntry): IptvEntry = withContext(Dispatchers.IO) {
-        val channelId = entry.id.removePrefix("stalker:")
-        require(channelId.isNotBlank() && channelId != entry.id) { "Stalker kanal kimliği geçersiz." }
+        val isLive = entry.id.startsWith("stalker:")
+        val isEpisode = entry.kind == "episode" || entry.id.startsWith("stalker-episode:")
+        val validId = isLive || entry.id.startsWith("stalker-vod:") ||
+            entry.id.startsWith("stalker-series:") || entry.id.startsWith("stalker-episode:")
+        require(validId) { "Stalker içerik kimliği geçersiz." }
         val token = stalkerHandshake(source)
         val cmd = entry.description
-        if (cmd.isBlank()) error("Stalker kanal yayın komutu bulunamadı. Kanal listesini yenile.")
-        val created = stalkerRequest(source, token, mapOf("type" to "itv", "action" to "create_link", "cmd" to cmd, "series" to "", "forced_storage" to "0", "disable_ad" to "0"))
-        val raw = created.optString("cmd").ifBlank { created.optString("url") }.removePrefix("ffmpeg ").removePrefix("auto ").trim()
-        require(raw.startsWith("http://", true) || raw.startsWith("https://", true)) { "Stalker portal oynatılabilir HTTP(S) yayın bağlantısı döndürmedi." }
+        if (cmd.isBlank()) error("Stalker yayın komutu bulunamadı. Kataloğu yenile.")
+        val created = stalkerRequest(source, token, mapOf(
+            "type" to if (isLive) "itv" else "vod",
+            "action" to "create_link",
+            "cmd" to cmd,
+            "series" to if (isEpisode) "1" else "0",
+            "forced_storage" to "0",
+            "disable_ad" to "0"
+        ))
+        val raw = created.optString("cmd").ifBlank { created.optString("url") }
+            .removePrefix("ffmpeg ").removePrefix("auto ").trim()
+        require(raw.startsWith("http://", true) || raw.startsWith("https://", true)) {
+            "Stalker portal oynatılabilir HTTP(S) bağlantısı döndürmedi."
+        }
         entry.copy(streamUrl = raw)
     }
     private fun stremioEndpoint(manifestUrl: String, resourcePath: String): String {
@@ -1706,8 +1719,44 @@ private fun parsePlaylist(text: String): List<IptvEntry> {
         return result
     }
 
+    private fun loadStalkerEpisodes(source: IptvSource, seriesId: String): List<IptvEntry> {
+        val cleanId = seriesId.removePrefix("stalker-series:")
+        require(cleanId.isNotBlank()) { "Stalker dizi kimliği geçersiz." }
+        val token = stalkerHandshake(source)
+        val responses = listOf(
+            mapOf("type" to "series", "action" to "get_ordered_list", "category" to cleanId),
+            mapOf("type" to "vod", "action" to "get_ordered_list", "category" to cleanId)
+        )
+        val data = responses.asSequence().mapNotNull { parameters ->
+            runCatching { stalkerData(stalkerRequest(source, token, parameters)) }.getOrNull()
+        }.firstOrNull { it.length() > 0 } ?: JSONArray()
+        val result = ArrayList<IptvEntry>()
+        for (i in 0 until minOf(data.length(), 1500)) {
+            val item = data.optJSONObject(i) ?: continue
+            val id = item.optString("id").ifBlank { item.optString("episode_id") }
+            val cmd = item.optString("cmd").ifBlank { item.optString("url") }
+            if (id.isBlank() || cmd.isBlank()) continue
+            val season = item.optString("season").ifBlank { item.optString("season_number", "1") }
+            val episode = item.optString("episode").ifBlank { item.optString("episode_number", (i + 1).toString()) }
+            result.add(IptvEntry(
+                id = "stalker-episode:" + id,
+                name = item.optString("name").ifBlank { item.optString("title") }.ifBlank { "Bölüm " + episode },
+                streamUrl = "",
+                group = "Sezon " + season,
+                logo = item.optString("screenshot_uri").ifBlank { item.optString("logo") },
+                kind = "episode",
+                seriesId = cleanId,
+                description = cmd,
+                releaseYear = item.optString("year").take(4).filter(Char::isDigit)
+            ))
+        }
+        if (result.isEmpty()) error("Stalker portal bu dizi için bölüm listesi döndürmedi veya portal dizi API'sini desteklemiyor.")
+        return result
+    }
+
     suspend fun loadEpisodes(source: IptvSource, seriesId: String): List<IptvEntry> =
         withContext(Dispatchers.IO) {
+            if (source.type == "stalker") return@withContext loadStalkerEpisodes(source, seriesId)
             val url = xtreamUrl(source, "get_series_info") + "&series_id=" + Uri.encode(seriesId)
             val data = jsonRequest(url, source)
             val episodes = data.optJSONObject("episodes") ?: return@withContext emptyList()
