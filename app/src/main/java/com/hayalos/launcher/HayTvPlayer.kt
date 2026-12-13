@@ -2596,6 +2596,7 @@ private fun HayTvMultiViewDialog(
                                         IconButton(
                                             onClick = {
                                                 tileError = false
+                                                tileErrorMessage = ""
                                                 tileBuffering = entry != null
                                                 tileRetryCount = 0
                                                 stalledSamples = 0
@@ -2705,6 +2706,7 @@ private fun HayTvMultiViewDialog(
                                             if (appInForeground) {
                                                 tileRetryCount += 1
                                                 tileError = false
+                                                tileErrorMessage = ""
                                                 tileBuffering = true
                                                 lastPositionMs = -1L
                                                 stalledSamples = 0
