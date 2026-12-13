@@ -2778,6 +2778,31 @@ private fun HayTvMultiViewDialog(
                                                     slotFocusRequesters[slotIndex].requestFocus()
                                                 }
                                             )
+                                        }
+                                        .pointerInput(slotIndex, entry?.sourceId, entry?.id, entries) {
+                                            detectHorizontalDragGestures(
+                                                onHorizontalDrag = { _, amount -> swipeDistance += amount },
+                                                onDragEnd = {
+                                                    if (kotlin.math.abs(swipeDistance) > 55f) {
+                                                        val currentIndex = entries.indexOfFirst { entryKey(it) == selectedIds[slotIndex] }
+                                                        val direction = if (swipeDistance < 0f) 1 else -1
+                                                        val candidates = entries.withIndex().filter { (index, candidate) ->
+                                                            val notUsed = selectedIds.withIndex().none { (otherIndex, key) ->
+                                                                otherIndex != slotIndex && key == entryKey(candidate)
+                                                            }
+                                                            notUsed && (if (currentIndex < 0) true else if (direction > 0) index > currentIndex else index < currentIndex)
+                                                        }
+                                                        val next = if (direction > 0) candidates.firstOrNull()?.value else candidates.lastOrNull()?.value
+                                                        if (next != null) {
+                                                            selectedIds[slotIndex] = entryKey(next)
+                                                            focusedSlot = slotIndex
+                                                            slotFocusRequesters[slotIndex].requestFocus()
+                                                        }
+                                                    }
+                                                    swipeDistance = 0f
+                                                },
+                                                onDragCancel = { swipeDistance = 0f }
+                                            )
                                         }) {
                                         AndroidView(
                                             factory = { viewContext ->
@@ -2802,6 +2827,31 @@ private fun HayTvMultiViewDialog(
                                             },
                                             modifier = Modifier.fillMaxSize()
                                         )
+                                        Row(
+                                            modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                                                .background(Color(0xCC080B14), RoundedCornerShape(6.dp))
+                                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Box(Modifier.size(6.dp).background(
+                                                when {
+                                                    tileError -> Color(0xFFFF6262)
+                                                    tileBuffering -> Color(0xFFFFC857)
+                                                    entry == null -> Color.Gray
+                                                    else -> Color(0xFF39D6A5)
+                                                }, CircleShape
+                                            ))
+                                            Text(
+                                                when {
+                                                    tileError -> "Bağlantı hatası"
+                                                    tileBuffering -> "Bağlanıyor"
+                                                    entry == null -> "Boş"
+                                                    else -> "Yayında"
+                                                },
+                                                color = Color.White, fontSize = 9.sp
+                                            )
+                                        }
                                         Row(
                                             modifier = Modifier.align(Alignment.BottomStart)
                                                 .padding(6.dp)
