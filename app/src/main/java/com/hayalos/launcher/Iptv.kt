@@ -587,7 +587,7 @@ internal object IptvVault {
                 val item = array.optJSONObject(i) ?: continue
                 val type = item.optString("type")
                 val address = item.optString("address")
-                if (type !in setOf("m3u", "url", "xtream", "stremio", "json", "file")) continue
+                if (type !in setOf("m3u", "url", "xtream", "stremio", "stalker", "json", "file")) continue
                 if (address.isBlank() || (type == "file" && address.startsWith("content://"))) continue
                 add(IptvSource(
                     id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
@@ -810,6 +810,7 @@ private object IptvRepository {
                 }
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
+                "stalker" -> loadStalkerChannels(source)
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
@@ -830,6 +831,80 @@ private object IptvRepository {
             }
         }
 
+    private fun stalkerPortalUrl(source: IptvSource, parameters: Map<String, String>): String {
+        val base = source.address.trim().trimEnd('/')
+        require(base.startsWith("http://", true) || base.startsWith("https://", true)) { "Stalker portal adresi http:// veya https:// ile başlamalı." }
+        val uri = Uri.parse(base)
+        require(!uri.host.isNullOrBlank()) { "Stalker portal adresi geçersiz." }
+        val endpoint = if (uri.path.orEmpty().endsWith(".php", true)) base else base + "/portal.php"
+        val query = parameters.entries.joinToString("&") { (key, value) -> Uri.encode(key) + "=" + Uri.encode(value) }
+        return endpoint + (if (endpoint.contains('?')) "&" else "?") + query
+    }
+
+    private fun stalkerRequest(source: IptvSource, token: String, parameters: Map<String, String>): JSONObject {
+        val mac = source.username.trim().uppercase(Locale.ROOT)
+        require(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$").matches(mac)) { "Stalker MAC adresi AA:BB:CC:DD:EE:FF biçiminde olmalı." }
+        val url = stalkerPortalUrl(source, parameters + mapOf("JsHttpRequest" to "1-xml"))
+        val connection = URL(url).openConnection() as HttpURLConnection
+        val timeout = source.timeoutSeconds.coerceIn(5, 60) * 1000
+        connection.connectTimeout = timeout
+        connection.readTimeout = timeout
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", source.userAgent.ifBlank { "Mozilla/5.0 (QtEmbedded; U; Linux; C) MAG250" })
+        connection.setRequestProperty("X-User-Agent", "Model: MAG250; Link: Ethernet")
+        connection.setRequestProperty("Cookie", "mac=$mac; stb_lang=en; timezone=Europe%2FIstanbul")
+        if (token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
+        requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) error("Stalker portal HTTP $status yanıtı verdi.")
+            val payload = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            return payload.optJSONObject("js") ?: payload
+        } finally { connection.disconnect() }
+    }
+
+    private fun stalkerHandshake(source: IptvSource): String {
+        val response = stalkerRequest(source, "", mapOf("type" to "stb", "action" to "handshake"))
+        return response.optString("token").takeIf { it.isNotBlank() }
+            ?: error("Stalker portal oturum anahtarı döndürmedi. MAC yetkisini ve portal adresini kontrol et.")
+    }
+
+    private fun loadStalkerChannels(source: IptvSource): List<IptvEntry> {
+        val token = stalkerHandshake(source)
+        val response = stalkerRequest(source, token, mapOf("type" to "itv", "action" to "get_all_channels", "force_ch_link_check" to "0"))
+        val data = response.optJSONArray("data") ?: response.optJSONObject("data")?.optJSONArray("data") ?: JSONArray()
+        val result = ArrayList<IptvEntry>(data.length())
+        for (i in 0 until data.length()) {
+            val item = data.optJSONObject(i) ?: continue
+            val id = item.optString("id").ifBlank { item.optString("ch_id") }
+            if (id.isBlank()) continue
+            val cmd = item.optString("cmd").ifBlank { item.optString("url") }
+            if (cmd.isBlank()) continue
+            result.add(IptvEntry(id = "stalker:$id", name = item.optString("name").ifBlank { "Kanal $id" },
+                streamUrl = "", group = item.optString("tv_genre_title").ifBlank { item.optString("genre_title", "Canlı TV") },
+                logo = item.optString("logo").ifBlank { item.optString("screenshot_uri") }, kind = "live",
+                epgId = item.optString("xmltv_id"), description = cmd))
+        }
+        if (result.isEmpty()) error("Stalker portal kanal listesi döndürmedi. Portalın MAG/Stalker API erişimini kontrol et.")
+        return result
+    }
+
+    private suspend fun resolveStalkerStream(source: IptvSource, entry: IptvEntry): IptvEntry = withContext(Dispatchers.IO) {
+        val channelId = entry.id.removePrefix("stalker:")
+        require(channelId.isNotBlank() && channelId != entry.id) { "Stalker kanal kimliği geçersiz." }
+        val token = stalkerHandshake(source)
+        val response = stalkerRequest(source, token, mapOf("type" to "itv", "action" to "get_all_channels"))
+        val channels = response.optJSONArray("data") ?: JSONArray()
+        val channel = (0 until channels.length()).asSequence().mapNotNull { channels.optJSONObject(it) }
+            .firstOrNull { it.optString("id").ifBlank { it.optString("ch_id") } == channelId }
+            ?: error("Stalker kanal kaydı artık mevcut değil.")
+        val cmd = channel.optString("cmd").ifBlank { channel.optString("url") }
+        if (cmd.isBlank()) error("Stalker kanal yayın komutu bulunamadı.")
+        val created = stalkerRequest(source, token, mapOf("type" to "itv", "action" to "create_link", "cmd" to cmd, "series" to "", "forced_storage" to "0", "disable_ad" to "0"))
+        val raw = created.optString("cmd").ifBlank { created.optString("url") }.removePrefix("ffmpeg ").removePrefix("auto ").trim()
+        require(raw.startsWith("http://", true) || raw.startsWith("https://", true)) { "Stalker portal oynatılabilir HTTP(S) yayın bağlantısı döndürmedi." }
+        entry.copy(streamUrl = raw)
+    }
     private fun stremioEndpoint(manifestUrl: String, resourcePath: String): String {
         val clean = manifestUrl.substringBefore('?').removeSuffix("/manifest.json").trimEnd('/')
         val query = manifestUrl.substringAfter('?', "")
@@ -1003,6 +1078,9 @@ private object IptvRepository {
         if (result.isEmpty()) error("Stremio manifest okundu ancak desteklenen film, dizi veya TV kataloğu bulunamadı.")
         result.distinctBy { it.id }.take(2000)
     }
+
+    suspend fun resolvePortalStream(source: IptvSource, entry: IptvEntry): IptvEntry =
+        if (source.type == "stalker") resolveStalkerStream(source, entry) else resolveStremioStream(source, entry)
 
     suspend fun resolveStremioStream(source: IptvSource, entry: IptvEntry): IptvEntry =
         withContext(Dispatchers.IO) {
@@ -5322,4 +5400,4 @@ internal suspend fun loadHayTvStremioEpisodes(source: IptvSource, series: IptvEn
 
 /** HayTv Player için Stremio film/bölüm akış çözümleyicisi. */
 internal suspend fun resolveHayTvStream(source: IptvSource, entry: IptvEntry): IptvEntry =
-    IptvRepository.resolveStremioStream(source, entry)
+    IptvRepository.resolvePortalStream(source, entry)
