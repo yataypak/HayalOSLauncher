@@ -73,7 +73,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         if (saved != null) {
             loading = true
             runCatching { loadHayTvEntries(context, saved).filter { it.kind == "live" }.map { it.copy(sourceId = saved.id) } }
-                .onSuccess { channels = it; channel = 0 }
+                .onSuccess { entries -> IptvHomeContentRepository.save(context, saved, entries); channels = entries; channel = 0 }
                 .onFailure { sourceError = it.message ?: "Kaynak yüklenemedi." }
             loading = false
         }
@@ -190,6 +190,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     runCatching {
                         val loaded = loadHayTvEntries(context, source).filter { it.kind == "live" }
                         require(loaded.isNotEmpty()) { "Kaynakta canlı kanal bulunamadı." }
+                        IptvHomeContentRepository.save(context, source, loaded)
                         val saved = (IptvVault.load(context).filterNot { it.id == source.id } + source)
                         IptvVault.save(context, saved)
                         prefs.edit().putString("source_url", address).apply()
