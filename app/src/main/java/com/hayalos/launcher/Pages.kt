@@ -1352,9 +1352,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val focusStyle = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("style", 0).coerceIn(0, 2) }
     val focusIntensity = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("intensity", 1).coerceIn(0, 2) }
     val focusScale = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("scale", 1).coerceIn(0, 2) }
+    val focusSpeed = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("speed", 1).coerceIn(0, 2) }
     val focusStyleNames = listOf("İnce çerçeve", "Yumuşak dolgu", "Alt vurgu")
     val focusIntensityNames = listOf("Hafif", "Dengeli", "Belirgin")
     val focusScaleNames = listOf("Büyüme yok", "Çok hafif", "Hafif")
+    val focusSpeedNames = listOf("Hızlı", "Dengeli", "Yumuşak")
     fun cycleFocusPreference(key: String, current: Int) {
         FocusAppearanceState.set(ctx, key, (current + 1) % 3)
         focusSettingsRevision++
@@ -1580,7 +1582,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Odak görünümü", "Launcher genelinde kumanda ile seçilen öğenin vurgulama biçimi", focusStyleNames[focusStyle]) { cycleFocusPreference("style", focusStyle) },
             SRow("Odak belirginliği", "Odak rengi ve dolgu yoğunluğunu tüm ekranlarda ayarlar", focusIntensityNames[focusIntensity]) { cycleFocusPreference("intensity", focusIntensity) },
             SRow("Odak büyümesi", "Seçilen öğenin odaklandığında ne kadar büyüyeceğini belirler", focusScaleNames[focusScale]) { cycleFocusPreference("scale", focusScale) },
-            SRow("Odak varsayılanları", "İnce çerçeve, dengeli vurgu ve çok hafif büyüme ayarlarını uygular", "Sıfırla") {
+            SRow("Odak geçiş hızı", "Kumanda odağının yeni öğeye geçerken ne kadar hızlı yumuşayacağını ayarlar", focusSpeedNames[focusSpeed]) { cycleFocusPreference("speed", focusSpeed) },
+            SRow("Odak varsayılanları", "İnce çerçeve, dengeli vurgu, çok hafif büyüme ve dengeli geçiş ayarlarını uygular", "Sıfırla") {
                 FocusAppearanceState.reset(ctx)
                 focusSettingsRevision++
             }
