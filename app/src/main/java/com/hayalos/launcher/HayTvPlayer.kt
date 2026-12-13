@@ -2388,6 +2388,7 @@ private fun HayTvMultiViewDialog(
     var slotCount by remember { mutableIntStateOf(multiPrefs.getInt("slot_count", 2).coerceIn(2, 4)) }
     var maximizedSlot by remember { mutableIntStateOf(-1) }
     var focusedSlot by remember { mutableIntStateOf(0) }
+    var refreshGeneration by remember { mutableIntStateOf(0) }
     val slotFocusRequesters = remember { List(4) { FocusRequester() } }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var channelsRestored by remember { mutableStateOf(false) }
@@ -2448,6 +2449,9 @@ private fun HayTvMultiViewDialog(
                     FilterChip(selected = slotCount == 3, onClick = { slotCount = 3; maximizedSlot = -1 }, label = { Text("3 ekran") })
                     Spacer(Modifier.width(6.dp))
                     FilterChip(selected = slotCount == 4, onClick = { slotCount = 4; maximizedSlot = -1 }, label = { Text("4 ekran") })
+                    TextButton(onClick = { refreshGeneration++ }) {
+                        Text("Yayınları yenile", color = Color.White, fontSize = 10.sp)
+                    }
                     TextButton(onClick = { allMuted = !allMuted }) {
                         Text(if (allMuted) "Tüm sesi aç" else "Tüm sesi kapat", color = if (allMuted) HayPurpleBright else Color.White, fontSize = 10.sp)
                     }
@@ -2620,7 +2624,7 @@ private fun HayTvMultiViewDialog(
                                         modifier = Modifier.fillMaxWidth().height(22.dp),
                                         enabled = focusedSlot == slotIndex
                                     )
-                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex) {
+                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex, refreshGeneration) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
                                                 volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
