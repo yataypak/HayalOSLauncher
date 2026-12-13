@@ -201,6 +201,64 @@ internal data class IptvEntry(
     val sourceCommand: String = ""
 )
 
+/**
+ * Radio Browser topluluk kataloğu. Yayın adresleri istasyonların kendi akışlarıdır;
+ * katalog yalnızca istasyon keşfi sağlar ve hiçbir akışı barındırmaz.
+ */
+internal object RadioBrowserCatalog {
+    @Volatile private var cachedAt = 0L
+    @Volatile private var cachedEntries: List<IptvEntry> = emptyList()
+
+    suspend fun load(): List<IptvEntry> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        if (cachedEntries.isNotEmpty() && now - cachedAt < 6L * 60L * 60L * 1000L) return@withContext cachedEntries
+        val hosts = listOf("https://de1.api.radio-browser.info", "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info")
+        var parsed: List<IptvEntry> = emptyList()
+        for (host in hosts) {
+            val connection = runCatching {
+                (URL("$host/json/stations/search?limit=1000&hidebroken=true&order=votes&reverse=true").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 9000
+                    readTimeout = 12000
+                    setRequestProperty("User-Agent", "HayalOS/4.x RadioDirectory")
+                    setRequestProperty("Accept", "application/json")
+                }
+            }.getOrNull() ?: continue
+            try {
+                val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(8 * 1024 * 1024) }
+                val array = JSONArray(body)
+                parsed = buildList {
+                    for (i in 0 until array.length()) {
+                        val item = array.optJSONObject(i) ?: continue
+                        val stream = item.optString("url_resolved").ifBlank { item.optString("url") }
+                        val name = item.optString("name").trim()
+                        if (name.isBlank() || !stream.startsWith("http", true)) continue
+                        val country = item.optString("country").ifBlank { item.optString("countrycode").uppercase(Locale.ROOT).ifBlank { "Uluslararası" } }
+                        val tags = item.optString("tags")
+                        val uuid = item.optString("stationuuid").ifBlank { (name + stream).hashCode().toString() }
+                        add(IptvEntry(
+                            id = "radio:$uuid", name = name, streamUrl = stream,
+                            group = "Radyo • $country", logo = item.optString("favicon"),
+                            kind = "live", description = item.optString("language"),
+                            genre = tags, epgId = item.optString("countrycode"),
+                            sourceId = "radio-browser"
+                        ))
+                    }
+                }.distinctBy { it.id }
+                if (parsed.isNotEmpty()) break
+            } catch (_: Exception) {
+                // Sonraki Radio Browser aynası denenir.
+            } finally {
+                connection.disconnect()
+            }
+        }
+        if (parsed.isNotEmpty()) {
+            cachedEntries = parsed
+            cachedAt = now
+        }
+        parsed.ifEmpty { cachedEntries }
+    }
+}
+
 /** Ana ekran rafı için güvenli katalog özeti; yayın URL'leri ve hesap bilgileri burada tutulmaz. */
 data class IptvHomeItem(
     val id: String,
