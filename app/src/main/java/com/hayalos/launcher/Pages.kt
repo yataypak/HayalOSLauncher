@@ -1350,7 +1350,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         1 -> listOf(
             SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
-            SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
             SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
             SRow("Kompakt ayar kartları", "Ayar satırlarının yüksekliğini ve aralıklarını azaltır", onOff(compactSettingCards)) { toggleSettingsUi("compact_cards", compactSettingCards) },
             SRow("Ayar açıklamalarını göster", "Ayar satırlarının altındaki açıklamaları gösterir veya gizler", onOff(showSettingDescriptions)) { toggleSettingsUi("show_descriptions", showSettingDescriptions) },
