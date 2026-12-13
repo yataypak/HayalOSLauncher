@@ -1572,11 +1572,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     live = false
                 )
             }
-            if (mediaMode == "series" && selectedSeries != null) {
-                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.SkipNext, "Sonraki bölüm", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
-                }
-            }
         }
         }
 
