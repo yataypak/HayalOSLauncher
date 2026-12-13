@@ -2371,6 +2371,7 @@ private fun HayTvMultiViewDialog(
     var focusedSlot by remember { mutableIntStateOf(0) }
     val slotFocusRequesters = remember { List(4) { FocusRequester() } }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    val mutedSlots = remember { androidx.compose.runtime.mutableStateListOf(false, false, false, false) }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
     LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
         selectedIds.clear()
@@ -2409,6 +2410,7 @@ private fun HayTvMultiViewDialog(
                                 var slotFocused by remember { mutableStateOf(false) }
                                 var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
                                 var tileBuffering by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(entry != null) }
+                                var tileRetryCount by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableIntStateOf(0) }
                                 Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF151927))
                                     .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
@@ -2481,6 +2483,17 @@ private fun HayTvMultiViewDialog(
                                                 }
                                             }
                                         }
+                                        IconButton(
+                                            onClick = { mutedSlots[slotIndex] = !mutedSlots[slotIndex] },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Icon(
+                                                if (mutedSlots[slotIndex]) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                                                "Pencere sesini aç/kapat",
+                                                tint = if (mutedSlots[slotIndex]) Color(0xFFFFB86B) else Color.White,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
                                         TextButton(
                                             onClick = {
                                                 if (slotIndex < selectedIds.size) selectedIds[slotIndex] = ""
@@ -2536,15 +2549,27 @@ private fun HayTvMultiViewDialog(
                                     val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
-                                                volume = if (slotIndex == focusedSlot) 1f else 0f
+                                                volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) 1f else 0f
                                                 setMediaItem(MediaItem.fromUri(it.streamUrl))
                                                 playWhenReady = true
                                                 prepare()
                                             }
                                         }
                                     }
-                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex) {
-                                        streamPlayer?.volume = if (slotIndex == focusedSlot) 1f else 0f
+                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex]) {
+                                        streamPlayer?.volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) 1f else 0f
+                                    }
+                                    LaunchedEffect(streamPlayer, tileError, tileRetryCount) {
+                                        val retryUrl = entry?.streamUrl
+                                        if (tileError && streamPlayer != null && retryUrl != null && tileRetryCount < 3) {
+                                            delay(1200L * (tileRetryCount + 1))
+                                            tileRetryCount += 1
+                                            tileError = false
+                                            tileBuffering = true
+                                            streamPlayer.setMediaItem(MediaItem.fromUri(retryUrl))
+                                            streamPlayer.playWhenReady = true
+                                            streamPlayer.prepare()
+                                        }
                                     }
                                     DisposableEffect(streamPlayer) {
                                         val listener = object : Player.Listener {
