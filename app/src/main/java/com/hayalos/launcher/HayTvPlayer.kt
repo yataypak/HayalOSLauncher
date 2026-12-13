@@ -530,7 +530,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 allEntries = allEntries.filterNot { it.sourceId == source.id } + taggedEntries
                 programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
                 val initialMode = when {
-                    taggedEntries.any { it.kind == "live" } -> "live"
+                    taggedEntries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
+                    taggedEntries.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
                     taggedEntries.any { it.kind == "movie" } -> "movie"
                     else -> "series"
                 }
@@ -1247,7 +1248,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .background(if (isLiveContent) Color(0xFFD92F50) else HayPurple.copy(.9f))
                     .padding(horizontal = if (wide) 12.dp else 8.dp, vertical = 5.dp)) {
                     Text(when {
-                        isLiveContent -> if (hayIsRadioEntry(currentChannel ?: return@Box)) "RADYO" else "CANLI TV"
+                        isLiveContent -> if ((currentChannel?.let { hayIsRadioEntry(it) } == true)) "RADYO" else "CANLI TV"
                         mediaMode == "movie" -> "FİLM"
                         else -> "DİZİ"
                     }, color = Color.White, fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Black)
@@ -1936,7 +1937,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 channels = when (mediaMode) {
                                     "movie" -> allEntries.filter { it.sourceId == source.id && it.kind == "movie" }
                                     "series" -> allEntries.filter { it.sourceId == source.id && it.kind == "series" }
-                                    else -> allEntries.filter { it.sourceId == source.id && it.kind == "live" }
+                                    "radio" -> allEntries.filter { it.sourceId == source.id && it.kind == "live" && hayIsRadioEntry(it) }
+                                    else -> allEntries.filter { it.sourceId == source.id && it.kind == "live" && !hayIsRadioEntry(it) }
                                 }
                                 category = "Tümü"
                                 channelIndex = 0
