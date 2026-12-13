@@ -2647,15 +2647,24 @@ private fun HayTvMultiViewDialog(
                                                 )
                                             }
                                     }
-                                    Slider(
-                                        value = slotVolumes[slotIndex],
-                                        onValueChange = {
-                                            focusedSlot = slotIndex
-                                            slotVolumes[slotIndex] = it
-                                        },
-                                        modifier = Modifier.fillMaxWidth().height(22.dp),
-                                        enabled = focusedSlot == slotIndex
-                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth().height(24.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("SES", color = Color(0xFFB8BDCE), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                        Slider(
+                                            value = slotVolumes[slotIndex],
+                                            onValueChange = {
+                                                focusedSlot = slotIndex
+                                                slotVolumes[slotIndex] = it
+                                            },
+                                            modifier = Modifier.weight(1f).height(22.dp),
+                                            enabled = focusedSlot == slotIndex
+                                        )
+                                        Text("${(slotVolumes[slotIndex] * 100).toInt()}%", color = Color.White,
+                                            fontSize = 9.sp, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
+                                    }
                                     val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex, refreshGeneration, slotRefreshGenerations[slotIndex]) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
@@ -2842,6 +2851,21 @@ private fun HayTvMultiViewDialog(
                                                     else -> "Yayında"
                                                 },
                                                 color = Color.White, fontSize = 9.sp
+                                            )
+                                        }
+                                        if (entry != null) {
+                                            Text(
+                                                when {
+                                                    allMuted || mutedSlots[slotIndex] -> "SESSİZ"
+                                                    focusedSlot == slotIndex -> "SES AKTİF"
+                                                    else -> "SESSİZ"
+                                                },
+                                                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                                                    .background(Color(0xCC080B14), RoundedCornerShape(6.dp))
+                                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                                                color = if (!allMuted && !mutedSlots[slotIndex] && focusedSlot == slotIndex)
+                                                    Color(0xFF39D6A5) else Color(0xFFFFB86B),
+                                                fontSize = 9.sp, fontWeight = FontWeight.Bold
                                             )
                                         }
                                         if (entry != null && streamPlayer != null) {
