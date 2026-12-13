@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -85,6 +86,7 @@ internal fun HayTvSourceCenter(
     var epg by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<HayTvReadySource?>(null) }
     var customConsent by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     val muted = Color(0xFFB8BDCE)
     val accent = Color(0xFFAA80FF)
     val panel = Color(0xE8171A27)
@@ -146,7 +148,7 @@ internal fun HayTvSourceCenter(
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(item.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(item.subtitle, color = muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text(item.repository, color = Color(0xFF9D8BC8), fontSize = 9.sp, maxLines = 1)
+                                        Text(item.repository, color = Color(0xFF9D8BC8), fontSize = 9.sp, maxLines = 1, modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://" + item.repository) } })
                                         Text(item.group.uppercase(), color = Color(0xFF69D6B3), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(Modifier.width(7.dp))
