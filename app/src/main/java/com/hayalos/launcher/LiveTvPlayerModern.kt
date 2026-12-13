@@ -752,7 +752,7 @@ internal fun LiveTvCinemaPlayerModern(
         ) {
             BoxWithConstraints(Modifier.fillMaxHeight().fillMaxWidth()) {
             Column(
-                Modifier.width(maxWidth * .40f).fillMaxHeight()
+                Modifier.align(Alignment.CenterEnd).width(maxWidth * .40f).fillMaxHeight()
                     .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
                     .background(Color(0xF20B1422))
                     .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
