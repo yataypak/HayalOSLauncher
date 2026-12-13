@@ -182,6 +182,16 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         player.prepare()
         player.playWhenReady = true
     }
+
+    // Oynatma sürerken arayüz kendiliğinden gizlenir; kullanıcı etkileşimi tekrar gösterir.
+    LaunchedEffect(controlsVisible, isPlaying, loading, sourceDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, infoDialog) {
+        if (controlsVisible && isPlaying && !loading &&
+            !sourceDialog && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !infoDialog
+        ) {
+            delay(5_000L)
+            controlsVisible = false
+        }
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -211,8 +221,22 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }
             }
             .pointerInput(channelIndex, shownChannels) {
-                detectHorizontalDragGestures { _, amount ->
-                    if (amount > 35f) stepChannel(-1) else if (amount < -35f) stepChannel(1)
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { totalDrag = 0f; controlsVisible = true },
+                    onHorizontalDrag = { _, amount -> totalDrag += amount },
+                    onDragEnd = {
+                        if (totalDrag > 55f) stepChannel(-1)
+                        else if (totalDrag < -55f) stepChannel(1)
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.any { it.pressed }) controlsVisible = true
+                    }
                 }
             }
     ) {
@@ -258,6 +282,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             0f to Color(0x30000000), .35f to Color.Transparent, .85f to Color.Transparent, 1f to Color(0x44000000)
         )))
 
+        if (controlsVisible) {
         // Top navigation row — anchored exactly to the reference image.
         Row(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 4.dp).height(topBarHeight),
@@ -502,6 +527,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             IconButton(onClick = { settingsDialog = true }, modifier = Modifier.size(if (wide) 36.dp else 28.dp)) {
                 Icon(Icons.Rounded.Layers, null, tint = Color.White)
             }
+        }
+
         }
 
         if (sourceListDialog) AlertDialog(
