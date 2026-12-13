@@ -727,7 +727,7 @@ private const val IPTV_DEFAULT_USER_AGENT =
 
 private object IptvRepository {
     fun requestHeaders(source: IptvSource): Map<String, String> = buildMap {
-        if (source.type == "enigma2" && source.username.isNotBlank()) {
+        if (source.type in setOf("enigma2", "tvheadend") && source.username.isNotBlank()) {
             val credentials = Base64.encodeToString(
                 (source.username + ":" + source.password).toByteArray(Charsets.UTF_8),
                 Base64.NO_WRAP
@@ -812,6 +812,7 @@ private object IptvRepository {
                 "stremio" -> loadStremio(source)
                 "stalker" -> loadStalkerCatalog(source)
                 "enigma2" -> loadEnigma2(source)
+                "tvheadend" -> loadTvHeadend(source)
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
@@ -831,6 +832,30 @@ private object IptvRepository {
                 else -> parsePlaylist(downloadText(normalizeRepositoryRawUrl(source.address), source), source.address)
             }
         }
+
+    /**
+     * TVHeadend exposes an M3U channel export at /playlist/channels.
+     * Optional Basic Auth is shared with playback through requestHeaders().
+     */
+    private fun loadTvHeadend(source: IptvSource): List<IptvEntry> {
+        val base = source.address.trim().trimEnd('/')
+        require(base.startsWith("http://", true) || base.startsWith("https://", true)) {
+            "TVHeadend sunucu adresi http:// veya https:// ile başlamalı."
+        }
+        val host = Uri.parse(base).host?.takeIf { it.isNotBlank() }
+            ?: error("TVHeadend sunucu adresi geçersiz.")
+        val playlistUrl = if (Uri.parse(base).path.orEmpty().endsWith("/playlist/channels", true)) base
+            else "$base/playlist/channels"
+        val playlist = readResponse(playlistUrl, source)
+        val parsed = parsePlaylist(playlist, playlistUrl)
+        if (parsed.isEmpty()) error("TVHeadend kanal listesi boş. Kullanıcı yetkilerini ve IPTV ağı kanal erişimini kontrol et.")
+        return parsed.map { entry ->
+            val stream = runCatching { Uri.parse(entry.streamUrl) }.getOrNull()
+            if (stream != null && stream.host.isNullOrBlank()) {
+                entry.copy(streamUrl = "http://$host:9981" + entry.streamUrl)
+            } else entry
+        }
+    }
 
     /**
      * OpenWebif / Enigma2 receiver integration. The XML service reference is resolved
