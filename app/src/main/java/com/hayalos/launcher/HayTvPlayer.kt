@@ -2,6 +2,9 @@
 
 package com.hayalos.launcher
 
+import android.app.Activity
+import android.app.PictureInPictureParams
+import android.util.Rational
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -195,6 +198,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var epgDialog by remember { mutableStateOf(false) }
     var settingsDialog by remember { mutableStateOf(false) }
     var infoDialog by remember { mutableStateOf(false) }
+    var historyDialog by remember { mutableStateOf(false) }
+    var pinDialog by remember { mutableStateOf(false) }
+    var pinSetupDialog by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
+    var pendingLockedEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var authorizedUnlockKey by remember { mutableStateOf("") }
+    var lockedChannelKeys by remember { mutableStateOf(prefs.getStringSet("locked_channels", emptySet()).orEmpty().toSet()) }
+    var recentEntryKeys by remember { mutableStateOf(prefs.getStringSet("recent_entries", emptySet()).orEmpty().toList()) }
     var sourceType by remember { mutableStateOf("m3u") }
     var sourceUrl by remember { mutableStateOf(prefs.getString("source_url", "") ?: "") }
     var sourceUsername by remember { mutableStateOf("") }
@@ -221,6 +233,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
     val currentChannel = channels.getOrNull(channelIndex)
+    val recentEntries = remember(allEntries, recentEntryKeys) {
+        recentEntryKeys.mapNotNull { key ->
+            val sourceId = key.substringBefore("|")
+            val entryId = key.substringAfter("|", "")
+            allEntries.firstOrNull { it.sourceId == sourceId && it.id == entryId }
+        }.take(12)
+    }
+    fun isEntryLocked(entry: IptvEntry): Boolean = (entry.sourceId + "|" + entry.id) in lockedChannelKeys
     val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.id)
     val isLiveContent = currentChannel?.kind == "live"
     val currentProgram = programs.firstOrNull { program ->
@@ -316,6 +336,17 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
 
     fun openEntry(entry: IptvEntry) {
+        val entryKey = entry.sourceId + "|" + entry.id
+        if (entryKey in lockedChannelKeys && authorizedUnlockKey != entryKey) {
+            pendingLockedEntry = entry
+            pinInput = ""
+            pinError = ""
+            if (prefs.getString("parental_pin", "").isNullOrBlank()) pinSetupDialog = true else pinDialog = true
+            return
+        }
+        if (authorizedUnlockKey == entryKey) authorizedUnlockKey = ""
+        recentEntryKeys = (listOf(entryKey) + recentEntryKeys.filterNot { it == entryKey }).take(12)
+        prefs.edit().putStringSet("recent_entries", recentEntryKeys.toSet()).apply()
         val source = sources.firstOrNull { it.id == entry.sourceId }
         if (activeSourceId != entry.sourceId) {
             activeSourceId = entry.sourceId
@@ -560,9 +591,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
 
     // Oynatma sürerken arayüz kendiliğinden gizlenir; kullanıcı etkileşimi tekrar gösterir.
-    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, infoDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog) {
         if (controlsVisible && isPlaying && !loading &&
-            !sourceDialog && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !infoDialog
+            !sourceDialog && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog
         ) {
             delay(5_000L)
             controlsVisible = false
@@ -750,6 +781,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             TopPill(Icons.Rounded.Layers, "Kaynak Seç", wide) { sourceListDialog = true }
             TopPill(Icons.Rounded.Add, "Kaynak Ekle", wide) { sourceDialog = true }
             TopCircle(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
+            TopPill(Icons.Rounded.History, "Geçmiş", wide) { historyDialog = true }
+            if (android.os.Build.VERSION.SDK_INT >= 26) TopCircle(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide) {
+                controlsVisible = false
+                runCatching {
+                    (context as? Activity)?.enterPictureInPictureMode(
+                        PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                    )
+                }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
+            }
             if (mediaMode == "live") TopPill(null, "EPG", wide) { epgDialog = true }
             TopCircle(Icons.Rounded.Settings, "Ayarlar", wide) { settingsDialog = true }
             Text(clock, color = Color.White, fontSize = if (wide) 18.sp else 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp))
@@ -1021,6 +1061,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Text("${absoluteIndex + 1}", color = HayPurpleBright, fontSize = if (wide) 9.sp else 6.sp, fontWeight = FontWeight.Black)
+                        Spacer(Modifier.width(4.dp))
                         Box(Modifier.size(if (wide) 8.dp else 5.dp).clip(CircleShape).background(Color.Red))
                         Spacer(Modifier.width(5.dp))
                         Text(
@@ -1322,6 +1364,72 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 programs.take(30).forEach { program -> Text("${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis))}  ${program.title}", color = Color.White, fontSize = 12.sp) }
             } },
             confirmButton = { TextButton(onClick = { epgDialog = false }) { Text("Kapat") } }
+        )
+        if (historyDialog) AlertDialog(
+            onDismissRequest = { historyDialog = false }, containerColor = Color(0xFF171522),
+            title = { Text("Son izlenenler", color = Color.White) },
+            text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (recentEntries.isEmpty()) Text("Henüz izleme geçmişi yok.", color = HayTextMuted)
+                recentEntries.forEachIndexed { index, entry ->
+                    TextButton(onClick = { historyDialog = false; openEntry(entry) }) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${index + 1}.", color = HayPurpleBright, modifier = Modifier.width(28.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.name, color = Color.White, maxLines = 1)
+                                Text(entry.group.ifBlank { entry.kind.uppercase() }, color = HayTextMuted, fontSize = 10.sp)
+                            }
+                            if (entry.kind != "live") Text("Devam et", color = HayPurpleBright, fontSize = 10.sp)
+                        }
+                    }
+                }
+            } },
+            confirmButton = { TextButton(onClick = { recentEntryKeys = emptyList(); prefs.edit().remove("recent_entries").apply() }) { Text("Geçmişi temizle") } },
+            dismissButton = { TextButton(onClick = { historyDialog = false }) { Text("Kapat") } }
+        )
+        if (pinSetupDialog) AlertDialog(
+            onDismissRequest = { pinSetupDialog = false; pendingLockedEntry = null },
+            containerColor = Color(0xFF171522),
+            title = { Text("Ebeveyn PIN'i oluştur", color = Color.White) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Kilitli kanallar için 4-8 haneli PIN belirle.", color = HayTextMuted)
+                OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, label = { Text("Yeni PIN") }, singleLine = true)
+                if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A8A))
+            } },
+            confirmButton = { TextButton(onClick = {
+                if (pinInput.length in 4..8) {
+                    prefs.edit().putString("parental_pin", pinInput).apply()
+                    pinSetupDialog = false
+                    pinInput = ""
+                    pendingLockedEntry?.let { pending ->
+                        authorizedUnlockKey = pending.sourceId + "|" + pending.id
+                        pendingLockedEntry = null
+                        openEntry(pending)
+                    }
+                } else pinError = "PIN 4-8 haneli olmalı."
+            }) { Text("Kaydet") } },
+            dismissButton = { TextButton(onClick = { pinSetupDialog = false; pendingLockedEntry = null }) { Text("Vazgeç") } }
+        )
+        if (pinDialog) AlertDialog(
+            onDismissRequest = { pinDialog = false; pendingLockedEntry = null },
+            containerColor = Color(0xFF171522),
+            title = { Text("Ebeveyn kilidi", color = Color.White) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Bu kanal PIN korumasında.", color = HayTextMuted)
+                OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, label = { Text("PIN") }, singleLine = true)
+                if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A8A))
+            } },
+            confirmButton = { TextButton(onClick = {
+                if (pinInput == prefs.getString("parental_pin", "")) {
+                    pinDialog = false
+                    pendingLockedEntry?.let { pending ->
+                        authorizedUnlockKey = pending.sourceId + "|" + pending.id
+                        pendingLockedEntry = null
+                        openEntry(pending)
+                    }
+                    pinInput = ""
+                } else pinError = "PIN yanlış."
+            }) { Text("Aç") } },
+            dismissButton = { TextButton(onClick = { pinDialog = false; pendingLockedEntry = null }) { Text("Vazgeç") } }
         )
         if (settingsDialog) AlertDialog(
             onDismissRequest = { settingsDialog = false }, containerColor = Color(0xFF171522),
