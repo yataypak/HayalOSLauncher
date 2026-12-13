@@ -115,6 +115,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf("") }
+    var reconnectAttempts by remember { mutableIntStateOf(0) }
     var sourceDialog by remember { mutableStateOf(false) }
     var editingSourceId by remember { mutableStateOf("") }
     var sourceName by remember { mutableStateOf("HayTv Kaynağı") }
@@ -436,6 +437,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
     LaunchedEffect(currentChannel?.id, currentChannel?.streamUrl) {
         val item = currentChannel ?: return@LaunchedEffect
+        reconnectAttempts = 0
         val stream = item.streamUrl
         if (stream.isBlank()) {
             player.pause()
@@ -480,7 +482,23 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                playbackError = error.message ?: "Yayın oynatılamadı. Kaynak adresini kontrol edin."
+                val itemId = currentChannel?.id
+                val resumePosition = player.currentPosition.coerceAtLeast(0L)
+                if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 2 && itemId != null) {
+                    reconnectAttempts += 1
+                    val attempt = reconnectAttempts
+                    playbackError = "Yayın bağlantısı koptu. Yeniden bağlanılıyor ($attempt/2)…"
+                    scope.launch {
+                        delay(attempt * 1_500L)
+                        if (currentChannel?.id == itemId) {
+                            player.seekTo(resumePosition)
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
+                    }
+                } else {
+                    playbackError = error.message ?: "Yayın oynatılamadı. Kaynak adresini kontrol edin."
+                }
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) onEpisodeEnded.value.invoke()
