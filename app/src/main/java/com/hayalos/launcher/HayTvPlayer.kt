@@ -1422,13 +1422,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             .clickable { selectChannel(absoluteIndex) }.focusable().padding(horizontal = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (entry.logo.isNotBlank()) {
-                            AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(if (wide) 34.dp else 27.dp).clip(RoundedCornerShape(5.dp)))
-                        } else {
-                            Box(Modifier.size(if (wide) 34.dp else 27.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
-                                Text(entry.name.take(1), color = Color.White, fontWeight = FontWeight.Bold)
-                            }
+                        Box(Modifier.size(if (wide) 34.dp else 27.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
+                            Text(entry.name.trim().take(1).uppercase(Locale("tr", "TR")), color = Color.White, fontWeight = FontWeight.Black)
+                            if (entry.logo.isNotBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                         }
                         Spacer(Modifier.width(6.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -1467,14 +1463,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        if (!entry.logo.isNullOrBlank()) {
-                            AsyncImage(model = entry.logo, contentDescription = entry.name,
-                                contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop,
-                                modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
-                        } else {
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Text(entry.name.take(16), color = Color.White, fontSize = if (wide) 17.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
+                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
+                            Text(entry.name.take(16), color = Color.White, fontSize = if (wide) 17.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (!entry.logo.isNullOrBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             Text("${absoluteIndex + 1}", color = HayPurpleBright, fontSize = if (wide) 9.sp else 6.sp, fontWeight = FontWeight.Black)
