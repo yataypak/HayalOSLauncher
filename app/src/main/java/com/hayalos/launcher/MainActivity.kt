@@ -636,7 +636,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "store" -> HayStorePage { page = "home" }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
-                "iptv_settings" -> IptvPage(ui, onBack = { page = "settings" }, settingsOnly = true)
+                "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "network_privacy" -> NetworkPrivacyPage { page = "settings" }
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
