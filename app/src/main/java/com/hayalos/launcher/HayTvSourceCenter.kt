@@ -208,7 +208,7 @@ internal fun HayTvSourceCenter(
                             OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
                                 colors = fieldColors)
                             if (section == "M3U / URL") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(
                                         "m3u" to "M3U / M3U8",
                                         "url" to "Tekil yayın",
@@ -221,6 +221,19 @@ internal fun HayTvSourceCenter(
                                         FilterChip(selected = customFormat == value, onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
                                     }
                                 }
+                                Text(
+                                    when (customFormat) {
+                                        "m3u" -> "M3U/M3U8: kanal listesi bağlantısı. M3U8, HLS yayınlarında da kullanılan liste uzantısıdır."
+                                        "url" -> "Tekil yayın: oynatılabilir doğrudan HTTP(S) adresi."
+                                        "hls" -> "HLS: yayıncının verdiği .m3u8 akış adresini gir."
+                                        "dash" -> "MPEG-DASH: yayıncının verdiği .mpd akış adresini gir."
+                                        "json" -> "JSON: name/title ve url/stream_url/link alanları bulunan katalog."
+                                        "txt" -> "TXT: her satıra bir URL veya Kanal Adı|URL yaz."
+                                        "stremio" -> "Stremio: eklentinin manifest.json adresini gir; katalog/akış desteği aranır."
+                                        else -> ""
+                                    },
+                                    color = Color(0xFFB9A7E8), fontSize = 10.sp
+                                )
                             }
                             if (isFile) {
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(panel).border(1.dp, line, RoundedCornerShape(14.dp)).clickable(onClick = onPickFile).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
