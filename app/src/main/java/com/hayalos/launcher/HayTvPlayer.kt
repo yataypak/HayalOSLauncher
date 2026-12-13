@@ -334,6 +334,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var isPlaying by remember { mutableStateOf(false) }
     var lastResumeSavedBucket by remember { mutableLongStateOf(-1L) }
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
+    var homeVisible by remember { mutableStateOf(initialStreamUrl.isBlank() && pendingHomeOpen == null) }
 
     val currentChannel = channels.getOrNull(channelIndex)
     fun openTrackPicker(type: Int, title: String) {
@@ -538,6 +539,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
 
     fun openEntry(entry: IptvEntry) {
+        homeVisible = false
         val entryKey = entry.sourceId + "|" + entry.id
         if (entryKey in lockedChannelKeys && authorizedUnlockKey != entryKey) {
             pendingLockedEntry = entry
@@ -691,14 +693,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
 
     fun handlePlayerBack() {
-        if (selectedSeries != null) {
+        if (homeVisible) onBack()
+        else if (selectedSeries != null) {
             selectedSeries = null
             channels = allEntries.filter { it.kind == "series" }
             channelIndex = 0
             category = "Tümü"
             player.pause()
             controlsVisible = true
-        } else onBack()
+        } else {
+            player.pause()
+            homeVisible = true
+            controlsVisible = true
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -755,8 +762,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 if (requestedEntry != null) openEntry(requestedEntry)
                 else if (startWithFavorites && initialMode == "live" && allEntries.any { it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }) {
                     setMediaMode("live")
-                } else if (lastEntry != null) openEntry(lastEntry)
-                else setMediaMode(initialMode)
+                } else if (lastEntry != null) {
+                    setMediaMode(when (lastEntry.kind) { "movie" -> "movie"; "series", "episode" -> "series"; else -> initialMode })
+                } else setMediaMode(initialMode)
                 if (failures.isNotEmpty()) sourceError = failures.joinToString("\n")
             } else if (failures.isNotEmpty()) {
                 sourceError = failures.joinToString("\n")
@@ -832,8 +840,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
 
     // Oynatma sürerken arayüz kendiliğinden gizlenir; kullanıcı etkileşimi tekrar gösterir.
-    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceCenterVisible, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog, multiViewDialog) {
-        if (controlsVisible && isPlaying && !loading &&
+    LaunchedEffect(controlsVisible, homeVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceCenterVisible, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog, multiViewDialog) {
+        if (!homeVisible && controlsVisible && isPlaying && !loading &&
             !sourceDialog && !sourceCenterVisible && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !quickMenuDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog && !multiViewDialog
         ) {
             delay(5_000L)
@@ -1097,7 +1105,67 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             0f to Color(0x30000000), .35f to Color.Transparent, .85f to Color.Transparent, 1f to Color(0x44000000)
         )))
 
-        if (controlsVisible) {
+        if (homeVisible) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF080A12))) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF21143A), Color(0xFF0B0D18), Color(0xFF070910)))))
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = horizontal.coerceAtLeast(18.dp), vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("HAYALOS PLAYER", color = Color.White, fontSize = if (wide) 25.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                            Text("Canlı TV • Filmler • Diziler", color = HayTextMuted, fontSize = 12.sp)
+                        }
+                        TopPill(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
+                        TopPill(Icons.Rounded.History, "Geçmiş", wide) { historyDialog = true }
+                        TopPill(Icons.Rounded.PlaylistAdd, "Kaynak ekle", wide) { sourceCenterError = ""; sourceCenterVisible = true }
+                        TopCircle(Icons.Rounded.Settings, "Ayarlar", wide) { settingsDialog = true }
+                    }
+                    val heroEntry = recentEntries.firstOrNull() ?: allEntries.firstOrNull { it.kind == "live" && it.streamUrl.isNotBlank() }
+                    if (heroEntry != null) {
+                        Row(Modifier.fillMaxWidth().height(if (wide) 160.dp else 124.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xCC211B32)).border(1.dp, Color.White.copy(.13f), RoundedCornerShape(20.dp)).clickable { openEntry(heroEntry) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(if (recentEntries.isNotEmpty()) "KALDIĞIN YERDEN DEVAM ET" else "HEMEN İZLEMEYE BAŞLA", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                Text(heroEntry.name, color = Color.White, fontSize = if (wide) 22.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(heroEntry.group.ifBlank { "İçerik" }, color = HayTextMuted, fontSize = 11.sp)
+                                Text("ŞİMDİ İZLE  ›", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (heroEntry.logo.isNotBlank()) AsyncImage(model = heroEntry.logo, contentDescription = heroEntry.name, contentScale = ContentScale.Fit, modifier = Modifier.width(if (wide) 140.dp else 80.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)))
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xCC211B32)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (sources.isEmpty()) "İlk IPTV kaynağını ekle" else "İçerikler yükleniyor", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text(if (sources.isEmpty()) "M3U, Xtream, JSON veya dosya kaynağı ekleyerek kütüphaneni oluştur." else sourceError.ifBlank { "Kayıtlı kaynaklar kontrol ediliyor." }, color = HayTextMuted, fontSize = 12.sp)
+                            Button(onClick = { sourceCenterError = ""; sourceCenterVisible = true }, colors = ButtonDefaults.buttonColors(containerColor = HayPurple)) { Text("Kaynak ekle") }
+                        }
+                    }
+                    @Composable fun homeRow(title: String, entries: List<IptvEntry>, empty: String) {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(title, color = Color.White, fontSize = if (wide) 17.sp else 14.sp, fontWeight = FontWeight.Bold)
+                            if (entries.isEmpty()) Text(empty, color = HayTextMuted, fontSize = 11.sp)
+                            else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                entries.take(12).forEach { entry ->
+                                    Column(Modifier.width(if (wide) 130.dp else 100.dp).height(if (wide) 108.dp else 90.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xCC171B28)).border(1.dp, Color.White.copy(.10f), RoundedCornerShape(12.dp)).clickable { openEntry(entry) }.padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        if (entry.logo.isNotBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(7.dp)))
+                                        else Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(7.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) { Icon(if (entry.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null, tint = HayPurpleBright) }
+                                        Text(entry.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    homeRow("İzlemeye devam et", recentEntries.filter { it.kind != "live" }, "Henüz devam eden film veya dizi yok.")
+                    homeRow("Canlı TV", allEntries.filter { it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }.ifEmpty { allEntries.filter { it.kind == "live" }.take(12) }, "Canlı kanal bulunamadı.")
+                    homeRow("Filmler", allEntries.filter { it.kind == "movie" }.take(12), "Film kataloğu bulunamadı.")
+                    homeRow("Diziler", allEntries.filter { it.kind == "series" }.take(12), "Dizi kataloğu bulunamadı.")
+                    homeRow("Favoriler", allEntries.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) }.take(12), "Henüz favori içerik yok.")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { sourceListDialog = true }, modifier = Modifier.weight(1f)) { Text("Kaynaklar") }
+                        OutlinedButton(onClick = { backupDialog = true }, modifier = Modifier.weight(1f)) { Text("Yedekle") }
+                        OutlinedButton(onClick = { epgDialog = true }, modifier = Modifier.weight(1f)) { Text("EPG") }
+                    }
+                }
+            }
+        }
+        if (!homeVisible && controlsVisible) {
         // Top navigation row — anchored exactly to the reference image.
         Row(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 4.dp).height(topBarHeight),
@@ -1114,6 +1182,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f), fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 }
             }
+            TopPill(Icons.Rounded.Home, "Ana Sayfa", wide) { player.pause(); homeVisible = true; controlsVisible = true }
             TopPill(Icons.Rounded.Layers, "Kaynak Seç", wide) { sourceListDialog = true }
             TopPill(Icons.Rounded.Add, "Kaynak Ekle", wide) { sourceCenterError = ""; sourceCenterVisible = true }
             TopCircle(Icons.Rounded.Search, "Ara", wide) { searchDialog = true }
