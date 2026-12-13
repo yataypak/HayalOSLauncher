@@ -102,10 +102,8 @@ class MainActivity : ComponentActivity() {
                 if (isFinishing) return@launch
                 if (android.os.Build.VERSION.SDK_INT >= 33 &&
                     checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    // Mikrofon izni yalnızca canlı altyazı kullanıcı tarafından açıldığında istenir.
                     runCatching { firstRunNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
-                        .onFailure { requestFirstRunMicrophonePermission() }
-                } else {
-                    requestFirstRunMicrophonePermission()
                 }
             }
         }
