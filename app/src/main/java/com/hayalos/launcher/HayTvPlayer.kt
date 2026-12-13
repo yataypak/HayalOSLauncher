@@ -181,7 +181,7 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
 }
 
 @Composable
-fun HayTvPlayerPage(onBack: () -> Unit) {
+fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
@@ -713,10 +713,33 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             if (pendingHomeOpen != null) {
                 sourceError = "İstenen içerik için kayıtlı kaynak bulunamadı. Önce kaynağı ekleyin."
             }
-            if (!prefs.getBoolean("source_center_welcome_shown", false)) {
+            if (initialStreamUrl.isBlank() && !prefs.getBoolean("source_center_welcome_shown", false)) {
                 sourceCenterVisible = true
                 prefs.edit().putBoolean("source_center_welcome_shown", true).apply()
             }
+        }
+        if (initialStreamUrl.startsWith("https://", true) || initialStreamUrl.startsWith("http://", true)) {
+            val externalEntry = IptvEntry(
+                id = "web-" + initialStreamUrl.hashCode().toUInt().toString(16),
+                name = android.net.Uri.parse(initialStreamUrl).lastPathSegment
+                    ?.substringBefore('?')?.take(72)?.ifBlank { "Web videosu" } ?: "Web videosu",
+                streamUrl = initialStreamUrl,
+                group = "Web",
+                kind = "movie",
+                sourceId = "web-browser"
+            )
+            allEntries = allEntries.filterNot { it.sourceId == "web-browser" } + externalEntry
+            activeSourceId = "web-browser"
+            programs = emptyList()
+            selectedSeries = null
+            channels = listOf(externalEntry)
+            channelIndex = 0
+            mediaMode = "movie"
+            category = "Tümü"
+            sourceCenterVisible = false
+            sourceError = ""
+            playbackError = ""
+            controlsVisible = true
         }
     }
     LaunchedEffect(currentChannel?.id, currentChannel?.streamUrl) {
