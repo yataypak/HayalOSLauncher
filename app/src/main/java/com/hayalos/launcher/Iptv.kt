@@ -810,8 +810,8 @@ private object IptvRepository {
                 }
                 "rtsp" -> {
                     val address = source.address.trim()
-                    require(address.startsWith("rtsp://", true) || address.startsWith("rtsps://", true)) {
-                        "RTSP kaynağı rtsp:// veya rtsps:// ile başlamalı."
+                    require(address.startsWith("rtsp://", true)) {
+                        "RTSP kaynağı rtsp:// ile başlamalı."
                     }
                     val uri = Uri.parse(address)
                     require(!uri.host.isNullOrBlank()) { "RTSP yayın adresi geçersiz." }
