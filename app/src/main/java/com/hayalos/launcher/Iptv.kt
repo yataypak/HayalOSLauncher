@@ -1960,10 +1960,18 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit, settingsOnly: Boolean = false) {
                     IptvHomeContentRepository.save(context, target, items)
                 }.onFailure { failed += target.name }
             }
-            entries = loaded.flatMap { (target, items) -> items.map { it.copy(sourceId = target.id) } }
+            // Başarılı kaynakları yenile; geçici bağlantı hatası yaşayanların
+            // daha önce yüklenmiş kataloğunu ekranda tut.
+            val successfulIds = loaded.map { it.first.id }.toSet()
+            val failedIds = targets.filterNot { it.id in successfulIds }.map { it.id }.toSet()
+            val refreshedEntries = loaded.flatMap { (target, items) -> items.map { it.copy(sourceId = target.id) } }
+            val retainedEntries = entries.filter { it.sourceId in failedIds }
+            entries = (refreshedEntries + retainedEntries)
+                .distinctBy { "${it.sourceId}|${it.id}|${it.kind}|${it.seriesId}" }
             activeGroup = "Tümü"
             selectedSeriesId = ""
-            if (loaded.isEmpty()) error = "Kaynaklar yüklenemedi: " + failed.joinToString(", ")
+            if (loaded.isEmpty()) error = "Kaynaklar yenilenemedi; önceki kanal listesi korunuyor: " + failed.joinToString(", ")
+            else if (failed.isNotEmpty()) error = "Bazı kaynaklar yenilenemedi; önceki içerikleri korundu: " + failed.joinToString(", ")
             else if (entries.isEmpty()) error = "Kaynaklar açıldı ancak oynatılabilir içerik bulunamadı."
             // Her başarılı IPTV kaynağının EPG'si kendi sourceId değeriyle birleştirilir.
             // Böylece aynı tvg-id farklı sağlayıcılarda kullanılsa bile programlar karışmaz.
