@@ -5205,3 +5205,8 @@ private fun IptvPlayerScreen(
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
 internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): List<IptvEntry> =
     IptvRepository.load(context, source)
+
+
+/** HayTv Player için XMLTV program rehberi yükleyicisi. */
+internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =
+    IptvRepository.loadEpg(source)
