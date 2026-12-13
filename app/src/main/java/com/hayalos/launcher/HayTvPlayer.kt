@@ -384,31 +384,49 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) {
-        sources = IptvVault.load(context)
+        val savedSources = IptvVault.load(context)
+        sources = savedSources
         val requestedSourceId = pendingHomeOpen?.first
-        val saved = sources.firstOrNull { it.id == requestedSourceId } ?: sources.firstOrNull()
-        if (saved != null) {
-            activeSourceId = saved.id
+        val preferredSource = savedSources.firstOrNull { it.id == requestedSourceId }
+            ?: savedSources.firstOrNull()
+        if (savedSources.isNotEmpty()) {
             loading = true
-            runCatching {
-                val loaded = loadHayTvEntries(context, saved).map { it.copy(sourceId = saved.id) }
-                IptvHomeContentRepository.save(context, saved, loaded)
-                programs = runCatching { loadHayTvEpg(saved) }.getOrDefault(emptyList())
-                loaded
-            }.onSuccess { loaded ->
-                allEntries = loaded
-                val requestedItemId = pendingHomeOpen?.takeIf { it.first == saved.id }?.second
-                val requestedEntry = loaded.firstOrNull { it.id == requestedItemId }
+            val combined = ArrayList<IptvEntry>()
+            val successfulSources = ArrayList<IptvSource>()
+            val failures = ArrayList<String>()
+            for (source in savedSources) {
+                runCatching {
+                    val entries = loadHayTvEntries(context, source)
+                        .map { it.copy(sourceId = source.id) }
+                    require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
+                    IptvHomeContentRepository.save(context, source, entries)
+                    combined.addAll(entries)
+                    successfulSources.add(source)
+                }.onFailure { failures.add(source.name + ": " + (it.message ?: "Yüklenemedi.")) }
+            }
+            allEntries = combined.distinctBy { it.sourceId + "|" + it.id }
+            val activeSource = successfulSources.firstOrNull { it.id == preferredSource?.id }
+                ?: successfulSources.firstOrNull()
+            if (activeSource != null) {
+                activeSourceId = activeSource.id
+                programs = runCatching { loadHayTvEpg(activeSource) }.getOrDefault(emptyList())
+                val requestedItemId = pendingHomeOpen?.takeIf { it.first == activeSource.id }?.second
+                val requestedEntry = allEntries.firstOrNull {
+                    it.sourceId == activeSource.id && it.id == requestedItemId
+                }
                 if (requestedEntry != null) openEntry(requestedEntry)
                 else {
                     val initialMode = when {
-                        loaded.any { it.kind == "live" } -> "live"
-                        loaded.any { it.kind == "movie" } -> "movie"
+                        allEntries.any { it.kind == "live" } -> "live"
+                        allEntries.any { it.kind == "movie" } -> "movie"
                         else -> "series"
                     }
                     setMediaMode(initialMode)
                 }
-            }.onFailure { sourceError = it.message ?: "Kaynak yüklenemedi." }
+                if (failures.isNotEmpty()) sourceError = failures.joinToString("\n")
+            } else if (failures.isNotEmpty()) {
+                sourceError = failures.joinToString("\n")
+            }
             loading = false
         } else if (pendingHomeOpen != null) {
             sourceError = "İstenen içerik için kayıtlı kaynak bulunamadı. Önce kaynağı ekleyin."
