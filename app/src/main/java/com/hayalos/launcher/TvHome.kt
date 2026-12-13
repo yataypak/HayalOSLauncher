@@ -1088,8 +1088,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Tümü") }
                     GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Favoriler") }
                     Spacer(Modifier.weight(1f))
-                    GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("settings") }
-                    if (mobile) {
+                                        if (mobile) {
                         GlassButton("Menüyü kapat", Icons.Rounded.Close, Modifier.fillMaxWidth().height(34.dp)) { mobileNavVisible = false }
                     }
                 }
@@ -2151,7 +2150,7 @@ private fun MosaicContentShelf(
         }
     }
     val shelfCardHeight = if (compact) 66.dp else 100.dp
-    val shelfCategoryHeight = if (compact) 22.dp else 29.dp
+    val shelfCategoryHeight = if (compact) 24.dp else 31.dp
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfRailWidth = if (compact) 44.dp else 52.dp
     val shelfIcon = when (categoryType) {
@@ -2257,10 +2256,14 @@ private fun MosaicContentShelf(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
-                LazyRow(
-                    modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(0.dp)
-                ) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.fillMaxWidth().height(1.5.dp).background(
+                        Brush.horizontalGradient(listOf(Color.Transparent, shelfAccent.copy(alpha = .9f), shelfAccent.copy(alpha = .9f), Color.Transparent))
+                    ))
+                    LazyRow(
+                        modifier = Modifier.fillMaxSize().clipToBounds().focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val palette = when (categoryType) {
@@ -2274,7 +2277,7 @@ private fun MosaicContentShelf(
                     (if (compact) 18f else 24f)).coerceIn(if (compact) 46f else 54f, if (compact) 108f else 132f)
                 val glassTheme = LocalTheme.current.id == "glass-label"
                 val categoryShape = if (glassTheme) RoundedCornerShape(50) else HayalCategoryRibbonShape()
-                FocusBox(Modifier.height(if (compact) 22.dp else 29.dp).width(categoryWidth.dp),
+                FocusBox(Modifier.height(if (compact) 24.dp else 31.dp).width(categoryWidth.dp),
                     categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
                     Box(
@@ -2307,7 +2310,7 @@ private fun MosaicContentShelf(
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
                             Text(category, color = Color.White,
-                                fontSize = if (compact) 9.sp else 11.sp,
+                                fontSize = if (compact) 10.sp else 12.sp,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
                                 letterSpacing = if (glassTheme) .15.sp else 0.sp,
                                 maxLines = 1)
@@ -2315,7 +2318,8 @@ private fun MosaicContentShelf(
                     }
                 }
             }
-        }
+                    }
+                }
             }
             if (actionLabel != null) {
                 FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
