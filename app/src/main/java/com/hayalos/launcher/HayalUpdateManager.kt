@@ -328,13 +328,26 @@ internal object HayalUpdateManager {
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
-        try {
-            downloadToFile(release, destination, onProgress)
-        } catch (error: IllegalStateException) {
-            if (destination.length() > 0L && error.message.orEmpty().contains("HTTP 416")) {
-                destination.delete()
+        var attempt = 0
+        while (true) {
+            try {
                 downloadToFile(release, destination, onProgress)
-            } else throw error
+                return
+            } catch (error: IllegalStateException) {
+                val message = error.message.orEmpty()
+                when {
+                    message.contains("HTTP 416") && destination.length() > 0L -> {
+                        destination.delete()
+                    }
+                    message.contains("HTTP 404") && attempt < 3 -> {
+                        // Release asset CDN propagation can briefly lag after publication.
+                        destination.delete()
+                        Thread.sleep(1000L * (attempt + 1))
+                        attempt++
+                    }
+                    else -> throw error
+                }
+            }
         }
     }
 
