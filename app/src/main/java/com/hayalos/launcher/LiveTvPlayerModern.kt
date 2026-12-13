@@ -2,7 +2,10 @@
 
 package com.hayalos.launcher
 
+import android.app.PictureInPictureParams
 import android.content.Context
+import android.os.Build
+import android.util.Rational
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.Lifecycle
@@ -143,7 +146,7 @@ internal fun LiveTvCinemaPlayerModern(
         playerLifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             playerLifecycleOwner.lifecycle.removeObserver(observer)
-            runCatching { player.playWhenReady = false; player.pause() }
+            runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
         }
     }
 
@@ -173,6 +176,7 @@ internal fun LiveTvCinemaPlayerModern(
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var channelPanelVisible by rememberSaveable { mutableStateOf(false) }
     var settingsPanelVisible by rememberSaveable { mutableStateOf(false) }
+    var epgPanelVisible by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var muted by rememberSaveable { mutableStateOf(false) }
@@ -267,8 +271,8 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
-        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && playing && controlsTimeoutSeconds > 0) {
+    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, epgPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
+        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible && playing && controlsTimeoutSeconds > 0) {
             delay(controlsTimeoutSeconds * 1000L)
             controlsVisible = false
         }
@@ -296,9 +300,28 @@ internal fun LiveTvCinemaPlayerModern(
     }
     fun openSettingsPanel() {
         channelPanelVisible = false
+        epgPanelVisible = false
         settingsPanelVisible = true
         controlsVisible = true
         activityToken++
+    }
+    fun openEpgPanel() {
+        if (!isLiveContent) return
+        channelPanelVisible = false
+        settingsPanelVisible = false
+        epgPanelVisible = true
+        controlsVisible = true
+        activityToken++
+    }
+    fun enterPlayerPip() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val activity = context.findActivity()
+            runCatching {
+                activity?.enterPictureInPictureMode(
+                    PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                )
+            }
+        }
     }
     fun changeChannel(step: Int) {
         if (channels.isEmpty()) return
@@ -328,6 +351,7 @@ internal fun LiveTvCinemaPlayerModern(
     BackHandler {
         when {
             settingsPanelVisible -> settingsPanelVisible = false
+            epgPanelVisible -> epgPanelVisible = false
             channelPanelVisible -> channelPanelVisible = false
             controlsVisible -> controlsVisible = false
             else -> {
@@ -502,6 +526,8 @@ internal fun LiveTvCinemaPlayerModern(
                         revealControls()
                     }
                     Spacer(Modifier.width(8.dp))
+                    if (isLiveContent) ModernPlayerAction("EPG", Icons.Rounded.Tv, accent) { openEpgPanel() }
+                    ModernPlayerAction("PiP", Icons.Rounded.PictureInPicture, accent) { enterPlayerPip() }
                     ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent) { exitPlayerPlayback() }
                 }
 
@@ -696,6 +722,53 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                 }
                 Spacer(Modifier.weight(1f).clickable { channelPanelVisible = false })
+            }
+        }
+
+        AnimatedVisibility(
+            visible = epgPanelVisible,
+            enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(vertical = 18.dp, horizontal = 18.dp)
+        ) {
+            Column(
+                Modifier.widthIn(min = 300.dp, max = 440.dp).fillMaxHeight(.94f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xD90B1422))
+                    .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(18.dp))
+                    .padding(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("YAYIN AKIŞI • EPG", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text(entry.name, color = accent, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) { epgPanelVisible = false; revealControls() }
+                }
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(channels.filter { it.kind == "live" }.take(100), key = { "epg-${it.sourceId}-${it.id}" }) { channel ->
+                        val channelKey = channel.epgId.ifBlank { channel.name.trim() }
+                        val channelNow = programs.firstOrNull { it.channelId.equals(channelKey, true) && nowMillis >= it.startMillis && nowMillis < it.endMillis }
+                        val channelNext = programs.filter { it.channelId.equals(channelKey, true) && it.startMillis >= (channelNow?.endMillis ?: nowMillis) }.minByOrNull { it.startMillis }
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                                .background(if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(alpha = .18f) else Color.White.copy(alpha = .055f))
+                                .border(1.dp, if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(alpha = .55f) else Color.White.copy(alpha = .08f), RoundedCornerShape(11.dp))
+                                .clickable { epgPanelVisible = false; onSelect(channel) }
+                                .padding(10.dp)
+                        ) {
+                            Text(channel.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("ŞİMDİ  •  ${channelNow?.title ?: "Program bilgisi bulunamadı"}", color = accent, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("SONRA  •  ${channelNext?.title ?: "Program bilgisi yok"}", color = Color.White.copy(alpha = .65f), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (channelNow != null && channelNow.endMillis > channelNow.startMillis) {
+                                val progress = ((nowMillis - channelNow.startMillis).toFloat() / (channelNow.endMillis - channelNow.startMillis).toFloat()).coerceIn(0f, 1f)
+                                Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .15f))) {
+                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent, CircleShape))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
