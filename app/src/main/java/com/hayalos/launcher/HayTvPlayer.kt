@@ -203,6 +203,8 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
 @Composable
 fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val context = LocalContext.current
+    val playerActivity = context as? Activity
+    val originalScreenBrightness = remember(context) { playerActivity?.window?.attributes?.screenBrightness ?: -1f }
     val keyboardController = LocalSoftwareKeyboardController.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     val playerRootFocusRequester = remember { FocusRequester() }
@@ -226,6 +228,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         onDispose {
             playerLifecycleOwner.lifecycle.removeObserver(observer)
             runCatching { player.playWhenReady = false; player.pause() }
+            runCatching {
+                playerActivity?.window?.let { window ->
+                    val attributes = window.attributes
+                    attributes.screenBrightness = originalScreenBrightness
+                    window.attributes = attributes
+                }
+            }
         }
     }
 
@@ -1110,9 +1119,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         controlsWereVisible = controlsVisible
                     },
                     onDrag = { change, amount ->
-                        dragX += amount.x
-                        dragY += amount.y
-                        change.consume()
+                        val belongsToChannelRail = channelRailVertical && controlsWereVisible &&
+                            dragStartX >= size.width * .76f
+                        if (!belongsToChannelRail) {
+                            dragX += amount.x
+                            dragY += amount.y
+                            change.consume()
+                        }
                     },
                     onDragEnd = {
                         val threshold = 45f
