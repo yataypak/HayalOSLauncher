@@ -117,6 +117,50 @@ object Ink {
 val LocalHues = compositionLocalOf { Palettes[0] }
 val LocalHideDock = compositionLocalOf { false }
 
+/**
+ * Ortak kumanda odağı görünümü. Ayar değiştiğinde Compose snapshot state'i,
+ * ekrandaki tüm FocusBox bileşenlerini anında yeniden çizdirir.
+ */
+object FocusAppearanceState {
+    var style by mutableStateOf(0)
+        private set
+    var intensity by mutableStateOf(1)
+        private set
+    var scale by mutableStateOf(1)
+        private set
+    private var initialized = false
+
+    fun initialize(context: Context) {
+        if (initialized) return
+        val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
+        style = prefs.getInt("style", 0).coerceIn(0, 2)
+        intensity = prefs.getInt("intensity", 1).coerceIn(0, 2)
+        scale = prefs.getInt("scale", 1).coerceIn(0, 2)
+        initialized = true
+    }
+
+    fun set(context: Context, key: String, value: Int) {
+        val safeValue = value.coerceIn(0, 2)
+        context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
+            .edit().putInt(key, safeValue).apply()
+        when (key) {
+            "style" -> style = safeValue
+            "intensity" -> intensity = safeValue
+            "scale" -> scale = safeValue
+        }
+        initialized = true
+    }
+
+    fun reset(context: Context) {
+        val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
+        prefs.edit().putInt("style", 0).putInt("intensity", 1).putInt("scale", 1).apply()
+        style = 0
+        intensity = 1
+        scale = 1
+        initialized = true
+    }
+}
+
 /** D-pad odağı olan, tıklanabilir cam yüzey. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -135,10 +179,10 @@ fun FocusBox(
     val isTvOs = LocalTheme.current.id == "tvos26"
     val surfaceShape = shape
     val context = LocalContext.current
-    val focusPrefs = remember(context) { context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE) }
-    val focusStyle = focusPrefs.getInt("style", 0).coerceIn(0, 2)
-    val focusIntensity = focusPrefs.getInt("intensity", 1).coerceIn(0, 2)
-    val grow = listOf(1.00f, 1.025f, 1.05f)[focusPrefs.getInt("scale", 1).coerceIn(0, 2)]
+    remember(context) { FocusAppearanceState.initialize(context) }
+    val focusStyle = FocusAppearanceState.style
+    val focusIntensity = FocusAppearanceState.intensity
+    val grow = listOf(1.00f, 1.025f, 1.05f)[FocusAppearanceState.scale]
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 150 else 110), label = "focusScale")
     val focusAlpha = listOf(0.12f, 0.20f, 0.28f)[focusIntensity]
     val fill = when {
