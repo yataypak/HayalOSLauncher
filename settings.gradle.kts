@@ -16,6 +16,8 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Maven Central can temporarily rate-limit hosted CI runners; use its mirror first.
+        maven("https://maven.aliyun.com/repository/central")
         mavenCentral()
         maven("https://jitpack.io")
     }
