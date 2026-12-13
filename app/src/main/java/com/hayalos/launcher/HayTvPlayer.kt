@@ -149,7 +149,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
         if (mediaMode == "live") {
-            listOf("Tümü", "Favoriler", "Ulusal", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel")
+            (listOf("Tümü", "Favoriler") + channels.map { it.group.trim() }
+                .filter { it.isNotBlank() }.distinct().sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it }))
                 .map { title ->
                     HayCategory(title, hayCategoryIcon(title, mediaMode),
                         channels.count { entry ->
@@ -184,7 +185,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     fun belongsToCategory(entry: IptvEntry, selected: String): Boolean {
         if (selected == "Tümü") return true
         if (selected == "Favoriler") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-        if (mediaMode == "live") return hayLiveCategoryMatches(entry, selected)
+        if (mediaMode == "live") return entry.group.equals(selected, true) || hayLiveCategoryMatches(entry, selected)
         return entry.group.contains(selected, true) || entry.genre.contains(selected, true)
     }
 
@@ -433,7 +434,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
 
     // Oynatma sürerken arayüz kendiliğinden gizlenir; kullanıcı etkileşimi tekrar gösterir.
-    LaunchedEffect(controlsVisible, isPlaying, loading, sourceDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, infoDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, infoDialog) {
         if (controlsVisible && isPlaying && !loading &&
             !sourceDialog && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !infoDialog
         ) {
