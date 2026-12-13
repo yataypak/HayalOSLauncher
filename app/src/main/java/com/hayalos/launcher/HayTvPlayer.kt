@@ -1616,7 +1616,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     ) {
                         Box(Modifier.size(if (wide) 18.dp else 16.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
                             Text(entry.name.trim().take(1).uppercase(Locale("tr", "TR")), color = Color.White, fontWeight = FontWeight.Black)
-                            if (entry.logo.isNotBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                            if (hayChannelLogoUrl(entry).isNotBlank()) AsyncImage(model = hayChannelLogoUrl(entry), contentDescription = entry.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                         }
                         Spacer(Modifier.width(6.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -1661,7 +1661,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     ) {
                         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
                             Text(entry.name.take(16), color = Color.White, fontSize = if (wide) 17.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (!entry.logo.isNullOrBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
+                            if (hayChannelLogoUrl(entry).isNotBlank()) AsyncImage(model = hayChannelLogoUrl(entry), contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
                         }
                         Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 7.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
