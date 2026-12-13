@@ -352,8 +352,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             else -> allEntries.filter { it.kind == "series" }
         }
         channelIndex = 0
-        if (mode == "live" && startWithFavorites && channels.any { IptvVault.isFavorite(favorites, it.id, it.sourceId) }) {
-            category = "Favoriler"
+        if (mode == "live" && startWithFavorites) {
+            val firstFavorite = channels.indexOfFirst { IptvVault.isFavorite(favorites, it.id, it.sourceId) }
+            if (firstFavorite >= 0) {
+                channelIndex = firstFavorite
+                category = "Favoriler"
+            }
         }
         controlsVisible = true
     }
@@ -607,15 +611,21 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 val requestedEntry = allEntries.firstOrNull {
                     it.sourceId == activeSource.id && it.id == requestedItemId
                 }
-                if (requestedEntry != null) openEntry(requestedEntry)
-                else {
-                    val initialMode = when {
-                        allEntries.any { it.kind == "live" } -> "live"
-                        allEntries.any { it.kind == "movie" } -> "movie"
-                        else -> "series"
-                    }
-                    setMediaMode(initialMode)
+                val lastEntry = recentEntryKeys.firstOrNull()?.let { key ->
+                    val sourceKey = key.substringBefore("|")
+                    val entryKey = key.substringAfter("|", "")
+                    allEntries.firstOrNull { it.sourceId == sourceKey && it.id == entryKey }
                 }
+                val initialMode = when {
+                    allEntries.any { it.kind == "live" } -> "live"
+                    allEntries.any { it.kind == "movie" } -> "movie"
+                    else -> "series"
+                }
+                if (requestedEntry != null) openEntry(requestedEntry)
+                else if (startWithFavorites && initialMode == "live" && allEntries.any { it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }) {
+                    setMediaMode("live")
+                } else if (lastEntry != null) openEntry(lastEntry)
+                else setMediaMode(initialMode)
                 if (failures.isNotEmpty()) sourceError = failures.joinToString("\n")
             } else if (failures.isNotEmpty()) {
                 sourceError = failures.joinToString("\n")
