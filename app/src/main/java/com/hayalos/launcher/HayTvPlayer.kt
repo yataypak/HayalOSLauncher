@@ -118,6 +118,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var duration by remember { mutableLongStateOf(0L) }
     var clock by remember { mutableStateOf("--:--") }
     var isPlaying by remember { mutableStateOf(false) }
+    var lastResumeSavedBucket by remember { mutableLongStateOf(-1L) }
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
     val currentChannel = channels.getOrNull(channelIndex)
@@ -382,6 +383,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             return@LaunchedEffect
         }
         playbackError = ""
+        position = 0L
+        duration = 0L
         player.setMediaItem(MediaItem.fromUri(stream))
         player.prepare()
         if (item.kind != "live") {
@@ -391,10 +394,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         player.setPlaybackSpeed(playbackSpeed)
         player.playWhenReady = true
     }
+    LaunchedEffect(currentChannel?.id) {
+        lastResumeSavedBucket = -1L
+    }
     LaunchedEffect(currentChannel?.id, position, mediaMode) {
         val item = currentChannel ?: return@LaunchedEffect
-        if (item.kind != "live" && position > 0L && duration > 0L) {
+        val bucket = position / 5_000L
+        if (item.kind != "live" && position > 0L && duration > 0L && bucket != lastResumeSavedBucket) {
             prefs.edit().putLong("resume_${item.sourceId}_${item.id}", position).apply()
+            lastResumeSavedBucket = bucket
         }
     }
 
@@ -428,6 +436,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         Modifier.fillMaxSize().background(Color.Black).focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (controlsVisible && event.key in setOf(
+                    Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown
+                )) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.DirectionLeft -> {
                         if (mediaMode == "live") stepChannel(-1) else seekBy(-10_000L)
@@ -901,6 +912,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     Icon(Icons.Rounded.SkipNext, "Sonraki bölüm", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
                 }
             }
+        }
         }
 
         if (sourceListDialog) AlertDialog(
