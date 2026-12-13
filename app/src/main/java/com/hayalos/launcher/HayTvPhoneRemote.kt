@@ -34,34 +34,36 @@ internal object HayTvPhoneRemote {
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val path = session.uri ?: "/"
-                if (path == "/") {
-                    val html = remotePage(token)
-                    return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
-                }
-                if (path == "/command" && session.method == Method.POST) {
-                    if (session.parameters["token"]?.firstOrNull() != token) {
-                        return newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                return when {
+                    path == "/" -> {
+                        val html = remotePage(token)
+                        newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
                     }
-                    return try {
-                        val files = HashMap<String, String>()
-                        session.parseBody(files)
-                        val body = files["postData"].orEmpty()
-                        val action = JSONObject(body).optString("action")
-                        if (action !in ALLOWED_ACTIONS) {
-                            newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                    path == "/command" && session.method == Method.POST -> {
+                        if (session.parameters["token"]?.firstOrNull() != token) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
                         } else {
-                            mutableCommands.tryEmit(action)
-                            newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
+                            try {
+                                val files = HashMap<String, String>()
+                                session.parseBody(files)
+                                val body = files["postData"].orEmpty()
+                                val action = JSONObject(body).optString("action")
+                                if (action !in ALLOWED_ACTIONS) {
+                                    newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                                } else {
+                                    mutableCommands.tryEmit(action)
+                                    newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
+                                }
+                            } catch (_: Exception) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                            }
                         }
-                    } catch (_: Exception) {
-                        newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
                     }
-                } else {
-                    newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found")
+                    else -> newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found")
                 }
             }
         }
-        instance.start(SOCKET_READ_TIMEOUT, false)
+        instance.start(5_000, false)
         server = instance
         val ip = localIpv4Address() ?: run {
             stop()
