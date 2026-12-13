@@ -2,7 +2,9 @@
 
 package com.hayalos.launcher
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.app.PictureInPictureParams
 import android.util.Rational
 import android.util.TypedValue
@@ -42,6 +44,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.content.ContextCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -220,6 +223,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var phoneRemoteDialog by remember { mutableStateOf(false) }
     var phoneRemoteUrl by remember { mutableStateOf("") }
     var phoneRemoteError by remember { mutableStateOf("") }
+    var captionDialog by remember { mutableStateOf(false) }
+    var captionEnabled by remember { mutableStateOf(false) }
+    var captionPermissionGranted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    var captionTarget by remember { mutableStateOf("en") }
+    var captionStatus by remember { mutableStateOf("") }
+    var captionPartial by remember { mutableStateOf("") }
+    var captionOriginal by remember { mutableStateOf("") }
+    var captionTranslated by remember { mutableStateOf("") }
+    val captionEngine = remember(context) { HayTvLiveCaptionEngine(context) }
     var resumeAfterMultiView by remember { mutableStateOf(false) }
     var backupPassphrase by remember { mutableStateOf("") }
     var backupStatus by remember { mutableStateOf("") }
@@ -241,6 +253,27 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var sourcePassword by remember { mutableStateOf("") }
     var epgAddress by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
+    val captionPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        captionPermissionGranted = granted
+        if (granted) captionEnabled = true else captionStatus = "Canlı altyazı için mikrofon izni gerekli."
+    }
+    LaunchedEffect(captionEnabled, captionPermissionGranted, captionTarget) {
+        if (captionEnabled && captionPermissionGranted) {
+            captionEngine.start(
+                targetLanguageTag = captionTarget,
+                onPartial = { captionPartial = it },
+                onCaption = { captionOriginal = it; captionPartial = "" },
+                onTranslation = { captionTranslated = it },
+                onStatus = { captionStatus = it },
+                onError = { captionStatus = it; captionEnabled = false }
+            )
+        } else {
+            captionEngine.stop()
+            captionPartial = ""
+        }
+    }
+    DisposableEffect(captionEngine) { onDispose { captionEngine.stop() } }
+
     val exportBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             backupStatus = runCatching {
@@ -1767,6 +1800,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 TextButton(onClick = { quickMenuDialog = false; historyDialog = true }) { Text("İzleme geçmişi") }
                 TextButton(onClick = { quickMenuDialog = false; backupDialog = true; backupStatus = "" }) { Text("Kaynak ve favori yedekleme") }
                 TextButton(onClick = { quickMenuDialog = false; phoneRemoteDialog = true; phoneRemoteError = "" }) { Text("Telefonu kumanda olarak kullan • QR") }
+                TextButton(onClick = { quickMenuDialog = false; captionDialog = true }) { Text("Canlı altyazı ve çeviri") }
                 TextButton(onClick = {
                     quickMenuDialog = false
                     runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
@@ -1778,6 +1812,44 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }) { Text("Altyazı ve ses") }
             } },
             confirmButton = { TextButton(onClick = { quickMenuDialog = false }) { Text("Kapat") } }
+        )
+        if (captionEnabled && captionOriginal.isNotBlank()) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 90.dp), contentAlignment = Alignment.BottomCenter) {
+                Column(Modifier.fillMaxWidth(.82f).clip(RoundedCornerShape(14.dp)).background(Color(0xD9080A12)).padding(horizontal = 18.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(captionOriginal, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    if (captionTranslated.isNotBlank()) Text(captionTranslated, color = Color(0xFFD6C4FF), fontSize = 16.sp, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        if (captionDialog) AlertDialog(
+            onDismissRequest = { captionDialog = false },
+            containerColor = Color(0xFF171522),
+            title = { Text("Canlı altyazı ve çeviri", color = Color.White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Türkçe konuşmayı cihaz mikrofonundan algılar. TV hoparlörünün sesi duyulabilir olmalı; bu özellik korumalı uygulama sesini doğrudan yakalamaz. İlk kullanımda çevrimdışı Türkçe model ve seçilen çeviri modeli indirilir.", color = HayTextMuted, fontSize = 12.sp)
+                    Text("Çeviri dili", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("en" to "İngilizce", "ar" to "Arapça", "de" to "Almanca", "fr" to "Fransızca", "es" to "İspanyolca").forEach { (code, label) ->
+                            FilterChip(selected = captionTarget == code, onClick = { captionTarget = code }, label = { Text(label, fontSize = 10.sp) })
+                        }
+                    }
+                    if (captionPartial.isNotBlank()) Text("Dinleniyor: $captionPartial", color = Color(0xFFBDA4FF), fontSize = 12.sp)
+                    if (captionOriginal.isNotBlank()) Text("Algılanan: $captionOriginal", color = Color.White, fontSize = 12.sp)
+                    if (captionTranslated.isNotBlank()) Text("Çeviri: $captionTranslated", color = Color(0xFFD6C4FF), fontSize = 12.sp)
+                    if (captionStatus.isNotBlank()) Text(captionStatus, color = Color(0xFFBDA4FF), fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    TextButton(onClick = {
+                        if (captionEnabled) { captionEnabled = false; captionStatus = "Canlı altyazı durduruldu." }
+                        else if (captionPermissionGranted) captionEnabled = true
+                        else captionPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }) { Text(if (captionEnabled) "Durdur" else "Başlat") }
+                    TextButton(onClick = { captionDialog = false }) { Text("Kapat") }
+                }
+            }
         )
         if (phoneRemoteDialog) AlertDialog(
             onDismissRequest = { phoneRemoteDialog = false; phoneRemoteUrl = ""; HayTvPhoneRemote.stop() },
