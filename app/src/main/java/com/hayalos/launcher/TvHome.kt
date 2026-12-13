@@ -401,7 +401,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                             PrayerPrefs.setEnabled(context, adhanEnabled)
                         }) { toggleFocused ->
                             Box(Modifier.fillMaxSize().background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-                                Text(if (adhanEnabled) "🔊" else "🔇", color = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                Icon(if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, contentDescription = if (adhanEnabled) "Ezan açık" else "Ezan kapalı", tint = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), modifier = Modifier.size(13.dp))
                             }
                         }
                     }
@@ -1057,7 +1057,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     Spacer(Modifier.width(6.dp))
                 }
                 Spacer(Modifier.width(4.dp))
-                if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, if (compact) 25.sp else 32.sp, dateSize = if (compact) 8.sp else 10.sp)
+                ClockBlock(ui, if (compact) 25.sp else 32.sp, dateSize = if (compact) 8.sp else 10.sp, forceDate = true)
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(greeting(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
