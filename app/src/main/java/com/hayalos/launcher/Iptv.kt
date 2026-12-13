@@ -2365,7 +2365,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     val screenWidth = LocalConfiguration.current.screenWidthDp
     val scope = rememberCoroutineScope()
     var pendingHomeOpen by remember(context) { mutableStateOf(IptvHomeContentRepository.consumePendingOpen(context)) }
-    var sources by remember { mutableStateOf(IptvVault.load(context)) }
+    var sources by remember { mutableStateOf((IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES).distinctBy { it.id }) }
     var activeSourceId by remember {
         mutableStateOf(
             pendingHomeOpen?.first?.takeIf { sourceId -> sources.any { it.id == sourceId } }
@@ -2447,16 +2447,19 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     fun refresh() {
-        val targets = when (sourceDisplayMode) {
+        val chosenTargets = when (sourceDisplayMode) {
             "all" -> sources
             "selected" -> sources.filter { it.id in selectedSourceIds }
             else -> sources.firstOrNull { it.id == activeSourceId }?.let { listOf(it) }.orEmpty()
         }
+        // Yerleşik Türkiye radyo kataloğu, tek kaynak görünümünde de hazır gelir.
+        val readyRadio = sources.firstOrNull { it.id == "hayalos-builtin-radio-tr" }
+        val targets = (chosenTargets + listOfNotNull(readyRadio)).distinctBy { it.id }
         if (targets.isEmpty()) {
             entries = emptyList()
             loading = false
             error = if (sourceDisplayMode == "selected") "Önce Kaynak gösterimi bölümünden en az bir kaynak seç."
-                else "Önce bir M3U bağlantısı, dosyası veya Xtream hesabı ekle."
+                else "Önce hazır TV/radyo kaynaklarından birini seç veya kendi IPTV kaynağını ekle."
             return
         }
         scope.launch {
