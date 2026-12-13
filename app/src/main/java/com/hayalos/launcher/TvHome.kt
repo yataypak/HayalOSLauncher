@@ -1482,23 +1482,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     }
 
     fun openHomeMediaEntry(item: MosaicMediaEntry?) {
-        if (item == null) { ui.go("iptv"); return }
-
-        // CloudStream exposes cloudstreamsearch:// for title searches.
-        // Prefer it when installed; otherwise fall back to the original
-        // HayalOS IPTV/catalog resolver or Android media intent.
-        val cloudStreamOpened = runCatching {
-            val searchUri = android.net.Uri.parse(
-                "cloudstreamsearch://${android.net.Uri.encode(item.title)}"
-            )
-            context.startActivity(Intent(Intent.ACTION_VIEW, searchUri))
-            true
-        }.getOrDefault(false)
-        if (cloudStreamOpened) return
-
+        if (item == null) { ui.go("haytv"); return }
         if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
             IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-            ui.go("iptv")
+            ui.go("haytv")
         } else {
             openMosaicContent(context, item)
         }
@@ -1742,7 +1729,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                                 "app", "game" -> app?.let { ui.open(it) }
                                                 "channel" -> {
                                                     mediaEntry?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.sourceItemId) }
-                                                    ui.go("iptv")
+                                                    ui.go("haytv")
                                                 }
                                             }
                                         }
@@ -1820,9 +1807,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             onEntryClick = { item ->
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-                    ui.go("iptv")
-                } else ui.go("iptv")
-            }) { ui.go("iptv") }
+                    ui.go("haytv")
+                } else ui.go("haytv")
+            }) { ui.go("haytv") }
     }
 }
 
