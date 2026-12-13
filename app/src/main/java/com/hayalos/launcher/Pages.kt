@@ -1948,7 +1948,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             if (compact) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
                     items(settingsGroups.size) { index ->
-                        val (title, ids) = settingsGroups[index]
+                        val title = settingsGroups[index].first
                         SettingsCategoryItem(title, mainGroup == index,
                             Modifier.width(190.dp).height(46.dp)) {
                             openSettingsGroup(index)
