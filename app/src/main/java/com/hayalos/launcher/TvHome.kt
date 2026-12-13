@@ -378,35 +378,35 @@ private fun UbuntuDockAction(
     onClick: () -> Unit
 ) {
     val hues = LocalTheme.current.hues
-    FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(13.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(13.dp), onClick = onClick) { focused ->
         val active = selected || focused
         Row(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(13.dp))
-                .background(if (active) hues.a.copy(alpha = 0.20f) else Color.Transparent)
-                .border(1.dp, if (active) hues.a.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.045f), RoundedCornerShape(13.dp)),
+                .background(if (active) hues.a.copy(alpha = 0.17f) else Color.Transparent)
+                .border(1.dp, if (active) hues.a.copy(alpha = 0.48f) else Color.Transparent, RoundedCornerShape(13.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                 .background(if (active) hues.a else Color.Transparent))
             Column(
-                Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp),
+                Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Box(
-                    Modifier.size(29.dp).clip(RoundedCornerShape(9.dp))
-                        .background(if (active) hues.a.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.065f))
-                        .border(1.dp, if (active) hues.a.copy(alpha = 0.48f) else Color.White.copy(alpha = 0.09f), RoundedCornerShape(9.dp)),
+                    Modifier.size(27.dp).clip(RoundedCornerShape(9.dp))
+                        .background(if (active) hues.a.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.055f))
+                        .border(1.dp, if (active) hues.a.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.075f), RoundedCornerShape(9.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, null,
                         tint = if (active) hues.a else if (LocalTheme.current.light) themeColor(Color(0xFF455468), LocalTheme.current) else themeColor(Color(0xFFD5DFEC), LocalTheme.current),
-                        modifier = Modifier.size(19.dp))
+                        modifier = Modifier.size(16.dp))
                 }
                 Spacer(Modifier.height(2.dp))
-                Text(label, color = if (active) (if (LocalTheme.current.light) themeColor(Color(0xFF1C2938), LocalTheme.current) else Color.White) else if (LocalTheme.current.light) themeColor(Color(0xFF526174), LocalTheme.current) else themeColor(Color(0xFFB5C1D1), LocalTheme.current),
-                    fontSize = 7.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                Text(label, color = if (active) (if (LocalTheme.current.light) themeColor(Color(0xFF1C2938), LocalTheme.current) else Color.White) else if (LocalTheme.current.light) themeColor(Color(0xFF526174), LocalTheme.current) else themeColor(Color(0xFF9EACC0), LocalTheme.current),
+                    fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -479,44 +479,44 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
             }
         }
     } else {
-        Column(modifier.width(88.dp).fillMaxHeight()
+        Column(modifier.width(82.dp).fillMaxHeight()
             .clip(RoundedCornerShape(22.dp))
             .background(if (LocalTheme.current.light) Brush.verticalGradient(listOf(themeColor(Color(0xFFF5F7FA), LocalTheme.current), themeColor(Color(0xFFE7EDF3), LocalTheme.current))) else Brush.verticalGradient(listOf(themeColor(Color(0xEE202D40), LocalTheme.current), themeColor(Color(0xE9111C2B), LocalTheme.current), themeColor(Color(0xD908111E), LocalTheme.current))))
             .border(1.dp, hues.a.copy(alpha = 0.32f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 6.dp, vertical = 8.dp).focusGroup(),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            // Sabit başlık: menü kaydırılırken logo ve kapatma düğmesi yerinde kalır.
+            .padding(horizontal = 6.dp, vertical = 9.dp).focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
                 HLogo(30.dp)
-                Spacer(Modifier.width(5.dp))
-                FocusBox(Modifier.size(24.dp), RoundedCornerShape(7.dp), onClick = { hidden = true },
+                FocusBox(Modifier.size(22.dp), RoundedCornerShape(7.dp), onClick = { hidden = true },
                     onLongClick = { showTimer = true }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                         .background(if (focused) hues.a.copy(alpha = .25f) else Color.White.copy(alpha = .06f)),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Close, "Yan menüyü gizle • Uzun bas: süre ayarı",
-                            tint = Color.White, modifier = Modifier.size(14.dp))
+                            tint = Color.White, modifier = Modifier.size(13.dp))
                     }
                 }
             }
-            // Dokunmatik kaydırma ve kumanda odağı aynı dikey listede çalışır.
-            Column(
-                Modifier.weight(1f).fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
+            UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
+            UbuntuDockAction("TÜMÜ", Icons.Rounded.GridView) { ui.goApps("Tümü") }
+            // HayApp Center menüde hazırlanmış bir yer tutucudur; henüz etkin değildir.
+            Box(
+                Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(13.dp))
+                    .background(Color.White.copy(alpha = .035f))
+                    .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                UbuntuDockAction("ANA SAYFA", Icons.Rounded.Home, selected = true) { ui.go("home") }
-                UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
-                UbuntuDockAction("UYGULAMA", Icons.Rounded.Apps) { ui.goApps("Tümü") }
-                UbuntuDockAction("HAYSTORE", Icons.Rounded.ShoppingBag) { ui.go("store") }
-                UbuntuDockAction("OYUNLAR", Icons.Rounded.SportsEsports) { ui.go("games") }
-                UbuntuDockAction("SU ASİSTAN", Icons.Rounded.WaterDrop) { ui.go("su") }
-                UbuntuDockAction("ARAMA", Icons.Rounded.Search) { ui.go("search") }
-                UbuntuDockAction("AYARLAR", Icons.Rounded.Settings) { ui.go("settings") }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Icon(Icons.Rounded.Apps, null, tint = themeColor(Color(0xFF7F8DA1), LocalTheme.current).copy(alpha = .75f), modifier = Modifier.size(16.dp))
+                    Text("HAYAPP CENTER", color = themeColor(Color(0xFF8997AA), LocalTheme.current), fontSize = 5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("YAKINDA", color = themeColor(Color(0xFF68778B), LocalTheme.current), fontSize = 5.sp, maxLines = 1)
+                }
             }
+            UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
+            Spacer(Modifier.weight(1f))
+            UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
         }
     }
 }
