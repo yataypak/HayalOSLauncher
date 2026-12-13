@@ -2450,7 +2450,7 @@ private fun HayTvMultiViewDialog(
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF070910)) {
-            Column(Modifier.fillMaxSize().padding(12.dp)) {
+            Column(Modifier.fillMaxSize().padding(12.dp).focusGroup()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("HAYTV • ÇOKLU EKRAN", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
@@ -2490,41 +2490,14 @@ private fun HayTvMultiViewDialog(
                                 var stalledSamples by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableIntStateOf(0) }
                                 var trackMenuType by remember { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
                                 var swipeDistance by remember { mutableFloatStateOf(0f) }
-                                Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                                Column(Modifier.weight(1f).fillMaxHeight().focusGroup().clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF151927))
                                     .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
                                     .padding(6.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Row(Modifier.weight(1f)
                                             .focusRequester(slotFocusRequesters[slotIndex])
-                                            .onPreviewKeyEvent { event ->
-                                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                                if (maximizedSlot == slotIndex && (event.key == Key.DirectionLeft ||
-                                                    event.key == Key.DirectionRight || event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
-                                                    maximizedSlot = -1
-                                                    slotFocusRequesters[slotIndex].requestFocus()
-                                                    return@onPreviewKeyEvent true
-                                                }
-                                                val targetSlot = when (event.key) {
-                                                    Key.DirectionLeft -> if (slotIndex % 2 == 1) slotIndex - 1 else -1
-                                                    Key.DirectionRight -> if (slotIndex % 2 == 0 && slotIndex + 1 < slotCount) slotIndex + 1 else -1
-                                                    Key.DirectionUp -> when {
-                                                        slotCount == 4 && slotIndex >= 2 -> slotIndex - 2
-                                                        slotCount == 3 && slotIndex == 2 -> 0
-                                                        else -> -1
-                                                    }
-                                                    Key.DirectionDown -> when {
-                                                        slotCount == 4 && slotIndex < 2 -> slotIndex + 2
-                                                        slotCount == 3 && slotIndex < 2 -> 2
-                                                        else -> -1
-                                                    }
-                                                    else -> -1
-                                                }
-                                                if (targetSlot in 0 until slotCount) {
-                                                    slotFocusRequesters[targetSlot].requestFocus()
-                                                    true
-                                                } else false
-                                            }
+                                            
                                             .clickable { focusedSlot = slotIndex; menuOpen = true }
                                             .focusable()
                                             .onFocusChanged {
