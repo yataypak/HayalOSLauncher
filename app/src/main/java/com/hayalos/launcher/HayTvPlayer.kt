@@ -943,7 +943,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         kotlinx.coroutines.yield()
         runCatching { playerRootFocusRequester.requestFocus() }
     }
-    LaunchedEffect(controlsVisible, firstVisibleChannel, shownChannels.size, toolsDrawer, libraryDialog) {
+    LaunchedEffect(controlsVisible, shownChannels.size, toolsDrawer, libraryDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && shownChannels.isNotEmpty()) {
             kotlinx.coroutines.yield()
             runCatching { channelEntryFocusRequester.requestFocus() }
@@ -1409,7 +1409,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     val selected = absoluteIndex == browseChannelIndex
                     var remoteFocused by remember(entry.id) { mutableStateOf(false) }
                     Row(
-                        Modifier.then(if (absoluteIndex == firstVisibleChannel) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                        Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
                             .fillMaxWidth().height(if (wide) 48.dp else 42.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0x99131822))
