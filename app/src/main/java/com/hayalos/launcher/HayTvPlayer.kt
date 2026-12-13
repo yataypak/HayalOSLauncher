@@ -533,6 +533,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         controlsVisible = true
     }
 
+    LaunchedEffect(mediaMode) {
+        if (mediaMode == "radio") {
+            val directory = runCatching { RadioBrowserCatalog.load() }.getOrDefault(emptyList())
+            if (directory.isNotEmpty()) {
+                val merged = (allEntries.filterNot { it.sourceId == "radio-browser" } + directory).distinctBy { it.sourceId + "|" + it.id }
+                allEntries = merged
+                channels = merged.filter { it.kind == "live" && hayIsRadioEntry(it) }
+                if (currentChannel == null && channels.isNotEmpty()) channelIndex = 0
+            }
+        }
+    }
+
     fun importSourceFromCenter(name: String, address: String, type: String, username: String, password: String, epg: String) {
         scope.launch {
             sourceCenterLoading = true
