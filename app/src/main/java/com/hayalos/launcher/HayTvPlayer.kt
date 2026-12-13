@@ -375,7 +375,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             Slider(
                 value = volume,
                 onValueChange = { volume = it; player.volume = it },
-                modifier = Modifier.width(maxHeight * 0.125f).height(if (wide) 34.dp else 28.dp)
+                modifier = Modifier.width(screenHeight * 0.125f).height(if (wide) 34.dp else 28.dp)
                     .graphicsLayer(rotationZ = -90f),
                 colors = SliderDefaults.colors(
                     thumbColor = Color.White,
