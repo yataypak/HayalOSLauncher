@@ -213,6 +213,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var searchDialog by remember { mutableStateOf(false) }
     var epgDialog by remember { mutableStateOf(false) }
     var settingsDialog by remember { mutableStateOf(false) }
+    var quickMenuDialog by remember { mutableStateOf(false) }
     var infoDialog by remember { mutableStateOf(false) }
     var historyDialog by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
@@ -242,6 +243,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var subtitleTextSize by remember { mutableFloatStateOf(prefs.getFloat("subtitle_text_size", 18f).coerceIn(12f, 32f)) }
     var subtitleTextColor by remember { mutableIntStateOf(prefs.getInt("subtitle_text_color", android.graphics.Color.WHITE)) }
+    var infoPanelPosition by remember { mutableStateOf(prefs.getString("info_panel_position", "left") ?: "left") }
+    var infoPanelScale by remember { mutableFloatStateOf(prefs.getFloat("info_panel_scale", 1f).coerceIn(.8f, 1.2f)) }
     var controlsVisible by remember { mutableStateOf(true) }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
@@ -686,9 +689,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
 
     // Oynatma sürerken arayüz kendiliğinden gizlenir; kullanıcı etkileşimi tekrar gösterir.
-    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceCenterVisible, sourceListDialog, searchDialog, epgDialog, settingsDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceCenterVisible, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog) {
         if (controlsVisible && isPlaying && !loading &&
-            !sourceDialog && !sourceCenterVisible && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog
+            !sourceDialog && !sourceCenterVisible && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !quickMenuDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog
         ) {
             delay(5_000L)
             controlsVisible = false
@@ -702,10 +705,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             override fun onPlayerError(error: PlaybackException) {
                 val itemId = currentChannelIdForRetry.value
                 val resumePosition = player.currentPosition.coerceAtLeast(0L)
-                if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 2 && itemId != null) {
+                if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 3 && itemId != null) {
                     reconnectAttempts += 1
                     val attempt = reconnectAttempts
-                    playbackError = "Yayın bağlantısı koptu. Yeniden bağlanılıyor ($attempt/2)…"
+                    playbackError = "Yayın bağlantısı koptu. Yeniden bağlanılıyor ($attempt/3)…"
                     scope.launch {
                         delay(attempt * 1_500L)
                         if (currentChannelIdForRetry.value == itemId) {
@@ -770,7 +773,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         else { if (mediaMode == "live") stepChannel(repeatStep) else adjustVolume(-.05f * repeatStep); true }
                     }
                     Key.Enter, Key.DirectionCenter -> {
-                        if (!controlsVisible) {
+                        if (event.nativeKeyEvent.repeatCount >= 1) {
+                            quickMenuDialog = true
+                            controlsVisible = true
+                            true
+                        } else if (!controlsVisible) {
                             controlsVisible = true
                             browseChannelIndex = selectedChannelPosition
                             true
@@ -849,7 +856,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 }
             }
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { controlsVisible = true })
+                detectTapGestures(
+                    onTap = { controlsVisible = true },
+                    onLongPress = { controlsVisible = true; quickMenuDialog = true }
+                )
             }
     ) {
         val wide = maxWidth >= 900.dp
@@ -860,6 +870,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         val topBarHeight = maxHeight * 0.075f
         val infoPanelWidth = maxWidth * 0.225f
         val infoPanelHeight = maxHeight * 0.29f
+        val infoPanelAlignment = when (infoPanelPosition) {
+            "right" -> Alignment.TopEnd
+            "bottom" -> Alignment.BottomStart
+            else -> Alignment.TopStart
+        }
         val cardHeight = screenHeight * 0.14f
         val categoryHeight = maxHeight * 0.068f
         val bottomBarHeight = maxHeight * 0.08f
@@ -945,8 +960,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
         // The information card adapts to live TV, films and individual episodes.
         Column(
-            Modifier.align(Alignment.TopStart).padding(start = horizontal, top = maxHeight * 0.18f)
-                .width(infoPanelWidth).height(infoPanelHeight)
+            Modifier.align(infoPanelAlignment)
+                .padding(
+                    start = if (infoPanelPosition == "left" || infoPanelPosition == "bottom") horizontal else 0.dp,
+                    end = if (infoPanelPosition == "right") horizontal else 0.dp,
+                    top = if (infoPanelPosition != "bottom") maxHeight * 0.18f else 0.dp,
+                    bottom = if (infoPanelPosition == "bottom") screenHeight * 0.40f else 0.dp
+                )
+                .width(infoPanelWidth * infoPanelScale).height(infoPanelHeight * infoPanelScale)
                 .clip(RoundedCornerShape(if (wide) 24.dp else 16.dp))
                 .background(HayPanel).border(1.dp, HayLine, RoundedCornerShape(if (wide) 24.dp else 16.dp))
                 .padding(if (wide) 18.dp else 10.dp),
@@ -1104,6 +1125,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     playbackSpeed = when (playbackSpeed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
                     player.setPlaybackSpeed(playbackSpeed)
                 }
+            }
+            RailAction(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide) {
+                runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
+                    .onFailure { playbackError = "Bu yayında ayrı görüntü kalitesi seçeneği bulunmuyor." }
             }
             RailAction(Icons.Rounded.Info, "Bilgi", wide) { infoDialog = true }
             RailAction(Icons.Rounded.ArrowBack, "Geri", wide, ::handlePlayerBack)
@@ -1614,6 +1639,26 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             }) { Text("Aç") } },
             dismissButton = { TextButton(onClick = { pinDialog = false; pendingLockedEntry = null; pendingUnlockKey = "" }) { Text("Vazgeç") } }
         )
+        if (quickMenuDialog) AlertDialog(
+            onDismissRequest = { quickMenuDialog = false }, containerColor = Color(0xFF171522),
+            title = { Text("HayTv hızlı menü", color = Color.White) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { quickMenuDialog = false; settingsDialog = true }) { Text("Player ayarları") }
+                if (mediaMode == "live") TextButton(onClick = { quickMenuDialog = false; epgDialog = true }) { Text("Elektronik program rehberi") }
+                TextButton(onClick = { quickMenuDialog = false; sourceListDialog = true }) { Text("Kaynak seç") }
+                TextButton(onClick = { quickMenuDialog = false; historyDialog = true }) { Text("İzleme geçmişi") }
+                TextButton(onClick = {
+                    quickMenuDialog = false
+                    runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
+                        .onFailure { playbackError = "Bu yayında görüntü kalitesi seçimi desteklenmiyor." }
+                }) { Text("Görüntü kalitesi") }
+                TextButton(onClick = {
+                    quickMenuDialog = false
+                    runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }
+                }) { Text("Altyazı ve ses") }
+            } },
+            confirmButton = { TextButton(onClick = { quickMenuDialog = false }) { Text("Kapat") } }
+        )
         if (settingsDialog) AlertDialog(
             onDismissRequest = { settingsDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Player ayarları", color = Color.White) },
@@ -1621,6 +1666,24 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 Text("Görüntü modu: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect], color = Color.White)
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
+                TextButton(onClick = {
+                    runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
+                        .onFailure { playbackError = "Bu yayında görüntü kalitesi seçimi desteklenmiyor." }
+                }) { Text("Görüntü kalitesini seç") }
+                Text("Bilgi paneli konumu", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("left" to "Sol", "right" to "Sağ", "bottom" to "Alt").forEach { (value, label) ->
+                        FilterChip(selected = infoPanelPosition == value, onClick = {
+                            infoPanelPosition = value
+                            prefs.edit().putString("info_panel_position", value).apply()
+                        }, label = { Text(label) })
+                    }
+                }
+                Text("Bilgi paneli boyutu: ${(infoPanelScale * 100).toInt()}%", color = Color.White)
+                Slider(value = infoPanelScale, onValueChange = {
+                    infoPanelScale = it.coerceIn(.8f, 1.2f)
+                    prefs.edit().putFloat("info_panel_scale", infoPanelScale).apply()
+                }, valueRange = .8f..1.2f)
                 Text("Kilitli kanal: ${lockedChannelKeys.size} • İzleme geçmişi: ${recentEntryKeys.size}", color = HayTextMuted)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Favorilerle başlat", color = Color.White, modifier = Modifier.weight(1f))
