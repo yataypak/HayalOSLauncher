@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -48,6 +50,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
     var loading by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
+    var playbackError by remember { mutableStateOf("") }
     var sourceType by remember { mutableStateOf("m3u") }
     var sourceUsername by remember { mutableStateOf("") }
     var sourcePassword by remember { mutableStateOf("") }
@@ -103,11 +106,20 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
     LaunchedEffect(currentChannel?.streamUrl) {
         val stream = currentChannel?.streamUrl ?: return@LaunchedEffect
+        playbackError = ""
         player.setMediaItem(MediaItem.fromUri(stream))
         player.prepare()
         player.playWhenReady = true
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = error.message ?: "Yayın oynatılamadı. Kaynak adresini kontrol edin."
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener); player.release() }
+    }
     androidx.activity.compose.BackHandler(onBack = onBack)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080B14)).focusable().onPreviewKeyEvent { event ->
@@ -160,7 +172,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(TvGlass).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(19.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF252B3B)), contentAlignment = Alignment.Center) { if (!currentChannel?.logo.isNullOrBlank()) AsyncImage(model = currentChannel?.logo, contentDescription = currentChannel?.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp)) else Text(currentChannel?.name ?: "HayTv", color = Color.White, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, fontSize = 15.sp) }
                             Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(currentChannel?.name ?: "Henüz kanal yok", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text(currentProgram?.title ?: currentChannel?.group?.ifBlank { "Canlı kanal" } ?: "M3U veya yayın adresi ekleyin", color = Color(0xFFCBD0DA), fontSize = 13.sp) }
+                            Column(Modifier.weight(1f)) { Text("ŞİMDİ", color = Color(0xFFC7A8EF), fontSize = 10.sp, letterSpacing = 1.5.sp); Text(currentChannel?.name ?: "Henüz kanal yok", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text(playbackError.ifBlank { currentProgram?.title ?: currentChannel?.group?.ifBlank { "Canlı kanal" } ?: "M3U veya yayın adresi ekleyin" }, color = if (playbackError.isBlank()) Color(0xFFCBD0DA) else Color(0xFFFF9A9A), fontSize = 13.sp) }
                             Column(Modifier.width(190.dp)) { Text("YAYIN DURUMU", color = Color(0xFFC7A8EF), fontSize = 10.sp); Text(if (currentChannel == null) "Kaynak bekleniyor" else "Kanal seçildi", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(.18f))) { Box(Modifier.fillMaxWidth(.48f).fillMaxHeight().background(TvPurple)) } }
                         }
                         Spacer(Modifier.height(12.dp))
