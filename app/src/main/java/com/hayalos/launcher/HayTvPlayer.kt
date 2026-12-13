@@ -1380,14 +1380,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
 
-        // Less-used player actions live in a compact drawer attached to the left edge.
+        // Compact tools handle sits directly above the library handle on the right edge.
         var toolsHandleFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.CenterEnd).offset(y = (-38).dp).width(if (wide) 34.dp else 30.dp)
                 .height(if (wide) 76.dp else 68.dp)
-                .clip(RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
+                .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .background(Color(0xDD171522))
-                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
+                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .onFocusChanged { toolsHandleFocused = it.isFocused }
                 .clickable { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
                 .focusable(),
