@@ -1603,7 +1603,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                                 order[index - 1] = order[index]
                                 order[index] = previous
                                 favoriteOrderKeys = order
-                                prefs.edit().putString("favorite_order", order.joinToString("\\n")).apply()
+                                prefs.edit().putString("favorite_order", order.joinToString("\n")).apply()
                             }
                         }) { Icon(Icons.Rounded.ArrowUpward, "Yukarı taşı", tint = Color.White) }
                         IconButton(onClick = {
