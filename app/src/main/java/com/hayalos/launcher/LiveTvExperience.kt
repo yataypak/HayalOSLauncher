@@ -287,7 +287,12 @@ internal fun LiveTvExperience(
                                             FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { onPlay(item) }) { focused ->
                                                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    Icon(Icons.Rounded.LiveTv, null, tint = if (focused) accent else mutedText, modifier = Modifier.size(17.dp))
+                                                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF08121D)), contentAlignment = Alignment.Center) {
+                                                        val logoUrl = hayChannelLogoUrl(item)
+                                                        if (logoUrl.isNotBlank()) AsyncImage(logoUrl, item.name, Modifier.fillMaxSize().padding(2.dp),
+                                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                                        else Icon(Icons.Rounded.LiveTv, null, tint = if (focused) accent else mutedText, modifier = Modifier.size(17.dp))
+                                                    }
                                                     Text(item.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                                     Text("İZLE", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
@@ -551,7 +556,9 @@ internal fun LiveTvExperience(
                                         .focusable()
                                         .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),contentAlignment=Alignment.Center) {
-                                            if(item.logo.isNotBlank()) AsyncImage(item.logo,item.name,Modifier.fillMaxSize().padding(5.dp))
+                                            val logoUrl = hayChannelLogoUrl(item)
+                                            if(logoUrl.isNotBlank()) AsyncImage(logoUrl,item.name,Modifier.fillMaxSize().padding(4.dp),
+                                                contentScale=androidx.compose.ui.layout.ContentScale.Fit)
                                             else Icon(Icons.Rounded.LiveTv,null,tint=accent,modifier=Modifier.size(23.dp))
                                         }
                                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
