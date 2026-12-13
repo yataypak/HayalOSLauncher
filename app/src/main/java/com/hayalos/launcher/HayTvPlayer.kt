@@ -1576,12 +1576,21 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Rounded.KeyboardArrowUp, "Önceki kanal", tint = Color.White)
                 }
-                visibleChannels.take(6).forEachIndexed { visibleIndex, entry ->
+                visibleChannels.forEachIndexed { visibleIndex, entry ->
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
-                    var remoteFocused by remember(entry.id) { mutableStateOf(false) }
+                    var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
+                    val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
                     Row(
                         Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                            .bringIntoViewRequester(itemBringIntoView)
+                            .onFocusChanged { state ->
+                                remoteFocused = state.isFocused
+                                if (state.isFocused) {
+                                    browseChannelIndex = absoluteIndex
+                                    scope.launch { delay(60); runCatching { itemBringIntoView.bringIntoView() } }
+                                }
+                            }
                             .fillMaxWidth().height(if (wide) 24.dp else 21.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0x99131822))
@@ -1623,9 +1632,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     val entry = visibleChannels[visibleIndex]
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
-                    var remoteFocused by remember(entry.id) { mutableStateOf(false) }
+                    var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
+                    val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
                     Column(
-                        Modifier.then(if (absoluteIndex == firstVisibleChannel) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                        Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                            .bringIntoViewRequester(itemBringIntoView)
+                            .onFocusChanged { state ->
+                                remoteFocused = state.isFocused
+                                if (state.isFocused) {
+                                    browseChannelIndex = absoluteIndex
+                                    scope.launch { delay(60); runCatching { itemBringIntoView.bringIntoView() } }
+                                }
+                            }
                             .width(if (wide) 66.dp else 54.dp).fillMaxHeight().shadow(if (selected || remoteFocused) 8.dp else 0.dp, RoundedCornerShape(9.dp))
                             .clip(RoundedCornerShape(15.dp))
                             .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0xC90A0C12))
