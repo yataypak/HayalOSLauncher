@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -110,8 +111,9 @@ internal fun HayTvSourceCenter(
     error: String
 ) {
     var section by remember { mutableStateOf("Hazır kaynaklar") }
+    val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val isTelevisionDevice = remember { androidx.compose.ui.platform.LocalContext.current.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
+    val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
     val firstSectionFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { kotlinx.coroutines.yield(); runCatching { firstSectionFocusRequester.requestFocus() } }
     var category by remember { mutableStateOf("Tümü") }
