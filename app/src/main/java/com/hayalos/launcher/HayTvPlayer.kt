@@ -182,6 +182,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var category by remember { mutableStateOf("Tümü") }
     var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
+    var hiddenCategories by remember { mutableStateOf(prefs.getStringSet("hidden_categories", emptySet()).orEmpty().toSet()) }
+    var startWithFavorites by remember { mutableStateOf(prefs.getBoolean("start_with_favorites", false)) }
+    var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var sources by remember { mutableStateOf(IptvVault.load(context)) }
     var activeSourceId by remember { mutableStateOf("") }
     var programs by remember { mutableStateOf<List<IptvProgram>>(emptyList()) }
@@ -310,6 +313,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         return entry.group.contains(selected, true) || entry.genre.contains(selected, true)
     }
 
+    val visibleCategoryItems = categoryItems.filter { it.title in setOf("Tümü", "Favoriler") || it.filterKey !in hiddenCategories }
     val filteredChannels = remember(channels, category, favorites, mediaMode, selectedSeries) {
         channels.filter { belongsToCategory(it, category) }
     }
@@ -336,6 +340,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             else -> allEntries.filter { it.kind == "series" }
         }
         channelIndex = 0
+        if (mode == "live" && startWithFavorites && channels.any { IptvVault.isFavorite(favorites, it.id, it.sourceId) }) {
+            category = "Favoriler"
+        }
         controlsVisible = true
     }
 
@@ -681,6 +688,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener); player.release() }
+    }
+    LaunchedEffect(sleepTimerMinutes) {
+        val minutes = sleepTimerMinutes
+        if (minutes > 0) {
+            delay(minutes * 60_000L)
+            player.pause()
+            sleepTimerMinutes = 0
+        }
     }
     BackHandler(onBack = ::handlePlayerBack)
 
@@ -1071,7 +1086,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)
         ) {
-            categoryItems.forEach { item ->
+            visibleCategoryItems.forEach { item ->
                 val selected = category == item.filterKey
                 Row(
                     Modifier.clip(RoundedCornerShape(14.dp))
