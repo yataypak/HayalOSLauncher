@@ -2391,6 +2391,7 @@ private fun HayTvMultiViewDialog(
     val slotFocusRequesters = remember { List(4) { FocusRequester() } }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var channelsRestored by remember { mutableStateOf(false) }
+    var allMuted by remember(multiPrefs) { mutableStateOf(multiPrefs.getBoolean("all_muted", false)) }
     val mutedSlots = remember(multiPrefs) {
         androidx.compose.runtime.mutableStateListOf(*((0..3).map { index ->
             multiPrefs.getBoolean("slot_muted_$index", false)
@@ -2428,6 +2429,9 @@ private fun HayTvMultiViewDialog(
             mutedSlots.forEachIndexed { index, muted -> putBoolean("slot_muted_$index", muted) }
         }.apply()
     }
+    LaunchedEffect(allMuted) {
+        multiPrefs.edit().putBoolean("all_muted", allMuted).apply()
+    }
     LaunchedEffect(Unit) {
         slotFocusRequesters[0].requestFocus()
     }
@@ -2442,6 +2446,9 @@ private fun HayTvMultiViewDialog(
                     FilterChip(selected = slotCount == 2, onClick = { slotCount = 2; maximizedSlot = -1 }, label = { Text("2 ekran") })
                     Spacer(Modifier.width(6.dp))
                     FilterChip(selected = slotCount == 4, onClick = { slotCount = 4; maximizedSlot = -1 }, label = { Text("4 ekran") })
+                    TextButton(onClick = { allMuted = !allMuted }) {
+                        Text(if (allMuted) "Tüm sesi aç" else "Tüm sesi kapat", color = if (allMuted) HayPurpleBright else Color.White, fontSize = 10.sp)
+                    }
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -2606,15 +2613,15 @@ private fun HayTvMultiViewDialog(
                                     val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
-                                                volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
+                                                volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
                                                 setMediaItem(MediaItem.fromUri(it.streamUrl))
                                                 playWhenReady = appInForeground
                                                 prepare()
                                             }
                                         }
                                     }
-                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex]) {
-                                        streamPlayer?.volume = if (slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
+                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted) {
+                                        streamPlayer?.volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
                                     }
                                     LaunchedEffect(streamPlayer, appInForeground) {
                                         streamPlayer?.playWhenReady = appInForeground
