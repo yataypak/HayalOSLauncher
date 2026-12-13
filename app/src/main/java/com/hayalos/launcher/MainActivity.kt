@@ -71,17 +71,25 @@ class MainActivity : ComponentActivity() {
             "SU sesli komutları için mikrofon iznini Ayarlar bölümünden açabilirsin.",
             Toast.LENGTH_LONG).show()
     }
+    private val firstRunNotificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
+            .edit().putBoolean("notification_prompt_completed", true).apply()
+        requestFirstRunMicrophonePermission()
+    }
+
+    private fun requestFirstRunMicrophonePermission() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        lifecycleScope.launch {
+            delay(650L)
+            if (!isFinishing && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                runCatching { suMicrophonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
-        // TV cihazlarında açılış sırasında izin penceresi bazı üretici arayüzlerinde
-        // HOME başlatmasını kesebiliyor. Bildirim izni TV'de İzinler ekranından açılır.
-        val isTvDevice = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
-        if (!isTvDevice && android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302) }
-        }
         // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
         // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
         runCatching { PrayerReminderScheduler.scheduleNext(this) }
@@ -102,13 +110,19 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
         setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
-        // TV açılışında SU sesli komutları için mikrofon iznini kullanıcıdan iste.
-        // İzin verilmesi tek başına mikrofonu dinlemeye başlatmaz; SU içindeki dinleme tercihi ayrıca açılır.
-        if (isTvDevice && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        // İlk kurulumda yalnızca gerçekten kullanılan çalışma zamanı izinlerini sırayla iste.
+        // Özel erişimler (bildirim köprüsü, erişilebilirlik vb.) kullanıcı onayıyla İzin Merkezi'nden açılır.
+        val permissionPrefs = getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
+        if (!permissionPrefs.getBoolean("first_run_prompts_started", false)) {
+            permissionPrefs.edit().putBoolean("first_run_prompts_started", true).apply()
             lifecycleScope.launch {
-                delay(1200L)
-                if (!isFinishing && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    runCatching { suMicrophonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }
+                delay(900L)
+                if (isFinishing) return@launch
+                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    runCatching { firstRunNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+                } else {
+                    requestFirstRunMicrophonePermission()
                 }
             }
         }
