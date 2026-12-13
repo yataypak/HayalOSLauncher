@@ -519,6 +519,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
             }
         }
     }
+}
 
 
 @Composable
