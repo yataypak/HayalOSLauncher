@@ -456,9 +456,11 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
     fun selectChannel(index: Int) {
         if (shownChannels.isEmpty()) return
-        val target = shownChannels[index.coerceIn(0, shownChannels.lastIndex)]
-        openEntry(target)
-        browseChannelIndex = index.coerceIn(0, shownChannels.lastIndex)
+        val safeIndex = index.coerceIn(0, shownChannels.lastIndex)
+        val target = shownChannels[safeIndex]
+        val sameItem = target.id == currentChannel?.id && target.sourceId == currentChannel?.sourceId
+        browseChannelIndex = safeIndex
+        if (sameItem) controlsVisible = false else openEntry(target)
     }
 
     fun moveBrowseChannel(delta: Int) {
@@ -684,32 +686,44 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     else -> false
                 }
             }
-            .pointerInput(channelIndex, shownChannels, mediaMode, duration) {
-                var totalDrag = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { totalDrag = 0f; controlsVisible = true },
-                    onHorizontalDrag = { _, amount -> totalDrag += amount },
+            .pointerInput(channelIndex, shownChannels, mediaMode, duration, controlsVisible) {
+                var dragX = 0f
+                var dragY = 0f
+                var controlsWereVisible = controlsVisible
+                detectDragGestures(
+                    onDragStart = {
+                        dragX = 0f
+                        dragY = 0f
+                        controlsWereVisible = controlsVisible
+                    },
+                    onDrag = { change, amount ->
+                        dragX += amount.x
+                        dragY += amount.y
+                        change.consume()
+                    },
                     onDragEnd = {
-                        if (kotlin.math.abs(totalDrag) > 55f) {
-                            if (controlsVisible) {
-                                val cards = (kotlin.math.abs(totalDrag) / 110f).toInt().coerceAtLeast(1)
-                                moveBrowseChannel(if (totalDrag > 0f) -cards else cards)
-                            } else if (mediaMode == "live") {
-                                if (totalDrag > 0f) stepChannel(-1) else stepChannel(1)
-                            } else {
-                                val ratio = (kotlin.math.abs(totalDrag) / size.width.coerceAtLeast(1)).coerceIn(.03f, .35f)
-                                val jump = if (duration > 0L) (duration * ratio).toLong() else 10_000L
-                                seekBy(if (totalDrag > 0f) -jump else jump)
+                        val threshold = 55f
+                        if (kotlin.math.max(kotlin.math.abs(dragX), kotlin.math.abs(dragY)) <= threshold) return@detectDragGestures
+                        if (controlsWereVisible) {
+                            if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && mediaMode == "live") {
+                                val cards = (kotlin.math.abs(dragX) / 110f).toInt().coerceAtLeast(1)
+                                moveBrowseChannel(if (dragX > 0f) -cards else cards)
                             }
+                        } else if (mediaMode == "live") {
+                            // Kanal listesi kapalıyken dört yöndeki kaydırma da kanal değiştirir.
+                            val delta = if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
+                                if (dragX > 0f) -1 else 1
+                            } else {
+                                if (dragY > 0f) 1 else -1
+                            }
+                            stepChannel(delta)
+                        } else if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
+                            val ratio = (kotlin.math.abs(dragX) / size.width.coerceAtLeast(1)).coerceIn(.03f, .35f)
+                            val jump = if (duration > 0L) (duration * ratio).toLong() else 10_000L
+                            seekBy(if (dragX > 0f) -jump else jump)
+                        } else {
+                            adjustVolume(-dragY / size.height.coerceAtLeast(1) * .7f)
                         }
-                    }
-                )
-            }
-            .pointerInput(mediaMode) {
-                detectVerticalDragGestures(
-                    onDragStart = { controlsVisible = true },
-                    onVerticalDrag = { _, amount ->
-                        if (mediaMode != "live") adjustVolume(-amount / size.height.coerceAtLeast(1) * .7f)
                     }
                 )
             }
@@ -717,9 +731,13 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Move || event.changes.any { it.pressed }) controlsVisible = true
+                        // Mouse hover reveals controls; touch-down is left for tap/drag recognition.
+                        if (event.type == PointerEventType.Move) controlsVisible = true
                     }
                 }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { controlsVisible = true })
             }
     ) {
         val wide = maxWidth >= 900.dp
