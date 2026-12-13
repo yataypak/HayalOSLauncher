@@ -151,9 +151,14 @@ internal fun LiveTvCinemaPlayerModern(
     }
 
     val isLiveContent = entry.kind == "live"
-    val channels = remember(entries, entry.kind, entry.seriesId) {
+    val isRadioContent = isLiveContent && (entry.sourceId.equals("radio-browser", true) || entry.group.contains("radyo", true) || entry.id.startsWith("radio:", true))
+    val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent) {
         if (isLiveContent) {
-            entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+            entries.filter { item ->
+                item.kind == "live" && item.streamUrl.isNotBlank() &&
+                    (if (isRadioContent) item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.id.startsWith("radio:", true)
+                    else !(item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.id.startsWith("radio:", true)))
+            }
         } else {
             entries.filter { item ->
                 (item.streamUrl.isNotBlank() || item.id.startsWith("stremio:")) &&
@@ -526,7 +531,7 @@ internal fun LiveTvCinemaPlayerModern(
                         revealControls()
                     }
                     Spacer(Modifier.width(8.dp))
-                    if (isLiveContent) ModernPlayerAction("EPG", Icons.Rounded.Tv, accent) { openEpgPanel() }
+                    if (isLiveContent && !isRadioContent) ModernPlayerAction("EPG", Icons.Rounded.Tv, accent) { openEpgPanel() }
                     ModernPlayerAction("PiP", Icons.Rounded.PictureInPicture, accent) { enterPlayerPip() }
                     ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent) { exitPlayerPlayback() }
                 }
@@ -726,7 +731,7 @@ internal fun LiveTvCinemaPlayerModern(
         }
 
         AnimatedVisibility(
-            visible = epgPanelVisible,
+            visible = epgPanelVisible && isLiveContent && !isRadioContent,
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(Alignment.CenterEnd).padding(vertical = 18.dp, horizontal = 18.dp)
         ) {
