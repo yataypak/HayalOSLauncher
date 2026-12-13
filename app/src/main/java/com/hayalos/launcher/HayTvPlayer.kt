@@ -250,7 +250,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var startWithFavorites by remember { mutableStateOf(prefs.getBoolean("start_with_favorites", false)) }
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var radioScreenOff by remember { mutableStateOf(prefs.getBoolean("radio_screen_off", false)) }
-    var sources by remember { mutableStateOf(IptvVault.load(context)) }
+    var sources by remember { mutableStateOf(HAYALOS_BUILTIN_IPTV_SOURCES + IptvVault.load(context)) }
     var activeSourceId by remember { mutableStateOf("") }
     var programs by remember { mutableStateOf<List<IptvProgram>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -542,14 +542,23 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         controlsVisible = true
     }
 
-    LaunchedEffect(mediaMode) {
+    LaunchedEffect(mediaMode, sources) {
         if (mediaMode == "radio") {
-            val directory = runCatching { RadioBrowserCatalog.load() }.getOrDefault(emptyList())
+            val radioSource = sources.firstOrNull { it.type == "radio-browser" } ?: HAYALOS_BUILTIN_IPTV_SOURCES.last()
+            val directory = runCatching { RadioBrowserCatalog.load() }
+                .getOrDefault(emptyList())
+                .map { it.copy(sourceId = radioSource.id) }
             if (directory.isNotEmpty()) {
-                val merged = (allEntries.filterNot { it.sourceId == "radio-browser" } + directory).distinctBy { it.sourceId + "|" + it.id }
+                val merged = (allEntries.filterNot {
+                    it.sourceId == "radio-browser" || it.sourceId == radioSource.id
+                } + directory).distinctBy { it.sourceId + "|" + it.id }
                 allEntries = merged
-                channels = merged.filter { it.kind == "live" && hayIsRadioEntry(it) }
-                if (currentChannel == null && channels.isNotEmpty()) channelIndex = 0
+                activeSourceId = radioSource.id
+                programs = emptyList()
+                channels = merged.filter { it.sourceId == radioSource.id && it.kind == "live" && hayIsRadioEntry(it) }
+                if (channels.isNotEmpty()) channelIndex = 0
+            } else {
+                sourceError = "Türkiye radyo kataloğu şu anda alınamadı. İnternet bağlantısını kontrol edip yeniden deneyin."
             }
         }
     }
@@ -580,7 +589,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 IptvHomeContentRepository.save(context, source, entries)
                 val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
                 IptvVault.save(context, saved)
-                sources = saved
+                sources = HAYALOS_BUILTIN_IPTV_SOURCES + saved
                 activeSourceId = source.id
                 allEntries = allEntries.filterNot { it.sourceId == source.id } + taggedEntries
                 programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
@@ -789,14 +798,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
     LaunchedEffect(Unit) {
         val savedSources = IptvVault.load(context)
-        sources = savedSources
+        val allSources = (HAYALOS_BUILTIN_IPTV_SOURCES + savedSources).distinctBy { it.id }
+        val loadableSources = allSources.filterNot { it.type == "radio-browser" }
+        sources = allSources
         val requestedSourceId = pendingHomeOpen?.first
-        val preferredSource = savedSources.firstOrNull { it.id == requestedSourceId }
-            ?: savedSources.firstOrNull()
-        if (savedSources.isNotEmpty()) {
+        val preferredSource = loadableSources.firstOrNull { it.id == requestedSourceId }
+            ?: loadableSources.firstOrNull()
+        if (loadableSources.isNotEmpty()) {
             loading = true
             val sourceResults = coroutineScope {
-                savedSources.map { source ->
+                loadableSources.map { source ->
                     async(Dispatchers.IO) {
                         source to runCatching {
                             val entries = loadHayTvEntries(context, source)
@@ -851,7 +862,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             if (pendingHomeOpen != null) {
                 sourceError = "İstenen içerik için kayıtlı kaynak bulunamadı. Önce kaynağı ekleyin."
             }
-            if (initialStreamUrl.isBlank() && !prefs.getBoolean("source_center_welcome_shown", false)) {
+            if (initialStreamUrl.isBlank() && allEntries.isEmpty() && !prefs.getBoolean("source_center_welcome_shown", false)) {
                 sourceCenterVisible = true
                 prefs.edit().putBoolean("source_center_welcome_shown", true).apply()
             }
@@ -1683,6 +1694,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A))
                     sources.forEach { item ->
+                        val isBuiltInSource = item.id.startsWith("hayalos-builtin-")
                         var sourceRowFocused by remember(item.id) { mutableStateOf(false) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
@@ -1714,9 +1726,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             .border(if (sourceRowFocused) 1.5.dp else 1.dp, if (sourceRowFocused) HayPurpleBright else Color.Transparent, RoundedCornerShape(9.dp)), enabled = !loading) {
                             Column(Modifier.fillMaxWidth()) {
                                 Text(item.name + if (item.id == activeSourceId) " • ETKİN" else "", color = Color.White)
-                                Text(if (item.type == "xtream") "Xtream" else item.type.uppercase(), color = HayTextMuted, fontSize = 11.sp)
+                                Text(when (item.type) { "nexus" -> "TV • JSON / XMLTV"; "radio-browser" -> "RADYO • API"; "xtream" -> "Xtream"; else -> item.type.uppercase() }, color = HayTextMuted, fontSize = 11.sp)
                             }
                         }
+                        if (!isBuiltInSource) {
                         IconButton(onClick = {
                             editingSourceId = item.id
                             sourceName = item.name
@@ -1733,6 +1746,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         }
                         IconButton(onClick = { deleteSourceId = item.id }, enabled = !loading) {
                             Icon(Icons.Rounded.Delete, "Kaynağı sil", tint = Color(0xFFFF8A8A))
+                        }
                         }
                         IconButton(onClick = {
                             scope.launch {
