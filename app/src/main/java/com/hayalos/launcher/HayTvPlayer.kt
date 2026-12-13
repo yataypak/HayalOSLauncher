@@ -2422,6 +2422,8 @@ private fun HayTvMultiViewDialog(
                                 var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
                                 var tileBuffering by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(entry != null) }
                                 var tileRetryCount by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableIntStateOf(0) }
+                                var lastPositionMs by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableLongStateOf(-1L) }
+                                var stalledSamples by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableIntStateOf(0) }
                                 Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF151927))
                                     .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
@@ -2586,6 +2588,28 @@ private fun HayTvMultiViewDialog(
                                             streamPlayer.setMediaItem(MediaItem.fromUri(retryUrl))
                                             streamPlayer.playWhenReady = true
                                             streamPlayer.prepare()
+                                        }
+                                    }
+                                    LaunchedEffect(streamPlayer) {
+                                        while (streamPlayer != null) {
+                                            delay(10_000L)
+                                            val activePlayer = streamPlayer ?: break
+                                            if (activePlayer.isPlaying && activePlayer.playbackState == Player.STATE_READY) {
+                                                val position = activePlayer.currentPosition
+                                                if (lastPositionMs >= 0L && position <= lastPositionMs) {
+                                                    stalledSamples += 1
+                                                } else {
+                                                    stalledSamples = 0
+                                                }
+                                                lastPositionMs = position
+                                                if (stalledSamples >= 3) {
+                                                    stalledSamples = 0
+                                                    tileError = true
+                                                }
+                                            } else {
+                                                lastPositionMs = activePlayer.currentPosition
+                                                stalledSamples = 0
+                                            }
                                         }
                                     }
                                     DisposableEffect(streamPlayer) {
