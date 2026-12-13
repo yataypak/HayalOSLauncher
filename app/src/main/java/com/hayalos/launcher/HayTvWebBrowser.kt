@@ -67,9 +67,10 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(webView) {
+        val viewToDispose = webView
         onDispose {
-            webView?.apply {
+            viewToDispose?.apply {
                 stopLoading()
                 loadUrl("about:blank")
                 removeJavascriptInterface("HayTvBridge")
@@ -77,7 +78,7 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
                 webViewClient = WebViewClient()
                 destroy()
             }
-            webView = null
+            if (webView === viewToDispose) webView = null
         }
     }
 
