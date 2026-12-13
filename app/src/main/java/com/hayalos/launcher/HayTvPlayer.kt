@@ -3009,8 +3009,10 @@ private fun HayTvMultiViewDialog(
     LaunchedEffect(allMuted) {
         multiPrefs.edit().putBoolean("all_muted", allMuted).apply()
     }
-    LaunchedEffect(Unit) {
-        slotFocusRequesters[0].requestFocus()
+    LaunchedEffect(focusedSlot, maximizedSlot, slotCount) {
+        val targetSlot = (if (maximizedSlot >= 0) maximizedSlot else focusedSlot).coerceIn(0, slotCount - 1)
+        delay(80)
+        runCatching { slotFocusRequesters[targetSlot].requestFocus() }
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF070910)) {
