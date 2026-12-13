@@ -5,6 +5,9 @@ package com.hayalos.launcher
 import android.content.Context
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -83,6 +86,7 @@ internal fun LiveTvCinemaPlayerModern(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val playerLifecycleOwner = LocalLifecycleOwner.current
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val accent = LocalTheme.current.hues.a
     val preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
@@ -128,6 +132,19 @@ internal fun LiveTvCinemaPlayerModern(
             .setLoadControl(loadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpFactory)))
             .build()
+    }
+    DisposableEffect(playerLifecycleOwner, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                // Arka plana alınan canlı yayın veya film ses üretmeye devam etmesin.
+                runCatching { player.playWhenReady = false; player.pause() }
+            }
+        }
+        playerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            playerLifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { player.playWhenReady = false; player.pause() }
+        }
     }
 
     val isLiveContent = entry.kind == "live"
@@ -309,7 +326,11 @@ internal fun LiveTvCinemaPlayerModern(
             settingsPanelVisible -> settingsPanelVisible = false
             channelPanelVisible -> channelPanelVisible = false
             controlsVisible -> controlsVisible = false
-            else -> onBack()
+            else -> {
+                // Canlı TV bölümünden çıkış kesin durdurma yapar; yalnızca pause yeterli değil.
+                runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+                onBack()
+            }
         }
     }
 
