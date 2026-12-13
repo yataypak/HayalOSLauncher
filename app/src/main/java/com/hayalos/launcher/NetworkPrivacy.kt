@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -114,7 +113,8 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
     var profiles by remember { mutableStateOf(HayalNetworkPrefs.defaults) }
     var selectedHost by remember { mutableStateOf(HayalNetworkPrefs.selected(context)) }
     var refreshing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    var refreshKey by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshKey) {
         refreshing = true
         profiles = loadHayalDnsProfiles()
         refreshing = false
@@ -135,9 +135,7 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
             androidx.compose.material3.Icon(
                 Icons.Rounded.Refresh, "DNS listesini yenile",
                 tint = theme.hues.a,
-                modifier = Modifier.size(20.dp).clickable {
-                    // LaunchedEffect is restarted by the refresh token below.
-                }
+                modifier = Modifier.size(20.dp).clickable { refreshKey = !refreshKey }
             )
         }
         Text("Bir sağlayıcı seç. DNS adı panoya kopyalanır; Android'in Özel DNS ekranında sağlayıcı ana makine adı olarak yapıştırıp kaydet.", color = Ink.muted, fontSize = 10.sp)
