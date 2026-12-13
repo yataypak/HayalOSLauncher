@@ -720,11 +720,11 @@ fun MarketPulseDialog(onDismiss: () -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var loadFailed by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Döviz", "Altın", "Bitcoin", "Borsa")
+    val tabs = listOf("Döviz", "Altın", "Kripto", "Borsa")
     val accent = LocalTheme.current.hues.a
     LaunchedEffect(refreshKey) {
         val latest = runCatching {
-            withTimeout(12_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
+            withTimeout(35_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
         }.getOrNull()
         if (latest != null) { snapshot = latest; loadFailed = false } else loadFailed = true
     }
@@ -734,7 +734,7 @@ fun MarketPulseDialog(onDismiss: () -> Unit) {
         2 -> snapshot?.crypto.orEmpty()
         else -> snapshot?.stocks.orEmpty()
     }
-    val subtitles = listOf("USD • EUR • GBP • CHF / TL", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • kripto varlıklar", "Borsa İstanbul • hisse senetleri")
+    val subtitles = listOf("USD • EUR • GBP • CHF / TL", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • ilk 250 coin ve altcoin (piyasa değerine göre)", "Borsa İstanbul • canlı aktif BIST şirketleri")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth(.92f).widthIn(max = 920.dp)
@@ -770,7 +770,7 @@ fun MarketPulseDialog(onDismiss: () -> Unit) {
                     }
                 }
             }
-            Text(subtitles[selectedTab], color = Ink.muted, fontSize = 9.sp)
+            Text(subtitles[selectedTab] + "  •  ${entries.size} kayıt", color = Ink.muted, fontSize = 9.sp)
             if (entries.isEmpty()) {
                 Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
                     Text(if (loadFailed) "Piyasa verisi alınamadı. Yenile ile tekrar deneyin." else "Piyasa verileri yükleniyor…",
