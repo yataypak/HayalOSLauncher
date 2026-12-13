@@ -2483,6 +2483,7 @@ private fun HayTvMultiViewDialog(
                                 var swapMenuOpen by remember { mutableStateOf(false) }
                                 var slotFocused by remember { mutableStateOf(false) }
                                 var tileError by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(false) }
+                                var tileErrorMessage by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf("") }
                                 var tileBuffering by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableStateOf(entry != null) }
                                 var tileRetryCount by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableIntStateOf(0) }
                                 var lastPositionMs by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableLongStateOf(-1L) }
@@ -2748,6 +2749,7 @@ private fun HayTvMultiViewDialog(
                                         val listener = object : Player.Listener {
                                             override fun onPlayerError(error: PlaybackException) {
                                                 tileError = true
+                                                tileErrorMessage = error.message?.take(100).orEmpty()
                                                 tileBuffering = false
                                             }
                                             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -2959,10 +2961,15 @@ private fun HayTvMultiViewDialog(
                                                     if (tileRetryCount >= 3) "Yayın açılamadı • 3/3" else "Yeniden bağlanıyor • $tileRetryCount/3",
                                                     color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
                                                 )
+                                                if (tileErrorMessage.isNotBlank()) {
+                                                    Text(tileErrorMessage, color = Color.White.copy(.78f), fontSize = 9.sp,
+                                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                }
                                                 if (tileRetryCount >= 3) {
                                                     TextButton(
                                                         onClick = {
                                                             tileError = false
+                                                            tileErrorMessage = ""
                                                             tileRetryCount = 0
                                                             tileBuffering = true
                                                             lastPositionMs = -1L
