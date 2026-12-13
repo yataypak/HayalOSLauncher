@@ -542,6 +542,8 @@ internal object IptvVault {
         val payload = JSONObject()
             .put("sources", sourceArray)
             .put("favorites", JSONArray(favorites(context).toList()))
+            .put("favoriteOrder", context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("favorite_order", "").orEmpty())
+            .put("startWithFavorites", context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getBoolean("start_with_favorites", false))
             .put("createdAt", System.currentTimeMillis())
             .toString()
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
@@ -608,6 +610,10 @@ internal object IptvVault {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putStringSet("favorites", currentFavorites).apply()
+        context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).edit()
+            .putString("favorite_order", payload.optString("favoriteOrder"))
+            .putBoolean("start_with_favorites", payload.optBoolean("startWithFavorites", false))
+            .apply()
         return restored.size
     }
 
