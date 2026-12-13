@@ -52,6 +52,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -71,6 +72,7 @@ private val HayLine = Color.White.copy(alpha = .16f)
 private val HayTextMuted = Color(0xFFD0D1DA)
 
 private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0, val accent: Color = HayPurpleBright, val filterKey: String = title)
+private data class HayTvTrackChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
 
 private fun hayTranslateCategoryTitle(raw: String): String {
     val key = raw.trim().lowercase(Locale("tr", "TR"))
@@ -207,6 +209,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var loading by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf("") }
+    var trackDialogType by remember { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
+    var trackDialogTitle by remember { mutableStateOf("") }
+    var trackChoices by remember { mutableStateOf<List<HayTvTrackChoice>>(emptyList()) }
     var reconnectAttempts by remember { mutableIntStateOf(0) }
     var sourceDialog by remember { mutableStateOf(false) }
     var sourceCenterVisible by remember { mutableStateOf(false) }
@@ -324,6 +329,40 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
     val currentChannel = channels.getOrNull(channelIndex)
+    fun openTrackPicker(type: Int, title: String) {
+        val choices = buildList {
+            add(HayTvTrackChoice(-1, -1, "Otomatik"))
+            player.currentTracks.groups.forEachIndexed { groupIndex, group ->
+                if (group.type == type) {
+                    for (trackIndex in 0 until group.length) {
+                        if (!group.isTrackSupported(trackIndex)) continue
+                        val format = group.getTrackFormat(trackIndex)
+                        val label = when (type) {
+                            C.TRACK_TYPE_AUDIO -> listOfNotNull(
+                                format.language?.takeIf { it.isNotBlank() }?.uppercase(Locale.ROOT),
+                                format.label?.takeIf { it.isNotBlank() }
+                            ).joinToString(" • ").ifBlank { "Ses ${trackIndex + 1}" }
+                            C.TRACK_TYPE_VIDEO -> buildString {
+                                append(if (format.height > 0) "${format.height}p" else "Video ${trackIndex + 1}")
+                                if (format.bitrate > 0) append(" • ${format.bitrate / 1000} kbps")
+                            }
+                            else -> format.label?.takeIf { it.isNotBlank() } ?: "Parça ${trackIndex + 1}"
+                        }
+                        add(HayTvTrackChoice(groupIndex, trackIndex, label))
+                    }
+                }
+            }
+        }
+        if (choices.size <= 1) {
+            playbackError = if (type == C.TRACK_TYPE_AUDIO)
+                "Bu yayında henüz seçilebilir başka ses parçası bulunamadı."
+            else "Bu yayında çözünürlük seçenekleri henüz yüklenmedi veya yayın tek kalite sunuyor."
+            return
+        }
+        trackChoices = choices
+        trackDialogTitle = title
+        trackDialogType = type
+    }
     val recentEntries = remember(allEntries, recentEntryKeys) {
         recentEntryKeys.mapNotNull { key ->
             val sourceId = key.substringBefore("|")
@@ -939,12 +978,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     onDragEnd = {
                         val threshold = 55f
                         if (kotlin.math.max(kotlin.math.abs(dragX), kotlin.math.abs(dragY)) <= threshold) return@detectDragGestures
-                        if (controlsWereVisible) {
-                            if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && mediaMode == "live") {
-                                val cards = (kotlin.math.abs(dragX) / 110f).toInt().coerceAtLeast(1)
-                                moveBrowseChannel(if (dragX > 0f) -cards else cards)
-                            }
-                        } else if (mediaMode == "live") {
+                        if (mediaMode == "live" && kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
+                            // Yatay kaydırma, kontroller açık olsa da doğrudan kanalı değiştirir.
+                            val cards = (kotlin.math.abs(dragX) / 110f).toInt().coerceAtLeast(1)
+                            stepChannel(if (dragX > 0f) -cards else cards)
+                            controlsVisible = true
+                        } else if (!controlsWereVisible && mediaMode == "live") {
                             // Kanal listesi kapalıyken dört yöndeki kaydırma da kanal değiştirir.
                             val delta = if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
                                 if (dragX > 0f) -1 else 1
@@ -1416,15 +1455,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
                     onAspect = { aspect = (aspect + 1) % 3 },
                     onSubtitles = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } },
-                    onAudio = { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() } },
+                    onAudio = { openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili") },
                     onSpeed = {
                         playbackSpeed = when (playbackSpeed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
                         player.setPlaybackSpeed(playbackSpeed)
                     },
-                    onQuality = {
-                        runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
-                            .onFailure { playbackError = "Bu yayında ayrı görüntü kalitesi seçeneği bulunmuyor." }
-                    },
+                    onQuality = { openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi") },
                     onInfo = { infoDialog = true },
                     onBack = ::handlePlayerBack
                 )
@@ -1806,6 +1842,46 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }) { Text("Aç") } },
             dismissButton = { TextButton(onClick = { pinDialog = false; pendingLockedEntry = null; pendingUnlockKey = "" }) { Text("Vazgeç") } }
         )
+        if (trackDialogType != C.TRACK_TYPE_UNKNOWN) AlertDialog(
+            onDismissRequest = { trackDialogType = C.TRACK_TYPE_UNKNOWN },
+            containerColor = Color(0xFF171522),
+            title = { Text(trackDialogTitle, color = Color.White) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    trackChoices.forEach { choice ->
+                        TextButton(
+                            onClick = {
+                                if (choice.groupIndex < 0) {
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        .setTrackTypeDisabled(trackDialogType, false)
+                                        .clearOverridesOfType(trackDialogType)
+                                        .build()
+                                } else {
+                                    val group = player.currentTracks.groups.getOrNull(choice.groupIndex)
+                                    if (group != null) {
+                                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                            .setTrackTypeDisabled(trackDialogType, false)
+                                            .clearOverridesOfType(trackDialogType)
+                                            .addOverride(TrackSelectionOverride(group.mediaTrackGroup, choice.trackIndex))
+                                            .build()
+                                    }
+                                }
+                                trackDialogType = C.TRACK_TYPE_UNKNOWN
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(choice.label, color = Color.White, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { trackDialogType = C.TRACK_TYPE_UNKNOWN }) { Text("Kapat") }
+            }
+        )
         if (quickMenuDialog) AlertDialog(
             onDismissRequest = { quickMenuDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("HayTv hızlı menü", color = Color.White) },
@@ -1819,8 +1895,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 TextButton(onClick = { quickMenuDialog = false; captionDialog = true }) { Text("Canlı altyazı ve çeviri") }
                 TextButton(onClick = {
                     quickMenuDialog = false
-                    runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
-                        .onFailure { playbackError = "Bu yayında görüntü kalitesi seçimi desteklenmiyor." }
+                    openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi")
                 }) { Text("Görüntü kalitesi") }
                 TextButton(onClick = {
                     quickMenuDialog = false
