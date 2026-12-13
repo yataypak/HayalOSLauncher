@@ -1510,13 +1510,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(if (wide) 46.dp else 34.dp)) {
                 Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(if (wide) 34.dp else 24.dp))
             }
-            if (mediaMode == "series" && selectedSeries != null) {
+            if (mediaMode != "live") {
                 IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, "Önceki bölüm", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
+                    Icon(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
                 }
-            } else if (mediaMode != "live") {
                 IconButton(onClick = { seekBy(-10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.Replay10, null, tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
+                    Icon(Icons.Rounded.Replay10, "10 saniye geri sar", tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
                 }
             }
             if (mediaMode == "live") {
@@ -1555,7 +1554,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     color = Color.White, fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.widthIn(min = if (wide) 95.dp else 48.dp), maxLines = 1)
                 IconButton(onClick = { seekBy(10_000L) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
-                    Icon(Icons.Rounded.Forward10, null, tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
+                    Icon(Icons.Rounded.Forward10, "10 saniye ileri sar", tint = Color.White, modifier = Modifier.size(if (wide) 27.dp else 20.dp))
+                }
+                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 38.dp else 28.dp)) {
+                    Icon(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
                 }
                 PlayerBottomControls(
                     wide = wide, volume = volume,
@@ -2280,15 +2282,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         prefs.edit().putBoolean("channel_rail_vertical", true).apply()
                     }, label = { Text("Dikey") })
                 }
-                Text("Bilgi paneli konumu", color = HayPurpleBright, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("left" to "Sol", "right" to "Sağ", "bottom" to "Alt").forEach { (value, label) ->
-                        FilterChip(selected = infoPanelPosition == value, onClick = {
-                            infoPanelPosition = value
-                            prefs.edit().putString("info_panel_position", value).apply()
-                        }, label = { Text(label) })
-                    }
-                }
+                Text("Bilgi paneli konumu: Sol üst", color = HayTextMuted, fontSize = 11.sp)
                 Text("Bilgi paneli boyutu: ${(infoPanelScale * 100).toInt()}%", color = Color.White)
                 Slider(value = infoPanelScale, onValueChange = {
                     infoPanelScale = it.coerceIn(.8f, 1.2f)
