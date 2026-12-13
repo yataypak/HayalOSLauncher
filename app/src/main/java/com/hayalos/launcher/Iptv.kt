@@ -1270,7 +1270,7 @@ private object IptvRepository {
             java.util.zip.ZipInputStream(bytes.inputStream()).use { archive ->
                 var entry = archive.nextEntry
                 while (entry != null) {
-                    if (!entry.isDirectory && entry.name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8", "json", "txt")) {
+                    if (!entry.isDirectory && entry.name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8", "json", "txt", "tv", "radio")) {
                         val out = ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         var total = 0
@@ -1282,9 +1282,13 @@ private object IptvRepository {
                             out.write(buffer, 0, count)
                         }
                         val imported = out.toString("UTF-8").removePrefix("\uFEFF").trim()
-                        return if (entry.name.substringAfterLast('.', "").equals("json", true) ||
-                            imported.startsWith("{") || imported.startsWith("[")
-                        ) parseJsonPlaylist(imported, baseAddress) else parsePlaylist(imported, baseAddress)
+                        return when {
+                            entry.name.substringAfterLast('.', "").lowercase() in setOf("tv", "radio") ||
+                                imported.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) } -> parseEnigma2Bouquet(imported)
+                            entry.name.substringAfterLast('.', "").equals("json", true) ||
+                                imported.startsWith("{") || imported.startsWith("[") -> parseJsonPlaylist(imported, baseAddress)
+                            else -> parsePlaylist(imported, baseAddress)
+                        }
                     }
                     archive.closeEntry()
                     entry = archive.nextEntry
