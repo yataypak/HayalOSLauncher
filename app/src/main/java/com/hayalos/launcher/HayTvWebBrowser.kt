@@ -54,7 +54,7 @@ internal fun HayTvWebBrowserPage(onBack: () -> Unit) {
         val trimmed = value.trim()
         if (trimmed.isBlank()) return "https://www.google.com"
         if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) return trimmed
-        if (!trimmed.contains(" ") && trimmed.contains(".") && !trimmed.startsWith("www.", true).not()) return "https://$trimmed"
+        if (!trimmed.contains(" ") && trimmed.contains(".")) return "https://$trimmed"
         return "https://www.google.com/search?q=" + android.net.Uri.encode(trimmed)
     }
 
