@@ -58,7 +58,7 @@ private val HayPanel = Color(0xD9090B12)
 private val HayLine = Color.White.copy(alpha = .16f)
 private val HayTextMuted = Color(0xFFD0D1DA)
 
-private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0)
+private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0, val accent: Color = HayPurpleBright)
 
 private fun hayEpgChannelMatches(programChannelId: String, entry: IptvEntry): Boolean {
     val programId = programChannelId.trim()
@@ -74,17 +74,45 @@ private fun hayEpgChannelMatches(programChannelId: String, entry: IptvEntry): Bo
 
 private fun hayLiveCategoryMatches(entry: IptvEntry, selected: String): Boolean {
     val group = entry.group.lowercase(Locale("tr", "TR"))
-    return when (selected) {
-        "Ulusal" -> listOf("ulusal", "national", "genel", "ulke").any { group.contains(it) }
-        "Spor" -> listOf("spor", "sport", "beinsport", "tivibu sport").any { group.contains(it) }
-        "Film" -> listOf("film", "movie", "cinema").any { group.contains(it) }
-        "Dizi" -> listOf("dizi", "series", "tv show").any { group.contains(it) }
-        "Belgesel" -> listOf("belgesel", "documentary").any { group.contains(it) }
-        "Çocuk" -> listOf("çocuk", "cocuk", "kids", "children").any { group.contains(it) }
-        "Müzik" -> listOf("müzik", "muzik", "music").any { group.contains(it) }
-        "Yerel" -> listOf("yerel", "local", "regional").any { group.contains(it) }
-        else -> false
+    val aliases = when (selected) {
+        "Ulusal" -> listOf("ulusal", "national", "genel", "ülke", "ulke", "turkey", "türkiye")
+        "Haber" -> listOf("haber", "news", "breaking")
+        "Spor" -> listOf("spor", "sport", "beinsport", "tivibu sport")
+        "Film" -> listOf("film", "movie", "cinema")
+        "Dizi" -> listOf("dizi", "series", "tv show")
+        "Belgesel" -> listOf("belgesel", "documentary", "docu")
+        "Çocuk" -> listOf("çocuk", "cocuk", "kids", "children")
+        "Müzik" -> listOf("müzik", "muzik", "music")
+        "Yerel" -> listOf("yerel", "local", "regional")
+        "Ekonomi" -> listOf("ekonomi", "economy", "business", "finance")
+        "Dünya" -> listOf("dünya", "dunya", "world", "international")
+        "Eğlence" -> listOf("eğlence", "eglence", "entertainment", "variety")
+        "Radyo" -> listOf("radyo", "radio")
+        "Eğitim" -> listOf("eğitim", "egitim", "education")
+        else -> emptyList()
     }
+    return aliases.any { group.contains(it) }
+}
+
+private fun hayCategoryAccent(title: String): Color = when (title) {
+    "Tümü" -> Color(0xFF42C7F5)
+    "Favoriler" -> Color(0xFFFFC857)
+    "Ulusal" -> Color(0xFF39D6A5)
+    "Haber" -> Color(0xFFFF6B6B)
+    "Spor" -> Color(0xFF58A6FF)
+    "Film" -> Color(0xFFB58CFF)
+    "Dizi" -> Color(0xFFFF8AC7)
+    "Belgesel" -> Color(0xFF66D9C2)
+    "Çocuk" -> Color(0xFFFFB86B)
+    "Müzik" -> Color(0xFFD68CFF)
+    "Yerel" -> Color(0xFF8BD17C)
+    "Ekonomi" -> Color(0xFF7BC8FF)
+    "Dünya" -> Color(0xFF80CBC4)
+    "Eğlence" -> Color(0xFFFF9F68)
+    "Radyo" -> Color(0xFFE0A8FF)
+    "Eğitim" -> Color(0xFFA5D6A7)
+    "Diğer" -> Color(0xFFB0BEC5)
+    else -> Color(0xFFB7A0FF)
 }
 
 private fun hayCategoryIcon(title: String, mode: String): ImageVector {
@@ -96,7 +124,14 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
         key == "spor" -> Icons.Rounded.Sports
         key == "film" -> Icons.Rounded.Movie
         key == "dizi" -> Icons.Rounded.Theaters
-        key == "belgesel" -> Icons.Rounded.Info
+        key == "belgesel" -> Icons.Rounded.Explore
+        key == "haber" -> Icons.Rounded.Newspaper
+        key == "ekonomi" -> Icons.Rounded.TrendingUp
+        key == "dünya" || key == "dunya" -> Icons.Rounded.Public
+        key == "eğlence" || key == "eglence" -> Icons.Rounded.EmojiEmotions
+        key == "radyo" -> Icons.Rounded.Radio
+        key == "eğitim" || key == "egitim" -> Icons.Rounded.School
+        key == "diğer" -> Icons.Rounded.Category
         key == "çocuk" || key == "cocuk" -> Icons.Rounded.ChildCare
         key == "müzik" || key == "muzik" -> Icons.Rounded.MusicNote
         key == "yerel" -> Icons.Rounded.Place
@@ -180,18 +215,20 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
         if (mediaMode == "live") {
-            (listOf("Tümü", "Favoriler") + channels.map { it.group.trim() }
-                .filter { it.isNotBlank() }.distinct().sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it }))
-                .map { title ->
-                    HayCategory(title, hayCategoryIcon(title, mediaMode),
-                        channels.count { entry ->
-                            when (title) {
-                                "Tümü" -> true
-                                "Favoriler" -> IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-                                else -> hayLiveCategoryMatches(entry, title)
-                            }
-                        })
+            val liveOrder = listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
+            val recognized = channels.filter { entry -> liveOrder.any { hayLiveCategoryMatches(entry, it) } }
+            val liveTitles = listOf("Tümü", "Favoriler") +
+                liveOrder.filter { title -> channels.any { hayLiveCategoryMatches(it, title) } } +
+                listOfNotNull("Diğer".takeIf { recognized.size < channels.size })
+            liveTitles.map { title ->
+                val count = when (title) {
+                    "Tümü" -> channels.size
+                    "Favoriler" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) }
+                    "Diğer" -> channels.count { entry -> liveOrder.none { hayLiveCategoryMatches(entry, it) } }
+                    else -> channels.count { entry -> hayLiveCategoryMatches(entry, title) }
                 }
+                HayCategory(title, hayCategoryIcon(title, mediaMode), count, hayCategoryAccent(title))
+            }
         } else {
             val dynamic = if (mediaMode == "series" && selectedSeries != null) {
                 channels.map { it.group.trim() }.filter { it.isNotBlank() }.distinct()
@@ -216,7 +253,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     fun belongsToCategory(entry: IptvEntry, selected: String): Boolean {
         if (selected == "Tümü") return true
         if (selected == "Favoriler") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-        if (mediaMode == "live") return entry.group.equals(selected, true) || hayLiveCategoryMatches(entry, selected)
+        if (mediaMode == "live") {
+            return if (selected == "Diğer") {
+                listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
+                    .none { hayLiveCategoryMatches(entry, it) }
+            } else hayLiveCategoryMatches(entry, selected)
+        }
         return entry.group.contains(selected, true) || entry.genre.contains(selected, true)
     }
 
@@ -897,11 +939,12 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 val selected = category == item.title
                 Row(
                     Modifier.clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) Brush.horizontalGradient(listOf(HayPurple, Color(0xFF6428C8))) else Brush.horizontalGradient(listOf(Color(0x22252B39), Color(0x22252B39))))
-                        .border(if (selected) 1.5.dp else .7.dp, if (selected) HayPurpleBright.copy(.95f) else Color.White.copy(.10f), RoundedCornerShape(14.dp))
+                        .background(if (selected) Brush.horizontalGradient(listOf(item.accent.copy(alpha = .95f), item.accent.copy(alpha = .62f))) else Brush.horizontalGradient(listOf(item.accent.copy(alpha = .16f), Color(0x22252B39))))
+                        .border(if (selected) 1.5.dp else .9.dp, item.accent.copy(alpha = if (selected) .95f else .48f), RoundedCornerShape(14.dp))
                         .clickable {
+                            // Kategori yalnızca liste filtresidir; oynatılan yayın değiştirilmez.
                             category = item.title
-                            channelIndex = channels.indexOfFirst { belongsToCategory(it, item.title) }.coerceAtLeast(0)
+                            browseChannelIndex = 0
                             controlsVisible = true
                         }
                         .focusable()
@@ -909,7 +952,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(item.icon, null, tint = if (selected) Color.White else HayTextMuted,
+                    Icon(item.icon, null, tint = if (selected) Color.White else item.accent,
                         modifier = Modifier.size(if (wide) 17.dp else 13.dp))
                     Text(item.title, color = Color.White, fontSize = if (wide) 13.sp else 9.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
