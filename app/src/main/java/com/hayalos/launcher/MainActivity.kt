@@ -403,7 +403,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             quick -> quick = false
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings") -> page = "settings"
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings", "network_privacy") -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
@@ -607,6 +607,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "settings" }, settingsOnly = true)
+                "network_privacy" -> NetworkPrivacyPage { page = "settings" }
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
