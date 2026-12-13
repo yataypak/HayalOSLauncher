@@ -1321,6 +1321,18 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val soundNightLevel = remember(soundSettingsRevision) { advanced.soundLevel("night") }
     val soundDialogueLevel = remember(soundSettingsRevision) { advanced.soundLevel("dialogue") }
     val soundMusicLevel = remember(soundSettingsRevision) { advanced.soundLevel("music") }
+    val focusAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE) }
+    var focusSettingsRevision by remember { mutableIntStateOf(0) }
+    val focusStyle = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("style", 0).coerceIn(0, 2) }
+    val focusIntensity = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("intensity", 1).coerceIn(0, 2) }
+    val focusScale = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("scale", 1).coerceIn(0, 2) }
+    val focusStyleNames = listOf("İnce çerçeve", "Yumuşak dolgu", "Alt vurgu")
+    val focusIntensityNames = listOf("Hafif", "Dengeli", "Belirgin")
+    val focusScaleNames = listOf("Büyüme yok", "Çok hafif", "Hafif")
+    fun cycleFocusPreference(key: String, current: Int) {
+        focusAppearancePrefs.edit().putInt(key, (current + 1) % 3).apply()
+        focusSettingsRevision++
+    }
     val dockAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     var dockSettingsRevision by remember { mutableIntStateOf(0) }
     val dockSource = remember(dockSettingsRevision) { dockAppearancePrefs.getString("source", "smart") ?: "smart" }
@@ -1540,6 +1552,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüleyerek kumanda tuşlarını sınar", "Test et") { ui.go("keytest") },
+            SRow("Odak görünümü", "Launcher genelinde kumanda ile seçilen öğenin vurgulama biçimi", focusStyleNames[focusStyle]) { cycleFocusPreference("style", focusStyle) },
+            SRow("Odak belirginliği", "Odak rengi ve dolgu yoğunluğunu tüm ekranlarda ayarlar", focusIntensityNames[focusIntensity]) { cycleFocusPreference("intensity", focusIntensity) },
+            SRow("Odak büyümesi", "Seçilen öğenin odaklandığında ne kadar büyüyeceğini belirler", focusScaleNames[focusScale]) { cycleFocusPreference("scale", focusScale) },
+            SRow("Odak varsayılanları", "İnce çerçeve, dengeli vurgu ve çok hafif büyüme ayarlarını uygular", "Sıfırla") {
+                focusAppearancePrefs.edit().putInt("style", 0).putInt("intensity", 1).putInt("scale", 1).apply()
+                focusSettingsRevision++
+            }
         )
         9 -> listOf(
             SRow("Medya ses seviyesi profili", "Standart, sinema, gece, diyalog veya müzik için sistem medya ses düzeyini seçer; ekolayzır değildir", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
