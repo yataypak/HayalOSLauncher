@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.Brush
@@ -193,6 +194,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var hiddenCategories by remember { mutableStateOf(prefs.getStringSet("hidden_categories", emptySet()).orEmpty().toSet()) }
     var startWithFavorites by remember { mutableStateOf(prefs.getBoolean("start_with_favorites", false)) }
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
+    var radioScreenOff by remember { mutableStateOf(prefs.getBoolean("radio_screen_off", false)) }
     var sources by remember { mutableStateOf(IptvVault.load(context)) }
     var activeSourceId by remember { mutableStateOf("") }
     var programs by remember { mutableStateOf<List<IptvProgram>>(emptyList()) }
@@ -894,7 +896,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     ))
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().then(
+                if (radioScreenOff && currentChannel?.let { hayIsRadioEntry(it) } == true) Modifier.alpha(0f) else Modifier
+            )
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0f to Color(0x99060910), .20f to Color.Transparent,
@@ -1631,6 +1635,13 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     subtitleTextSize = it
                     prefs.edit().putFloat("subtitle_text_size", it).apply()
                 }, valueRange = 12f..32f)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Radyo ekranını karart", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = radioScreenOff, onCheckedChange = {
+                        radioScreenOff = it
+                        prefs.edit().putBoolean("radio_screen_off", it).apply()
+                    })
+                }
                 Text("Altyazı rengi", color = Color.White)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
