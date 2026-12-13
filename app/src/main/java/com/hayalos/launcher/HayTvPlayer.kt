@@ -1629,7 +1629,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
                     Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
                 }
-                visibleChannels.forEachIndexed { visibleIndex, entry ->
+                for (visibleIndex in visibleChannels.indices) {
+                    val entry = visibleChannels[visibleIndex]
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
                     var remoteFocused by remember(entry.id) { mutableStateOf(false) }
