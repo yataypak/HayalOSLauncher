@@ -724,7 +724,9 @@ private object IptvRepository {
                 "json" -> {
                     val value = source.address.trim()
                     if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
-                        parsePlaylist(downloadText(normalizeRepositoryRawUrl(value), source))
+                        val downloaded = downloadText(normalizeRepositoryRawUrl(value), source).removePrefix("\uFEFF").trim()
+                        if (downloaded.startsWith("{") || downloaded.startsWith("[")) parseJsonPlaylist(downloaded)
+                        else parsePlaylist(downloaded)
                     } else {
                         parseJsonPlaylist(value)
                     }
@@ -1051,7 +1053,10 @@ private object IptvRepository {
                             require(total <= 50 * 1024 * 1024) { "ZIP içindeki liste 50 MB sınırını aşıyor." }
                             out.write(buffer, 0, count)
                         }
-                        return parsePlaylist(out.toString("UTF-8"))
+                        val imported = out.toString("UTF-8").removePrefix("\uFEFF").trim()
+                        return if (entry.name.substringAfterLast('.', "").equals("json", true) ||
+                            imported.startsWith("{") || imported.startsWith("[")
+                        ) parseJsonPlaylist(imported) else parsePlaylist(imported)
                     }
                     archive.closeEntry()
                     entry = archive.nextEntry
@@ -1059,7 +1064,8 @@ private object IptvRepository {
             }
             error("ZIP içinde desteklenen M3U veya JSON listesi bulunamadı.")
         }
-        return parsePlaylist(text)
+        return if (text.startsWith("{") || text.startsWith("[")) parseJsonPlaylist(text)
+        else parsePlaylist(text)
     }
 
     /** GitHub ve GitLab dosya sayfalarını doğrudan indirilebilir ham dosya adreslerine dönüştürür. */
