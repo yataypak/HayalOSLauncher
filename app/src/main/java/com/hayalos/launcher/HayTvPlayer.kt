@@ -254,9 +254,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var historyDialog by remember { mutableStateOf(false) }
     var libraryDialog by remember { mutableStateOf(false) }
     var toolsDrawer by remember { mutableStateOf(false) }
-    LaunchedEffect(controlsVisible) {
-        if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
-    }
     var pinDialog by remember { mutableStateOf(false) }
     var pinSetupDialog by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
@@ -332,6 +329,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var infoPanelPosition by remember { mutableStateOf(prefs.getString("info_panel_position", "left") ?: "left") }
     var infoPanelScale by remember { mutableFloatStateOf(prefs.getFloat("info_panel_scale", 1f).coerceIn(.8f, 1.2f)) }
     var controlsVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(controlsVisible) {
+        if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
+    }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -2572,9 +2572,9 @@ private fun HayTvMultiViewDialog(
         }).toTypedArray())
     }
     val slotResizeModes = remember(multiPrefs) {
-        androidx.compose.runtime.mutableIntStateListOf(*((0..3).map { index ->
+        androidx.compose.runtime.mutableStateListOf(*((0..3).map { index ->
             multiPrefs.getInt("slot_resize_$index", 0).coerceIn(0, 2)
-        }).toIntArray())
+        }).toTypedArray())
     }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
     LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
