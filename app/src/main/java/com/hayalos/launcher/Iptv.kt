@@ -727,6 +727,13 @@ private const val IPTV_DEFAULT_USER_AGENT =
 
 private object IptvRepository {
     fun requestHeaders(source: IptvSource): Map<String, String> = buildMap {
+        if (source.type == "enigma2" && source.username.isNotBlank()) {
+            val credentials = Base64.encodeToString(
+                (source.username + ":" + source.password).toByteArray(Charsets.UTF_8),
+                Base64.NO_WRAP
+            )
+            put("Authorization", "Basic " + credentials)
+        }
         source.referer.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
         source.customHeaders.lineSequence().forEach { line ->
             val separator = line.indexOf(':')
@@ -915,13 +922,6 @@ private object IptvRepository {
         connection.setRequestProperty("Cookie", "mac=$mac; stb_lang=en; timezone=Europe%2FIstanbul")
         if (token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
         requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
-        if (source.type == "enigma2" && source.username.isNotBlank()) {
-            val credentials = Base64.encodeToString(
-                (source.username + ":" + source.password).toByteArray(Charsets.UTF_8),
-                Base64.NO_WRAP
-            )
-            connection.setRequestProperty("Authorization", "Basic " + credentials)
-        }
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("Stalker portal HTTP $status yanıtı verdi.")
