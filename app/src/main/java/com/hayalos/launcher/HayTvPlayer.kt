@@ -493,8 +493,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     LaunchedEffect(shownChannels, currentChannel?.id, currentChannel?.sourceId) {
         browseChannelIndex = selectedChannelPosition
     }
-    val firstVisibleChannel = (browseChannelIndex - 3).coerceIn(0, (shownChannels.size - 8).coerceAtLeast(0))
-    val visibleChannels = shownChannels.drop(firstVisibleChannel).take(8)
+    val channelRailItemCount = if (channelRailVertical) 6 else 8
+    val firstVisibleChannel = (browseChannelIndex - channelRailItemCount / 2)
+        .coerceIn(0, (shownChannels.size - channelRailItemCount).coerceAtLeast(0))
+    val visibleChannels = shownChannels.drop(firstVisibleChannel).take(channelRailItemCount)
 
     fun setMediaMode(mode: String) {
         mediaMode = mode
@@ -948,7 +950,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             runCatching { playerRootFocusRequester.requestFocus() }
         }
     }
-    LaunchedEffect(controlsVisible, browseChannelIndex, shownChannels.size, toolsDrawer, libraryDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, shownChannels.size, channelRailVertical, toolsDrawer, libraryDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && shownChannels.isNotEmpty()) {
             kotlinx.coroutines.yield()
             runCatching { channelEntryFocusRequester.requestFocus() }
