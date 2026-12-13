@@ -65,6 +65,10 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -732,20 +736,25 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             ?: savedSources.firstOrNull()
         if (savedSources.isNotEmpty()) {
             loading = true
-            val combined = ArrayList<IptvEntry>()
-            val successfulSources = ArrayList<IptvSource>()
-            val failures = ArrayList<String>()
-            for (source in savedSources) {
-                runCatching {
-                    val entries = loadHayTvEntries(context, source)
-                        .map { it.copy(sourceId = source.id) }
-                    require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
-                    IptvHomeContentRepository.save(context, source, entries)
-                    combined.addAll(entries)
-                    successfulSources.add(source)
-                }.onFailure { failures.add(source.name + ": " + (it.message ?: "Yüklenemedi.")) }
+            val sourceResults = coroutineScope {
+                savedSources.map { source ->
+                    async(Dispatchers.IO) {
+                        source to runCatching {
+                            val entries = loadHayTvEntries(context, source)
+                                .map { it.copy(sourceId = source.id) }
+                            require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
+                            IptvHomeContentRepository.save(context, source, entries)
+                            entries
+                        }
+                    }
+                }.awaitAll()
             }
-            allEntries = combined.distinctBy { it.sourceId + "|" + it.id }
+            val successfulSources = sourceResults.filter { it.second.isSuccess }.map { it.first }
+            val failures = sourceResults.filter { it.second.isFailure }.map { (source, result) ->
+                source.name + ": " + (result.exceptionOrNull()?.message ?: "Yüklenemedi.")
+            }
+            allEntries = sourceResults.flatMap { it.second.getOrDefault(emptyList()) }
+                .distinctBy { it.sourceId + "|" + it.id }
             val activeSource = successfulSources.firstOrNull { it.id == preferredSource?.id }
                 ?: successfulSources.firstOrNull()
             if (activeSource != null) {
