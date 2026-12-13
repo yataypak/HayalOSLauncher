@@ -5718,7 +5718,7 @@ private object HayTvLogoCatalog {
             entries.map { entry ->
                 if (entry.kind != "live" || entry.logo.isNotBlank()) return@map entry
                 val epgId = entry.epgId.trim()
-                val channelId = epgId.substringBefore("@").takeIf { it.isNotBlank() }
+                val channelId = epgId.substringBefore("@").takeIf { it.isNotBlank() && it in index.first }
                     ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it] }
                 val feedKey = if (epgId.contains("@")) epgId else ""
                 val logo = (if (feedKey.isNotBlank()) index.first[feedKey] else null)
