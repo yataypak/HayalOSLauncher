@@ -1713,8 +1713,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 38.dp, 28.dp) { seekBy(10_000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 38.dp, 28.dp) { stepChannel(1) }
                 PlayerBottomControls(
-                    wide = wide, modifier = Modifier.weight(1f), volume = volume, speed = playbackSpeed,
-                    onVolumeChange = { volume = it; player.volume = it },
+                    wide = wide, modifier = Modifier.weight(1f), volume = volume, muted = muted, speed = playbackSpeed,
+                    aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
+                    onVolumeChange = { volume = it; muted = false; player.volume = it },
+                    onMute = ::toggleMute,
+                    onPip = { if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) { controlsVisible = false; runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." } } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." },
+                    onEpg = { epgDialog = true },
                     onMultiView = {
                         val liveEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() }
                         if (liveEntries.size >= 2) {
@@ -1724,7 +1728,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         } else playbackError = "Çoklu ekran için en az iki canlı kanal gerekli."
                     },
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
-                    onAspect = { aspect = (aspect + 1) % 3 },
+                    onAspect = ::cycleAspectMode,
                     onSubtitles = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } },
                     onAudio = { openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili") },
                     onSpeed = {
@@ -1752,8 +1756,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 38.dp, 28.dp) { seekBy(10_000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 38.dp, 28.dp) { stepChannel(1) }
                 PlayerBottomControls(
-                    wide = wide, modifier = Modifier.weight(1f), volume = volume, speed = playbackSpeed,
-                    onVolumeChange = { volume = it; player.volume = it },
+                    wide = wide, modifier = Modifier.weight(1f), volume = volume, muted = muted, speed = playbackSpeed,
+                    aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
+                    onVolumeChange = { volume = it; muted = false; player.volume = it },
+                    onMute = ::toggleMute,
+                    onPip = { if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) { controlsVisible = false; runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." } } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." },
+                    onEpg = { epgDialog = true },
                     onMultiView = { },
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
                     onAspect = { aspect = (aspect + 1) % 3 },
