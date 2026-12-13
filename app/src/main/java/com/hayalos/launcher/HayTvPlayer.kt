@@ -1085,11 +1085,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val topBarHeight = maxHeight * 0.075f
         val infoPanelWidth = maxWidth * 0.225f
         val infoPanelHeight = maxHeight * 0.29f
-        val infoPanelAlignment = when (infoPanelPosition) {
-            "right" -> Alignment.TopEnd
-            "bottom" -> Alignment.BottomStart
-            else -> Alignment.TopStart
-        }
+        val infoPanelAlignment = Alignment.TopStart
         val cardHeight = screenHeight * 0.14f
         val categoryHeight = maxHeight * 0.068f
         val bottomBarHeight = maxHeight * 0.08f
@@ -1167,8 +1163,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         // Less-used player actions live in a compact drawer attached to the left edge.
         Box(
-            Modifier.align(Alignment.CenterStart).width(if (wide) 48.dp else 40.dp)
-                .height(if (wide) 142.dp else 124.dp)
+            Modifier.align(Alignment.CenterStart).width(if (wide) 30.dp else 26.dp)
+                .height(if (wide) 116.dp else 104.dp)
                 .clip(RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
                 .background(Color(0xDD171522))
                 .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp))
@@ -1176,16 +1172,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(Icons.Rounded.Tune, null, tint = HayPurpleBright, modifier = Modifier.size(21.dp))
-                Text("ARAÇLAR", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Tune, null, tint = HayPurpleBright, modifier = Modifier.size(17.dp))
+                Text("A\nR\nA\nÇ\nL\nA\nR", color = Color.White, fontSize = 6.sp, lineHeight = 7.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(13.dp))
             }
         }
 
         // Minimal library handle fixed to the right edge of the player.
         Box(
             Modifier.align(Alignment.CenterEnd).padding(end = 0.dp)
-                .width(if (wide) 48.dp else 40.dp).height(if (wide) 142.dp else 124.dp)
+                .width(if (wide) 30.dp else 26.dp).height(if (wide) 116.dp else 104.dp)
                 .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .background(Color(0xDD171522))
                 .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
@@ -1193,22 +1189,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(Icons.Rounded.Movie, null, tint = HayPurpleBright, modifier = Modifier.size(21.dp))
-                Text("KÜTÜPHANE", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp, maxLines = 1)
-                Icon(Icons.Rounded.ChevronLeft, null, tint = HayTextMuted, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Movie, null, tint = HayPurpleBright, modifier = Modifier.size(17.dp))
+                Text("K\nÜ\nT\nÜ\nP\nH\nA\nN\nE", color = Color.White, fontSize = 5.sp, lineHeight = 6.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Icon(Icons.Rounded.ChevronLeft, null, tint = HayTextMuted, modifier = Modifier.size(13.dp))
             }
         }
 
         // The information card adapts to live TV, films and individual episodes.
         Column(
             Modifier.align(infoPanelAlignment)
-                .padding(
-                    start = if (infoPanelPosition == "left" || infoPanelPosition == "bottom") horizontal else 0.dp,
-                    end = if (infoPanelPosition == "right") horizontal else 0.dp,
-                    top = if (infoPanelPosition != "bottom") maxHeight * 0.18f else 0.dp,
-                    bottom = if (infoPanelPosition == "bottom") screenHeight * 0.40f else 0.dp
-                )
-                .width(infoPanelWidth * infoPanelScale).height(infoPanelHeight * infoPanelScale)
+                .padding(start = horizontal + 30.dp, top = topBarHeight + 5.dp)
+                .width((infoPanelWidth * 0.82f).coerceAtMost(300.dp))
+                .height((infoPanelHeight * 0.78f).coerceAtMost(190.dp))
                 .clip(RoundedCornerShape(if (wide) 24.dp else 16.dp))
                 .background(HayPanel).border(1.dp, HayLine, RoundedCornerShape(if (wide) 24.dp else 16.dp))
                 .padding(if (wide) 18.dp else 10.dp),
@@ -1706,9 +1698,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Kaynak ekle", color = Color.White) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Yalnızca yayınını kullanma izniniz bulunan kaynakları ekleyin.", color = HayTextMuted)
-                    OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, label = { Text("Kaynak adı") }, singleLine = true)
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Kaynağını tanımla ve bağlantı bilgilerini gir. Alanlar dar ekranda kesilmeden kaydırılabilir.", color = HayTextMuted, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = sourceName, onValueChange = { sourceName = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Kaynak adı") }, singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("m3u" to "M3U", "xtream" to "Xtream", "url" to "Tekil URL", "json" to "JSON", "file" to "Dosya", "stremio" to "Stremio")
                             .forEach { (value, label) ->
@@ -1731,14 +1730,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 "stremio" -> "Stremio manifest adresi"
                                 else -> "M3U liste adresi"
                             }) },
-                            singleLine = sourceType != "json"
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = if (sourceType == "json") 4 else 1,
+                            maxLines = if (sourceType == "json") 8 else 1,
+                            singleLine = sourceType != "json",
+                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
                         )
                     }
                     if (sourceType == "xtream") {
-                        OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
-                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, label = { Text("Şifre") }, singleLine = true)
+                        OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Kullanıcı adı") }, singleLine = true)
+                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true)
                     }
-                    OutlinedTextField(value = epgAddress, onValueChange = { epgAddress = it }, label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
+                    OutlinedTextField(value = epgAddress, onValueChange = { epgAddress = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A), fontSize = 12.sp)
                 }
