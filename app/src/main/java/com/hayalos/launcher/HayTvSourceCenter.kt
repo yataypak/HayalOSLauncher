@@ -218,6 +218,7 @@ internal fun HayTvSourceCenter(
                                         "dash" to "DASH",
                                         "json" to "JSON",
                                         "txt" to "TXT listesi",
+                                        "archive" to "ZIP bağlantısı",
                                         "stremio" to "Stremio"
                                     ).forEach { (value, label) ->
                                         FilterChip(selected = customFormat == value, onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
@@ -231,6 +232,7 @@ internal fun HayTvSourceCenter(
                                         "dash" -> "MPEG-DASH: yayıncının verdiği .mpd akış adresini gir."
                                         "json" -> "JSON: name/title ve url/stream_url/link alanları bulunan katalog."
                                         "txt" -> "TXT: her satıra bir URL veya Kanal Adı|URL yaz."
+                                        "archive" -> "ZIP bağlantısı: içinde M3U/M3U8, JSON, TXT veya Enigma2 bouquet dosyası bulunan arşivin doğrudan indirme adresi."
                                         "stremio" -> "Stremio: eklentinin manifest.json adresini gir; katalog/akış desteği aranır."
                                         else -> ""
                                     },
@@ -304,7 +306,11 @@ internal fun HayTvSourceCenter(
             "Dosya" -> "file"
             "Enigma2" -> "enigma2"
             "TVHeadend" -> "tvheadend"
-            "GitHub / GitLab" -> if (address.substringBefore("?").endsWith(".json", true)) "json" else "m3u"
+            "GitHub / GitLab" -> when {
+                address.substringBefore("?").endsWith(".json", true) -> "json"
+                address.substringBefore("?").endsWith(".zip", true) -> "archive"
+                else -> "m3u"
+            }
             else -> when (customFormat) {
                 "hls", "dash" -> "url"
                 "txt" -> "m3u"
