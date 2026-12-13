@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -132,13 +134,19 @@ fun FocusBox(
     val h = LocalHues.current
     val isTvOs = LocalTheme.current.id == "tvos26"
     val surfaceShape = if (isTvOs) RoundedCornerShape(20.dp) else shape
-    val grow = LocalFocusGrow.current
-    val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 170 else 120), label = "focusScale")
+    val context = LocalContext.current
+    val focusPrefs = remember(context) { context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE) }
+    val focusStyle = focusPrefs.getInt("style", 0).coerceIn(0, 2)
+    val focusIntensity = focusPrefs.getInt("intensity", 1).coerceIn(0, 2)
+    val grow = listOf(1.00f, 1.025f, 1.05f)[focusPrefs.getInt("scale", 1).coerceIn(0, 2)]
+    val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 150 else 110), label = "focusScale")
+    val focusAlpha = listOf(0.12f, 0.20f, 0.28f)[focusIntensity]
     val fill = when {
         focused && isTvOs -> themeColor(Color(0xCC6685A8), LocalTheme.current)
-        focused -> h.a.copy(alpha = if (LocalTheme.current.hues.name == "Mono") 0.48f else 0.42f)
+        focused && focusStyle == 1 -> h.a.copy(alpha = focusAlpha)
+        focused -> h.a.copy(alpha = focusAlpha * 0.48f)
         selected && isTvOs -> themeColor(Color(0x664D9CE8), LocalTheme.current)
-        selected -> h.a.copy(alpha = 0.24f)
+        selected -> h.a.copy(alpha = 0.20f)
         isTvOs -> themeColor(Color(0x553B4B62), LocalTheme.current)
         else -> if (LocalTheme.current.isBaseVisualTheme()) Ink.glass else themeColor(Ink.glass, LocalTheme.current)
     }
@@ -149,25 +157,20 @@ fun FocusBox(
                 scaleY = scale
             }
             .drawBehind {
-                if (focused) {
-                    val glow = h.a.copy(alpha = 0.42f)
+                if (focused && focusStyle == 2) {
                     drawRoundRect(
-                        color = glow,
-                        cornerRadius = CornerRadius(20.dp.toPx()),
-                        style = Stroke(width = 10.dp.toPx())
-                    )
-                    drawRoundRect(
-                        color = h.a.copy(alpha = 0.95f),
-                        cornerRadius = CornerRadius(18.dp.toPx()),
-                        style = Stroke(width = 3.dp.toPx())
+                        color = h.a.copy(alpha = 0.45f + focusIntensity * 0.16f),
+                        topLeft = Offset(0f, size.height - 2.dp.toPx()),
+                        size = Size(size.width, 2.dp.toPx()),
+                        cornerRadius = CornerRadius(2.dp.toPx())
                     )
                 }
             }
             .clip(surfaceShape)
             .background(fill)
             .border(
-                if (focused) 4.dp else 1.dp,
-                if (focused) (if (LocalTheme.current.isBaseVisualTheme()) Color.White else h.a.copy(alpha = 1f)) else if (selected) h.a.copy(alpha = 0.88f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
+                if (focused) (if (focusStyle == 1) 1.1.dp else 1.4.dp) else 0.8.dp,
+                if (focused) (if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = 0.88f) else h.a.copy(alpha = 0.72f + focusIntensity * 0.08f)) else if (selected) h.a.copy(alpha = 0.72f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
             .onPreviewKeyEvent { e ->
