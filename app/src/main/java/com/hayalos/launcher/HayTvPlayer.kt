@@ -98,13 +98,6 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
 @Composable
 fun HayTvPlayerPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    val choosePlaylistFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            sourceUrl = uri.toString()
-            sourceError = ""
-        }
-    }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -134,6 +127,13 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var sourcePassword by remember { mutableStateOf("") }
     var epgAddress by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
+    val choosePlaylistFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            sourceUrl = uri.toString()
+            sourceError = ""
+        }
+    }
     var volume by remember { mutableFloatStateOf(1f) }
     var aspect by remember { mutableIntStateOf(0) }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
