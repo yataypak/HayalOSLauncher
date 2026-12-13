@@ -59,6 +59,9 @@ import androidx.core.content.ContextCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -215,7 +218,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val sourceFormFocusRequester = remember { FocusRequester() }
     val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val httpDataSourceFactory = remember(context) {
+        DefaultHttpDataSource.Factory()
+            .setUserAgent("HayalOS/4.4.0 (Android TV)")
+            .setAllowCrossProtocolRedirects(true)
+    }
+    val player = remember(context) {
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpDataSourceFactory)))
+            .build()
+    }
     val playerLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(playerLifecycleOwner, player) {
         val observer = LifecycleEventObserver { _, event ->
@@ -891,7 +903,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             controlsVisible = true
         }
     }
-    LaunchedEffect(currentChannel?.id, currentChannel?.streamUrl) {
+    LaunchedEffect(currentChannel?.id, currentChannel?.streamUrl, currentChannel?.streamUserAgent, currentChannel?.streamReferer) {
         val item = currentChannel ?: return@LaunchedEffect
         reconnectAttempts = 0
         val stream = item.streamUrl
@@ -902,6 +914,25 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         playbackError = ""
         position = 0L
         duration = 0L
+        val source = sources.firstOrNull { it.id == item.sourceId }
+        val requestHeaders = linkedMapOf<String, String>()
+        val referer = item.streamReferer.ifBlank { source?.referer.orEmpty() }
+        if (referer.isNotBlank()) requestHeaders["Referer"] = referer
+        source?.customHeaders?.lineSequence()?.forEach { line ->
+            val separator = line.indexOf(':')
+            if (separator > 0) {
+                val headerName = line.substring(0, separator).trim()
+                val headerValue = line.substring(separator + 1).trim()
+                if (headerName.matches(Regex("[A-Za-z0-9-]{1,64}")) && headerValue.length <= 4096 &&
+                    !headerValue.contains('\\r') && !headerValue.contains('\\n')) {
+                    requestHeaders[headerName] = headerValue
+                }
+            }
+        }
+        httpDataSourceFactory.setUserAgent(
+            item.streamUserAgent.ifBlank { source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4.0 (Android TV)" }
+        )
+        httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         player.setMediaItem(MediaItem.fromUri(stream))
         player.prepare()
         if (item.kind != "live") {
