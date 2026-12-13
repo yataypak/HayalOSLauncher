@@ -1194,7 +1194,6 @@ private fun SettingsCategoryItem(
         "Güncellemeler" -> Icons.Rounded.Refresh
         "Yedekleme" -> Icons.Rounded.Storage
         "Sistem", "Sistem ve bakım" -> Icons.Rounded.Settings
-        "IPTV / Akış", "TV ve eğlence" -> Icons.Rounded.OpenInNew
         "Oyunlar" -> Icons.Rounded.StarBorder
         else -> Icons.Rounded.Tune
     }
@@ -1234,26 +1233,26 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
     val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar", "Ağ ve gizlilik")
-    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
+    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.first != 15 }
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = listOf(
         "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
         "Uygulama yönetimi" to listOf(4),
         "Kumanda ve medya" to listOf(8, 9, 10),
         "Güvenlik ve gizlilik" to listOf(7, 17),
-        "TV ve eğlence" to listOf(15, 16),
+        "TV ve eğlence" to listOf(16),
         "Sistem ve bakım" to listOf(12, 13, 14)
     )
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(1) }
-    var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 15, 12)) }
+    var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 16, 12)) }
     fun openSettingsGroup(index: Int) {
         mainGroup = index
         val ids = settingsGroups.getOrNull(index)?.second.orEmpty()
         val remembered = groupTabMemory.getOrNull(index)
         tab = remembered?.takeIf { it in ids } ?: ids.firstOrNull() ?: 1
     }
-    LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
+    LaunchedEffect(Unit) { if (tab == 11) tab = 10 else if (tab == 15) tab = 16 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
     LaunchedEffect(tab) {
@@ -1321,17 +1320,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         backupOptions.edit().putBoolean(key, !current).apply()
         backupSettingsRevision++
     }
-    var iptvSettingsRevision by remember { mutableIntStateOf(0) }
-    val iptvAutoPlay = remember(iptvSettingsRevision) { IptvPreferences.autoPlay(ctx) }
-    val iptvAutoNext = remember(iptvSettingsRevision) { IptvPreferences.autoNext(ctx) }
-    val iptvAutoReconnect = remember(iptvSettingsRevision) { IptvPreferences.autoReconnect(ctx) }
-    val iptvTurkish = remember(iptvSettingsRevision) { IptvPreferences.preferTurkish(ctx) }
-    val iptvFillScreen = remember(iptvSettingsRevision) { IptvPreferences.fillScreen(ctx) }
-    val iptvZapInfo = remember(iptvSettingsRevision) { IptvPreferences.zapInfo(ctx) }
-    val iptvHideAdult = remember(iptvSettingsRevision) { IptvPreferences.hideAdult(ctx) }
-    val iptvSortAz = remember(iptvSettingsRevision) { IptvPreferences.sortAz(ctx) }
-    val iptvBufferProfile = remember(iptvSettingsRevision) { IptvPreferences.bufferProfile(ctx) }
-    val iptvRefreshMinutes = remember(iptvSettingsRevision) { IptvPreferences.refreshMinutes(ctx) }
     var gameSettingsRevision by remember { mutableIntStateOf(0) }
     val gameCardSize = remember(gameSettingsRevision) { HayalGamePrefs.cardSize(ctx) }
     val gameShowDescriptions = remember(gameSettingsRevision) { HayalGamePrefs.showDescriptions(ctx) }
@@ -1746,56 +1734,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("İçerik güncelleme tercihlerini yedekle", "Akış kataloglarının yerel kontrol tercihlerini yedeğe ekler; indirilen medya dosyaları eklenmez", onOff(backupContentUpdates)) { toggleBackupOption("include_content_updates", backupContentUpdates) },
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğindeki mevcut kategorileri geri yükler; yedekte bulunmayan kategorilere dokunmaz", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() },
         )
-        15 -> listOf(
-            SRow("IPTV / Akış Merkezi", "M3U, M3U8 bağlantısı, yerel liste dosyası ve Xtream hesabı yönetimini açar", "Aç") { ui.go("iptv_settings") },
-            SRow("Canlı TV", "Kanal, film ve dizi akışlarını açar", "Başlat") { ui.go("iptv") },
-            SRow("Otomatik oynatma", "Bir kanal veya içerik seçildiğinde oynatmayı otomatik başlatır", onOff(iptvAutoPlay)) {
-                IptvPreferences.setAutoPlay(ctx, !iptvAutoPlay); iptvSettingsRevision++
-            },
-            SRow("Sonraki bölümü otomatik oynat", "Dizi bölümü tamamlandığında sıradaki bölümü başlatır", onOff(iptvAutoNext)) {
-                IptvPreferences.setAutoNext(ctx, !iptvAutoNext); iptvSettingsRevision++
-            },
-            SRow("Yayın kesilince yeniden bağlan", "Bağlantı hatasından sonra oynatıcı yeniden bağlanma denemelerini etkinleştirir", onOff(iptvAutoReconnect)) {
-                IptvPreferences.setAutoReconnect(ctx, !iptvAutoReconnect); iptvSettingsRevision++
-            },
-            SRow("Türkçe ses ve altyazı önceliği", "Desteklenen akışlarda Türkçe altyazı ve ses izlerini tercih eder", onOff(iptvTurkish)) {
-                IptvPreferences.setPreferTurkish(ctx, !iptvTurkish); iptvSettingsRevision++
-            },
-            SRow("Ekranı doldur", "Görüntüyü ekranı dolduracak şekilde büyütür; kenarlardan kırpma olabilir", onOff(iptvFillScreen)) {
-                IptvPreferences.setFillScreen(ctx, !iptvFillScreen); iptvSettingsRevision++
-            },
-            SRow("Kanal değiştirme bilgisini göster", "Kanal değiştirildiğinde kısa bilgi bandı gösterir", onOff(iptvZapInfo)) {
-                IptvPreferences.setZapInfo(ctx, !iptvZapInfo); iptvSettingsRevision++
-            },
-            SRow("Yetişkin içerik gruplarını gizle", "İçerik listelerinde yetişkin olarak sınıflandırılan grupları filtreler", onOff(iptvHideAdult)) {
-                IptvPreferences.setHideAdult(ctx, !iptvHideAdult); iptvSettingsRevision++
-            },
-            SRow("Kanalları A–Z sırala", "Sağlayıcı sırası yerine kanal ve içerik adlarına göre alfabetik listeler", onOff(iptvSortAz)) {
-                IptvPreferences.setSortAz(ctx, !iptvSortAz); iptvSettingsRevision++
-            },
-            SRow("Oynatıcı tampon profili", "Hızlı kanal geçişi, dengeli önbellek veya zayıf ağ kararlılığı arasında seçim yapar", when (iptvBufferProfile) {
-                "fast" -> "Hızlı zap"
-                "stable" -> "Zayıf ağ"
-                else -> "Dengeli"
-            }) {
-                val profiles = listOf("fast", "balanced", "stable")
-                val index = profiles.indexOf(iptvBufferProfile).coerceAtLeast(0)
-                IptvPreferences.setBufferProfile(ctx, profiles[(index + 1) % profiles.size])
-                iptvSettingsRevision++
-            },
-            SRow("EPG ve liste yenileme aralığı", "IPTV ekranı açıkken seçili listeyi otomatik yeniler", when (iptvRefreshMinutes) {
-                15 -> "15 dakika"
-                30 -> "30 dakika"
-                60 -> "1 saat"
-                else -> "Kapalı"
-            }) {
-                val intervals = listOf(0, 15, 30, 60)
-                val index = intervals.indexOf(iptvRefreshMinutes).coerceAtLeast(0)
-                IptvPreferences.setRefreshMinutes(ctx, intervals[(index + 1) % intervals.size])
-                iptvSettingsRevision++
-            },
-            SRow("Uygulama izinleri", "Yerel M3U dosyası veya medya kaynağı erişiminde Android izinlerini kontrol et", "İzinler") { ui.go("permissions") },
-        )
+        15 -> emptyList()
         16 -> listOf(
             SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları açar", "Başlat") { ui.go("games") },
             SRow("Oyun kartı boyutu", "Oyun seçim ekranındaki kartların genişliğini ve ekrana sığan oyun sayısını ayarlar", when {
@@ -2222,7 +2161,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Güncellemeler: Update Center ile sürüm kontrolü ve APK indirme akışını aç.",
             "Yedekleme: desteklenen tercihleri JSON olarak dışa aktar veya geri yükle.",
             "Sistem: varsayılan HOME, modüler özellikler, Performance Lab ve kullanım kılavuzuna ulaş.",
-            "IPTV / Akış: M3U/Xtream/JSON kaynaklarını yönet ve Canlı TV'yi başlat.",
             "Oyunlar: yerleşik Oyun Merkezi'ni ve uyumlu Bluetooth/USB oyun kumandası bilgisini aç.",
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
@@ -2297,16 +2235,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Güncelleme Merkezi'nde yeni özellikler, hata düzeltmeleri, performans ve tasarım değişiklikleri Türkçe açıklamalarla listelenir.",
             "Otomatik kontrol açıksa yeni uygun sürüm yayımlandığında bildirim alabilirsin. Bildirim izni kapalıysa Android bildirimi göstermeyebilir.",
             "APK kurulumu Android'in güvenli paket yükleyicisine gönderilir ve kullanıcı onayı gerektirir. Debug ve normal yayın kanalları birbirinin yerine kullanılamayabilir."
-        ),
-        "IPTV / Akış Merkezi: kaynak ekleme" to listOf(
-            "Ayarlar → IPTV / Akış bölümünden Akış Merkezi'ni aç veya ana ekrandaki Canlı TV kısayolunu kullan. Kaynak ekle düğmesiyle yeni liste oluştur.",
-            "M3U/M3U8 URL alanına http:// veya https:// adresini yaz. Dosya seç ile cihazdan M3U, M3U8, TXT veya ZIP dosyası içe aktarabilirsin.",
-            "Xtream Codes için sunucu adresi, kullanıcı adı ve şifreyi gir. Sunucu yanıt veriyorsa canlı kanallar, filmler, diziler ve bölüm bilgileri alınır; dizi seçildiğinde bölüm listesi ayrıca yüklenir.",
-            "JSON seçeneğinde bir JSON URL'si kullanabilir veya JSON metnini alana yapıştırabilirsin. Genel JSON listelerinde name/title ve url/stream_url/link gibi alanlar tanınır; desteklenmeyen özel API şemaları için dönüştürülmüş playlist gerekir.",
-            "TXT listelerinde her satıra bir URL yazabilir veya Kanal adı|https://adres biçimini kullanabilirsin. ZIP dosyasında desteklenen ilk M3U, M3U8, JSON veya TXT listesi okunur.",
-            "Kaynak ayarlarında XMLTV/EPG adresi, özel User-Agent, Referer, ek HTTP başlıkları ve zaman aşımı tanımlanabilir. Bu alanlar yalnızca ilgili yayın sağlayıcısı gerektiriyorsa doldurulmalıdır.",
-            "EPG, M3U içindeki tvg-id ile XMLTV channel id değerini eşleştirir. Eşleşme bulunmazsa kanal adıyla eşleştirme yedeği denenir.",
-            "HayalOS kanal, yayın aboneliği veya kullanıcı adı/şifre sağlamaz. Yalnızca erişim iznin olan kaynakları ekle; sağlayıcı ve ağ koşulları oynatmayı etkileyebilir."
         ),
         "Canlı TV oynatıcısı ve kumanda kullanımı" to listOf(
             "Kanalı veya filmi seçerek oynatıcıyı aç. Mobilde video alanına dokunmak, TV'de OK/Enter veya yön tuşları oynatıcı panelini açıp kapatır.",
