@@ -52,7 +52,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private fun isRadioEntry(entry: IptvEntry): Boolean =
-    entry.sourceId.equals("radio-browser", true) || entry.id.startsWith("radio:", true) || entry.group.contains("radyo", true)
+    entry.sourceId.equals("radio-browser", true) || entry.id.startsWith("radio:", true) || entry.group.contains("radyo", true) || entry.group.contains("radio", true)
 
 private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     HOME("Ana panel", Icons.Rounded.Home), LIVE("Kanallar", Icons.Rounded.LiveTv), RADIO("Radyolar", Icons.Rounded.MusicNote), GUIDE("TV Rehberi", Icons.Rounded.Tv),
