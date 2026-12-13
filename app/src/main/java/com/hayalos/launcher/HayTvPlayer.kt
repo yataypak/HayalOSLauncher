@@ -255,6 +255,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 val count = IptvVault.importBackup(context, data, backupPassphrase)
                 sources = IptvVault.load(context)
                 favorites = IptvVault.favorites(context)
+                favoriteOrderKeys = prefs.getString("favorite_order", "").orEmpty().split("\n").filter { it.isNotBlank() }
+                startWithFavorites = prefs.getBoolean("start_with_favorites", false)
                 "$count kaynak ve favoriler geri yüklendi."
             }.getOrElse { it.message ?: "Yedek geri yüklenemedi." }
         }
