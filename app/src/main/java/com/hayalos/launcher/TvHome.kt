@@ -394,16 +394,18 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("☪", color = hues.a, fontSize = if (ultraCompact) 12.sp else 17.sp, fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text("NAMAZ", color = if (focused) hues.a else Color(0xFFBFC8D4), fontSize = if (ultraCompact) 6.sp else 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                    if (!ultraCompact) Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"}  •  ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (narrow) 6.sp else 7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                FocusBox(Modifier.size(if (ultraCompact) 15.dp else 22.dp), RoundedCornerShape(6.dp), onClick = {
-                    adhanEnabled = !adhanEnabled
-                    PrayerPrefs.setEnabled(context, adhanEnabled)
-                }) { toggleFocused ->
-                    Box(Modifier.fillMaxSize().background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                        Text(if (adhanEnabled) "♪" else "×", color = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), fontSize = if (ultraCompact) 10.sp else 13.sp, fontWeight = FontWeight.Black)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("NAMAZ", color = if (focused) hues.a else Color(0xFFBFC8D4), fontSize = if (ultraCompact) 6.sp else 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                        if (!ultraCompact) FocusBox(Modifier.size(18.dp), RoundedCornerShape(5.dp), onClick = {
+                            adhanEnabled = !adhanEnabled
+                            PrayerPrefs.setEnabled(context, adhanEnabled)
+                        }) { toggleFocused ->
+                            Box(Modifier.fillMaxSize().background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                                Text(if (adhanEnabled) "♪" else "×", color = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
                     }
+                    if (!ultraCompact) Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"}  •  ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (narrow) 6.sp else 7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
