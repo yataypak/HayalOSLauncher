@@ -531,24 +531,25 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
         Modifier.fillMaxSize().background(Color.Black).focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
                 when (event.key) {
                     Key.DirectionLeft -> {
-                        if (controlsVisible) moveBrowseChannel(-1)
+                        if (controlsVisible) moveBrowseChannel(-repeatStep)
                         else seekBy(-10_000L)
                         true
                     }
                     Key.DirectionRight -> {
-                        if (controlsVisible) moveBrowseChannel(1)
+                        if (controlsVisible) moveBrowseChannel(repeatStep)
                         else seekBy(10_000L)
                         true
                     }
                     Key.DirectionUp -> {
                         if (controlsVisible) false
-                        else { if (mediaMode == "live") stepChannel(-1) else adjustVolume(.05f); true }
+                        else { if (mediaMode == "live") stepChannel(-repeatStep) else adjustVolume(.05f * repeatStep); true }
                     }
                     Key.DirectionDown -> {
                         if (controlsVisible) false
-                        else { if (mediaMode == "live") stepChannel(1) else adjustVolume(-.05f); true }
+                        else { if (mediaMode == "live") stepChannel(repeatStep) else adjustVolume(-.05f * repeatStep); true }
                     }
                     Key.Enter, Key.DirectionCenter -> {
                         if (controlsVisible) false
