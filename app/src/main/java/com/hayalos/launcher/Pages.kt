@@ -1899,9 +1899,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { ui.system(Settings.ACTION_SETTINGS) }
             },
-            SRow("Proton VPN • Ücretsiz plan", "Ücretsiz planı olan harici VPN uygulaması. Ülke/sunucu erişimi sağlayıcının ücretsiz planına bağlıdır; bağlantı ve hesap işlemleri Proton uygulamasında yapılır.", "Aç / yükle") { openFreeVpnProvider("ch.protonvpn.android", "ch.protonvpn.android") },
-            SRow("Windscribe • Ücretsiz kota", "Ücretsiz hesap/kota koşulları sağlayıcı tarafından belirlenir. VPN bağlantısı Windscribe uygulamasında kurulur.", "Aç / yükle") { openFreeVpnProvider("com.windscribe.vpn", "com.windscribe.vpn") },
-            SRow("hide.me VPN • Ücretsiz plan", "Ücretsiz planın ülke ve veri sınırları sağlayıcıya bağlıdır. Bağlantı hide.me uygulamasında kurulur.", "Aç / yükle") { openFreeVpnProvider("hideme.android.vpn", "hideme.android.vpn") },
+            SRow("HayalOS VPN • Ücretsiz sunucular", "VPN Gate canlı sunucu kataloğu ve HayalOS içine entegre OpenVPN motoru. Ülke seç, ping/hız bilgisine bak ve sistem VPN iznini vererek bağlan.", "VPN'i aç") {
+                runCatching { ctx.startActivity(Intent(ctx, HayalVpnActivity::class.java)) }
+                    .onFailure { Toast.makeText(ctx, "VPN ekranı açılamadı.", Toast.LENGTH_LONG).show() }
+            },
             SRow("Android VPN profilleri", "Kurulu VPN uygulamalarını, etkin bağlantıyı ve sistem VPN profillerini yönet.", "VPN ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) },
             SRow("VPN güvenliği ve gelişmiş seçenekler", "VPN sağlayıcısında Kill Switch, otomatik bağlanma ve uygulama bazlı tünelleme seçeneklerini kontrol et. Bu özellikler sağlayıcı uygulamasına bağlıdır.", "VPN ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) }
         )
