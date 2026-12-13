@@ -455,6 +455,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         } == true && program.startMillis <= System.currentTimeMillis() &&
             program.endMillis > System.currentTimeMillis()
     }
+    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, programs) {
+        val item = currentChannel ?: return@LaunchedEffect
+        val source = sources.firstOrNull { it.id == item.sourceId } ?: return@LaunchedEffect
+        if (source.type == "nexus" && programs.none { hayEpgChannelMatches(it.channelId, item) }) {
+            val channelGuide = runCatching { IptvNexusCatalog.loadChannelEpg(item, source) }.getOrDefault(emptyList())
+            if (channelGuide.isNotEmpty()) {
+                programs = (programs + channelGuide)
+                    .distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
+            }
+        }
+    }
+
     val nextProgram = programs
         .filter { program ->
             isLiveContent && currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true &&
@@ -561,20 +573,26 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     LaunchedEffect(mediaMode, sources) {
         if (mediaMode == "radio") {
             val radioSource = sources.firstOrNull { it.type == "radio-browser" } ?: HAYALOS_BUILTIN_IPTV_SOURCES.last()
-            val directory = runCatching { RadioBrowserCatalog.load() }
-                .getOrDefault(emptyList())
-                .map { it.copy(sourceId = radioSource.id) }
-            if (directory.isNotEmpty()) {
-                val merged = (allEntries.filterNot {
-                    it.sourceId == "radio-browser" || it.sourceId == radioSource.id
-                } + directory).distinctBy { it.sourceId + "|" + it.id }
-                allEntries = merged
-                activeSourceId = radioSource.id
-                programs = emptyList()
-                channels = merged.filter { it.sourceId == radioSource.id && it.kind == "live" && hayIsRadioEntry(it) }
-                if (channels.isNotEmpty()) channelIndex = 0
-            } else {
-                sourceError = "Türkiye radyo kataloğu şu anda alınamadı. İnternet bağlantısını kontrol edip yeniden deneyin."
+            loading = true
+            try {
+                val directory = runCatching { RadioBrowserCatalog.load() }
+                    .getOrDefault(emptyList())
+                    .map { it.copy(sourceId = radioSource.id) }
+                if (directory.isNotEmpty()) {
+                    val merged = (allEntries.filterNot {
+                        it.sourceId == "radio-browser" || it.sourceId == radioSource.id
+                    } + directory).distinctBy { it.sourceId + "|" + it.id }
+                    allEntries = merged
+                    activeSourceId = radioSource.id
+                    programs = emptyList()
+                    sourceError = ""
+                    channels = merged.filter { it.sourceId == radioSource.id && it.kind == "live" && hayIsRadioEntry(it) }
+                    if (channels.isNotEmpty()) channelIndex = 0
+                } else {
+                    sourceError = "Türkiye radyo kataloğu şu anda alınamadı. İnternet bağlantısını kontrol edip yeniden deneyin."
+                }
+            } finally {
+                loading = false
             }
         }
     }
