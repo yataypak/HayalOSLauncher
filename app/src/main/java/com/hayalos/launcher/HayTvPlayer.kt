@@ -970,7 +970,10 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             onDismissRequest = { sourceListDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Kaynak seç", color = Color.White) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (sources.isEmpty()) Text("Henüz kayıtlı kaynak yok.", color = HayTextMuted)
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A))
@@ -1044,7 +1047,18 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { sourceListDialog = false; sourceDialog = true }) { Text("Kaynak ekle") } },
+            confirmButton = { TextButton(onClick = {
+                editingSourceId = ""
+                sourceName = "HayTv Kaynağı"
+                sourceType = "m3u"
+                sourceUrl = ""
+                sourceUsername = ""
+                sourcePassword = ""
+                epgAddress = ""
+                sourceError = ""
+                sourceListDialog = false
+                sourceDialog = true
+            }) { Text("Kaynak ekle") } },
             dismissButton = { TextButton(onClick = { sourceListDialog = false }) { Text("Kapat") } }
         )
         if (sourceDialog) AlertDialog(
