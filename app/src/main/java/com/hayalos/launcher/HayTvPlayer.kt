@@ -2391,7 +2391,11 @@ private fun HayTvMultiViewDialog(
     val slotFocusRequesters = remember { List(4) { FocusRequester() } }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var channelsRestored by remember { mutableStateOf(false) }
-    val mutedSlots = remember { androidx.compose.runtime.mutableStateListOf(false, false, false, false) }
+    val mutedSlots = remember(multiPrefs) {
+        androidx.compose.runtime.mutableStateListOf(*((0..3).map { index ->
+            multiPrefs.getBoolean("slot_muted_$index", false)
+        }).toTypedArray())
+    }
     val slotVolumes = remember(multiPrefs) {
         androidx.compose.runtime.mutableStateListOf(*((0..3).map { index ->
             multiPrefs.getFloat("slot_volume_$index", 1f).coerceIn(0f, 1f)
@@ -2417,6 +2421,11 @@ private fun HayTvMultiViewDialog(
     LaunchedEffect(slotVolumes.toList()) {
         multiPrefs.edit().apply {
             slotVolumes.forEachIndexed { index, volume -> putFloat("slot_volume_$index", volume.coerceIn(0f, 1f)) }
+        }.apply()
+    }
+    LaunchedEffect(mutedSlots.toList()) {
+        multiPrefs.edit().apply {
+            mutedSlots.forEachIndexed { index, muted -> putBoolean("slot_muted_$index", muted) }
         }.apply()
     }
     LaunchedEffect(Unit) {
@@ -2623,6 +2632,15 @@ private fun HayTvMultiViewDialog(
                                                 streamPlayer.setMediaItem(MediaItem.fromUri(retryUrl))
                                                 streamPlayer.playWhenReady = true
                                                 streamPlayer.prepare()
+                                            }
+                                        }
+                                    }
+                                    LaunchedEffect(streamPlayer, appInForeground, tileBuffering) {
+                                        if (streamPlayer != null && entry != null && appInForeground && tileBuffering) {
+                                            delay(45_000L)
+                                            if (appInForeground && tileBuffering &&
+                                                streamPlayer.playbackState == Player.STATE_BUFFERING) {
+                                                tileError = true
                                             }
                                         }
                                     }
