@@ -2389,6 +2389,7 @@ private fun HayTvMultiViewDialog(
     var maximizedSlot by remember { mutableIntStateOf(-1) }
     var focusedSlot by remember { mutableIntStateOf(0) }
     var refreshGeneration by remember { mutableIntStateOf(0) }
+    val slotRefreshGenerations = remember { androidx.compose.runtime.mutableStateListOf(0, 0, 0, 0) }
     val slotFocusRequesters = remember { List(4) { FocusRequester() } }
     val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var channelsRestored by remember { mutableStateOf(false) }
@@ -2556,6 +2557,12 @@ private fun HayTvMultiViewDialog(
                                             }
                                         }
                                         IconButton(
+                                            onClick = { slotRefreshGenerations[slotIndex]++ },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Refresh, "Bu pencerenin yayınını yenile", tint = HayPurpleBright, modifier = Modifier.size(17.dp))
+                                        }
+                                        IconButton(
                                             onClick = { mutedSlots[slotIndex] = !mutedSlots[slotIndex] },
                                             modifier = Modifier.size(30.dp)
                                         ) {
@@ -2624,7 +2631,7 @@ private fun HayTvMultiViewDialog(
                                         modifier = Modifier.fillMaxWidth().height(22.dp),
                                         enabled = focusedSlot == slotIndex
                                     )
-                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex, refreshGeneration) {
+                                    val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex, refreshGeneration, slotRefreshGenerations[slotIndex]) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
                                                 volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
