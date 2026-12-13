@@ -341,7 +341,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
         // Category ribbon.
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = if (wide) 136.dp else 105.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = if (wide) 164.dp else 125.dp)
                 .height(if (wide) 56.dp else 42.dp).clip(RoundedCornerShape(30.dp))
                 .background(Color(0xD9090C12)).border(1.dp, Color.White.copy(.16f), RoundedCornerShape(30.dp))
                 .horizontalScroll(rememberScrollState()).padding(horizontal = if (wide) 12.dp else 6.dp),
@@ -366,7 +366,7 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
 
         // Eight channel cards, with neon outline for the selected stream.
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = if (wide) 72.dp else 55.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = if (wide) 68.dp else 54.dp)
                 .height(cardHeight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)
