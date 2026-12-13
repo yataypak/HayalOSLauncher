@@ -29,8 +29,6 @@ import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
@@ -61,7 +59,6 @@ internal data class HayalUpdateCheck(
 
 internal object HayalUpdateManager {
     private const val PREFS = "hayalos_update"
-    private const val API_URL = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases?per_page=100&page="
     private const val MAX_APK_BYTES = 350L * 1024L * 1024L
     private const val MAX_CATALOG_BYTES = 8 * 1024 * 1024
     private const val WORK_NAME = "hayalos_update_check_v2"
@@ -70,7 +67,6 @@ internal object HayalUpdateManager {
     private const val LEGACY_STARTUP_WORK_NAME = "hayalos_github_release_watch_startup"
     private const val NOTIFICATION_CHANNEL = "hayalos_updates_v2"
     private const val INSTALL_NOTIFICATION_CHANNEL = "hayalos_install_v2"
-    private val installMutex = Mutex()
     private val allowedIntervals = setOf(15, 30, 60, 180, 360, 720, 1440)
 
     fun compareVersions(left: String, right: String): Int {
