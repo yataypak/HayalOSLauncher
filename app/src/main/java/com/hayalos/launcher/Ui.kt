@@ -128,6 +128,8 @@ object FocusAppearanceState {
         private set
     var scale by mutableStateOf(1)
         private set
+    var speed by mutableStateOf(1)
+        private set
     private var initialized = false
 
     fun initialize(context: Context) {
@@ -136,6 +138,7 @@ object FocusAppearanceState {
         style = prefs.getInt("style", 0).coerceIn(0, 2)
         intensity = prefs.getInt("intensity", 1).coerceIn(0, 2)
         scale = prefs.getInt("scale", 1).coerceIn(0, 2)
+        speed = prefs.getInt("speed", 1).coerceIn(0, 2)
         initialized = true
     }
 
@@ -147,16 +150,18 @@ object FocusAppearanceState {
             "style" -> style = safeValue
             "intensity" -> intensity = safeValue
             "scale" -> scale = safeValue
+            "speed" -> speed = safeValue
         }
         initialized = true
     }
 
     fun reset(context: Context) {
         val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
-        prefs.edit().putInt("style", 0).putInt("intensity", 1).putInt("scale", 1).apply()
+        prefs.edit().putInt("style", 0).putInt("intensity", 1).putInt("scale", 1).putInt("speed", 1).apply()
         style = 0
         intensity = 1
         scale = 1
+        speed = 1
         initialized = true
     }
 }
@@ -183,7 +188,9 @@ fun FocusBox(
     val focusStyle = FocusAppearanceState.style
     val focusIntensity = FocusAppearanceState.intensity
     val grow = listOf(1.00f, 1.025f, 1.05f)[FocusAppearanceState.scale]
-    val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 150 else 110), label = "focusScale")
+    val focusMotionDuration = if (isTvOs) listOf(110, 160, 220)[FocusAppearanceState.speed]
+        else listOf(75, 115, 175)[FocusAppearanceState.speed]
+    val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
     val focusAlpha = listOf(0.12f, 0.20f, 0.28f)[focusIntensity]
     val fill = when {
         focused && focusStyle == 1 -> h.a.copy(alpha = focusAlpha)
