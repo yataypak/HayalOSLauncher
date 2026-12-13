@@ -1636,9 +1636,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Row(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.09f)
-                    .height(cardHeight).focusGroup(),
+                    .height(if (wide) 66.dp else 54.dp).horizontalScroll(rememberScrollState()).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 3.dp else 2.dp)
             ) {
                 IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
                     Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
@@ -1650,12 +1650,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     var remoteFocused by remember(entry.id) { mutableStateOf(false) }
                     Column(
                         Modifier.then(if (absoluteIndex == firstVisibleChannel) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
-                            .weight(1f).fillMaxHeight().shadow(if (selected || remoteFocused) 14.dp else 0.dp, RoundedCornerShape(15.dp))
+                            .width(if (wide) 66.dp else 54.dp).fillMaxHeight().shadow(if (selected || remoteFocused) 8.dp else 0.dp, RoundedCornerShape(9.dp))
                             .clip(RoundedCornerShape(15.dp))
                             .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0xC90A0C12))
                             .border(if (remoteFocused) 2.dp else if (selected) 2.dp else 1.dp, if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
                             .onFocusChanged { remoteFocused = it.isFocused; if (it.isFocused) browseChannelIndex = absoluteIndex }
-                            .clickable { selectChannel(absoluteIndex) }.focusable().padding(6.dp),
+                            .clickable { selectChannel(absoluteIndex) }.focusable().padding(3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
