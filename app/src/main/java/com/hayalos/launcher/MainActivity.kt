@@ -611,6 +611,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "haytv" -> HayTvPlayerPage { page = "home" }
+                "haytv-web" -> HayTvWebBrowserPage { page = "home" }
                 "permissions" -> PermissionCenterPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
