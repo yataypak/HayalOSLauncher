@@ -2885,9 +2885,11 @@ private fun HayTvMultiViewDialog(
                                                             DropdownMenuItem(
                                                                 text = { Text("Altyazı kapalı") },
                                                                 onClick = {
-                                                                    streamPlayer?.trackSelectionParameters = streamPlayer!!.trackSelectionParameters
-                                                                        .buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                                                                        .clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+                                                                    streamPlayer?.let { active ->
+                                                                        active.trackSelectionParameters = active.trackSelectionParameters
+                                                                            .buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                                                                            .clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+                                                                    }
                                                                     trackMenuType = C.TRACK_TYPE_UNKNOWN
                                                                 }
                                                             )
