@@ -522,6 +522,95 @@ internal object IptvVault {
             .edit().putString(DATA, seal(array.toString())).apply()
     }
 
+    /**
+     * Portable, password-protected backup. Unlike Android Keystore ciphertext, this
+     * envelope can be restored on another device. Source credentials are encrypted
+     * with a passphrase-derived AES-256 key and authenticated with GCM.
+     */
+    fun exportBackup(context: Context, passphrase: String): String {
+        require(passphrase.length >= 8) { "Yedek parolası en az 8 karakter olmalı." }
+        val sourceArray = JSONArray()
+        load(context).forEach { source ->
+            if (source.type == "file" && source.address.startsWith("content://")) return@forEach
+            sourceArray.put(JSONObject()
+                .put("id", source.id).put("name", source.name).put("type", source.type)
+                .put("address", source.address).put("username", source.username)
+                .put("password", source.password).put("epgUrl", source.epgUrl)
+                .put("userAgent", source.userAgent).put("referer", source.referer)
+                .put("customHeaders", source.customHeaders).put("timeoutSeconds", source.timeoutSeconds))
+        }
+        val payload = JSONObject()
+            .put("sources", sourceArray)
+            .put("favorites", JSONArray(favorites(context).toList()))
+            .put("createdAt", System.currentTimeMillis())
+            .toString()
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
+        val spec = PBEKeySpec(passphrase.toCharArray(), salt, 210_000, 256)
+        val rawKey = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        spec.clearPassword()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(rawKey, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+        val encrypted = cipher.doFinal(payload.toByteArray(Charsets.UTF_8))
+        return JSONObject()
+            .put("format", "haytv-encrypted-backup")
+            .put("version", 1)
+            .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+            .put("data", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .toString(2)
+    }
+
+    fun importBackup(context: Context, backup: String, passphrase: String): Int {
+        require(passphrase.length >= 8) { "Yedek parolası en az 8 karakter olmalı." }
+        val envelope = JSONObject(backup)
+        require(envelope.optString("format") == "haytv-encrypted-backup" && envelope.optInt("version") == 1) {
+            "Bu dosya desteklenen bir HayTv yedeği değil."
+        }
+        val salt = Base64.decode(envelope.getString("salt"), Base64.NO_WRAP)
+        val iv = Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)
+        val encrypted = Base64.decode(envelope.getString("data"), Base64.NO_WRAP)
+        require(salt.size == 16 && iv.size == 12 && encrypted.size in 17..(8 * 1024 * 1024)) {
+            "Yedek dosyasının boyutu veya şifreleme bilgisi geçersiz."
+        }
+        val spec = PBEKeySpec(passphrase.toCharArray(), salt, 210_000, 256)
+        val rawKey = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        spec.clearPassword()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(rawKey, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+        val payload = JSONObject(cipher.doFinal(encrypted).toString(Charsets.UTF_8))
+        val array = payload.optJSONArray("sources") ?: JSONArray()
+        val restored = buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val type = item.optString("type")
+                val address = item.optString("address")
+                if (type !in setOf("m3u", "url", "xtream", "stremio", "json", "file")) continue
+                if (address.isBlank() || (type == "file" && address.startsWith("content://"))) continue
+                add(IptvSource(
+                    id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                    name = item.optString("name").ifBlank { "İçe aktarılan kaynak" },
+                    type = type, address = address, username = item.optString("username"),
+                    password = item.optString("password"), epgUrl = item.optString("epgUrl"),
+                    userAgent = item.optString("userAgent"), referer = item.optString("referer"),
+                    customHeaders = item.optString("customHeaders"),
+                    timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60)
+                ))
+            }
+        }
+        require(restored.isNotEmpty() || array.length() == 0) { "Yedekte aktarılabilir kaynak bulunamadı." }
+        val merged = (load(context) + restored).associateBy { it.id }.values.toList()
+        save(context, merged)
+        val incomingFavorites = payload.optJSONArray("favorites") ?: JSONArray()
+        val currentFavorites = favorites(context).toMutableSet()
+        for (i in 0 until incomingFavorites.length()) {
+            incomingFavorites.optString(i).takeIf { it.isNotBlank() && it.length <= 1024 }?.let(currentFavorites::add)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet("favorites", currentFavorites).apply()
+        return restored.size
+    }
+
     fun favorites(context: Context): Set<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet("favorites", emptySet()).orEmpty().toSet()
