@@ -215,6 +215,8 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     var settingsDialog by remember { mutableStateOf(false) }
     var quickMenuDialog by remember { mutableStateOf(false) }
     var backupDialog by remember { mutableStateOf(false) }
+    var multiViewDialog by remember { mutableStateOf(false) }
+    var resumeAfterMultiView by remember { mutableStateOf(false) }
     var backupPassphrase by remember { mutableStateOf("") }
     var backupStatus by remember { mutableStateOf("") }
     var channelRailVertical by remember { mutableStateOf(prefs.getBoolean("channel_rail_vertical", false)) }
@@ -715,9 +717,9 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
     }
 
     // Oynatma sürerken arayüz kendiliğinden gizlenir; kullanıcı etkileşimi tekrar gösterir.
-    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceCenterVisible, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, isPlaying, loading, sourceDialog, sourceCenterVisible, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, infoDialog, historyDialog, pinDialog, pinSetupDialog, multiViewDialog) {
         if (controlsVisible && isPlaying && !loading &&
-            !sourceDialog && !sourceCenterVisible && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !quickMenuDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog
+            !sourceDialog && !sourceCenterVisible && !sourceListDialog && !searchDialog && !epgDialog && !settingsDialog && !quickMenuDialog && !infoDialog && !historyDialog && !pinDialog && !pinSetupDialog && !multiViewDialog
         ) {
             delay(5_000L)
             controlsVisible = false
@@ -1136,6 +1138,14 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                 )
             )
             Text("${(volume * 100).toInt()}%", color = Color.White, fontSize = if (wide) 11.sp else 8.sp)
+            if (mediaMode == "live") RailAction(Icons.Rounded.ViewQuilt, "Çoklu ekran", wide) {
+                val liveEntries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+                if (liveEntries.size >= 2) {
+                    resumeAfterMultiView = player.isPlaying
+                    player.pause()
+                    multiViewDialog = true
+                } else playbackError = "Çoklu ekran için en az iki canlı kanal gerekli."
+            }
             RailAction(Icons.Rounded.Star, "Favori", wide) {
                 currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) }
             }
@@ -1738,6 +1748,15 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
             } },
             confirmButton = { TextButton(onClick = { quickMenuDialog = false }) { Text("Kapat") } }
         )
+        if (multiViewDialog) HayTvMultiViewDialog(
+            entries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() },
+            initialEntry = currentChannel?.takeIf { it.kind == "live" },
+            onClose = {
+                multiViewDialog = false
+                if (resumeAfterMultiView) player.play()
+                resumeAfterMultiView = false
+            }
+        )
         if (backupDialog) AlertDialog(
             onDismissRequest = { backupDialog = false; backupStatus = "" },
             containerColor = Color(0xFF171522),
@@ -1996,4 +2015,104 @@ private fun RailAction(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 private fun timeLabel(milliseconds: Long): String {
     val total = (milliseconds / 1000L).coerceAtLeast(0L)
     return String.format(Locale.getDefault(), "%02d:%02d", total / 60L, total % 60L)
+}
+ 
+@Composable
+private fun HayTvMultiViewDialog(
+    entries: List<IptvEntry>,
+    initialEntry: IptvEntry?,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    var slotCount by remember { mutableIntStateOf(4) }
+    val selectedIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    LaunchedEffect(entries, initialEntry?.id) {
+        selectedIds.clear()
+        val ordered = (listOfNotNull(initialEntry?.id) + entries.map { it.id }).distinct()
+        selectedIds.addAll(ordered.take(4))
+        while (selectedIds.size < 4) selectedIds.add(entries.getOrNull(selectedIds.size)?.id.orEmpty())
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = Color(0xFF070910)) {
+            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("HAYTV • ÇOKLU EKRAN", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text("Birden fazla canlı yayın aynı anda oynatılır; performans ve internet hızına bağlıdır.", color = Color(0xFFB8BDCE), fontSize = 10.sp)
+                    }
+                    FilterChip(selected = slotCount == 2, onClick = { slotCount = 2 }, label = { Text("2 ekran") })
+                    Spacer(Modifier.width(6.dp))
+                    FilterChip(selected = slotCount == 4, onClick = { slotCount = 4 }, label = { Text("4 ekran") })
+                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
+                }
+                Spacer(Modifier.height(8.dp))
+                for (rowIndex in 0 until (if (slotCount == 2) 1 else 2)) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (columnIndex in 0..1) {
+                            val slotIndex = rowIndex * 2 + columnIndex
+                            if (slotCount == 2 && columnIndex == 1) {
+                                Spacer(Modifier.weight(1f))
+                            } else {
+                                key(slotIndex) {
+                                    val selectedId = selectedIds.getOrNull(slotIndex).orEmpty()
+                                    val entry = entries.firstOrNull { it.id == selectedId } ?: entries.getOrNull(slotIndex)
+                                    var menuOpen by remember { mutableStateOf(false) }
+                                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF151927)).border(1.dp, Color.White.copy(.15f), RoundedCornerShape(12.dp))
+                                        .padding(6.dp)) {
+                                        Box {
+                                            Row(Modifier.fillMaxWidth().clickable { menuOpen = true }.padding(5.dp),
+                                                verticalAlignment = Alignment.CenterVertically) {
+                                                Text((slotIndex + 1).toString() + ". " + (entry?.name ?: "Kanal seç"),
+                                                    color = Color.White, modifier = Modifier.weight(1f), maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                                                Icon(Icons.Rounded.ExpandMore, null, tint = Color.White)
+                                            }
+                                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                                entries.take(250).forEach { candidate ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(candidate.name, maxLines = 1) },
+                                                        onClick = {
+                                                            while (selectedIds.size <= slotIndex) selectedIds.add("")
+                                                            selectedIds[slotIndex] = candidate.id
+                                                            menuOpen = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        val streamPlayer = remember(entry?.streamUrl) {
+                                            entry?.let {
+                                                ExoPlayer.Builder(context).build().apply {
+                                                    setMediaItem(MediaItem.fromUri(it.streamUrl))
+                                                    playWhenReady = true
+                                                    prepare()
+                                                }
+                                            }
+                                        }
+                                        DisposableEffect(streamPlayer) {
+                                            onDispose { streamPlayer?.release() }
+                                        }
+                                        AndroidView(
+                                            factory = { viewContext ->
+                                                PlayerView(viewContext).apply {
+                                                    this.player = streamPlayer
+                                                    useController = false
+                                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                                                }
+                                            },
+                                            update = { it.player = streamPlayer },
+                                            modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (rowIndex == 0 && slotCount == 4) Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+    }
 }
