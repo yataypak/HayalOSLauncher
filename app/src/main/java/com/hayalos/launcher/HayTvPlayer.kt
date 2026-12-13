@@ -1620,7 +1620,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Icon(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", tint = Color.White, modifier = Modifier.size(if (wide) 25.dp else 19.dp))
                 }
                 PlayerBottomControls(
-                    wide = wide, volume = volume, speed = playbackSpeed,
+                    wide = wide, modifier = Modifier.weight(1f), volume = volume, speed = playbackSpeed,
                     onVolumeChange = { volume = it; player.volume = it },
                     onMultiView = { },
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
