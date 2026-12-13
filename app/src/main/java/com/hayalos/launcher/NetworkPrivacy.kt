@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -167,9 +168,20 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
         }
         Button(
             onClick = {
-                copyDnsHost(context, selectedHost)
-                if (Build.VERSION.SDK_INT >= 28) openNetworkSettings(context, "android.settings.PRIVATE_DNS_SETTINGS", Settings.ACTION_WIFI_SETTINGS)
-                else openNetworkSettings(context, Settings.ACTION_WIFI_SETTINGS)
+                val canWriteSecureSettings = Build.VERSION.SDK_INT >= 28 &&
+                    context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
+                val applied = if (canWriteSecureSettings) runCatching {
+                    Settings.Global.putString(context.contentResolver, "private_dns_mode", "hostname")
+                    Settings.Global.putString(context.contentResolver, "private_dns_specifier", selectedHost)
+                    true
+                }.getOrDefault(false) else false
+                if (applied) {
+                    Toast.makeText(context, "Özel DNS etkinleştirildi: $selectedHost", Toast.LENGTH_LONG).show()
+                } else {
+                    copyDnsHost(context, selectedHost)
+                    if (Build.VERSION.SDK_INT >= 28) openNetworkSettings(context, "android.settings.PRIVATE_DNS_SETTINGS", Settings.ACTION_WIFI_SETTINGS)
+                    else openNetworkSettings(context, Settings.ACTION_WIFI_SETTINGS)
+                }
             },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = theme.hues.a, contentColor = Color.White)
@@ -190,6 +202,6 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text("VPN PROFİLLERİNİ YÖNET", fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Not: DNS profilleri ücretsiz DNS-over-TLS sağlayıcılarının adresleridir. HayalOS, sistem izni olmadan cihazın DNS ayarını sessizce değiştirmez; etkinleştirme Android'in kendi onaylı ayar ekranında yapılır.", color = Ink.muted, fontSize = 9.sp)
+        Text("Not: DNS profilleri ücretsiz DNS-over-TLS sağlayıcılarının adresleridir. WRITE_SECURE_SETTINGS izni daha önce ADB ile verilmişse HayalOS DNS'i doğrudan uygular; izin yoksa Android'in Özel DNS ekranını açar.", color = Ink.muted, fontSize = 9.sp)
     }
 }
