@@ -2603,7 +2603,11 @@ private fun HayTvMultiViewDialog(
                                             Icon(Icons.Rounded.Refresh, "Bu pencerenin yayınını yenile", tint = HayPurpleBright, modifier = Modifier.size(17.dp))
                                         }
                                         IconButton(
-                                            onClick = { mutedSlots[slotIndex] = !mutedSlots[slotIndex] },
+                                            onClick = {
+                                                focusedSlot = slotIndex
+                                                mutedSlots[slotIndex] = !mutedSlots[slotIndex]
+                                                slotFocusRequesters[slotIndex].requestFocus()
+                                            },
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Icon(
@@ -2667,7 +2671,10 @@ private fun HayTvMultiViewDialog(
                                     }
                                     Slider(
                                         value = slotVolumes[slotIndex],
-                                        onValueChange = { slotVolumes[slotIndex] = it },
+                                        onValueChange = {
+                                            focusedSlot = slotIndex
+                                            slotVolumes[slotIndex] = it
+                                        },
                                         modifier = Modifier.fillMaxWidth().height(22.dp),
                                         enabled = focusedSlot == slotIndex
                                     )
