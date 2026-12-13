@@ -1586,6 +1586,39 @@ fun HayTvPlayerPage(onBack: () -> Unit) {
                         })
                     }
                 }
+                Text("Favori kanal sıralaması", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                val favoriteSettingsEntries = channels.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) }
+                if (favoriteSettingsEntries.isEmpty()) {
+                    Text("Bu kategoride henüz favori kanal yok.", color = HayTextMuted, fontSize = 11.sp)
+                }
+                favoriteSettingsEntries.take(12).forEach { entry ->
+                    val key = entry.sourceId + "|" + entry.id
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.name, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
+                        IconButton(onClick = {
+                            val order = favoriteSettingsEntries.map { it.sourceId + "|" + it.id }.toMutableList()
+                            val index = order.indexOf(key)
+                            if (index > 0) {
+                                val previous = order[index - 1]
+                                order[index - 1] = order[index]
+                                order[index] = previous
+                                favoriteOrderKeys = order
+                                prefs.edit().putString("favorite_order", order.joinToString("\\n")).apply()
+                            }
+                        }) { Icon(Icons.Rounded.ArrowUpward, "Yukarı taşı", tint = Color.White) }
+                        IconButton(onClick = {
+                            val order = favoriteSettingsEntries.map { it.sourceId + "|" + it.id }.toMutableList()
+                            val index = order.indexOf(key)
+                            if (index >= 0 && index < order.lastIndex) {
+                                val next = order[index + 1]
+                                order[index + 1] = order[index]
+                                order[index] = next
+                                favoriteOrderKeys = order
+                                prefs.edit().putString("favorite_order", order.joinToString("\\n")).apply()
+                            }
+                        }) { Icon(Icons.Rounded.ArrowDownward, "Aşağı taşı", tint = Color.White) }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (sleepTimerMinutes == 0) "Uyku zamanlayıcısı: Kapalı" else "Uyku zamanlayıcısı: ${sleepTimerMinutes} dk", color = Color.White, modifier = Modifier.weight(1f))
                     listOf(0, 15, 30, 60, 90).forEach { minutes ->
