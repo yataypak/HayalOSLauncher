@@ -5210,3 +5210,15 @@ internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): Lis
 /** HayTv Player için XMLTV program rehberi yükleyicisi. */
 internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =
     IptvRepository.loadEpg(source)
+
+/** HayTv Player için Xtream sezon/bölüm kataloğu. */
+internal suspend fun loadHayTvEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadEpisodes(source, series.seriesId)
+
+/** HayTv Player için Stremio dizi bölüm kataloğu. */
+internal suspend fun loadHayTvStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadStremioEpisodes(source, series)
+
+/** HayTv Player için Stremio film/bölüm akış çözümleyicisi. */
+internal suspend fun resolveHayTvStream(source: IptvSource, entry: IptvEntry): IptvEntry =
+    IptvRepository.resolveStremioStream(source, entry)
