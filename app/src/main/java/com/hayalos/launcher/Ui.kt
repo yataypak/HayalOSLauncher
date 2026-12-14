@@ -173,6 +173,7 @@ fun FocusBox(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
     selected: Boolean = false,
+    showFocusBorder: Boolean = true,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     content: @Composable BoxScope.(Boolean) -> Unit
@@ -226,7 +227,7 @@ fun FocusBox(
             .clip(surfaceShape)
             .background(fillBrush)
             .border(
-                if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp,
+                if (showFocusBorder) { if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp } else 0.dp,
                 if (focused) {
                     val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
                     if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = focusBorderAlpha)
