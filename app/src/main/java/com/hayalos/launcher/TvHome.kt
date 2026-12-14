@@ -222,12 +222,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
     val context = LocalContext.current
+    ClockAppearancePrefs.load(context)
     val now = rememberNow(1000L)
     val weather = ui.live.weather
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
-    val dayText = remember(now) { SimpleDateFormat("EEEE", Locale("tr")).format(Date(now)).replaceFirstChar { it.uppercase(Locale("tr")) } }
-    val dateText = remember(now) { SimpleDateFormat("d MMMM", Locale("tr")).format(Date(now)) }
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
     val prayerValue = nextPrayer?.let {
         if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
@@ -241,6 +240,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         compact -> listOf(62.dp, 78.dp, 82.dp, 72.dp)
         else -> listOf(76.dp, 96.dp, 98.dp, 82.dp)
     }
+    val clockWidth = if (ClockAppearancePrefs.style.intValue in 10..39) maxOf(widths[3], 56.dp) else widths[3]
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
     LaunchedEffect(showWeatherForecast) {
         if (showWeatherForecast && ui.live.weather == null) {
@@ -390,7 +390,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 }
             }
         }
-        FocusBox(Modifier.width(widths[3]).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme,
+        FocusBox(Modifier.width(clockWidth).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme,
             onLongClick = { showClockAppearance = true }, onClick = { }) { focused ->
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                 .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))),
