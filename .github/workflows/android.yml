@@ -2,7 +2,7 @@ name: HayalOS
 
 on:
   push:
-    branches: [ "4.2.0", "fix/**" ]
+    branches: [ "**" ]
     paths:
       - "app/**"
       - "updater/**"
@@ -17,8 +17,8 @@ on:
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
-# All branches can touch the moving debug alias; use one repository-wide lock.
-# Stable latest is published only from 4.2.0 (see the publish-step guards below).
+# Every branch can publish a verified signed APK. The repository-wide lock ensures
+# the newest successful branch build wins the moving latest/latest-debug aliases.
 concurrency:
   group: hayalos-publish-global
   cancel-in-progress: false
@@ -241,7 +241,7 @@ jobs:
           retention-days: 30
 
       - name: Publish signed build for optional in-app update
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/4.2.0' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -289,7 +289,7 @@ jobs:
           exit 0
 
       - name: Update permanent latest signed APK link
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/4.2.0' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
