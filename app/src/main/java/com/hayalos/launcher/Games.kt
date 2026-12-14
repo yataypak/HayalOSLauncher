@@ -851,14 +851,13 @@ private fun GameBackgammon(onExit: () -> Unit) {
     }
     fun selectPoint(point: Int, count: Int) {
         if (finished || dice.isEmpty() || used.size == dice.size) return
-        if (barCount > 0) {
-            selectedPoint = -2
-            status = "Önce bardaki pulunu oyuna sokmalısın."
-            return
-        }
         if (selectedPoint == -2) {
             val d = dice.indices.firstOrNull { it !in used && destination(-2, dice[it]) == point }
             if (d != null) move(-2, point, d)
+        } else if (barCount > 0) {
+            selectedPoint = -2
+            status = "Önce bardaki pulunu oyuna sokmalısın."
+            return
         } else if (selectedPoint == -1) {
             if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
         } else if (selectedPoint == point) selectedPoint = -1
