@@ -1413,18 +1413,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .height(topBarHeight),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(if (wide) 50.dp else 34.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(if (wide) 25.dp else 17.dp), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright,
-                    modifier = Modifier.size(if (wide) 50.dp else 34.dp))
+                    modifier = Modifier.size(if (wide) 25.dp else 17.dp))
             }
-            Spacer(Modifier.width(if (wide) 9.dp else 5.dp))
-            Column(verticalArrangement = Arrangement.spacedBy((-3).dp)) {
+            Spacer(Modifier.width(if (wide) 6.dp else 4.dp))
+            Column(verticalArrangement = Arrangement.spacedBy((-2).dp)) {
                 Text("HAYALOS", color = Color.White,
-                    fontSize = if (wide) 24.sp else 15.sp,
-                    fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f),
-                    fontSize = if (wide) 11.sp else 7.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    fontSize = if (wide) 16.sp else 10.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = .7.sp)
+                Text("TV • FİLM • DİZİ", color = Color.White.copy(.78f),
+                    fontSize = if (wide) 8.sp else 6.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
             }
         }
 
@@ -2791,23 +2791,24 @@ private fun PlayerBottomControls(
     live: Boolean = true
 ) {
     Row(
-        modifier,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(if (wide) 7.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect, Modifier.weight(1f))
-        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite, Modifier.weight(1f))
-        PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles, Modifier.weight(1f))
-        PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio, Modifier.weight(1f))
-        PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed, modifier = Modifier.weight(1f))
-        PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality, Modifier.weight(1f))
-        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip, Modifier.weight(1f))
-        PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo, Modifier.weight(1f))
-        PlayerBottomIcon(Icons.Rounded.List, "Kanal / içerik listesi", wide, onLibrary, Modifier.weight(1f))
+        // Yardımcı kontroller: yayın bilgisi ve kişisel seçimler önce, araçlar en sonda.
+        if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "TV / yayın akışı", wide, onEpg)
+        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
+        PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect)
+        PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
+        PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
+        PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
+        PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
+        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip)
+        PlayerBottomIcon(Icons.Rounded.List, "Kütüphane / kanal listesi", wide, onLibrary)
         PlayerBottomIcon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-            if (locked) "Kontrol kilidini aç" else "Kontrolleri kilitle", wide, onLock, Modifier.weight(1f))
-        if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "TV / yayın akışı", wide, onEpg, Modifier.weight(1f))
-        PlayerBottomIcon(Icons.Rounded.Settings, "Araçlar ve ayarlar", wide, onSettings, Modifier.weight(1f))
+            if (locked) "Kontrol kilidini aç" else "Kontrolleri kilitle", wide, onLock)
+        PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
+        PlayerBottomIcon(Icons.Rounded.Settings, "Araçlar ve ayarlar", wide, onSettings)
     }
 }
 
@@ -2890,8 +2891,8 @@ private fun PlayerBottomIcon(
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
-    val size = if (wide) 23.dp else 18.dp
-    val shape = RoundedCornerShape(8.dp)
+    val size = if (wide) 28.dp else 23.dp
+    val shape = RoundedCornerShape(9.dp)
     Box(
         modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
@@ -2904,7 +2905,7 @@ private fun PlayerBottomIcon(
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, description, tint = Color.White,
-            modifier = Modifier.size(if (wide) 14.dp else 11.dp))
+            modifier = Modifier.size(if (wide) 18.dp else 14.dp))
     }
 }
 
