@@ -313,7 +313,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             }
         }
     }
-    if (showClockAppearance) ClockAppearanceDialog { showClockAppearance = false }
+    if (showClockAppearance) ClockAppearanceDialog(ui) { showClockAppearance = false }
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
