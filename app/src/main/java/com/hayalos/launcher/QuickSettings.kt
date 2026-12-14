@@ -57,6 +57,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -136,7 +138,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
             val panelMaxHeight = ((maxHeight - 32.dp).coerceAtLeast(200.dp) * 0.56f).coerceAtLeast(190.dp)
             Column(
                 Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).fillMaxWidth(0.56f).widthIn(max = 320.dp)
-                    .heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState())
+                    .heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState()).focusRestorer().focusGroup()
                     .clip(RoundedCornerShape(24.dp)).background(themeColor(Color(0xF0121A2E), LocalTheme.current))
                     .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = 0.7f), h.b.copy(alpha = 0.4f))), RoundedCornerShape(24.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
