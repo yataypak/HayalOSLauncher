@@ -536,9 +536,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         noteEdit -> noteEdit = false
                         quick -> quick = false
                         sheet != null -> sheet = null
-                        page == "home" -> page = "control"
-                        page == "control" -> page = "home"
-                        // Diğer ekranlarda Menu tuşu FocusBox uzun basma davranışına ulaşabilsin.
+                        page == "home" -> { appsTab = "Tümü"; page = "apps" }
+                        page == "apps" -> page = "home"
+                        // MENU ana ekranda HayalOS uygulama çekmecesini açar.
+                        // Diğer sayfalarda tuşun yerel davranışı (ör. oynatıcı menüsü) korunur.
                         else -> return@onPreviewKeyEvent false
                     }
                     true
