@@ -938,9 +938,8 @@ internal fun LiveTvExperience(
                                     Text("${readyItems.size} sonuç", color = mutedText, fontSize = 8.sp)
                                 }
                                 LazyVerticalGrid(
-                                    modifier = Modifier.focusRestorer(),
                                     columns = GridCells.Adaptive(if (compact) 145.dp else 218.dp),
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(),
                                     contentPadding = PaddingValues(3.dp),
                                     verticalArrangement = Arrangement.spacedBy(9.dp),
                                     horizontalArrangement = Arrangement.spacedBy(9.dp)
