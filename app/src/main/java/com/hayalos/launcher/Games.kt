@@ -271,9 +271,28 @@ fun GamesPage(onBack: () -> Unit) {
                     items(visibleGames, key = { it.id }) { game ->
                         FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 1200) 1.34f else if (screenWidth >= 900) 1.42f else 1.28f),
                             RoundedCornerShape(18.dp), onClick = {
-                                selected = game.id
-                                lastPlayedGameId = game.id
-                                gamePrefs.edit().putString("last_played_game", game.id).apply()
+                                when (game.id) {
+                                    "retro_redox" -> launchRetroCompanion(
+                                        context,
+                                        "io.github.byredoxxx.redoxgaming",
+                                        "https://github.com/ByReDoxXx/redox-gaming/releases"
+                                    )
+                                    "retro_lemuroid" -> launchRetroCompanion(
+                                        context,
+                                        "com.swordfish.lemuroid",
+                                        "https://f-droid.org/packages/com.swordfish.lemuroid/"
+                                    )
+                                    "retro_picoplay" -> launchRetroCompanion(
+                                        context,
+                                        "com.birth1mark.picoplay.full",
+                                        "https://github.com/birth1mark/picoplay-android/releases"
+                                    )
+                                    else -> {
+                                        selected = game.id
+                                        lastPlayedGameId = game.id
+                                        gamePrefs.edit().putString("last_played_game", game.id).apply()
+                                    }
+                                }
                             }) { focused ->
                             Box(
                                 Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
