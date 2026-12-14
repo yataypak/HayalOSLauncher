@@ -2547,11 +2547,31 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             } },
             dismissButton = { TextButton(onClick = { backupDialog = false; backupStatus = "" }) { Text("Kapat") } }
         )
-        if (settingsDialog) AlertDialog(
-            onDismissRequest = { settingsDialog = false }, containerColor = Color(0xFF171522),
-            title = { Text("Player ayarları", color = Color.White) },
-            text = { Column(
-                Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).onPreviewKeyEvent { event ->
+        if (settingsDialog) Dialog(
+            onDismissRequest = { settingsDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                Modifier.fillMaxWidth(.97f).fillMaxHeight(.94f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xF02A3548), Color(0xF0182435), Color(0xF0101928))))
+                    .border(1.dp, Brush.linearGradient(listOf(Color(0x887F9FC4), Color(0x447D8EAA), Color(0x665C79A0))), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 22.dp, vertical = 16.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("PLAYER AYARLARI", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text("Oynatma • Kumanda • Görünüm • Kişiselleştirme", color = Color(0xFFB7C6D9), fontSize = 11.sp)
+                    }
+                    IconButton(onClick = { settingsDialog = false }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Ayarları kapat", tint = Color.White)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x667E9AB8), Color.Transparent))))
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).onPreviewKeyEvent { event ->
                     val captureAction = keyCaptureAction
                     if (event.type == KeyEventType.KeyDown && captureAction != null) {
                         remoteKeyMappings = remoteKeyMappings.filterValues { it != event.nativeKeyEvent.keyCode } + (captureAction to event.nativeKeyEvent.keyCode)
@@ -2717,9 +2737,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }
                 }
                 TextButton(onClick = { pinInput = ""; pinError = ""; pinSetupDialog = true }) { Text("Ebeveyn PIN'ini ayarla / değiştir") }
-            } },
-            confirmButton = { TextButton(onClick = { settingsDialog = false }) { Text("Kapat") } }
-        )
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .10f)))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Değişiklikler otomatik kaydedilir", color = Color(0xFFAAB9CC), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { settingsDialog = false }) { Text("TAMAM", color = Color(0xFFC5D8F2), fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
         if (infoDialog) AlertDialog(
             onDismissRequest = { infoDialog = false }, containerColor = Color(0xFF171522),
             title = { Text(
