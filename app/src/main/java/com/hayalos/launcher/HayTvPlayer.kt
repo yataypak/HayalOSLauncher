@@ -2259,10 +2259,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { toolsDrawer = false }.focusProperties { canFocus = false })
                 Column(
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        .width(if (wide) 330.dp else 278.dp)
+                        .width(minOf(maxWidth * .90f, (if (wide) 330.dp else 278.dp) * uiScale))
                         .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
-                        .background(Color(0xFF11131F))
-                        .border(1.dp, Color.White.copy(.12f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xF02B1D45), Color(0xF00D1320), Color(0xF01B1630))))
+                        .border(1.2.dp, HayPurpleBright.copy(.48f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                        .shadow(18.dp, RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                         .padding(horizontal = 15.dp, vertical = 14.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2281,7 +2282,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 modifier = Modifier.fillMaxWidth()
                                     .then(if (title == "Kaynak seç") Modifier.focusRequester(toolsFirstFocusRequester) else Modifier)
                                     .onFocusChanged { focused = it.isFocused }
-                                    .border(if (focused) 1.5.dp else 1.dp, if (focused) HayPurpleBright else Color.Transparent, RoundedCornerShape(10.dp)),
+                                    .background(if (focused) HayPurple.copy(.20f) else Color.White.copy(.025f), RoundedCornerShape(10.dp))
+                                    .border(if (focused) 1.5.dp else .6.dp, if (focused) Color.White else HayPurpleBright.copy(.16f), RoundedCornerShape(10.dp)),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                                     Icon(icon, null, tint = HayPurpleBright, modifier = Modifier.size(20.dp))
@@ -2311,10 +2313,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { libraryDialog = false }.focusProperties { canFocus = false })
                 Column(
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        .width(if (wide) 390.dp else 310.dp)
+                        .width(minOf(maxWidth * .90f, (if (wide) 390.dp else 310.dp) * uiScale))
                         .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
-                        .background(Color(0xFF11131F))
-                        .border(1.dp, Color.White.copy(.12f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xF02B1D45), Color(0xF00D1320), Color(0xF01B1630))))
+                        .border(1.2.dp, HayPurpleBright.copy(.48f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                        .shadow(18.dp, RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                         .padding(horizontal = 15.dp, vertical = 14.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
