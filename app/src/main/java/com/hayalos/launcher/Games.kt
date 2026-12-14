@@ -97,30 +97,6 @@ internal object HayalGamePrefs {
 }
 
 private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
-private data class HayalInstalledGame(val packageName: String, val title: String)
-
-private fun loadInstalledGameIcon(context: android.content.Context, packageName: String): Bitmap? = runCatching {
-    val drawable = context.packageManager.getApplicationIcon(packageName)
-    val width = drawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(128) ?: 96
-    val height = drawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(128) ?: 96
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    drawable.setBounds(0, 0, width, height)
-    drawable.draw(canvas)
-    bitmap
-}.getOrNull()
-private val hayalGames = listOf(
-    HayalGameInfo("2048", "2048", "Arcade", "1 oyuncu", "Sayıları birleştir, 2048'e ulaş.", "²⁰⁴⁸"),
-    HayalGameInfo("tic", "XOX Arena", "Arcade", "2 oyuncu", "Kumandayla hücre seç, üç sembolü sırala.", "✕  ○"),
-    HayalGameInfo("connect", "Dört Sırada", "Arcade", "2 oyuncu", "Dört taşı yatay, dikey veya çapraz diz.", "●"),
-    HayalGameInfo("memory", "Hafıza Kartları", "Arcade", "1–2 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈"),
-    HayalGameInfo("chess", "Satranç", "TV Klasikleri", "2 oyuncu", "Kumanda veya gamepad ile satranç oyna.", "♟"),
-    HayalGameInfo("checkers", "Dama", "TV Klasikleri", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉"),
-    HayalGameInfo("backgammon", "Tavla", "TV Klasikleri", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲"),
-    HayalGameInfo("retro_redox", "RedoX Retro Merkezi", "Retro Konsol", "Tek / çok oyuncu", "Arcade, NES, SNES, Sega, Atari ve daha fazlası. Ayrı retro oyun uygulamasını aç.", "👾"),
-    HayalGameInfo("retro_lemuroid", "Lemuroid Emülatör", "Retro Konsol", "Tek / çok oyuncu", "Birçok klasik konsol ve arcade sistemini gamepad ile çalıştır.", "🕹"),
-    HayalGameInfo("retro_picoplay", "PicoPlay 8-Bit Arcade", "Retro Konsol", "1 oyuncu", "8-bit PICO-8 tarzı oyunlar, kartuş mağazası ve gamepad desteği.", "🟪")
-)
 
 @Composable
 fun GamesPage(onBack: () -> Unit) {
