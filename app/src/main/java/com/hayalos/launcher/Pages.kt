@@ -245,7 +245,7 @@ fun SettingsList(
 ) {
     val h = LocalTheme.current.hues
     LazyColumn(
-        modifier.focusGroup(),
+        modifier.focusRestorer().focusGroup(),
         verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
         contentPadding = PaddingValues(vertical = 4.dp)
     ) {
