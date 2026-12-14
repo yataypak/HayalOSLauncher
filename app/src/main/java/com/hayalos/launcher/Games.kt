@@ -112,7 +112,8 @@ private val hayalGames = listOf(
     HayalGameInfo("connect", "Dört Sırada", "Strateji", "2 oyuncu", "Dört taşı yatay, dikey veya çapraz diz.", "●"),
     HayalGameInfo("memory", "Hafıza Kartları", "Zihin", "1–4 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈"),
     HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik taş hareketleriyle rakibini mat etmeye çalış.", "♟"),
-    HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉")
+    HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉"),
+    HayalGameInfo("backgammon", "Tavla", "Masa Oyunu", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲")
 )
 
 @Composable
@@ -379,6 +380,7 @@ fun GamesPage(onBack: () -> Unit) {
                     "memory" -> GameMemory { selected = "" }
                     "chess" -> GameChess { selected = "" }
                     "checkers" -> GameCheckers { selected = "" }
+                    "backgammon" -> GameBackgammon { selected = "" }
                 }
             }
         }
@@ -738,6 +740,139 @@ private fun GameCheckers(onExit: () -> Unit) {
             GlassButton("Seçimi temizle", Icons.Rounded.ArrowBack) { selected = -1 }
         }
         Text("Dama olan taşlar iki yöne hareket eder. Bu sürümde zorunlu alma kuralı henüz ekli değildir.",
+            color = Ink.muted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun GameBackgammon(onExit: () -> Unit) {
+    val points = remember {
+        mutableStateListOf<Int>().apply {
+            repeat(24) { add(0) }
+            this[0] = 2; this[11] = 5; this[16] = 3; this[18] = 5
+            this[23] = -2; this[12] = -5; this[7] = -3; this[5] = -5
+        }
+    }
+    var whiteTurn by remember { mutableStateOf(true) }
+    var selectedPoint by remember { mutableIntStateOf(-1) }
+    var dice by remember { mutableStateOf(listOf<Int>()) }
+    var used by remember { mutableStateOf(setOf<Int>()) }
+    var status by remember { mutableStateOf("Zar at ve pullarını hareket ettir.") }
+    fun rollDice() {
+        if (dice.isNotEmpty() && used.size < dice.size) return
+        val a = (1..6).random(); val b = (1..6).random()
+        dice = if (a == b) listOf(a, a, a, a) else listOf(a, b)
+        used = emptySet(); selectedPoint = -1
+        status = "Zarlar: $a – $b"
+    }
+    fun move(from: Int, to: Int, dieIndex: Int): Boolean {
+        if (dieIndex !in dice.indices || dieIndex in used) return false
+        val step = dice[dieIndex]
+        val direction = if (whiteTurn) 1 else -1
+        if (to != from + direction * step || to !in 0..23) return false
+        val value = points[from]
+        if (if (whiteTurn) value <= 0 else value >= 0) return false
+        val target = points[to]
+        if (if (whiteTurn) target < -1 else target > 1) return false
+        if (whiteTurn && target == -1) points[to] = 0
+        if (!whiteTurn && target == 1) points[to] = 0
+        points[from] = if (whiteTurn) points[from] - 1 else points[from] + 1
+        points[to] = if (whiteTurn) points[to] + 1 else points[to] - 1
+        used = used + dieIndex
+        selectedPoint = -1
+        status = if (used.size == dice.size) "Sıra tamamlandı. Diğer oyuncu geçebilir." else "Hamle yapıldı. Kalan zarı kullan."
+        return true
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        GameBoardHeader("Tavla", status, onExit)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Açık oyuncu", color = Color(0xFFE8DCC5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                dice.forEachIndexed { i, die ->
+                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
+                        .background(if (i in used) Color(0xFF526070) else Color(0xFFF2EBDD)),
+                        contentAlignment = Alignment.Center) {
+                        Text(if (i in used) "✓" else "$die", color = Color(0xFF202B39), fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+            Text("Koyu oyuncu", color = Color(0xFFB7C7D8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF67452F)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                (23 downTo 12).forEach { point ->
+                    val count = points[point]
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(5.dp),
+                        selected = selectedPoint == point, onClick = {
+                            if (selectedPoint < 0) {
+                                if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
+                            } else {
+                                val dieIndex = dice.indices.firstOrNull { it !in used && point == selectedPoint + (if (whiteTurn) 1 else -1) * dice[it] }
+                                if (dieIndex != null) move(selectedPoint, point, dieIndex)
+                                else if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
+                            }
+                        }) { focused ->
+                        Column(Modifier.fillMaxSize().background(if (focused) Color(0xFFB9A06C) else if (point % 2 == 0) Color(0xFFB47B4D) else Color(0xFFDFC89B),
+                            RoundedCornerShape(5.dp)), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Top) {
+                            Text((point + 1).toString(), color = Color(0xFF382719), fontSize = 8.sp)
+                            repeat(kotlin.math.abs(count).coerceAtMost(5)) {
+                                Box(Modifier.fillMaxWidth(.82f).weight(1f).clip(RoundedCornerShape(50))
+                                    .background(if (count > 0) Color(0xFFF4E9D2) else Color(0xFF26313D))
+                                    .border(1.dp, Color.Black.copy(alpha = .3f), RoundedCornerShape(50)))
+                            }
+                            if (kotlin.math.abs(count) > 5) Text(count.toString(), color = Color(0xFF382719), fontSize = 8.sp)
+                        }
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0xFF33271E)))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                (0..11).forEach { point ->
+                    val count = points[point]
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(5.dp),
+                        selected = selectedPoint == point, onClick = {
+                            if (selectedPoint < 0) {
+                                if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
+                            } else {
+                                val dieIndex = dice.indices.firstOrNull { it !in used && point == selectedPoint + (if (whiteTurn) 1 else -1) * dice[it] }
+                                if (dieIndex != null) move(selectedPoint, point, dieIndex)
+                                else if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
+                            }
+                        }) { focused ->
+                        Column(Modifier.fillMaxSize().background(if (focused) Color(0xFFB9A06C) else if (point % 2 == 0) Color(0xFFDFC89B) else Color(0xFFB47B4D),
+                            RoundedCornerShape(5.dp)), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom) {
+                            if (kotlin.math.abs(count) > 5) Text(count.toString(), color = Color(0xFF382719), fontSize = 8.sp)
+                            repeat(kotlin.math.abs(count).coerceAtMost(5)) {
+                                Box(Modifier.fillMaxWidth(.82f).weight(1f).clip(RoundedCornerShape(50))
+                                    .background(if (count > 0) Color(0xFFF4E9D2) else Color(0xFF26313D))
+                                    .border(1.dp, Color.Black.copy(alpha = .3f), RoundedCornerShape(50)))
+                            }
+                            Text((point + 1).toString(), color = Color(0xFF382719), fontSize = 8.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("Zar at", Icons.Rounded.Casino) { rollDice() }
+            GlassButton(if (whiteTurn) "Açık oyuncu" else "Koyu oyuncu", Icons.Rounded.SwapHoriz) {
+                if (dice.isNotEmpty() && used.size == dice.size) {
+                    whiteTurn = !whiteTurn; dice = emptyList(); used = emptySet()
+                    status = if (whiteTurn) "Açık oyuncunun sırası" else "Koyu oyuncunun sırası"
+                }
+            }
+            GlassButton("Yeni oyun", Icons.Rounded.Refresh) {
+                repeat(24) { points[it] = 0 }
+                points[0] = 2; points[11] = 5; points[16] = 3; points[18] = 5
+                points[23] = -2; points[12] = -5; points[7] = -3; points[5] = -5
+                whiteTurn = true; selectedPoint = -1; dice = emptyList(); used = emptySet()
+                status = "Zar at ve pullarını hareket ettir."
+            }
+        }
+        Text("İlk oynanabilir sürüm: zar, hamle, çift zar ve tek pul kırma desteklenir; bar dönüşü ve toplama aşaması henüz yoktur.",
             color = Ink.muted, fontSize = 9.sp)
     }
 }
