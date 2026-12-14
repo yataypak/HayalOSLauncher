@@ -1469,11 +1469,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         var toolsHandleFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.CenterEnd).offset(y = maxHeight * -0.12f)
-                .width(if (wide) 32.dp else 24.dp)
-                .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
-                .clip(RoundedCornerShape(0.dp))
+                .width(if (wide) 38.dp else 28.dp)
+                .height((maxHeight * 0.17f).coerceIn(82.dp, 148.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xF02A1B43), Color(0xE50D1220), Color(0xF01C1630))))
-                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) Color.White else HayPurpleBright.copy(.38f), RoundedCornerShape(0.dp))
+                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) Color.White else HayPurpleBright.copy(.38f), RoundedCornerShape(16.dp))
                 .onFocusChanged { toolsHandleFocused = it.isFocused }
                 .clickable { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
                 .focusable(),
@@ -1496,7 +1496,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
                 .clip(RoundedCornerShape(0.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xF02A1B43), Color(0xE50D1220), Color(0xF01C1630))))
-                .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) Color.White else HayPurpleBright.copy(.38f), RoundedCornerShape(0.dp))
+                .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) Color.White else HayPurpleBright.copy(.38f), RoundedCornerShape(16.dp))
                 .onFocusChanged { libraryHandleFocused = it.isFocused }
                 .clickable { controlsVisible = true; libraryDialog = true }
                 .focusable(),
@@ -1753,20 +1753,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 8.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            Text("${absoluteIndex + 1}", color = HayPurpleBright, fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Black)
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                when {
-                                    entry.kind == "live" -> ""
-                                    entry.kind == "episode" -> entry.group.ifBlank { "BÖLÜM" }.uppercase()
-                                    entry.kind == "movie" -> entry.releaseYear.ifBlank { "FİLM" }
-                                    else -> "DİZİ"
-                                },
-                                color = HayTextMuted, fontSize = if (wide) 8.sp else 7.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis
-                            )
-                        }
+
                     }
                 }
             }
@@ -1809,6 +1796,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
                     onPip = { if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) { controlsVisible = false; runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." } } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." },
                     onEpg = { epgDialog = true },
+                    onLibrary = { controlsVisible = true; libraryDialog = true },
                     onMultiView = {
                         val liveEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() }
                         if (liveEntries.size >= 2) {
@@ -2885,6 +2873,7 @@ private fun PlayerBottomControls(
     onSpeed: () -> Unit,
     onQuality: () -> Unit,
     onInfo: () -> Unit,
+    onLibrary: () -> Unit,
     locked: Boolean,
     onLock: () -> Unit,
     onSettings: () -> Unit,
@@ -2897,16 +2886,16 @@ private fun PlayerBottomControls(
     ) {
         PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect)
         PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
-        if (live) PlayerBottomIcon(Icons.Rounded.ViewQuilt, "Çoklu ekran", wide, onMultiView)
         PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
         PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
         PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
         PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
+        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip)
         PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
-        if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "EPG yayın akışı", wide, onEpg)
+        PlayerBottomIcon(Icons.Rounded.List, "Kanal / içerik listesi", wide, onLibrary)
         PlayerBottomIcon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
             if (locked) "Kontrol kilidini aç" else "Kontrolleri kilitle", wide, onLock)
-        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip)
+        if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "TV / yayın akışı", wide, onEpg)
         PlayerBottomIcon(Icons.Rounded.Settings, "Araçlar ve ayarlar", wide, onSettings)
     }
 }
