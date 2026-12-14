@@ -1337,8 +1337,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val infoPanelHeight = maxHeight * 0.29f
         val infoPanelAlignment = Alignment.TopStart
         val cardHeight = screenHeight * 0.07f
-        val categoryHeight = maxHeight * 0.068f
-        val bottomBarHeight = maxHeight * 0.08f
+        val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
+        val categoryHeight = if (compactLandscape) 30.dp else maxHeight * 0.068f
+        val bottomBarHeight = if (compactLandscape) 42.dp else maxHeight * 0.08f
+        val channelStripHeight = if (wide) 66.dp else if (compactLandscape) 46.dp else 54.dp
 
         // Live video is always the full-screen background, never a small embedded window.
         AndroidView(
@@ -1532,7 +1534,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.16f)
+                .padding(start = horizontal, end = horizontal + if (channelRailVertical) (if (wide) 154.dp else 112.dp) + 8.dp else horizontal,
+                    bottom = bottomBarHeight + channelStripHeight + 12.dp)
                 .height(categoryHeight).clip(RoundedCornerShape(24.dp))
                 .background(Color(0xE6090C14))
                 .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(24.dp))
@@ -1576,9 +1579,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (channelRailVertical) {
             Column(
                 Modifier.align(Alignment.CenterEnd)
-                    .padding(end = horizontal, top = screenHeight * 0.19f, bottom = bottomBarHeight + 8.dp)
+                    .padding(end = horizontal, top = if (compactLandscape) topBarHeight + 58.dp else screenHeight * 0.19f, bottom = bottomBarHeight + 8.dp)
                     .width(if (wide) 154.dp else 112.dp)
-                    .heightIn(max = screenHeight * 0.62f)
+                    .heightIn(max = screenHeight * if (compactLandscape) 0.42f else 0.62f)
                     .focusGroup()
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xD9090C14))
@@ -1635,8 +1638,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         } else {
             Row(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .padding(start = horizontal, end = horizontal, bottom = screenHeight * 0.09f)
-                    .height(if (wide) 66.dp else 54.dp).horizontalScroll(rememberScrollState()).focusGroup(),
+                    .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + 4.dp)
+                    .height(channelStripHeight).horizontalScroll(rememberScrollState()).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 3.dp else 2.dp)
             ) {
@@ -1700,10 +1703,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomBarHeight)
                 .background(Brush.verticalGradient(listOf(Color(0xAA07080C), Color(0xF507080C))))
-                .padding(horizontal = horizontal, vertical = 3.dp)
-                .then(if (wide) Modifier else Modifier),
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = horizontal, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 2.dp)
         ) {
             PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 46.dp, 34.dp) { if (player.isPlaying) player.pause() else player.play() }
             if (mediaMode != "live" && mediaMode != "radio") {
@@ -1716,7 +1719,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 38.dp, 28.dp) { seekBy(10_000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 38.dp, 28.dp) { stepChannel(1) }
                 PlayerBottomControls(
-                    wide = wide, modifier = Modifier.weight(1f), volume = volume, muted = muted, speed = playbackSpeed,
+                    wide = wide, modifier = Modifier, volume = volume, muted = muted, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
                     onVolumeChange = { volume = it; muted = false; player.volume = it },
                     onMute = ::toggleMute,
@@ -1750,7 +1753,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Slider(
                     value = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
                     onValueChange = { if (duration > 0L) player.seekTo((duration * it).toLong()) },
-                    modifier = Modifier.weight(1f).height(30.dp),
+                    modifier = Modifier.width(if (wide) 180.dp else 90.dp).height(30.dp),
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = HayPurpleBright, inactiveTrackColor = Color.White.copy(.28f))
                 )
                 Text(if (duration > 0L) "${timeLabel(position)} / ${timeLabel(duration)}" else "00:00 / --:--",
@@ -1759,7 +1762,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 38.dp, 28.dp) { seekBy(10_000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 38.dp, 28.dp) { stepChannel(1) }
                 PlayerBottomControls(
-                    wide = wide, modifier = Modifier.weight(1f), volume = volume, muted = muted, speed = playbackSpeed,
+                    wide = wide, modifier = Modifier, volume = volume, muted = muted, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
                     onVolumeChange = { volume = it; muted = false; player.volume = it },
                     onMute = ::toggleMute,
@@ -2800,7 +2803,7 @@ private fun PlayerBottomControls(
     live: Boolean = true
 ) {
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        modifier,
         horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
