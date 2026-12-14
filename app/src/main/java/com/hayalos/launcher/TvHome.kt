@@ -570,13 +570,12 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     showFocusBorder = !glassTheme,
                     bareSurface = glassTheme,
                     onClick = {
-                        if (prayerAlert != null || adhanPlaying) {
-                            val action = if (adhanPlaying) AdhanPlaybackService.ACTION_STOP else AdhanPlaybackService.ACTION_PLAY_TEST
-                            val intent = Intent(context, AdhanPlaybackService::class.java).apply { this.action = action }
+                        val nextEnabled = !adhanEnabled
+                        adhanEnabled = nextEnabled
+                        PrayerPrefs.setEnabled(context, nextEnabled)
+                        if (!nextEnabled && adhanPlaying) {
+                            val intent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_STOP }
                             if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
-                        } else {
-                            adhanEnabled = !adhanEnabled
-                            PrayerPrefs.setEnabled(context, adhanEnabled)
                         }
                     }
                 ) { toggleFocused ->
@@ -584,12 +583,12 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                         .background(if (adhanPlaying) Color(0x3355DDA2) else if (prayerAlert != null) Color(0x44FF7A83).copy(alpha = pulseAlpha) else Color(0x332FCB83)),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (adhanPlaying || adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                        Icon(if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                             contentDescription = if (adhanPlaying) "Ezan sesini kapat" else "Ezan sesini aç",
                             tint = if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8),
                             modifier = Modifier.size(if (ultraCompact) 10.dp else 13.dp))
                         if (prayerAlert != null || adhanPlaying) {
-                            Text(if (adhanPlaying) "KAPAT" else "EZAN SESİNİ AÇ",
+                            Text(if (adhanEnabled || adhanPlaying) "EZAN SESİNİ KAPAT" else "EZAN SESİNİ AÇ",
                                 color = Color.White.copy(alpha = pulseAlpha), fontSize = if (ultraCompact) 4.sp else 5.sp,
                                 fontWeight = FontWeight.Black, maxLines = 2, lineHeight = 6.sp)
                         }
