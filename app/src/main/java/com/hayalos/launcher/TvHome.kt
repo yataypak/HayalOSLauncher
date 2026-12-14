@@ -2282,30 +2282,44 @@ private fun MosaicContentShelf(
                 val categoryWidth = (category.length * (if (compact) 6.3f else 8.0f) +
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val glassTheme = LocalTheme.current.id == "glass-label"
-                // Kategoriler arada boşluk veya orta çizgi olmadan tek bir renk şeridi oluşturur.
+                val dockHues = LocalTheme.current.hues
+                val categoryGradient = if (selected || focused) {
+                    Brush.linearGradient(listOf(
+                        categoryColor.copy(alpha = .98f),
+                        dockHues.a.copy(alpha = .94f),
+                        dockHues.b.copy(alpha = .88f),
+                        dockHues.c.copy(alpha = .82f),
+                        Color(0xF00B1420)
+                    ))
+                } else {
+                    Brush.linearGradient(listOf(
+                        categoryColor.copy(alpha = .76f),
+                        categoryColor.copy(alpha = .52f),
+                        dockHues.a.copy(alpha = .34f),
+                        dockHues.b.copy(alpha = .28f),
+                        Color(0xD9101A28)
+                    ))
+                }
+                // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryShape = RoundedCornerShape(0.dp)
                 FocusBox(Modifier.height(if (compact) 24.dp else 31.dp).width(categoryWidth.dp),
                     categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
+                    val activeGradient = if (selected || focused) {
+                        Brush.linearGradient(listOf(
+                            categoryColor.copy(alpha = 1f),
+                            dockHues.a.copy(alpha = .96f),
+                            dockHues.b.copy(alpha = .92f),
+                            dockHues.c.copy(alpha = .86f),
+                            Color(0xF00B1420)
+                        ))
+                    } else categoryGradient
                     Box(
                         Modifier.fillMaxSize().clip(categoryShape)
-                            .background(
-                                if (glassTheme) {
-                                    if (selected || focused) Brush.linearGradient(
-                                        listOf(categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .60f), Color(0xEE172535))
-                                    ) else Brush.linearGradient(
-                                        listOf(Color(0xB91A2939), Color(0xA814202E), categoryColor.copy(alpha = .22f))
-                                    )
-                                } else {
-                                    Brush.linearGradient(listOf(
-                                        if (selected || focused) categoryColor else categoryColor.copy(alpha = .86f),
-                                        if (selected || focused) categoryColor.copy(alpha = .78f) else categoryColor.copy(alpha = .64f)
-                                    ))
-                                }
-                            )
+                            .background(activeGradient)
                             .border(
                                 if (focused) 1.7.dp else if (selected) 1.2.dp else .7.dp,
-                                if (focused) Color.White else if (glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else Color.White.copy(alpha = .24f),
+                                if (focused) Color.White else if (glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else dockHues.a.copy(alpha = if (selected) .72f else .32f),
                                 categoryShape
                             )
                             .padding(horizontal = if (compact) 7.dp else 9.dp),
@@ -2322,6 +2336,11 @@ private fun MosaicContentShelf(
                                 letterSpacing = if (glassTheme) .15.sp else .05.sp,
                                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }
+                        Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
+                            .background(Brush.horizontalGradient(listOf(
+                                Color.White.copy(alpha = .04f), Color.White.copy(alpha = if (selected || focused) .42f else .18f),
+                                Color.White.copy(alpha = .04f)
+                            ))))
                     }
                 }
             }
