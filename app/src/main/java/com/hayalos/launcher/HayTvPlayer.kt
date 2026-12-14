@@ -1351,7 +1351,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val horizontal = maxWidth * 0.02f
         val topBarHeight = (maxHeight * 0.07f).coerceIn(42.dp, 68.dp) * uiScale
         val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.39f
-        val infoPanelHeight = (maxHeight * 0.072f).coerceIn(40.dp, 62.dp) * uiScale
+        val infoPanelHeight = (maxHeight * 0.078f).coerceIn(42.dp, 64.dp) * uiScale
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
         val categoryHeight = (maxHeight * 0.052f).coerceIn(28.dp, 42.dp) * uiScale
         val bottomBarHeight = (maxHeight * 0.07f).coerceIn(38.dp, 64.dp) * uiScale
@@ -1469,7 +1469,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         var toolsHandleFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.CenterEnd).offset(y = maxHeight * -0.12f)
-                .width(if (wide) 19.dp else 14.dp)
+                .width(if (wide) 27.dp else 23.dp)
                 .height((maxHeight * 0.17f).coerceIn(82.dp, 148.dp))
                 .clip(RoundedCornerShape(16.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xF02A1B43), Color(0xE50D1220), Color(0xF01C1630))))
@@ -1482,7 +1482,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(Icons.Rounded.Tune, null, tint = HayPurpleBright, modifier = Modifier.size(11.dp))
                 Text("ARAÇLAR", modifier = Modifier.graphicsLayer { rotationZ = -90f }.width(82.dp),
-                    color = Color.White, fontSize = 5.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, fontSize = 6.5.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, maxLines = 1)
                 Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(13.dp))
             }
@@ -1492,7 +1492,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         var libraryHandleFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.CenterEnd).offset(y = maxHeight * 0.06f + 2.dp)
-                .width(if (wide) 16.dp else 12.dp)
+                .width(if (wide) 25.dp else 21.dp)
                 .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
                 .clip(RoundedCornerShape(0.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xF02A1B43), Color(0xE50D1220), Color(0xF01C1630))))
@@ -1505,7 +1505,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(Icons.Rounded.Movie, null, tint = HayPurpleBright, modifier = Modifier.size(10.dp))
                 Text("KÜTÜPHANE", modifier = Modifier.graphicsLayer { rotationZ = -90f }.width(92.dp),
-                    color = Color.White, fontSize = 4.5.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, maxLines = 1)
                 Icon(Icons.Rounded.ChevronLeft, null, tint = HayTextMuted, modifier = Modifier.size(13.dp))
             }
@@ -1515,7 +1515,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         Box(
             Modifier.align(Alignment.TopCenter)
                 .padding(top = maxHeight * 0.02f)
-                .width(maxWidth * 0.62f)
+                .width(minOf(maxWidth * 0.58f, maxWidth - 190.dp))
                 .height(topBarHeight)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xD90B101B))
@@ -1580,13 +1580,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val programRemaining = if (mediaMode == "live" && currentProgram != null)
             ((currentProgram.endMillis - System.currentTimeMillis()).coerceAtLeast(0L) / 60000L) else 0L
         Row(
-            Modifier.align(Alignment.Center).offset(y = maxHeight * 0.095f)
-                .width(if (compactPortrait) maxWidth * 0.88f else maxWidth * 0.44f)
+            Modifier.align(Alignment.Center).offset(y = maxHeight * 0.065f)
+                .width(if (compactPortrait) maxWidth * 0.92f else maxWidth * 0.52f)
                 .height(infoPanelHeight)
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color(0xD909111D))
                 .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(20.dp))
-                .padding(horizontal = if (wide) 18.dp else 8.dp, vertical = 8.dp),
+                .padding(horizontal = if (wide) 16.dp else 7.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(if (mediaMode == "radio") Icons.Rounded.Radio else if (mediaMode == "movie" || mediaMode == "series") Icons.Rounded.Movie else Icons.Rounded.Tv,
@@ -1617,7 +1617,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Modifier.align(Alignment.BottomCenter)
                 .width(if (compactPortrait) maxWidth * 0.92f else maxWidth * 0.52f)
                 .padding(bottom = bottomBarHeight + channelStripHeight + 12.dp)
-                .height((modeRowHeight * 0.4f).coerceAtLeast(24.dp))
+                .height((modeRowHeight * 0.65f).coerceAtLeast(28.dp))
                 .clip(RoundedCornerShape(16.dp))
                 .background(Brush.horizontalGradient(listOf(Color(0xE609111D), Color(0xE60B111C), Color(0xE609111D))))
                 .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(16.dp))
@@ -1626,7 +1626,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             verticalAlignment = Alignment.CenterVertically
         ) {
             MediaModePill("TV", Icons.Rounded.LiveTv, allEntries.count { it.kind == "live" && !hayIsRadioEntry(it) }, mediaMode == "live",
-                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) }, wide, 0.4f, Modifier.weight(1f)) { setMediaMode("live") }
+                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("live") }
             MediaModePill("DİZİ", Icons.Rounded.Theaters,
                 allEntries.count { it.kind == "series" || it.kind == "episode" }, mediaMode == "series",
                 allEntries.any { it.kind == "series" || it.kind == "episode" }, wide, 0.4f, Modifier.weight(1f)) {
@@ -2885,19 +2885,19 @@ private fun PlayerBottomControls(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect)
-        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
-        PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
-        PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
-        PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
-        PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
-        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip)
-        PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
-        PlayerBottomIcon(Icons.Rounded.List, "Kanal / içerik listesi", wide, onLibrary)
+        PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect, Modifier.weight(1f))
+        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite, Modifier.weight(1f))
+        PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles, Modifier.weight(1f))
+        PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio, Modifier.weight(1f))
+        PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed, modifier = Modifier.weight(1f))
+        PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality, Modifier.weight(1f))
+        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip, Modifier.weight(1f))
+        PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo, Modifier.weight(1f))
+        PlayerBottomIcon(Icons.Rounded.List, "Kanal / içerik listesi", wide, onLibrary, Modifier.weight(1f))
         PlayerBottomIcon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-            if (locked) "Kontrol kilidini aç" else "Kontrolleri kilitle", wide, onLock)
-        if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "TV / yayın akışı", wide, onEpg)
-        PlayerBottomIcon(Icons.Rounded.Settings, "Araçlar ve ayarlar", wide, onSettings)
+            if (locked) "Kontrol kilidini aç" else "Kontrolleri kilitle", wide, onLock, Modifier.weight(1f))
+        if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "TV / yayın akışı", wide, onEpg, Modifier.weight(1f))
+        PlayerBottomIcon(Icons.Rounded.Settings, "Araçlar ve ayarlar", wide, onSettings, Modifier.weight(1f))
     }
 }
 
@@ -2951,12 +2951,12 @@ private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit) {
+private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     val size = if (wide) 34.dp else 27.dp
     val shape = RoundedCornerShape(10.dp)
     Row(
-        Modifier.height(size).onFocusChanged { focused = it.isFocused }.clip(shape)
+        modifier.height(size).onFocusChanged { focused = it.isFocused }.clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .36f) else Color.White.copy(alpha = .09f))
             .border(if (focused) 1.8.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .14f), shape)
             .clickable(onClick = onClick).focusable()
@@ -2976,13 +2976,14 @@ private fun PlayerBottomIcon(
     icon: ImageVector,
     description: String,
     wide: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
     val size = if (wide) 23.dp else 18.dp
     val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.size(size)
+        modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(Brush.linearGradient(if (focused) listOf(Color(0xFF7540B8), Color(0xFF34204F)) else listOf(Color.White.copy(.055f), Color.White.copy(.055f))))
