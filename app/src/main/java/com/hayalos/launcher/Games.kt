@@ -110,7 +110,8 @@ private val hayalGames = listOf(
     HayalGameInfo("2048", "2048", "Bulmaca", "1 oyuncu", "Sayıları birleştir, 2048'e ulaş.", "²⁰⁴⁸"),
     HayalGameInfo("tic", "XOX Arena", "Masa oyunu", "2 oyuncu", "Aynı ekranda sırayla X ve O.", "✕  ○"),
     HayalGameInfo("connect", "Dört Sırada", "Strateji", "2 oyuncu", "Dört taşı yatay, dikey veya çapraz diz.", "●"),
-    HayalGameInfo("memory", "Hafıza Kartları", "Zihin", "1 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈")
+    HayalGameInfo("memory", "Hafıza Kartları", "Zihin", "1–4 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈"),
+    HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik taş hareketleriyle rakibini mat etmeye çalış.", "♟")
 )
 
 @Composable
@@ -375,6 +376,7 @@ fun GamesPage(onBack: () -> Unit) {
                     "tic" -> GameTicTacToe { selected = "" }
                     "connect" -> GameConnectFour { selected = "" }
                     "memory" -> GameMemory { selected = "" }
+                    "chess" -> GameChess { selected = "" }
                 }
             }
         }
@@ -530,6 +532,108 @@ private fun move2048(board: List<Int>, direction: Int, fourTileChance: Int = 10)
     if (empty.isNotEmpty()) next[empty.random()] = if (Random.nextInt(100) < fourTileChance.coerceIn(0, 50)) 4 else 2
     return next to mergeScore
 }
+
+@Composable
+private fun GameChess(onExit: () -> Unit) {
+    val board = remember {
+        mutableStateListOf<Char>().apply {
+            val rows = listOf("rnbqkbnr", "pppppppp", "........", "........", "........", "........", "PPPPPPPP", "RNBQKBNR")
+            rows.forEach { row -> row.forEach { add(it) } }
+        }
+    }
+    var whiteTurn by remember { mutableStateOf(true) }
+    var selected by remember { mutableStateOf(-1) }
+    var message by remember { mutableStateOf("Beyazın sırası") }
+    fun pathClear(from: Int, to: Int, dc: Int, dr: Int): Boolean {
+        val c0 = from % 8; val r0 = from / 8
+        val c1 = to % 8; val r1 = to / 8
+        var c = c0 + dc; var r = r0 + dr
+        while (c != c1 || r != r1) {
+            if (c !in 0..7 || r !in 0..7 || board[r * 8 + c] != '.') return false
+            c += dc; r += dr
+        }
+        return true
+    }
+    fun legal(from: Int, to: Int): Boolean {
+        if (from !in 0..63 || to !in 0..63 || from == to) return false
+        val p = board[from]; val target = board[to]
+        if (p == '.' || (p.isUpperCase() != whiteTurn) || target != '.' && target.isUpperCase() == p.isUpperCase()) return false
+        val dc = (to % 8) - (from % 8); val dr = (to / 8) - (from / 8)
+        val ac = kotlin.math.abs(dc); val ar = kotlin.math.abs(dr)
+        return when (p.lowercaseChar()) {
+            'p' -> {
+                val dir = if (p.isUpperCase()) -1 else 1
+                val start = if (p.isUpperCase()) 6 else 1
+                if (dc == 0 && target == '.') (dr == dir || (from / 8 == start && dr == 2 * dir && board[(from / 8 + dir) * 8 + from % 8] == '.'))
+                else ac == 1 && dr == dir && target != '.'
+            }
+            'n' -> ac * ar == 2 && ac + ar == 3
+            'b' -> ac == ar && pathClear(from, to, if (dc > 0) 1 else -1, if (dr > 0) 1 else -1)
+            'r' -> (dc == 0 || dr == 0) && pathClear(from, to, dc.compareTo(0), dr.compareTo(0))
+            'q' -> ((ac == ar) || dc == 0 || dr == 0) && pathClear(from, to, dc.compareTo(0), dr.compareTo(0))
+            'k' -> ac <= 1 && ar <= 1
+            else -> false
+        }
+    }
+    val symbols = mapOf('K' to "♔", 'Q' to "♕", 'R' to "♖", 'B' to "♗", 'N' to "♘", 'P' to "♙",
+        'k' to "♚", 'q' to "♛", 'r' to "♜", 'b' to "♝", 'n' to "♞", 'p' to "♟")
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Satranç", message + " • 2 oyuncu • Yerel", onExit)
+        Column(Modifier.weight(1f).fillMaxWidth().aspectRatio(1f).background(themeColor(Color(0xFF172333), LocalTheme.current), RoundedCornerShape(14.dp)).padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            repeat(8) { row ->
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(8) { col ->
+                        val index = row * 8 + col
+                        val piece = board[index]
+                        val light = (row + col) % 2 == 0
+                        FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(3.dp),
+                            selected = selected == index, onClick = {
+                                if (selected < 0) {
+                                    if (piece != '.' && piece.isUpperCase() == whiteTurn) selected = index
+                                } else if (selected == index) {
+                                    selected = -1
+                                } else if (legal(selected, index)) {
+                                    val moving = board[selected]
+                                    board[index] = if (moving == 'P' && row == 0) 'Q' else if (moving == 'p' && row == 7) 'q' else moving
+                                    board[selected] = '.'
+                                    whiteTurn = !whiteTurn
+                                    message = if (board.none { it == 'k' } || board.none { it == 'K' }) "Şah alındı! Oyun bitti" else if (whiteTurn) "Beyazın sırası" else "Siyahın sırası"
+                                    selected = -1
+                                } else {
+                                    if (piece != '.' && piece.isUpperCase() == whiteTurn) selected = index
+                                }
+                            }) { focused ->
+                            Box(Modifier.fillMaxSize().background(
+                                when { selected == index -> LocalTheme.current.hues.a.copy(alpha = .65f)
+                                    focused -> Color(0xFFB7C9D8)
+                                    light -> Color(0xFFE6D8BD)
+                                    else -> Color(0xFF78917E) }),
+                                contentAlignment = Alignment.Center) {
+                                Text(symbols[piece].orEmpty(), color = if (piece.isUpperCase()) Color(0xFFF8F5EC) else Color(0xFF17202B),
+                                    fontSize = if (LocalConfiguration.current.screenWidthDp >= 900)  thirtySp() else  twentySp(),
+                                    fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("Yeniden başlat", Icons.Rounded.Refresh) {
+                val initial = listOf("rnbqkbnr", "pppppppp", "........", "........", "........", "........", "PPPPPPPP", "RNBQKBNR").joinToString("")
+                initial.forEachIndexed { i, c -> board[i] = c }
+                whiteTurn = true; selected = -1; message = "Beyazın sırası"
+            }
+            GlassButton("Seçimi temizle", Icons.Rounded.ArrowBack) { selected = -1 }
+        }
+        Text("Not: Bu ilk sürümde rok, geçerken alma ve şah tehdidi denetimi henüz yoktur.",
+            color = Ink.muted, fontSize = 9.sp)
+    }
+}
+
+private fun thirtySp() =  thirty.sp
+private fun twentySp() =  twenty.sp
 
 @Composable
 private fun Game2048(onExit: () -> Unit) {
