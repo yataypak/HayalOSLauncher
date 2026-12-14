@@ -488,13 +488,22 @@ private fun UbuntuDockAction(
 ) {
     val hues = LocalTheme.current.hues
     val camGlass = LocalTheme.current.id == "glass-label"
-    val dockAccent = if (camGlass) HayalDockAccentPalette[(label.hashCode().ushr(1)) % HayalDockAccentPalette.size] else hues.a
+    val mainTheme = LocalTheme.current.id == "midnight"
+    val dockAccent = when {
+        camGlass -> HayalDockAccentPalette[(label.hashCode().ushr(1)) % HayalDockAccentPalette.size]
+        mainTheme -> HayalMainDockPalette[(label.hashCode().ushr(1)) % HayalMainDockPalette.size]
+        else -> hues.a
+    }
     FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(13.dp), onClick = onClick) { focused ->
         val active = selected || focused
+        val surfaceAccent = if (mainTheme || camGlass) dockAccent else hues.a
         Row(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(13.dp))
-                .background(if (camGlass && active) Brush.linearGradient(listOf(dockAccent.copy(alpha = .25f), dockAccent.copy(alpha = .10f), Color.Transparent)) else if (active) hues.a.copy(alpha = 0.17f) else Color.Transparent)
+                .background(
+                    if (active) Brush.linearGradient(listOf(surfaceAccent.copy(alpha = if (camGlass) .25f else .22f), surfaceAccent.copy(alpha = .10f), Color.Transparent))
+                    else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                )
                 .border(1.dp, if (active) dockAccent.copy(alpha = if (camGlass) .68f else .48f) else Color.Transparent, RoundedCornerShape(13.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -507,12 +516,18 @@ private fun UbuntuDockAction(
             ) {
                 Box(
                     Modifier.size(27.dp).clip(RoundedCornerShape(9.dp))
-                        .background(if (camGlass) Brush.linearGradient(listOf(dockAccent.copy(alpha = .34f), dockAccent.copy(alpha = .16f), dockAccent.copy(alpha = .24f))) else if (active) hues.a.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.055f))
-                        .border(1.dp, if (camGlass) dockAccent.copy(alpha = .62f) else if (active) hues.a.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.075f), RoundedCornerShape(9.dp)),
+                        .background(
+                            if (camGlass || mainTheme) Brush.linearGradient(listOf(dockAccent.copy(alpha = .34f), dockAccent.copy(alpha = .16f), dockAccent.copy(alpha = .24f)))
+                            else Brush.linearGradient(listOf(
+                                (if (active) hues.a else Color.White).copy(alpha = if (active) .20f else .055f),
+                                (if (active) hues.a else Color.White).copy(alpha = if (active) .13f else .035f)
+                            ))
+                        )
+                        .border(1.dp, if (camGlass || mainTheme) dockAccent.copy(alpha = .62f) else if (active) hues.a.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.075f), RoundedCornerShape(9.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, null,
-                        tint = if (camGlass) Color.White else if (active) hues.a else if (LocalTheme.current.light) themeColor(Color(0xFF455468), LocalTheme.current) else themeColor(Color(0xFFD5DFEC), LocalTheme.current),
+                        tint = if (camGlass) Color.White else if (active || mainTheme) dockAccent else if (LocalTheme.current.light) themeColor(Color(0xFF455468), LocalTheme.current) else themeColor(Color(0xFFD5DFEC), LocalTheme.current),
                         modifier = Modifier.size(16.dp))
                 }
                 Spacer(Modifier.height(2.dp))
