@@ -116,7 +116,8 @@ private val hayalGames = listOf(
     HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉"),
     HayalGameInfo("backgammon", "Tavla", "Masa Oyunu", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲"),
     HayalGameInfo("pisti", "Pişti", "Kart Oyunu", "2 oyuncu", "Yerdeki kartı eşleştir, pişti yap ve puanları topla.", "🂡"),
-    HayalGameInfo("okey", "Okey", "Masa Oyunu", "4 oyuncu", "Taşları seri ve gruplar hâlinde dizerek elini tamamla.", "🀄")
+    HayalGameInfo("okey", "Okey", "Masa Oyunu", "4 oyuncu", "Taşları seri ve gruplar hâlinde dizerek elini tamamla.", "🀄"),
+    HayalGameInfo("batak", "Batak", "Kart Oyunu", "4 oyuncu", "Kozunu seç, el tahmini yap ve kozlu elleri kazan.", "♠")
 )
 
 @Composable
@@ -386,6 +387,7 @@ fun GamesPage(onBack: () -> Unit) {
                     "backgammon" -> GameBackgammon { selected = "" }
                     "pisti" -> GamePisti { selected = "" }
                     "okey" -> GameOkey { selected = "" }
+                    "batak" -> GameBatak { selected = "" }
                 }
             }
         }
@@ -1160,6 +1162,127 @@ private fun GameOkey(onExit: () -> Unit) {
             hand = fresh.take(14).sortedWith(compareBy({ it.color }, { it.number }))
             deck = fresh.drop(14); discard = listOf(fresh[14]); drawn = false; winner = false; round = 1; selected = -1
             message = "Taş çek veya yerdeki son taşı al."
+        }
+    }
+}
+
+@Composable
+private fun GameBatak(onExit: () -> Unit) {
+    val suits = listOf("♠", "♥", "♦", "♣")
+    val ranks = listOf("2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A")
+    fun freshDeck() = suits.flatMap { suit -> ranks.map { rank -> HayalCard(rank, suit) } }.shuffled()
+    val initial = remember { freshDeck() }
+    var hands by remember { mutableStateOf((0..3).map { p -> initial.drop(p * 13).take(13) }) }
+    var trick by remember { mutableStateOf(emptyList<Pair<Int, HayalCard>>()) }
+    var tricksWon by remember { mutableStateOf(listOf(0, 0, 0, 0)) }
+    var bid by remember { mutableIntStateOf(0) }
+    var trump by remember { mutableStateOf("♠") }
+    var message by remember { mutableStateOf("Önce kozunu seç ve el tahminini yap.") }
+    var finished by remember { mutableStateOf(false) }
+    fun rankValue(card: HayalCard) = ranks.indexOf(card.rank) + 2
+    fun playCard(index: Int) {
+        if (bid == 0 || finished || index !in hands[0].indices) return
+        val playerHand = hands[0]
+        val card = playerHand[index]
+        val ledSuit = trick.firstOrNull()?.second?.suit
+        if (ledSuit != null && playerHand.any { it.suit == ledSuit } && card.suit != ledSuit) {
+            message = "Yerde açılan renkten oynamalısın."
+            return
+        }
+        var nextHands = hands.toMutableList()
+        nextHands[0] = playerHand.toMutableList().also { it.removeAt(index) }
+        var nextTrick = trick + (0 to card)
+        for (player in 1..3) {
+            val hand = nextHands[player]
+            val lead = nextTrick.first().second.suit
+            val options = hand.filter { it.suit == lead }.ifEmpty { hand }
+            if (options.isNotEmpty()) {
+                val botCard = options.random()
+                nextHands[player] = hand.toMutableList().also { it.remove(botCard) }
+                nextTrick = nextTrick + (player to botCard)
+            }
+        }
+        hands = nextHands
+        val led = nextTrick.first().second.suit
+        val winner = nextTrick.maxWithOrNull(compareBy<Pair<Int, HayalCard>>(
+            { if (it.second.suit == trump) 2 else if (it.second.suit == led) 1 else 0 },
+            { rankValue(it.second) }
+        ))?.first ?: 0
+        tricksWon = tricksWon.toMutableList().also { it[winner] = it[winner] + 1 }
+        trick = emptyList()
+        if (hands.all { it.isEmpty() }) {
+            finished = true
+            val userScore = if (tricksWon[0] >= bid) tricksWon[0] * 10 else -bid * 10
+            message = "El bitti • Sen: " + tricksWon[0].toString() + " el • Puan: " + userScore.toString()
+        } else message = "Eli Oyuncu " + (winner + 1).toString() + " aldı. Sıradaki el için kartını seç."
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Batak • 4 kişilik masa", message, onExit)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Sen: " + tricksWon[0].toString() + " el", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("Rakip 1: " + tricksWon[1] + " • Rakip 2: " + tricksWon[2] + " • Rakip 3: " + tricksWon[3],
+                color = Ink.muted, fontSize = 9.sp)
+        }
+        if (bid == 0) {
+            Text("KOZ SEÇ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                suits.forEach { suit ->
+                    GlassButton("Koz $suit", Icons.Rounded.SportsEsports) { trump = suit }
+                }
+            }
+            Text("EL TAHMİNİ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (5..8).forEach { value ->
+                    GlassButton("$value el", Icons.Rounded.Refresh) {
+                        bid = value
+                        message = "Koz $trump • $bid el tahmin ettin. Kartını seç."
+                    }
+                }
+            }
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF14513F), Color(0xFF0B342C)))),
+                contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("RAKİPLER • " + hands[1].size + " / " + hands[2].size + " / " + hands[3].size + " KART", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        repeat(6) { Box(Modifier.width(25.dp).height(36.dp).clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFF263C5A)).border(1.dp, Color(0xFFE2CF9E), RoundedCornerShape(4.dp))) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("KOZ $trump", color = Color(0xFFE6CF91), fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        trick.forEach { (_, card) ->
+                            Box(Modifier.width(48.dp).height(68.dp).clip(RoundedCornerShape(7.dp))
+                                .background(Color(0xFFF7F1E5)).border(1.dp, Color(0xFFBBAA8A), RoundedCornerShape(7.dp)),
+                                contentAlignment = Alignment.Center) {
+                                Text(card.label, color = if (card.suit == "♥" || card.suit == "♦") Color(0xFFC23F4D) else Color(0xFF1D2937),
+                                    fontSize = 18.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                    }
+                    Text("TAHMİNİN: $bid EL", color = Color.White.copy(alpha = .85f), fontSize = 10.sp)
+                }
+            }
+            Text("ELİNDEKİ KARTLAR • " + hands[0].size, color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                hands[0].forEachIndexed { index, card ->
+                    FocusBox(Modifier.width(48.dp).height(72.dp), RoundedCornerShape(7.dp), onClick = { playCard(index) }) { focused ->
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                            .background(if (focused) Color(0xFFFFE5A7) else Color(0xFFF7F1E5))
+                            .border(if (focused) 2.dp else 1.dp, if (focused) LocalTheme.current.hues.a else Color(0xFFBBAA8A), RoundedCornerShape(7.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Text(card.label, color = if (card.suit == "♥" || card.suit == "♦") Color(0xFFC23F4D) else Color(0xFF1D2937),
+                                fontSize = 17.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
+        }
+        GlassButton("Yeni dağıtım", Icons.Rounded.Refresh) {
+            val fresh = freshDeck()
+            hands = (0..3).map { p -> fresh.drop(p * 13).take(13) }
+            trick = emptyList(); tricksWon = listOf(0, 0, 0, 0); bid = 0; trump = "♠"
+            finished = false; message = "Önce kozunu seç ve el tahminini yap."
         }
     }
 }
