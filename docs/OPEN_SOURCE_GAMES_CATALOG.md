@@ -29,6 +29,34 @@ Bu belge, HayalOS Oyunlar bölümüne entegre edilmesi değerlendirilen hazır a
 - 2048 Open Fun Game: https://github.com/2048-game/2048 — Apache-2.0 lisansı ve Android/TV uyumu ayrıca doğrulanmadan entegre edilmeyecek.
 - GNU Backgammon upstream: https://www.gnu.org/software/gnubg/ — Tavla motorunun asıl proje ve lisans kaynağı.
 
+
+## Yeni tarama — TV uyumuna göre ayrılmış adaylar (15.12.2026)
+
+| Proje | Oyunlar / özellikler | Lisans ve platform | TV değerlendirmesi | Karar |
+|---|---|---|---|---|
+| [Chogan](https://github.com/choganhq/chogan) | 50'ye yakın küçük oyun; tavla, satranç, dama, Ludo, Domino, Gin Rummy, Pasur, Hokm, Shelem, Mahjong Solitaire, bilardo ve daha fazlası. Birçok oyunda 2 oyuncu veya 3 seviyeli bot. | MIT; Android/Capacitor + HTML5/JS oyunları; çevrimdışı. | **TV için hazır olduğu iddia edilmiyor.** Web oyunlarının bazıları dokunma/sürükleme merkezli. Oyun motorları test dosyalarıyla ayrıştırılmış; uygun oyunlar TV D-pad/OK/geri ve odak halkasıyla uyarlanabilir. Okey 101 listede yok. | **Çok oyunlu kaynak olarak yüksek öncelik.** Önce tavla, satranç, dama, domino, Ludo ve Gin Rummy motorları ayrı incelenecek. Tam uygulama veya bütün menü HayalOS'a kopyalanmayacak. MIT bildirimi ve fontların OFL lisansları korunacak. |
+| [OkeyGo Suite](https://okeygosuite.com/) | Dört kişilik klasik Okey, native Android uygulaması, web istemcisi, Spring Boot oyun sunucusu, admin paneli ve hesap sistemi. | Ücretli kaynak paketi; MIT/GPL açık kaynak lisansı olarak sunulmuyor. Android API 26+, Kotlin/Compose. | Telefon/tablet yatay masa arayüzü ve dokunmatik taş sürükleme var; Android TV kumanda/D-pad desteği belgelenmiyor. TV uyarlaması gerekir. | **En gelişmiş hazır Okey platformu adayı; ancak satın alma/lisans izni olmadan koda dokunulmayacak.** Sunucu, hesap ve güvenlik mimarisi ayrıca denetlenmeli. |
+| [MBrosik Rummikub](https://github.com/MBrosik/rummikub) | Dört oyunculu 108 taşlı Rummikub klonu; set/seri, joker, ilk açılış 30 puan, masa kombinasyonlarını yeniden düzenleme ve zaman limiti. | Depoda açık bir lisans doğrulanamadı. WebGL istemcisi + sunucu. | TV kumanda uyumu belirtilmiyor; sürükleme/taşıma etkileşimleri uzaktan kumandaya göre yeniden tasarlanmalı. Ayrıca klasik Rummikub kuralları Türk Okey 101 ile birebir aynı değil. | **Şimdilik entegre edilmez.** Lisans yazılı olarak netleşirse yalnızca kurallar/oyun akışı değerlendirilebilir. |
+| [GitLab Rummikub](https://gitlab.utwente.nl/s3125866/rummikub) | Client/server, controller, model, view ve test modüllerine ayrılmış Rummikub projesi. | GitLab kaynak ağacı erişilebilir; lisans ve güncel derlenebilirlik doğrulanamadı. | TV için tasarlanmamış; Java masaüstü/web mimarisi gibi görünüyor. | **Araştırma adayı, entegrasyon için henüz uygun değil.** Lisans ve build doğrulanmadan kod alınmayacak. |
+| [CodeBreak TV](https://github.com/tpakis/codebreak) | Mastermind tarzı renk kodu tahmin oyunu; ortak Kotlin Multiplatform oyun mantığı ve unit testler. | MIT; Android TV + D-pad/nümerik kumanda + tablet + masaüstü. | **Gerçek TV/D-pad hedefli.** Yine de yol haritasında animasyon, ses ve UI cilası eksik; yalnızca TV odak davranışı ve Compose yaklaşımı için iyi referans. | **TV etkileşim referansı.** Oyun olarak eklenmesi istenirse özgün tasarımla genişletilir. |
+| [CozyGrams](https://github.com/bradflaugher/CozyGrams) | TV odaklı nonogram; iki ayrı kumandayla yerel ortak oyun, telefon/tablet dokunmatik modu. | Açık kaynak deposu; lisans dosyası ve sürüm durumu entegrasyon öncesi ayrıca doğrulanmalı. | **TV-first örnek.** D-pad basılı tutma, OK ile eylem döngüsü ve çoklu kumanda oyuncu imleçleri için yararlı. | Oyun kodu lisans doğrulanmadan alınmaz; kumanda UX'i referans alınabilir. |
+| [GNU Backgammon Android / CBG Pro](https://github.com/clavierhaus/gnubg-android) | Tavla; gerçek GNUbg motoru, maç, güçlü AI, analiz, rollouts ve öğretmen modu. | GPL-3.0-or-later; NDK/JNI, Android minSdk 31. | Kaynak motor güçlü fakat uygulama Android 12+ ve yatay/dokunmatik tasarlanmış; TV kumandası belgelenmiyor. | **Motor portu adayı.** API 26 desteği için geriye uyumlu port gerekir; Android UI doğrudan alınmaz. |
+| [MWM Chess](https://github.com/Matswm86/mwm-chess) | Satranç; saf Kotlin motor, 4 AI seviyesi, 3B taş animasyonları, aynı cihazda ve kodla çevrimiçi oyun. | GPL-3.0-or-later; minSdk 26; 3B modeller CC-BY-4.0, font OFL, SceneView/Filament Apache-2.0. | Android 8+ ve modern 3B; TV D-pad desteği ayrıca eklenmeli. | **Satranç için birinci motor/varlık adayı.** D-pad odak, büyük ekran tahta ve kumanda ile taş seçme/hamle onayı yeniden yapılır. |
+| [Batak Android](https://github.com/ozanstn1-stack/batak-android) | Türkçe İhaleli Batak, dört oyuncu, eşsiz/eşli, üç AI seviyesi, animasyon ve ses. | Açık lisans dosyası bulunamadı. | minSdk 26, Compose; README portre tasarımını belirtiyor, TV kumanda desteği yok. | **Lisans netleşmeden alınmaz.** Yazarın açık lisans eklemesi veya yazılı izni gerekir. |
+
+### Chogan içinden ilk değerlendirmeye alınacak oyunlar
+
+1. **Tavla:** iki oyuncu ve bot zorlukları; mevcut tavla prototipinin gerçek kuralları ve bot kalitesiyle karşılaştırılacak.
+2. **Satranç:** AI ve 600 bulmaca; MWM Chess ile motor/varlık karşılaştırması yapılacak, aynı kuralları iki kez entegre etmeyeceğiz.
+3. **Dama:** birden fazla kural seti ve AI; Türk daması için kuralların uyumu ayrıca kontrol edilecek.
+4. **Domino:** çift-altılı, All Fives ve bot; Türk domino varyantı seçeneği olarak değerlendirilecek.
+5. **Gin Rummy:** set/seri ve AI; 101 Okey yerine geçmez, yalnızca kart oyunları koleksiyonuna ek adaydır.
+6. **Ludo, Reversi, Mancala, Dokuz Taş, Mahjong Solitaire, Pasur, Hokm ve Shelem:** oyun mantıkları ayrı ayrı TV D-pad ve telefon kumandasıyla uyarlanabilir.
+
+### Okey için net sonuç
+
+Açık kaynaklarda bu taramada **lisansı açık, eksiksiz, güçlü botlu, Android TV D-pad desteği belgelenmiş bir Türk Okey/101 Okey uygulaması bulamadım**. En gelişmiş hazır paket OkeyGo Suite; ancak ücretli kaynak ve TV kumanda desteği doğrulanmış değil. Açık MIT Okey Game Engine ise tek başına tam oyun değil ve bazı doğrulama adımları eksik. Bu yüzden Okey için en güvenli yol, MIT motorun tamamlanmış parçalarını test etmek; eksikleri kendi kurallı motorumuzla tamamlamak veya OkeyGo için uygun kaynak lisansını edinmek. Rummikub klonlarını Türk 101 Okey diye sunmayacağız.
+
 ## Entegrasyon sırası
 
 1. **Satranç:** MWM Chess'in saf Kotlin kuralları/AI katmanı ile 3B model, font, ses varlıklarını ayır; mevcut HayalOS oyun kabuğuna bağla; kumanda odaklarını ve 16:9 TV yerleşimini yeniden yaz.
