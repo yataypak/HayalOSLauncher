@@ -1619,8 +1619,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .padding(bottom = bottomBarHeight + channelStripHeight + 12.dp)
                 .height(modeRowHeight.coerceAtLeast(46.dp * uiScale))
                 .clip(RoundedCornerShape(16.dp))
-                .background(Brush.horizontalGradient(listOf(Color(0xF01B142B), Color(0xE50D1422), Color(0xF01B142B))))
-                .border(1.dp, HayPurpleBright.copy(.58f), RoundedCornerShape(16.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xE609111D), Color(0xE60B111C), Color(0xE609111D))))
+                .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(16.dp))
                 .padding(horizontal = 7.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1710,8 +1710,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + 4.dp)
                     .height(channelStripHeight)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xD91B1830), Color(0xC9090D17), Color(0xE5111421))))
-                    .border(1.1.dp, HayPurpleBright.copy(.34f), RoundedCornerShape(18.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xD90D1523), Color(0xC9080D16), Color(0xE6101724))))
+                    .border(1.1.dp, Color.White.copy(.18f), RoundedCornerShape(18.dp))
                     .horizontalScroll(rememberScrollState()).focusGroup()
                       .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1764,8 +1764,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .padding(horizontal = horizontal)
                 .height(bottomBarHeight)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xE51C1830), Color(0xF5070A12), Color(0xF20B0D17))))
-                .border(1.dp, HayPurpleBright.copy(.42f), RoundedCornerShape(18.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xE6090D17), Color(0xF5070A12), Color(0xF20B0D17))))
+                .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(18.dp))
                 .shadow(14.dp, RoundedCornerShape(18.dp))
                 .padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 3.dp)
                 .then(if (compactPortrait) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
