@@ -219,38 +219,21 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showQuickSettings by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     var notificationItems by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.take(8)) }
-    var showMarketDialog by remember { mutableStateOf(false) }
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
     val context = LocalContext.current
     val now = rememberNow(1000L)
     val weather = ui.live.weather
-    val fxItems = ui.live.exchangeFeed.items
-    var fxIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(fxItems) {
-        fxIndex = 0
-        if (fxItems.size > 1) {
-            while (true) {
-                delay(3500L)
-                fxIndex = (fxIndex + 1) % fxItems.size
-            }
-        }
-    }
-    val fx = fxItems.getOrNull(fxIndex)
-    val fxLabel = "DÖVİZ"
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
     val dayText = remember(now) { SimpleDateFormat("EEEE", Locale("tr")).format(Date(now)).replaceFirstChar { it.uppercase(Locale("tr")) } }
     val dateText = remember(now) { SimpleDateFormat("d MMMM", Locale("tr")).format(Date(now)) }
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
-    val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
-        ?: fx?.title?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
-        ?: if (!ui.cfg.moduleFinance.value || !ui.cfg.wExchange.value) "Kapalı"
-        else if (ui.live.exchangeFeed.error != null) "Veri yok" else "Yükleniyor"
     val prayerValue = nextPrayer?.let {
         if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
     } ?: "Vakit bilgisi yok"
     var showWeatherForecast by remember { mutableStateOf(false) }
+    var showClockAppearance by remember { mutableStateOf(false) }
     var selectedWeatherDays by rememberSaveable { mutableIntStateOf(5) }
     val widths = when {
         ultraCompact -> listOf(23.dp, 28.dp, 25.dp, 42.dp)
@@ -330,7 +313,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             }
         }
     }
-    if (showMarketDialog) MarketPulseDialog { showMarketDialog = false }
+    if (showClockAppearance) ClockAppearanceDialog { showClockAppearance = false }
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
@@ -381,9 +364,6 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             width = when { ultraCompact -> 27.dp; narrow -> 94.dp; compact -> 112.dp; else -> 122.dp },
             onClick = { showWeatherForecast = true }
         )
-        CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
-            Text("₿ Au Ξ ▥", color = hues.a, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
-        }
         FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 36.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = { ui.go("prayer_settings") }) { focused ->
             val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
             val imsakTime = todayPrayerTimes.firstOrNull { it.name == "İmsak" }?.millis
@@ -411,21 +391,19 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             }
         }
         FocusBox(Modifier.width(widths[3]).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme,
-            onClick = { }) { focused ->
-            Column(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                     .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+            onLongClick = { showClockAppearance = true }, onClick = { }) { focused ->
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))),
+                contentAlignment = Alignment.Center
             ) {
-                Text(SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)),
-                    color = if (focused) Color(0xFFFFE39A) else Color.White,
-                    fontSize = if (ultraCompact) 9.sp else if (narrow) 10.sp else 13.sp,
-                    fontWeight = FontWeight.Black, maxLines = 1)
-                Text("$dayText • $dateText",
-                    color = Color(0xFFBFC8D4),
-                    fontSize = if (ultraCompact) 5.sp else if (narrow) 6.sp else 7.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
+                ClockBlock(
+                    ui,
+                    size = if (ultraCompact) 9.sp else if (narrow) 10.sp else 13.sp,
+                    dateSize = if (ultraCompact) 4.5.sp else if (narrow) 5.5.sp else 7.sp,
+                    editable = false,
+                    forceDate = !ultraCompact,
+                    compactDate = true
+                )
             }
         }
         Column(
