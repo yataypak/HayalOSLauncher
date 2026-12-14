@@ -662,24 +662,70 @@ private fun GameCheckers(onExit: () -> Unit) {
     }
     var whiteTurn by remember { mutableStateOf(true) }
     var selected by remember { mutableStateOf(-1) }
+    var forcedFrom by remember { mutableIntStateOf(-1) }
     var message by remember { mutableStateOf("Açık taşların sırası") }
+    var gameOver by remember { mutableStateOf(false) }
+
+    fun belongsTo(piece: String, white: Boolean) =
+        piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == white
+
+    fun captureTargets(from: Int): List<Int> {
+        if (from !in 0..63 || board[from].isEmpty()) return emptyList()
+        val piece = board[from]
+        val white = piece.first().lowercaseChar() == 'w'
+        val king = piece.first().isUpperCase()
+        val forward = if (white) -1 else 1
+        val targets = mutableListOf<Int>()
+        for (dr in listOf(-2, 2)) for (dc in listOf(-2, 2)) {
+            if (!king && dr != 2 * forward) continue
+            val row = from / 8 + dr
+            val col = from % 8 + dc
+            if (row !in 0..7 || col !in 0..7) continue
+            val mid = (from / 8 + dr / 2) * 8 + (from % 8 + dc / 2)
+            val to = row * 8 + col
+            if (board[to].isEmpty() && board[mid].isNotEmpty() &&
+                board[mid].first().lowercaseChar() != piece.first().lowercaseChar()) {
+                targets.add(to)
+            }
+        }
+        return targets
+    }
+
+    fun captureAvailable(white: Boolean): Boolean =
+        board.indices.any { belongsTo(board[it], white) && captureTargets(it).isNotEmpty() }
+
     fun canMove(from: Int, to: Int): Boolean {
         if (from !in 0..63 || to !in 0..63 || board[to].isNotEmpty()) return false
         val piece = board[from]
-        if (piece.isEmpty() || (piece.first().lowercaseChar() == 'w') != whiteTurn) return false
+        if (!belongsTo(piece, whiteTurn)) return false
         val dc = (to % 8) - (from % 8)
         val dr = (to / 8) - (from / 8)
         if (kotlin.math.abs(dc) != kotlin.math.abs(dr)) return false
         val forward = if (piece.first().lowercaseChar() == 'w') -1 else 1
         val king = piece.first().isUpperCase()
-        if (kotlin.math.abs(dc) == 1) return king || dr == forward
-        if (kotlin.math.abs(dc) == 2) {
-            val mid = (from / 8 + dr / 2) * 8 + (from % 8 + dc / 2)
-            return board[mid].isNotEmpty() && board[mid].first().lowercaseChar() != piece.first().lowercaseChar() &&
-                (king || dr == 2 * forward)
+        if (kotlin.math.abs(dc) == 1) {
+            return forcedFrom == -1 && !captureAvailable(whiteTurn) && (king || dr == forward)
+        }
+        if (kotlin.math.abs(dc) == 2) return to in captureTargets(from)
+        return false
+    }
+
+    fun hasAnyMove(white: Boolean): Boolean {
+        for (from in board.indices) {
+            if (!belongsTo(board[from], white)) continue
+            if (captureTargets(from).isNotEmpty()) return true
+            val piece = board[from]
+            val forward = if (white) -1 else 1
+            val directions = if (piece.first().isUpperCase()) listOf(-1, 1) else listOf(forward)
+            for (dr in directions) for (dc in listOf(-1, 1)) {
+                val row = from / 8 + dr
+                val col = from % 8 + dc
+                if (row in 0..7 && col in 0..7 && board[row * 8 + col].isEmpty()) return true
+            }
         }
         return false
     }
+
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("Dama", "$message • 2 oyuncu • Yerel", onExit)
         Column(Modifier.weight(1f).fillMaxWidth().aspectRatio(1f).background(themeColor(Color(0xFF172333), LocalTheme.current), RoundedCornerShape(14.dp)).padding(5.dp),
@@ -692,23 +738,48 @@ private fun GameCheckers(onExit: () -> Unit) {
                         val dark = (row + col) % 2 == 1
                         FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(3.dp),
                             selected = selected == index, onClick = {
+                                if (gameOver) return@FocusBox
                                 if (selected < 0) {
-                                    if (piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == whiteTurn) selected = index
-                                } else if (selected == index) selected = -1
-                                else if (canMove(selected, index)) {
+                                    if (belongsTo(piece, whiteTurn) &&
+                                        (forcedFrom == index || (forcedFrom == -1 &&
+                                            (!captureAvailable(whiteTurn) || captureTargets(index).isNotEmpty())))) {
+                                        selected = index
+                                    }
+                                } else if (selected == index && forcedFrom == -1) {
+                                    selected = -1
+                                } else if (canMove(selected, index)) {
                                     val from = selected
                                     val dc = (index % 8) - (from % 8)
                                     val dr = (index / 8) - (from / 8)
+                                    val wasCapture = kotlin.math.abs(dc) == 2
                                     var moved = board[from]
-                                    if (kotlin.math.abs(dc) == 2) board[(from / 8 + dr / 2) * 8 + (from % 8 + dc / 2)] = ""
+                                    if (wasCapture) board[(from / 8 + dr / 2) * 8 + (from % 8 + dc / 2)] = ""
                                     if (moved == "w" && index / 8 == 0) moved = "W"
                                     if (moved == "b" && index / 8 == 7) moved = "B"
                                     board[index] = moved
                                     board[from] = ""
-                                    whiteTurn = !whiteTurn
-                                    message = if (whiteTurn) "Açık taşların sırası" else "Koyu taşların sırası"
-                                    selected = -1
-                                } else if (piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == whiteTurn) selected = index
+
+                                    if (wasCapture && captureTargets(index).isNotEmpty()) {
+                                        selected = index
+                                        forcedFrom = index
+                                        message = "Zincir alma! Aynı taşla devam et."
+                                    } else {
+                                        selected = -1
+                                        forcedFrom = -1
+                                        whiteTurn = !whiteTurn
+                                        val nextSide = if (whiteTurn) "Açık" else "Koyu"
+                                        val piecesRemain = board.any { belongsTo(it, whiteTurn) }
+                                        if (!piecesRemain || !hasAnyMove(whiteTurn)) {
+                                            gameOver = true
+                                            message = if (whiteTurn) "Koyu taşlar kazandı!" else "Açık taşlar kazandı!"
+                                        } else {
+                                            message = "$nextSide taşların sırası"
+                                        }
+                                    }
+                                } else if (forcedFrom == -1 && belongsTo(piece, whiteTurn) &&
+                                    (!captureAvailable(whiteTurn) || captureTargets(index).isNotEmpty())) {
+                                    selected = index
+                                }
                             }) { focused ->
                             Box(Modifier.fillMaxSize().background(
                                 when { selected == index -> LocalTheme.current.hues.a.copy(alpha = .65f)
@@ -744,11 +815,17 @@ private fun GameCheckers(onExit: () -> Unit) {
                         else -> ""
                     }
                 } }
-                whiteTurn = true; selected = -1; message = "Açık taşların sırası"
+                whiteTurn = true
+                selected = -1
+                forcedFrom = -1
+                gameOver = false
+                message = "Açık taşların sırası"
             }
-            GlassButton("Seçimi temizle", Icons.Rounded.ArrowBack) { selected = -1 }
+            GlassButton("Seçimi temizle", Icons.Rounded.ArrowBack) {
+                if (forcedFrom == -1) selected = -1
+            }
         }
-        Text("Dama olan taşlar iki yöne hareket eder. Bu sürümde zorunlu alma kuralı henüz ekli değildir.",
+        Text("Alma zorunludur. Bir taş rakip taşı aldıktan sonra başka alma imkânı varsa aynı taşla devam eder.",
             color = Ink.muted, fontSize = 9.sp)
     }
 }
