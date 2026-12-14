@@ -309,7 +309,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var resumeAfterMultiView by remember { mutableStateOf(false) }
     var backupPassphrase by remember { mutableStateOf("") }
     var backupStatus by remember { mutableStateOf("") }
-    var channelRailVertical by remember { mutableStateOf(prefs.getBoolean("channel_rail_vertical", false)) }
+    val channelRailVertical = false
     var infoDialog by remember { mutableStateOf(false) }
     var historyDialog by remember { mutableStateOf(false) }
     var libraryDialog by remember { mutableStateOf(false) }
@@ -1445,17 +1445,29 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 ) {
                     Box(Modifier.size(if (wide) 7.dp else 5.dp).clip(CircleShape)
                         .background(Color(0xFFFF526C)))
-                    Text(if (isPlaying) "CANLI" else "DURAKLATILDI",
+                    Text(
+                        when {
+                            !isPlaying -> "DURAKLATILDI"
+                            mediaMode == "live" || mediaMode == "radio" -> "CANLI"
+                            else -> "OYNATIYOR"
+                        },
                         color = Color(0xFFFF6B82), fontSize = if (wide) 11.sp else 7.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1)
+                        fontWeight = FontWeight.Bold, maxLines = 1
+                    )
                 }
                 Text(playerClockText, color = Color.White,
                     fontSize = if (wide) 21.sp else 14.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            Text(if (isPlaying) "YAYIN AKTİF" else "OYNATMA DURDU",
+            Text(
+                when {
+                    !isPlaying -> "OYNATMA DURDU"
+                    mediaMode == "live" || mediaMode == "radio" -> "CANLI YAYIN"
+                    else -> "VİDEO OYNATILIYOR"
+                },
                 color = HayTextMuted, fontSize = if (wide) 9.sp else 6.sp,
-                maxLines = 1)
+                maxLines = 1
+            )
         }
 
         // Compact tools handle sits directly above the library handle on the right edge.
@@ -1802,10 +1814,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 )
                 if (compactPortrait) Spacer(Modifier.width(12.dp)) else Spacer(Modifier.weight(1f))
                 PlayerBottomControls(
-                    wide = wide, modifier = Modifier, volume = volume, muted = muted, speed = playbackSpeed,
+                    wide = wide, modifier = Modifier, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
-                    onVolumeChange = { volume = it; muted = false; player.volume = it },
-                    onMute = ::toggleMute,
                     onPip = { if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) { controlsVisible = false; runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." } } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." },
                     onEpg = { epgDialog = true },
                     onMultiView = {
@@ -1856,10 +1866,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 )
                 if (compactPortrait) Spacer(Modifier.width(12.dp)) else Spacer(Modifier.weight(1f))
                 PlayerBottomControls(
-                    wide = wide, modifier = Modifier, volume = volume, muted = muted, speed = playbackSpeed,
+                    wide = wide, modifier = Modifier, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
-                    onVolumeChange = { volume = it; muted = false; player.volume = it },
-                    onMute = ::toggleMute,
                     onPip = { if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) { controlsVisible = false; runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." } } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." },
                     onEpg = { epgDialog = true },
                     onMultiView = { },
@@ -2661,17 +2669,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
                         .onFailure { playbackError = "Bu yayında görüntü kalitesi seçimi desteklenmiyor." }
                 }) { Text("Görüntü kalitesini seç") }
-                Text("Kanal listesi yönü", color = HayPurpleBright, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = !channelRailVertical, onClick = {
-                        channelRailVertical = false
-                        prefs.edit().putBoolean("channel_rail_vertical", false).apply()
-                    }, label = { Text("Yatay") })
-                    FilterChip(selected = channelRailVertical, onClick = {
-                        channelRailVertical = true
-                        prefs.edit().putBoolean("channel_rail_vertical", true).apply()
-                    }, label = { Text("Dikey") })
-                }
+                Text("Kanal şeridi: Referans düzeninde yatay", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text("Bilgi paneli konumu: Sol üst", color = HayTextMuted, fontSize = 11.sp)
                 Text("Bilgi paneli boyutu: ${(infoPanelScale * 100).toInt()}%", color = Color.White)
                 Slider(value = infoPanelScale, onValueChange = {
@@ -2879,12 +2877,8 @@ private fun TopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 private fun PlayerBottomControls(
     wide: Boolean,
     modifier: Modifier = Modifier,
-    volume: Float,
-    muted: Boolean,
     speed: Float,
     aspectLabel: String,
-    onVolumeChange: (Float) -> Unit,
-    onMute: () -> Unit,
     onPip: () -> Unit,
     onEpg: () -> Unit,
     onMultiView: () -> Unit,
