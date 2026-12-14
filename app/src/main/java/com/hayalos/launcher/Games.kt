@@ -388,7 +388,7 @@ fun GamesPage(onBack: () -> Unit) {
                     "checkers" -> GameCheckers { selected = "" }
                     "backgammon" -> GameBackgammon { selected = "" }
                     "pisti" -> GamePisti { selected = "" }
-                    "okey" -> GameOkey { selected = "" }
+                    "okey" -> ProOkeyTable { selected = "" }
                     "batak" -> GameBatak { selected = "" }
                 }
             }
