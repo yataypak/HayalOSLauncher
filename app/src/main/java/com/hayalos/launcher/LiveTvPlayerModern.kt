@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -591,7 +592,7 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
-                    Row(Modifier.focusGroup().fillMaxWidth().height(40.dp).horizontalScroll(rememberScrollState()),
+                    Row(Modifier.focusRestorer().focusGroup().fillMaxWidth().height(40.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         categories.forEach { item ->
                             val selected = item == category
@@ -608,7 +609,7 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyColumn(Modifier.fillMaxWidth().weight(1f).focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(filteredChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                             val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
                             val first = channel == filteredChannels.firstOrNull()
