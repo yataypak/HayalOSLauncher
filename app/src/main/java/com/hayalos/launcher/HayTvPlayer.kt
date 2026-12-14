@@ -1528,7 +1528,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = 3.dp)
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 7.dp else 3.dp)) {
                 Box(Modifier.size(if (wide) 48.dp else 30.dp).clip(RoundedCornerShape(7.dp))
                     .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
                     val logoUrl = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
@@ -1545,6 +1545,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         color = HayTextMuted, fontSize = if (wide) 7.sp else 6.sp, maxLines = 1)
                 }
                 if (isLiveContent) {
+                    Box(Modifier.width(1.dp).fillMaxHeight(.62f).background(Color.White.copy(.22f)))
                     val shownGuide = guideProgramItems.take(4)
                     repeat(4) { index ->
                         val program = shownGuide.getOrNull(index)
@@ -1562,7 +1563,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 color = Color.White, fontSize = if (wide) 9.sp else 7.sp,
                                 fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (index < 3) {
+                                // EPG sütun ayırıcıları, referanstaki ince dikey cam çizgiler.
+                            }
                         }
+                        if (index < 3) Spacer(Modifier.width(1.dp).height(26.dp).background(Color.White.copy(.18f)))
                     }
                 } else {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -1574,12 +1579,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
 
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(
-                    start = horizontal,
-                    end = if (channelRailVertical) horizontal + (if (wide) 154.dp else 112.dp) + 8.dp else horizontal,
-                    bottom = bottomBarHeight + channelStripHeight + categoryHeight + 22.dp
-                )
+            Modifier.align(Alignment.BottomCenter)
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .padding(bottom = bottomBarHeight + channelStripHeight + categoryHeight + 22.dp)
                 .height(modeRowHeight)
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xC9161824))
@@ -1620,8 +1622,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(start = horizontal, end = if (channelRailVertical) horizontal + (if (wide) 154.dp else 112.dp) + 8.dp else horizontal,
                     bottom = bottomBarHeight + channelStripHeight + 13.dp)
-                .height(categoryHeight).clip(RoundedCornerShape(24.dp))
-                .background(Color(0xE6090C14))
+                .height(categoryHeight).clip(RoundedCornerShape(18.dp))
+                .background(Color(0xD9090C14))
                 .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(24.dp))
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = if (wide) 12.dp else 6.dp),
@@ -2829,12 +2831,12 @@ private fun MediaModePill(
     Row(
         Modifier.onFocusChanged { remoteFocused = it.isFocused }
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected || remoteFocused) Brush.horizontalGradient(listOf(HayPurple, Color(0xFF6428C8))) else Brush.horizontalGradient(listOf(Color(0xD9131620), Color(0xD9131620))))
-            .border(if (remoteFocused) 2.4.dp else if (selected) 1.5.dp else 1.dp,
-                if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.14f), RoundedCornerShape(14.dp))
+            .background(if (selected || remoteFocused) Brush.horizontalGradient(listOf(Color(0xFF394C61), Color(0xFF202B3B))) else Brush.horizontalGradient(listOf(Color(0x00131620), Color(0x00131620))))
+            .border(if (remoteFocused) 2.dp else if (selected) 1.dp else 0.dp,
+                if (remoteFocused) Color.White else if (selected) Color.White.copy(.38f) else Color.Transparent, RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .focusable(enabled = enabled)
-            .padding(horizontal = if (wide) 12.dp else 7.dp, vertical = if (wide) 3.dp else 2.dp),
+            .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = if (wide) 2.dp else 1.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 5.dp)
     ) {
