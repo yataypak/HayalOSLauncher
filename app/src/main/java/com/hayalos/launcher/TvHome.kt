@@ -578,6 +578,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         if (!nextEnabled && adhanPlaying) {
                             val intent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_STOP }
                             if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+                        } else if (nextEnabled && prayerAlert != null && now >= prayerAlert.millis && !adhanPlaying) {
+                            val intent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_PLAY_TEST }
+                            if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
                         }
                     }
                 ) { toggleFocused ->
