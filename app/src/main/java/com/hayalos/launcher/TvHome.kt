@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -2330,7 +2331,7 @@ private fun MosaicContentShelf(
             Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
                     LazyRow(
-                        modifier = Modifier.fillMaxSize().clipToBounds().focusGroup(),
+                        modifier = Modifier.fillMaxSize().clipToBounds().focusRestorer().focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
@@ -2414,7 +2415,7 @@ private fun MosaicContentShelf(
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
-            LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds(),
+            LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
                     val cardAccent = when (LocalTheme.current.id) {
@@ -2665,7 +2666,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     "glass-label" -> Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = .8f), theme.hues.b.copy(alpha = .55f), theme.hues.c.copy(alpha = .8f)))
                     else -> Brush.horizontalGradient(listOf(Color.White.copy(alpha = .19f), Color.White.copy(alpha = .19f)))
                 }, RoundedCornerShape(30.dp))
-                .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
+                .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
