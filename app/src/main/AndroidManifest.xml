@@ -55,6 +55,9 @@
         <package android:name="tv.twitch.android.app" />
         <package android:name="com.tubitv" />
         <package android:name="tv.pluto.android" />
+        <package android:name="io.github.byredoxxx.redoxgaming" />
+        <package android:name="com.swordfish.lemuroid" />
+        <package android:name="com.birth1mark.picoplay.full" />
     </queries>
     <application
         android:extractNativeLibs="true"
