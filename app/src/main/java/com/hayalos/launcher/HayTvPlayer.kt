@@ -1020,7 +1020,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     "application/dash+xml" -> androidx.media3.common.MimeTypes.APPLICATION_MPD
                     else -> null
                 }
-            } else withContext(Dispatchers.IO) { IptvRepository.detectStreamMimeType(stream, null) }
+            } else {
+                val lowerStream = stream.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
+                when {
+                    lowerStream.endsWith(".m3u8") -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                    lowerStream.endsWith(".mpd") -> androidx.media3.common.MimeTypes.APPLICATION_MPD
+                    else -> null
+                }
+            }
         } else null
         val mediaItem = MediaItem.Builder().setUri(stream).apply {
             sharedMimeType?.let { setMimeType(it) }
