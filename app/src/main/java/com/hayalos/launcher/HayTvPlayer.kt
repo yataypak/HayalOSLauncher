@@ -1736,10 +1736,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             .width(channelCardWidth).fillMaxHeight().shadow(if (selected || remoteFocused) 8.dp else 0.dp, RoundedCornerShape(9.dp))
                             .clip(RoundedCornerShape(15.dp))
                             .background(if (selected || remoteFocused)
-                                Brush.linearGradient(listOf(Color(0xF04A2674), Color(0xE51C1838), Color(0xD90D1422)))
+                                Brush.linearGradient(listOf(Color(0xD9234F88), Color(0xE51C2945), Color(0xD90D1422)))
                             else Brush.linearGradient(listOf(Color(0xD91A1D2A), Color(0xC90A0C12))))
                             .border(if (remoteFocused) 2.dp else if (selected) 1.8.dp else 1.dp,
-                                if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.17f),
+                                if (remoteFocused) Color.White else if (selected) Color(0xFF438EFF) else Color.White.copy(.17f),
                                 RoundedCornerShape(15.dp))
                             .onFocusChanged { remoteFocused = it.isFocused; if (it.isFocused) browseChannelIndex = absoluteIndex }
                             .clickable { selectChannel(absoluteIndex) }.focusable().padding(2.dp),
@@ -2812,10 +2812,10 @@ private fun MediaModePill(
         modifier.then(Modifier.onFocusChanged { remoteFocused = it.isFocused })
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected || remoteFocused)
-                Brush.horizontalGradient(listOf(Color(0xFF7839C8), Color(0xFF35245E), Color(0xFF1B1C31)))
+                Brush.horizontalGradient(listOf(Color(0xFF11B7E8), Color(0xFF3476D8)))
             else Brush.horizontalGradient(listOf(Color(0x222B2140), Color(0x10131826))))
             .border(if (remoteFocused) 2.dp else if (selected) 1.4.dp else .7.dp,
-                if (remoteFocused) Color.White else if (selected) HayPurpleBright.copy(.9f) else Color.White.copy(.10f), RoundedCornerShape(14.dp))
+                if (remoteFocused) Color.White else if (selected) Color(0xFF438EFF) else Color.White.copy(.10f), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .focusable(enabled = enabled)
             .padding(horizontal = (if (wide) 18.dp else 12.dp) * scale, vertical = 5.dp * scale),
