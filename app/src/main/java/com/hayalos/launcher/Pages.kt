@@ -2073,7 +2073,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
                 if (customShelfCards.isNotEmpty()) {
                     Text("Eklenen kartlar", color = hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 230.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(customShelfCards, key = { it.id }) { card ->
                             Row(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .045f)).padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -2128,7 +2128,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 if (mediaFeedApps.isEmpty()) {
                     Text("Başlatılabilir uygulama bulunamadı.", color = themeColor(Color(0xFFB9C7DA), LocalTheme.current), fontSize = 10.sp)
                 } else {
-                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 390.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(mediaFeedApps, key = { it.packageName }) { app ->
                             val checked = mediaFeedSelection == null || app.packageName in mediaFeedSelection.orEmpty()
                             FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(9.dp), onClick = {
