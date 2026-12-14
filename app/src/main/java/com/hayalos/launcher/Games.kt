@@ -813,8 +813,7 @@ private fun GameBackgammon(onExit: () -> Unit) {
         dice = if (a == b) listOf(a, a, a, a) else listOf(a, b)
         used = emptySet()
         selectedPoint = -1
-        status = "Zarlar: " + a + " – " + b
-        if (!hasLegalMove()) status = "Yasal hamle yok. Sırayı bitirebilirsin."
+        status = "Zarlar: " + a + " – " + b + ". Oynanabilir hamlelerini yap."
     }
     fun move(from: Int, to: Int, dieIndex: Int): Boolean {
         if (finished || dieIndex !in dice.indices || dieIndex in used) return false
