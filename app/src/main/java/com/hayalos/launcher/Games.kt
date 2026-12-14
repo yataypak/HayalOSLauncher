@@ -110,16 +110,13 @@ private fun loadInstalledGameIcon(context: android.content.Context, packageName:
     bitmap
 }.getOrNull()
 private val hayalGames = listOf(
-    HayalGameInfo("2048", "2048", "Bulmaca", "1 oyuncu", "Sayıları birleştir, 2048'e ulaş.", "²⁰⁴⁸"),
-    HayalGameInfo("tic", "XOX Arena", "Masa oyunu", "2 oyuncu", "Aynı ekranda sırayla X ve O.", "✕  ○"),
-    HayalGameInfo("connect", "Dört Sırada", "Strateji", "2 oyuncu", "Dört taşı yatay, dikey veya çapraz diz.", "●"),
-    HayalGameInfo("memory", "Hafıza Kartları", "Zihin", "1–4 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈"),
-    HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik taş hareketleriyle rakibini mat etmeye çalış.", "♟"),
-    HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉"),
-    HayalGameInfo("backgammon", "Tavla", "Masa Oyunu", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲"),
-    HayalGameInfo("pisti", "Pişti", "Kart Oyunu", "2 oyuncu", "Yerdeki kartı eşleştir, pişti yap ve puanları topla.", "🂡"),
-    HayalGameInfo("okey", "Okey", "Masa Oyunu", "4 oyuncu", "Taşları seri ve gruplar hâlinde dizerek elini tamamla.", "🀄"),
-    HayalGameInfo("batak", "Batak", "Kart Oyunu", "4 oyuncu", "Kozunu seç, el tahmini yap ve kozlu elleri kazan.", "♠")
+    HayalGameInfo("2048", "2048", "Arcade", "1 oyuncu", "Sayıları birleştir, 2048'e ulaş.", "²⁰⁴⁸"),
+    HayalGameInfo("tic", "XOX Arena", "Arcade", "2 oyuncu", "Kumandayla hücre seç, üç sembolü sırala.", "✕  ○"),
+    HayalGameInfo("connect", "Dört Sırada", "Arcade", "2 oyuncu", "Dört taşı yatay, dikey veya çapraz diz.", "●"),
+    HayalGameInfo("memory", "Hafıza Kartları", "Arcade", "1–2 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈"),
+    HayalGameInfo("chess", "Satranç", "TV Klasikleri", "2 oyuncu", "Kumanda veya gamepad ile satranç oyna.", "♟"),
+    HayalGameInfo("checkers", "Dama", "TV Klasikleri", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉"),
+    HayalGameInfo("backgammon", "Tavla", "TV Klasikleri", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲")
 )
 
 @Composable
@@ -161,7 +158,7 @@ fun GamesPage(onBack: () -> Unit) {
     var lastPlayedGameId by remember { mutableStateOf(gamePrefs.getString("last_played_game", "").orEmpty()) }
     val lastPlayedGame = hayalGames.firstOrNull { it.id == lastPlayedGameId }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
-    val categories = listOf("Tümü", "Favoriler") + hayalGames.map { it.category }.distinct()
+    val categories = listOf("Tümü", "Favoriler", "Arcade", "TV Klasikleri")
     val visibleGames = hayalGames.filter { game ->
         (category == "Tümü" || (category == "Favoriler" && game.id in favoriteGames) || game.category == category) &&
             (query.isBlank() || game.title.contains(query, true) ||
@@ -183,7 +180,7 @@ fun GamesPage(onBack: () -> Unit) {
     ) {
         GameBoardHeader(
             if (selected.isBlank()) "Oyun Merkezi" else "Oyun Alanı",
-            if (selected.isBlank()) "Kütüphanen • Kategoriler • Kumanda ve gamepad desteği"
+            if (selected.isBlank()) "TV uyumlu oyunlar • Arcade • Kumanda ve gamepad desteği"
             else "Tam ekran oyun deneyimi • Kumanda veya dokunmatik kontrol",
             onExit = { if (selected.isNotBlank()) selected = "" else onBack() }
         )
@@ -204,7 +201,7 @@ fun GamesPage(onBack: () -> Unit) {
                         fontSize = if (screenWidth >= 900) 12.sp else 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
                     Text("Oyun keyfi burada başlar", color = Color.White,
                         fontSize = if (screenWidth >= 1200) 36.sp else if (screenWidth >= 900) 29.sp else 20.sp, fontWeight = FontWeight.Black)
-                    Text("Tek oyunculu ve iki oyunculu oyunları keşfet.",
+                    Text("TV kumandası ve gamepad ile oynanabilen oyunlar.",
                         color = themeColor(Color(0xFFD0D9E6), LocalTheme.current), fontSize = 10.sp)
                 }
             }
@@ -231,62 +228,6 @@ fun GamesPage(onBack: () -> Unit) {
                 GameTag("DOKUNMATİK")
                 GameTag("GAMEPAD")
                 GameTag("${visibleGames.size} OYUN")
-            }
-            if (showInstalledGames && installedGames.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("CİHAZDA YÜKLÜ OYUNLAR", color = LocalTheme.current.hues.a,
-                            fontSize = if (screenWidth >= 1200) 14.sp else 10.sp,
-                            fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("${installedGames.size} oyun", color = Ink.muted, fontSize = 9.sp)
-                    }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        installedGames.forEach { game ->
-                            FocusBox(Modifier.height(if (screenWidth >= 900) 76.dp else 62.dp),
-                                RoundedCornerShape(13.dp), onClick = {
-                                    runCatching {
-                                        val launchIntent = context.packageManager.getLaunchIntentForPackage(game.packageName)
-                                            ?: error("Bu oyun için başlatma ekranı bulunamadı.")
-                                        context.startActivity(launchIntent)
-                                    }.onFailure {
-                                        Toast.makeText(context, it.message ?: "Oyun açılamadı.", Toast.LENGTH_SHORT).show()
-                                    }
-                                }) { focused ->
-                                Row(Modifier.clip(RoundedCornerShape(13.dp))
-                                    .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .22f)
-                                        else themeColor(Color(0xFF142235), LocalTheme.current))
-                                    .border(if (focused) 2.dp else 1.dp,
-                                        if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .10f),
-                                        RoundedCornerShape(13.dp))
-                                    .padding(horizontal = 13.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    val gameIcon = remember(game.packageName) { loadInstalledGameIcon(context, game.packageName) }
-                                    Box(Modifier.size(if (screenWidth >= 900) 46.dp else 38.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(themeColor(Color(0xFF26384E), LocalTheme.current)),
-                                        contentAlignment = Alignment.Center) {
-                                        if (gameIcon != null) {
-                                            Image(bitmap = gameIcon.asImageBitmap(), contentDescription = game.title,
-                                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)))
-                                        } else {
-                                            androidx.compose.material3.Icon(Icons.Rounded.SportsEsports, null,
-                                                tint = LocalTheme.current.hues.a, modifier = Modifier.size(22.dp))
-                                        }
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(game.title, color = Color.White, fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold, maxLines = 1)
-                                        Text("AÇ  →", color = LocalTheme.current.hues.a,
-                                            fontSize = 8.sp, fontWeight = FontWeight.Black)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
             if (showLastPlayed && lastPlayedGame != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -387,9 +328,6 @@ fun GamesPage(onBack: () -> Unit) {
                     "chess" -> GameChess { selected = "" }
                     "checkers" -> GameCheckers { selected = "" }
                     "backgammon" -> GameBackgammon { selected = "" }
-                    "pisti" -> GamePisti { selected = "" }
-                    "okey" -> ProOkeyTable { selected = "" }
-                    "batak" -> GameBatak { selected = "" }
                 }
             }
         }
