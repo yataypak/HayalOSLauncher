@@ -1122,14 +1122,9 @@ private fun ReferenceDockTile(
 ) {
     val shape = remember { ReferenceDockTileShape() }
     val activeTheme = LocalTheme.current
-    val referenceDockPalette = listOf(
-        Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
-        Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
-        Color(0xFF267C9B), Color(0xFF8A315B)
-    )
     // Referans renkleri yalnızca özgün Mosaic temasında kullanılır.
     // Diğer temalarda bütün dock kutuları seçili temanın ana/ikincil renklerinden üretilir.
-    val accent = if (activeTheme.id == "midnight") referenceDockPalette[tileIndex.mod(referenceDockPalette.size)]
+    val accent = if (activeTheme.id == "midnight") HayalMainDockPalette[tileIndex.mod(HayalMainDockPalette.size)]
         else if (tileIndex % 2 == 0) activeTheme.hues.a else activeTheme.hues.b
     val secondary = Color(
         red = (accent.red * .72f).coerceIn(0f, 1f),
