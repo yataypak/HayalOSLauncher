@@ -341,7 +341,7 @@ fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modi
 
 // ───────────────────────── Saat ─────────────────────────
 @Composable
-fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true, forceDate: Boolean = false) {
+fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true, forceDate: Boolean = false, compactDate: Boolean = false) {
     val context = LocalContext.current
     ClockAppearancePrefs.load(context)
     val scale = ClockAppearancePrefs.sizeScale()
@@ -390,7 +390,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
         49 -> "⌁ $rawTime ⌁"
         else -> rawTime
     }
-    val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
+    val date = if (compactDate) SimpleDateFormat("EEEE", trLocale).format(d).replaceFirstChar { it.uppercase(trLocale) } + " • " + SimpleDateFormat("d MMMM", trLocale).format(d) else SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
     val st = if (shadow) TextStyle(shadow = Shadow(themeColor(Color(0x99000000), LocalTheme.current), Offset(0f, 2f), 8f)) else TextStyle.Default
     val offsetX = when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
     WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
