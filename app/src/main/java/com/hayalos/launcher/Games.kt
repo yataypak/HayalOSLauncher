@@ -111,7 +111,8 @@ private val hayalGames = listOf(
     HayalGameInfo("tic", "XOX Arena", "Masa oyunu", "2 oyuncu", "Aynı ekranda sırayla X ve O.", "✕  ○"),
     HayalGameInfo("connect", "Dört Sırada", "Strateji", "2 oyuncu", "Dört taşı yatay, dikey veya çapraz diz.", "●"),
     HayalGameInfo("memory", "Hafıza Kartları", "Zihin", "1–4 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈"),
-    HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik taş hareketleriyle rakibini mat etmeye çalış.", "♟")
+    HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik taş hareketleriyle rakibini mat etmeye çalış.", "♟"),
+    HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉")
 )
 
 @Composable
@@ -377,6 +378,7 @@ fun GamesPage(onBack: () -> Unit) {
                     "connect" -> GameConnectFour { selected = "" }
                     "memory" -> GameMemory { selected = "" }
                     "chess" -> GameChess { selected = "" }
+                    "checkers" -> GameCheckers { selected = "" }
                 }
             }
         }
@@ -632,6 +634,113 @@ private fun GameChess(onExit: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun GameCheckers(onExit: () -> Unit) {
+    val board = remember {
+        mutableStateListOf<String>().apply {
+            repeat(8) { row -> repeat(8) { col ->
+                add(when {
+                    (row + col) % 2 == 0 -> ""
+                    row < 3 -> "b"
+                    row > 4 -> "w"
+                    else -> ""
+                })
+            } }
+        }
+    }
+    var whiteTurn by remember { mutableStateOf(true) }
+    var selected by remember { mutableStateOf(-1) }
+    var message by remember { mutableStateOf("Açık taşların sırası") }
+    fun canMove(from: Int, to: Int): Boolean {
+        if (from !in 0..63 || to !in 0..63 || board[to].isNotEmpty()) return false
+        val piece = board[from]
+        if (piece.isEmpty() || (piece.first().lowercaseChar() == 'w') != whiteTurn) return false
+        val dc = (to % 8) - (from % 8)
+        val dr = (to / 8) - (from / 8)
+        if (kotlin.math.abs(dc) != kotlin.math.abs(dr)) return false
+        val forward = if (piece.first().lowercaseChar() == 'w') -1 else 1
+        val king = piece.first().isUpperCase()
+        if (kotlin.math.abs(dc) == 1) return king || dr == forward
+        if (kotlin.math.abs(dc) == 2) {
+            val mid = (from / 8 + dr / 2) * 8 + (from % 8 + dc / 2)
+            return board[mid].isNotEmpty() && board[mid].first().lowercaseChar() != piece.first().lowercaseChar() &&
+                (king || dr == 2 * forward)
+        }
+        return false
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Dama", "$message • 2 oyuncu • Yerel", onExit)
+        Column(Modifier.weight(1f).fillMaxWidth().aspectRatio(1f).background(themeColor(Color(0xFF172333), LocalTheme.current), RoundedCornerShape(14.dp)).padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            repeat(8) { row ->
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(8) { col ->
+                        val index = row * 8 + col
+                        val piece = board[index]
+                        val dark = (row + col) % 2 == 1
+                        FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(3.dp),
+                            selected = selected == index, onClick = {
+                                if (selected < 0) {
+                                    if (piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == whiteTurn) selected = index
+                                } else if (selected == index) selected = -1
+                                else if (canMove(selected, index)) {
+                                    val from = selected
+                                    val dc = (index % 8) - (from % 8)
+                                    val dr = (index / 8) - (from / 8)
+                                    var moved = board[from]
+                                    if (kotlin.math.abs(dc) == 2) board[(from / 8 + dr / 2) * 8 + (from % 8 + dc / 2)] = ""
+                                    if (moved == "w" && index / 8 == 0) moved = "W"
+                                    if (moved == "b" && index / 8 == 7) moved = "B"
+                                    board[index] = moved
+                                    board[from] = ""
+                                    whiteTurn = !whiteTurn
+                                    message = if (whiteTurn) "Açık taşların sırası" else "Koyu taşların sırası"
+                                    selected = -1
+                                } else if (piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == whiteTurn) selected = index
+                            }) { focused ->
+                            Box(Modifier.fillMaxSize().background(
+                                when { selected == index -> LocalTheme.current.hues.a.copy(alpha = .65f)
+                                    dark -> Color(0xFF78917E)
+                                    else -> Color(0xFFE6D8BD) }),
+                                contentAlignment = Alignment.Center) {
+                                if (piece.isNotEmpty()) {
+                                    Box(Modifier.fillMaxSize(.76f).clip(RoundedCornerShape(50))
+                                        .background(if (piece.first().lowercaseChar() == 'w') Color(0xFFF5F1E8) else Color(0xFF202832))
+                                        .border(if (piece.first().isUpperCase()) 3.dp else 1.dp,
+                                            if (piece.first().isUpperCase()) LocalTheme.current.hues.a else Color.White.copy(alpha = .35f),
+                                            RoundedCornerShape(50)),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(if (piece.first().isUpperCase()) "♛" else "●",
+                                            color = if (piece.first().lowercaseChar() == 'w') Color(0xFF263342) else Color.White,
+                                            fontSize = if (LocalConfiguration.current.screenWidthDp >= 900) 24.sp else 16.sp,
+                                            fontWeight = FontWeight.Black)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("Yeniden başlat", Icons.Rounded.Refresh) {
+                repeat(8) { row -> repeat(8) { col ->
+                    board[row * 8 + col] = when {
+                        (row + col) % 2 == 0 -> ""
+                        row < 3 -> "b"
+                        row > 4 -> "w"
+                        else -> ""
+                    }
+                } }
+                whiteTurn = true; selected = -1; message = "Açık taşların sırası"
+            }
+            GlassButton("Seçimi temizle", Icons.Rounded.ArrowBack) { selected = -1 }
+        }
+        Text("Dama olan taşlar iki yöne hareket eder. Bu sürümde zorunlu alma kuralı henüz ekli değildir.",
+            color = Ink.muted, fontSize = 9.sp)
+    }
+}
 
 @Composable
 private fun Game2048(onExit: () -> Unit) {
