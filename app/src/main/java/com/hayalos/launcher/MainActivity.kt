@@ -64,6 +64,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
+    private val incomingMediaSignal = mutableIntStateOf(0)
+    private val incomingMediaUrl = mutableStateOf("")
     private val firstRunNotificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
             .edit().putBoolean("notification_prompt_completed", true).apply()
@@ -91,7 +93,8 @@ class MainActivity : ComponentActivity() {
         }
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
-        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
+        handleIncomingMediaIntent(intent)
+        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue, incomingMediaSignal.intValue, incomingMediaUrl.value) }
         // İlk kurulumda yalnızca gerçekten kullanılan çalışma zamanı izinlerini sırayla iste.
         // Özel erişimler (bildirim köprüsü, erişilebilirlik vb.) kullanıcı onayıyla İzin Merkezi'nden açılır.
         val permissionPrefs = getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
@@ -128,13 +131,38 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingMediaIntent(intent)
         if (intent.getBooleanExtra("open_update_center", false)) updateSignal.intValue++
         else if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
+    }
+
+    private fun handleIncomingMediaIntent(source: Intent?) {
+        if (source == null) return
+        val candidates = mutableListOf<String>()
+        source.dataString?.let(candidates::add)
+        source.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
+            Regex("""https?://[^\\s<>"']+""", RegexOption.IGNORE_CASE)
+                .findAll(sharedText).forEach { candidates += it.value.trimEnd('.', ',', ')', ']', '}', '!', '?') }
+        }
+        val sharedUri = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            source.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            source.getParcelableExtra(Intent.EXTRA_STREAM) as? android.net.Uri
+        }
+        sharedUri?.toString()?.let(candidates::add)
+        val accepted = candidates.firstOrNull { candidate ->
+            val uri = runCatching { android.net.Uri.parse(candidate) }.getOrNull()
+            uri != null && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()
+        } ?: return
+        incomingMediaUrl.value = accepted
+        incomingMediaSignal.intValue++
     }
 }
 
 @Composable
-fun HayalApp(homeSignal: Int, updateSignal: Int) {
+fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incomingMediaUrl: String) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
@@ -398,6 +426,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         consumedRemoteComboKeys = emptySet()
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
+    LaunchedEffect(incomingMediaSignal) {
+        if (incomingMediaSignal > 0 && incomingMediaUrl.startsWith("http", ignoreCase = true)) {
+            pendingWebStream = incomingMediaUrl
+            page = "haytv"
+        }
+    }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
         when {
