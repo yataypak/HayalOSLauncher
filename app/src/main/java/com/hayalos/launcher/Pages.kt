@@ -394,9 +394,13 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
     val h = LocalTheme.current.hues
     val firstAppFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        delay(120)
-        if (list.isNotEmpty()) firstAppFocusRequester.requestFocus()
+    // Uygulama listesi asenkron yüklendiği için ilk kompozisyonda boş olabilir.
+    // İlk gerçek uygulama geldiğinde odak iste; kategori değişince de ilk karta dön.
+    LaunchedEffect(tab, list.firstOrNull()?.pkg) {
+        if (list.isNotEmpty()) {
+            delay(120)
+            runCatching { firstAppFocusRequester.requestFocus() }
+        }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
