@@ -99,7 +99,7 @@ internal fun HayTvBrowserPage(
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(BrowserPanel)
                 .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(15.dp))
-                .padding(7.dp).focusGroup(),
+                .padding(7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
