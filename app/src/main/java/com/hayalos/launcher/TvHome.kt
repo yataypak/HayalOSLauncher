@@ -2567,6 +2567,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
+                HayalTopNavItem("WEB", Icons.Rounded.Language, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.78f)) { ui.go("web") }
                 FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
                     .height(if (ultraTiny) 34.dp else 40.dp),
                     RoundedCornerShape(10.dp), onClick = { ui.go("search") }) { focused ->
