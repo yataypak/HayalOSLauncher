@@ -1351,7 +1351,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val horizontal = maxWidth * 0.02f
         val topBarHeight = (maxHeight * 0.035f).coerceIn(25.dp, 34.dp) * uiScale
         val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.39f
-        val infoPanelHeight = (maxHeight * 0.078f).coerceIn(42.dp, 64.dp) * uiScale
+        val infoPanelHeight = (maxHeight * 0.078f).coerceIn(42.dp, 64.dp) * 1.25f * uiScale
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
         val categoryHeight = (maxHeight * 0.052f).coerceIn(28.dp, 42.dp) * uiScale
         val bottomBarHeight = (maxHeight * 0.07f).coerceIn(38.dp, 64.dp) * uiScale
@@ -1451,7 +1451,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Modifier.align(Alignment.TopCenter)
                 .padding(top = maxHeight * 0.02f)
                 .width(minOf(maxWidth * 0.46f, maxWidth - 190.dp))
-                .height(topBarHeight)
+                .height(topBarHeight * 1.25f)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xD90B101B))
                 .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(18.dp))
@@ -2126,15 +2126,34 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         Text("Bu kanal için EPG programı bulunamadı.", color = HayTextMuted, fontSize = 11.sp)
                     } else {
                         Column(
-                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                            Modifier.weight(1f).fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black.copy(alpha = .12f))
+                                .focusGroup()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             channelPrograms.forEach { program ->
+                                var programFocused by remember(program.channelId, program.startMillis) { mutableStateOf(false) }
                                 Row(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                                        .background(if (program == currentProgram) Color(0x332FBD91) else Color.White.copy(.045f))
-                                        .padding(horizontal = 9.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.Top
+                                    Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(
+                                            when {
+                                                programFocused -> Color(0x553F2B68)
+                                                program == currentProgram -> Color(0x222FBD91)
+                                                else -> Color.Transparent
+                                            }
+                                        )
+                                        .border(
+                                            if (programFocused) 1.dp else 0.dp,
+                                            if (programFocused) HayPurpleBright.copy(alpha = .8f) else Color.Transparent,
+                                            RoundedCornerShape(9.dp)
+                                        )
+                                        .onFocusChanged { programFocused = it.isFocused }
+                                        .focusable()
+                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis)),
@@ -2142,7 +2161,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                         fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                         modifier = Modifier.width(43.dp)
                                     )
-                                    Text(program.title, color = Color.White, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                    Box(
+                                        Modifier.width(2.dp).height(24.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(if (program == currentProgram) Color(0xFF75DDBA) else Color.White.copy(.14f))
+                                    )
+                                    Spacer(Modifier.width(9.dp))
+                                    Text(
+                                        program.title,
+                                        color = if (program == currentProgram) Color.White else HayTextMuted,
+                                        fontSize = 11.sp, fontWeight = if (program == currentProgram) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
