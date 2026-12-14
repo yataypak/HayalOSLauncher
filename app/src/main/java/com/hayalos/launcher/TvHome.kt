@@ -1956,6 +1956,11 @@ private val HayalChannelCategoryPalette = listOf(
     Color(0xFF168D83), Color(0xFF244C83), Color(0xFF8736B5), Color(0xFFE0A52E),
     Color(0xFFC13A87), Color(0xFFE27625), Color(0xFF6E4C9C), Color(0xFF398D83)
 )
+private val HayalDockAccentPalette = listOf(
+    Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
+    Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
+    Color(0xFF267C9B), Color(0xFF8A315B)
+)
 
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
     "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı")
@@ -2120,9 +2125,9 @@ private fun MosaicContentShelf(
     val glassTheme = LocalTheme.current.id == "glass-label"
     val themeHues = LocalTheme.current.hues
     val shelfAccent = if (glassTheme) when (categoryType) {
-        "movie" -> themeHues.a
-        "series" -> themeHues.b
-        "live" -> themeHues.c
+        "movie" -> HayalDockAccentPalette[7]
+        "series" -> HayalDockAccentPalette[6]
+        "live" -> HayalDockAccentPalette[8]
         else -> accent
     } else when (categoryType) {
         "movie" -> Color(0xFFFFC85A)
@@ -2276,11 +2281,12 @@ private fun MosaicContentShelf(
                     "live" -> HayalChannelCategoryPalette
                     else -> HayalMovieCategoryPalette
                 }
-                val categoryColor = themeColor(palette[index % palette.size], LocalTheme.current)
+                val glassTheme = LocalTheme.current.id == "glass-label"
+                val categoryColor = if (glassTheme) HayalDockAccentPalette[index % HayalDockAccentPalette.size]
+                    else themeColor(palette[index % palette.size], LocalTheme.current)
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
                 val categoryWidth = (category.length * (if (compact) 6.3f else 8.0f) +
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
-                val glassTheme = LocalTheme.current.id == "glass-label"
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryShape = RoundedCornerShape(0.dp)
@@ -2288,19 +2294,10 @@ private fun MosaicContentShelf(
                     categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
                     val activeGradient = if (selected || focused) {
-                        Brush.linearGradient(listOf(
-                            categoryColor.copy(alpha = 1f),
-                            dockHues.a.copy(alpha = .96f),
-                            dockHues.b.copy(alpha = .92f),
-                            dockHues.c.copy(alpha = .86f),
-                            Color(0xF00B1420)
-                        ))
+                        Brush.linearGradient(listOf(categoryColor, categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .72f), Color(0xF00B1420)))
                     } else Brush.linearGradient(listOf(
-                        categoryColor.copy(alpha = .76f),
-                        categoryColor.copy(alpha = .52f),
-                        dockHues.a.copy(alpha = .34f),
-                        dockHues.b.copy(alpha = .28f),
-                        Color(0xD9101A28)
+                        categoryColor.copy(alpha = .88f), categoryColor.copy(alpha = .68f),
+                        categoryColor.copy(alpha = .38f), Color(0xD9101A28)
                     ))
                     Box(
                         Modifier.fillMaxSize().clip(categoryShape)
@@ -2355,6 +2352,7 @@ private fun MosaicContentShelf(
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
+                    val cardAccent = HayalDockAccentPalette[index % HayalDockAccentPalette.size]
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
@@ -2367,8 +2365,8 @@ private fun MosaicContentShelf(
                             )
                             .border(
                                 if (focused) 2.dp else 1.dp,
-                                if (focused) (if (glassTheme) themeHues.a else themeColor(Color(0xFFFFD45A), LocalTheme.current))
-                                else if (glassTheme) themeHues.b.copy(alpha = .58f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
+                                if (focused) (if (glassTheme) Color.White else themeColor(Color(0xFFFFD45A), LocalTheme.current))
+                                else if (glassTheme) cardAccent.copy(alpha = .92f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
                                 RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
@@ -2379,13 +2377,13 @@ private fun MosaicContentShelf(
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
                                 val badgeColor = when {
-                                    cardLabel.contains("HABER") -> Color(0xFF66B8FF)
-                                    cardLabel.contains("BELGESEL") || cardLabel.contains("DOĞA") -> Color(0xFF65DDB0)
-                                    cardLabel.contains("DİZİ") || item.kind == "series" -> Color(0xFFC2A0FF)
-                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> Color(0xFF62E5DD)
-                                    cardLabel.contains("KLASİK") -> Color(0xFFE6B978)
-                                    cardLabel.contains("SPOR") -> Color(0xFFFF8F72)
-                                    else -> Color(0xFFFFCF78)
+                                    cardLabel.contains("HABER") -> HayalDockAccentPalette[2]
+                                    cardLabel.contains("BELGESEL") || cardLabel.contains("DOĞA") -> HayalDockAccentPalette[4]
+                                    cardLabel.contains("DİZİ") || item.kind == "series" -> HayalDockAccentPalette[6]
+                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> HayalDockAccentPalette[8]
+                                    cardLabel.contains("KLASİK") -> HayalDockAccentPalette[7]
+                                    cardLabel.contains("SPOR") -> HayalDockAccentPalette[0]
+                                    else -> HayalDockAccentPalette[9]
                                 }
                                 val badgeIcon = when {
                                     cardLabel.contains("HABER") -> Icons.Rounded.Movie
@@ -2477,7 +2475,7 @@ private fun HayalTopNavItem(
         }
         Column(
             Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                .background(
+                .then(if (glassTheme) Modifier else Modifier.background(
                     if (suStyle) Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
                     else if (active) Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D), hues.b.copy(alpha = .22f)))
                     else Brush.linearGradient(listOf(
@@ -2485,7 +2483,7 @@ private fun HayalTopNavItem(
                         themeColor(Color(0x66202B3D), LocalTheme.current),
                         themeColor(Color(0x553D5270), LocalTheme.current)
                     ))
-                )
+                ))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
