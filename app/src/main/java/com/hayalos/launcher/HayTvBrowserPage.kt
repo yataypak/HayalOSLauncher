@@ -94,6 +94,20 @@ internal fun HayTvBrowserPage(
     BackHandler(enabled = true) {
         if (webView?.canGoBack() == true) webView?.goBack() else onBack()
     }
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.let { browser ->
+                runCatching {
+                    browser.stopLoading()
+                    browser.loadUrl("about:blank")
+                    browser.clearHistory()
+                    browser.removeAllViews()
+                    browser.destroy()
+                }
+            }
+            webView = null
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF090D15)).padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
