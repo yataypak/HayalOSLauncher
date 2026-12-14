@@ -764,67 +764,141 @@ private fun GameBackgammon(onExit: () -> Unit) {
     }
     var whiteTurn by remember { mutableStateOf(true) }
     var selectedPoint by remember { mutableIntStateOf(-1) }
-    var dice by remember { mutableStateOf(listOf<Int>()) }
-    var used by remember { mutableStateOf(setOf<Int>()) }
+    var dice by remember { mutableStateOf(emptyList<Int>()) }
+    var used by remember { mutableStateOf(emptySet<Int>()) }
+    var whiteBar by remember { mutableIntStateOf(0) }
+    var blackBar by remember { mutableIntStateOf(0) }
+    var whiteOff by remember { mutableIntStateOf(0) }
+    var blackOff by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("Zar at ve pullarını hareket ettir.") }
+    val barCount = if (whiteTurn) whiteBar else blackBar
+    val finished = whiteOff == 15 || blackOff == 15
+
+    fun allHome(): Boolean {
+        if (barCount > 0) return false
+        return points.indices.all { i ->
+            if (whiteTurn) points[i] <= 0 || i >= 18
+            else points[i] >= 0 || i <= 5
+        }
+    }
+    // -1 pul toplama, null geçersiz hedef.
+    fun destination(from: Int, die: Int): Int? {
+        if (from == -2) {
+            if (barCount == 0) return null
+            val entry = if (whiteTurn) die - 1 else 24 - die
+            val target = points[entry]
+            return if (if (whiteTurn) target < -1 else target > 1) null else entry
+        }
+        if (from !in 0..23 || barCount > 0) return null
+        if (if (whiteTurn) points[from] <= 0 else points[from] >= 0) return null
+        val raw = from + if (whiteTurn) die else -die
+        if (raw in 0..23) {
+            val target = points[raw]
+            return if (if (whiteTurn) target < -1 else target > 1) null else raw
+        }
+        if (!allHome() || (if (whiteTurn) from !in 18..23 else from !in 0..5)) return null
+        val fartherChecker = if (whiteTurn) (from + 1 until 24).any { points[it] > 0 }
+            else (0 until from).any { points[it] < 0 }
+        val exact = if (whiteTurn) raw == 24 else raw == -1
+        return if (exact || !fartherChecker) -1 else null
+    }
+    fun hasLegalMove(): Boolean = dice.indices.any { d ->
+        d !in used && if (barCount > 0) destination(-2, dice[d]) != null
+        else points.indices.any { destination(it, dice[d]) != null }
+    }
     fun rollDice() {
-        if (dice.isNotEmpty() && used.size < dice.size) return
-        val a = (1..6).random(); val b = (1..6).random()
+        if (finished || (dice.isNotEmpty() && used.size < dice.size)) return
+        val a = (1..6).random()
+        val b = (1..6).random()
         dice = if (a == b) listOf(a, a, a, a) else listOf(a, b)
-        used = emptySet(); selectedPoint = -1
-        status = "Zarlar: $a – $b"
+        used = emptySet()
+        selectedPoint = -1
+        status = "Zarlar: " + a + " – " + b
+        if (!hasLegalMove()) status = "Yasal hamle yok. Sırayı bitirebilirsin."
     }
     fun move(from: Int, to: Int, dieIndex: Int): Boolean {
-        if (dieIndex !in dice.indices || dieIndex in used) return false
-        val step = dice[dieIndex]
-        val direction = if (whiteTurn) 1 else -1
-        if (to != from + direction * step || to !in 0..23) return false
-        val value = points[from]
-        if (if (whiteTurn) value <= 0 else value >= 0) return false
-        val target = points[to]
-        if (if (whiteTurn) target < -1 else target > 1) return false
-        if (whiteTurn && target == -1) points[to] = 0
-        if (!whiteTurn && target == 1) points[to] = 0
-        points[from] = if (whiteTurn) points[from] - 1 else points[from] + 1
-        points[to] = if (whiteTurn) points[to] + 1 else points[to] - 1
+        if (finished || dieIndex !in dice.indices || dieIndex in used) return false
+        if (destination(from, dice[dieIndex]) != to) return false
+        if (from == -2) {
+            if (whiteTurn) whiteBar-- else blackBar--
+        } else {
+            points[from] = if (whiteTurn) points[from] - 1 else points[from] + 1
+        }
+        if (to == -1) {
+            if (whiteTurn) whiteOff++ else blackOff++
+        } else {
+            val target = points[to]
+            if (whiteTurn && target == -1) { points[to] = 0; blackBar++ }
+            else if (!whiteTurn && target == 1) { points[to] = 0; whiteBar++ }
+            points[to] = if (whiteTurn) points[to] + 1 else points[to] - 1
+        }
         used = used + dieIndex
         selectedPoint = -1
-        status = if (used.size == dice.size) "Sıra tamamlandı. Diğer oyuncu geçebilir." else "Hamle yapıldı. Kalan zarı kullan."
+        status = if (whiteOff == 15) "Açık oyuncu kazandı!"
+            else if (blackOff == 15) "Koyu oyuncu kazandı!"
+            else "Hamle yapıldı. Kalan zarı kullan."
         return true
+    }
+    fun finishTurn() {
+        if (dice.isEmpty()) return
+        if (used.size < dice.size && hasLegalMove()) {
+            status = "Önce mümkün olan hamleleri yapmalısın."
+            return
+        }
+        whiteTurn = !whiteTurn
+        dice = emptyList(); used = emptySet(); selectedPoint = -1
+        status = if (whiteTurn) "Açık oyuncunun sırası • Zar at." else "Koyu oyuncunun sırası • Zar at."
+    }
+    fun selectPoint(point: Int, count: Int) {
+        if (finished || dice.isEmpty() || used.size == dice.size) return
+        if (barCount > 0) {
+            selectedPoint = -2
+            status = "Önce bardaki pulunu oyuna sokmalısın."
+            return
+        }
+        if (selectedPoint < 0) {
+            if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
+        } else if (selectedPoint == point) selectedPoint = -1
+        else {
+            val d = dice.indices.firstOrNull { it !in used && destination(selectedPoint, dice[it]) == point }
+            if (d != null) move(selectedPoint, point, d)
+            else if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
+        }
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         GameBoardHeader("Tavla", status, onExit)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Açık oyuncu", color = Color(0xFFE8DCC5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("AÇIK • " + whiteOff + "/15", color = Color(0xFFE8DCC5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 dice.forEachIndexed { i, die ->
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
-                        .background(if (i in used) Color(0xFF526070) else Color(0xFFF2EBDD)),
-                        contentAlignment = Alignment.Center) {
-                        Text(if (i in used) "✓" else "$die", color = Color(0xFF202B39), fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    Box(Modifier.size(31.dp).clip(RoundedCornerShape(8.dp))
+                        .background(if (i in used) Color(0xFF526070) else Color(0xFFF2EBDD)), contentAlignment = Alignment.Center) {
+                        Text(if (i in used) "✓" else die.toString(), color = Color(0xFF202B39), fontSize = 17.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
-            Text("Koyu oyuncu", color = Color(0xFFB7C7D8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("KOYU • " + blackOff + "/15", color = Color(0xFFB7C7D8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF67452F)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(8.dp), selected = selectedPoint == -2,
+                onClick = { if (barCount > 0 && dice.isNotEmpty()) { selectedPoint = -2; status = "Bardaki pul için giriş noktasını seç." } }) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF49372C), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    Text("BAR • Açık " + whiteBar + " / Koyu " + blackBar, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Box(Modifier.width(78.dp).height(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF49372C)), contentAlignment = Alignment.Center) {
+                Text("TOPLANAN\n" + whiteOff + " : " + blackOff, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF67452F)).padding(7.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 (23 downTo 12).forEach { point ->
                     val count = points[point]
-                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(5.dp),
-                        selected = selectedPoint == point, onClick = {
-                            if (selectedPoint < 0) {
-                                if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
-                            } else {
-                                val dieIndex = dice.indices.firstOrNull { it !in used && point == selectedPoint + (if (whiteTurn) 1 else -1) * dice[it] }
-                                if (dieIndex != null) move(selectedPoint, point, dieIndex)
-                                else if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
-                            }
-                        }) { focused ->
-                        Column(Modifier.fillMaxSize().background(if (focused) Color(0xFFB9A06C) else if (point % 2 == 0) Color(0xFFB47B4D) else Color(0xFFDFC89B),
-                            RoundedCornerShape(5.dp)), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Top) {
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(5.dp), selected = selectedPoint == point,
+                        onClick = { selectPoint(point, count) }) { focused ->
+                        Column(Modifier.fillMaxSize().background(if (focused) Color(0xFFB9A06C) else if (point % 2 == 0) Color(0xFFB47B4D) else Color(0xFFDFC89B), RoundedCornerShape(5.dp)),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
                             Text((point + 1).toString(), color = Color(0xFF382719), fontSize = 8.sp)
                             repeat(kotlin.math.abs(count).coerceAtMost(5)) {
                                 Box(Modifier.fillMaxWidth(.82f).weight(1f).clip(RoundedCornerShape(50))
@@ -840,19 +914,10 @@ private fun GameBackgammon(onExit: () -> Unit) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 (0..11).forEach { point ->
                     val count = points[point]
-                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(5.dp),
-                        selected = selectedPoint == point, onClick = {
-                            if (selectedPoint < 0) {
-                                if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
-                            } else {
-                                val dieIndex = dice.indices.firstOrNull { it !in used && point == selectedPoint + (if (whiteTurn) 1 else -1) * dice[it] }
-                                if (dieIndex != null) move(selectedPoint, point, dieIndex)
-                                else if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
-                            }
-                        }) { focused ->
-                        Column(Modifier.fillMaxSize().background(if (focused) Color(0xFFB9A06C) else if (point % 2 == 0) Color(0xFFDFC89B) else Color(0xFFB47B4D),
-                            RoundedCornerShape(5.dp)), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom) {
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(5.dp), selected = selectedPoint == point,
+                        onClick = { selectPoint(point, count) }) { focused ->
+                        Column(Modifier.fillMaxSize().background(if (focused) Color(0xFFB9A06C) else if (point % 2 == 0) Color(0xFFDFC89B) else Color(0xFFB47B4D), RoundedCornerShape(5.dp)),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                             if (kotlin.math.abs(count) > 5) Text(count.toString(), color = Color(0xFF382719), fontSize = 8.sp)
                             repeat(kotlin.math.abs(count).coerceAtMost(5)) {
                                 Box(Modifier.fillMaxWidth(.82f).weight(1f).clip(RoundedCornerShape(50))
@@ -865,23 +930,25 @@ private fun GameBackgammon(onExit: () -> Unit) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GlassButton("Zar at", Icons.Rounded.Refresh) { rollDice() }
-            GlassButton(if (whiteTurn) "Açık oyuncu" else "Koyu oyuncu", Icons.Rounded.ArrowBack) {
-                if (dice.isNotEmpty() && used.size == dice.size) {
-                    whiteTurn = !whiteTurn; dice = emptyList(); used = emptySet()
-                    status = if (whiteTurn) "Açık oyuncunun sırası" else "Koyu oyuncunun sırası"
-                }
+            GlassButton("Pulu topla", Icons.Rounded.ArrowBack) {
+                if (selectedPoint in 0..23 && allHome()) {
+                    val d = dice.indices.firstOrNull { it !in used && destination(selectedPoint, dice[it]) == -1 }
+                    if (d != null) move(selectedPoint, -1, d) else status = "Bu pul için uygun toplama zarı yok."
+                } else status = "Toplamak için tüm pulların ev bölgesinde olmalı."
             }
+            GlassButton("Sırayı bitir", Icons.Rounded.SportsEsports) { finishTurn() }
             GlassButton("Yeni oyun", Icons.Rounded.Refresh) {
                 repeat(24) { points[it] = 0 }
                 points[0] = 2; points[11] = 5; points[16] = 3; points[18] = 5
                 points[23] = -2; points[12] = -5; points[7] = -3; points[5] = -5
                 whiteTurn = true; selectedPoint = -1; dice = emptyList(); used = emptySet()
+                whiteBar = 0; blackBar = 0; whiteOff = 0; blackOff = 0
                 status = "Zar at ve pullarını hareket ettir."
             }
         }
-        Text("İlk oynanabilir sürüm: zar, hamle, çift zar ve tek pul kırma desteklenir; bar dönüşü ve toplama aşaması henüz yoktur.",
+        Text("Bar önceliği • Tek pul kırma • Çift zar • Ev bölgesinde toplama • 15 pul tamamlayan kazanır",
             color = Ink.muted, fontSize = 9.sp)
     }
 }
