@@ -98,6 +98,8 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
         message = if (current == 0) "Sıra sende • Taş çek veya son atılanı al." else "Rakip hamlesi…"
     }
 
+    LaunchedEffect(Unit) { reset() }
+
     LaunchedEffect(current, drawn, busy) {
         if (current != 0 && !drawn && !busy) {
             busy = true
