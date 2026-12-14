@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -37,6 +38,7 @@ private fun proOkeySort(tiles: List<ProOkeyTile>) =
 @Composable
 internal fun ProOkeyTable(onExit: () -> Unit) {
     val ivory = Color(0xFFF5EBD6)
+    val wideLayout = LocalConfiguration.current.screenWidthDp >= 600
     var indicator by remember { mutableStateOf(proOkeyDeck().first { !it.fake }) }
     var okeyNumber by remember { mutableIntStateOf(1) }
     var deck by remember { mutableStateOf(emptyList<ProOkeyTile>()) }
@@ -146,10 +148,10 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             OkeyOpponentRack("RAKİP 1", hands[1].size, false, false)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OkeyOpponentRack("RAKİP 2", hands[2].size, true, false)
+        @Composable
+        fun OkeyCenterBoard(modifier: Modifier = Modifier) {
             Column(
-                Modifier.weight(1f).padding(horizontal = 7.dp).shadow(12.dp, RoundedCornerShape(18.dp))
+                modifier.shadow(12.dp, RoundedCornerShape(18.dp))
                     .clip(RoundedCornerShape(18.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF176044), Color(0xFF0B382D), Color(0xFF08251D))))
                     .border(2.dp, Color(0xFFB78B50), RoundedCornerShape(18.dp))
@@ -175,7 +177,19 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
                 }
                 Text("KALAN TAŞ: " + deck.size, color = Color.White.copy(alpha = .75f), fontSize = 8.sp)
             }
-            OkeyOpponentRack("RAKİP 3", hands[3].size, true, false)
+        }
+        if (wideLayout) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OkeyOpponentRack("RAKİP 2", hands[2].size, true, false)
+                OkeyCenterBoard(Modifier.weight(1f).padding(horizontal = 7.dp))
+                OkeyOpponentRack("RAKİP 3", hands[3].size, true, false)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                OkeyOpponentRack("RAKİP 2", hands[2].size, true, false)
+                OkeyOpponentRack("RAKİP 3", hands[3].size, true, false)
+            }
+            OkeyCenterBoard(Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             OkeyOpponentRack("SEN", hands[0].size, false, current == 0)
@@ -202,7 +216,7 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Taş çek", Icons.Rounded.Refresh) {
                     if (current == 0 && !drawn && !busy && draw(0, false)) {
                         drawn = true
