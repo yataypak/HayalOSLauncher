@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
@@ -1550,7 +1551,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .padding(end = horizontal, top = if (compactLandscape) topBarHeight + 58.dp else screenHeight * 0.19f, bottom = bottomBarHeight + 8.dp)
                     .width(if (wide) 154.dp else 112.dp)
                     .heightIn(max = screenHeight * if (compactLandscape) 0.42f else 0.62f)
-                    .focusGroup()
+                    .focusRestorer().focusGroup()
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xD9090C14))
                     .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(18.dp))
@@ -1611,7 +1612,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .clip(RoundedCornerShape(18.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xD90D1523), Color(0xC9080D16), Color(0xE6101724))))
                     .border(1.1.dp, Color.White.copy(.18f), RoundedCornerShape(18.dp))
-                    .horizontalScroll(rememberScrollState()).focusGroup()
+                    .horizontalScroll(rememberScrollState()).focusRestorer().focusGroup()
                       .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp)
