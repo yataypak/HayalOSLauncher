@@ -445,7 +445,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             color = Ink.muted, fontSize = 12.sp
         )
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(appGridDp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            columns = GridCells.Adaptive(appGridDp), modifier = Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(5.dp)
         ) {
             items(list, key = { it.pkg }) { app ->
@@ -496,7 +496,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         } else {
-            LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
                 items(recent, key = { it.pkg }) { app ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FocusBox(Modifier.weight(1f).height(76.dp), RoundedCornerShape(22.dp),
@@ -569,7 +569,7 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
                 Text("Uygulama adının bir bölümünü deneyebilirsin.", color = Ink.muted, fontSize = 10.sp)
             }
         } else LazyVerticalGrid(
-            columns = GridCells.Adaptive(120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            columns = GridCells.Adaptive(120.dp), modifier = Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(5.dp)
         ) {
             items(results, key = { it.pkg }) { app ->
@@ -618,7 +618,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         if (list.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = Ink.muted, fontSize = 12.sp)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(modifier = Modifier.focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(list, key = { it.key }) { n ->
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
                 Panel(Modifier.fillMaxWidth()) {
