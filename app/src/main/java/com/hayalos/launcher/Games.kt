@@ -611,7 +611,7 @@ private fun GameChess(onExit: () -> Unit) {
                                     else -> Color(0xFF78917E) }),
                                 contentAlignment = Alignment.Center) {
                                 Text(symbols[piece].orEmpty(), color = if (piece.isUpperCase()) Color(0xFFF8F5EC) else Color(0xFF17202B),
-                                    fontSize = if (LocalConfiguration.current.screenWidthDp >= 900)  thirtySp() else  twentySp(),
+                                    fontSize = if (LocalConfiguration.current.screenWidthDp >= 900) 30.sp else 20.sp,
                                     fontWeight = FontWeight.Bold)
                             }
                         }
@@ -632,8 +632,6 @@ private fun GameChess(onExit: () -> Unit) {
     }
 }
 
-private fun thirtySp() =  thirty.sp
-private fun twentySp() =  twenty.sp
 
 @Composable
 private fun Game2048(onExit: () -> Unit) {
