@@ -113,7 +113,8 @@ private val hayalGames = listOf(
     HayalGameInfo("memory", "Hafıza Kartları", "Zihin", "1–4 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈"),
     HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik taş hareketleriyle rakibini mat etmeye çalış.", "♟"),
     HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉"),
-    HayalGameInfo("backgammon", "Tavla", "Masa Oyunu", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲")
+    HayalGameInfo("backgammon", "Tavla", "Masa Oyunu", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲"),
+    HayalGameInfo("pisti", "Pişti", "Kart Oyunu", "2 oyuncu", "Yerdeki kartı eşleştir, pişti yap ve puanları topla.", "🂡")
 )
 
 @Composable
@@ -381,6 +382,7 @@ fun GamesPage(onBack: () -> Unit) {
                     "chess" -> GameChess { selected = "" }
                     "checkers" -> GameCheckers { selected = "" }
                     "backgammon" -> GameBackgammon { selected = "" }
+                    "pisti" -> GamePisti { selected = "" }
                 }
             }
         }
@@ -874,6 +876,141 @@ private fun GameBackgammon(onExit: () -> Unit) {
         }
         Text("İlk oynanabilir sürüm: zar, hamle, çift zar ve tek pul kırma desteklenir; bar dönüşü ve toplama aşaması henüz yoktur.",
             color = Ink.muted, fontSize = 9.sp)
+    }
+}
+
+private data class HayalCard(val rank: String, val suit: String) {
+    val label: String get() = "$rank$suit"
+}
+
+@Composable
+private fun GamePisti(onExit: () -> Unit) {
+    val suits = listOf("♠", "♥", "♦", "♣")
+    val ranks = listOf("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
+    fun freshDeck() = ranks.flatMap { rank -> suits.map { suit -> HayalCard(rank, suit) } }.shuffled()
+    val initialDeck = remember { freshDeck() }
+    var handA by remember { mutableStateOf(initialDeck.take(4)) }
+    var handB by remember { mutableStateOf(initialDeck.drop(4).take(4)) }
+    var pile by remember { mutableStateOf(initialDeck.drop(8).take(4)) }
+    var remaining by remember { mutableStateOf(initialDeck.drop(12)) }
+    var turn by remember { mutableIntStateOf(0) }
+    var scoreA by remember { mutableIntStateOf(0) }
+    var scoreB by remember { mutableIntStateOf(0) }
+    var lastTaker by remember { mutableIntStateOf(0) }
+    var message by remember { mutableStateOf("Açık oyuncunun sırası") }
+    var finished by remember { mutableStateOf(false) }
+    fun points(cards: List<HayalCard>): Int {
+        var score = 0
+        cards.forEach { card ->
+            if (card.rank == "A" || card.rank == "J") score++
+            if (card.rank == "2" && card.suit == "♣") score += 2
+            if (card.rank == "10" && card.suit == "♦") score += 3
+        }
+        return score
+    }
+    fun playCard(index: Int) {
+        if (finished || turn != 0) return
+        if (index !in handA.indices) return
+        val card = handA[index]
+        handA = handA.toMutableList().also { it.removeAt(index) }
+        val top = pile.lastOrNull()
+        val capture = top != null && (top.rank == card.rank || card.rank == "J")
+        if (capture) {
+            val captured = pile + card
+            val pisti = pile.size == 1 && top.rank == card.rank
+            val extra = points(captured) + captured.size.coerceAtMost(26) / 10
+            scoreA += extra + (if (pisti) 10 else 0)
+            pile = emptyList()
+            lastTaker = turn
+            message = if (pisti) "PİŞTİ! +10 puan" else "Kartlar toplandı"
+        } else {
+            pile = pile + card
+            message = "Kart ortaya bırakıldı"
+        }
+        turn = 1 - turn
+        if (handA.isEmpty() && handB.isNotEmpty()) {
+            val rival = handB.last()
+            handB = handB.dropLast(1)
+            val rivalTop = pile.lastOrNull()
+            if (rivalTop != null && (rivalTop.rank == rival.rank || rival.rank == "J")) {
+                val captured = pile + rival
+                val pisti = pile.size == 1 && rivalTop.rank == rival.rank
+                scoreB += points(captured) + (if (pisti) 10 else 0)
+                pile = emptyList(); lastTaker = 1
+                message = if (pisti) "Rakip pişti yaptı" else "Rakip kartları topladı"
+            } else pile = pile + rival
+            turn = 0
+        }
+        if (handA.isEmpty() && handB.isEmpty() && remaining.isNotEmpty()) {
+            handA = remaining.take(4); handB = remaining.drop(4).take(4); remaining = remaining.drop(8)
+        }
+        if (handA.isEmpty() && handB.isEmpty() && remaining.isEmpty()) {
+            if (pile.isNotEmpty()) {
+                if (lastTaker == 0) scoreA += points(pile) else scoreB += points(pile)
+                pile = emptyList()
+            }
+            finished = true
+            message = if (scoreA > scoreB) "Açık oyuncu kazandı!" else if (scoreB > scoreA) "Koyu oyuncu kazandı!" else "Oyun berabere!"
+        }
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Pişti", message, onExit)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Açık: $scoreA puan", color = Color(0xFFE9DCC6), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Koyu: $scoreB puan", color = Color(0xFFB9C8D8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF14513F), Color(0xFF0B342C)))),
+            contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Text("RAKİP • " + handB.size.toString() + " KART", color = Color.White.copy(alpha = .8f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(handB.size.coerceAtMost(8)) {
+                        Box(Modifier.width(34.dp).height(48.dp).clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF263C5A)).border(1.dp, Color(0xFFD7C69F), RoundedCornerShape(5.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Text("✦", color = Color(0xFFE5C77D), fontSize = 16.sp)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("ORTA", color = Color.White.copy(alpha = .55f), fontSize = 9.sp)
+                    pile.takeLast(3).forEach { card ->
+                        Box(Modifier.width(54.dp).height(76.dp).clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFF7F1E5)).border(1.dp, Color(0xFFBBAA8A), RoundedCornerShape(8.dp))
+                            .padding(5.dp), contentAlignment = Alignment.Center) {
+                            Text(card.label, color = if (card.suit == "♥" || card.suit == "♦") Color(0xFFC23F4D) else Color(0xFF1D2937),
+                                fontSize = 18.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                    if (pile.isEmpty()) Text("Boş", color = Color.White.copy(alpha = .5f), fontSize = 11.sp)
+                }
+                Text(if (turn == 0) "SENİN SIRAN" else "RAKİP OYNUYOR", color = Color(0xFFE6CF91), fontSize = 11.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Text("ELİNDEKİ KARTLAR • " + handA.size.toString(), color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            handA.forEachIndexed { index, card ->
+                FocusBox(Modifier.width(58.dp).height(82.dp), RoundedCornerShape(8.dp),
+                    disabled = turn != 0 || finished, onClick = { playCard(index) }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                        .background(if (focused) Color(0xFFFFE5A7) else Color(0xFFF7F1E5))
+                        .border(if (focused) 2.dp else 1.dp, if (focused) LocalTheme.current.hues.a else Color(0xFFBBAA8A), RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Text(card.label, color = if (card.suit == "♥" || card.suit == "♦") Color(0xFFC23F4D) else Color(0xFF1D2937),
+                            fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("Yeni el", Icons.Rounded.Refresh) {
+                val fresh = freshDeck()
+                handA = fresh.take(4); handB = fresh.drop(4).take(4); pile = fresh.drop(8).take(4); remaining = fresh.drop(12)
+                scoreA = 0; scoreB = 0; turn = 0; lastTaker = 0; finished = false; message = "Açık oyuncunun sırası"
+            }
+            Text("Kalan deste: " + remaining.size.toString(), color = Ink.muted, fontSize = 9.sp)
+        }
     }
 }
 
