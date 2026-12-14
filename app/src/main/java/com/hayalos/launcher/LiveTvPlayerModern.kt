@@ -671,7 +671,7 @@ internal fun LiveTvCinemaPlayerModern(
                     ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) { epgPanelVisible = false; revealControls() }
                 }
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                LazyColumn(Modifier.weight(1f).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(channels.filter { it.kind == "live" }.take(100), key = { "epg-${it.sourceId}-${it.id}" }) { channel ->
                         // Aynı EPG kanal kimliği farklı kaynaklarda tekrar edebilir.
                         // Önce kaynak kimliğini, ardından EPG kimliği/kanal adını eşleştir.
