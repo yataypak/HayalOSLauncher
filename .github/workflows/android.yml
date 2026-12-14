@@ -134,6 +134,12 @@ jobs:
             echo "::warning::Sabit debug APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
             exit 0
           fi
+          CURRENT_TITLE="$(gh release view latest-debug --repo "$GITHUB_REPOSITORY" --json name --jq .name 2>/dev/null || true)"
+          CURRENT_RUN="$(printf '%s' "$CURRENT_TITLE" | sed -nE 's/.*-debug\.([0-9]+)$/\1/p')"
+          if [[ "$CURRENT_RUN" =~ ^[0-9]+$ ]] && [ "$CURRENT_RUN" -ge "$GITHUB_RUN_NUMBER" ]; then
+            echo "Daha yeni/eşit debug derlemesi zaten yayımlı ($CURRENT_RUN); eski derleme alias üzerine yazmayacak."
+            exit 0
+          fi
           cp "app/build/outputs/apk/debug/HayalOS-debug-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" "$RUNNER_TEMP/HayalOS-latest-debug.apk"
           if gh release view latest-debug --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             for ATTEMPT in 1 2 3; do
@@ -295,6 +301,12 @@ jobs:
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Sabit imzalı APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
+            exit 0
+          fi
+          CURRENT_TITLE="$(gh release view latest --repo "$GITHUB_REPOSITORY" --json name --jq .name 2>/dev/null || true)"
+          CURRENT_RUN="$(printf '%s' "$CURRENT_TITLE" | sed -nE 's/.*-ci\.([0-9]+)$/\1/p')"
+          if [[ "$CURRENT_RUN" =~ ^[0-9]+$ ]] && [ "$CURRENT_RUN" -ge "$GITHUB_RUN_NUMBER" ]; then
+            echo "Daha yeni/eşit imzalı derleme zaten yayımlı ($CURRENT_RUN); eski derleme alias üzerine yazmayacak."
             exit 0
           fi
           cp "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" "$RUNNER_TEMP/HayalOS-latest.apk"
