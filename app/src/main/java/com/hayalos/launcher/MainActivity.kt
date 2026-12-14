@@ -155,7 +155,12 @@ class MainActivity : ComponentActivity() {
         val accepted = candidates.firstOrNull { candidate ->
             val uri = runCatching { android.net.Uri.parse(candidate) }.getOrNull()
             uri != null && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()
-        } ?: return
+        } ?: sharedUri?.takeIf {
+            val mime = source.type.orEmpty().lowercase()
+            val hasReadGrant = source.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+            it.scheme == "content" && hasReadGrant &&
+                (mime.startsWith("video/") || mime in setOf("application/vnd.apple.mpegurl", "application/x-mpegurl", "application/dash+xml"))
+        }?.toString() ?: return
         incomingMediaUrl.value = accepted
         incomingMediaSignal.intValue++
     }
