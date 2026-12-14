@@ -1542,7 +1542,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     .distinctBy { it.sourceId + "|" + it.id }
                 // Favoriler listenin başında yer alır; raf tüm kanalları korur.
                 val favoriteIds = IptvVault.favorites(context)
-                val shownLive = allLive.sortedByDescending { it.id in favoriteIds }
+                val shownLive = allLive.sortedByDescending { item -> IptvVault.isFavorite(favoriteIds, item.id, item.sourceId) }
                 // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
                 // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
                 // sanatçı veya IPTV grup adları film türüymüş gibi yorumlanmaz.
