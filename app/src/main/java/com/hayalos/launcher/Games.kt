@@ -1351,8 +1351,34 @@ private fun GameMemory(onExit: () -> Unit) {
     val symbols = remember(pairCount) { listOf("🍒", "🍋", "🍇", "🍉", "⭐", "🚀", "🎮", "⚽").take(pairCount).flatMap { listOf(it, it) }.shuffled() }
     val open = remember { mutableStateListOf<Int>() }
     val matched = remember { mutableStateListOf<Int>() }
+    var activePlayer by remember { mutableIntStateOf(1) }
+    var scoreOne by remember { mutableIntStateOf(0) }
+    var scoreTwo by remember { mutableIntStateOf(0) }
+    var resolvingMismatch by remember { mutableStateOf(false) }
+    val mismatch = open.size == 2 && symbols[open[0]] != symbols[open[1]]
+    androidx.compose.runtime.LaunchedEffect(mismatch) {
+        if (mismatch) {
+            resolvingMismatch = true
+            kotlinx.coroutines.delay(900)
+            open.clear()
+            activePlayer = if (activePlayer == 1) 2 else 1
+            resolvingMismatch = false
+        }
+    }
+    val complete = matched.size == symbols.size
+    val result = if (complete) when {
+        scoreOne > scoreTwo -> "1. oyuncu kazandı!"
+        scoreTwo > scoreOne -> "2. oyuncu kazandı!"
+        else -> "Berabere!"
+    } else "Sıra: Oyuncu $activePlayer"
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GameBoardHeader("Hafıza Kartları", "Bulunan çift: ${matched.size / 2} / $pairCount", onExit)
+        GameBoardHeader("Hafıza Kartları • 2 oyuncu", result, onExit)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Text("1. OYUNCU  •  $scoreOne", color = if (activePlayer == 1) LocalTheme.current.hues.a else Ink.muted,
+                fontSize = 11.sp, fontWeight = FontWeight.Black)
+            Text("2. OYUNCU  •  $scoreTwo", color = if (activePlayer == 2) LocalTheme.current.hues.a else Ink.muted,
+                fontSize = 11.sp, fontWeight = FontWeight.Black)
+        }
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             repeat((symbols.size + 3) / 4) { row ->
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1360,14 +1386,29 @@ private fun GameMemory(onExit: () -> Unit) {
                         val index = row * 4 + col
                         if (index < symbols.size) {
                             val shown = index in open || index in matched
-                            FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(14.dp), onClick = {
-                                if (!shown && open.size < 2) {
-                                    open.add(index)
-                                    if (open.size == 2 && symbols[open[0]] == symbols[open[1]]) { matched.addAll(open); open.clear() }
-                                } else if (open.size == 2) open.clear()
-                            }) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(if (shown) symbols[index] else "?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                            FocusBox(Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(14.dp),
+                                onClick = {
+                                    if (!complete && !resolvingMismatch && !shown && open.size < 2) {
+                                        open.add(index)
+                                        if (open.size == 2 && symbols[open[0]] == symbols[open[1]]) {
+                                            matched.addAll(open)
+                                            if (activePlayer == 1) scoreOne++ else scoreTwo++
+                                            open.clear()
+                                        }
+                                    }
+                                }) { focused ->
+                                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                                    .background(when {
+                                        shown -> Color(0xFF203D54)
+                                        focused -> LocalTheme.current.hues.a.copy(alpha = .32f)
+                                        else -> themeColor(Color(0xFF172638), LocalTheme.current)
+                                    })
+                                    .border(if (focused) 2.dp else 1.dp,
+                                        if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .12f),
+                                        RoundedCornerShape(14.dp)),
+                                    contentAlignment = Alignment.Center) {
+                                    Text(if (shown) symbols[index] else "?", color = Color.White,
+                                        fontSize = 27.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         } else {
@@ -1377,6 +1418,16 @@ private fun GameMemory(onExit: () -> Unit) {
                 }
             }
         }
-        GlassButton("Yeni oyun", Icons.Rounded.Refresh) { open.clear(); matched.clear() }
+        if (resolvingMismatch) {
+            Text("Eşleşmedi • Sıra değişiyor…", color = Ink.muted, fontSize = 10.sp)
+        }
+        GlassButton("Yeni oyun", Icons.Rounded.Refresh) {
+            open.clear()
+            matched.clear()
+            activePlayer = 1
+            scoreOne = 0
+            scoreTwo = 0
+            resolvingMismatch = false
+        }
     }
 }
