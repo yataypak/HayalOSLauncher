@@ -66,7 +66,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberInfiniteTransition
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
@@ -341,12 +341,12 @@ private fun CompactStatusChip(
 }
 
 @Composable
-private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit, onLongClick: () -> Unit = {}) {
     val weather = ui.live.weather
     val days = weather?.days.orEmpty().take(5)
     val glassTheme = LocalTheme.current.id == "glass-label"
     val hues = LocalTheme.current.hues
-    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = onClick) { focused ->
+    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                  .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))))
@@ -399,7 +399,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
     } ?: "Vakit bilgisi yok"
     var showWeatherForecast by remember { mutableStateOf(false) }
+    var showWeatherAppearance by remember { mutableStateOf(false) }
     var showClockAppearance by remember { mutableStateOf(false) }
+    WeatherAppearancePrefs.load(context)
     var selectedWeatherDays by rememberSaveable { mutableIntStateOf(5) }
     val widths = when {
         ultraCompact -> listOf(23.dp, 28.dp, 25.dp, 42.dp)
@@ -481,6 +483,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         }
     }
     if (showClockAppearance) ClockAppearanceDialog(ui) { showClockAppearance = false }
+    if (showWeatherAppearance) WeatherAppearanceDialog { showWeatherAppearance = false }
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
@@ -529,7 +532,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactFiveDayWeatherStrip(
             ui,
             width = when { ultraCompact -> 27.dp; narrow -> 94.dp; compact -> 112.dp; else -> 122.dp },
-            onClick = { showWeatherForecast = true }
+            onClick = { showWeatherForecast = true },
+            onLongClick = { showWeatherAppearance = true }
         )
         FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 36.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = { ui.go("prayer_settings") }) { focused ->
             val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
@@ -2746,6 +2750,8 @@ private fun HayalTopNavItem(
 
 @Composable
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
+    val weatherContext = LocalContext.current
+    WeatherAppearancePrefs.load(weatherContext)
     BoxWithConstraints(Modifier.fillMaxSize().background(if (theme.id == "ember") Brush.linearGradient(listOf(Color(0xFF071824), Color(0xFF0B2638), Color(0xFF06131E), Color(0xFF0D3448))) else Brush.linearGradient(listOf(Color(0xFF080D13), Color(0xFF080D13)))),
         contentAlignment = Alignment.Center) {
         // Yatay telefon/tablet: TV ana ekranını 16:9 sanal tuvalde tek parça ölçekle.
@@ -2768,6 +2774,8 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
         } else {
             MosaicTvHomeCanvas(ui, theme)
         }
+        val currentWeather = ui.live.weather
+        WeatherAtmosphereOverlay(currentWeather?.code, currentWeather?.wind ?: 0, Modifier.fillMaxSize())
     }
 }
 
