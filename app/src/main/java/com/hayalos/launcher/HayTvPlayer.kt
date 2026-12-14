@@ -1511,10 +1511,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         // İnce, geniş EPG şeridi: mevcut program ve sıradaki üç program.
         Box(
-            Modifier.align(if (compactPortrait) Alignment.TopCenter else Alignment.CenterStart)
+            Modifier.align(Alignment.CenterStart)
                 .padding(
-                    start = if (compactPortrait) 0.dp else horizontal,
-                    top = if (compactPortrait) maxHeight * 0.035f + topBarHeight + 8.dp else maxHeight * 0.17f
+                    start = horizontal,
+                    top = if (compactPortrait) maxHeight * 0.24f else maxHeight * 0.17f
                 )
                 .width(infoPanelWidth)
                 .height(infoPanelHeight)
@@ -1575,14 +1575,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
 
         Row(
-            Modifier.align(if (compactPortrait) Alignment.BottomCenter else Alignment.TopCenter)
+            Modifier.align(Alignment.TopCenter)
                 .then(
                     if (compactPortrait) Modifier.fillMaxWidth()
-                        .padding(horizontal = horizontal + if (channelRailVertical) 112.dp else 0.dp,
-                            bottom = bottomBarHeight + channelStripHeight + categoryHeight + 22.dp)
+                        .padding(horizontal = horizontal)
                     else Modifier.width((maxWidth * 0.43f).coerceAtLeast(300.dp))
-                        .padding(top = maxHeight * 0.035f + topBarHeight * 0.12f)
                 )
+                .padding(top = maxHeight * 0.035f + topBarHeight * 0.12f)
                 .height(modeRowHeight.coerceAtLeast(46.dp))
                 .clip(RoundedCornerShape(16.dp))
                 .background(Brush.horizontalGradient(listOf(Color(0xF01B142B), Color(0xE50D1422), Color(0xF01B142B))))
