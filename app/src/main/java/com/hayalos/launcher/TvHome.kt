@@ -394,6 +394,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val weather = ui.live.weather
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
+    val prayerTimesToday = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
+    val prayerAlert = prayerTimesToday.firstOrNull { it.name != "Güneş" && now >= it.millis - 60_000L && now <= it.millis + 8 * 60_000L }
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
     val prayerValue = nextPrayer?.let {
         if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
@@ -401,7 +403,18 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showWeatherForecast by remember { mutableStateOf(false) }
     var showWeatherAppearance by remember { mutableStateOf(false) }
     var showClockAppearance by remember { mutableStateOf(false) }
+    var adhanPlaying by remember(context) { mutableStateOf(PrayerPrefs.adhanPlaying(context) || PrayerPrefs.testPlaying(context)) }
+    var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
+    val adhanPulse by rememberInfiniteTransition(label = "top-adhan-pulse").animateFloat(0.30f, 1f,
+        animationSpec = infiniteRepeatable(tween(620), repeatMode = RepeatMode.Reverse), label = "top-adhan-alpha")
     WeatherAppearancePrefs.load(context)
+    LaunchedEffect(context) {
+        while (true) {
+            adhanPlaying = PrayerPrefs.adhanPlaying(context) || PrayerPrefs.testPlaying(context)
+            adhanEnabled = PrayerPrefs.enabled(context)
+            delay(350L)
+        }
+    }
     var selectedWeatherDays by rememberSaveable { mutableIntStateOf(5) }
     val widths = when {
         ultraCompact -> listOf(23.dp, 28.dp, 25.dp, 42.dp)
@@ -536,28 +549,51 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onLongClick = { showWeatherAppearance = true }
         )
         FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 36.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = { ui.go("prayer_settings") }) { focused ->
-            val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
-            val imsakTime = todayPrayerTimes.firstOrNull { it.name == "İmsak" }?.millis
-            var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
             Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                 .then(if (glassTheme) Modifier else Modifier.background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A)))
-                
-                .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("☪", color = hues.a, fontSize = if (ultraCompact) 12.sp else 17.sp, fontWeight = FontWeight.Bold)
+                .then(if (glassTheme) Modifier else Modifier.background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A)))
+                .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("☪", color = hues.a, fontSize = if (ultraCompact) 12.sp else 16.sp, fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("NAMAZ", color = if (focused) hues.a else Color(0xFFBFC8D4), fontSize = if (ultraCompact) 6.sp else 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                        FocusBox(Modifier.size(if (ultraCompact) 15.dp else 18.dp), RoundedCornerShape(5.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = {
+                    val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
+                    val firstLine = prayerNames.take(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
+                    val secondLine = prayerNames.drop(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
+                    Text(firstLine.ifBlank { "Namaz vakitleri yükleniyor" }, color = Color.White, fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    Text(secondLine, color = Color(0xFFBFC8D4), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                }
+                FocusBox(
+                    Modifier.width(if (prayerAlert != null || adhanPlaying) if (ultraCompact) 40.dp else 57.dp else if (ultraCompact) 17.dp else 21.dp)
+                        .height(if (ultraCompact) 26.dp else 30.dp),
+                    RoundedCornerShape(7.dp),
+                    selected = adhanPlaying || adhanEnabled,
+                    showFocusBorder = !glassTheme,
+                    bareSurface = glassTheme,
+                    onClick = {
+                        if (prayerAlert != null || adhanPlaying) {
+                            val action = if (adhanPlaying) AdhanPlaybackService.ACTION_STOP else AdhanPlaybackService.ACTION_PLAY_TEST
+                            val intent = Intent(context, AdhanPlaybackService::class.java).apply { this.action = action }
+                            if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+                        } else {
                             adhanEnabled = !adhanEnabled
                             PrayerPrefs.setEnabled(context, adhanEnabled)
-                        }) { toggleFocused ->
-                            Box(Modifier.fillMaxSize().then(if (glassTheme) Modifier else Modifier.background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(5.dp))), contentAlignment = Alignment.Center) {
-                                Icon(if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, contentDescription = if (adhanEnabled) "Ezan açık" else "Ezan kapalı", tint = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), modifier = Modifier.size(4.5.dp))
-                            }
                         }
                     }
-                    Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"} • ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (ultraCompact) 5.5.sp else if (narrow) 7.sp else 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ) { toggleFocused ->
+                    val pulseAlpha = if (prayerAlert != null && !adhanPlaying) adhanPulse else 1f
+                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                        .background(if (adhanPlaying) Color(0x3355DDA2) else if (prayerAlert != null) Color(0x44FF7A83).copy(alpha = pulseAlpha) else Color(0x332FCB83)),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (adhanPlaying || adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            contentDescription = if (adhanPlaying) "Ezan sesini kapat" else "Ezan sesini aç",
+                            tint = if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8),
+                            modifier = Modifier.size(if (ultraCompact) 10.dp else 13.dp))
+                        if (prayerAlert != null || adhanPlaying) {
+                            Text(if (adhanPlaying) "KAPAT" else "EZAN SESİNİ AÇ",
+                                color = Color.White.copy(alpha = pulseAlpha), fontSize = if (ultraCompact) 4.sp else 5.sp,
+                                fontWeight = FontWeight.Black, maxLines = 2, lineHeight = 6.sp)
+                        }
+                    }
                 }
             }
         }
