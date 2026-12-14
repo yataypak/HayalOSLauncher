@@ -671,15 +671,15 @@ fun WidgetEditDialog(
             Slider(value = WidgetLayoutState.rawAlpha(key), onValueChange = { WidgetLayoutState.setSurface(context, themeId, key, true, it) }, valueRange = 0f..1f)
             if (key == "clock") {
                 ClockAppearancePrefs.load(context)
-                val styles = listOf("Dijital • Klasik", "Dijital • Aralıklı", "Dijital • Minimal", "Dijital • Neon", "Dijital • Çerçeveli", "Dijital • Bölmeli", "Dijital • Noktalı", "Dijital • Kompakt", "Dijital • Retro", "Dijital • İnce", "Analog • Klasik", "Analog • Roma", "Analog • Minimal", "Analog • Neon", "Analog • Modern", "Analog • Altın", "Analog • Teknik", "Analog • Çift halka", "Analog • Beyaz", "Analog • Renkli")
-                val colors = listOf("Tema rengi", "Beyaz", "Altın", "Buz mavisi", "Zümrüt", "Mor", "Mercan")
+                val styles = ClockStyleNames
+                val colors = listOf("Tema rengi", "Beyaz", "Altın", "Buz mavisi", "Zümrüt", "Mor", "Mercan", "Turkuaz", "Safir", "Lavanta", "Turuncu", "Pembe", "Kırmızı", "Gümüş", "Limon")
                 val sizes = listOf("Küçük", "Normal", "Büyük", "Çok büyük")
                 val positions = listOf("Sola yakın", "Orta", "Sağa yakın")
                 GlassButton("Saat görünümü: ${styles[ClockAppearancePrefs.style.intValue]}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
                     ClockAppearancePrefs.set(context, "style", (ClockAppearancePrefs.style.intValue + 1) % styles.size)
                 }
                 GlassButton("Saat rengi: ${colors[ClockAppearancePrefs.color.intValue + 1]}", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
-                    ClockAppearancePrefs.set(context, "color", if (ClockAppearancePrefs.color.intValue >= 5) -1 else ClockAppearancePrefs.color.intValue + 1)
+                    ClockAppearancePrefs.set(context, "color", if (ClockAppearancePrefs.color.intValue >= 13) -1 else ClockAppearancePrefs.color.intValue + 1)
                 }
                 GlassButton("Saat boyutu: ${sizes[ClockAppearancePrefs.size.intValue]}", Icons.Rounded.AspectRatio, Modifier.fillMaxWidth()) {
                     ClockAppearancePrefs.set(context, "size", (ClockAppearancePrefs.size.intValue + 1) % sizes.size)
