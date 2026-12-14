@@ -260,7 +260,7 @@ internal fun HayTvSourceCenter(
                             colors = fieldColors)
                         Spacer(Modifier.height(9.dp))
                         val visible = hayTvReadySources.filter { (category == "Tümü" || it.group == category) && (search.isBlank() || it.title.contains(search, true) || it.subtitle.contains(search, true) || it.repository.contains(search, true)) }
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                        LazyColumn(Modifier.focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                             items(visible, key = { it.id }) { item ->
                                 var addFocused by remember(item.id) { mutableStateOf(false) }
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
