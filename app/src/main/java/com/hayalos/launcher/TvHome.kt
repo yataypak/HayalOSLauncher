@@ -135,7 +135,9 @@ object WeatherAppearancePrefs {
             "color" -> color.intValue = value.coerceIn(0, 5)
             "intensity" -> intensity.intValue = value.coerceIn(0, 2)
         }
-        context.getSharedPreferences("hayalos_weather_appearance", 0).edit().putInt(key, value).apply()
+        val editor = context.getSharedPreferences("hayalos_weather_appearance", 0).edit()
+        if (key == "enabled") editor.putBoolean("enabled", value != 0) else editor.putInt(key, value)
+        editor.apply()
     }
 }
 
@@ -189,15 +191,15 @@ private fun WeatherAtmosphereOverlay(code: Int?, wind: Int, modifier: Modifier =
             val travel = (phase + i * .173f) % 1f
             val y = travel * h
             when {
+                hail -> drawCircle(Color.White.copy(alpha = strength + .12f), 2.5f + (i % 2), Offset(x, y))
                 rain -> {
                     val length = if (WeatherAppearancePrefs.style.intValue == 2) 18f else 11f
-                    drawLine(colorSet[0].copy(alpha = strength * .9f), Offset(x, y), Offset(x - length, y + length * 1.8f), if (hail) 2.4f else 1.5f, cap = StrokeCap.Round)
+                    drawLine(colorSet[0].copy(alpha = strength * .9f), Offset(x, y), Offset(x - length, y + length * 1.8f), 1.5f, cap = StrokeCap.Round)
                 }
                 snow -> {
                     val r = (2.0f + (i % 3) * 1.1f) * (if (WeatherAppearancePrefs.style.intValue == 2) 1.25f else 1f)
                     drawCircle(colorSet[i % colorSet.size].copy(alpha = strength + .14f), r, Offset(x, y))
                 }
-                hail -> drawCircle(Color.White.copy(alpha = strength + .12f), 2.5f + (i % 2), Offset(x, y))
                 windy -> drawLine(colorSet[i % colorSet.size].copy(alpha = strength * .65f), Offset(x, y), Offset(x + 18f + (i % 4) * 7f, y - 2f), 1.4f, cap = StrokeCap.Round)
                 season in 2..4 -> drawCircle(colorSet[i % colorSet.size].copy(alpha = strength), 2.2f + (i % 3), Offset(x, y))
                 season in 8..10 -> {
