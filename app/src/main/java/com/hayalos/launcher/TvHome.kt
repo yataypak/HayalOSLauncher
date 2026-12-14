@@ -438,13 +438,13 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = { showNotifications = true }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Notifications, null,
-                        tint = if (focused) Color.White else Color(0xFFFFB45F),
+                        tint = if (focused) Color.White else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F),
                         modifier = Modifier.size(if (ultraCompact) 16.dp else 18.dp))
                     if (ui.live.notifCount > 0) {
-                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
+                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[0] else themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
                     if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
-                        .clip(RoundedCornerShape(2.dp)).background(hues.a))
+                        .clip(RoundedCornerShape(2.dp)).background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else hues.a))
                 }
             }
         }
@@ -2353,16 +2353,18 @@ private fun MosaicContentShelf(
             if (actionLabel != null) {
                 FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
                     RoundedCornerShape(6.dp), onClick = onAction) { focused ->
-                    Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF171D28), LocalTheme.current), RoundedCornerShape(6.dp))
-                        .border(1.dp, if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else Color.White.copy(alpha = .16f), RoundedCornerShape(6.dp))
+                    val actionAccent = if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else themeHues.a
+                    Box(Modifier.fillMaxSize()
+                        .background(if (LocalTheme.current.id == "midnight") actionAccent.copy(alpha = .16f) else themeColor(Color(0xFF171D28), LocalTheme.current), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (focused) actionAccent else actionAccent.copy(alpha = .42f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) themeColor(Color(0xFFFFC400), LocalTheme.current) else themeColor(Color(0xFFB9C7D9), LocalTheme.current), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                        Text(actionLabel, color = if (focused) Color.White else actionAccent, fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         if (filteredEntries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
-                .background(themeColor(Color(0x441B2738), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
+                .background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2].copy(alpha = .10f) else themeColor(Color(0x441B2738), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
                 Text(if (entries.isEmpty() && categoryType == "live") "Favoriye eklediğin kanallar burada görünecek. Canlı TV bölümünden yıldız simgesiyle favori ekleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
@@ -2460,7 +2462,7 @@ private fun MosaicContentShelf(
                     }
                     if (index < filteredEntries.lastIndex) {
                         Box(Modifier.width(1.dp).height(if (compact) 50.dp else 76.dp)
-                            .background(themeColor(Color(0x66D5A62A), LocalTheme.current)))
+                            .background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[index % HayalMainDockPalette.size].copy(alpha = .55f) else themeColor(Color(0x66D5A62A), LocalTheme.current)))
                     }
                     }
                 }
@@ -2510,13 +2512,13 @@ private fun HayalTopNavItem(
         Column(
             Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                 .then(if (glassTheme) Modifier else Modifier.background(
-                    if (suStyle) Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
-                    else if (active) Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D), hues.b.copy(alpha = .22f)))
-                    else Brush.linearGradient(listOf(
-                        themeColor(Color(0xAA34465F), LocalTheme.current),
-                        themeColor(Color(0x66202B3D), LocalTheme.current),
-                        themeColor(Color(0x553D5270), LocalTheme.current)
-                    ))
+                    when {
+                        suStyle -> Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
+                        LocalTheme.current.id == "midnight" && active -> Brush.linearGradient(listOf(iconAccent.copy(alpha = .30f), Color(0xAA17263A), iconAccent.copy(alpha = .14f)))
+                        LocalTheme.current.id == "midnight" -> Brush.linearGradient(listOf(iconAccent.copy(alpha = .10f), Color(0xAA17263A), Color(0x66202B3D)))
+                        active -> Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D), hues.b.copy(alpha = .22f)))
+                        else -> Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))
+                    }
                 ))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -2536,12 +2538,16 @@ private fun HayalTopNavItem(
                 "CANLI TV" -> "TV"
                 else -> label
             } else label
-            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
+            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (LocalTheme.current.id == "midnight" && active) iconAccent else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                .background(if (themedGlass && active) Brush.horizontalGradient(listOf(hues.a, hues.b, hues.c, hues.a)) else Brush.horizontalGradient(listOf(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent, if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))))
+                .background(when {
+                    themedGlass && active -> Brush.horizontalGradient(listOf(hues.a, hues.b, hues.c, hues.a))
+                    LocalTheme.current.id == "midnight" && active -> Brush.horizontalGradient(listOf(iconAccent, iconAccent.copy(alpha = .45f), iconAccent))
+                    else -> Brush.horizontalGradient(listOf(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent, if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))
+                }))
         }
     }
 }
@@ -2637,7 +2643,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = c.wDock.value && !LocalHideDock.current
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
-                MosaicMediaPanels(ui, compact, theme.hues.a,
+                MosaicMediaPanels(ui, compact, if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.a,
                     Modifier.fillMaxSize().padding(
                         start = if (verticalDock) 66.dp else 0.dp,
                         bottom = if (showDock && !verticalDock) 64.dp else 0.dp
