@@ -124,7 +124,7 @@ val ClockStyleNames = listOf(
 )
 
 @Composable
-fun ClockAppearanceDialog(onDismiss: () -> Unit) {
+fun ClockAppearanceDialog(ui: UiCtx, onDismiss: () -> Unit) {
     val context = LocalContext.current
     ClockAppearancePrefs.load(context)
     val theme = LocalTheme.current
@@ -139,6 +139,9 @@ fun ClockAppearanceDialog(onDismiss: () -> Unit) {
                 FocusBox(Modifier.size(34.dp), RoundedCornerShape(9.dp), onClick = onDismiss) { focused ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("✕", color = if (focused) Color.White else theme.hues.a, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                 }
+            }
+            Row(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.045f)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                ClockBlock(ui, size = 22.sp, dateSize = 7.sp, editable = false, forceDate = true, compactDate = true)
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 145.dp), modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(ClockStyleNames.size) { index ->
