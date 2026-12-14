@@ -33,6 +33,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Apps
@@ -631,7 +633,7 @@ fun HayStorePage(onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(themeColor(Color(0xFF080C14), LocalTheme.current)).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(themeColor(Color(0xFF080C14), LocalTheme.current)).verticalScroll(rememberScrollState()).focusRestorer().focusGroup()
             .padding(horizontal = if (screenWidth >= 1200) 38.dp else if (screenWidth >= 700) 26.dp else 14.dp,
                 vertical = if (tvLayout) 22.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (tvLayout) 16.dp else 11.dp)
@@ -669,7 +671,7 @@ fun HayStorePage(onBack: () -> Unit) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusRestorer().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf(
                 "Mağaza" to "TV Kataloğu",
