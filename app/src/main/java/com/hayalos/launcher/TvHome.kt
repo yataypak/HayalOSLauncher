@@ -1763,8 +1763,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
 
             Column(Modifier.weight(2.08f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(if (themedGlass) Brush.verticalGradient(listOf(themeHues.a, themeHues.b)) else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
-                    Text("İZLEMEYE DEVAM ET", color = if (themedGlass) themeHues.a else Color.White, fontSize = 8.sp,
+                    Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(
+                        if (themedGlass) Brush.verticalGradient(listOf(themeHues.a, themeHues.b))
+                        else if (LocalTheme.current.id == "midnight") Brush.verticalGradient(listOf(HayalMainDockPalette[2], HayalMainDockPalette[6]))
+                        else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
+                    Text("İZLEMEYE DEVAM ET", color = if (themedGlass) themeHues.a else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else Color.White, fontSize = 8.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
                 repeat(2) { row ->
@@ -2052,7 +2055,7 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 private fun MosaicShelfDivider() {
     Box(
         Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent, themeColor(Color(0x66B88618), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0x66B88618), LocalTheme.current), Color.Transparent)))
+            .background(if (LocalTheme.current.id == "midnight") Brush.horizontalGradient(listOf(Color.Transparent, HayalMainDockPalette[2].copy(alpha = .22f), HayalMainDockPalette[6], HayalMainDockPalette[4].copy(alpha = .35f), Color.Transparent)) else Brush.horizontalGradient(listOf(Color.Transparent, themeColor(Color(0x66B88618), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0x66B88618), LocalTheme.current), Color.Transparent)))
     )
 }
 
@@ -2383,13 +2386,13 @@ private fun MosaicContentShelf(
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                             .background(
-                                if (glassTheme) Brush.linearGradient(listOf(cardAccent.copy(alpha = .22f), Color(0xFF11182B), Color(0xFF080F1B), cardAccent.copy(alpha = .12f)))
+                                if (glassTheme || LocalTheme.current.id == "midnight") Brush.linearGradient(listOf(cardAccent.copy(alpha = if (glassTheme) .22f else .16f), Color(0xFF11182B), Color(0xFF080F1B), cardAccent.copy(alpha = .12f)))
                                 else Brush.verticalGradient(listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current)))
                             )
                             .border(
                                 if (focused) 2.dp else 1.dp,
-                                if (focused) (if (glassTheme) Color.White else themeColor(Color(0xFFFFD45A), LocalTheme.current))
-                                else if (glassTheme) cardAccent.copy(alpha = .98f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
+                                if (focused) (if (glassTheme) Color.White else if (LocalTheme.current.id == "midnight") cardAccent else themeColor(Color(0xFFFFD45A), LocalTheme.current))
+                                else if (glassTheme || LocalTheme.current.id == "midnight") cardAccent.copy(alpha = .98f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
                                 RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
