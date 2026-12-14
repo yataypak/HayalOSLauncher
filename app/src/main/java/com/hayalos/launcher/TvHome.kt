@@ -455,11 +455,13 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, compact: Boolean = false, ultraCompact: Boolean = false, tiny: Boolean = false, onClick: () -> Unit) {
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
-    val iconTint = when (label) {
-        "Wi-Fi" -> Color(0xFF55C9F5)
-        "Ses" -> Color(0xFF62DDA7)
-        else -> hues.a
-    }
+    val iconTint = if (LocalTheme.current.isBaseVisualTheme()) {
+        when (label) {
+            "Wi-Fi" -> HayalDockAccentPalette[2]
+            "Ses" -> HayalDockAccentPalette[4]
+            else -> HayalDockAccentPalette[8]
+        }
+    } else hues.a
     FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(0.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label,
@@ -2129,12 +2131,7 @@ private fun MosaicContentShelf(
         "series" -> HayalDockAccentPalette[6]
         "live" -> HayalDockAccentPalette[8]
         else -> accent
-    } else when (categoryType) {
-        "movie" -> Color(0xFFFFC85A)
-        "series" -> Color(0xFF65DAD4)
-        "live" -> Color(0xFFFFA66B)
-        else -> accent
-    }
+    } else LocalTheme.current.hues.a
     var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
     val filteredEntries = remember(entries, selectedCategory, categoryType) {
         if (selectedCategory == "Tümü") entries
@@ -2352,7 +2349,7 @@ private fun MosaicContentShelf(
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    val cardAccent = HayalDockAccentPalette[index % HayalDockAccentPalette.size]
+                    val cardAccent = if (glassTheme) HayalDockAccentPalette[index % HayalDockAccentPalette.size] else LocalTheme.current.hues.a
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
@@ -2466,13 +2463,16 @@ private fun HayalTopNavItem(
         val oceanTheme = LocalTheme.current.id == "ember"
         val themedGlass = glassTheme || oceanTheme
         val hues = LocalTheme.current.hues
-        val iconAccent = when (label.uppercase(Locale.ROOT)) {
-            "ANA" -> Color(0xFF59D5F2)
-            "CANLI TV" -> Color(0xFFFF786F)
-            "HAYSTORE" -> Color(0xFFFFC85A)
-            "OYUN" -> Color(0xFFB78BFF)
-            else -> hues.a
-        }
+        val iconAccent = if (LocalTheme.current.isBaseVisualTheme()) {
+            when (label.uppercase(Locale.ROOT)) {
+                "ANA" -> HayalDockAccentPalette[2]
+                "CANLI TV" -> HayalDockAccentPalette[0]
+                "HAYSTORE" -> HayalDockAccentPalette[7]
+                "OYUN" -> HayalDockAccentPalette[6]
+                "AYARLAR" -> HayalDockAccentPalette[4]
+                else -> HayalDockAccentPalette[(label.hashCode().ushr(1)) % HayalDockAccentPalette.size]
+            }
+        } else hues.a
         Column(
             Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                 .then(if (glassTheme) Modifier else Modifier.background(
