@@ -1409,8 +1409,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         // Compact tools handle sits directly above the library handle on the right edge.
         var toolsHandleFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.align(Alignment.CenterEnd).offset(y = (-38).dp).width(if (wide) 34.dp else 30.dp)
-                .height(if (wide) 76.dp else 68.dp)
+            Modifier.align(Alignment.CenterEnd).offset(y = (-42).dp).width(if (wide) 38.dp else 34.dp)
+                .height(if (wide) 84.dp else 76.dp)
                 .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .background(Color(0xDD171522))
                 .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
@@ -1419,9 +1419,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .focusable(),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(Icons.Rounded.Tune, null, tint = HayPurpleBright, modifier = Modifier.size(17.dp))
-                Text("ARAÇLAR", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+                Text("ARAÇLAR", modifier = Modifier.graphicsLayer { rotationZ = -90f }.width(54.dp),
+                    color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, maxLines = 1)
                 Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(13.dp))
             }
         }
@@ -1429,8 +1431,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         // Minimal library handle fixed to the right edge of the player.
         var libraryHandleFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.align(Alignment.CenterEnd).offset(y = 38.dp)
-                .width(if (wide) 34.dp else 30.dp).height(if (wide) 76.dp else 68.dp)
+            Modifier.align(Alignment.CenterEnd).offset(y = 42.dp)
+                .width(if (wide) 38.dp else 34.dp).height(if (wide) 84.dp else 76.dp)
                 .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .background(Color(0xDD171522))
                 .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
@@ -1439,9 +1441,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .focusable(),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(Icons.Rounded.Movie, null, tint = HayPurpleBright, modifier = Modifier.size(17.dp))
-                Text("KÜTÜPHANE", color = Color.White, fontSize = 5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+                Text("KÜTÜPHANE", modifier = Modifier.graphicsLayer { rotationZ = -90f }.width(72.dp),
+                    color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, maxLines = 1)
                 Icon(Icons.Rounded.ChevronLeft, null, tint = HayTextMuted, modifier = Modifier.size(13.dp))
             }
         }
