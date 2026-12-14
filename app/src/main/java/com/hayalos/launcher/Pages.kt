@@ -393,6 +393,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         else -> orderApps(visible, cfg, store)
     }
     val h = LocalTheme.current.hues
+    val firstAppFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(120)
+        if (list.isNotEmpty()) firstAppFocusRequester.requestFocus()
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -450,7 +455,13 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             contentPadding = PaddingValues(5.dp)
         ) {
             items(list, key = { it.pkg }) { app ->
-                FocusBox(Modifier.fillMaxWidth().aspectRatio(1.05f), androidx.compose.foundation.shape.CutCornerShape(13.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { f ->
+                FocusBox(
+                    Modifier.fillMaxWidth().aspectRatio(1.05f).then(
+                        if (app.pkg == list.firstOrNull()?.pkg) Modifier.focusRequester(firstAppFocusRequester) else Modifier
+                    ),
+                    androidx.compose.foundation.shape.CutCornerShape(13.dp),
+                    onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }
+                ) { f ->
                     Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Image(app.icon, null, Modifier.size(appIconDp))
                         if (cfg.appShowLabels.value) {
