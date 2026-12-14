@@ -1351,12 +1351,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.64f
         val infoPanelHeight = (maxHeight * 0.08f).coerceIn(44.dp, 72.dp)
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
-        val categoryHeight = (maxHeight * 0.03f).coerceIn(16.dp, 27.dp)
+        val categoryHeight = (maxHeight * 0.052f).coerceIn(28.dp, 42.dp)
         val bottomBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 76.dp)
-        val channelStripHeight = (maxHeight * 0.05f).coerceIn(33.dp, 45.dp)
-        val modeRowHeight = (maxHeight * 0.0275f).coerceIn(17.dp, 24.dp)
+        val channelStripHeight = (maxHeight * 0.115f).coerceIn(62.dp, 94.dp)
+        val modeRowHeight = (maxHeight * 0.072f).coerceIn(38.dp, 54.dp)
         val channelCardWidth = (maxWidth * 0.064f).coerceIn(64.dp, 104.dp)
-        val channelLogoSize = (channelStripHeight * 0.36f).coerceIn(12.dp, 17.dp)
+        val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp, 48.dp)
 
         // Live video is always the full-screen background, never a small embedded window.
         AndroidView(
@@ -1579,7 +1579,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xC9161824))
                 .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1638,17 +1638,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             controlsVisible = true
                         }
                         .focusable()
-                        .padding(horizontal = if (wide) 8.dp else 5.dp, vertical = 0.dp),
+                         .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 4.dp)
                 ) {
                     Icon(item.icon, null, tint = if (selected) Color.White else item.accent,
-                        modifier = Modifier.size(if (wide) 12.dp else 10.dp))
-                    Text(item.title, color = Color.White, fontSize = if (wide) 9.sp else 7.sp,
+                        modifier = Modifier.size(if (wide) 16.dp else 12.dp))
+                    Text(item.title, color = Color.White, fontSize = if (wide) 12.sp else 9.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     if (item.count > 0) {
                         Text(item.count.toString(), color = Color.White.copy(if (selected) .95f else .58f),
-                            fontSize = if (wide) 7.sp else 6.sp, fontWeight = FontWeight.Bold)
+                            fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1723,9 +1723,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .background(Color(0xB90A0C14))
                     .border(1.dp, Color.White.copy(.13f), RoundedCornerShape(18.dp))
                     .horizontalScroll(rememberScrollState()).focusGroup()
-                     .padding(horizontal = 6.dp, vertical = 0.dp),
+                      .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 3.dp else 2.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp)
             ) {
                 for (visibleIndex in visibleChannels.indices) {
                     val entry = visibleChannels[visibleIndex]
@@ -1754,13 +1754,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     ) {
                         Box(Modifier.size(channelLogoSize).clip(RoundedCornerShape(7.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
                             if (hayChannelLogoUrl(entry).isNotBlank()) AsyncImage(model = hayChannelLogoUrl(entry), contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).padding(2.dp))
-                            else Text(entry.name.trim().take(2).uppercase(Locale("tr", "TR")), color = Color.White, fontSize = if (wide) 8.sp else 7.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1)
+                            else Text(entry.name.trim().take(2).uppercase(Locale("tr", "TR")), color = Color.White, fontSize = if (wide) 13.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1)
                         }
-                        Text(entry.name, color = Color.White, fontSize = if (wide) 7.sp else 6.sp,
+                        Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 8.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            Text("${absoluteIndex + 1}", color = HayPurpleBright, fontSize = if (wide) 6.sp else 5.sp, fontWeight = FontWeight.Black)
+                            Text("${absoluteIndex + 1}", color = HayPurpleBright, fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Black)
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 when {
@@ -1769,7 +1769,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     entry.kind == "movie" -> entry.releaseYear.ifBlank { "FİLM" }
                                     else -> "DİZİ"
                                 },
-                                color = HayTextMuted, fontSize = if (wide) 6.sp else 5.sp, fontWeight = FontWeight.Bold,
+                                color = HayTextMuted, fontSize = if (wide) 8.sp else 7.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -2829,15 +2829,15 @@ private fun MediaModePill(
                 if (remoteFocused) Color.White else if (selected) Color.White.copy(.38f) else Color.Transparent, RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .focusable(enabled = enabled)
-            .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = if (wide) 2.dp else 1.dp),
+            .padding(horizontal = if (wide) 18.dp else 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 5.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 7.dp)
     ) {
-        Icon(icon, null, tint = if (enabled) Color.White else HayTextMuted.copy(.35f), modifier = Modifier.size(if (wide) 18.dp else 14.dp))
+        Icon(icon, null, tint = if (enabled) Color.White else HayTextMuted.copy(.35f), modifier = Modifier.size(if (wide) 22.dp else 18.dp))
         Text(title, color = if (enabled) Color.White else HayTextMuted.copy(.35f),
-            fontSize = if (wide) 12.sp else 8.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+            fontSize = if (wide) 15.sp else 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         Text(count.toString(), color = if (enabled) Color.White.copy(.80f) else HayTextMuted.copy(.30f),
-            fontSize = if (wide) 10.sp else 7.sp, fontWeight = FontWeight.Bold)
+            fontSize = if (wide) 11.sp else 9.sp, fontWeight = FontWeight.Bold)
     }
 }
 
