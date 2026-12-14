@@ -349,7 +349,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var permissionReturnPage by remember { mutableStateOf(if (firstRunPermissionCenter) "home" else "settings") }
     // Gezinme durumu
     var page by remember { mutableStateOf(if (firstRunPermissionCenter) "permissions" else "home") }
-    var pendingWebStream by remember { mutableStateOf("") }
+    var pendingSharedMedia by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
     var appsTab by remember { mutableStateOf("Tümü") }
@@ -433,7 +433,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(incomingMediaSignal) {
         if (incomingMediaSignal > 0 && incomingMediaUrl.startsWith("http", ignoreCase = true)) {
-            pendingWebStream = incomingMediaUrl
+            pendingSharedMedia = incomingMediaUrl
             page = "haytv"
         }
     }
@@ -660,7 +660,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
-                "haytv" -> HayTvPlayerPage(onBack = { pendingWebStream = ""; page = "home" }, initialStreamUrl = pendingWebStream)
+                "haytv" -> HayTvPlayerPage(onBack = { pendingSharedMedia = ""; page = "home" }, initialStreamUrl = pendingSharedMedia)
                 "permissions" -> PermissionCenterPage(ui) { page = permissionReturnPage }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
