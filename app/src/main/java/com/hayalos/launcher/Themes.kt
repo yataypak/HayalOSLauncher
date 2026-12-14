@@ -177,50 +177,27 @@ fun Panel(
         val cardModifier = run {
             val surfaceShape = panelTheme.shape()
             val surfaceAlpha = chosenAlpha.coerceIn(0f, 1f)
-            if (isTvOs) {
-                panelInputModifier.clip(surfaceShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                panelTheme.hues.a.copy(alpha = 0.55f * surfaceAlpha),
-                                themeColor(Color(0x66304058), panelTheme).copy(alpha = surfaceAlpha),
-                                panelTheme.hues.b.copy(alpha = 0.38f * surfaceAlpha)
-                            )
+            panelInputModifier.clip(surfaceShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            themeColor(Color(0xAA34465F), panelTheme).copy(alpha = surfaceAlpha),
+                            themeColor(Color(0x66202B3D), panelTheme).copy(alpha = surfaceAlpha),
+                            themeColor(Color(0x553D5270), panelTheme).copy(alpha = surfaceAlpha)
                         )
                     )
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                panelTheme.hues.a.copy(alpha = 0.60f * surfaceAlpha),
-                                themeColor(Color.White.copy(alpha = 0.14f), panelTheme).copy(alpha = surfaceAlpha)
-                            )
-                        ),
-                        surfaceShape
-                    )
-            } else {
-                panelInputModifier.clip(surfaceShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                panelTheme.hues.a.copy(alpha = 0.13f * surfaceAlpha),
-                                themeColor(Color(0xCC1D2939), panelTheme).copy(alpha = surfaceAlpha),
-                                themeColor(Color(0xAA121B28), panelTheme).copy(alpha = surfaceAlpha)
-                            )
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            panelTheme.hues.a.copy(alpha = 0.48f * surfaceAlpha),
+                            themeColor(Color.White.copy(alpha = 0.16f), panelTheme).copy(alpha = surfaceAlpha),
+                            panelTheme.hues.b.copy(alpha = 0.32f * surfaceAlpha)
                         )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                panelTheme.hues.a.copy(alpha = 0.38f * surfaceAlpha),
-                                themeColor(Color.White.copy(alpha = 0.12f), panelTheme).copy(alpha = surfaceAlpha),
-                                panelTheme.hues.b.copy(alpha = 0.22f * surfaceAlpha)
-                            )
-                        ),
-                        surfaceShape
-                    )
-            }
+                    ),
+                    surfaceShape
+                )
         }
         Column(cardModifier.padding(pad)) {
             if (title != null) {
