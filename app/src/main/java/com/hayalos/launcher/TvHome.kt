@@ -157,7 +157,7 @@ private fun CompactStatusChip(
         Row(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .17f), hues.b.copy(alpha = .12f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current), if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))))
+                .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .17f), hues.b.copy(alpha = .12f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
                 .padding(horizontal = if (iconOnly) 0.dp else 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -180,7 +180,7 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
     FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .13f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
+                .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .13f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -412,7 +412,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onClick = { }) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                    .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A)))),
+                    .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
