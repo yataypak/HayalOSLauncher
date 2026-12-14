@@ -346,19 +346,28 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
     ClockAppearancePrefs.load(context)
     val scale = ClockAppearancePrefs.sizeScale()
     val oceanTheme = LocalTheme.current.id == "ember"
-    val clockColor = if (oceanTheme && ClockAppearancePrefs.color.intValue == 0) LocalTheme.current.hues.a else when (ClockAppearancePrefs.color.intValue) {
+    val clockColor = if (ClockAppearancePrefs.color.intValue == -1) LocalTheme.current.hues.a else when (ClockAppearancePrefs.color.intValue) {
         0 -> Color.White
         1 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
         2 -> themeColor(Color(0xFF72D8FF), LocalTheme.current)
         3 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
         4 -> themeColor(Color(0xFFC8A6FF), LocalTheme.current)
         5 -> themeColor(Color(0xFFFF8D83), LocalTheme.current)
-        else -> LocalTheme.current.hues.a
+        6 -> themeColor(Color(0xFF55D6C2), LocalTheme.current)
+        7 -> themeColor(Color(0xFF5D8DFF), LocalTheme.current)
+        8 -> themeColor(Color(0xFFB7A0FF), LocalTheme.current)
+        9 -> themeColor(Color(0xFFFFA45B), LocalTheme.current)
+        10 -> themeColor(Color(0xFFFF78B7), LocalTheme.current)
+        11 -> themeColor(Color(0xFFFF5252), LocalTheme.current)
+        12 -> themeColor(Color(0xFFB9C2CF), LocalTheme.current)
+        else -> themeColor(Color(0xFFE4E85B), LocalTheme.current)
     }
-    val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
-    val now = rememberNow(if (clockStyle >= 10) 1_000L else 10_000L)
+    val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 49)
+    val now = rememberNow(if (clockStyle in 10..39 || clockStyle == 40) 1_000L else 10_000L)
     val d = Date(now)
     val rawTime = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
+    val rawTimeSeconds = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm:ss" else "h:mm:ss", trLocale).format(d)
+    val rawTime12 = SimpleDateFormat("h:mm a", trLocale).format(d).uppercase(trLocale)
     val time = when (clockStyle) {
         1 -> rawTime.replace(":", "  :  ")
         2 -> rawTime.replace(":", " · ")
@@ -369,6 +378,16 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
         7 -> rawTime.replace(":", "  /  ")
         8 -> rawTime.replace(":", "  —  ")
         9 -> rawTime.replace(":", "     ")
+        40 -> rawTimeSeconds
+        41 -> rawTime12
+        42 -> rawTime.replace(":", " • ")
+        43 -> rawTime.replace(":", " ／ ")
+        44 -> rawTime.replace(":", " — ")
+        45 -> rawTime.replace(":", "  :  ")
+        46 -> rawTime.replace(":", " ")
+        47 -> "[ $rawTime ]"
+        48 -> "▌ $rawTime ▐"
+        49 -> "⌁ $rawTime ⌁"
         else -> rawTime
     }
     val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
@@ -376,12 +395,14 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
     val offsetX = when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
     WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
         Column(Modifier.wrapContentWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (clockStyle >= 10) {
+            if (clockStyle in 10..39) {
                 val analogColor = when (clockStyle) {
-                    11, 15 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
-                    13, 19 -> themeColor(Color(0xFF62D9FF), LocalTheme.current)
-                    16 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
-                    18 -> Color.White
+                    11, 15, 20, 30 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
+                    13, 19, 21, 31 -> themeColor(Color(0xFF62D9FF), LocalTheme.current)
+                    16, 22, 32 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
+                    18, 23, 33 -> Color.White
+                    24, 34 -> themeColor(Color(0xFFC8A6FF), LocalTheme.current)
+                    25, 35 -> themeColor(Color(0xFFFF8D83), LocalTheme.current)
                     else -> clockColor
                 }
                 val oceanHues = LocalTheme.current.hues
@@ -392,16 +413,24 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
                     drawCircle(analogColor.copy(alpha = 0.16f), radius, center)
                     if (oceanTheme) drawCircle(brush = Brush.sweepGradient(listOf(oceanHues.a, oceanHues.b, oceanHues.c, oceanHues.a)), radius = radius, center = center, style = Stroke(sw * 1.55f))
                     drawCircle(analogColor, radius, center, style = Stroke(sw))
-                    if (clockStyle == 17) drawCircle(analogColor.copy(alpha = 0.55f), radius * 0.82f, center, style = Stroke(sw * 0.65f))
+                    if (clockStyle == 17 || clockStyle in 20..39 && clockStyle % 4 == 0) drawCircle(analogColor.copy(alpha = 0.55f), radius * 0.82f, center, style = Stroke(sw * 0.65f))
+                    if (clockStyle in 20..39 && clockStyle % 3 == 0) drawCircle(analogColor.copy(alpha = 0.16f), radius * 0.70f, center, style = Stroke(sw * 0.55f))
                     for (i in 0 until 60) {
                         val angle = Math.toRadians(i * 6.0 - 90.0)
                         val major = i % 5 == 0
-                        val inner = radius * if (major) 0.78f else 0.88f
+                        val cardinal = i % 15 == 0
+                        val inner = radius * when {
+                            clockStyle in 20..39 && clockStyle % 5 == 0 && cardinal -> 0.68f
+                            major -> 0.78f
+                            clockStyle in 20..39 && clockStyle % 5 == 1 -> 0.91f
+                            else -> 0.88f
+                        }
                         val outer = radius * 0.94f
                         val p1 = Offset(center.x + inner * kotlin.math.cos(angle).toFloat(), center.y + inner * kotlin.math.sin(angle).toFloat())
                         val p2 = Offset(center.x + outer * kotlin.math.cos(angle).toFloat(), center.y + outer * kotlin.math.sin(angle).toFloat())
-                        if (clockStyle == 11 && major) drawCircle(analogColor, sw * 1.15f, p2)
-                        else drawLine(if (major) analogColor else analogColor.copy(alpha = 0.48f), p1, p2, if (major) sw * 1.6f else sw * 0.65f, cap = StrokeCap.Round)
+                        if ((clockStyle == 11 || clockStyle in 20..39 && clockStyle % 5 == 2) && major) drawCircle(analogColor, sw * 1.15f, p2)
+                        else if (clockStyle in 20..39 && clockStyle % 5 == 3 && major) drawCircle(analogColor, sw * 1.45f, p2)
+                        else drawLine(if (major || cardinal) analogColor else analogColor.copy(alpha = 0.48f), p1, p2, if (major || cardinal) sw * 1.6f else sw * 0.65f, cap = StrokeCap.Round)
                     }
                     val cal = Calendar.getInstance().apply { timeInMillis = now }
                     fun hand(degrees: Float, length: Float, width: Float, color: Color) {
@@ -410,7 +439,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
                     }
                     hand((cal.get(Calendar.HOUR) + cal.get(Calendar.MINUTE) / 60f) * 30f, 0.48f, sw * 2.8f, clockColor)
                     hand(cal.get(Calendar.MINUTE) * 6f, 0.72f, sw * 1.7f, clockColor)
-                    if (clockStyle != 12 && clockStyle != 18) hand(cal.get(Calendar.SECOND) * 6f, 0.82f, sw * 0.7f, analogColor)
+                    if (clockStyle != 12 && clockStyle != 18 && clockStyle % 3 != 0) hand(cal.get(Calendar.SECOND) * 6f, 0.82f, sw * 0.7f, analogColor)
                     drawCircle(analogColor, sw * 2.2f, center)
                 }
             } else {
@@ -1438,7 +1467,7 @@ fun BrandMark(logo: Dp = 34.dp) {
 @Composable
 fun AnalogClockPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val style = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
+    val style = ClockAppearancePrefs.style.intValue.coerceIn(0, 49)
     val now = rememberNow(1000)
     val accent = when (style) {
         11, 15 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
