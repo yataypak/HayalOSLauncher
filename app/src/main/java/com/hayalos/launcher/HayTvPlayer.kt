@@ -894,7 +894,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val requestedSourceId = pendingHomeOpen?.first
         val preferredSource = loadableSources.firstOrNull { it.id == requestedSourceId }
             ?: loadableSources.firstOrNull()
-        if (loadableSources.isNotEmpty()) {
+        // Harici uygulamadan paylaşılan video varsa IPTV kataloglarını bekletme;
+        // doğrudan paylaşılan bağlantıyı aç ve kullanıcı isterse kaynaklara sonra döner.
+        if (initialStreamUrl.isBlank() && loadableSources.isNotEmpty()) {
             loading = true
             val sourceResults = coroutineScope {
                 loadableSources.map { source ->
