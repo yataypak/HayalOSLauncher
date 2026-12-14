@@ -1545,8 +1545,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 // Böylece yeni kurulumda Kanallar rafı boş kalmaz.
                 val favoriteIds = IptvVault.favorites(context)
                 val favoriteLive = allLive.filter { it.id in favoriteIds }
-                val shownLive = (favoriteLive.ifEmpty { allLive })
-                    .take(24)
+                val shownLive = favoriteLive.ifEmpty { allLive }
                 // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
                 // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
                 // sanatçı veya IPTV grup adları film türüymüş gibi yorumlanmaz.
@@ -1563,7 +1562,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
-                availableLiveItems = allLive.take(24).map { item ->
+                availableLiveItems = allLive.map { item ->
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
                         sourceId = item.sourceId, sourceItemId = item.id)
@@ -2008,7 +2007,6 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
     val sourceGroup = normalizeShelfCategoryText(item.subtitle)
     val genres = normalizeShelfCategoryText(item.genres)
     val channelName = normalizeShelfCategoryText(item.title)
-    val metadata = listOf(sourceGroup, genres, channelName).filter { it.isNotBlank() }.joinToString(" ")
 
     val terms = when (category) {
         "Aksiyon" -> listOf("action", "aksiyon")
@@ -2040,7 +2038,6 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         "Yerel" -> listOf("yerel", "local", "bolgesel", "regional", "city", "sehir", "il tv")
         "Haber" -> listOf("haber", "news", "son dakika", "breaking news")
         "Müzik" -> listOf("muzik", "music", "klip", "radio music")
-        "Çocuk" -> listOf("cocuk", "kids", "children", "cartoon", "junior")
         "Film" -> listOf("sinema", "movie", "film", "cinema", "vod")
         "Dizi" -> listOf("dizi", "series", "serial")
         "Eğlence" -> listOf("eglence", "entertainment", "show", "variety")
