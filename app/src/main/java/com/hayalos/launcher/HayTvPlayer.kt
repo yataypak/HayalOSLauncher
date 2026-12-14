@@ -1351,10 +1351,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.64f
         val infoPanelHeight = (maxHeight * 0.08f).coerceIn(44.dp, 72.dp)
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
-        val categoryHeight = (maxHeight * 0.06f).coerceIn(32.dp, 54.dp)
+        val categoryHeight = (maxHeight * 0.03f).coerceIn(16.dp, 27.dp)
         val bottomBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 76.dp)
-        val channelStripHeight = (maxHeight * 0.10f).coerceIn(66.dp, 90.dp)
-        val modeRowHeight = (maxHeight * 0.055f).coerceIn(34.dp, 48.dp)
+        val channelStripHeight = (maxHeight * 0.05f).coerceIn(33.dp, 45.dp)
+        val modeRowHeight = (maxHeight * 0.0275f).coerceIn(17.dp, 24.dp)
         val channelCardWidth = (maxWidth * 0.064f).coerceIn(64.dp, 104.dp)
         val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp, 48.dp)
 
@@ -1459,26 +1459,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     fontSize = if (wide) 21.sp else 14.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            Text(
-                when {
-                    !isPlaying -> "OYNATMA DURDU"
-                    mediaMode == "live" || mediaMode == "radio" -> "CANLI YAYIN"
-                    else -> "VİDEO OYNATILIYOR"
-                },
-                color = HayTextMuted, fontSize = if (wide) 9.sp else 6.sp,
-                maxLines = 1
-            )
+            Text(if (isPlaying) "OYNATMA AKTİF" else "OYNATMA DURDU",
+                color = HayTextMuted, fontSize = if (wide) 9.sp else 6.sp, maxLines = 1)
         }
 
         // Compact tools handle sits directly above the library handle on the right edge.
         var toolsHandleFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.CenterEnd).offset(y = maxHeight * -0.12f)
-                .width(if (wide) 48.dp else 36.dp)
+                .width(if (wide) 32.dp else 24.dp)
                 .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
-                .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
+                .clip(RoundedCornerShape(0.dp))
                 .background(Color(0xDD171522))
-                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
+                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(0.dp))
                 .onFocusChanged { toolsHandleFocused = it.isFocused }
                 .clickable { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
                 .focusable(),
@@ -1497,11 +1490,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         var libraryHandleFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.align(Alignment.CenterEnd).offset(y = maxHeight * 0.06f)
-                .width(if (wide) 48.dp else 36.dp)
+                .width(if (wide) 32.dp else 24.dp)
                 .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
-                .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
+                .clip(RoundedCornerShape(0.dp))
                 .background(Color(0xDD171522))
-                .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
+                .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(0.dp))
                 .onFocusChanged { libraryHandleFocused = it.isFocused }
                 .clickable { controlsVisible = true; libraryDialog = true }
                 .focusable(),
@@ -1711,7 +1704,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                             Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 8.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${absoluteIndex + 1} • " + if (entry.kind == "live") "CANLI" else entry.kind.uppercase(),
+                            Text("${absoluteIndex + 1}",
                                 color = HayPurpleBright, fontSize = if (wide) 8.sp else 7.sp, maxLines = 1)
                         }
                         if (selected) Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright, modifier = Modifier.size(15.dp))
@@ -1771,7 +1764,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 when {
-                                    entry.kind == "live" -> "CANLI"
+                                    entry.kind == "live" -> ""
                                     entry.kind == "episode" -> entry.group.ifBlank { "BÖLÜM" }.uppercase()
                                     entry.kind == "movie" -> entry.releaseYear.ifBlank { "FİLM" }
                                     else -> "DİZİ"
