@@ -957,7 +957,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 prefs.edit().putBoolean("source_center_welcome_shown", true).apply()
             }
         }
-        if (initialStreamUrl.startsWith("https://", true) || initialStreamUrl.startsWith("http://", true)) {
+        if (initialStreamUrl.startsWith("https://", true) || initialStreamUrl.startsWith("http://", true) || initialStreamUrl.startsWith("content://", true)) {
             val externalEntry = IptvEntry(
                 id = "shared-" + initialStreamUrl.hashCode().toUInt().toString(16),
                 name = android.net.Uri.parse(initialStreamUrl).lastPathSegment
@@ -1012,7 +1012,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         val sharedMimeType = if (item.sourceId == "external-share") {
-            withContext(Dispatchers.IO) { IptvRepository.detectStreamMimeType(stream, null) }
+            if (stream.startsWith("content://", true)) context.contentResolver.getType(android.net.Uri.parse(stream))
+            else withContext(Dispatchers.IO) { IptvRepository.detectStreamMimeType(stream, null) }
         } else null
         val mediaItem = MediaItem.Builder().setUri(stream).apply {
             sharedMimeType?.let { setMimeType(it) }
