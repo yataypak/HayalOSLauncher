@@ -88,36 +88,88 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object ClockAppearancePrefs {
-    val style = mutableIntStateOf(0) // 0 klasik, 1 aralıklı, 2 minimal
-    val color = mutableIntStateOf(-1) // -1 tema rengi
-    val size = mutableIntStateOf(1) // 0 küçük, 1 normal, 2 büyük, 3 çok büyük
-    val position = mutableIntStateOf(1) // 0 sola, 1 orta, 2 sağa
+    val style = mutableIntStateOf(0)
+    val color = mutableIntStateOf(-1)
+    val size = mutableIntStateOf(1)
+    val position = mutableIntStateOf(1)
     private var loaded = false
-
     fun load(context: Context) {
         if (loaded) return
         val p = context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE)
-        style.intValue = p.getInt("style", 0).coerceIn(0, 19)
-        color.intValue = p.getInt("color", -1).coerceIn(-1, 5)
+        style.intValue = p.getInt("style", 0).coerceIn(0, 49)
+        color.intValue = p.getInt("color", -1).coerceIn(-1, 14)
         size.intValue = p.getInt("size", 1).coerceIn(0, 3)
         position.intValue = p.getInt("position", 1).coerceIn(0, 2)
         loaded = true
     }
     fun sizeScale(): Float = when (size.intValue) { 0 -> 0.78f; 2 -> 1.18f; 3 -> 1.38f; else -> 1f }
     fun set(context: Context, key: String, value: Int) {
-        val v = when (key) {
-            "style" -> value.coerceIn(0, 19)
-            "color" -> value.coerceIn(-1, 5)
-            "size" -> value.coerceIn(0, 3)
-            else -> value.coerceIn(0, 2)
-        }
-        when (key) {
-            "style" -> style.intValue = v
-            "color" -> color.intValue = v
-            "size" -> size.intValue = v
-            "position" -> position.intValue = v
-        }
+        val v = when (key) { "style" -> value.coerceIn(0, 49); "color" -> value.coerceIn(-1, 14); "size" -> value.coerceIn(0, 3); else -> value.coerceIn(0, 2) }
+        when (key) { "style" -> style.intValue = v; "color" -> color.intValue = v; "size" -> size.intValue = v; "position" -> position.intValue = v }
         context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE).edit().putInt(key, v).apply()
+    }
+}
+
+val ClockStyleNames = listOf(
+    "Dijital • Klasik", "Dijital • Aralıklı", "Dijital • Minimal", "Dijital • Yıldızlı", "Dijital • Köşeli",
+    "Dijital • Bölmeli", "Dijital • Noktalı", "Dijital • Eğik", "Dijital • Retro", "Dijital • İnce",
+    "Analog • Klasik", "Analog • Roma", "Analog • Minimal", "Analog • Neon", "Analog • Modern",
+    "Analog • Altın", "Analog • Teknik", "Analog • Çift halka", "Analog • Beyaz", "Analog • Renkli",
+    "Analog • Gümüş", "Analog • Koyu kadran", "Analog • İnce çizgi", "Analog • Kalın çizgi", "Analog • İndeks",
+    "Analog • Dört yön", "Analog • Romen sade", "Analog • Çift indeks", "Analog • Açık kadran", "Analog • Gece",
+    "Analog • Klasik altın", "Analog • Mavi çerçeve", "Analog • Yeşil çerçeve", "Analog • Mor çerçeve", "Analog • Mercan",
+    "Analog • Kronograf", "Analog • Çift dakika", "Analog • Nokta indeks", "Analog • Çizgi indeks", "Analog • Minimal halka",
+    "Dijital • Saniyeli", "Dijital • 12 saat", "Dijital • Nokta ayraç", "Dijital • Eğik ayraç", "Dijital • Çizgi ayraç",
+    "Dijital • Geniş", "Dijital • Kompakt", "Dijital • Köşeli parantez", "Dijital • Retro LED", "Dijital • Cyber"
+)
+
+@Composable
+fun ClockAppearanceDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    ClockAppearancePrefs.load(context)
+    val theme = LocalTheme.current
+    val swatches = listOf(theme.hues.a, Color.White, Color(0xFFFFD479), Color(0xFF72D8FF), Color(0xFF79E0B0), Color(0xFFC8A6FF), Color(0xFFFF8D83), Color(0xFF55D6C2), Color(0xFF5D8DFF), Color(0xFFB7A0FF), Color(0xFFFFA45B), Color(0xFFFF78B7), Color(0xFFFF5252), Color(0xFFB9C2CF), Color(0xFFE4E85B))
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.90f).widthIn(max = 980.dp).heightIn(max = 760.dp).clip(RoundedCornerShape(22.dp)).background(themeColor(Color(0xF0121A2E), theme)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("SAAT TASARIMLARI", color = theme.hues.a, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                    Text("50 farklı saat biçiminden birini seç", color = Ink.muted, fontSize = 9.sp)
+                }
+                FocusBox(Modifier.size(34.dp), RoundedCornerShape(9.dp), onClick = onDismiss) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("✕", color = if (focused) Color.White else theme.hues.a, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+            LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 145.dp), modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(ClockStyleNames.size) { index ->
+                    val selected = ClockAppearancePrefs.style.intValue == index
+                    FocusBox(Modifier.fillMaxWidth().height(43.dp), RoundedCornerShape(9.dp), selected = selected, onClick = { ClockAppearancePrefs.set(context, "style", index) }) { focused ->
+                        Box(Modifier.fillMaxSize().padding(horizontal = 7.dp), contentAlignment = Alignment.CenterStart) {
+                            Text("\${index + 1}. \${ClockStyleNames[index]}", color = if (focused || selected) Color.White else themeColor(Color(0xFFD5DFEC), theme), fontSize = 8.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Text("SAAT RENGİ", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                swatches.forEachIndexed { index, swatch ->
+                    val value = index - 1
+                    FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(8.dp), selected = ClockAppearancePrefs.color.intValue == value, onClick = { ClockAppearancePrefs.set(context, "color", value) }) { focused ->
+                        Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(swatch), contentAlignment = Alignment.Center) {
+                            if (ClockAppearancePrefs.color.intValue == value) Text("✓", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(9.dp), onClick = { ClockAppearancePrefs.set(context, "size", (ClockAppearancePrefs.size.intValue + 1) % 4) }) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Boyut: " + listOf("Küçük", "Normal", "Büyük", "Çok büyük")[ClockAppearancePrefs.size.intValue], color = if (focused) Color.White else Ink.text, fontSize = 8.sp) }
+                }
+                FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(9.dp), onClick = { ClockAppearancePrefs.set(context, "position", (ClockAppearancePrefs.position.intValue + 1) % 3) }) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Konum: " + listOf("Sol", "Orta", "Sağ")[ClockAppearancePrefs.position.intValue], color = if (focused) Color.White else Ink.text, fontSize = 8.sp) }
+                }
+            }
+        }
     }
 }
 
