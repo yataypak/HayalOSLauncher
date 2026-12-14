@@ -1344,19 +1344,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
     ) {
         val compactPortrait = maxHeight > maxWidth
+        val uiScale = (minOf(maxWidth / 640.dp, maxHeight / 360.dp)).coerceIn(.55f, 1.15f)
         val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
         val screenHeight = maxHeight
         val horizontal = maxWidth * 0.02f
-        val topBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 74.dp)
+        val topBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 74.dp) * uiScale
         val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.39f
-        val infoPanelHeight = (maxHeight * 0.105f).coerceIn(58.dp, 84.dp)
+        val infoPanelHeight = (maxHeight * 0.105f).coerceIn(58.dp, 84.dp) * uiScale
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
-        val categoryHeight = (maxHeight * 0.052f).coerceIn(28.dp, 42.dp)
-        val bottomBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 76.dp)
-        val channelStripHeight = (maxHeight * 0.115f).coerceIn(62.dp, 94.dp)
-        val modeRowHeight = (maxHeight * 0.072f).coerceIn(38.dp, 54.dp)
-        val channelCardWidth = (maxWidth * 0.064f).coerceIn(64.dp, 104.dp)
-        val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp, 48.dp)
+        val categoryHeight = (maxHeight * 0.052f).coerceIn(28.dp, 42.dp) * uiScale
+        val bottomBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 76.dp) * uiScale
+        val channelStripHeight = (maxHeight * 0.115f).coerceIn(62.dp, 94.dp) * uiScale
+        val modeRowHeight = (maxHeight * 0.072f).coerceIn(38.dp, 54.dp) * uiScale
+        val channelCardWidth = (maxWidth * 0.064f).coerceIn(64.dp, 104.dp) * uiScale
+        val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp * uiScale, 48.dp * uiScale)
 
         // Live video is always the full-screen background, never a small embedded window.
         AndroidView(
@@ -1519,8 +1520,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .width(infoPanelWidth)
                 .height(infoPanelHeight)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xD9161723))
-                .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(Color(0xF01C1830), Color(0xD90B1422), Color(0xE51B1230))))
+                .border(1.2.dp, HayPurpleBright.copy(alpha = .62f), RoundedCornerShape(12.dp))
+                .shadow(12.dp, RoundedCornerShape(12.dp))
                 .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = 3.dp)
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
@@ -1620,8 +1622,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .padding(start = horizontal, end = if (channelRailVertical) horizontal + (if (wide) 154.dp else 112.dp) + 8.dp else horizontal,
                     bottom = bottomBarHeight + channelStripHeight + 13.dp)
                 .height(categoryHeight).clip(RoundedCornerShape(18.dp))
-                .background(Color(0xD9090C14))
-                .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(24.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xE51B142A), Color(0xD90B111D), Color(0xE51A1428))))
+                .border(1.dp, HayPurpleBright.copy(.38f), RoundedCornerShape(24.dp))
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = if (wide) 12.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1724,8 +1726,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + 4.dp)
                     .height(channelStripHeight)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xB90A0C14))
-                    .border(1.dp, Color.White.copy(.13f), RoundedCornerShape(18.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xD91B1830), Color(0xC9090D17), Color(0xE5111421))))
+                    .border(1.1.dp, HayPurpleBright.copy(.34f), RoundedCornerShape(18.dp))
                     .horizontalScroll(rememberScrollState()).focusGroup()
                       .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1749,8 +1751,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             }
                             .width(channelCardWidth).fillMaxHeight().shadow(if (selected || remoteFocused) 8.dp else 0.dp, RoundedCornerShape(9.dp))
                             .clip(RoundedCornerShape(15.dp))
-                            .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0xC90A0C12))
-                            .border(if (remoteFocused) 2.dp else if (selected) 2.dp else 1.dp, if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
+                            .background(if (selected || remoteFocused)
+                                Brush.linearGradient(listOf(Color(0xF04A2674), Color(0xE51C1838), Color(0xD90D1422)))
+                            else Brush.linearGradient(listOf(Color(0xD91A1D2A), Color(0xC90A0C12))))
+                            .border(if (remoteFocused) 2.dp else if (selected) 1.8.dp else 1.dp,
+                                if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.17f),
+                                RoundedCornerShape(15.dp))
                             .onFocusChanged { remoteFocused = it.isFocused; if (it.isFocused) browseChannelIndex = absoluteIndex }
                             .clickable { selectChannel(absoluteIndex) }.focusable().padding(2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1787,7 +1793,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .padding(horizontal = horizontal)
                 .height(bottomBarHeight)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xAA07080C), Color(0xF507080C))))
+                .background(Brush.verticalGradient(listOf(Color(0xE51C1830), Color(0xF5070A12), Color(0xF20B0D17))))
+                .border(1.dp, HayPurpleBright.copy(.42f), RoundedCornerShape(18.dp))
+                .shadow(14.dp, RoundedCornerShape(18.dp))
                 .padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 3.dp)
                 .then(if (compactPortrait) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
