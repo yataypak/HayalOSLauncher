@@ -1543,6 +1543,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide) { setMediaMode("radio") }
         }
 
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(horizontal = horizontal, bottom = bottomBarHeight + channelStripHeight + categoryHeight + 8.dp)
+                .height(1.dp).background(Color.White.copy(alpha = .22f))
+        )
+
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(start = horizontal, end = if (channelRailVertical) horizontal + (if (wide) 154.dp else 112.dp) + 8.dp else horizontal,
