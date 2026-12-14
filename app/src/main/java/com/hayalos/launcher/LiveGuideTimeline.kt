@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 package com.hayalos.launcher
 
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +80,7 @@ internal fun LiveGuideTimeline(
                         }
                     }
                 }
-                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                LazyColumn(Modifier.fillMaxSize().focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     items(visibleChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                         val channelPrograms = programs.filter { p ->
                             (if(channel.epgId.isNotBlank()) p.channelId.equals(channel.epgId, true) else p.channelId.equals(channel.name.trim(), true)) &&
