@@ -81,6 +81,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -958,16 +959,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
         if (initialStreamUrl.startsWith("https://", true) || initialStreamUrl.startsWith("http://", true)) {
             val externalEntry = IptvEntry(
-                id = "web-" + initialStreamUrl.hashCode().toUInt().toString(16),
+                id = "shared-" + initialStreamUrl.hashCode().toUInt().toString(16),
                 name = android.net.Uri.parse(initialStreamUrl).lastPathSegment
-                    ?.substringBefore('?')?.take(72)?.ifBlank { "Web videosu" } ?: "Web videosu",
+                    ?.substringBefore('?')?.take(72)?.ifBlank { "Paylaşılan video" } ?: "Paylaşılan video",
                 streamUrl = initialStreamUrl,
-                group = "Web",
+                group = "Paylaşılan bağlantılar",
                 kind = "movie",
-                sourceId = "web-browser"
+                sourceId = "external-share"
             )
-            allEntries = allEntries.filterNot { it.sourceId == "web-browser" } + externalEntry
-            activeSourceId = "web-browser"
+            allEntries = allEntries.filterNot { it.sourceId == "external-share" } + externalEntry
+            activeSourceId = "external-share"
             programs = emptyList()
             selectedSeries = null
             channels = listOf(externalEntry)
@@ -1010,7 +1011,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4.0 (Android TV)"
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
-        player.setMediaItem(MediaItem.fromUri(stream))
+        val sharedMimeType = if (item.sourceId == "external-share") {
+            withContext(Dispatchers.IO) { IptvRepository.detectStreamMimeType(stream, null) }
+        } else null
+        val mediaItem = MediaItem.Builder().setUri(stream).apply {
+            sharedMimeType?.let { setMimeType(it) }
+        }.build()
+        player.setMediaItem(mediaItem)
         player.prepare()
         if (item.kind != "live") {
             val resumeAt = prefs.getLong("resume_${item.sourceId}_${item.id}", 0L)
