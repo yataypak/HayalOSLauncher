@@ -251,10 +251,10 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showWeatherForecast by remember { mutableStateOf(false) }
     var selectedWeatherDays by rememberSaveable { mutableIntStateOf(5) }
     val widths = when {
-        ultraCompact -> listOf(23.dp, 28.dp, 25.dp, 24.dp)
-        narrow -> listOf(43.dp, 58.dp, 54.dp, 43.dp)
-        compact -> listOf(62.dp, 78.dp, 82.dp, 66.dp)
-        else -> listOf(76.dp, 96.dp, 98.dp, 78.dp)
+        ultraCompact -> listOf(23.dp, 28.dp, 25.dp, 42.dp)
+        narrow -> listOf(43.dp, 58.dp, 54.dp, 58.dp)
+        compact -> listOf(62.dp, 78.dp, 82.dp, 72.dp)
+        else -> listOf(76.dp, 96.dp, 98.dp, 82.dp)
     }
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
     LaunchedEffect(showWeatherForecast) {
@@ -417,10 +417,14 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(dayText, color = if (focused) Color(0xFFFFE39A) else Color.White,
-                    fontSize = if (ultraCompact) 7.sp else if (narrow) 8.sp else 10.sp,
-                    fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!ultraCompact) Text(dateText, color = Color(0xFFBFC8D4), fontSize = if (narrow) 6.sp else 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)),
+                    color = if (focused) Color(0xFFFFE39A) else Color.White,
+                    fontSize = if (ultraCompact) 9.sp else if (narrow) 10.sp else 13.sp,
+                    fontWeight = FontWeight.Black, maxLines = 1)
+                Text("$dayText • $dateText",
+                    color = Color(0xFFBFC8D4),
+                    fontSize = if (ultraCompact) 5.sp else if (narrow) 6.sp else 7.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             }
         }
         Column(
