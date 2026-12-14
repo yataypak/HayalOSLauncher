@@ -999,7 +999,7 @@ private fun GamePisti(onExit: () -> Unit) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             handA.forEachIndexed { index, card ->
                 FocusBox(Modifier.width(58.dp).height(82.dp), RoundedCornerShape(8.dp),
-                    disabled = turn != 0 || finished, onClick = { playCard(index) }) { focused ->
+                    onClick = { if (turn == 0 && !finished) playCard(index) }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
                         .background(if (focused) Color(0xFFFFE5A7) else Color(0xFFF7F1E5))
                         .border(if (focused) 2.dp else 1.dp, if (focused) LocalTheme.current.hues.a else Color(0xFFBBAA8A), RoundedCornerShape(8.dp)),
@@ -1146,9 +1146,11 @@ private fun GameOkey(onExit: () -> Unit) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             hand.forEachIndexed { index, tile ->
                 FocusBox(Modifier.width(34.dp).height(54.dp), RoundedCornerShape(5.dp),
-                    selected = selected == index, disabled = !drawn || winner, onClick = {
-                        selected = index
-                        discardTile(index)
+                    selected = selected == index, onClick = {
+                        if (drawn && !winner) {
+                            selected = index
+                            discardTile(index)
+                        }
                     }) { focused ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(5.dp))
                         .background(if (focused) Color(0xFFFFE5A7) else Color(0xFFF7F1E5))
