@@ -139,8 +139,7 @@ fun GamesPage(onBack: () -> Unit) {
         ) {
             Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.78f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("OYUN MODU AÇIK", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-                Text("Eğlenceye
-hemen başla", color = Color.White,
+                Text("Eğlenceye\nhemen başla", color = Color.White,
                     fontSize = if (screenWidth >= 1200) 34.sp else if (screenWidth >= 700) 28.sp else 21.sp,
                     fontWeight = FontWeight.Black, lineHeight = if (screenWidth >= 700) 32.sp else 24.sp)
                 Text("TV ekranına göre tasarlandı. Kumandanla seç, oynamaya başla.", color = Color(0xFFD3DCEC),
