@@ -392,7 +392,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
     }
     val date = if (compactDate) SimpleDateFormat("EEEE", trLocale).format(d).replaceFirstChar { it.uppercase(trLocale) } + " • " + SimpleDateFormat("d MMMM", trLocale).format(d) else SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
     val st = if (shadow) TextStyle(shadow = Shadow(themeColor(Color(0x99000000), LocalTheme.current), Offset(0f, 2f), 8f)) else TextStyle.Default
-    val offsetX = when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
+    val offsetX = if (compactDate) 0.dp else when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
     WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
         Column(Modifier.wrapContentWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (clockStyle in 10..39) {
@@ -406,7 +406,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
                     else -> clockColor
                 }
                 val oceanHues = LocalTheme.current.hues
-                Canvas(Modifier.size((size.value * 1.55f).coerceIn(54f, 112f).dp)) {
+                Canvas(Modifier.size((size.value * 1.55f).coerceIn(if (compactDate) 28f else 54f, if (compactDate) 56f else 112f).dp)) {
                     val radius = this.size.minDimension * 0.46f
                     val center = Offset(this.size.width / 2f, this.size.height / 2f)
                     val sw = (this.size.minDimension * if (clockStyle == 17) 0.035f else 0.022f).coerceAtLeast(1f)
