@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
         val candidates = mutableListOf<String>()
         source.dataString?.let(candidates::add)
         source.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
-            Regex("""https?://[^\\s<>"']+""", RegexOption.IGNORE_CASE)
+            Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
                 .findAll(sharedText).forEach { candidates += it.value.trimEnd('.', ',', ')', ']', '}', '!', '?') }
         }
         val sharedUri = if (android.os.Build.VERSION.SDK_INT >= 33) {
