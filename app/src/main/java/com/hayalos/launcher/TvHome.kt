@@ -1994,12 +1994,22 @@ val HayalDockAccentPalette = listOf(
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
     "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı")
     "series" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı", "Reality Şov", "Talk Show", "Yarışma")
-    else -> listOf("Tümü", "Ulusal", "Haber", "Spor", "Belgesel", "Sinema", "Dizi", "Çocuk", "Müzik", "Eğlence", "Yaşam", "Eğitim", "Ekonomi", "Uluslararası", "Yerel")
+    else -> listOf("Tümü", "Ulusal", "Yerel", "Haber", "Spor", "Müzik", "Çocuk", "Film", "Dizi", "Belgesel", "Eğlence", "Yaşam", "Ekonomi", "Eğitim", "Din", "Radyo", "Uluslararası", "Diğer")
 }
 
+private fun normalizeShelfCategoryText(value: String): String =
+    java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase(Locale.ROOT)
+        .replace(Regex("[^a-z0-9]+"), " ")
+        .trim()
+
 private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: String): Boolean {
-    val sourceGroup = item.subtitle.trim().lowercase(Locale.ROOT)
-    val genres = item.genres.trim().lowercase(Locale.ROOT)
+    val sourceGroup = normalizeShelfCategoryText(item.subtitle)
+    val genres = normalizeShelfCategoryText(item.genres)
+    val channelName = normalizeShelfCategoryText(item.title)
+    val metadata = listOf(sourceGroup, genres, channelName).filter { it.isNotBlank() }.joinToString(" ")
+
     val terms = when (category) {
         "Aksiyon" -> listOf("action", "aksiyon")
         "Macera" -> listOf("adventure", "macera")
@@ -2008,43 +2018,62 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         "Romantik" -> listOf("romance", "romantik", "romant")
         "Gerilim" -> listOf("thriller", "gerilim", "suspense")
         "Korku" -> listOf("horror", "korku")
-        "Bilim Kurgu" -> listOf("science fiction", "sci-fi", "scifi", "bilim kurgu")
+        "Bilim Kurgu" -> listOf("science fiction", "sci fi", "scifi", "bilim kurgu")
         "Fantastik" -> listOf("fantasy", "fantastik")
         "Gizem" -> listOf("mystery", "gizem")
         "Polisiye" -> listOf("detective", "polisiye", "crime mystery")
-        "Suç" -> listOf("crime", "suç")
-        "Savaş" -> listOf("war", "savaş")
+        "Suç" -> listOf("crime", "suc")
+        "Savaş" -> listOf("war", "savas")
         "Tarih" -> listOf("history", "historical", "tarih")
         "Biyografi" -> listOf("biography", "biographical", "biyografi")
         "Belgesel" -> listOf("documentary", "belgesel", "docu")
         "Aile" -> listOf("family", "aile")
-        "Çocuk" -> listOf("kids", "children", "çocuk")
+        "Çocuk" -> listOf("kids", "children", "cocuk", "cartoon", "junior")
         "Animasyon" -> listOf("animation", "animated", "animasyon")
         "Anime" -> listOf("anime")
-        "Spor" -> listOf("sport", "sports")
-        "Vahşi Batı" -> listOf("western", "vahşi batı")
-        "Reality Şov" -> listOf("reality-tv", "reality tv", "reality")
-        "Talk Show" -> listOf("talk-show", "talk show")
-        "Yarışma" -> listOf("game-show", "game show")
-        "Ulusal" -> listOf("ulusal", "national", "genel", "ulke", "ülke")
-        "Haber" -> listOf("haber", "news")
-        "Spor" -> listOf("spor", "sport", "football", "futbol", "basket")
-        "Sinema" -> listOf("sinema", "movie", "film", "cinema")
-        "Dizi" -> listOf("dizi", "series")
-        "Müzik" -> listOf("müzik", "music", "klip")
-        "Eğlence" -> listOf("eğlence", "entertainment", "show")
-        "Yaşam" -> listOf("yaşam", "life", "lifestyle")
-        "Eğitim" -> listOf("eğitim", "education")
-        "Ekonomi" -> listOf("ekonomi", "finance", "business")
-        "Uluslararası" -> listOf("international", "uluslararası", "world", "dünya")
-        "Yerel" -> listOf("yerel", "local", "bölgesel")
+        "Spor" -> listOf("spor", "sport", "sports", "football", "futbol", "basket", "basketbol")
+        "Vahşi Batı" -> listOf("western", "vahsi bati")
+        "Reality Şov" -> listOf("reality tv", "reality", "reality show")
+        "Talk Show" -> listOf("talk show", "talkshow")
+        "Yarışma" -> listOf("game show", "gameshow", "yarisma")
+        "Ulusal" -> listOf("ulusal", "national", "genel", "national tv", "turkey", "turkish", "turkiye")
+        "Yerel" -> listOf("yerel", "local", "bolgesel", "regional", "city", "sehir", "il tv")
+        "Haber" -> listOf("haber", "news", "son dakika", "breaking news")
+        "Müzik" -> listOf("muzik", "music", "klip", "radio music")
+        "Çocuk" -> listOf("cocuk", "kids", "children", "cartoon", "junior")
+        "Film" -> listOf("sinema", "movie", "film", "cinema", "vod")
+        "Dizi" -> listOf("dizi", "series", "serial")
+        "Eğlence" -> listOf("eglence", "entertainment", "show", "variety")
+        "Yaşam" -> listOf("yasam", "life", "lifestyle", "travel", "gezi", "yemek")
+        "Ekonomi" -> listOf("ekonomi", "finance", "business", "borsa", "economy")
+        "Eğitim" -> listOf("egitim", "education", "science")
+        "Din" -> listOf("din", "religion", "dini", "islam", "kur an", "quran")
+        "Radyo" -> listOf("radyo", "radio")
+        "Uluslararası" -> listOf("international", "uluslararasi", "world", "dunya", "global")
         else -> emptyList()
     }
-    // Film/dizi türleri gerçek genre alanından; IPTV canlı yayın kategorileri kaynak grubundan okunur.
-    val metadata = if (type == "live") sourceGroup else listOf(genres, sourceGroup).filter { it.isNotBlank() }.joinToString(" ")
-    if (metadata.isBlank()) return false
-    return terms.any { term -> metadata.contains(term) } ||
-        (type == "live" && category == "Ulusal" && (sourceGroup == "tv" || sourceGroup == "general"))
+
+    if (type != "live") {
+        val movieMetadata = listOf(genres, sourceGroup).filter { it.isNotBlank() }.joinToString(" ")
+        return terms.any { movieMetadata.contains(it) }
+    }
+
+    // Ulusal ve yerel birbirinden ayrıdır; yerel sözcüğü ulusal eşleşmesine dahil edilmez.
+    if (category == "Ulusal") {
+        val nationalNames = listOf("trt", "atv", "kanal d", "show tv", "star tv", "now tv", "fox", "tv8", "beyaz tv", "teve2", "a haber", "a spor", "haberturk", "cnn turk", "ntv", "halk tv", "tele1", "tv100")
+        val isKnownNationalChannel = nationalNames.any { channelName == it || channelName.startsWith("$it ") }
+        val hasNationalGroup = terms.any { sourceGroup.contains(it) } ||
+            Regex("(^| )tr( |$)|(^| )(tr|tur)( |$)").containsMatchIn(sourceGroup)
+        return isKnownNationalChannel || hasNationalGroup
+    }
+    if (category == "Yerel") {
+        return terms.any { sourceGroup.contains(it) || channelName.contains(it) }
+    }
+    if (category == "Diğer") {
+        val known = listOf("Ulusal", "Yerel", "Haber", "Spor", "Müzik", "Çocuk", "Film", "Dizi", "Belgesel", "Eğlence", "Yaşam", "Ekonomi", "Eğitim", "Din", "Radyo", "Uluslararası")
+        return known.none { mediaShelfMatches(item, type, it) }
+    }
+    return terms.any { term -> sourceGroup.contains(term) || genres.contains(term) || channelName.contains(term) }
 }
 
 private fun openMosaicContent(context: android.content.Context, item: MosaicMediaEntry) {
