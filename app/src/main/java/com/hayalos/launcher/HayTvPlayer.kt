@@ -2246,11 +2246,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { toolsDrawer = false }.focusProperties { canFocus = false })
                 Column(
-                    Modifier.align(Alignment.CenterStart).fillMaxHeight()
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight()
                         .width(if (wide) 330.dp else 278.dp)
-                        .clip(RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp))
+                        .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                         .background(Color(0xFF11131F))
-                        .border(1.dp, Color.White.copy(.12f), RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp))
+                        .border(1.dp, Color.White.copy(.12f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                         .padding(horizontal = 15.dp, vertical = 14.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
