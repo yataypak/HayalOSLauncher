@@ -2479,11 +2479,11 @@ private fun HayalTopNavItem(
             Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                 .background(
                     if (suStyle) Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
-                    else if (themedGlass && active) Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), hues.b.copy(alpha = .20f), Color(0xE8121E2D), hues.c.copy(alpha = .13f)))
-                    else if (themedGlass) Brush.verticalGradient(listOf(hues.a.copy(alpha = .10f), Color(0x22121D2B), Color.Transparent))
-                    else Brush.verticalGradient(listOf(
-                        if (focused) Color(0x332C3A42) else Color(0x001A1712),
-                        Color.Transparent
+                    else if (active) Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D), hues.b.copy(alpha = .22f)))
+                    else Brush.linearGradient(listOf(
+                        themeColor(Color(0xAA34465F), LocalTheme.current),
+                        themeColor(Color(0x66202B3D), LocalTheme.current),
+                        themeColor(Color(0x553D5270), LocalTheme.current)
                     ))
                 )
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
