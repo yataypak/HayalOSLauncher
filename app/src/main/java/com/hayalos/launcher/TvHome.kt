@@ -412,8 +412,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onClick = { }) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                    .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
-                    
+                    .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A)))),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -2283,23 +2282,6 @@ private fun MosaicContentShelf(
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val glassTheme = LocalTheme.current.id == "glass-label"
                 val dockHues = LocalTheme.current.hues
-                val categoryGradient = if (selected || focused) {
-                    Brush.linearGradient(listOf(
-                        categoryColor.copy(alpha = .98f),
-                        dockHues.a.copy(alpha = .94f),
-                        dockHues.b.copy(alpha = .88f),
-                        dockHues.c.copy(alpha = .82f),
-                        Color(0xF00B1420)
-                    ))
-                } else {
-                    Brush.linearGradient(listOf(
-                        categoryColor.copy(alpha = .76f),
-                        categoryColor.copy(alpha = .52f),
-                        dockHues.a.copy(alpha = .34f),
-                        dockHues.b.copy(alpha = .28f),
-                        Color(0xD9101A28)
-                    ))
-                }
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryShape = RoundedCornerShape(0.dp)
                 FocusBox(Modifier.height(if (compact) 24.dp else 31.dp).width(categoryWidth.dp),
@@ -2313,7 +2295,13 @@ private fun MosaicContentShelf(
                             dockHues.c.copy(alpha = .86f),
                             Color(0xF00B1420)
                         ))
-                    } else categoryGradient
+                    } else Brush.linearGradient(listOf(
+                        categoryColor.copy(alpha = .76f),
+                        categoryColor.copy(alpha = .52f),
+                        dockHues.a.copy(alpha = .34f),
+                        dockHues.b.copy(alpha = .28f),
+                        Color(0xD9101A28)
+                    ))
                     Box(
                         Modifier.fillMaxSize().clip(categoryShape)
                             .background(activeGradient)
