@@ -144,6 +144,11 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refresh++
+        ctx.getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
+            .edit().putBoolean("voice_allowed", granted).apply()
+    }
     val isTvDevice = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
         ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
@@ -164,6 +169,18 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     val postNotif = Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
+    val appNotificationsEnabled = Build.VERSION.SDK_INT < 24 || runCatching {
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()
+    }.getOrDefault(false)
+    val notificationChannelCount = if (Build.VERSION.SDK_INT >= 26) runCatching {
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notificationChannels.size
+    }.getOrDefault(0) else 0
+    val microphone = granted(ctx, Manifest.permission.RECORD_AUDIO)
+    val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)
+    val writeSettingsAllowed = Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(ctx)
+    val exactAlarmAllowed = Build.VERSION.SDK_INT < 31 || runCatching {
+        (ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()
+    }.getOrDefault(false)
     val listener = notificationListenerGranted(ctx)
     val listenerConnected = HayalNotificationListener.connected
     val remoteAccessibility = accessibilityServiceEnabled(ctx, HayalRemoteAccessibilityService::class.java)
@@ -174,13 +191,15 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
 
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("İzin ve erişim merkezi", "İzinler yalnızca ilgili özellik kullanıldığında istenir; seçimler Android tarafından yönetilir.", onBack)
+        PageHeader("İzin ve erişim merkezi", "İlk açılış izinleri ve tüm özel sistem erişimleri burada görüntülenir; her izni daha sonra değiştirebilirsin.", onBack)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (refresh > 0) "Son kontrol: güncel" else "İzin durumunu kontrol et", color = Ink.muted, fontSize = 10.sp)
             GlassButton("Yenile", Icons.Rounded.Settings) { refresh++ }
         }
         Panel(Modifier.fillMaxWidth(), "Bildirim sistemi") {
             Text("Android bildirim izni: " + if (postNotif) "Verildi" else "Gerekli", color = if (postNotif) h.a else Ink.muted, fontSize = 11.sp)
+            Text("HayalOS uygulama bildirimleri: " + if (appNotificationsEnabled) "Açık" else "Kapalı", color = if (appNotificationsEnabled) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Tanımlı bildirim kategorisi: $notificationChannelCount", color = Ink.muted, fontSize = 10.sp)
             Text("Bildirim dinleme izni: " + if (listener) "Açık" else "Kapalı", color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
             Text("Canlı servis bağlantısı: " + if (listenerConnected) "Bağlı" else if (listener) "Yeniden bağlanması bekleniyor" else "İzin bekleniyor", color = if (listenerConnected) h.a else Ink.muted, fontSize = 11.sp)
             Text("Bildirim merkezi ve medya oturumları için Android'in özel Bildirim Erişimi izni gerekir. TV üreticisine göre ayar ekranının adı değişebilir.", color = Ink.muted, fontSize = 10.sp)
@@ -203,6 +222,42 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 }
                 if (Build.VERSION.SDK_INT >= restrictionSdk() && !listener) GlassButton("Kısıtlı ayar adımları", Icons.Rounded.Settings) { showRestrictedHelp = true }
                 GlassButton("Merkezi aç", Icons.Rounded.Notifications) { ui.go("notif") }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Sesli asistan mikrofonu") {
+            Text(if (microphone) "Mikrofon izni verildi" else "SU sesli komutları için mikrofon izni bekleniyor",
+                color = if (microphone) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Mikrofon yalnızca SU sesli komut özelliği kullanıldığında dinleme için kullanılabilir. İzin vermek tek başına dinlemeyi başlatmaz.",
+                color = Ink.muted, fontSize = 10.sp)
+            GlassButton(if (microphone) "Uygulama izinlerini yönet" else "Mikrofon izni iste", Icons.Rounded.MusicNote) {
+                if (!microphone) microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                else runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Diğer özel sistem erişimleri") {
+            Text("Bu izinler Android tarafından ayrı güvenlik ekranlarında yönetilir. HayalOS bunları kullanıcı onayı olmadan etkinleştiremez.",
+                color = Ink.muted, fontSize = 10.sp)
+            Text("Ekran üstünde gösterme: " + if (overlayAllowed) "Açık" else "Kapalı",
+                color = if (overlayAllowed) h.a else Ink.muted, fontSize = 11.sp)
+            GlassButton("Ekran üstü erişimini yönet", Icons.Rounded.Settings) {
+                if (Build.VERSION.SDK_INT >= 23) runCatching {
+                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+                }.onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+                else refresh++
+            }
+            Text("Kesin alarm: " + if (exactAlarmAllowed) "Açık" else "Kapalı",
+                color = if (exactAlarmAllowed) h.a else Ink.muted, fontSize = 11.sp)
+            if (Build.VERSION.SDK_INT >= 31) GlassButton("Kesin alarm erişimini yönet", Icons.Rounded.Settings) {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}"))) }
+                    .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+            }
+            Text("Sistem ayarlarını değiştirme: " + if (writeSettingsAllowed) "Açık" else "Kapalı",
+                color = if (writeSettingsAllowed) h.a else Ink.muted, fontSize = 11.sp)
+            GlassButton("Sistem ayarları erişimini yönet", Icons.Rounded.Settings) {
+                if (Build.VERSION.SDK_INT >= 23) runCatching {
+                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+                }.onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+                else refresh++
             }
         }
         Panel(Modifier.fillMaxWidth(), "Erişilebilirlik hizmetleri") {

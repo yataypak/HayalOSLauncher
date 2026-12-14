@@ -59,6 +59,54 @@ object MediaCardFeedPreferences {
     }
 }
 
+data class CustomHomeShelfCard(
+    val id: String,
+    val title: String,
+    val kind: String,
+    val posterUrl: String,
+    val targetUrl: String,
+    val sourceLabel: String = "Kullanıcı"
+)
+
+/** Kullanıcının raflara elle eklediği afiş ve açılış bağlantılarını saklar. */
+object CustomHomeShelfPreferences {
+    private const val PREFS = "hayalos_custom_home_shelves"
+    private const val KEY_CARDS = "cards"
+
+    fun load(context: Context): List<CustomHomeShelfCard> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CARDS, "[]") ?: "[]"
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val title = item.optString("title").trim()
+                    val url = item.optString("url").trim()
+                    if (title.isBlank() || url.isBlank()) continue
+                    add(CustomHomeShelfCard(
+                        id = item.optString("id").ifBlank { "custom-$i" },
+                        title = title,
+                        kind = item.optString("kind", "movie"),
+                        posterUrl = item.optString("poster"),
+                        targetUrl = url,
+                        sourceLabel = item.optString("source", "Kullanıcı")
+                    ))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun save(context: Context, cards: List<CustomHomeShelfCard>) {
+        val array = JSONArray()
+        cards.take(200).forEach { card ->
+            array.put(JSONObject().put("id", card.id).put("title", card.title)
+                .put("kind", card.kind).put("poster", card.posterUrl)
+                .put("url", card.targetUrl).put("source", card.sourceLabel))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_CARDS, array.toString()).apply()
+    }
+}
+
 data class TvContentItem(
     val id: String,
     val packageName: String,

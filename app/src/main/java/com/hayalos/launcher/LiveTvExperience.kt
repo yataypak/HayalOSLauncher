@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.hayalos.launcher
 
 import androidx.compose.foundation.background
@@ -29,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import java.util.Locale
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
@@ -46,8 +51,11 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private fun isRadioEntry(entry: IptvEntry): Boolean =
+    entry.sourceId.equals("radio-browser", true) || entry.id.startsWith("radio:", true) || entry.group.contains("radyo", true) || entry.group.contains("radio", true)
+
 private enum class LiveRoute(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    HOME("Ana panel", Icons.Rounded.Home), LIVE("Kanallar", Icons.Rounded.LiveTv), GUIDE("TV Rehberi", Icons.Rounded.Tv),
+    HOME("Ana panel", Icons.Rounded.Home), LIVE("Kanallar", Icons.Rounded.LiveTv), RADIO("Radyolar", Icons.Rounded.MusicNote), GUIDE("TV Rehberi", Icons.Rounded.Tv),
     MOVIES("Filmler", Icons.Rounded.Movie), SERIES("Diziler", Icons.Rounded.VideoLibrary),
     FAVORITES("Favoriler", Icons.Rounded.Favorite), SOURCES("Kaynak Merkezi", Icons.Rounded.Storage),
     SETTINGS("IPTV ayarları", Icons.Rounded.Settings), BACKUPS("Yedekler", Icons.Rounded.Backup)
@@ -65,6 +73,7 @@ internal fun LiveTvExperience(
     var route by remember { mutableStateOf(if(settingsOnly) LiveRoute.SETTINGS else LiveRoute.HOME) }
     var search by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("Tümü") }
+    var homeChannelGroup by remember { mutableStateOf("Tümü") }
     var sourceFilter by remember { mutableStateOf("Tümü") }
     var sortAscending by remember { mutableStateOf(true) }
     var previewKey by remember { mutableStateOf("") }
@@ -87,6 +96,7 @@ internal fun LiveTvExperience(
     var sourceError by remember { mutableStateOf("") }
     var catalogFilter by remember { mutableStateOf("Tümü") }
     var readyCategory by remember { mutableStateOf("Tümü") }
+    var readySearch by rememberSaveable { mutableStateOf("") }
     val accent = LocalTheme.current.hues.a
     val context = LocalContext.current
     var pluginRepoInput by rememberSaveable { mutableStateOf("") }
@@ -163,14 +173,15 @@ internal fun LiveTvExperience(
     } else remember(entries, route, search, group, favorites, sourceFilter, sortAscending) {
         val filtered = entries.filter { e ->
             val kind = when(route) {
-                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
+                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live" && !isRadioEntry(e)
+                LiveRoute.RADIO -> e.kind == "live" && isRadioEntry(e)
                 LiveRoute.MOVIES -> e.kind == "movie"
                 LiveRoute.SERIES -> e.kind == "series"
                 LiveRoute.FAVORITES -> IptvVault.isFavorite(favorites, e.id, e.sourceId)
                 else -> true
             }
             kind && (search.isBlank() || e.name.contains(search, true) || e.group.contains(search, true)) &&
-                (group == "Tümü" || e.group.equals(group, true)) &&
+                (group == "Tümü" || e.group.ifBlank { "Diğer" }.equals(group, true)) &&
                 (sourceFilter == "Tümü" || e.sourceId == sourceFilter)
         }
         if (sortAscending) filtered.sortedBy { it.name.lowercase() } else filtered.sortedByDescending { it.name.lowercase() }
@@ -178,7 +189,8 @@ internal fun LiveTvExperience(
     val groups = remember(entries, route) {
         listOf("Tümü") + entries.filter { e ->
             when(route) {
-                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live"
+                LiveRoute.LIVE, LiveRoute.GUIDE -> e.kind == "live" && !isRadioEntry(e)
+                LiveRoute.RADIO -> e.kind == "live" && isRadioEntry(e)
                 LiveRoute.MOVIES -> e.kind == "movie"
                 LiveRoute.SERIES -> e.kind == "series"
                 else -> false
@@ -187,14 +199,18 @@ internal fun LiveTvExperience(
     }
 
 
-    val topRoutes = listOf(LiveRoute.HOME, LiveRoute.LIVE, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SETTINGS)
+    val topRoutes = listOf(LiveRoute.HOME, LiveRoute.LIVE, LiveRoute.RADIO, LiveRoute.MOVIES, LiveRoute.SERIES, LiveRoute.FAVORITES, LiveRoute.SETTINGS)
     val routeKind = when(route) {
-        LiveRoute.LIVE, LiveRoute.GUIDE -> "live"
+        LiveRoute.LIVE, LiveRoute.GUIDE, LiveRoute.RADIO -> "live"
         LiveRoute.MOVIES -> "movie"
         LiveRoute.SERIES -> "series"
         else -> ""
     }
     val categoryGroups = remember(groups, route) { groups.filter { it != "Tümü" } }
+    val homeChannels = remember(entries) { entries.filter { it.kind == "live" && !isRadioEntry(it) } }
+    val radioCount = remember(entries) { entries.count { it.kind == "live" && isRadioEntry(it) } }
+    val homeChannelGroups = remember(homeChannels) { listOf("Tümü") + homeChannels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted() }
+    val homeVisibleChannels = remember(homeChannels, homeChannelGroup) { if (homeChannelGroup == "Tümü") homeChannels.take(8) else homeChannels.filter { it.group.ifBlank { "Diğer" }.equals(homeChannelGroup, true) }.take(8) }
     val selectedItem = visible.firstOrNull { it.sourceId + "|" + it.id == previewKey } ?: visible.firstOrNull()
     val pageBg = themeColor(Color(0xFF080D18), LocalTheme.current)
     val panelBg = themeColor(Color(0xFF111B2B), LocalTheme.current)
@@ -225,7 +241,7 @@ internal fun LiveTvExperience(
                 LiveAction("YENİLE", Icons.Rounded.Refresh, accent, onRefresh)
             }
 
-            if (route == LiveRoute.LIVE || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
+            if (route == LiveRoute.LIVE || route == LiveRoute.RADIO || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveChip("TÜMÜ", group == "Tümü", accent) { group = "Tümü" }
@@ -251,7 +267,7 @@ internal fun LiveTvExperience(
                                 Text("HAYALOS • IPTV MERKEZİ", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
                                 Text("Eğlence tek ekranda.", color = Color.White, fontSize = if (compact) 18.sp else 25.sp, fontWeight = FontWeight.Black)
                                 Text("Canlı yayınlarını, film ve dizi kataloglarını yönet.", color = mutedText, fontSize = 10.sp)
-                                Text("${sources.size} kaynak • ${entries.count { it.kind == "live" }} kanal • ${entries.count { it.kind == "movie" }} film • ${entries.count { it.kind == "series" }} dizi",
+                                Text("${sources.size} kaynak • ${entries.count { it.kind == "live" && !isRadioEntry(it) }} kanal • $radioCount radyo • ${entries.count { it.kind == "movie" }} film • ${entries.count { it.kind == "series" }} dizi",
                                     color = Color.White.copy(alpha = .78f), fontSize = 9.sp)
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
@@ -268,18 +284,27 @@ internal fun LiveTvExperience(
                                     Spacer(Modifier.weight(1f))
                                     LiveAction("TÜMÜ", Icons.Rounded.ChevronRight, accent) { route = LiveRoute.LIVE }
                                 }
-                                val homeChannels = entries.filter { it.kind == "live" }.take(8)
                                 if (homeChannels.isEmpty()) {
                                     LiveEmpty("Henüz kanal yok", "Hazır açık yayın listelerinden birini ekleyerek başlayabilirsin.", "KAYNAK EKLE") {
                                         route = LiveRoute.SOURCES; showReadySourcePicker = true
                                     }
                                 } else {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        homeChannelGroups.forEach { category ->
+                                            LiveChip(category.uppercase(), homeChannelGroup == category, accent) { homeChannelGroup = category }
+                                        }
+                                    }
                                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        items(homeChannels, key = { it.sourceId + "|" + it.id }) { item ->
+                                        items(homeVisibleChannels, key = { it.sourceId + "|" + it.id + "|" + it.kind + "|" + it.seriesId }) { item ->
                                             FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { onPlay(item) }) { focused ->
                                                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    Icon(Icons.Rounded.LiveTv, null, tint = if (focused) accent else mutedText, modifier = Modifier.size(17.dp))
+                                                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF08121D)), contentAlignment = Alignment.Center) {
+                                                        val logoUrl = hayChannelLogoUrl(item)
+                                                        if (logoUrl.isNotBlank()) AsyncImage(logoUrl, item.name, Modifier.fillMaxSize().padding(2.dp),
+                                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                                        else Icon(Icons.Rounded.LiveTv, null, tint = if (focused) accent else mutedText, modifier = Modifier.size(17.dp))
+                                                    }
                                                     Text(item.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                                     Text("İZLE", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
@@ -480,7 +505,7 @@ internal fun LiveTvExperience(
                     } else {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(when(route) { LiveRoute.LIVE -> "KANAL LİSTELERİ"; LiveRoute.MOVIES -> "FİLM LİSTELERİ"; LiveRoute.SERIES -> "DİZİ LİSTELERİ"; else -> "FAVORİLER" },
+                                Text(when(route) { LiveRoute.LIVE -> "KANAL LİSTELERİ"; LiveRoute.RADIO -> "RADYO LİSTELERİ"; LiveRoute.MOVIES -> "FİLM LİSTELERİ"; LiveRoute.SERIES -> "DİZİ LİSTELERİ"; else -> "FAVORİLER" },
                                     color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
                                 Text("${visible.size} içerik • ${active?.name ?: "Tüm kaynaklar"}",color=mutedText,fontSize=9.sp)
                             }
@@ -523,9 +548,9 @@ internal fun LiveTvExperience(
                         else if(visible.isEmpty()) LiveEmpty("İçerik bulunamadı",
                             if(sources.isEmpty()) "Önce Kaynak bölümünden bir IPTV kaynağı ekle." else "Bu kategori için içerik bulunamadı.",
                             if(sources.isEmpty()) "KAYNAKLARI AÇ" else null) { route=LiveRoute.SOURCES }
-                        else if(route==LiveRoute.LIVE) {
+                        else if(route==LiveRoute.LIVE || route==LiveRoute.RADIO) {
                             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                                items(visible,key={it.sourceId+"|"+it.id}) { item ->
+                                items(visible,key={it.sourceId+"|"+it.id+"|"+it.kind+"|"+it.seriesId}) { item ->
                                     var channelFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
                                     val current = programs.firstOrNull { p ->
                                         (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
@@ -543,7 +568,9 @@ internal fun LiveTvExperience(
                                         .focusable()
                                         .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),contentAlignment=Alignment.Center) {
-                                            if(item.logo.isNotBlank()) AsyncImage(item.logo,item.name,Modifier.fillMaxSize().padding(5.dp))
+                                            val logoUrl = hayChannelLogoUrl(item)
+                                            if(logoUrl.isNotBlank()) AsyncImage(logoUrl,item.name,Modifier.fillMaxSize().padding(4.dp),
+                                                contentScale=androidx.compose.ui.layout.ContentScale.Fit)
                                             else Icon(Icons.Rounded.LiveTv,null,tint=accent,modifier=Modifier.size(23.dp))
                                         }
                                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
@@ -674,8 +701,16 @@ internal fun LiveTvExperience(
                 )
             }
             if (showReadySourcePicker) {
-                val readyItems = LiveTvReadyCatalog.items.filter {
-                    readyCategory == "Tümü" || it.category == readyCategory
+                val readyItems = LiveTvReadyCatalog.items.filter { item ->
+                    val haystack = (item.title + " " + item.description + " " + item.category + " " + item.protocol).lowercase(Locale("tr", "TR"))
+                    val regionMatch = when (readyCategory) {
+                        "Türkiye" -> listOf("türkiye", "turkiye", "turkish", "turkey", "ulusal", "yerel").any { haystack.contains(it) }
+                        "Uluslararası" -> listOf("international", "global", "world", "dünya", "dunya", "europe", "usa", "uk").any { haystack.contains(it) }
+                        "Açık içerik" -> listOf("open", "free", "public", "ücretsiz", "ucretsiz", "açık", "acik").any { haystack.contains(it) }
+                        else -> true
+                    }
+                    (readyCategory == "Tümü" || readyCategory == "Eklenti depoları" || regionMatch) &&
+                        (readySearch.isBlank() || haystack.contains(readySearch.trim().lowercase(Locale("tr", "TR"))))
                 }
                 Dialog(
                     onDismissRequest = { showReadySourcePicker = false },
@@ -699,9 +734,17 @@ internal fun LiveTvExperience(
                                 Text("KAYNAK EKLE", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                                 Text("Hazır yayın listeleri ve kendi bağlantın tek pencerede", color = mutedText, fontSize = 9.sp)
                             }
+                            OutlinedTextField(
+                                value = readySearch,
+                                onValueChange = { readySearch = it },
+                                modifier = Modifier.width(if (compact) 150.dp else 245.dp).height(48.dp),
+                                singleLine = true,
+                                placeholder = { Text("Kaynak ara...", fontSize = 9.sp) },
+                                leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(16.dp)) }
+                            )
                             Text(
-                                if (readyCategory == "Eklenti depoları") "${savedPluginRepositories.size} KAYITLI DEPO"
-                                else "${LiveTvReadyCatalog.items.size} HAZIR KAYNAK",
+                                if (readyCategory == "Eklenti depoları") "${savedPluginRepositories.size} DEPO"
+                                else "${readyItems.size} KAYNAK",
                                 color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black
                             )
                             LiveAction("KAPAT", Icons.Rounded.Close, accent) { showReadySourcePicker = false }
@@ -717,13 +760,13 @@ internal fun LiveTvExperience(
                             ) {
                                 Text("KATEGORİLER", color = mutedText, fontSize = 8.sp, fontWeight = FontWeight.Black,
                                     letterSpacing = .7.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp))
-                                listOf("Tümü", "Canlı TV", "Filmler", "Diziler", "Eklenti depoları").forEach { category ->
+                                listOf("Tümü", "Türkiye", "Uluslararası", "Açık içerik", "Eklenti depoları").forEach { category ->
                                     LiveCategoryItem(
                                         category,
                                         when (category) {
-                                            "Canlı TV" -> Icons.Rounded.LiveTv
-                                            "Filmler" -> Icons.Rounded.Movie
-                                            "Diziler" -> Icons.Rounded.VideoLibrary
+                                            "Türkiye" -> Icons.Rounded.Flag
+                                            "Uluslararası" -> Icons.Rounded.Public
+                                            "Açık içerik" -> Icons.Rounded.Public
                                             "Eklenti depoları" -> Icons.Rounded.Extension
                                             else -> Icons.Rounded.Apps
                                         },
@@ -909,8 +952,16 @@ internal fun LiveTvExperience(
                                             item.category == "Diziler" -> Icons.Rounded.VideoLibrary
                                             else -> Icons.Rounded.PlaylistPlay
                                         }
+                                        val cardBringIntoView = remember { BringIntoViewRequester() }
                                         FocusBox(
-                                            Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 126.dp)
+                                            Modifier.fillMaxWidth().heightIn(min = if (compact) 94.dp else 104.dp)
+                                                .bringIntoViewRequester(cardBringIntoView)
+                                                .onFocusChanged { state ->
+                                                    if (state.isFocused) pluginRepoScope.launch {
+                                                        delay(70)
+                                                        runCatching { cardBringIntoView.bringIntoView() }
+                                                    }
+                                                }
                                                 .then(if (item == readyItems.firstOrNull()) Modifier.focusRequester(sourcePickerFirstFocus) else Modifier),
                                             RoundedCornerShape(14.dp),
                                             onClick = {
@@ -951,7 +1002,13 @@ internal fun LiveTvExperience(
                                                     Spacer(Modifier.width(7.dp))
                                                     Text(item.protocol.uppercase(), color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
                                                     Spacer(Modifier.weight(1f))
-                                                    Icon(Icons.Rounded.AddCircle, null, tint = if (focused) Color.White else accent, modifier = Modifier.size(17.dp))
+                                                    Box(Modifier.size(26.dp).clip(CircleShape)
+                                                        .background(if (focused) Color.White else accent.copy(alpha = .16f)),
+                                                        contentAlignment = Alignment.Center) {
+                                                        Icon(Icons.Rounded.Add, null,
+                                                            tint = if (focused) Color(0xFF111827) else accent,
+                                                            modifier = Modifier.size(19.dp))
+                                                    }
                                                 }
                                                 Text(item.title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                                     maxLines = 2, overflow = TextOverflow.Ellipsis)

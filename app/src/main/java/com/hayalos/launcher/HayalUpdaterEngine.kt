@@ -116,41 +116,55 @@ internal object HayalUpdaterEngine {
                 val safeTag = release.tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
                 val partialApk = File(updateDir, "$safeTag.apk.part")
                 val apk = File(updateDir, "$safeTag.apk")
-                if (apk.isFile && (apk.length() != release.apkSize ||
-                    !HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true))
-                ) apk.delete()
-                if (apk.isFile && apk.length() == release.apkSize &&
-                    HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true)
-                ) {
+                // Hash a previously completed APK only once. The old flow hashed a valid
+                // cached APK twice before even reaching installation.
+                var apkVerified = false
+                if (apk.isFile) {
+                    apkVerified = apk.length() == release.apkSize &&
+                        HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true)
+                    if (!apkVerified) apk.delete()
+                }
+                if (apkVerified) {
                     onProgress(80)
                 } else {
-                    // A previous interrupted attempt may have left a full-length but corrupt .part.
-                    // Such a file cannot be resumed with Range (its offset is already at EOF).
-                    // Validate it once, then discard it and restart cleanly if its digest is wrong.
+                    // A previous interrupted attempt may have left a full-length .part.
+                    // Validate it once; otherwise discard it because Range cannot resume at EOF.
                     if (partialApk.isFile && partialApk.length() >= release.apkSize) {
                         val completePartIsValid = partialApk.length() == release.apkSize &&
                             HayalUpdateManager.sha256(partialApk).equals(release.sha256, ignoreCase = true)
                         if (completePartIsValid) {
                             require(partialApk.renameTo(apk)) { "Doğrulanmış APK tamamlandı ancak dosya kaydedilemedi." }
+                            apkVerified = true
                             onProgress(80)
                         } else {
                             partialApk.delete()
                         }
                     }
-                    if (!apk.isFile) {
-                    HayalUpdateManager.downloadVerifiedApk(release, partialApk) { percent ->
-                        onProgress(percent)
-                        HayalUpdateManager.recordHistory(context, release, "downloading", "APK indiriliyor.", percent)
-                        HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", "$percent% • ${release.tag}", percent, true)
-                    }
-                    require(partialApk.renameTo(apk)) { "İndirilen APK tamamlandı ancak dosya kaydedilemedi." }
+                    if (!apkVerified) {
+                        // Persist progress/history/notifications at most once per percentage point.
+                        // Updating SharedPreferences and notifications for every 64 KB chunk was
+                        // adding thousands of unnecessary writes during a large APK transfer.
+                        var lastPersistedPercent = -1
+                        HayalUpdateManager.downloadVerifiedApk(release, partialApk) { percent ->
+                            if (percent != lastPersistedPercent) {
+                                lastPersistedPercent = percent
+                                onProgress(percent)
+                                HayalUpdateManager.recordHistory(context, release, "downloading", "APK indiriliyor.", percent)
+                                HayalUpdateManager.notifyProgress(context, "HayalOS APK indiriliyor", "$percent% • ${release.tag}", percent, true)
+                            }
+                        }
+                        require(partialApk.renameTo(apk)) { "İndirilen APK tamamlandı ancak dosya kaydedilemedi." }
+                        // downloadVerifiedApk returns only after checking the complete SHA-256.
+                        apkVerified = true
                     }
                 }
                 require(apk.isFile && apk.length() == release.apkSize) {
                     "İndirilen APK boyutu yayın bilgisiyle eşleşmiyor."
                 }
-                require(HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true)) {
-                    "APK SHA-256 doğrulaması başarısız. Dosya kurulmayacak."
+                if (!apkVerified) {
+                    require(HayalUpdateManager.sha256(apk).equals(release.sha256, ignoreCase = true)) {
+                        "APK SHA-256 doğrulaması başarısız. Dosya kurulmayacak."
+                    }
                 }
                 HayalUpdateManager.verifyApk(context, apk)
                 onProgress(100)

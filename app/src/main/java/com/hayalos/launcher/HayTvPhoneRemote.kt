@@ -1,0 +1,132 @@
+package com.hayalos.launcher
+
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.MultiFormatWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import fi.iki.elonen.NanoHTTPD
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import org.json.JSONObject
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.security.SecureRandom
+import java.util.Collections
+
+/**
+ * Short-lived, token-protected phone remote on the local network.
+ * The server is started only after the user explicitly opens the pairing dialog.
+ */
+internal object HayTvPhoneRemote {
+    private val mutableCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
+    val commands = mutableCommands.asSharedFlow()
+
+    @Volatile private var server: NanoHTTPD? = null
+    @Volatile private var accessToken: String = ""
+
+    @Synchronized
+    fun start(): Pair<String, String> {
+        stop()
+        val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
+        accessToken = bytes.joinToString("") { "%02x".format(it) }
+        val token = accessToken
+        val instance = object : NanoHTTPD("0.0.0.0", 0) {
+            override fun serve(session: IHTTPSession): Response {
+                val path = session.uri ?: "/"
+                return when {
+                    path == "/" -> {
+                        val html = remotePage(token)
+                        newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
+                    }
+                    path == "/command" && session.method == Method.POST -> {
+                        if (session.parameters["token"]?.firstOrNull() != token) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        } else {
+                            try {
+                                val files = HashMap<String, String>()
+                                session.parseBody(files)
+                                val body = files["postData"].orEmpty()
+                                val action = JSONObject(body).optString("action")
+                                if (action !in ALLOWED_ACTIONS) {
+                                    newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                                } else {
+                                    mutableCommands.tryEmit(action)
+                                    newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
+                                }
+                            } catch (_: Exception) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                            }
+                        }
+                    }
+                    else -> newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found")
+                }
+            }
+        }
+        instance.start(5_000, false)
+        server = instance
+        val ip = localIpv4Address() ?: run {
+            stop()
+            error("TV cihazının yerel ağ IPv4 adresi bulunamadı.")
+        }
+        return "http://$ip:${instance.listeningPort}/?token=$token" to token
+    }
+
+    @Synchronized
+    fun stop() {
+        runCatching { server?.stop() }
+        server = null
+        accessToken = ""
+    }
+
+    fun qrCode(value: String, size: Int = 420): Bitmap {
+        val hints = mapOf(
+            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+            EncodeHintType.MARGIN to 2
+        )
+        val matrix = MultiFormatWriter().encode(value, BarcodeFormat.QR_CODE, size, size, hints)
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bitmap ->
+            for (x in 0 until size) for (y in 0 until size) {
+                bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+            }
+        }
+    }
+
+    private fun localIpv4Address(): String? = runCatching {
+        Collections.list(NetworkInterface.getNetworkInterfaces())
+            .asSequence()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { Collections.list(it.inetAddresses).asSequence() }
+            .filterIsInstance<Inet4Address>()
+            .firstOrNull { !it.isLoopbackAddress && it.isSiteLocalAddress }
+            ?.hostAddress
+    }.getOrNull()
+
+    private fun remotePage(token: String): String = """
+        <!doctype html><html lang="tr"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+        <meta name="theme-color" content="#11131e"><title>HayTv Kumanda</title>
+        <style>
+        *{box-sizing:border-box}body{margin:0;background:#090b13;color:#fff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}
+        main{width:min(94vw,430px);padding:22px;background:#171a28;border:1px solid #38334c;border-radius:24px;text-align:center}
+        h2{margin:0 0 6px;color:#c6a7ff}p{color:#aeb4c7;font-size:13px}
+        .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px auto;max-width:290px}
+        button{border:0;border-radius:16px;background:#29243b;color:white;font-size:22px;min-height:64px;touch-action:manipulation}
+        button:active{background:#754ac5;transform:scale(.97)}.wide{font-size:15px;min-height:54px}
+        .status{font-size:12px;min-height:20px}
+        </style></head><body><main><h2>HayTv Kumanda</h2><p>Telefon ve TV aynı Wi-Fi ağına bağlı olmalı.</p>
+        <div class="pad">
+        <button disabled></button><button data-a="up">▲</button><button disabled></button>
+        <button data-a="left">◀</button><button data-a="ok">OK</button><button data-a="right">▶</button>
+        <button data-a="back" class="wide">Geri</button><button data-a="down">▼</button><button data-a="menu" class="wide">Menü</button>
+        </div><div class="pad">
+        <button data-a="vol_down" class="wide">Ses −</button><button data-a="play_pause" class="wide">Oynat / Duraklat</button><button data-a="vol_up" class="wide">Ses +</button>
+        </div><div id="status" class="status">Bağlantı hazır</div></main>
+        <script>
+        const token=new URLSearchParams(location.search).get('token')||'';
+        async function send(action){try{const r=await fetch('/command?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});document.getElementById('status').textContent=r.ok?'Komut gönderildi':'Bağlantı reddedildi';}catch(e){document.getElementById('status').textContent='TV bağlantısı kesildi';}}
+        document.querySelectorAll('button[data-a]').forEach(b=>{b.addEventListener('click',()=>send(b.dataset.a));b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});});
+        </script></body></html>
+    """.trimIndent()
+
+    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "vol_up", "vol_down", "play_pause")
+}

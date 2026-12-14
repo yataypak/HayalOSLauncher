@@ -133,15 +133,15 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(themeColor(Color(0x99000000), LocalTheme.current)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
-            val panelMaxHeight = (maxHeight - 32.dp).coerceAtLeast(200.dp)
+            val panelMaxHeight = ((maxHeight - 32.dp).coerceAtLeast(200.dp) * 0.56f).coerceAtLeast(190.dp)
             Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp).fillMaxWidth(0.92f).widthIn(max = 400.dp)
+                Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).fillMaxWidth(0.56f).widthIn(max = 320.dp)
                     .heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState())
-                    .clip(RoundedCornerShape(34.dp)).background(themeColor(Color(0xF0121A2E), LocalTheme.current))
-                    .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = 0.7f), h.b.copy(alpha = 0.4f))), RoundedCornerShape(34.dp))
+                    .clip(RoundedCornerShape(24.dp)).background(themeColor(Color(0xF0121A2E), LocalTheme.current))
+                    .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = 0.7f), h.b.copy(alpha = 0.4f))), RoundedCornerShape(24.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HLogo(28.dp); Spacer(Modifier.width(8.dp))
@@ -151,7 +151,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                     }
                     IconBtn(Icons.Rounded.Close) { onDismiss() }
                 }
-                Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     QTile("Wi‑Fi", if (s.netOn) s.net else "Çevrimdışı", if (s.netOn) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, s.netOn, Modifier.weight(1f).fillMaxSize(), fr) { expandedQuickTile = if (expandedQuickTile == "wifi") null else "wifi" }
                     QTile("Bluetooth", when (btOn) { true -> "Açık"; false -> "Kapalı"; null -> "Yok" }, if (btOn == false) Icons.Rounded.BluetoothDisabled else Icons.Rounded.Bluetooth, btOn == true, Modifier.weight(1f).fillMaxSize()) { expandedQuickTile = if (expandedQuickTile == "bluetooth") null else "bluetooth" }
                 }
@@ -168,7 +168,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                         GlassButton(if (wifi) "Ağları yönet" else "Bluetooth cihazlarını yönet", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { go { ui.system(if (wifi) Settings.ACTION_WIFI_SETTINGS else Settings.ACTION_BLUETOOTH_SETTINGS) } }
                     }
                 }
-                if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(82.dp), forecast = true, editable = false)
+                if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(62.dp), forecast = true, editable = false)
                 // Ses kaydırıcısı: Sol/Sağ ile ayarlanır, OK ile sessize alır
                 Box(Modifier.onKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown) when (e.key) {
@@ -177,7 +177,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                         else -> false
                     } else false
                 }) {
-                    FocusBox(Modifier.fillMaxWidth().height(58.dp), RoundedCornerShape(24.dp), onClick = {
+                    FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(18.dp), onClick = {
                         try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0) } catch (_: Exception) {}
                         sync()
                     }) { f ->
@@ -199,11 +199,11 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     QTile("Ekran", "Görüntü ayarları", Icons.Rounded.Tune, false, Modifier.weight(1f).fillMaxSize()) { go { ui.system(Settings.ACTION_DISPLAY_SETTINGS) } }
                     QTile("Bildirimler", ui.live.notifCount.toString() + " bildirim", Icons.Rounded.Notifications, ui.live.notifCount > 0, Modifier.weight(1f).fillMaxSize()) { go { ui.go("notif") } }
                 }
-                Row(Modifier.fillMaxWidth().height(58.dp)) {
+                Row(Modifier.fillMaxWidth().height(48.dp)) {
                     QTile("Ayarlar", "Tüm HayalOS ayarları", Icons.Rounded.Settings, false, Modifier.fillMaxSize()) { go { ui.go("settings") } }
                 }
                 GlassButton("Açık / son uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { go { ui.go("recent") } }

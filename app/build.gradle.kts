@@ -55,12 +55,16 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
-    packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+    packaging {
+        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+        jniLibs { useLegacyPackaging = true }
+    }
 }
 
 dependencies {
     // Resumable GitHub release downloads and system-installer handoff are maintained in :updater.
     implementation(project(":updater"))
+    implementation(project(":vpnLib"))
     implementation(platform("androidx.compose:compose-bom:2025.01.00"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
@@ -78,13 +82,18 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     // Nuvio-compatible JS plugin engine and its HTML/network bridge.
     implementation("io.github.dokar3:quickjs-kt-android:1.0.0-alpha13")
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+    implementation("com.google.zxing:core:3.5.3")
     // Turkish offline speech recognition (Apache-2.0 Vosk engine).
     implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")

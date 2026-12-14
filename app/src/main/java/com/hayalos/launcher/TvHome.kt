@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.ui.window.Dialog
@@ -126,11 +128,8 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
                 HLogo(if (compact) 28.dp else 36.dp)
                 HayalTopNavItem("ANA", Icons.Rounded.Home, compact = compact, ultraCompact = false, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("haytv") }
-                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.2f)) { ui.goApps("Tümü") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.8f)) { ui.go("games") }
-                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.95f)) { ui.go("settings") }
-                HayalTopNavItem("SU", Icons.Rounded.WaterDrop, compact = compact, suStyle = true, modifier = Modifier.weight(.75f)) { ui.go("su") }
                 FocusBox(Modifier.size(if (compact) 36.dp else 44.dp), RoundedCornerShape(9.dp), onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .30f), theme.hues.b.copy(alpha = .20f))) else if (theme.id == "glass-label") Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .16f), theme.hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(themeColor(Color(0x221FFFFFFF), LocalTheme.current), themeColor(Color(0x221FFFFFFF), LocalTheme.current))), RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center) {
@@ -159,7 +158,6 @@ private fun CompactStatusChip(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .17f), hues.b.copy(alpha = .12f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current), if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))))
-                .border(1.dp, if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .72f), hues.b.copy(alpha = if (focused) .9f else .48f), hues.c.copy(alpha = if (focused) .85f else .42f))) else Brush.horizontalGradient(listOf(if (focused) hues.a.copy(alpha = .95f) else Color.White.copy(alpha = .10f), if (focused) hues.a.copy(alpha = .95f) else Color.White.copy(alpha = .10f))), RoundedCornerShape(12.dp))
                 .padding(horizontal = if (iconOnly) 0.dp else 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -183,7 +181,6 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                 .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .13f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
-                .border(1.dp, if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .78f), hues.b.copy(alpha = .62f), hues.c.copy(alpha = .58f))) else Brush.horizontalGradient(listOf(if (focused) hues.a else Color.White.copy(alpha = .13f), if (focused) hues.a else Color.White.copy(alpha = .13f))), RoundedCornerShape(10.dp))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -218,6 +215,8 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
 @Composable
 private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false, ultraCompact: Boolean = false) {
     var showQuickSettings by remember { mutableStateOf(false) }
+    var showNotifications by remember { mutableStateOf(false) }
+    var notificationItems by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.take(8)) }
     var showMarketDialog by remember { mutableStateOf(false) }
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
@@ -236,10 +235,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         }
     }
     val fx = fxItems.getOrNull(fxIndex)
-    val fxLabel = fx?.title?.take(if (narrow) 6 else 10) ?: "PİYASA"
+    val fxLabel = "DÖVİZ"
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
-    val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)) }
+    val dayText = remember(now) { SimpleDateFormat("EEEE", Locale("tr")).format(Date(now)).replaceFirstChar { it.uppercase(Locale("tr")) } }
+    val dateText = remember(now) { SimpleDateFormat("d MMMM", Locale("tr")).format(Date(now)) }
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
     val fxValue = fx?.detail?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
         ?: fx?.title?.takeIf { it.isNotBlank() }?.take(if (narrow) 6 else 13)
@@ -251,12 +251,83 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showWeatherForecast by remember { mutableStateOf(false) }
     var selectedWeatherDays by rememberSaveable { mutableIntStateOf(5) }
     val widths = when {
-        ultraCompact -> listOf(23.dp, 23.dp, 25.dp, 24.dp)
-        narrow -> listOf(43.dp, 45.dp, 54.dp, 43.dp)
-        compact -> listOf(62.dp, 66.dp, 82.dp, 66.dp)
-        else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
+        ultraCompact -> listOf(23.dp, 28.dp, 25.dp, 42.dp)
+        narrow -> listOf(43.dp, 58.dp, 54.dp, 58.dp)
+        compact -> listOf(62.dp, 78.dp, 82.dp, 72.dp)
+        else -> listOf(76.dp, 96.dp, 98.dp, 82.dp)
     }
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
+    LaunchedEffect(showWeatherForecast) {
+        if (showWeatherForecast && ui.live.weather == null) {
+            val fresh = runCatching { withContext(Dispatchers.IO) { fetchWeather(Cities[ui.cfg.city.intValue.coerceIn(0, Cities.lastIndex)]) } }.getOrNull()
+            if (fresh != null) {
+                ui.live.weather = fresh
+                ui.live.weatherFailed = false
+            } else ui.live.weatherFailed = true
+        }
+    }
+    LaunchedEffect(showNotifications) {
+        if (showNotifications) {
+            while (true) {
+                notificationItems = HayalNotificationListener.items.toList().distinctBy { it.key }.take(8)
+                delay(700L)
+            }
+        }
+    }
+    if (showNotifications) {
+        Dialog(onDismissRequest = { showNotifications = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x55000000))) {
+                Column(
+                    Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
+                        .fillMaxWidth(.56f).widthIn(max = 320.dp)
+                        .heightIn(max = ((maxHeight - 24.dp).coerceAtLeast(180.dp) * .56f).coerceAtLeast(180.dp))
+                        .verticalScroll(rememberScrollState())
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(themeColor(Color(0xF0121A2E), LocalTheme.current))
+                        .border(1.dp, Brush.linearGradient(listOf(hues.a.copy(alpha = .65f), hues.b.copy(alpha = .35f))), RoundedCornerShape(22.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("BİLDİRİMLER", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            Text("${notificationItems.size} son bildirim", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
+                        }
+                        FocusBox(Modifier.size(28.dp), RoundedCornerShape(8.dp), onClick = { showNotifications = false }) { focused ->
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else hues.a, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                    if (notificationItems.isEmpty()) {
+                        Text("Henüz bildirim yok.", color = themeColor(Color(0xFFCAD4E2), LocalTheme.current), fontSize = 10.sp)
+                    } else notificationItems.forEach { notice ->
+                        FocusBox(Modifier.fillMaxWidth().heightIn(min = 48.dp), RoundedCornerShape(10.dp), onClick = {
+                            val opened = HayalNotificationListener.openNotification(notice.key)
+                            if (!opened) ui.apps.firstOrNull { it.pkg == notice.packageName }?.let { ui.open(it) }
+                            showNotifications = false
+                        }) { focused ->
+                            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(notice.title, color = if (focused) Color.White else themeColor(Color(0xFFE5ECF5), LocalTheme.current),
+                                    fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(notice.body, color = themeColor(Color(0xFF9EACC0), LocalTheme.current),
+                                    fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    FocusBox(Modifier.fillMaxWidth().height(32.dp), RoundedCornerShape(9.dp), onClick = {
+                        showNotifications = false
+                        ui.go("notif")
+                    }) { focused ->
+                        Box(Modifier.fillMaxSize().background(if (focused) hues.a.copy(alpha = .18f) else Color.White.copy(alpha = .04f)),
+                            contentAlignment = Alignment.Center) {
+                            Text("TÜM BİLDİRİMLER", color = if (focused) Color.White else hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
     if (showMarketDialog) MarketPulseDialog { showMarketDialog = false }
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -309,24 +380,50 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onClick = { showWeatherForecast = true }
         )
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
-            Text(when (fx?.title?.lowercase(Locale("tr", "TR"))) { "dolar" -> "$"; "euro" -> "€"; "sterlin" -> "£"; else -> fx?.title?.take(1) ?: "₺" }, color = hues.a, fontSize = if (ultraCompact) 13.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text("₿ Au Ξ ▥", color = hues.a, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
-        CompactStatusChip("NAMAZ", prayerValue, widths[2], iconOnly = ultraCompact, onClick = { ui.go("prayer_settings") }) { focused ->
-            Text("☪", color = hues.a, fontSize = if (ultraCompact) 14.sp else if (narrow) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+        FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 36.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
+            val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
+            val imsakTime = todayPrayerTimes.firstOrNull { it.name == "İmsak" }?.millis
+            var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
+            Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                .background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A))
+                
+                .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("☪", color = hues.a, fontSize = if (ultraCompact) 12.sp else 17.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("NAMAZ", color = if (focused) hues.a else Color(0xFFBFC8D4), fontSize = if (ultraCompact) 6.sp else 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                        FocusBox(Modifier.size(if (ultraCompact) 15.dp else 18.dp), RoundedCornerShape(5.dp), onClick = {
+                            adhanEnabled = !adhanEnabled
+                            PrayerPrefs.setEnabled(context, adhanEnabled)
+                        }) { toggleFocused ->
+                            Box(Modifier.fillMaxSize().background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                                Icon(if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, contentDescription = if (adhanEnabled) "Ezan açık" else "Ezan kapalı", tint = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), modifier = Modifier.size(4.5.dp))
+                            }
+                        }
+                    }
+                    Text("İmsak ${imsakTime?.let { Prayer.fmt(it) } ?: "--:--"} • ${nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "--:--"}", color = Color.White, fontSize = if (ultraCompact) 5.5.sp else if (narrow) 7.sp else 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
         FocusBox(Modifier.width(widths[3]).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp),
-            onClick = { ui.go("settings") }) { focused ->
+            onClick = { }) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                    .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
-                    .border(1.dp, if (focused) hues.a else if (glassTheme) hues.b.copy(alpha = .58f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp)),
+                    .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A)))),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(timeText, color = if (focused) Color(0xFFFFE39A) else Color.White,
-                    fontSize = if (ultraCompact) 7.sp else if (narrow) 9.sp else 12.sp,
+                Text(SimpleDateFormat("HH:mm", Locale("tr")).format(Date(now)),
+                    color = if (focused) Color(0xFFFFE39A) else Color.White,
+                    fontSize = if (ultraCompact) 9.sp else if (narrow) 10.sp else 13.sp,
                     fontWeight = FontWeight.Black, maxLines = 1)
-                if (!ultraCompact) Text("SAAT", color = Color(0xFFBFC8D4), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                Text("$dayText • $dateText",
+                    color = Color(0xFFBFC8D4),
+                    fontSize = if (ultraCompact) 5.sp else if (narrow) 6.sp else 7.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             }
         }
         Column(
@@ -338,17 +435,16 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
                 DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
             }
-            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
-                Box(
-                    Modifier.fillMaxSize()
-                         .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .16f), Color.Transparent)) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = 0.16f) else Color.Transparent, if (focused) hues.a.copy(alpha = 0.16f) else Color.Transparent)))
-                        .border(if (glassTheme) 1.dp else 0.dp, hues.c.copy(alpha = if (focused) .85f else .32f), RoundedCornerShape(6.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (ultraCompact) 13.dp else 15.dp))
+            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { showNotifications = true }) { focused ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Notifications, null,
+                        tint = if (focused) Color.White else Color(0xFFFFB45F),
+                        modifier = Modifier.size(if (ultraCompact) 16.dp else 18.dp))
                     if (ui.live.notifCount > 0) {
                         Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
+                    if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
+                        .clip(RoundedCornerShape(2.dp)).background(hues.a))
                 }
             }
         }
@@ -359,11 +455,18 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, compact: Boolean = false, ultraCompact: Boolean = false, tiny: Boolean = false, onClick: () -> Unit) {
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
-    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(6.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
-            .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .10f))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = .16f) else Color.Transparent, if (focused) hues.a.copy(alpha = .16f) else Color.Transparent)))
-    .border(if (glassTheme) 1.dp else 0.dp, if (focused) hues.a else hues.c.copy(alpha = .55f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label, tint = if (focused) Color.White else hues.a, modifier = Modifier.size(if (tiny) 13.dp else if (ultraCompact) 15.dp else if (compact) 17.dp else 19.dp))
+    val iconTint = when (label) {
+        "Wi-Fi" -> Color(0xFF55C9F5)
+        "Ses" -> Color(0xFF62DDA7)
+        else -> hues.a
+    }
+    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label,
+                tint = if (focused) Color.White else iconTint,
+                modifier = Modifier.size(if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp))
+            if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
+                .clip(RoundedCornerShape(2.dp)).background(hues.a))
         }
     }
 }
@@ -961,7 +1064,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     Spacer(Modifier.width(6.dp))
                 }
                 Spacer(Modifier.width(4.dp))
-                if (widgetEnabled(ui.cfg, "clock")) ClockBlock(ui, if (compact) 25.sp else 32.sp, dateSize = if (compact) 8.sp else 10.sp)
+                ClockBlock(ui, if (compact) 25.sp else 32.sp, dateSize = if (compact) 8.sp else 10.sp, forceDate = true)
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(greeting(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -992,8 +1095,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                     GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Tümü") }
                     GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Favoriler") }
                     Spacer(Modifier.weight(1f))
-                    GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("settings") }
-                    if (mobile) {
+                                        if (mobile) {
                         GlassButton("Menüyü kapat", Icons.Rounded.Close, Modifier.fillMaxWidth().height(34.dp)) { mobileNavVisible = false }
                     }
                 }
@@ -1398,12 +1500,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         item.posterUri, item.packageName, "series", item.lastEngagement, intentUri = item.intentUri,
                         genres = item.genres)
                 }
-                val movies = (catalog("movie") + publishedMovies)
-                    .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
-                    .sortedByDescending { it.timestamp }.take(60)
-                val series = (catalog("series") + publishedSeries)
-                    .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
-                    .sortedByDescending { it.timestamp }.take(80)
+                val customCards = CustomHomeShelfPreferences.load(context).map { card ->
+                    MosaicMediaEntry(
+                        id = card.id, title = card.title, subtitle = card.sourceLabel,
+                        artwork = card.posterUrl, packageName = "", kind = card.kind,
+                        timestamp = 0L, intentUri = card.targetUrl
+                    )
+                }
+                val movies = (catalog("movie") + publishedMovies + customCards.filter { it.kind == "movie" })
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.timestamp }.take(100)
+                val series = (catalog("series") + publishedSeries + customCards.filter { it.kind == "series" })
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.timestamp }.take(100)
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
                 // Favori kanal varsa önce onları göster; favori henüz seçilmemişse
@@ -1438,7 +1547,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
                         sourceId = item.sourceId, sourceItemId = item.id)
-                }
+                } + customCards.filter { it.kind == "live" }
 
                 val missing = (recent + movies.take(3) + series.take(3))
                     .filter { it.artwork.isBlank() && it.kind in setOf("movie", "series", "media", "tv") }
@@ -1482,23 +1591,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     }
 
     fun openHomeMediaEntry(item: MosaicMediaEntry?) {
-        if (item == null) { ui.go("iptv"); return }
-
-        // CloudStream exposes cloudstreamsearch:// for title searches.
-        // Prefer it when installed; otherwise fall back to the original
-        // HayalOS IPTV/catalog resolver or Android media intent.
-        val cloudStreamOpened = runCatching {
-            val searchUri = android.net.Uri.parse(
-                "cloudstreamsearch://${android.net.Uri.encode(item.title)}"
-            )
-            context.startActivity(Intent(Intent.ACTION_VIEW, searchUri))
-            true
-        }.getOrDefault(false)
-        if (cloudStreamOpened) return
-
+        if (item == null) { ui.go("haytv"); return }
         if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
             IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-            ui.go("iptv")
+            ui.go("haytv")
         } else {
             openMosaicContent(context, item)
         }
@@ -1742,7 +1838,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                                 "app", "game" -> app?.let { ui.open(it) }
                                                 "channel" -> {
                                                     mediaEntry?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.sourceItemId) }
-                                                    ui.go("iptv")
+                                                    ui.go("haytv")
                                                 }
                                             }
                                         }
@@ -1820,9 +1916,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             onEntryClick = { item ->
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
-                    ui.go("iptv")
-                } else ui.go("iptv")
-            }) { ui.go("iptv") }
+                    ui.go("haytv")
+                } else if (item.intentUri.isNotBlank()) openHomeMediaEntry(item) else ui.go("haytv")
+            }) { ui.go("haytv") }
     }
 }
 
@@ -1919,8 +2015,12 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
 
 private fun openMosaicContent(context: android.content.Context, item: MosaicMediaEntry) {
     val intent = runCatching {
-        item.intentUri.takeIf { it.isNotBlank() }?.let {
-            android.content.Intent.parseUri(it, android.content.Intent.URI_INTENT_SCHEME)
+        item.intentUri.takeIf { it.isNotBlank() }?.let { target ->
+            if (target.startsWith("https://", true) || target.startsWith("http://", true)) {
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(target))
+            } else {
+                android.content.Intent.parseUri(target, android.content.Intent.URI_INTENT_SCHEME)
+            }
         }
     }.getOrNull()
     if (intent != null) {
@@ -2037,11 +2137,19 @@ private fun MosaicContentShelf(
     }
     val posterRowState = rememberLazyListState()
     var focusedPosterIndex by remember(categoryType) { mutableIntStateOf(-1) }
-    LaunchedEffect(filteredEntries.size, focusedPosterIndex) {
+    LaunchedEffect(filteredEntries.size, focusedPosterIndex, categoryType) {
         if (filteredEntries.size > 1 && focusedPosterIndex < 0) {
+            // Raflar 2,5 dakikada bir değişir; üç raf 45 saniye arayla sırayla ilerler.
+            val phaseDelay = when (categoryType) {
+                "movie" -> 0L
+                "series" -> 45_000L
+                "live" -> 90_000L
+                else -> 0L
+            }
+            delay(phaseDelay)
             while (true) {
-                delay(5_500L)
-                if (focusedPosterIndex < 0 && !posterRowState.isScrollInProgress) {
+                delay(150_000L)
+                if (focusedPosterIndex < 0 && !posterRowState.isScrollInProgress && filteredEntries.size > 1) {
                     val next = (posterRowState.firstVisibleItemIndex + 1) % filteredEntries.size
                     posterRowState.animateScrollToItem(next)
                 }
@@ -2049,7 +2157,7 @@ private fun MosaicContentShelf(
         }
     }
     val shelfCardHeight = if (compact) 66.dp else 100.dp
-    val shelfCategoryHeight = if (compact) 16.dp else 25.dp
+    val shelfCategoryHeight = if (compact) 24.dp else 31.dp
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfRailWidth = if (compact) 44.dp else 52.dp
     val shelfIcon = when (categoryType) {
@@ -2124,7 +2232,7 @@ private fun MosaicContentShelf(
                             height = if (compact) 15.dp else 19.dp
                         ).graphicsLayer { rotationZ = -90f },
                         color = Color.White,
-                        fontSize = if (compact) 8.sp else 10.5.sp,
+                        fontSize = if (compact) 9.5.sp else 12.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = if (compact) .75.sp else 1.15.sp,
                         maxLines = 1,
@@ -2155,10 +2263,11 @@ private fun MosaicContentShelf(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
-                LazyRow(
-                    modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds().focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxSize().clipToBounds().focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val palette = when (categoryType) {
@@ -2168,32 +2277,37 @@ private fun MosaicContentShelf(
                     else -> HayalMovieCategoryPalette
                 }
                 val categoryColor = themeColor(palette[index % palette.size], LocalTheme.current)
-                val categoryWidth = (category.length * (if (compact) 5.2f else 6.8f) +
-                    (if (compact) 18f else 24f)).coerceIn(if (compact) 46f else 54f, if (compact) 108f else 132f)
+                // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
+                val categoryWidth = (category.length * (if (compact) 6.3f else 8.0f) +
+                    (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val glassTheme = LocalTheme.current.id == "glass-label"
-                val categoryShape = if (glassTheme) RoundedCornerShape(50) else HayalCategoryRibbonShape()
-                FocusBox(Modifier.height(if (compact) 18.dp else 25.dp).width(categoryWidth.dp),
+                val dockHues = LocalTheme.current.hues
+                // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
+                val categoryShape = RoundedCornerShape(0.dp)
+                FocusBox(Modifier.height(if (compact) 24.dp else 31.dp).width(categoryWidth.dp),
                     categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
+                    val activeGradient = if (selected || focused) {
+                        Brush.linearGradient(listOf(
+                            categoryColor.copy(alpha = 1f),
+                            dockHues.a.copy(alpha = .96f),
+                            dockHues.b.copy(alpha = .92f),
+                            dockHues.c.copy(alpha = .86f),
+                            Color(0xF00B1420)
+                        ))
+                    } else Brush.linearGradient(listOf(
+                        categoryColor.copy(alpha = .76f),
+                        categoryColor.copy(alpha = .52f),
+                        dockHues.a.copy(alpha = .34f),
+                        dockHues.b.copy(alpha = .28f),
+                        Color(0xD9101A28)
+                    ))
                     Box(
                         Modifier.fillMaxSize().clip(categoryShape)
-                            .background(
-                                if (glassTheme) {
-                                    if (selected || focused) Brush.linearGradient(
-                                        listOf(categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .60f), Color(0xEE172535))
-                                    ) else Brush.linearGradient(
-                                        listOf(Color(0xB91A2939), Color(0xA814202E), categoryColor.copy(alpha = .22f))
-                                    )
-                                } else {
-                                    Brush.linearGradient(listOf(
-                                        if (selected || focused) categoryColor else categoryColor.copy(alpha = .86f),
-                                        if (selected || focused) categoryColor.copy(alpha = .78f) else categoryColor.copy(alpha = .64f)
-                                    ))
-                                }
-                            )
+                            .background(activeGradient)
                             .border(
                                 if (focused) 1.7.dp else if (selected) 1.2.dp else .7.dp,
-                                if (focused) Color.White else if (glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else Color.White.copy(alpha = .24f),
+                                if (focused) Color.White else if (glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else dockHues.a.copy(alpha = if (selected) .72f else .32f),
                                 categoryShape
                             )
                             .padding(horizontal = if (compact) 7.dp else 9.dp),
@@ -2205,15 +2319,21 @@ private fun MosaicContentShelf(
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
                             Text(category, color = Color.White,
-                                fontSize = if (compact) 7.5.sp else 9.sp,
+                                fontSize = if (compact) 9.5.sp else 11.sp,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
-                                letterSpacing = if (glassTheme) .15.sp else 0.sp,
-                                maxLines = 1)
+                                letterSpacing = if (glassTheme) .15.sp else .05.sp,
+                                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }
+                        Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
+                            .background(Brush.horizontalGradient(listOf(
+                                Color.White.copy(alpha = .04f), Color.White.copy(alpha = if (selected || focused) .42f else .18f),
+                                Color.White.copy(alpha = .04f)
+                            ))))
                     }
                 }
             }
-        }
+                    }
+                }
             }
             if (actionLabel != null) {
                 FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
@@ -2348,6 +2468,13 @@ private fun HayalTopNavItem(
         val oceanTheme = LocalTheme.current.id == "ember"
         val themedGlass = glassTheme || oceanTheme
         val hues = LocalTheme.current.hues
+        val iconAccent = when (label.uppercase(Locale.ROOT)) {
+            "ANA" -> Color(0xFF59D5F2)
+            "CANLI TV" -> Color(0xFFFF786F)
+            "HAYSTORE" -> Color(0xFFFFC85A)
+            "OYUN" -> Color(0xFFB78BFF)
+            else -> hues.a
+        }
         Column(
             Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                 .background(
@@ -2359,16 +2486,14 @@ private fun HayalTopNavItem(
                         Color.Transparent
                     ))
                 )
-                .border(if (suStyle || themedGlass) 1.dp else if (focused) 1.dp else 0.dp,
-                    if (suStyle) Color(0xFF62E6D0) else if (themedGlass) (if (active) hues.a else hues.b.copy(alpha = .48f)) else Color.White.copy(alpha = .18f), RoundedCornerShape(if (oceanTheme) 16.dp else 9.dp))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp), contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (themedGlass) (if (active) hues.a else hues.c) else if (active) themeColor(Color(0xFFFFD52E), LocalTheme.current) else themeColor(Color(0xFFE5E8ED), LocalTheme.current),
-                    modifier = Modifier.size(if (ultraCompact) 15.dp else if (compact) 17.dp else 20.dp))
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else iconAccent,
+                    modifier = Modifier.size(if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
@@ -2447,30 +2572,12 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
-                HayalTopNavItem("UYGULAMALAR", Icons.Rounded.Apps, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.3f)) { ui.goApps("Tümü") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                HayalTopNavItem("AYARLAR", Icons.Rounded.Settings, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("settings") }
-                FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
-                    .height(if (ultraTiny) 34.dp else 40.dp),
-                    RoundedCornerShape(10.dp), onClick = { ui.go("search") }) { focused ->
-                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                        .background(if (glassTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .24f), theme.hues.b.copy(alpha = .15f), Color(0xDD111B28))) else Brush.linearGradient(listOf(themeColor(Color(0xAA22252A), theme), themeColor(Color(0xAA22252A), theme)))).border(1.dp, if (focused) theme.hues.a else if (glassTheme) theme.hues.b.copy(alpha = .55f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center) {
+                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), RoundedCornerShape(50), onClick = { ui.go("search") }) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
-                            modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
-                        if (!ultraTiny) Text("Ara", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 8.sp else 9.sp, maxLines = 1)
-                    }
-                }
-                FocusBox(Modifier.size(if (ultraTiny) 25.dp else if (compact) 34.dp else 40.dp),
-                    RoundedCornerShape(10.dp), onClick = { ui.go("su") }) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                        .background(if (focused) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .28f), theme.hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(Color.White.copy(alpha = .07f), Color.White.copy(alpha = .04f))))
-                        .border(1.dp, if (focused) theme.hues.a else Color.White.copy(alpha = .14f), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.SmartToy, "SU Yapay Zekâ", tint = if (focused) Color.White else theme.hues.c,
-                            modifier = Modifier.size(if (ultraTiny) 15.dp else 19.dp))
+                            modifier = Modifier.size(if (ultraTiny) 17.dp else 21.dp))
                     }
                 }
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)

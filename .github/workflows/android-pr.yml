@@ -1,0 +1,50 @@
+name: HayalOS PR Validation
+
+on:
+  pull_request:
+    branches: [ "4.2.0" ]
+    paths:
+      - "app/**"
+      - "updater/**"
+      - "third_party/OpenGateVPN/**"
+      - ".gitmodules"
+      - "scripts/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hayalos-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: HayalOS PR Derleme Kontrolü
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Debug derlemesini doğrula
+        run: gradle --no-daemon --console=plain --stacktrace assembleDebug
+
+      - name: Birim testlerini çalıştır
+        run: gradle --no-daemon --console=plain testDebugUnitTest

@@ -64,24 +64,16 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
-    private val suMicrophonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
-            .edit().putBoolean("voice_allowed", granted).apply()
-        if (!granted) Toast.makeText(this,
-            "SU sesli komutları için mikrofon iznini Ayarlar bölümünden açabilirsin.",
-            Toast.LENGTH_LONG).show()
+    private val incomingMediaSignal = mutableIntStateOf(0)
+    private val incomingMediaUrl = mutableStateOf("")
+    private val firstRunNotificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
+            .edit().putBoolean("notification_prompt_completed", true).apply()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
-        // TV cihazlarında açılış sırasında izin penceresi bazı üretici arayüzlerinde
-        // HOME başlatmasını kesebiliyor. Bildirim izni TV'de İzinler ekranından açılır.
-        val isTvDevice = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
-        if (!isTvDevice && android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302) }
-        }
         // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
         // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
         runCatching { PrayerReminderScheduler.scheduleNext(this) }
@@ -101,14 +93,20 @@ class MainActivity : ComponentActivity() {
         }
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
-        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue) }
-        // TV açılışında SU sesli komutları için mikrofon iznini kullanıcıdan iste.
-        // İzin verilmesi tek başına mikrofonu dinlemeye başlatmaz; SU içindeki dinleme tercihi ayrıca açılır.
-        if (isTvDevice && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        handleIncomingMediaIntent(intent)
+        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue, incomingMediaSignal.intValue, incomingMediaUrl.value) }
+        // İlk kurulumda yalnızca gerçekten kullanılan çalışma zamanı izinlerini sırayla iste.
+        // Özel erişimler (bildirim köprüsü, erişilebilirlik vb.) kullanıcı onayıyla İzin Merkezi'nden açılır.
+        val permissionPrefs = getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
+        if (!permissionPrefs.getBoolean("first_run_prompts_started", false)) {
+            permissionPrefs.edit().putBoolean("first_run_prompts_started", true).apply()
             lifecycleScope.launch {
-                delay(1200L)
-                if (!isFinishing && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    runCatching { suMicrophonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }
+                delay(900L)
+                if (isFinishing) return@launch
+                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    // Mikrofon izni yalnızca canlı altyazı kullanıcı tarafından açıldığında istenir.
+                    runCatching { firstRunNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
                 }
             }
         }
@@ -133,13 +131,43 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingMediaIntent(intent)
         if (intent.getBooleanExtra("open_update_center", false)) updateSignal.intValue++
         else if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
+    }
+
+    private fun handleIncomingMediaIntent(source: Intent?) {
+        if (source == null) return
+        val candidates = mutableListOf<String>()
+        source.dataString?.let(candidates::add)
+        source.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
+            Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+                .findAll(sharedText).forEach { candidates += it.value.trimEnd('.', ',', ')', ']', '}', '!', '?') }
+        }
+        val sharedUri = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            source.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            source.getParcelableExtra(Intent.EXTRA_STREAM) as? android.net.Uri
+        }
+        sharedUri?.toString()?.let(candidates::add)
+        val accepted = candidates.firstOrNull { candidate ->
+            val uri = runCatching { android.net.Uri.parse(candidate) }.getOrNull()
+            uri != null && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()
+        } ?: sharedUri?.takeIf {
+            val mime = source.type.orEmpty().lowercase()
+            val hasReadGrant = source.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+            it.scheme == "content" && hasReadGrant &&
+                (mime.startsWith("video/") || mime in setOf("application/vnd.apple.mpegurl", "application/x-mpegurl", "application/dash+xml"))
+        }?.toString() ?: return
+        incomingMediaUrl.value = accepted
+        incomingMediaSignal.intValue++
     }
 }
 
 @Composable
-fun HayalApp(homeSignal: Int, updateSignal: Int) {
+fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incomingMediaUrl: String) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
@@ -309,8 +337,19 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         }
     }
 
+    // İlk açılışta izin merkezini göster; özel erişimler Android'in kendi onay ekranlarından açılır.
+    val permissionOnboardingPrefs = remember(ctx) {
+        ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
+    }
+    val firstRunPermissionCenter = remember {
+        val alreadySeen = permissionOnboardingPrefs.getBoolean("permission_center_seen", false)
+        if (!alreadySeen) permissionOnboardingPrefs.edit().putBoolean("permission_center_seen", true).apply()
+        !alreadySeen
+    }
+    var permissionReturnPage by remember { mutableStateOf(if (firstRunPermissionCenter) "home" else "settings") }
     // Gezinme durumu
-    var page by remember { mutableStateOf("home") }
+    var page by remember { mutableStateOf(if (firstRunPermissionCenter) "permissions" else "home") }
+    var pendingSharedMedia by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
     var appsTab by remember { mutableStateOf("Tümü") }
@@ -392,6 +431,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
         consumedRemoteComboKeys = emptySet()
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
+    LaunchedEffect(incomingMediaSignal) {
+        if (incomingMediaSignal > 0 && incomingMediaUrl.startsWith("http", ignoreCase = true)) {
+            pendingSharedMedia = incomingMediaUrl
+            page = "haytv"
+        }
+    }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
         when {
@@ -402,7 +447,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
             quick -> quick = false
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "permissions", "icons", "advanced", "advanced_remote", "advanced_security", "iptv_settings") -> page = "settings"
+            page == "permissions" -> page = permissionReturnPage
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "icons", "advanced", "advanced_remote", "advanced_security", "network_privacy") -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
@@ -420,7 +466,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
     }
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
-        { p -> if (p == "perf") perfReturnPage = page; page = p }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
+        { p ->
+            if (p == "perf") perfReturnPage = page
+            if (p == "permissions") permissionReturnPage = page
+            page = p
+        }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
         { AppCache.clear(); tick++ }
     )
@@ -601,17 +651,17 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "recent" -> RecentAppsPage(ui) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
-                "su" -> SuAssistantPage(ui.apps, ui.open, { target -> page = target }) { page = "home" }
                 "store" -> HayStorePage { page = "home" }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
-                "iptv_settings" -> IptvPage(ui, onBack = { page = "settings" }, settingsOnly = true)
+                "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
+                "network_privacy" -> NetworkPrivacyPage { page = "settings" }
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
-                "haytv" -> HayTvPlayerPage { page = "home" }
-                "permissions" -> PermissionCenterPage(ui) { page = "settings" }
+                "haytv" -> HayTvPlayerPage(onBack = { pendingSharedMedia = ""; page = "home" }, initialStreamUrl = pendingSharedMedia)
+                "permissions" -> PermissionCenterPage(ui) { page = permissionReturnPage }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
                 "prayer_settings" -> PrayerSettingsPage { page = "settings" }

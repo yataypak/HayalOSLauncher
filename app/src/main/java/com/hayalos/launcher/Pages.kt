@@ -720,11 +720,11 @@ fun MarketPulseDialog(onDismiss: () -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var loadFailed by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Döviz", "Altın", "Bitcoin", "Borsa")
+    val tabs = listOf("Döviz", "Altın", "Kripto", "Borsa")
     val accent = LocalTheme.current.hues.a
     LaunchedEffect(refreshKey) {
         val latest = runCatching {
-            withTimeout(12_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
+            withTimeout(35_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
         }.getOrNull()
         if (latest != null) { snapshot = latest; loadFailed = false } else loadFailed = true
     }
@@ -734,7 +734,7 @@ fun MarketPulseDialog(onDismiss: () -> Unit) {
         2 -> snapshot?.crypto.orEmpty()
         else -> snapshot?.stocks.orEmpty()
     }
-    val subtitles = listOf("USD • EUR • GBP • CHF / TL", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • kripto varlıklar", "Borsa İstanbul • hisse senetleri")
+    val subtitles = listOf("USD • EUR • GBP • CHF / TL", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • ilk 250 coin ve altcoin (piyasa değerine göre)", "Borsa İstanbul • canlı aktif BIST şirketleri")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth(.92f).widthIn(max = 920.dp)
@@ -770,7 +770,7 @@ fun MarketPulseDialog(onDismiss: () -> Unit) {
                     }
                 }
             }
-            Text(subtitles[selectedTab], color = Ink.muted, fontSize = 9.sp)
+            Text(subtitles[selectedTab] + "  •  ${entries.size} kayıt", color = Ink.muted, fontSize = 9.sp)
             if (entries.isEmpty()) {
                 Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
                     Text(if (loadFailed) "Piyasa verisi alınamadı. Yenile ile tekrar deneyin." else "Piyasa verileri yükleniyor…",
@@ -1181,20 +1181,19 @@ private fun SettingsCategoryItem(
 ) {
     val hues = LocalTheme.current.hues
     val categoryIcon = when (label) {
-        "Görünüm" -> Icons.Rounded.Settings
+        "Görünüm", "Görünüm ve kişiselleştirme" -> Icons.Rounded.Settings
         "Ana ekran" -> Icons.Rounded.Home
         "Widget'ler" -> Icons.Rounded.Dashboard
-        "Uygulamalar" -> Icons.Rounded.Apps
+        "Uygulamalar", "Uygulama yönetimi" -> Icons.Rounded.Apps
         "Dock" -> Icons.Rounded.Storage
         "Akıllı sahneler" -> Icons.Rounded.Star
-        "Profiller ve güvenlik" -> Icons.Rounded.Info
-        "Kumanda" -> Icons.Rounded.Tune
+        "Profiller ve güvenlik", "Güvenlik ve gizlilik" -> Icons.Rounded.Info
+        "Kumanda", "Kumanda ve medya" -> Icons.Rounded.Tune
         "Ses ve medya" -> Icons.Rounded.PlayArrow
         "Bildirim ve izin merkezi" -> Icons.Rounded.Notifications
         "Güncellemeler" -> Icons.Rounded.Refresh
         "Yedekleme" -> Icons.Rounded.Storage
-        "Sistem" -> Icons.Rounded.Settings
-        "IPTV / Akış" -> Icons.Rounded.OpenInNew
+        "Sistem", "Sistem ve bakım" -> Icons.Rounded.Settings
         "Oyunlar" -> Icons.Rounded.StarBorder
         else -> Icons.Rounded.Tune
     }
@@ -1232,17 +1231,71 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val store = ui.store
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val networkPrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_network_privacy", Context.MODE_PRIVATE) }
+    var networkSettingsRevision by remember { mutableIntStateOf(0) }
+    val selectedDnsId = remember(networkSettingsRevision) { networkPrefs.getString("dns_provider", "cloudflare") ?: "cloudflare" }
+    fun chooseDnsProvider(id: String, hostname: String) {
+        networkPrefs.edit().putString("dns_provider", id).putString("dns_hostname", hostname).apply()
+        networkSettingsRevision++
+        Toast.makeText(ctx, "DNS seçildi: $hostname • Android Özel DNS ekranında sağlayıcı ana makine adını kaydet.", Toast.LENGTH_LONG).show()
+        val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
+        runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { ui.system(Settings.ACTION_SETTINGS) }
+    }
+    fun openFreeVpnProvider(packageName: String, storeId: String) {
+        val launch = runCatching { ctx.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
+        if (launch != null) {
+            runCatching { ctx.startActivity(launch) }
+        } else {
+            val market = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$storeId"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { ctx.startActivity(market) }
+                .onFailure { Toast.makeText(ctx, "VPN sağlayıcı sayfası açılamadı.", Toast.LENGTH_LONG).show() }
+        }
+    }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "IPTV / Akış", "Oyunlar")
-    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Kullanılmıyor", "Oyunlar", "Ağ ve gizlilik")
+    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.first != 15 }
+    // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
+    val settingsGroups = listOf(
+        "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
+        "Uygulama yönetimi" to listOf(4),
+        "Kumanda ve medya" to listOf(8, 9, 10),
+        "Güvenlik ve gizlilik" to listOf(7, 17),
+        "Oyunlar ve eğlence" to listOf(16),
+        "Sistem ve bakım" to listOf(12, 13, 14)
+    )
+    var mainGroup by rememberSaveable { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(1) }
-    LaunchedEffect(Unit) { if (tab == 11) tab = 10 }
+    var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 16, 12)) }
+    fun openSettingsGroup(index: Int) {
+        mainGroup = index
+        val ids = settingsGroups.getOrNull(index)?.second.orEmpty()
+        val remembered = groupTabMemory.getOrNull(index)
+        tab = remembered?.takeIf { it in ids } ?: ids.firstOrNull() ?: 1
+    }
+    LaunchedEffect(Unit) { if (tab == 11) tab = 10 else if (tab == 15) tab = 16 }
     var settingQuery by rememberSaveable { mutableStateOf("") }
-    // Kategori değişince önceki arama yeni kategoriyi yanlışlıkla boş göstermesin.
-    LaunchedEffect(tab) { settingQuery = "" }
+    // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
+    LaunchedEffect(tab) {
+        settingQuery = ""
+        val matchingGroup = settingsGroups.indexOfFirst { tab in it.second }
+        if (matchingGroup >= 0) {
+            if (mainGroup != matchingGroup) mainGroup = matchingGroup
+            if (groupTabMemory.getOrNull(matchingGroup) != tab) {
+                groupTabMemory = groupTabMemory.toMutableList().also { it[matchingGroup] = tab }
+            }
+        }
+    }
     var showMediaFeedAppPicker by rememberSaveable { mutableStateOf(false) }
     val mediaFeedApps = remember(ctx) { MediaCardFeedPreferences.installedApps(ctx) }
     var mediaFeedSelection by remember { mutableStateOf<Set<String>?>(MediaCardFeedPreferences.selectedPackages(ctx)) }
+    var showCustomShelfDialog by rememberSaveable { mutableStateOf(false) }
+    var customShelfCards by remember { mutableStateOf(CustomHomeShelfPreferences.load(ctx)) }
+    var customShelfTitle by rememberSaveable { mutableStateOf("") }
+    var customShelfPoster by rememberSaveable { mutableStateOf("") }
+    var customShelfUrl by rememberSaveable { mutableStateOf("") }
+    var customShelfKind by rememberSaveable { mutableStateOf("movie") }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
     val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
@@ -1289,17 +1342,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         backupOptions.edit().putBoolean(key, !current).apply()
         backupSettingsRevision++
     }
-    var iptvSettingsRevision by remember { mutableIntStateOf(0) }
-    val iptvAutoPlay = remember(iptvSettingsRevision) { IptvPreferences.autoPlay(ctx) }
-    val iptvAutoNext = remember(iptvSettingsRevision) { IptvPreferences.autoNext(ctx) }
-    val iptvAutoReconnect = remember(iptvSettingsRevision) { IptvPreferences.autoReconnect(ctx) }
-    val iptvTurkish = remember(iptvSettingsRevision) { IptvPreferences.preferTurkish(ctx) }
-    val iptvFillScreen = remember(iptvSettingsRevision) { IptvPreferences.fillScreen(ctx) }
-    val iptvZapInfo = remember(iptvSettingsRevision) { IptvPreferences.zapInfo(ctx) }
-    val iptvHideAdult = remember(iptvSettingsRevision) { IptvPreferences.hideAdult(ctx) }
-    val iptvSortAz = remember(iptvSettingsRevision) { IptvPreferences.sortAz(ctx) }
-    val iptvBufferProfile = remember(iptvSettingsRevision) { IptvPreferences.bufferProfile(ctx) }
-    val iptvRefreshMinutes = remember(iptvSettingsRevision) { IptvPreferences.refreshMinutes(ctx) }
     var gameSettingsRevision by remember { mutableIntStateOf(0) }
     val gameCardSize = remember(gameSettingsRevision) { HayalGamePrefs.cardSize(ctx) }
     val gameShowDescriptions = remember(gameSettingsRevision) { HayalGamePrefs.showDescriptions(ctx) }
@@ -1321,6 +1363,20 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val soundNightLevel = remember(soundSettingsRevision) { advanced.soundLevel("night") }
     val soundDialogueLevel = remember(soundSettingsRevision) { advanced.soundLevel("dialogue") }
     val soundMusicLevel = remember(soundSettingsRevision) { advanced.soundLevel("music") }
+    val focusAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE) }
+    var focusSettingsRevision by remember { mutableIntStateOf(0) }
+    val focusStyle = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("style", 0).coerceIn(0, 2) }
+    val focusIntensity = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("intensity", 1).coerceIn(0, 2) }
+    val focusScale = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("scale", 1).coerceIn(0, 2) }
+    val focusSpeed = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("speed", 1).coerceIn(0, 2) }
+    val focusStyleNames = listOf("İnce çerçeve", "Yumuşak dolgu", "Alt vurgu")
+    val focusIntensityNames = listOf("Hafif", "Dengeli", "Belirgin")
+    val focusScaleNames = listOf("Büyüme yok", "Çok hafif", "Hafif")
+    val focusSpeedNames = listOf("Hızlı", "Dengeli", "Yumuşak")
+    fun cycleFocusPreference(key: String, current: Int) {
+        FocusAppearanceState.set(ctx, key, (current + 1) % 3)
+        focusSettingsRevision++
+    }
     val dockAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     var dockSettingsRevision by remember { mutableIntStateOf(0) }
     val dockSource = remember(dockSettingsRevision) { dockAppearancePrefs.getString("source", "smart") ?: "smart" }
@@ -1338,7 +1394,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         1 -> listOf(
             SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
-            SRow("Kumanda odak büyümesi", "Seçili kartın büyüme miktarı", sizeNames[c.focusGrow.intValue.coerceIn(0, 2)]) { c.cycle("focusGrow", c.focusGrow, 3) },
             SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
             SRow("Kompakt ayar kartları", "Ayar satırlarının yüksekliğini ve aralıklarını azaltır", onOff(compactSettingCards)) { toggleSettingsUi("compact_cards", compactSettingCards) },
             SRow("Ayar açıklamalarını göster", "Ayar satırlarının altındaki açıklamaları gösterir veya gizler", onOff(showSettingDescriptions)) { toggleSettingsUi("show_descriptions", showSettingDescriptions) },
@@ -1353,6 +1408,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Hava durumu şehri", "Hava durumu widget'ının veri aldığı şehri sırayla değiştirir", ui.city.name) { c.cycle("city", c.city, Cities.size) },
             SRow("Ana ekran önizlemesi", "Seçili tema, widget yerleşimi ve dock görünümünü ana ekranda görüntüle", "Ana ekran") { onBack() },
             SRow("Kart içerik akışı", "Yüklü ve Android medya bilgisi paylaşan uygulamalardan ana ekran içerik kartlarını otomatik toplar", if (mediaFeedSelection == null) "Tüm uyumlu uygulamalar" else "${mediaFeedSelection!!.size} uygulama seçili") { showMediaFeedAppPicker = true },
+            SRow("Kişisel raf kartları", "Film, dizi veya kanal rafına kendi afişini ve açılış bağlantını ekle; kartı seçince verdiğin bağlantı açılır", "${customShelfCards.size} özel kart") { showCustomShelfDialog = true },
             SRow("Ana ekranı yeniden yükle", "Uygulama simgesi önbelleğini temizler ve uygulama listesini yeniden tarar", "Yenile") { ui.reload() }
         )
         3 -> listOf(
@@ -1540,6 +1596,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         8 -> listOf(
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüleyerek kumanda tuşlarını sınar", "Test et") { ui.go("keytest") },
+            SRow("Odak görünümü", "Launcher genelinde kumanda ile seçilen öğenin vurgulama biçimi", focusStyleNames[focusStyle]) { cycleFocusPreference("style", focusStyle) },
+            SRow("Odak belirginliği", "Odak rengi ve dolgu yoğunluğunu tüm ekranlarda ayarlar", focusIntensityNames[focusIntensity]) { cycleFocusPreference("intensity", focusIntensity) },
+            SRow("Odak büyümesi", "Seçilen öğenin odaklandığında ne kadar büyüyeceğini belirler", focusScaleNames[focusScale]) { cycleFocusPreference("scale", focusScale) },
+            SRow("Odak geçiş hızı", "Kumanda odağının yeni öğeye geçerken ne kadar hızlı yumuşayacağını ayarlar", focusSpeedNames[focusSpeed]) { cycleFocusPreference("speed", focusSpeed) },
+            SRow("Odak varsayılanları", "İnce çerçeve, dengeli vurgu, çok hafif büyüme ve dengeli geçiş ayarlarını uygular", "Sıfırla") {
+                FocusAppearanceState.reset(ctx)
+                focusSettingsRevision++
+            }
         )
         9 -> listOf(
             SRow("Medya ses seviyesi profili", "Standart, sinema, gece, diyalog veya müzik için sistem medya ses düzeyini seçer; ekolayzır değildir", advanced.soundProfile) { val choices = listOf("standard", "cinema", "night", "dialogue", "music"); val next = choices[(choices.indexOf(advanced.soundProfile) + 1).mod(choices.size)]; advanced.setSoundProfile(ctx, next) },
@@ -1560,9 +1624,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             },
             SRow("Açılış sesi", "HayalOS açılırken kısa ses efektini çalar veya susturur", onOff(advanced.bootSound)) { advanced.changeBootSound(!advanced.bootSound) },
             SRow("Açılış animasyonu", "İsteğe bağlı kısa HayalOS animasyonu; kapalıyken ana ekran gecikmeden açılır", onOff(advanced.bootAnimation)) { advanced.changeBootAnimation(!advanced.bootAnimation) },
-            SRow("SU yapay zekâ asistanı", "Sesli ve yazılı komutlarla uygulama, kanal, film ve dizi aç", "Asistanı aç") { ui.go("su") },
         )
         10 -> listOf(
+            SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem erişimlerini tek ekrandan yönet", "Yönet") { ui.go("permissions") },
+            SRow("Mikrofon izni", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Canlı altyazı için mikrofon izni verildi" else "Canlı altyazı için mikrofon izni gerekiyor", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
+                val activity = ctx.findActivity()
+                if (activity != null) activity.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4311)
+                else ui.go("permissions")
+            },
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
             SRow("Bildirim köprüsü erişimi", if (HayalNotificationListener.connected) "Bildirim dinleme erişimi etkin" else "Android'de HayalOS Bildirim Köprüsü izni bekleniyor", if (HayalNotificationListener.connected) "Etkin" else "İzin ver") {
                 ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -1686,56 +1755,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("İçerik güncelleme tercihlerini yedekle", "Akış kataloglarının yerel kontrol tercihlerini yedeğe ekler; indirilen medya dosyaları eklenmez", onOff(backupContentUpdates)) { toggleBackupOption("include_content_updates", backupContentUpdates) },
             SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğindeki mevcut kategorileri geri yükler; yedekte bulunmayan kategorilere dokunmaz", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() },
         )
-        15 -> listOf(
-            SRow("IPTV / Akış Merkezi", "M3U, M3U8 bağlantısı, yerel liste dosyası ve Xtream hesabı yönetimini açar", "Aç") { ui.go("iptv_settings") },
-            SRow("Canlı TV", "Kanal, film ve dizi akışlarını açar", "Başlat") { ui.go("iptv") },
-            SRow("Otomatik oynatma", "Bir kanal veya içerik seçildiğinde oynatmayı otomatik başlatır", onOff(iptvAutoPlay)) {
-                IptvPreferences.setAutoPlay(ctx, !iptvAutoPlay); iptvSettingsRevision++
-            },
-            SRow("Sonraki bölümü otomatik oynat", "Dizi bölümü tamamlandığında sıradaki bölümü başlatır", onOff(iptvAutoNext)) {
-                IptvPreferences.setAutoNext(ctx, !iptvAutoNext); iptvSettingsRevision++
-            },
-            SRow("Yayın kesilince yeniden bağlan", "Bağlantı hatasından sonra oynatıcı yeniden bağlanma denemelerini etkinleştirir", onOff(iptvAutoReconnect)) {
-                IptvPreferences.setAutoReconnect(ctx, !iptvAutoReconnect); iptvSettingsRevision++
-            },
-            SRow("Türkçe ses ve altyazı önceliği", "Desteklenen akışlarda Türkçe altyazı ve ses izlerini tercih eder", onOff(iptvTurkish)) {
-                IptvPreferences.setPreferTurkish(ctx, !iptvTurkish); iptvSettingsRevision++
-            },
-            SRow("Ekranı doldur", "Görüntüyü ekranı dolduracak şekilde büyütür; kenarlardan kırpma olabilir", onOff(iptvFillScreen)) {
-                IptvPreferences.setFillScreen(ctx, !iptvFillScreen); iptvSettingsRevision++
-            },
-            SRow("Kanal değiştirme bilgisini göster", "Kanal değiştirildiğinde kısa bilgi bandı gösterir", onOff(iptvZapInfo)) {
-                IptvPreferences.setZapInfo(ctx, !iptvZapInfo); iptvSettingsRevision++
-            },
-            SRow("Yetişkin içerik gruplarını gizle", "İçerik listelerinde yetişkin olarak sınıflandırılan grupları filtreler", onOff(iptvHideAdult)) {
-                IptvPreferences.setHideAdult(ctx, !iptvHideAdult); iptvSettingsRevision++
-            },
-            SRow("Kanalları A–Z sırala", "Sağlayıcı sırası yerine kanal ve içerik adlarına göre alfabetik listeler", onOff(iptvSortAz)) {
-                IptvPreferences.setSortAz(ctx, !iptvSortAz); iptvSettingsRevision++
-            },
-            SRow("Oynatıcı tampon profili", "Hızlı kanal geçişi, dengeli önbellek veya zayıf ağ kararlılığı arasında seçim yapar", when (iptvBufferProfile) {
-                "fast" -> "Hızlı zap"
-                "stable" -> "Zayıf ağ"
-                else -> "Dengeli"
-            }) {
-                val profiles = listOf("fast", "balanced", "stable")
-                val index = profiles.indexOf(iptvBufferProfile).coerceAtLeast(0)
-                IptvPreferences.setBufferProfile(ctx, profiles[(index + 1) % profiles.size])
-                iptvSettingsRevision++
-            },
-            SRow("EPG ve liste yenileme aralığı", "IPTV ekranı açıkken seçili listeyi otomatik yeniler", when (iptvRefreshMinutes) {
-                15 -> "15 dakika"
-                30 -> "30 dakika"
-                60 -> "1 saat"
-                else -> "Kapalı"
-            }) {
-                val intervals = listOf(0, 15, 30, 60)
-                val index = intervals.indexOf(iptvRefreshMinutes).coerceAtLeast(0)
-                IptvPreferences.setRefreshMinutes(ctx, intervals[(index + 1) % intervals.size])
-                iptvSettingsRevision++
-            },
-            SRow("Uygulama izinleri", "Yerel M3U dosyası veya medya kaynağı erişiminde Android izinlerini kontrol et", "İzinler") { ui.go("permissions") },
-        )
+        15 -> emptyList()
         16 -> listOf(
             SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları açar", "Başlat") { ui.go("games") },
             SRow("Oyun kartı boyutu", "Oyun seçim ekranındaki kartların genişliğini ve ekrana sığan oyun sayısını ayarlar", when {
@@ -1828,11 +1848,62 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Gizlilik ve izin denetimi", "Android gizlilik paneli ve uygulama veri erişimi kontrollerini açar", "Gizlilik") { ui.system(Settings.ACTION_PRIVACY_SETTINGS) },
             SRow("Veri kullanımı", "Desteklenen cihazlarda mobil ağ ve veri kullanım ayrıntılarını görüntüler", "Veri kullanımı") { ui.system(Settings.ACTION_DATA_USAGE_SETTINGS) },
             SRow("Ekran koruyucu ayarları", "Android TV'nin uyku ve ekran koruyucu seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DREAM_SETTINGS) },
+            SRow(
+                "Çökme ve tanılama raporu",
+                if (HayalDiagnostics.hasCrashReport(ctx)) "Son uygulama kapanmalarının nedeni ve hata kaydını paylaş. Rapor yalnızca sen dokunduğunda paylaşılır." else "Henüz kayıtlı çökme raporu yok. Canlı TV kapanırsa HayalOS'u yeniden açıp bu raporu paylaş.",
+                if (HayalDiagnostics.hasCrashReport(ctx)) "Raporu paylaş" else "Kayıt yok"
+            ) {
+                if (HayalDiagnostics.hasCrashReport(ctx)) {
+                    runCatching {
+                        HayalDiagnostics.setShareConsent(ctx, true)
+                        ctx.startActivity(HayalDiagnostics.createShareIntent(ctx))
+                    }.onFailure {
+                        Toast.makeText(ctx, "Tanılama raporu paylaşılamadı: ${it.message.orEmpty()}", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    Toast.makeText(ctx, "Önce uygulamayı yeniden aç; kapanma kaydı burada oluşacak.", Toast.LENGTH_LONG).show()
+                }
+            },
             SRow("Performance Lab", "RAM, açılış süresi ve performans profilini ölçer", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
             SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
+        )
+        17 -> listOf(
+            SRow("DNS kullanımı", "Ücretsiz DNS sağlayıcısını seç. Seçimden sonra Android Özel DNS ekranında ana makine adını kaydetmen gerekir.", if (selectedDnsId == "cloudflare") "Cloudflare" else if (selectedDnsId == "cloudflare_security") "Cloudflare Güvenlik" else if (selectedDnsId == "cloudflare_family") "Cloudflare Aile" else if (selectedDnsId == "quad9") "Quad9" else "AdGuard") {
+                val choice = when (selectedDnsId) {
+                    "cloudflare_security" -> "security.cloudflare-dns.com"
+                    "cloudflare_family" -> "family.cloudflare-dns.com"
+                    "quad9" -> "dns.quad9.net"
+                    "adguard" -> "dns.adguard-dns.com"
+                    else -> "one.one.one.one"
+                }
+                chooseDnsProvider(selectedDnsId, choice)
+            },
+            SRow("Cloudflare • Standart", "Ücretsiz, filtresiz DNS • IPv4: 1.1.1.1 / 1.0.0.1 • Şifreli DNS: one.one.one.one", if (selectedDnsId == "cloudflare") "Seçili" else "Seç") { chooseDnsProvider("cloudflare", "one.one.one.one") },
+            SRow("Cloudflare • Zararlı yazılım filtresi", "Zararlı yazılım ve kimlik avı alan adlarını engeller • 1.1.1.2 / 1.0.0.2", if (selectedDnsId == "cloudflare_security") "Seçili" else "Seç") { chooseDnsProvider("cloudflare_security", "security.cloudflare-dns.com") },
+            SRow("Cloudflare • Aile filtresi", "Zararlı yazılım ve yetişkin içerik alan adlarını filtreler • 1.1.1.3 / 1.0.0.3", if (selectedDnsId == "cloudflare_family") "Seçili" else "Seç") { chooseDnsProvider("cloudflare_family", "family.cloudflare-dns.com") },
+            SRow("Quad9 • Güvenlik", "Kimlik avı ve zararlı yazılım alan adlarına karşı koruma • 9.9.9.9 / 149.112.112.112 • dns.quad9.net", if (selectedDnsId == "quad9") "Seçili" else "Seç") { chooseDnsProvider("quad9", "dns.quad9.net") },
+            SRow("AdGuard DNS • Reklam filtresi", "Reklam ve izleyici alan adlarını filtreleyen ücretsiz genel DNS • dns.adguard-dns.com", if (selectedDnsId == "adguard") "Seçili" else "Seç") { chooseDnsProvider("adguard", "dns.adguard-dns.com") },
+            SRow("Özel DNS / Gelişmiş DNS", "Kendi DNS-over-TLS ana makine adını Android ağ ayarlarında gir. HayalOS cihazın sistem DNS ayarını izinsiz değiştirmez.", "Android ayarları") {
+                val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
+                runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
+            },
+            SRow("DNS'i otomatiğe döndür", "Özel DNS tercihini Android ağ ayarlarında otomatik olarak seç; HayalOS kayıtlı seçimini temizler.", "Sıfırla") {
+                networkPrefs.edit().remove("dns_provider").remove("dns_hostname").apply()
+                networkSettingsRevision++
+                val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
+                runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
+            },
+            SRow("HayalOS VPN • Ücretsiz sunucular", "VPN Gate canlı sunucu kataloğu ve HayalOS içine entegre OpenVPN motoru. Ülke seç, ping/hız bilgisine bak ve sistem VPN iznini vererek bağlan.", "VPN'i aç") {
+                runCatching { ctx.startActivity(Intent(ctx, HayalVpnActivity::class.java)) }
+                    .onFailure { Toast.makeText(ctx, "VPN ekranı açılamadı.", Toast.LENGTH_LONG).show() }
+            },
+            SRow("Android VPN profilleri", "Kurulu VPN uygulamalarını, etkin bağlantıyı ve sistem VPN profillerini yönet.", "VPN ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) },
+            SRow("VPN güvenliği ve gelişmiş seçenekler", "VPN sağlayıcısında Kill Switch, otomatik bağlanma ve uygulama bazlı tünelleme seçeneklerini kontrol et. Bu özellikler sağlayıcı uygulamasına bağlıdır.", "VPN ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) }
         )
         else -> listOf(
             SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
@@ -1894,30 +1965,137 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
-            PageHeader("HAYALOS • Yönetim Merkezi", "Tüm ayarlar tek düzenli panelde • kumanda ile hızlı erişim", onBack)
+            PageHeader("HAYALOS • Ayarlar Merkezi", "Ana kategoriler ve düzenli alt menüler • tüm değişiklikler otomatik kaydedilir", onBack)
+            val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
+                .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
             if (compact) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
+                    items(settingsGroups.size) { index ->
+                        val title = settingsGroups[index].first
+                        SettingsCategoryItem(title, mainGroup == index,
+                            Modifier.width(190.dp).height(46.dp)) {
+                            openSettingsGroup(index)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(7.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
-                    items(visibleTabs.size) { index ->
-                        val (targetTab, title) = visibleTabs[index]
+                    items(activeSubcategories.size) { index ->
+                        val (targetTab, title) = activeSubcategories[index]
                         SettingsCategoryItem(title, tab == targetTab,
-                            Modifier.width(156.dp).height(42.dp)) { tab = targetTab }
+                            Modifier.width(150.dp).height(38.dp)) { tab = targetTab }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) { pageContent() }
             } else {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    Column(Modifier.width(188.dp).fillMaxHeight().verticalScroll(rememberScrollState()).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        visibleTabs.forEach { (targetTab, title) ->
-                            SettingsCategoryItem(title, tab == targetTab, Modifier.fillMaxWidth().height(44.dp)) { tab = targetTab }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.width(190.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = .025f)).border(1.dp, Color.White.copy(alpha = .055f), RoundedCornerShape(18.dp))
+                        .padding(8.dp).verticalScroll(rememberScrollState()).focusRestorer().focusGroup(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("ANA KATEGORİLER", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 3.dp))
+                        settingsGroups.forEachIndexed { index, group ->
+                            SettingsCategoryItem(group.first, mainGroup == index, Modifier.fillMaxWidth().height(52.dp)) {
+                                openSettingsGroup(index)
+                            }
                         }
                     }
-                    Spacer(Modifier.width(16.dp))
-                    Box(Modifier.weight(1f).fillMaxHeight()) { pageContent() }
+                    Column(Modifier.width(178.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = .018f)).border(1.dp, Color.White.copy(alpha = .045f), RoundedCornerShape(18.dp))
+                        .padding(8.dp).verticalScroll(rememberScrollState()).focusRestorer().focusGroup(),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("ALT MENÜLER", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 3.dp))
+                        activeSubcategories.forEach { (targetTab, title) ->
+                            SettingsCategoryItem(title, tab == targetTab, Modifier.fillMaxWidth().height(43.dp)) {
+                                tab = targetTab
+                            }
+                        }
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = .012f))
+                        .border(1.dp, Color.White.copy(alpha = .045f), RoundedCornerShape(18.dp))
+                        .padding(12.dp)) { pageContent() }
                 }
             }
         }
     }
+    if (showCustomShelfDialog) {
+        Dialog(onDismissRequest = { showCustomShelfDialog = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val hues = LocalTheme.current.hues
+            Column(
+                Modifier.fillMaxWidth(.84f).heightIn(max = 680.dp).clip(RoundedCornerShape(18.dp))
+                    .background(themeColor(Color(0xFF111D2D), LocalTheme.current))
+                    .border(1.dp, hues.a.copy(alpha = .55f), RoundedCornerShape(18.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Kişisel raf kartları", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Başlık, afiş görseli ve açılacak HTTP(S) bağlantısını ekle. Kaynak bağlantısı bir medya uygulamasıysa ilgili uygulamanın bağlantı yönlendirmesine göre açılır.", color = themeColor(Color(0xFFB9C7DA), LocalTheme.current), fontSize = 9.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("movie" to "FİLM", "series" to "DİZİ", "live" to "KANAL").forEach { (kind, label) ->
+                        FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(8.dp), onClick = { customShelfKind = kind }) { focused ->
+                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                .background(if (customShelfKind == kind || focused) hues.a.copy(alpha = .26f) else Color.White.copy(alpha = .06f)),
+                                contentAlignment = Alignment.Center) {
+                                Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(value = customShelfTitle, onValueChange = { customShelfTitle = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Kart başlığı") })
+                OutlinedTextField(value = customShelfPoster, onValueChange = { customShelfPoster = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Afiş / logo HTTPS bağlantısı") })
+                OutlinedTextField(value = customShelfUrl, onValueChange = { customShelfUrl = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Açılacak içerik bağlantısı") })
+                FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(9.dp), onClick = {
+                    val validUrl = customShelfUrl.trim().startsWith("https://", true) || customShelfUrl.trim().startsWith("http://", true)
+                    if (customShelfTitle.isNotBlank() && validUrl) {
+                        val next = customShelfCards + CustomHomeShelfCard(
+                            id = "user-" + System.currentTimeMillis(), title = customShelfTitle.trim(),
+                            kind = customShelfKind, posterUrl = customShelfPoster.trim(),
+                            targetUrl = customShelfUrl.trim()
+                        )
+                        customShelfCards = next
+                        CustomHomeShelfPreferences.save(ctx, next)
+                        customShelfTitle = ""; customShelfPoster = ""; customShelfUrl = ""
+                    } else {
+                        Toast.makeText(ctx, "Başlık ve geçerli HTTP(S) bağlantısı gerekli.", Toast.LENGTH_SHORT).show()
+                    }
+                }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (focused) hues.a.copy(alpha = .25f) else Color.White.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+                        Text("Rafa ekle", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (customShelfCards.isNotEmpty()) {
+                    Text("Eklenen kartlar", color = hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(customShelfCards, key = { it.id }) { card ->
+                            Row(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .045f)).padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(card.title, color = Color.White, fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                Text(card.kind.uppercase(), color = hues.a, fontSize = 8.sp)
+                                FocusBox(Modifier.size(30.dp), RoundedCornerShape(7.dp), onClick = {
+                                    val next = customShelfCards.filterNot { it.id == card.id }
+                                    customShelfCards = next
+                                    CustomHomeShelfPreferences.save(ctx, next)
+                                }) { focused -> Icon(Icons.Rounded.Delete, "Kartı sil", tint = if (focused) Color.White else Color(0xFFFF8B8B), modifier = Modifier.padding(5.dp)) }
+                            }
+                        }
+                    }
+                }
+                FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(9.dp), onClick = { showCustomShelfDialog = false }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+                        Text("Tamam", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
     if (showMediaFeedAppPicker) {
         Dialog(onDismissRequest = { showMediaFeedAppPicker = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val hues = LocalTheme.current.hues
@@ -2051,7 +2229,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Güncellemeler: Update Center ile sürüm kontrolü ve APK indirme akışını aç.",
             "Yedekleme: desteklenen tercihleri JSON olarak dışa aktar veya geri yükle.",
             "Sistem: varsayılan HOME, modüler özellikler, Performance Lab ve kullanım kılavuzuna ulaş.",
-            "IPTV / Akış: M3U/Xtream/JSON kaynaklarını yönet ve Canlı TV'yi başlat.",
             "Oyunlar: yerleşik Oyun Merkezi'ni ve uyumlu Bluetooth/USB oyun kumandası bilgisini aç.",
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
@@ -2126,16 +2303,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Güncelleme Merkezi'nde yeni özellikler, hata düzeltmeleri, performans ve tasarım değişiklikleri Türkçe açıklamalarla listelenir.",
             "Otomatik kontrol açıksa yeni uygun sürüm yayımlandığında bildirim alabilirsin. Bildirim izni kapalıysa Android bildirimi göstermeyebilir.",
             "APK kurulumu Android'in güvenli paket yükleyicisine gönderilir ve kullanıcı onayı gerektirir. Debug ve normal yayın kanalları birbirinin yerine kullanılamayabilir."
-        ),
-        "IPTV / Akış Merkezi: kaynak ekleme" to listOf(
-            "Ayarlar → IPTV / Akış bölümünden Akış Merkezi'ni aç veya ana ekrandaki Canlı TV kısayolunu kullan. Kaynak ekle düğmesiyle yeni liste oluştur.",
-            "M3U/M3U8 URL alanına http:// veya https:// adresini yaz. Dosya seç ile cihazdan M3U, M3U8, TXT veya ZIP dosyası içe aktarabilirsin.",
-            "Xtream Codes için sunucu adresi, kullanıcı adı ve şifreyi gir. Sunucu yanıt veriyorsa canlı kanallar, filmler, diziler ve bölüm bilgileri alınır; dizi seçildiğinde bölüm listesi ayrıca yüklenir.",
-            "JSON seçeneğinde bir JSON URL'si kullanabilir veya JSON metnini alana yapıştırabilirsin. Genel JSON listelerinde name/title ve url/stream_url/link gibi alanlar tanınır; desteklenmeyen özel API şemaları için dönüştürülmüş playlist gerekir.",
-            "TXT listelerinde her satıra bir URL yazabilir veya Kanal adı|https://adres biçimini kullanabilirsin. ZIP dosyasında desteklenen ilk M3U, M3U8, JSON veya TXT listesi okunur.",
-            "Kaynak ayarlarında XMLTV/EPG adresi, özel User-Agent, Referer, ek HTTP başlıkları ve zaman aşımı tanımlanabilir. Bu alanlar yalnızca ilgili yayın sağlayıcısı gerektiriyorsa doldurulmalıdır.",
-            "EPG, M3U içindeki tvg-id ile XMLTV channel id değerini eşleştirir. Eşleşme bulunmazsa kanal adıyla eşleştirme yedeği denenir.",
-            "HayalOS kanal, yayın aboneliği veya kullanıcı adı/şifre sağlamaz. Yalnızca erişim iznin olan kaynakları ekle; sağlayıcı ve ağ koşulları oynatmayı etkileyebilir."
         ),
         "Canlı TV oynatıcısı ve kumanda kullanımı" to listOf(
             "Kanalı veya filmi seçerek oynatıcıyı aç. Mobilde video alanına dokunmak, TV'de OK/Enter veya yön tuşları oynatıcı panelini açıp kapatır.",

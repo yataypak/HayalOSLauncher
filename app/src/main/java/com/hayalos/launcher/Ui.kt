@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -115,6 +117,55 @@ object Ink {
 val LocalHues = compositionLocalOf { Palettes[0] }
 val LocalHideDock = compositionLocalOf { false }
 
+/**
+ * Ortak kumanda odağı görünümü. Ayar değiştiğinde Compose snapshot state'i,
+ * ekrandaki tüm FocusBox bileşenlerini anında yeniden çizdirir.
+ */
+object FocusAppearanceState {
+    var style by mutableStateOf(0)
+        private set
+    var intensity by mutableStateOf(1)
+        private set
+    var scale by mutableStateOf(1)
+        private set
+    var speed by mutableStateOf(1)
+        private set
+    private var initialized = false
+
+    fun initialize(context: Context) {
+        if (initialized) return
+        val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
+        style = prefs.getInt("style", 0).coerceIn(0, 2)
+        intensity = prefs.getInt("intensity", 1).coerceIn(0, 2)
+        scale = prefs.getInt("scale", 1).coerceIn(0, 2)
+        speed = prefs.getInt("speed", 1).coerceIn(0, 2)
+        initialized = true
+    }
+
+    fun set(context: Context, key: String, value: Int) {
+        val safeValue = value.coerceIn(0, 2)
+        context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
+            .edit().putInt(key, safeValue).apply()
+        when (key) {
+            "style" -> style = safeValue
+            "intensity" -> intensity = safeValue
+            "scale" -> scale = safeValue
+            "speed" -> speed = safeValue
+        }
+        initialized = true
+    }
+
+    fun reset(context: Context) {
+        val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
+        prefs.edit().putInt("style", 0).putInt("intensity", 0).putInt("scale", 0).putInt("speed", 1).apply()
+        style = 0
+        intensity = 0
+        scale = 0
+        speed = 1
+        initialized = true
+    }
+}
+
 /** D-pad odağı olan, tıklanabilir cam yüzey. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -131,14 +182,20 @@ fun FocusBox(
     var pressed by remember { mutableStateOf(false) }
     val h = LocalHues.current
     val isTvOs = LocalTheme.current.id == "tvos26"
-    val surfaceShape = if (isTvOs) RoundedCornerShape(20.dp) else shape
-    val grow = LocalFocusGrow.current
-    val scale by animateFloatAsState(if (focused) grow else 1f, tween(if (isTvOs) 170 else 120), label = "focusScale")
+    val surfaceShape = shape
+    val context = LocalContext.current
+    remember(context) { FocusAppearanceState.initialize(context) }
+    val focusStyle = FocusAppearanceState.style
+    val focusIntensity = FocusAppearanceState.intensity
+    val grow = listOf(1.00f, 1.015f, 1.03f)[FocusAppearanceState.scale]
+    val focusMotionDuration = if (isTvOs) listOf(110, 160, 220)[FocusAppearanceState.speed]
+        else listOf(75, 115, 175)[FocusAppearanceState.speed]
+    val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
+    val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
     val fill = when {
-        focused && isTvOs -> themeColor(Color(0xCC6685A8), LocalTheme.current)
-        focused -> h.a.copy(alpha = if (LocalTheme.current.hues.name == "Mono") 0.48f else 0.42f)
-        selected && isTvOs -> themeColor(Color(0x664D9CE8), LocalTheme.current)
-        selected -> h.a.copy(alpha = 0.24f)
+        focused && focusStyle == 1 -> h.a.copy(alpha = focusAlpha)
+        focused -> h.a.copy(alpha = focusAlpha * 0.48f)
+        selected -> h.a.copy(alpha = 0.20f)
         isTvOs -> themeColor(Color(0x553B4B62), LocalTheme.current)
         else -> if (LocalTheme.current.isBaseVisualTheme()) Ink.glass else themeColor(Ink.glass, LocalTheme.current)
     }
@@ -149,25 +206,24 @@ fun FocusBox(
                 scaleY = scale
             }
             .drawBehind {
-                if (focused) {
-                    val glow = h.a.copy(alpha = 0.42f)
+                if (focused && focusStyle == 2) {
                     drawRoundRect(
-                        color = glow,
-                        cornerRadius = CornerRadius(20.dp.toPx()),
-                        style = Stroke(width = 10.dp.toPx())
-                    )
-                    drawRoundRect(
-                        color = h.a.copy(alpha = 0.95f),
-                        cornerRadius = CornerRadius(18.dp.toPx()),
-                        style = Stroke(width = 3.dp.toPx())
+                        color = h.a.copy(alpha = 0.45f + focusIntensity * 0.16f),
+                        topLeft = Offset(0f, size.height - 2.dp.toPx()),
+                        size = Size(size.width, 2.dp.toPx()),
+                        cornerRadius = CornerRadius(2.dp.toPx())
                     )
                 }
             }
             .clip(surfaceShape)
             .background(fill)
             .border(
-                if (focused) 4.dp else 1.dp,
-                if (focused) (if (LocalTheme.current.isBaseVisualTheme()) Color.White else h.a.copy(alpha = 1f)) else if (selected) h.a.copy(alpha = 0.88f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
+                if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp,
+                if (focused) {
+                    val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
+                    if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = focusBorderAlpha)
+                    else h.a.copy(alpha = focusBorderAlpha)
+                } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
             .onPreviewKeyEvent { e ->

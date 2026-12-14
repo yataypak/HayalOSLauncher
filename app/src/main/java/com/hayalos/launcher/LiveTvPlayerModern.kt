@@ -2,9 +2,17 @@
 
 package com.hayalos.launcher
 
+import android.app.Activity
+import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
+import android.util.Rational
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,6 +74,15 @@ import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 
+private fun findPlayerActivity(context: Context): Activity? {
+    var current: Context? = context
+    while (current != null) {
+        if (current is Activity) return current
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return null
+}
+
 private fun formatModernPlayerTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0L) / 1000L
     return "%02d:%02d".format(seconds / 60L, seconds % 60L)
@@ -83,6 +100,7 @@ internal fun LiveTvCinemaPlayerModern(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val playerLifecycleOwner = LocalLifecycleOwner.current
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val accent = LocalTheme.current.hues.a
     val preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
@@ -129,11 +147,29 @@ internal fun LiveTvCinemaPlayerModern(
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpFactory)))
             .build()
     }
+    DisposableEffect(playerLifecycleOwner, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                // Arka plana alınan canlı yayın veya film ses üretmeye devam etmesin.
+                runCatching { player.playWhenReady = false; player.pause() }
+            }
+        }
+        playerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            playerLifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+        }
+    }
 
     val isLiveContent = entry.kind == "live"
-    val channels = remember(entries, entry.kind, entry.seriesId) {
+    val isRadioContent = isLiveContent && (entry.sourceId.equals("radio-browser", true) || entry.group.contains("radyo", true) || entry.group.contains("radio", true) || entry.id.startsWith("radio:", true))
+    val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent) {
         if (isLiveContent) {
-            entries.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+            entries.filter { item ->
+                item.kind == "live" && item.streamUrl.isNotBlank() &&
+                    (if (isRadioContent) item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.group.contains("radio", true) || item.id.startsWith("radio:", true)
+                    else !(item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.id.startsWith("radio:", true)))
+            }
         } else {
             entries.filter { item ->
                 (item.streamUrl.isNotBlank() || item.id.startsWith("stremio:")) &&
@@ -156,6 +192,7 @@ internal fun LiveTvCinemaPlayerModern(
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var channelPanelVisible by rememberSaveable { mutableStateOf(false) }
     var settingsPanelVisible by rememberSaveable { mutableStateOf(false) }
+    var epgPanelVisible by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var muted by rememberSaveable { mutableStateOf(false) }
@@ -250,8 +287,8 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
-        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && playing && controlsTimeoutSeconds > 0) {
+    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, epgPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
+        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible && playing && controlsTimeoutSeconds > 0) {
             delay(controlsTimeoutSeconds * 1000L)
             controlsVisible = false
         }
@@ -279,9 +316,28 @@ internal fun LiveTvCinemaPlayerModern(
     }
     fun openSettingsPanel() {
         channelPanelVisible = false
+        epgPanelVisible = false
         settingsPanelVisible = true
         controlsVisible = true
         activityToken++
+    }
+    fun openEpgPanel() {
+        if (!isLiveContent) return
+        channelPanelVisible = false
+        settingsPanelVisible = false
+        epgPanelVisible = true
+        controlsVisible = true
+        activityToken++
+    }
+    fun enterPlayerPip() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val activity = findPlayerActivity(context)
+            runCatching {
+                activity?.enterPictureInPictureMode(
+                    PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                )
+            }
+        }
     }
     fun changeChannel(step: Int) {
         if (channels.isEmpty()) return
@@ -303,13 +359,21 @@ internal fun LiveTvCinemaPlayerModern(
         player.playWhenReady = true
         revealControls()
     }
+    fun exitPlayerPlayback() {
+        runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+        onBack()
+    }
 
     BackHandler {
         when {
             settingsPanelVisible -> settingsPanelVisible = false
+            epgPanelVisible -> epgPanelVisible = false
             channelPanelVisible -> channelPanelVisible = false
             controlsVisible -> controlsVisible = false
-            else -> onBack()
+            else -> {
+                // Canlı TV bölümünden çıkış kesin durdurma yapar; yalnızca pause yeterli değil.
+                exitPlayerPlayback()
+            }
         }
     }
 
@@ -478,72 +542,77 @@ internal fun LiveTvCinemaPlayerModern(
                         revealControls()
                     }
                     Spacer(Modifier.width(8.dp))
-                    ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent, onClick = onBack)
+                    if (isLiveContent && !isRadioContent) ModernPlayerAction("EPG", Icons.Rounded.Tv, accent) { openEpgPanel() }
+                    ModernPlayerAction("PiP", Icons.Rounded.PictureInPicture, accent) { enterPlayerPip() }
+                    ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent) { exitPlayerPlayback() }
                 }
 
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 34.dp, vertical = 24.dp)) {
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 18.dp)) {
                     Text(if (isLiveContent) "KANAL KONTROLLERİ" else "OYNATMA KONTROLLERİ",
                         color = Color.White.copy(alpha = .58f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                    Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ModernPlayerAction(if (isLiveContent) "KANAL LİSTESİ" else "İÇERİK LİSTESİ", Icons.Rounded.List, accent, Modifier.focusRequester(firstControlFocus)) { openChannelPanel() }
-                        if (!isLiveContent) {
-                            ModernPlayerAction("10 SN GERİ", Icons.Rounded.Replay10, accent) {
-                                player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
-                                revealControls()
-                            }
+                    Row(Modifier.focusGroup().fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ModernPlayerAction(if (isLiveContent) "KANAL LİSTESİ" else "İÇERİK LİSTESİ", Icons.Rounded.List, accent,
+                            Modifier.weight(1f).height(48.dp).focusRequester(firstControlFocus), verticalLabel = true) { openChannelPanel() }
+                        if (!isLiveContent) ModernPlayerAction("10 SN GERİ", Icons.Rounded.Replay10, accent,
+                            Modifier.weight(1f).height(48.dp), verticalLabel = true) {
+                            player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); revealControls()
                         }
-                        ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent) { changeChannel(-1) }
+                        ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent,
+                            Modifier.weight(1f).height(48.dp), verticalLabel = true) { changeChannel(-1) }
                         ModernPlayerAction(if (playing) "DURAKLAT" else "OYNAT",
-                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent, emphasized = true) {
-                            if (playing) player.pause() else player.play()
-                            revealControls()
+                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent,
+                            Modifier.weight(1f).height(48.dp), emphasized = true, verticalLabel = true) {
+                            if (playing) player.pause() else player.play(); revealControls()
                         }
-                        ModernPlayerAction("SONRAKİ", Icons.Rounded.SkipNext, accent) { changeChannel(1) }
-                        if (!isLiveContent) {
-                            ModernPlayerAction("10 SN İLERİ", Icons.Rounded.Forward10, accent) {
-                                val end = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
-                                player.seekTo((player.currentPosition + 10_000L).coerceAtMost(end))
-                                revealControls()
-                            }
+                        ModernPlayerAction("SONRAKİ", Icons.Rounded.SkipNext, accent,
+                            Modifier.weight(1f).height(48.dp), verticalLabel = true) { changeChannel(1) }
+                        if (!isLiveContent) ModernPlayerAction("10 SN İLERİ", Icons.Rounded.Forward10, accent,
+                            Modifier.weight(1f).height(48.dp), verticalLabel = true) {
+                            val end = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                            player.seekTo((player.currentPosition + 10_000L).coerceAtMost(end)); revealControls()
                         }
                     }
                     Spacer(Modifier.height(7.dp))
                     Text("SES VE GÖRÜNTÜ", color = Color.White.copy(alpha = .58f),
                         fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                    Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ModernPlayerAction(if (muted) "SESSİZ" else "SES",
-                            if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, accent) {
-                            muted = !muted
-                            player.volume = if (muted) 0f else 1f
-                            revealControls()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.focusGroup().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ModernPlayerAction(if (muted) "SESSİZ" else "SES",
+                                if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
+                                muted = !muted; player.volume = if (muted) 0f else 1f; revealControls()
+                            }
+                            ModernPlayerAction("SES DİLİ", Icons.Rounded.AudioFile, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
+                                runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }; revealControls()
+                            }
+                            ModernPlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
+                                runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }; revealControls()
+                            }
+                            ModernPlayerAction("KALİTE", Icons.Rounded.HighQuality, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
+                                runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }; revealControls()
+                            }
                         }
-                        ModernPlayerAction("SES DİLİ", Icons.Rounded.AudioFile, accent) {
-                            runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }
-                            revealControls()
-                        }
-                        ModernPlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent) {
-                            runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }
-                            revealControls()
-                        }
-                        ModernPlayerAction("KALİTE", Icons.Rounded.HighQuality, accent) {
-                            runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }
-                            revealControls()
-                        }
-                        ModernPlayerAction("GÖRÜNTÜ", Icons.Rounded.AspectRatio, accent) {
-                            aspectMode = (aspectMode + 1) % 3
-                            IptvPreferences.setFillScreen(context, aspectMode == 2)
-                            revealControls()
-                        }
-                        ModernPlayerAction("AYARLAR", Icons.Rounded.Settings, accent) { openSettingsPanel() }
-                        ModernPlayerAction("SES −", Icons.Rounded.VolumeDown, accent) {
-                            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
-                            revealControls()
-                        }
-                        ModernPlayerAction("SES +", Icons.Rounded.VolumeUp, accent) {
-                            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
-                            revealControls()
+                        Row(Modifier.focusGroup().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ModernPlayerAction("GÖRÜNTÜ", Icons.Rounded.AspectRatio, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
+                                aspectMode = (aspectMode + 1) % 3; IptvPreferences.setFillScreen(context, aspectMode == 2); revealControls()
+                            }
+                            ModernPlayerAction("ARAÇLAR", Icons.Rounded.Build, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) { openSettingsPanel() }
+                            ModernPlayerAction("KÜTÜPHANE", Icons.Rounded.VideoLibrary, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) { openChannelPanel() }
+                            ModernPlayerAction("SES −", Icons.Rounded.VolumeDown, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
+                                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0); revealControls()
+                            }
+                            ModernPlayerAction("SES +", Icons.Rounded.VolumeUp, accent,
+                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
+                                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0); revealControls()
+                            }
                         }
                     }
                     if (!isLiveContent && mediaDuration > 0L) {
@@ -619,7 +688,8 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     )
                     Spacer(Modifier.height(10.dp))
-                    Row(Modifier.focusGroup().fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.focusGroup().fillMaxWidth().height(40.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         categories.forEach { item ->
                             val selected = item == category
                             var focused by remember(item) { mutableStateOf(false) }
@@ -635,7 +705,7 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(filteredChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                             val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
                             val first = channel == filteredChannels.firstOrNull()
@@ -672,6 +742,75 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                 }
                 Spacer(Modifier.weight(1f).clickable { channelPanelVisible = false })
+            }
+        }
+
+        AnimatedVisibility(
+            visible = epgPanelVisible && isLiveContent && !isRadioContent,
+            enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+        ) {
+            BoxWithConstraints(Modifier.fillMaxHeight().fillMaxWidth()) {
+            Column(
+                Modifier.align(Alignment.CenterEnd).width(maxWidth * .40f).fillMaxHeight()
+                    .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                    .background(Color(0xF20B1422))
+                    .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                    .padding(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("YAYIN AKIŞI • EPG", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text(entry.name, color = accent, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    ModernPlayerAction("KAPAT", Icons.Rounded.Close, accent) { epgPanelVisible = false; revealControls() }
+                }
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(channels.filter { it.kind == "live" }.take(100), key = { "epg-${it.sourceId}-${it.id}" }) { channel ->
+                        // Aynı EPG kanal kimliği farklı kaynaklarda tekrar edebilir.
+                        // Önce kaynak kimliğini, ardından EPG kimliği/kanal adını eşleştir.
+                        val channelKey = channel.epgId.ifBlank { channel.id }
+                        val channelPrograms = programs.asSequence().filter { program ->
+                            (program.sourceId.isBlank() || channel.sourceId.isBlank() || program.sourceId.equals(channel.sourceId, true)) &&
+                                (program.channelId.equals(channelKey, true) || program.channelId.equals(channel.name.trim(), true))
+                        }.sortedBy { it.startMillis }.toList()
+                        val channelNow = channelPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
+                        val channelNext = channelPrograms.firstOrNull { it.startMillis >= (channelNow?.endMillis ?: nowMillis) }
+                        val upcomingPrograms = channelPrograms.filter { it.startMillis >= (channelNow?.endMillis ?: nowMillis) }.take(3)
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                                .background(if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(alpha = .18f) else Color.White.copy(alpha = .055f))
+                                .border(1.dp, if (channel.id == entry.id && channel.sourceId == entry.sourceId) accent.copy(alpha = .55f) else Color.White.copy(alpha = .08f), RoundedCornerShape(11.dp))
+                                .clickable { epgPanelVisible = false; onSelect(channel) }
+                                .padding(10.dp)
+                        ) {
+                            Text(channel.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("ŞİMDİ  •  ${channelNow?.title ?: "Program bilgisi bulunamadı"}", color = accent, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("SONRA  •  ${channelNext?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(it.startMillis)) + "  " + it.title } ?: "Program bilgisi yok"}",
+                                color = Color.White.copy(alpha = .72f), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (upcomingPrograms.isNotEmpty()) {
+                                Spacer(Modifier.height(3.dp))
+                                upcomingPrograms.forEach { scheduled ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(scheduled.startMillis)),
+                                            color = accent.copy(alpha = .9f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(scheduled.title, color = Color.White.copy(alpha = .62f), fontSize = 7.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            if (channelNow != null && channelNow.endMillis > channelNow.startMillis) {
+                                val progress = ((nowMillis - channelNow.startMillis).toFloat() / (channelNow.endMillis - channelNow.startMillis).toFloat()).coerceIn(0f, 1f)
+                                Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .15f))) {
+                                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent, CircleShape))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             }
         }
 
@@ -801,21 +940,27 @@ private fun ModernPlayerAction(
     accent: Color,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    verticalLabel: Boolean = false,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier.clip(RoundedCornerShape(12.dp))
-            .background(when { focused -> accent.copy(alpha = .28f); emphasized -> accent.copy(alpha = .2f); else -> Color.White.copy(alpha = .085f) })
-            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(12.dp))
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .focusable()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Icon(icon, null, tint = if (focused || emphasized) accent else Color.White, modifier = Modifier.size(17.dp))
-        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    val surface = modifier.clip(RoundedCornerShape(10.dp))
+        .background(when { focused -> accent.copy(alpha = .28f); emphasized -> accent.copy(alpha = .2f); else -> Color.White.copy(alpha = .085f) })
+        .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp))
+        .onFocusChanged { focused = it.isFocused }
+        .clickable(onClick = onClick)
+        .focusable()
+        .padding(horizontal = if (verticalLabel) 3.dp else 10.dp, vertical = if (verticalLabel) 4.dp else 9.dp)
+    if (verticalLabel) {
+        Column(surface, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(icon, null, tint = if (focused || emphasized) accent else Color.White, modifier = Modifier.size(16.dp))
+            Text(label, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    } else {
+        Row(surface, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Icon(icon, null, tint = if (focused || emphasized) accent else Color.White, modifier = Modifier.size(17.dp))
+            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }

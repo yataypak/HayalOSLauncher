@@ -47,7 +47,9 @@ internal data class HayalUpdateRelease(
     val apkUrl: String,
     val publishedAt: String,
     val apkSize: Long,
-    val sha256: String
+    val sha256: String,
+    /** GitHub asset API endpoint used if the browser CDN returns a transient 404. */
+    val assetApiUrl: String = ""
 )
 
 internal data class HayalUpdateCheck(
@@ -80,11 +82,11 @@ internal object HayalUpdateManager {
         return 0
     }
 
-    suspend fun checkForUpdate(context: Context): HayalUpdateCheck = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(context: Context, forceRefresh: Boolean = false): HayalUpdateCheck = withContext(Dispatchers.IO) {
         try {
             val debugChannel = BuildConfig.DEBUG || context.packageName.endsWith(".debug")
             val channel = if (debugChannel) "debug" else "ci"
-            val (catalog, fromCache) = requestCatalog(context, channel)
+            val (catalog, fromCache) = requestCatalog(context, channel, forceRefresh)
             val tagPattern = Regex("^v(\\d+(?:\\.\\d+){1,3})-${channel}\\.([0-9]+)$")
             var newest: HayalUpdateRelease? = null
             var newestRun = -1L
@@ -123,7 +125,8 @@ internal object HayalUpdateManager {
                         apkUrl = url,
                         publishedAt = item.optString("published_at"),
                         apkSize = size,
-                        sha256 = digest
+                        sha256 = digest,
+                        assetApiUrl = asset.optString("url")
                     )
                     break
                 }
@@ -162,114 +165,131 @@ internal object HayalUpdateManager {
      * "HayalOS 4.4.0-ci.1839" or "HayalOS 4.4.0-debug.1839".
      * APK assets still carry GitHub's SHA-256 digest and are re-verified before install.
      */
-    private fun requestCatalog(context: Context, channel: String): Pair<JSONArray, Boolean> {
+    private fun requestCatalog(context: Context, channel: String, forceRefresh: Boolean): Pair<JSONArray, Boolean> {
         require(channel == "ci" || channel == "debug") { "Bilinmeyen güncelleme kanalı." }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val alias = if (channel == "debug") "latest-debug" else "latest"
-        val endpoint = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases/tags/$alias"
-        val cachedRaw = prefs.getString("v3_release_catalog", null)
-        val cachedChannel = prefs.getString("v3_release_catalog_channel", "")
-        val cachedEtag = prefs.getString("v3_release_catalog_etag_$channel", null)
+        val cachedRaw = prefs.getString("v4_release_catalog", null)
+        val cachedChannel = prefs.getString("v4_release_catalog_channel", "")
         val cachedCatalog = if (cachedChannel == channel) runCatching { JSONArray(cachedRaw.orEmpty()) }.getOrNull() else null
+        val cachedAt = prefs.getLong("v4_release_catalog_saved_at", 0L)
+        // Reopening the update center should not wait for two GitHub API round-trips when
+        // the exact same verified immutable release was checked moments ago. The refresh
+        // button explicitly bypasses this short cache.
+        if (!forceRefresh && cachedChannel == channel && cachedCatalog != null &&
+            cachedCatalog.length() == 1 && cachedAt > 0L &&
+            System.currentTimeMillis() - cachedAt <= 90_000L
+        ) {
+            return cachedCatalog to true
+        }
         try {
-            val active = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 18000
-                instanceFollowRedirects = false
-                useCaches = false
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                setRequestProperty("User-Agent", "HayalOS-Updater/6")
-                setRequestProperty("Cache-Control", "no-cache, no-store")
-                setRequestProperty("Pragma", "no-cache")
-                if (!cachedEtag.isNullOrBlank() && cachedCatalog?.length() == 1) {
-                    setRequestProperty("If-None-Match", cachedEtag)
+            // The moving alias is metadata only. Never download its mutable APK asset:
+            // GitHub replaces that asset by deleting and re-uploading it, which creates
+            // a short HTTP 404 window for devices checking or downloading at that moment.
+            val aliasUrl = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases/tags/$alias"
+            val aliasRelease = fetchReleaseJson(aliasUrl)
+            require(!aliasRelease.optBoolean("draft", true)) { "Güncelleme yayını henüz taslak durumda." }
+
+            val title = aliasRelease.optString("name").trim()
+            val versionMatch = Regex("^HayalOS\\s+(\\d+(?:\\.\\d+){1,3}-(?:ci|debug)\\.\\d+)$")
+                .matchEntire(title)
+                ?: throw IllegalStateException("Yayın sürüm başlığı geçersiz. Beklenen: HayalOS 4.4.0-$channel.numara")
+            val version = versionMatch.groupValues[1]
+            require(version.substringAfterLast('-').substringBefore('.') == channel) {
+                "Yayın kanalı kurulu uygulama kanalıyla eşleşmiyor."
+            }
+            val run = version.substringAfterLast('.').toLongOrNull()
+                ?: throw IllegalStateException("Yayın derleme numarası okunamadı.")
+            require(run > 0L) { "Yayın derleme numarası geçersiz." }
+
+            // Resolve the immutable, versioned release before selecting its APK.
+            // This avoids the mutable latest/latest-debug asset replacement race.
+            val versionTag = "v$version"
+            val versionedUrl = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases/tags/$versionTag"
+            val release = fetchReleaseJson(versionedUrl)
+            require(!release.optBoolean("draft", true)) { "Sürüm APK yayını henüz hazır değil." }
+            require(release.optString("tag_name") == versionTag) { "Sürüm etiketi doğrulanamadı." }
+
+            val expectedAsset = if (channel == "debug") {
+                "HayalOS-debug-4.4.0-ci.$run.apk"
+            } else {
+                "HayalOS-4.4.0-ci.$run.apk"
+            }
+            val assets = release.optJSONArray("assets") ?: JSONArray()
+            var validAsset: org.json.JSONObject? = null
+            for (index in 0 until assets.length()) {
+                val asset = assets.optJSONObject(index) ?: continue
+                val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
+                if (asset.optString("name") == expectedAsset &&
+                    asset.optString("state") == "uploaded" &&
+                    asset.optLong("size", 0L) in 1L..MAX_APK_BYTES &&
+                    digest.matches(Regex("[a-f0-9]{64}")) &&
+                    isTrustedAsset(asset.optString("browser_download_url"))
+                ) {
+                    validAsset = asset
+                    break
                 }
             }
-            try {
-                val code = active.responseCode
-                if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
-                    val unchanged = cachedCatalog
-                        ?: throw IllegalStateException("GitHub katalogı değişmedi yanıtı verdi ancak yerel doğrulanmış kayıt bulunamadı.")
-                    prefs.edit().putLong("v3_release_catalog_saved_at", System.currentTimeMillis()).apply()
-                    return unchanged to true
-                }
-                if (code == 403 || code == 429) {
-                    throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Biraz sonra tekrar dene.")
-                }
-                require(code == HttpURLConnection.HTTP_OK) {
-                    if (code == HttpURLConnection.HTTP_NOT_FOUND) "Güncelleme kanalı henüz yayınlanmamış ($alias)."
-                    else "Güncelleme kataloğu alınamadı (HTTP $code)."
-                }
-                val raw = active.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                require(raw.length in 2..MAX_CATALOG_BYTES) { "Güncelleme kataloğu boş veya beklenenden büyük." }
-                val release = org.json.JSONObject(raw)
-                require(!release.optBoolean("draft", true)) { "Güncelleme yayını henüz taslak durumda." }
-
-                val title = release.optString("name").trim()
-                val versionMatch = Regex("^HayalOS\\s+(\\d+(?:\\.\\d+){1,3}-(?:ci|debug)\\.\\d+)$")
-                    .matchEntire(title)
-                    ?: throw IllegalStateException("Yayın sürüm başlığı geçersiz. Beklenen: HayalOS 4.4.0-$channel.numara")
-                val version = versionMatch.groupValues[1]
-                require(version.substringAfterLast('-').substringBefore('.') == channel) {
-                    "Yayın kanalı kurulu uygulama kanalıyla eşleşmiyor."
-                }
-                val run = version.substringAfterLast('.').toLongOrNull()
-                    ?: throw IllegalStateException("Yayın derleme numarası okunamadı.")
-                require(run > 0L) { "Yayın derleme numarası geçersiz." }
-
-                val expectedAsset = if (channel == "debug") "HayalOS-latest-debug.apk" else "HayalOS-latest.apk"
-                val assets = release.optJSONArray("assets") ?: org.json.JSONArray()
-                var validAsset: org.json.JSONObject? = null
-                for (index in 0 until assets.length()) {
-                    val asset = assets.optJSONObject(index) ?: continue
-                    val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
-                    if (asset.optString("name") == expectedAsset &&
-                        asset.optString("state") == "uploaded" &&
-                        asset.optLong("size", 0L) in 1L..MAX_APK_BYTES &&
-                        digest.matches(Regex("[a-f0-9]{64}")) &&
-                        isTrustedAsset(asset.optString("browser_download_url"))
-                    ) {
-                        validAsset = asset
-                        break
-                    }
-                }
-                require(validAsset != null) { "Güncel APK dosyası eksik veya SHA-256 bilgisi geçersiz." }
-                val pageUrl = release.optString("html_url")
-                require(isTrustedReleasePage(pageUrl)) { "Güncelleme yayın adresi güvenilir değil." }
-
-                // Normalize the fixed alias into the same versioned release shape consumed by
-                // the UI, version comparator, history and verified downloader.
-                release.put("tag_name", "v$version")
-                release.put("assets", org.json.JSONArray().put(validAsset))
-                val normalized = org.json.JSONArray().put(release)
-                prefs.edit()
-                    .putString("v3_release_catalog", normalized.toString())
-                    .putString("v3_release_catalog_channel", channel)
-                    .putString("v3_release_catalog_etag_$channel", active.getHeaderField("ETag").orEmpty())
-                    .putLong("v3_release_catalog_saved_at", System.currentTimeMillis())
-                    .apply()
-                return normalized to false
-            } finally {
-                active.disconnect()
+            require(validAsset != null) {
+                "Sürüm APK dosyası henüz yüklenmemiş veya SHA-256 bilgisi geçersiz. Biraz sonra tekrar dene."
             }
+            val pageUrl = release.optString("html_url")
+            require(isTrustedReleasePage(pageUrl)) { "Güncelleme yayın adresi güvenilir değil." }
+
+            release.put("assets", JSONArray().put(validAsset))
+            val normalized = JSONArray().put(release)
+            prefs.edit()
+                .putString("v4_release_catalog", normalized.toString())
+                .putString("v4_release_catalog_channel", channel)
+                .putLong("v4_release_catalog_saved_at", System.currentTimeMillis())
+                .apply()
+            return normalized to false
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            val cached = prefs.getString("v3_release_catalog", null)
-            val cachedChannel = prefs.getString("v3_release_catalog_channel", "")
-            val savedAt = prefs.getLong("v3_release_catalog_saved_at", 0L)
-            if (cachedChannel == channel && isFreshCache(cached, savedAt)) {
-                val parsed = runCatching { JSONArray(cached.orEmpty()) }.getOrNull()
-                if (parsed != null && parsed.length() == 1) {
+            // A previously verified immutable release URL remains usable during
+            // temporary GitHub API outages; it is never the mutable "latest" asset.
+            val savedAt = prefs.getLong("v4_release_catalog_saved_at", 0L)
+            if (cachedChannel == channel && isFreshCache(cachedRaw, savedAt)) {
+                if (cachedCatalog != null && cachedCatalog.length() == 1) {
                     prefs.edit().putString(
                         "last_check_message",
-                        "GitHub'a ulaşılamadı; son doğrulanmış $alias kataloğu kullanılıyor."
+                        "GitHub'a ulaşılamadı; son doğrulanmış sürüm kataloğu kullanılıyor."
                     ).apply()
-                    return parsed to true
+                    return cachedCatalog to true
                 }
             }
             throw error
+        }
+    }
+
+    private fun fetchReleaseJson(endpoint: String): org.json.JSONObject {
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000
+            readTimeout = 18000
+            instanceFollowRedirects = false
+            useCaches = false
+            requestMethod = "GET"
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            setRequestProperty("User-Agent", "HayalOS-Updater/7")
+            setRequestProperty("Cache-Control", "no-cache, no-store")
+            setRequestProperty("Pragma", "no-cache")
+        }
+        try {
+            val code = connection.responseCode
+            if (code == 403 || code == 429) {
+                throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Biraz sonra tekrar dene.")
+            }
+            require(code == HttpURLConnection.HTTP_OK) {
+                if (code == HttpURLConnection.HTTP_NOT_FOUND) "Yayın bulunamadı (HTTP 404): $endpoint"
+                else "Güncelleme kataloğu alınamadı (HTTP $code)."
+            }
+            val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            require(raw.length in 2..MAX_CATALOG_BYTES) { "Güncelleme kataloğu boş veya beklenenden büyük." }
+            return org.json.JSONObject(raw)
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -279,8 +299,12 @@ internal object HayalUpdateManager {
 
     private fun isTrustedAsset(raw: String): Boolean {
         val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
-        return uri.scheme == "https" && uri.host.equals("github.com", true) &&
-            uri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/download/")
+        if (uri.scheme != "https") return false
+        val path = uri.path.orEmpty()
+        return (uri.host.equals("github.com", true) &&
+            path.startsWith("/yataypak/HayalOSLauncher/releases/download/")) ||
+            (uri.host.equals("api.github.com", true) &&
+                Regex("^/repos/yataypak/HayalOSLauncher/releases/assets/[0-9]+$").matches(path))
     }
 
     private fun isTrustedReleasePage(raw: String): Boolean {
@@ -294,7 +318,10 @@ internal object HayalUpdateManager {
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "APK doğrulama bilgisi eksik." }
         val fileName = "HayalOS-${release.tag}.apk".replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val request = DownloadManager.Request(Uri.parse(release.apkUrl)).apply {
+        val useAssetApi = isTrustedAsset(release.assetApiUrl)
+        val downloadUrl = if (useAssetApi) release.assetApiUrl else release.apkUrl
+        val request = DownloadManager.Request(Uri.parse(downloadUrl)).apply {
+            if (useAssetApi) addRequestHeader("Accept", "application/octet-stream")
             setTitle(fileName)
             setDescription("HayalOS APK • ${release.tag}")
             setMimeType("application/vnd.android.package-archive")
@@ -321,13 +348,35 @@ internal object HayalUpdateManager {
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
-        try {
-            downloadToFile(release, destination, onProgress)
-        } catch (error: IllegalStateException) {
-            if (destination.length() > 0L && error.message.orEmpty().contains("HTTP 416")) {
-                destination.delete()
-                downloadToFile(release, destination, onProgress)
-            } else throw error
+        var attempt = 0
+        var useAssetApi = false
+        while (true) {
+            try {
+                val downloadRelease = if (useAssetApi) release.copy(apkUrl = release.assetApiUrl) else release
+                downloadToFile(downloadRelease, destination, onProgress)
+                return
+            } catch (error: IllegalStateException) {
+                val message = error.message.orEmpty()
+                when {
+                    message.contains("HTTP 416") && destination.length() > 0L -> {
+                        destination.delete()
+                    }
+                    message.contains("HTTP 404") && !useAssetApi && isTrustedAsset(release.assetApiUrl) -> {
+                        // Browser-download CDN can briefly return 404 while the immutable
+                        // release asset is still available through GitHub's asset API.
+                        destination.delete()
+                        useAssetApi = true
+                        attempt = 0
+                        Thread.sleep(1500L)
+                    }
+                    message.contains("HTTP 404") && attempt < 4 -> {
+                        destination.delete()
+                        Thread.sleep(2000L * (attempt + 1))
+                        attempt++
+                    }
+                    else -> throw error
+                }
+            }
         }
     }
 
@@ -341,7 +390,12 @@ internal object HayalUpdateManager {
                 readTimeout = 90000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "HayalOS-Updater/3")
-                setRequestProperty("Accept", "application/vnd.android.package-archive")
+                setRequestProperty(
+                    "Accept",
+                    if (release.apkUrl.startsWith("https://api.github.com/repos/yataypak/HayalOSLauncher/releases/assets/"))
+                        "application/octet-stream"
+                    else "application/vnd.android.package-archive"
+                )
                 setRequestProperty("Cache-Control", "no-cache")
                 if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
             }
@@ -363,7 +417,7 @@ internal object HayalUpdateManager {
                 }
             }
             val finalUri = Uri.parse(active.url.toString())
-            val allowedHosts = setOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
+            val allowedHosts = setOf("github.com", "api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
             require(finalUri.scheme == "https" && allowedHosts.any { finalUri.host.equals(it, true) }) {
                 "APK indirme güvenli olmayan bir sunucuya yönlendirildi."
             }

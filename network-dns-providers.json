@@ -1,0 +1,7 @@
+[
+  {"name":"Cloudflare","hostname":"one.one.one.one","description":"Hızlı ve gizlilik odaklı DNS-over-TLS"},
+  {"name":"Google Public DNS","hostname":"dns.google","description":"Genel amaçlı ücretsiz DNS-over-TLS"},
+  {"name":"Quad9","hostname":"dns.quad9.net","description":"Zararlı alan adlarına karşı koruma sunan DNS"},
+  {"name":"AdGuard DNS","hostname":"dns.adguard-dns.com","description":"Reklam ve izleyici filtrelemeli DNS"},
+  {"name":"Control D (ücretsiz)","hostname":"p0.freedns.controld.com","description":"Ücretsiz, filtrelemesiz DNS profili"}
+]

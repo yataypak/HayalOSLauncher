@@ -5,6 +5,9 @@ package com.hayalos.launcher
 import android.content.Context
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,6 +78,7 @@ internal fun LiveTvCinemaPlayer(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val playerLifecycleOwner = LocalLifecycleOwner.current
     val accent = LocalTheme.current.hues.a
     val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val trackSelector = remember(context) {
@@ -121,6 +125,21 @@ internal fun LiveTvCinemaPlayer(
             .setLoadControl(loadControl)
             .build()
     }
+    DisposableEffect(playerLifecycleOwner, player, secondaryPlayer) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                // Ana ve çoklu ekranın ikinci yayını birlikte susturulur.
+                runCatching { player.playWhenReady = false; player.pause() }
+                runCatching { secondaryPlayer.playWhenReady = false; secondaryPlayer.pause() }
+            }
+        }
+        playerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            playerLifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { player.playWhenReady = false; player.pause() }
+            runCatching { secondaryPlayer.playWhenReady = false; secondaryPlayer.pause() }
+        }
+    }
     var overlay by rememberSaveable { mutableStateOf(true) }
     var drawer by rememberSaveable { mutableStateOf(true) }
     var drawerSearch by rememberSaveable { mutableStateOf("") }
@@ -163,6 +182,11 @@ internal fun LiveTvCinemaPlayer(
         activity++
     }
     val favorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+    fun exitPlayerPlayback() {
+        runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
+        runCatching { secondaryPlayer.playWhenReady = false; secondaryPlayer.pause(); secondaryPlayer.stop(); secondaryPlayer.clearMediaItems() }
+        onBack()
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -231,7 +255,10 @@ internal fun LiveTvCinemaPlayer(
             overlay -> overlay = false
             miniMode -> { miniMode = false; overlay = true }
             splitMode -> { splitMode = false; secondaryPlayer.pause(); overlay = true }
-            else -> onBack()
+            else -> {
+                // Bölüm kapatıldığında her iki ses akışı da durdurulur ve kaynak bırakılır.
+                exitPlayerPlayback()
+            }
         }
     }
 
@@ -333,7 +360,7 @@ internal fun LiveTvCinemaPlayer(
                     Text("KÜÇÜK OYNATICI", color=Color.White, fontSize=15.sp, fontWeight=FontWeight.Black)
                     Spacer(Modifier.weight(1f))
                     CinemaAction("TAM EKRAN", Icons.Rounded.Fullscreen, accent) { miniMode=false; overlay=true; activity++ }
-                    CinemaAction("KAPAT", Icons.Rounded.Close, accent) { miniMode=false; onBack() }
+                    CinemaAction("KAPAT", Icons.Rounded.Close, accent) { miniMode=false; exitPlayerPlayback() }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Oynatma devam ederken içeriklere göz at", color=Color(0xFF9DAFC1), fontSize=11.sp)
@@ -493,7 +520,7 @@ internal fun LiveTvCinemaPlayer(
                         CinemaAction(if(favorite) "FAVORİDE" else "FAVORİ", if(favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
                             onFavorite(entry.id, entry.sourceId); activity++
                         }
-                        CinemaAction("GERİ", Icons.Rounded.ArrowBack, accent, onClick = onBack)
+                        CinemaAction("GERİ", Icons.Rounded.ArrowBack, accent) { exitPlayerPlayback() }
                     }
                     Spacer(Modifier.weight(1f))
                     if(entry.kind != "live" && mediaDuration > 0L) {
