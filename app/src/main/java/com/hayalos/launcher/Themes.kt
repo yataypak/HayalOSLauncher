@@ -98,6 +98,12 @@ val Themes = listOf(
     AppTheme("glass-label", "CAM ETİKET", "Ana tema görünümü ve cam efektli kategori etiketleri", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2)
 )
 
+val HayalMainDockPalette = listOf(
+    Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
+    Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
+    Color(0xFF267C9B), Color(0xFF8A315B)
+)
+
 val LocalTheme = compositionLocalOf { Themes[0] }
 val LocalGlass = compositionLocalOf { 1f }
 val LocalFocusGrow = compositionLocalOf { 1.05f }
