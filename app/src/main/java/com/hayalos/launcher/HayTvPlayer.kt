@@ -1343,6 +1343,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 )
             }
     ) {
+        val playerMaxWidth = maxWidth
         val compactPortrait = maxHeight > maxWidth
         val uiScale = (minOf(maxWidth / 360.dp, maxHeight / 200.dp)).coerceIn(.55f, 1.15f)
         val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
@@ -2259,7 +2260,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { toolsDrawer = false }.focusProperties { canFocus = false })
                 Column(
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        .width(minOf(maxWidth * .90f, (if (wide) 330.dp else 278.dp) * uiScale))
+                        .width(minOf(playerMaxWidth * .90f, (if (wide) 330.dp else 278.dp) * uiScale))
                         .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                         .background(Brush.linearGradient(listOf(Color(0xF02B1D45), Color(0xF00D1320), Color(0xF01B1630))))
                         .border(1.2.dp, HayPurpleBright.copy(.48f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
@@ -2313,7 +2314,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { libraryDialog = false }.focusProperties { canFocus = false })
                 Column(
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        .width(minOf(maxWidth * .90f, (if (wide) 390.dp else 310.dp) * uiScale))
+                        .width(minOf(playerMaxWidth * .90f, (if (wide) 390.dp else 310.dp) * uiScale))
                         .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                         .background(Brush.linearGradient(listOf(Color(0xF02B1D45), Color(0xF00D1320), Color(0xF01B1630))))
                         .border(1.2.dp, HayPurpleBright.copy(.48f), RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
@@ -3011,7 +3012,7 @@ private fun PlayerBottomIcon(
         Modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(if (focused) Brush.linearGradient(listOf(Color(0xFF7540B8), Color(0xFF34204F))) else Color.White.copy(.055f))
+            .background(Brush.linearGradient(if (focused) listOf(Color(0xFF7540B8), Color(0xFF34204F)) else listOf(Color.White.copy(.055f), Color.White.copy(.055f))))
             .border(if (focused) 1.3.dp else .6.dp,
                 if (focused) Color.White else HayPurpleBright.copy(.18f), shape)
             .clickable(onClick = onClick)
