@@ -1471,8 +1471,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .width(if (wide) 32.dp else 24.dp)
                 .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
                 .clip(RoundedCornerShape(0.dp))
-                .background(Color(0xDD171522))
-                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(0.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xF02A1B43), Color(0xE50D1220), Color(0xF01C1630))))
+                .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) Color.White else HayPurpleBright.copy(.38f), RoundedCornerShape(0.dp))
                 .onFocusChanged { toolsHandleFocused = it.isFocused }
                 .clickable { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
                 .focusable(),
@@ -1494,8 +1494,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .width(if (wide) 32.dp else 24.dp)
                 .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
                 .clip(RoundedCornerShape(0.dp))
-                .background(Color(0xDD171522))
-                .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(0.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xF02A1B43), Color(0xE50D1220), Color(0xF01C1630))))
+                .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) Color.White else HayPurpleBright.copy(.38f), RoundedCornerShape(0.dp))
                 .onFocusChanged { libraryHandleFocused = it.isFocused }
                 .clickable { controlsVisible = true; libraryDialog = true }
                 .focusable(),
@@ -1584,7 +1584,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     else Modifier.width((maxWidth * 0.43f).coerceAtLeast(300.dp))
                 )
                 .padding(top = maxHeight * 0.035f + topBarHeight * 0.12f)
-                .height(modeRowHeight.coerceAtLeast(46.dp))
+                .height(modeRowHeight.coerceAtLeast(46.dp * uiScale))
                 .clip(RoundedCornerShape(16.dp))
                 .background(Brush.horizontalGradient(listOf(Color(0xF01B142B), Color(0xE50D1422), Color(0xF01B142B))))
                 .border(1.dp, HayPurpleBright.copy(.58f), RoundedCornerShape(16.dp))
@@ -2836,9 +2836,11 @@ private fun MediaModePill(
     Row(
         modifier.then(Modifier.onFocusChanged { remoteFocused = it.isFocused })
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected || remoteFocused) Brush.horizontalGradient(listOf(Color(0xFF394C61), Color(0xFF202B3B))) else Brush.horizontalGradient(listOf(Color(0x00131620), Color(0x00131620))))
-            .border(if (remoteFocused) 2.dp else if (selected) 1.dp else 0.dp,
-                if (remoteFocused) Color.White else if (selected) Color.White.copy(.38f) else Color.Transparent, RoundedCornerShape(14.dp))
+            .background(if (selected || remoteFocused)
+                Brush.horizontalGradient(listOf(Color(0xFF7839C8), Color(0xFF35245E), Color(0xFF1B1C31)))
+            else Brush.horizontalGradient(listOf(Color(0x222B2140), Color(0x10131826))))
+            .border(if (remoteFocused) 2.dp else if (selected) 1.4.dp else .7.dp,
+                if (remoteFocused) Color.White else if (selected) HayPurpleBright.copy(.9f) else Color.White.copy(.10f), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .focusable(enabled = enabled)
             .padding(horizontal = if (wide) 18.dp else 12.dp, vertical = 5.dp),
@@ -2938,9 +2940,10 @@ private fun PlayerTransportButton(
         Modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(if (focused) HayPurple.copy(alpha = .32f) else Color.Transparent)
-            .border(if (focused) 1.6.dp else 0.dp,
-                if (focused) Color.White else Color.Transparent, shape)
+            .background(if (focused) Brush.linearGradient(listOf(Color(0xFF7540B8), Color(0xFF34204F)))
+                else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
+            .border(if (focused) 1.6.dp else .6.dp,
+                if (focused) Color.White else Color.White.copy(.10f), shape)
             .clickable(onClick = onClick)
             .focusable(),
         contentAlignment = Alignment.Center
@@ -3005,9 +3008,9 @@ private fun PlayerBottomIcon(
         Modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(if (focused) HayPurple.copy(alpha = .34f) else Color.Transparent)
-            .border(if (focused) 1.3.dp else 0.dp,
-                if (focused) Color.White else Color.Transparent, shape)
+            .background(if (focused) Brush.linearGradient(listOf(Color(0xFF7540B8), Color(0xFF34204F))) else Color.White.copy(.055f))
+            .border(if (focused) 1.3.dp else .6.dp,
+                if (focused) Color.White else HayPurpleBright.copy(.18f), shape)
             .clickable(onClick = onClick)
             .focusable(),
         contentAlignment = Alignment.Center
