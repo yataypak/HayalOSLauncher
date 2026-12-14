@@ -97,7 +97,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Offset
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -112,6 +112,165 @@ import com.hayalos.launcher.service.HayalNotificationListener
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+object WeatherAppearancePrefs {
+    val enabled = androidx.compose.runtime.mutableStateOf(true)
+    val style = mutableIntStateOf(1) // 0 soft, 1 vivid, 2 cinematic
+    val color = mutableIntStateOf(0) // 0 automatic, 1 gold, 2 ice, 3 violet, 4 green, 5 coral
+    val intensity = mutableIntStateOf(1)
+    private var loaded = false
+    fun load(context: android.content.Context) {
+        if (loaded) return
+        val p = context.getSharedPreferences("hayalos_weather_appearance", 0)
+        enabled.value = p.getBoolean("enabled", true)
+        style.intValue = p.getInt("style", 1).coerceIn(0, 2)
+        color.intValue = p.getInt("color", 0).coerceIn(0, 5)
+        intensity.intValue = p.getInt("intensity", 1).coerceIn(0, 2)
+        loaded = true
+    }
+    fun set(context: android.content.Context, key: String, value: Int) {
+        when (key) {
+            "enabled" -> enabled.value = value != 0
+            "style" -> style.intValue = value.coerceIn(0, 2)
+            "color" -> color.intValue = value.coerceIn(0, 5)
+            "intensity" -> intensity.intValue = value.coerceIn(0, 2)
+        }
+        context.getSharedPreferences("hayalos_weather_appearance", 0).edit().putInt(key, value).apply()
+    }
+}
+
+@Composable
+private fun WeatherAtmosphereOverlay(code: Int?, wind: Int, modifier: Modifier = Modifier) {
+    if (!WeatherAppearancePrefs.enabled.value || code == null) return
+    val theme = LocalTheme.current
+    val phase by rememberInfiniteTransition(label = "weather-atmosphere").animateFloat(
+        0f, 1f,
+        animationSpec = infiniteRepeatable(tween(if (WeatherAppearancePrefs.style.intValue == 2) 7200 else 9800), repeatMode = RepeatMode.Restart),
+        label = "weather-atmosphere-phase"
+    )
+    val season = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)
+    val colorSet = when (WeatherAppearancePrefs.color.intValue) {
+        1 -> listOf(Color(0xFFFFD36F), Color(0xFFFFA45B), Color(0xFFFFE6A6))
+        2 -> listOf(Color(0xFF7EDBFF), Color(0xFF4E9FFF), Color(0xFFD7F5FF))
+        3 -> listOf(Color(0xFFC8A6FF), Color(0xFF8D78FF), Color(0xFFE7D7FF))
+        4 -> listOf(Color(0xFF79E0B0), Color(0xFF42B88C), Color(0xFFC4F5D8))
+        5 -> listOf(Color(0xFFFF8D83), Color(0xFFFFB0A7), Color(0xFFFFD1C8))
+        else -> when {
+            code in setOf(71, 73, 75, 77, 85, 86) -> listOf(Color(0xFFD8F4FF), Color(0xFF8BCFFF), Color(0xFFFFFFFF))
+            code in setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99) -> listOf(Color(0xFF76CFFF), Color(0xFF4D9EFF), Color(0xFFB5E8FF))
+            season in 2..4 -> listOf(Color(0xFFFFB7D2), Color(0xFFFFD1A8), Color(0xFFE5B5FF))
+            season in 8..10 -> listOf(Color(0xFFFFB45E), Color(0xFFE77B43), Color(0xFFFFD36F))
+            else -> listOf(theme.hues.a, theme.hues.b, theme.hues.c)
+        }
+    }
+    val rain = code in setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)
+    val snow = code in setOf(71, 73, 75, 77, 85, 86)
+    val hail = code in setOf(96, 99)
+    val cloudy = code in setOf(2, 3, 45, 48)
+    val sunny = code == 0 || code == 1
+    val windy = wind >= 25 || code in setOf(45, 48)
+    val strength = listOf(.09f, .15f, .23f)[WeatherAppearancePrefs.intensity.intValue]
+    val particles = listOf(16, 26, 38)[WeatherAppearancePrefs.style.intValue]
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        if (sunny) {
+            drawCircle(
+                brush = Brush.radialGradient(listOf(colorSet[0].copy(alpha = strength * .65f), Color.Transparent), center = Offset(w * .82f, h * .12f), radius = w * .42f),
+                radius = w * .42f, center = Offset(w * .82f, h * .12f)
+            )
+        }
+        if (cloudy) {
+            drawCircle(colorSet[1].copy(alpha = strength * .16f), w * .28f, Offset(w * .18f, h * .22f))
+            drawCircle(colorSet[2].copy(alpha = strength * .12f), w * .78f, Offset(w * .68f, h * .34f))
+        }
+        for (i in 0 until particles) {
+            val x = ((i * 47 + 13) % 97) / 97f * w
+            val travel = (phase + i * .173f) % 1f
+            val y = travel * h
+            when {
+                rain -> {
+                    val length = if (WeatherAppearancePrefs.style.intValue == 2) 18f else 11f
+                    drawLine(colorSet[0].copy(alpha = strength * .9f), Offset(x, y), Offset(x - length, y + length * 1.8f), if (hail) 2.4f else 1.5f, cap = StrokeCap.Round)
+                }
+                snow -> {
+                    val r = (2.0f + (i % 3) * 1.1f) * (if (WeatherAppearancePrefs.style.intValue == 2) 1.25f else 1f)
+                    drawCircle(colorSet[i % colorSet.size].copy(alpha = strength + .14f), r, Offset(x, y))
+                }
+                hail -> drawCircle(Color.White.copy(alpha = strength + .12f), 2.5f + (i % 2), Offset(x, y))
+                windy -> drawLine(colorSet[i % colorSet.size].copy(alpha = strength * .65f), Offset(x, y), Offset(x + 18f + (i % 4) * 7f, y - 2f), 1.4f, cap = StrokeCap.Round)
+                season in 2..4 -> drawCircle(colorSet[i % colorSet.size].copy(alpha = strength), 2.2f + (i % 3), Offset(x, y))
+                season in 8..10 -> {
+                    val leafX = x + kotlin.math.sin((phase * 6.28f + i).toDouble()).toFloat() * 9f
+                    drawLine(colorSet[i % colorSet.size].copy(alpha = strength), Offset(leafX, y), Offset(leafX + 5f, y + 7f), 2.4f, cap = StrokeCap.Round)
+                }
+                season in 5..7 -> drawCircle(colorSet[0].copy(alpha = strength * .4f), 1.8f + (i % 2), Offset(x, y))
+                else -> drawCircle(colorSet[0].copy(alpha = strength * .6f), 2f + (i % 2), Offset(x, y))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherAppearanceDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    WeatherAppearancePrefs.load(context)
+    val theme = LocalTheme.current
+    val colorNames = listOf("Otomatik / Mevsim", "Altın", "Buz mavisi", "Mor", "Zümrüt", "Mercan")
+    val colorValues = listOf(theme.hues.a, Color(0xFFFFD36F), Color(0xFF7EDBFF), Color(0xFFC8A6FF), Color(0xFF79E0B0), Color(0xFFFF8D83))
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.88f).widthIn(max = 720.dp).clip(RoundedCornerShape(22.dp))
+            .background(themeColor(Color(0xF0121A2E), theme)).border(1.dp, theme.hues.a.copy(alpha = .4f), RoundedCornerShape(22.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("HAVA DURUMU GÖRÜNÜMÜ", color = theme.hues.a, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    Text("Mevsime ve hava olayına göre hareketli tema efektleri", color = Ink.muted, fontSize = 9.sp)
+                }
+                FocusBox(Modifier.size(34.dp), RoundedCornerShape(9.dp), onClick = onDismiss) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else theme.hues.a) }
+                }
+            }
+            FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(10.dp), selected = WeatherAppearancePrefs.enabled.value,
+                onClick = { WeatherAppearancePrefs.set(context, "enabled", if (WeatherAppearancePrefs.enabled.value) 0 else 1) }) { focused ->
+                Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ana ekranda hava efektleri", color = if (focused) Color.White else Ink.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(if (WeatherAppearancePrefs.enabled.value) "AÇIK" else "KAPALI", color = if (WeatherAppearancePrefs.enabled.value) Color(0xFF55DDA2) else Color(0xFFFF8585), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            Text("ANİMASYON STİLİ", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Yumuşak", "Canlı", "Sinematik").forEachIndexed { index, name ->
+                    FocusBox(Modifier.weight(1f).height(36.dp), RoundedCornerShape(9.dp), selected = WeatherAppearancePrefs.style.intValue == index,
+                        onClick = { WeatherAppearancePrefs.set(context, "style", index) }) { focused ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(name, color = if (focused || WeatherAppearancePrefs.style.intValue == index) Color.White else Ink.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+            Text("EFEKT RENGİ", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                colorValues.forEachIndexed { index, color ->
+                    FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(9.dp), selected = WeatherAppearancePrefs.color.intValue == index,
+                        onClick = { WeatherAppearancePrefs.set(context, "color", index) }) { focused ->
+                        Column(Modifier.fillMaxSize().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(15.dp).clip(RoundedCornerShape(50)).background(color).border(if (focused) 2.dp else 0.dp, Color.White, RoundedCornerShape(50)))
+                            Text(if (index == 0) "Oto" else colorNames[index].take(5), color = if (focused) Color.White else Ink.muted, fontSize = 6.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Text("EFEKT YOĞUNLUĞU", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Hafif", "Dengeli", "Belirgin").forEachIndexed { index, name ->
+                    FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(9.dp), selected = WeatherAppearancePrefs.intensity.intValue == index,
+                        onClick = { WeatherAppearancePrefs.set(context, "intensity", index) }) { focused ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(name, color = if (focused || WeatherAppearancePrefs.intensity.intValue == index) Color.White else Ink.muted, fontSize = 9.sp) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * One consistent 16:9 TV home, replacing the old collection of phone-like theme layouts.
