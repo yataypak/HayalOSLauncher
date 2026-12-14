@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Text
@@ -859,8 +860,8 @@ private fun GameBackgammon(onExit: () -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassButton("Zar at", Icons.Rounded.Casino) { rollDice() }
-            GlassButton(if (whiteTurn) "Açık oyuncu" else "Koyu oyuncu", Icons.Rounded.SwapHoriz) {
+            GlassButton("Zar at", Icons.Rounded.Refresh) { rollDice() }
+            GlassButton(if (whiteTurn) "Açık oyuncu" else "Koyu oyuncu", Icons.Rounded.ArrowBack) {
                 if (dice.isNotEmpty() && used.size == dice.size) {
                     whiteTurn = !whiteTurn; dice = emptyList(); used = emptySet()
                     status = if (whiteTurn) "Açık oyuncunun sırası" else "Koyu oyuncunun sırası"
@@ -928,7 +929,7 @@ private fun GamePisti(onExit: () -> Unit) {
             message = "Kart ortaya bırakıldı"
         }
         turn = 1 - turn
-        if (handA.isEmpty() && handB.isNotEmpty()) {
+        if (handB.isNotEmpty()) {
             val rival = handB.last()
             handB = handB.dropLast(1)
             val rivalTop = pile.lastOrNull()
