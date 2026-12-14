@@ -659,7 +659,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
     if (uniqueMediaItems.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("ŞU AN İZLENENLER VE SON OYNATILANLAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             items(uniqueMediaItems, key = { "active-${it.packageName}-${it.id}" }) { item ->
                 val app = ui.apps.firstOrNull { it.pkg == item.packageName }
                 FocusBox(
@@ -716,7 +716,7 @@ private fun IptvCatalogRail(
     val hues = LocalTheme.current.hues
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(heading, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             items(entries, key = { "iptv-${it.sourceId}-${it.id}" }) { entry ->
                 FocusBox(
                     Modifier.width(if (poster) if (compact) 76.dp else 88.dp else if (compact) 94.dp else 108.dp)
@@ -898,7 +898,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     }
                 }
             } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     items(recentMobile, key = { it.id }) { item ->
                         val app = ui.apps.firstOrNull { it.pkg == item.packageName }
                         FocusBox(
@@ -1004,7 +1004,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
             )
         } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(ranked, key = { it.id }) { program ->
                     val app = ui.apps.firstOrNull { it.pkg == program.packageName }
                     FocusBox(
@@ -1189,7 +1189,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                             Text("Tümünü Gör  →", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
                         }
                         Spacer(Modifier.height(6.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)) {
+                        LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)) {
                             items(apps.take(8), key = { it.pkg }) { app ->
                                 FocusBox(
                                     Modifier.width(if (compact) 88.dp else 112.dp).height(if (compact) 62.dp else 82.dp),
@@ -1218,7 +1218,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                             Text("${videoApps.size} uygulama", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
                         }
                         Spacer(Modifier.height(6.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (videoApps.isEmpty()) item {
                                 Text("Netflix, Prime Video, YouTube, Disney+, Exxen, Hulu, Stremio, TiviMate ve diğer yüklü video uygulamaları burada görünür.", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 10.sp, modifier = Modifier.width(300.dp).padding(10.dp))
                             }
@@ -1253,7 +1253,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                 Spacer(Modifier.weight(1f))
                                 Text("Spotify • YouTube Music ve diğerleri", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
                             }
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(musicApps, key = { it.pkg }) { app ->
                                     FocusBox(Modifier.width(92.dp).height(54.dp), RoundedCornerShape(10.dp),
                                         onClick = { ui.open(app) }) { focused ->
