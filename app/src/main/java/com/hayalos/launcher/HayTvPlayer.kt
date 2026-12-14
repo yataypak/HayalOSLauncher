@@ -1545,7 +1545,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = horizontal, bottom = bottomBarHeight + channelStripHeight + categoryHeight + 8.dp)
+                .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + channelStripHeight + categoryHeight + 8.dp)
                 .height(1.dp).background(Color.White.copy(alpha = .22f))
         )
 
