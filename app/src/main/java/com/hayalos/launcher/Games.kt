@@ -116,7 +116,10 @@ private val hayalGames = listOf(
     HayalGameInfo("memory", "Hafıza Kartları", "Arcade", "1–2 oyuncu", "Eşleşen sembol çiftlerini bul.", "◈"),
     HayalGameInfo("chess", "Satranç", "TV Klasikleri", "2 oyuncu", "Kumanda veya gamepad ile satranç oyna.", "♟"),
     HayalGameInfo("checkers", "Dama", "TV Klasikleri", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉"),
-    HayalGameInfo("backgammon", "Tavla", "TV Klasikleri", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲")
+    HayalGameInfo("backgammon", "Tavla", "TV Klasikleri", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲"),
+    HayalGameInfo("retro_redox", "RedoX Retro Merkezi", "Retro Konsol", "Tek / çok oyuncu", "Arcade, NES, SNES, Sega, Atari ve daha fazlası. Ayrı retro oyun uygulamasını aç.", "👾"),
+    HayalGameInfo("retro_lemuroid", "Lemuroid Emülatör", "Retro Konsol", "Tek / çok oyuncu", "Birçok klasik konsol ve arcade sistemini gamepad ile çalıştır.", "🕹"),
+    HayalGameInfo("retro_picoplay", "PicoPlay 8-Bit Arcade", "Retro Konsol", "1 oyuncu", "8-bit PICO-8 tarzı oyunlar, kartuş mağazası ve gamepad desteği.", "🟪")
 )
 
 @Composable
@@ -158,7 +161,7 @@ fun GamesPage(onBack: () -> Unit) {
     var lastPlayedGameId by remember { mutableStateOf(gamePrefs.getString("last_played_game", "").orEmpty()) }
     val lastPlayedGame = hayalGames.firstOrNull { it.id == lastPlayedGameId }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
-    val categories = listOf("Tümü", "Favoriler", "Arcade", "TV Klasikleri")
+    val categories = listOf("Tümü", "Favoriler", "Arcade", "Retro Konsol", "TV Klasikleri")
     val visibleGames = hayalGames.filter { game ->
         (category == "Tümü" || (category == "Favoriler" && game.id in favoriteGames) || game.category == category) &&
             (query.isBlank() || game.title.contains(query, true) ||
@@ -333,6 +336,25 @@ fun GamesPage(onBack: () -> Unit) {
         }
     }
 }
+
+private fun launchRetroCompanion(context: android.content.Context, packageName: String, fallbackUrl: String) {
+    runCatching {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+        if (launchIntent != null) {
+            launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launchIntent)
+        } else {
+            val webIntent = android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(fallbackUrl)
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(webIntent)
+        }
+    }.onFailure {
+        android.widget.Toast.makeText(context, "Retro uygulaması açılamadı.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
 private fun GameTag(label: String) {
     Box(Modifier.clip(androidx.compose.foundation.shape.CutCornerShape(6.dp))
