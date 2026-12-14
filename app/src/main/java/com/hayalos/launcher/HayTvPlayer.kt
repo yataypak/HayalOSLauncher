@@ -1349,14 +1349,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
         val screenHeight = maxHeight
         val horizontal = maxWidth * 0.02f
-        val topBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 74.dp) * uiScale
+        val topBarHeight = (maxHeight * 0.07f).coerceIn(42.dp, 68.dp) * uiScale
         val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.39f
-        val infoPanelHeight = (maxHeight * 0.105f).coerceIn(58.dp, 84.dp) * uiScale
+        val infoPanelHeight = (maxHeight * 0.085f).coerceIn(48.dp, 72.dp) * uiScale
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
         val categoryHeight = (maxHeight * 0.052f).coerceIn(28.dp, 42.dp) * uiScale
-        val bottomBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 76.dp) * uiScale
-        val channelStripHeight = (maxHeight * 0.115f).coerceIn(62.dp, 94.dp) * uiScale
-        val modeRowHeight = (maxHeight * 0.072f).coerceIn(38.dp, 54.dp) * uiScale
+        val bottomBarHeight = (maxHeight * 0.07f).coerceIn(38.dp, 64.dp) * uiScale
+        val channelStripHeight = (maxHeight * 0.12f).coerceIn(62.dp, 94.dp) * uiScale
+        val modeRowHeight = (maxHeight * 0.05f).coerceIn(28.dp, 46.dp) * uiScale
         val channelCardWidth = if (wide) ((maxWidth - horizontal * 2 - 60.dp) / 12f).coerceIn(56.dp, 92.dp) else (maxWidth * 0.064f).coerceIn(64.dp, 104.dp) * uiScale
         val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp * uiScale, 48.dp * uiScale)
 
