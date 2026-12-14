@@ -153,11 +153,11 @@ private fun CompactStatusChip(
 ) {
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
-    FocusBox(Modifier.width(width).height(if (iconOnly) 18.dp else 38.dp), RoundedCornerShape(12.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.width(width).height(if (iconOnly) 18.dp else 38.dp), RoundedCornerShape(12.dp), onClick = onClick, bareSurface = glassTheme) { focused ->
         Row(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .17f), hues.b.copy(alpha = .12f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current), if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))))
+                .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current), if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current)))))
                 .padding(horizontal = if (iconOnly) 0.dp else 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -177,10 +177,10 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
     val days = weather?.days.orEmpty().take(5)
     val glassTheme = LocalTheme.current.id == "glass-label"
     val hues = LocalTheme.current.hues
-    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), onClick = onClick, bareSurface = glassTheme) { focused ->
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .13f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
+                .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A)))))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -382,13 +382,12 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         CompactStatusChip(fxLabel, fxValue, widths[1], iconOnly = ultraCompact, onClick = { showMarketDialog = true }) { focused ->
             Text("₿ Au Ξ ▥", color = hues.a, fontSize = if (ultraCompact) 6.sp else if (narrow) 7.sp else 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
-        FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 36.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }) { focused ->
+        FocusBox(Modifier.width(if (ultraCompact) 96.dp else if (narrow) 112.dp else if (compact) 152.dp else 182.dp).height(if (ultraCompact) 36.dp else 38.dp), RoundedCornerShape(10.dp), onClick = { ui.go("prayer_settings") }, bareSurface = glassTheme) { focused ->
             val todayPrayerTimes = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
             val imsakTime = todayPrayerTimes.firstOrNull { it.name == "İmsak" }?.millis
             var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
             Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                .background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A))
-                
+                .then(if (glassTheme) Modifier else Modifier.background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A)))
                 .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("☪", color = hues.a, fontSize = if (ultraCompact) 12.sp else 17.sp, fontWeight = FontWeight.Bold)
@@ -398,8 +397,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         FocusBox(Modifier.size(if (ultraCompact) 15.dp else 18.dp), RoundedCornerShape(5.dp), onClick = {
                             adhanEnabled = !adhanEnabled
                             PrayerPrefs.setEnabled(context, adhanEnabled)
-                        }) { toggleFocused ->
-                            Box(Modifier.fillMaxSize().background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                        }, bareSurface = glassTheme) { toggleFocused ->
+                            Box(Modifier.fillMaxSize().then(if (glassTheme) Modifier else Modifier.background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(5.dp))), contentAlignment = Alignment.Center) {
                                 Icon(if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, contentDescription = if (adhanEnabled) "Ezan açık" else "Ezan kapalı", tint = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), modifier = Modifier.size(4.5.dp))
                             }
                         }
@@ -409,10 +408,10 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             }
         }
         FocusBox(Modifier.width(widths[3]).height(if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp),
-            onClick = { }) { focused ->
+            onClick = { }, bareSurface = glassTheme) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                    .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A)))),
+                    .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -435,7 +434,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
                 DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
             }
-            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { showNotifications = true }) { focused ->
+            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), onClick = { showNotifications = true }, bareSurface = glassTheme) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Notifications, null,
                         tint = if (focused) Color.White else Color(0xFFFFB45F),
@@ -460,7 +459,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
         "Ses" -> Color(0xFF62DDA7)
         else -> hues.a
     }
-    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(0.dp), onClick = onClick, bareSurface = glassTheme) { focused ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label,
                 tint = if (focused) Color.White else iconTint,
@@ -1957,6 +1956,13 @@ private val HayalChannelCategoryPalette = listOf(
     Color(0xFFC13A87), Color(0xFFE27625), Color(0xFF6E4C9C), Color(0xFF398D83)
 )
 
+// Cam Etiket rafları, dock'taki uygulama kutularıyla aynı canlı renk ailesini kullanır.
+private val HayalDockAccentPalette = listOf(
+    Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
+    Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
+    Color(0xFF267C9B), Color(0xFF8A315B)
+)
+
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
     "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı")
     "series" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı", "Reality Şov", "Talk Show", "Yarışma")
@@ -2276,11 +2282,12 @@ private fun MosaicContentShelf(
                     "live" -> HayalChannelCategoryPalette
                     else -> HayalMovieCategoryPalette
                 }
-                val categoryColor = themeColor(palette[index % palette.size], LocalTheme.current)
+                val glassTheme = LocalTheme.current.id == "glass-label"
+                val categoryColor = if (glassTheme) HayalDockAccentPalette[index % HayalDockAccentPalette.size]
+                    else themeColor(palette[index % palette.size], LocalTheme.current)
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
                 val categoryWidth = (category.length * (if (compact) 6.3f else 8.0f) +
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
-                val glassTheme = LocalTheme.current.id == "glass-label"
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryShape = RoundedCornerShape(0.dp)
@@ -2288,18 +2295,11 @@ private fun MosaicContentShelf(
                     categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
                     val activeGradient = if (selected || focused) {
-                        Brush.linearGradient(listOf(
-                            categoryColor.copy(alpha = 1f),
-                            dockHues.a.copy(alpha = .96f),
-                            dockHues.b.copy(alpha = .92f),
-                            dockHues.c.copy(alpha = .86f),
-                            Color(0xF00B1420)
-                        ))
+                        Brush.linearGradient(listOf(categoryColor, categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .72f), Color(0xF00B1420)))
                     } else Brush.linearGradient(listOf(
-                        categoryColor.copy(alpha = .76f),
-                        categoryColor.copy(alpha = .52f),
-                        dockHues.a.copy(alpha = .34f),
-                        dockHues.b.copy(alpha = .28f),
+                        categoryColor.copy(alpha = .88f),
+                        categoryColor.copy(alpha = .68f),
+                        categoryColor.copy(alpha = .38f),
                         Color(0xD9101A28)
                     ))
                     Box(
@@ -2355,6 +2355,7 @@ private fun MosaicContentShelf(
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
+                    val cardAccent = HayalDockAccentPalette[index % HayalDockAccentPalette.size]
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
@@ -2362,13 +2363,14 @@ private fun MosaicContentShelf(
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current))
+                                    if (glassTheme) listOf(cardAccent.copy(alpha = .58f), Color(0xFF111B29), Color(0xFF080F1B))
+                                    else listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current))
                                 )
                             )
                             .border(
                                 if (focused) 2.dp else 1.dp,
-                                if (focused) (if (glassTheme) themeHues.a else themeColor(Color(0xFFFFD45A), LocalTheme.current))
-                                else if (glassTheme) themeHues.b.copy(alpha = .58f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
+                                if (focused) (if (glassTheme) Color.White else themeColor(Color(0xFFFFD45A), LocalTheme.current))
+                                else if (glassTheme) cardAccent.copy(alpha = .92f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
                                 RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
@@ -2379,13 +2381,13 @@ private fun MosaicContentShelf(
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
                                 val badgeColor = when {
-                                    cardLabel.contains("HABER") -> Color(0xFF66B8FF)
-                                    cardLabel.contains("BELGESEL") || cardLabel.contains("DOĞA") -> Color(0xFF65DDB0)
-                                    cardLabel.contains("DİZİ") || item.kind == "series" -> Color(0xFFC2A0FF)
-                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> Color(0xFF62E5DD)
-                                    cardLabel.contains("KLASİK") -> Color(0xFFE6B978)
-                                    cardLabel.contains("SPOR") -> Color(0xFFFF8F72)
-                                    else -> Color(0xFFFFCF78)
+                                    cardLabel.contains("HABER") -> HayalDockAccentPalette[2]
+                                    cardLabel.contains("BELGESEL") || cardLabel.contains("DOĞA") -> HayalDockAccentPalette[4]
+                                    cardLabel.contains("DİZİ") || item.kind == "series" -> HayalDockAccentPalette[6]
+                                    cardLabel.contains("KANAL") || cardLabel.contains("TV") || item.kind == "live" -> HayalDockAccentPalette[8]
+                                    cardLabel.contains("KLASİK") -> HayalDockAccentPalette[7]
+                                    cardLabel.contains("SPOR") -> HayalDockAccentPalette[0]
+                                    else -> HayalDockAccentPalette[9]
                                 }
                                 val badgeIcon = when {
                                     cardLabel.contains("HABER") -> Icons.Rounded.Movie
@@ -2462,7 +2464,7 @@ private fun HayalTopNavItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), RoundedCornerShape(9.dp), onClick = onClick) { focused ->
+    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), RoundedCornerShape(9.dp), onClick = onClick, bareSurface = LocalTheme.current.id == "glass-label") { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
         val oceanTheme = LocalTheme.current.id == "ember"
@@ -2477,7 +2479,7 @@ private fun HayalTopNavItem(
         }
         Column(
             Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                .background(
+                .then(if (glassTheme) Modifier else Modifier.background(
                     if (suStyle) Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
                     else if (themedGlass && active) Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), hues.b.copy(alpha = .20f), Color(0xE8121E2D), hues.c.copy(alpha = .13f)))
                     else if (themedGlass) Brush.verticalGradient(listOf(hues.a.copy(alpha = .10f), Color(0x22121D2B), Color.Transparent))
@@ -2485,7 +2487,7 @@ private fun HayalTopNavItem(
                         if (focused) Color(0x332C3A42) else Color(0x001A1712),
                         Color.Transparent
                     ))
-                )
+                ))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -2565,16 +2567,16 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         val glassTheme = theme.id == "glass-label"
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .background(if (glassTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .22f), Color(0xE816202C), theme.hues.b.copy(alpha = .17f))) else Brush.linearGradient(listOf(themeColor(Color(0xD91D201D), theme), themeColor(Color(0xD91D201D), theme))))
-                .border(1.dp, if (glassTheme) Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = .8f), theme.hues.b.copy(alpha = .55f), theme.hues.c.copy(alpha = .8f))) else Brush.horizontalGradient(listOf(Color.White.copy(alpha = .19f), Color.White.copy(alpha = .19f))), RoundedCornerShape(30.dp))
+                .then(if (glassTheme) Modifier else Modifier.clip(RoundedCornerShape(30.dp))
+                    .background(Brush.linearGradient(listOf(themeColor(Color(0xD91D201D), theme), themeColor(Color(0xD91D201D), theme))))
+                    .border(1.dp, Brush.horizontalGradient(listOf(Color.White.copy(alpha = .19f), Color.White.copy(alpha = .19f))), RoundedCornerShape(30.dp)))
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), RoundedCornerShape(50), onClick = { ui.go("search") }) { focused ->
+                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), RoundedCornerShape(50), onClick = { ui.go("search") }, bareSurface = glassTheme) { focused ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
                             modifier = Modifier.size(if (ultraTiny) 17.dp else 21.dp))
