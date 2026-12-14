@@ -481,17 +481,19 @@ private fun UbuntuDockAction(
     onClick: () -> Unit
 ) {
     val hues = LocalTheme.current.hues
+    val camGlass = LocalTheme.current.id == "glass-label"
+    val dockAccent = if (camGlass) HayalDockAccentPalette[(label.hashCode().ushr(1)) % HayalDockAccentPalette.size] else hues.a
     FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(13.dp), onClick = onClick) { focused ->
         val active = selected || focused
         Row(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(13.dp))
-                .background(if (active) hues.a.copy(alpha = 0.17f) else Color.Transparent)
-                .border(1.dp, if (active) hues.a.copy(alpha = 0.48f) else Color.Transparent, RoundedCornerShape(13.dp)),
+                .background(if (camGlass && active) Brush.linearGradient(listOf(dockAccent.copy(alpha = .25f), dockAccent.copy(alpha = .10f), Color.Transparent)) else if (active) hues.a.copy(alpha = 0.17f) else Color.Transparent)
+                .border(1.dp, if (active) dockAccent.copy(alpha = if (camGlass) .68f else .48f) else Color.Transparent, RoundedCornerShape(13.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp))
-                .background(if (active) hues.a else Color.Transparent))
+                 .background(if (active) dockAccent else Color.Transparent))
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -499,12 +501,12 @@ private fun UbuntuDockAction(
             ) {
                 Box(
                     Modifier.size(27.dp).clip(RoundedCornerShape(9.dp))
-                        .background(if (active) hues.a.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.055f))
-                        .border(1.dp, if (active) hues.a.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.075f), RoundedCornerShape(9.dp)),
+                        .background(if (camGlass) Brush.linearGradient(listOf(dockAccent.copy(alpha = .34f), dockAccent.copy(alpha = .16f), dockAccent.copy(alpha = .24f))) else if (active) hues.a.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.055f))
+                        .border(1.dp, if (camGlass) dockAccent.copy(alpha = .62f) else if (active) hues.a.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.075f), RoundedCornerShape(9.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, null,
-                        tint = if (active) hues.a else if (LocalTheme.current.light) themeColor(Color(0xFF455468), LocalTheme.current) else themeColor(Color(0xFFD5DFEC), LocalTheme.current),
+                        tint = if (camGlass) Color.White else if (active) hues.a else if (LocalTheme.current.light) themeColor(Color(0xFF455468), LocalTheme.current) else themeColor(Color(0xFFD5DFEC), LocalTheme.current),
                         modifier = Modifier.size(16.dp))
                 }
                 Spacer(Modifier.height(2.dp))
@@ -1958,10 +1960,11 @@ private val HayalChannelCategoryPalette = listOf(
     Color(0xFF168D83), Color(0xFF244C83), Color(0xFF8736B5), Color(0xFFE0A52E),
     Color(0xFFC13A87), Color(0xFFE27625), Color(0xFF6E4C9C), Color(0xFF398D83)
 )
-private val HayalDockAccentPalette = listOf(
-    Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
-    Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
-    Color(0xFF267C9B), Color(0xFF8A315B)
+private // Cam Etiket için mücevher tonlarında, derin ve canlı aurora paleti.
+val HayalDockAccentPalette = listOf(
+    Color(0xFFFF496C), Color(0xFFFF7A45), Color(0xFFFFC857), Color(0xFFB7F34A),
+    Color(0xFF35D6A4), Color(0xFF38D9E8), Color(0xFF4B9BFF), Color(0xFF806BFF),
+    Color(0xFFC16BFF), Color(0xFFFF65C8)
 )
 
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
@@ -2356,14 +2359,13 @@ private fun MosaicContentShelf(
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                             .background(
-                                Brush.verticalGradient(
-                                    listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current))
-                                )
+                                if (glassTheme) Brush.linearGradient(listOf(cardAccent.copy(alpha = .22f), Color(0xFF11182B), Color(0xFF080F1B), cardAccent.copy(alpha = .12f)))
+                                else Brush.verticalGradient(listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current)))
                             )
                             .border(
                                 if (focused) 2.dp else 1.dp,
                                 if (focused) (if (glassTheme) Color.White else themeColor(Color(0xFFFFD45A), LocalTheme.current))
-                                else if (glassTheme) cardAccent.copy(alpha = .92f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
+                                else if (glassTheme) cardAccent.copy(alpha = .98f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
                                 RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
@@ -2490,7 +2492,7 @@ private fun HayalTopNavItem(
         ) {
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp), contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else iconAccent,
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (glassTheme) iconAccent else if (active) Color.White else iconAccent,
                     modifier = Modifier.size(if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
