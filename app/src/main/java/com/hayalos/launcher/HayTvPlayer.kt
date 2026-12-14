@@ -1428,41 +1428,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
 
-        // Sağ üstte gerçek saat ve oynatma durumu; ölçülmeyen bitrate/FPS değeri uydurulmaz.
-        Column(
+        // Saat alanı yerine hızlı erişim: kaynak ekleme ve EPG.
+        Row(
             Modifier.align(Alignment.TopEnd)
                 .padding(end = horizontal, top = maxHeight * 0.038f),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 5.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 5.dp)) {
-                Row(
-                    Modifier.clip(CircleShape)
-                        .background(Color(0x33241A25))
-                        .border(1.dp, Color(0x66FF526C), CircleShape)
-                        .padding(horizontal = if (wide) 9.dp else 5.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box(Modifier.size(if (wide) 7.dp else 5.dp).clip(CircleShape)
-                        .background(Color(0xFFFF526C)))
-                    Text(
-                        when {
-                            !isPlaying -> "DURAKLATILDI"
-                            mediaMode == "live" || mediaMode == "radio" -> "CANLI"
-                            else -> "OYNATIYOR"
-                        },
-                        color = Color(0xFFFF6B82), fontSize = if (wide) 11.sp else 7.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1
-                    )
-                }
-                Text(playerClockText, color = Color.White,
-                    fontSize = if (wide) 21.sp else 14.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+            PlayerTopAction(Icons.Rounded.Add, "Kaynak ekle", wide) {
+                sourceCenterError = ""
+                sourceCenterVisible = true
             }
-            Text(if (isPlaying) "OYNATMA AKTİF" else "OYNATMA DURDU",
-                color = HayTextMuted, fontSize = if (wide) 9.sp else 6.sp, maxLines = 1)
+            if (mediaMode == "live") {
+                PlayerTopAction(Icons.Rounded.CalendarMonth, "EPG", wide) {
+                    epgDialog = true
+                }
+            }
         }
 
         // TOP EPG STRIP — aligned between brand and clock, matching the reference.
@@ -1700,7 +1681,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     modifier = Modifier.width(if (wide) 76.dp else 42.dp).height(24.dp),
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = HayPurpleBright, inactiveTrackColor = Color.White.copy(.24f))
                 )
-                if (compactPortrait) Spacer(Modifier.width(12.dp)) else Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(if (compactPortrait) 8.dp else 10.dp))
                 PlayerBottomControls(
                     wide = wide, modifier = Modifier.weight(1f), speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
@@ -2769,6 +2750,35 @@ private fun TopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 }
 
 @Composable
+private fun PlayerTopAction(
+    icon: ImageVector,
+    label: String,
+    wide: Boolean,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.height(if (wide) 34.dp else 27.dp)
+            .clip(shape)
+            .background(if (focused) HayPurple.copy(alpha = .42f) else Color(0xB80D101A))
+            .border(if (focused) 1.5.dp else .8.dp,
+                if (focused) Color.White else HayPurpleBright.copy(alpha = .42f), shape)
+            .clickable(onClick = onClick)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .padding(horizontal = if (wide) 11.dp else 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, label, tint = HayPurpleBright,
+            modifier = Modifier.size(if (wide) 17.dp else 14.dp))
+        Text(label, color = Color.White, fontSize = if (wide) 11.sp else 8.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
 private fun PlayerBottomControls(
     wide: Boolean,
     modifier: Modifier = Modifier,
@@ -2795,8 +2805,7 @@ private fun PlayerBottomControls(
         horizontalArrangement = Arrangement.spacedBy(if (wide) 7.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Yardımcı kontroller: yayın bilgisi ve kişisel seçimler önce, araçlar en sonda.
-        if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "TV / yayın akışı", wide, onEpg)
+        // Yardımcı kontroller: yayın bilgisi üst çubukta; alt sıra oynatma araçlarına ayrıldı.
         PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
         PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect)
         PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
