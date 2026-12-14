@@ -1572,23 +1572,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
 
         Row(
-            Modifier.align(Alignment.BottomCenter)
-                .wrapContentWidth(Alignment.CenterHorizontally)
-                .padding(bottom = bottomBarHeight + channelStripHeight + categoryHeight + 22.dp)
-                .height(modeRowHeight)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(horizontal = horizontal + if (channelRailVertical) 112.dp else 0.dp,
+                    bottom = bottomBarHeight + channelStripHeight + categoryHeight + 22.dp)
+                .height(modeRowHeight.coerceAtLeast(46.dp))
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xC9161824))
-                .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.Center,
+                .background(Color(0xD9161824))
+                .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MediaModePill("TV", Icons.Rounded.LiveTv, allEntries.count { it.kind == "live" && !hayIsRadioEntry(it) }, mediaMode == "live",
-                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) }, wide) { setMediaMode("live") }
-            Spacer(Modifier.width(if (wide) 5.dp else 2.dp))
+                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) }, wide, Modifier.weight(1f)) { setMediaMode("live") }
             MediaModePill("DİZİ", Icons.Rounded.Theaters,
                 allEntries.count { it.kind == "series" || it.kind == "episode" }, mediaMode == "series",
-                allEntries.any { it.kind == "series" || it.kind == "episode" }, wide) {
+                allEntries.any { it.kind == "series" || it.kind == "episode" }, wide, Modifier.weight(1f)) {
                 if (selectedSeries != null) {
                     channels = allEntries.filter { it.kind == "series" }
                     selectedSeries = null
@@ -1597,12 +1596,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     player.pause()
                 } else setMediaMode("series")
             }
-            Spacer(Modifier.width(if (wide) 5.dp else 2.dp))
             MediaModePill("FİLM", Icons.Rounded.Movie, allEntries.count { it.kind == "movie" }, mediaMode == "movie",
-                allEntries.any { it.kind == "movie" }, wide) { setMediaMode("movie") }
-            Spacer(Modifier.width(if (wide) 5.dp else 2.dp))
+                allEntries.any { it.kind == "movie" }, wide, Modifier.weight(1f)) { setMediaMode("movie") }
             MediaModePill("RADYO", Icons.Rounded.Radio, allEntries.count { it.kind == "live" && hayIsRadioEntry(it) }, mediaMode == "radio",
-                allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide) { setMediaMode("radio") }
+                allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide, Modifier.weight(1f)) { setMediaMode("radio") }
         }
 
         Box(
@@ -2818,11 +2815,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 @Composable
 private fun MediaModePill(
     title: String, icon: ImageVector, count: Int,
-    selected: Boolean, enabled: Boolean, wide: Boolean, onClick: () -> Unit
+    selected: Boolean, enabled: Boolean, wide: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
     var remoteFocused by remember { mutableStateOf(false) }
     Row(
-        Modifier.onFocusChanged { remoteFocused = it.isFocused }
+        modifier.then(Modifier.onFocusChanged { remoteFocused = it.isFocused })
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected || remoteFocused) Brush.horizontalGradient(listOf(Color(0xFF394C61), Color(0xFF202B3B))) else Brush.horizontalGradient(listOf(Color(0x00131620), Color(0x00131620))))
             .border(if (remoteFocused) 2.dp else if (selected) 1.dp else 0.dp,
