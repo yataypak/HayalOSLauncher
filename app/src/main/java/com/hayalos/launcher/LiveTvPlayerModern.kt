@@ -508,6 +508,7 @@ internal fun LiveTvCinemaPlayerModern(
         }
 
         HayalOSReferencePlayerChrome(
+            visible = controlsVisible && !channelPanelVisible,
             entry = entry,
             channels = channels,
             programs = programs,
@@ -839,6 +840,7 @@ internal fun LiveTvCinemaPlayerModern(
 
 @Composable
 private fun HayalOSReferencePlayerChrome(
+    visible: Boolean,
     entry: IptvEntry,
     channels: List<IptvEntry>,
     programs: List<IptvProgram>,
@@ -894,7 +896,7 @@ private fun HayalOSReferencePlayerChrome(
         else if (mediaDuration > 0L) (currentPosition.toFloat() / mediaDuration.toFloat()).coerceIn(0f, 1f) else .48f
         val remaining = if (isLiveContent && nowProgram != null) ((nowProgram.endMillis - clock).coerceAtLeast(0L) / 60000L) else 0L
 
-        AnimatedVisibility(visible = true, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().height(d(155f)).align(Alignment.TopCenter)
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .86f), Color.Transparent))))
