@@ -1165,6 +1165,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     BackHandler(onBack = ::handlePlayerBack)
 
+    var playerClockText by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
+    var playerControlsLocked by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            playerClockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            delay(30_000L)
+        }
+    }
+
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black)
             .focusRequester(playerRootFocusRequester)
@@ -1322,9 +1331,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }
                 }
             }
-            .pointerInput(mediaMode, duration) {
+            .pointerInput(mediaMode, duration, playerControlsLocked) {
                 detectTapGestures(
-                    onTap = { controlsVisible = !controlsVisible },
+                    onTap = { if (!playerControlsLocked) controlsVisible = !controlsVisible },
                     onDoubleTap = { offset ->
                         val backward = offset.x < size.width / 2f
                         if (mediaMode != "live" && mediaMode != "radio") seekBy(if (backward) -10_000L else 10_000L)
@@ -1334,20 +1343,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 )
             }
     ) {
-        val wide = maxWidth >= 900.dp
-        // Reference proportions are derived from the screen so 16:9 TVs keep the same layout.
+        val compactPortrait = maxHeight > maxWidth
+        val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
         val screenHeight = maxHeight
-        val horizontal = maxWidth * 0.015f
-        val sideRailWidth = maxWidth * 0.060f
-        val topBarHeight = maxHeight * 0.075f
-        val infoPanelWidth = maxWidth * 0.225f
-        val infoPanelHeight = maxHeight * 0.29f
-        val infoPanelAlignment = Alignment.TopStart
-        val cardHeight = screenHeight * 0.07f
+        val horizontal = maxWidth * 0.02f
+        val topBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 74.dp)
+        val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.64f
+        val infoPanelHeight = (maxHeight * 0.08f).coerceIn(44.dp, 72.dp)
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
-        val categoryHeight = if (compactLandscape) 30.dp else maxHeight * 0.068f
-        val bottomBarHeight = if (compactLandscape) 42.dp else maxHeight * 0.08f
-        val channelStripHeight = if (wide) 66.dp else if (compactLandscape) 46.dp else 54.dp
+        val categoryHeight = (maxHeight * 0.06f).coerceIn(32.dp, 54.dp)
+        val bottomBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 76.dp)
+        val channelStripHeight = (maxHeight * 0.10f).coerceIn(66.dp, 90.dp)
+        val modeRowHeight = (maxHeight * 0.055f).coerceIn(34.dp, 48.dp)
+        val channelCardWidth = (maxWidth * 0.064f).coerceIn(64.dp, 104.dp)
+        val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp, 48.dp)
 
         // Live video is always the full-screen background, never a small embedded window.
         AndroidView(
@@ -1395,29 +1404,66 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         )))
 
         if (controlsVisible) {
-        // Top navigation row — anchored exactly to the reference image.
+        // Üst sol HayalOS markası; ortadaki EPG şeridiyle çakışmayan sabit başlık.
         Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 4.dp).height(topBarHeight),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 5.dp)
+            Modifier.align(Alignment.TopStart)
+                .padding(start = horizontal, top = maxHeight * 0.035f)
+                .height(topBarHeight),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(if (wide) 48.dp else 34.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright, modifier = Modifier.size(if (wide) 48.dp else 34.dp))
-                }
-                Spacer(Modifier.width(9.dp))
-                Column(verticalArrangement = Arrangement.spacedBy((-3).dp)) {
-                    Text("HAYALOS", color = Color.White, fontSize = if (wide) 20.sp else 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                    Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f), fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                }
+            Box(Modifier.size(if (wide) 50.dp else 34.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright,
+                    modifier = Modifier.size(if (wide) 50.dp else 34.dp))
             }
+            Spacer(Modifier.width(if (wide) 9.dp else 5.dp))
+            Column(verticalArrangement = Arrangement.spacedBy((-3).dp)) {
+                Text("HAYALOS", color = Color.White,
+                    fontSize = if (wide) 24.sp else 15.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f),
+                    fontSize = if (wide) 11.sp else 7.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            }
+        }
+
+        // Sağ üstte gerçek saat ve oynatma durumu; ölçülmeyen bitrate/FPS değeri uydurulmaz.
+        Column(
+            Modifier.align(Alignment.TopEnd)
+                .padding(end = horizontal, top = maxHeight * 0.038f),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 5.dp)) {
+                Row(
+                    Modifier.clip(CircleShape)
+                        .background(Color(0x33241A25))
+                        .border(1.dp, Color(0x66FF526C), CircleShape)
+                        .padding(horizontal = if (wide) 9.dp else 5.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(Modifier.size(if (wide) 7.dp else 5.dp).clip(CircleShape)
+                        .background(Color(0xFFFF526C)))
+                    Text(if (isPlaying) "CANLI" else "DURAKLATILDI",
+                        color = Color(0xFFFF6B82), fontSize = if (wide) 11.sp else 7.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                Text(playerClockText, color = Color.White,
+                    fontSize = if (wide) 21.sp else 14.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            Text(if (isPlaying) "YAYIN AKTİF" else "OYNATMA DURDU",
+                color = HayTextMuted, fontSize = if (wide) 9.sp else 6.sp,
+                maxLines = 1)
         }
 
         // Compact tools handle sits directly above the library handle on the right edge.
         var toolsHandleFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.align(Alignment.CenterEnd).offset(y = (-88).dp).width(if (wide) 38.dp else 34.dp)
-                .height(if (wide) 84.dp else 76.dp)
+            Modifier.align(Alignment.CenterEnd).offset(y = maxHeight * -0.12f)
+                .width(if (wide) 48.dp else 36.dp)
+                .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
                 .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .background(Color(0xDD171522))
                 .border(if (toolsHandleFocused) 2.dp else 1.dp, if (toolsHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
@@ -1438,8 +1484,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         // Minimal library handle fixed to the right edge of the player.
         var libraryHandleFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.align(Alignment.CenterEnd).offset(y = (-12).dp)
-                .width(if (wide) 38.dp else 34.dp).height(if (wide) 84.dp else 76.dp)
+            Modifier.align(Alignment.CenterEnd).offset(y = maxHeight * 0.06f)
+                .width(if (wide) 48.dp else 36.dp)
+                .height((maxHeight * 0.16f).coerceIn(76.dp, 140.dp))
                 .clip(RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
                 .background(Color(0xDD171522))
                 .border(if (libraryHandleFocused) 2.dp else 1.dp, if (libraryHandleFocused) HayPurpleBright else Color.White.copy(.16f), RoundedCornerShape(topStart = 13.dp, bottomStart = 13.dp))
@@ -1460,17 +1507,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         // İnce, geniş EPG şeridi: mevcut program ve sıradaki üç program.
         Box(
             Modifier.align(Alignment.TopCenter)
-                .padding(top = 5.dp)
-                .fillMaxWidth(.70f)
-                .height(if (wide) 33.dp else 28.dp)
+                .padding(top = if (compactPortrait) maxHeight * 0.035f + topBarHeight + 8.dp else maxHeight * 0.037f)
+                .width(infoPanelWidth)
+                .height(infoPanelHeight)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xD9161723))
-                .border(1.dp, HayPurpleBright.copy(alpha = .38f), RoundedCornerShape(12.dp))
+                .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(12.dp))
                 .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = 3.dp)
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)) {
-                Box(Modifier.size(if (wide) 34.dp else 26.dp).clip(RoundedCornerShape(7.dp))
+                Box(Modifier.size(if (wide) 48.dp else 30.dp).clip(RoundedCornerShape(7.dp))
                     .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
                     val logoUrl = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
                     if (logoUrl.isNotBlank()) AsyncImage(model = logoUrl, contentDescription = currentChannel?.name,
@@ -1516,8 +1563,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + channelStripHeight + categoryHeight + 12.dp)
-                .height(if (wide) 30.dp else 25.dp),
+                .padding(
+                    start = horizontal,
+                    end = if (channelRailVertical) horizontal + (if (wide) 154.dp else 112.dp) + 8.dp else horizontal,
+                    bottom = bottomBarHeight + channelStripHeight + categoryHeight + 22.dp
+                )
+                .height(modeRowHeight)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xC9161824))
+                .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1545,14 +1600,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + channelStripHeight + categoryHeight + 8.dp)
-                .height(1.dp).background(Color.White.copy(alpha = .22f))
+                .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + channelStripHeight + categoryHeight + 17.dp)
+                .height(1.dp).background(Color.White.copy(alpha = .28f))
         )
 
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(start = horizontal, end = if (channelRailVertical) horizontal + (if (wide) 154.dp else 112.dp) + 8.dp else horizontal,
-                    bottom = bottomBarHeight + channelStripHeight + 6.dp)
+                    bottom = bottomBarHeight + channelStripHeight + 13.dp)
                 .height(categoryHeight).clip(RoundedCornerShape(24.dp))
                 .background(Color(0xE6090C14))
                 .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(24.dp))
@@ -1656,13 +1711,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             Row(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + 4.dp)
-                    .height(channelStripHeight).horizontalScroll(rememberScrollState()).focusGroup(),
+                    .height(channelStripHeight)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xB90A0C14))
+                    .border(1.dp, Color.White.copy(.13f), RoundedCornerShape(18.dp))
+                    .horizontalScroll(rememberScrollState()).focusGroup()
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 3.dp else 2.dp)
             ) {
-                IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
-                    Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
-                }
                 for (visibleIndex in visibleChannels.indices) {
                     val entry = visibleChannels[visibleIndex]
                     val absoluteIndex = firstVisibleChannel + visibleIndex
@@ -1679,20 +1736,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     scope.launch { delay(60); runCatching { itemBringIntoView.bringIntoView() } }
                                 }
                             }
-                            .width(if (wide) 54.dp else 44.dp).fillMaxHeight().shadow(if (selected || remoteFocused) 8.dp else 0.dp, RoundedCornerShape(9.dp))
+                            .width(channelCardWidth).fillMaxHeight().shadow(if (selected || remoteFocused) 8.dp else 0.dp, RoundedCornerShape(9.dp))
                             .clip(RoundedCornerShape(15.dp))
                             .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0xC90A0C12))
                             .border(if (remoteFocused) 2.dp else if (selected) 2.dp else 1.dp, if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(15.dp))
                             .onFocusChanged { remoteFocused = it.isFocused; if (it.isFocused) browseChannelIndex = absoluteIndex }
-                            .clickable { selectChannel(absoluteIndex) }.focusable().padding(3.dp),
+                            .clickable { selectChannel(absoluteIndex) }.focusable().padding(2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Box(Modifier.size(if (wide) 34.dp else 28.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(channelLogoSize).clip(RoundedCornerShape(7.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
                             if (hayChannelLogoUrl(entry).isNotBlank()) AsyncImage(model = hayChannelLogoUrl(entry), contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).padding(2.dp))
                             else Text(entry.name.trim().take(2).uppercase(Locale("tr", "TR")), color = Color.White, fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1)
                         }
-                        Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 7.sp,
+                        Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 8.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -1705,37 +1762,45 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     entry.kind == "movie" -> entry.releaseYear.ifBlank { "FİLM" }
                                     else -> "DİZİ"
                                 },
-                                color = HayTextMuted, fontSize = if (wide) 8.sp else 6.sp, fontWeight = FontWeight.Bold,
+                                color = HayTextMuted, fontSize = if (wide) 8.sp else 7.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
-                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(if (wide) 36.dp else 24.dp)) {
-                    Icon(Icons.Rounded.ChevronRight, null, tint = Color.White, modifier = Modifier.size(if (wide) 30.dp else 20.dp))
-                }
             }
         }
 
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomBarHeight)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(horizontal = horizontal)
+                .height(bottomBarHeight)
+                .clip(RoundedCornerShape(18.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xAA07080C), Color(0xF507080C))))
-                .padding(horizontal = horizontal, vertical = 3.dp),
+                .padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 3.dp)
+                .then(if (compactPortrait) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 4.dp else 2.dp)
         ) {
-            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 46.dp, 34.dp) { if (player.isPlaying) player.pause() else player.play() }
+            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp) { if (player.isPlaying) player.pause() else player.play() }
             if (mediaMode != "live" && mediaMode != "radio") {
-                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 38.dp, 28.dp) { stepChannel(-1) }
-                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 38.dp, 28.dp) { seekBy(-10_000L) }
+                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 34.dp, 26.dp) { stepChannel(-1) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 34.dp, 26.dp) { seekBy(-10_000L) }
             }
             if (mediaMode == "live" || mediaMode == "radio") {
-                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki kanal", wide, 38.dp, 28.dp) { stepChannel(-1) }
-                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri", wide, 38.dp, 28.dp) { seekBy(-10_000L) }
-                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 38.dp, 28.dp) { seekBy(10_000L) }
-                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 38.dp, 28.dp) { stepChannel(1) }
-                Spacer(Modifier.weight(1f))
-                Spacer(Modifier.weight(1f))
+                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki kanal", wide, 34.dp, 26.dp) { stepChannel(-1) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri", wide, 34.dp, 26.dp) { seekBy(-10_000L) }
+                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 34.dp, 26.dp) { seekBy(10_000L) }
+                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 34.dp, 26.dp) { stepChannel(1) }
+                Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(.20f)))
+                PlayerMuteButton(muted, wide, ::toggleMute)
+                Slider(
+                    value = volume.coerceIn(0f, 1f),
+                    onValueChange = { volume = it; muted = false; player.volume = it },
+                    modifier = Modifier.width(if (wide) 76.dp else 42.dp).height(24.dp),
+                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = HayPurpleBright, inactiveTrackColor = Color.White.copy(.24f))
+                )
+                if (compactPortrait) Spacer(Modifier.width(12.dp)) else Spacer(Modifier.weight(1f))
                 PlayerBottomControls(
                     wide = wide, modifier = Modifier, volume = volume, muted = muted, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
@@ -1764,7 +1829,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     },
                     onQuality = { openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi") },
                     onInfo = { infoDialog = true },
-                    onBack = ::handlePlayerBack,
+                    locked = playerControlsLocked,
+                    onLock = { playerControlsLocked = !playerControlsLocked },
+                    onSettings = { controlsVisible = true; toolsDrawer = true; libraryDialog = false },
                     live = mediaMode == "live"
                 )
             } else {
@@ -1777,9 +1844,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text(if (duration > 0L) "${timeLabel(position)} / ${timeLabel(duration)}" else "00:00 / --:--",
                     color = Color.White, fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.widthIn(min = if (wide) 95.dp else 48.dp), maxLines = 1)
-                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 38.dp, 28.dp) { seekBy(10_000L) }
-                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 38.dp, 28.dp) { stepChannel(1) }
-                Spacer(Modifier.weight(1f))
+                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 34.dp, 26.dp) { seekBy(10_000L) }
+                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 34.dp, 26.dp) { stepChannel(1) }
+                Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(.20f)))
+                PlayerMuteButton(muted, wide, ::toggleMute)
+                Slider(
+                    value = volume.coerceIn(0f, 1f),
+                    onValueChange = { volume = it; muted = false; player.volume = it },
+                    modifier = Modifier.width(if (wide) 76.dp else 42.dp).height(24.dp),
+                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = HayPurpleBright, inactiveTrackColor = Color.White.copy(.24f))
+                )
+                if (compactPortrait) Spacer(Modifier.width(12.dp)) else Spacer(Modifier.weight(1f))
                 PlayerBottomControls(
                     wide = wide, modifier = Modifier, volume = volume, muted = muted, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
@@ -1804,7 +1879,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             .onFailure { playbackError = "Bu yayında ayrı görüntü kalitesi seçeneği bulunmuyor." }
                     },
                     onInfo = { infoDialog = true },
-                    onBack = ::handlePlayerBack,
+                    locked = playerControlsLocked,
+                    onLock = { playerControlsLocked = !playerControlsLocked },
+                    onSettings = { controlsVisible = true; toolsDrawer = true; libraryDialog = false },
                     live = false
                 )
             }
@@ -2818,7 +2895,9 @@ private fun PlayerBottomControls(
     onSpeed: () -> Unit,
     onQuality: () -> Unit,
     onInfo: () -> Unit,
-    onBack: () -> Unit,
+    locked: Boolean,
+    onLock: () -> Unit,
+    onSettings: () -> Unit,
     live: Boolean = true
 ) {
     Row(
@@ -2826,28 +2905,19 @@ private fun PlayerBottomControls(
         horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PlayerMuteButton(muted, wide, onMute)
-        Slider(
-            value = volume.coerceIn(0f, 1f),
-            onValueChange = onVolumeChange,
-            modifier = Modifier.width(if (wide) 48.dp else 32.dp).height(24.dp),
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = HayPurpleBright,
-                inactiveTrackColor = Color.White.copy(alpha = .24f)
-            )
-        )
-        if (live) PlayerBottomIcon(Icons.Rounded.ViewQuilt, "Çoklu ekran", wide, onMultiView)
-        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
         PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect)
+        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
+        if (live) PlayerBottomIcon(Icons.Rounded.ViewQuilt, "Çoklu ekran", wide, onMultiView)
         PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
         PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
         PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
         PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
         PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
         if (live) PlayerBottomIcon(Icons.Rounded.LiveTv, "EPG yayın akışı", wide, onEpg)
+        PlayerBottomIcon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+            if (locked) "Kontrol kilidini aç" else "Kontrolleri kilitle", wide, onLock)
         PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip)
-        PlayerBottomIcon(Icons.Rounded.ArrowBack, "Geri", wide, onBack)
+        PlayerBottomIcon(Icons.Rounded.Settings, "Araçlar ve ayarlar", wide, onSettings)
     }
 }
 
@@ -2862,40 +2932,40 @@ private fun PlayerTransportButton(
 ) {
     var focused by remember { mutableStateOf(false) }
     val size = if (wide) largeSize else compactSize
-    val shape = RoundedCornerShape(9.dp)
+    val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(if (focused) Color(0xFF5D2AB5) else Color(0xCC171A25))
-            .border(if (focused) 2.2.dp else 1.dp,
-                if (focused) Color.White else Color.White.copy(.22f), shape)
+            .background(if (focused) HayPurple.copy(alpha = .32f) else Color.Transparent)
+            .border(if (focused) 1.6.dp else 0.dp,
+                if (focused) Color.White else Color.Transparent, shape)
             .clickable(onClick = onClick)
             .focusable(),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, description, tint = Color.White,
-            modifier = Modifier.size(if (wide) 25.dp else 19.dp))
+            modifier = Modifier.size(if (wide) 24.dp else 18.dp))
     }
 }
 
 @Composable
 private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(9.dp)
+    val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.size(if (wide) 34.dp else 27.dp)
+        Modifier.size(if (wide) 30.dp else 24.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(if (muted) Color(0xFFB3263A) else Color(0xFF16864A))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(.22f), shape)
+            .background(if (focused) HayPurple.copy(alpha = .32f) else Color.Transparent)
+            .border(if (focused) 1.4.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
             .clickable(onClick = onClick)
             .focusable(),
         contentAlignment = Alignment.Center
     ) {
         Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
             if (muted) "Sesi aç" else "Sesi kapat", tint = Color.White,
-            modifier = Modifier.size(if (wide) 19.dp else 15.dp))
+            modifier = Modifier.size(if (wide) 21.dp else 17.dp))
     }
 }
 
@@ -2915,7 +2985,7 @@ private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit) 
     ) {
         Icon(Icons.Rounded.Speed, "Oynatma hızı", tint = Color.White,
             modifier = Modifier.size(if (wide) 17.dp else 14.dp))
-        Text(text = speed.toString() + "x", color = Color.White,
+        Text(text = "Hız " + speed.toString() + "x", color = Color.White,
             fontSize = if (wide) 10.sp else 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
@@ -2928,21 +2998,21 @@ private fun PlayerBottomIcon(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val size = if (wide) 34.dp else 27.dp
-    val shape = RoundedCornerShape(10.dp)
+    val size = if (wide) 32.dp else 25.dp
+    val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(if (focused) HayPurple.copy(alpha = .42f) else Color.White.copy(alpha = .075f))
-            .border(if (focused) 1.3.dp else .7.dp,
-                if (focused) HayPurpleBright else Color.White.copy(alpha = .15f), shape)
+            .background(if (focused) HayPurple.copy(alpha = .34f) else Color.Transparent)
+            .border(if (focused) 1.3.dp else 0.dp,
+                if (focused) Color.White else Color.Transparent, shape)
             .clickable(onClick = onClick)
             .focusable(),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, description, tint = Color.White,
-            modifier = Modifier.size(if (wide) 19.dp else 15.dp))
+            modifier = Modifier.size(if (wide) 20.dp else 16.dp))
     }
 }
 
