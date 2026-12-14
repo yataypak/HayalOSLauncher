@@ -136,7 +136,7 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("OKEY • GELENEKSEL MASA", color = Color(0xFFE8C98D), fontSize = 10.sp,
+                Text("HAYALOS OKEY  •  ÖZEL MASA", color = Color(0xFFE8C98D), fontSize = 11.sp,
                     fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
                 Text(message, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -146,23 +146,23 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            OkeyOpponentRack("RAKİP 1", hands[1].size, false, false)
+            OkeyOpponentRack("KARŞI OYUNCU", hands[1].size, false, current == 1, "👤", 0)
         }
         if (wideLayout) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OkeyOpponentRack("RAKİP 2", hands[2].size, true, false)
-                OkeyCenterBoard(indicator, okeyNumber, discard.lastOrNull(), deck.size, ivory, Modifier.weight(1f).padding(horizontal = 7.dp))
-                OkeyOpponentRack("RAKİP 3", hands[3].size, true, false)
+                OkeyOpponentRack("SOL OYUNCU", hands[2].size, true, current == 2, "♟", 0)
+                OkeyCenterBoard(indicator, okeyNumber, discard.lastOrNull(), deck.size, ivory, Modifier.weight(1f).padding(horizontal = 7.dp), current, message)
+                OkeyOpponentRack("SAĞ OYUNCU", hands[3].size, true, current == 3, "♟", 0)
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 OkeyOpponentRack("RAKİP 2", hands[2].size, true, false)
                 OkeyOpponentRack("RAKİP 3", hands[3].size, true, false)
             }
-            OkeyCenterBoard(indicator, okeyNumber, discard.lastOrNull(), deck.size, ivory, Modifier.fillMaxWidth())
+            OkeyCenterBoard(indicator, okeyNumber, discard.lastOrNull(), deck.size, ivory, Modifier.fillMaxWidth(), current, message)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            OkeyOpponentRack("SEN", hands[0].size, false, current == 0)
+            OkeyOpponentRack("SEN • TV", hands[0].size, false, current == 0, "★", 0)
         }
 
         Column(
@@ -174,7 +174,7 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("AHŞAP ISTAKA", color = Color(0xFFFFE4B1), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                Text("SENİN ISTAKAN", color = Color(0xFFFFE4B1), fontSize = 10.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.weight(1f))
                 Text(hands[0].size.toString() + " TAŞ", color = Color(0xFFFFE4B1), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
@@ -203,6 +203,9 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
                     if (current == 0 && drawn && selected >= 0) discardTile(0, selected)
                     else message = "Önce taş çek, sonra ıstakadan atacağın taşı seç."
                 }
+                GlassButton("Taşları diz", Icons.Rounded.GridView) {
+                    if (current == 0) { hands = hands.toMutableList().also { it[0] = proOkeySort(it[0]) }; message = "Istakan renge ve sayıya göre sıralandı." }
+                }
                 GlassButton("Yeni el", Icons.Rounded.Refresh) { reset() }
             }
         }
@@ -218,7 +221,9 @@ private fun OkeyCenterBoard(
     lastDiscard: ProOkeyTile?,
     deckCount: Int,
     ivory: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentPlayer: Int,
+    turnMessage: String
 ) {
     Column(
         modifier.shadow(12.dp, RoundedCornerShape(18.dp))
@@ -245,28 +250,36 @@ private fun OkeyCenterBoard(
                 else Box(Modifier.width(34.dp).height(52.dp).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(5.dp)))
             }
         }
-        Text("KALAN TAŞ: " + deckCount, color = Color.White.copy(alpha = .75f), fontSize = 8.sp)
+        Text("KALAN TAŞ: " + deckCount + "   •   EL SIRASI: " + (currentPlayer + 1), color = Color.White.copy(alpha = .85f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF071F18).copy(alpha = .8f)).padding(horizontal = 9.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+            Text(turnMessage, color = Color(0xFFFFE2A8), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+        }
     }
 }
 
 @Composable
-private fun OkeyOpponentRack(name: String, count: Int, compact: Boolean, active: Boolean) {
+private fun OkeyOpponentRack(name: String, count: Int, compact: Boolean, active: Boolean, avatar: String, score: Int) {
     Row(
-        Modifier.clip(RoundedCornerShape(9.dp))
-            .background(if (active) Color(0xFF806035).copy(alpha = .45f) else Color(0xFF142A22))
-            .border(1.dp, if (active) Color(0xFFE8C98D) else Color.White.copy(alpha = .13f), RoundedCornerShape(9.dp))
-            .padding(horizontal = 7.dp, vertical = 5.dp),
+        Modifier.clip(RoundedCornerShape(11.dp))
+            .background(if (active) Brush.horizontalGradient(listOf(Color(0xFF72532E), Color(0xFF263B2C))) else Brush.horizontalGradient(listOf(Color(0xFF19382D), Color(0xFF10251F))))
+            .border(if (active) 1.5.dp else 1.dp, if (active) Color(0xFFFFD78D) else Color(0xFFB78B50).copy(alpha = .45f), RoundedCornerShape(11.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text(name, color = if (active) Color(0xFFE8C98D) else Color(0xFFB8C7D5), fontSize = 7.sp, fontWeight = FontWeight.Black)
+        Box(Modifier.size(if (compact) 22.dp else 27.dp).clip(RoundedCornerShape(50)).background(Color(0xFFB78B50)), contentAlignment = Alignment.Center) {
+            Text(avatar, color = Color(0xFF18251E), fontSize = 12.sp, fontWeight = FontWeight.Black)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(name, color = if (active) Color(0xFFFFD78D) else Color(0xFFE4EBDD), fontSize = if (compact) 7.sp else 8.sp, fontWeight = FontWeight.Black)
+            Text("$count taş  •  $score puan", color = Color(0xFFB9CBBB), fontSize = 6.sp)
+        }
         repeat(count.coerceIn(0, 15)) {
-            Box(Modifier.width(if (compact) 6.dp else 9.dp).height(if (compact) 17.dp else 22.dp)
+            Box(Modifier.width(if (compact) 5.dp else 7.dp).height(if (compact) 15.dp else 19.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF607B99), Color(0xFF172D45))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF7892A8), Color(0xFF172D45))))
                 .border(1.dp, Color(0xFFD5BD8B), RoundedCornerShape(3.dp)))
         }
-        Text(count.toString(), color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
     }
 }
 
