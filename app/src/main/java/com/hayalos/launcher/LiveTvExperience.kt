@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.hayalos.launcher
 
@@ -35,6 +35,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import java.util.Locale
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -294,7 +295,7 @@ internal fun LiveTvExperience(
                                             LiveChip(category.uppercase(), homeChannelGroup == category, accent) { homeChannelGroup = category }
                                         }
                                     }
-                                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    LazyColumn(Modifier.weight(1f).focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         items(homeVisibleChannels, key = { it.sourceId + "|" + it.id + "|" + it.kind + "|" + it.seriesId }) { item ->
                                             FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { onPlay(item) }) { focused ->
                                                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -378,7 +379,7 @@ internal fun LiveTvExperience(
                                         ) { showReadySourcePicker = true }
                                     }
                                 } else {
-                                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    LazyColumn(Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         items(sources, key = { it.id }) { src ->
                                             var sourceFocused by remember(src.id) { mutableStateOf(false) }
                                             Column(
@@ -549,7 +550,7 @@ internal fun LiveTvExperience(
                             if(sources.isEmpty()) "Önce Kaynak bölümünden bir IPTV kaynağı ekle." else "Bu kategori için içerik bulunamadı.",
                             if(sources.isEmpty()) "KAYNAKLARI AÇ" else null) { route=LiveRoute.SOURCES }
                         else if(route==LiveRoute.LIVE || route==LiveRoute.RADIO) {
-                            LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            LazyColumn(Modifier.weight(1f).focusRestorer(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 items(visible,key={it.sourceId+"|"+it.id+"|"+it.kind+"|"+it.seriesId}) { item ->
                                     var channelFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
                                     val current = programs.firstOrNull { p ->
@@ -591,6 +592,7 @@ internal fun LiveTvExperience(
                             }
                         } else {
                             LazyVerticalGrid(columns=GridCells.Adaptive(if(compact) 112.dp else 166.dp),
+                                modifier=Modifier.focusRestorer(),
                                 modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 gridItems(visible,key={it.sourceId+"|"+it.id}) { item ->
                                     var posterFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
@@ -822,7 +824,7 @@ internal fun LiveTvExperience(
                                     if (pluginRepoMessage.isNotBlank()) {
                                         Text(pluginRepoMessage, color = if (pluginRepoBusy) accent else Color(0xFFB9D8C8), fontSize = 8.sp, lineHeight = 12.sp)
                                     }
-                                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    LazyColumn(Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                         item {
                                             Text("ÖNERİLEN HAZIR DEPOLAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                         }
@@ -937,6 +939,7 @@ internal fun LiveTvExperience(
                                     Text("${readyItems.size} sonuç", color = mutedText, fontSize = 8.sp)
                                 }
                                 LazyVerticalGrid(
+                                    modifier = Modifier.focusRestorer(),
                                     columns = GridCells.Adaptive(if (compact) 145.dp else 218.dp),
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
                                     contentPadding = PaddingValues(3.dp),
@@ -1074,7 +1077,7 @@ internal fun LiveTvExperience(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text("Bağlantı türü", color = Color(0xFFB7C5D5), fontSize = 11.sp)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LazyRow(Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(listOf("m3u" to "M3U / M3U8", "xtream" to "Xtream", "json" to "JSON", "stremio" to "Stremio", "url" to "Tekil URL")) { pair ->
                                     LiveAction((if (sourceKind == pair.first) "✓ " else "") + pair.second, null, accent) { sourceKind = pair.first }
                                 }
