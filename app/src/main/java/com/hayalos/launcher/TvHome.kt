@@ -158,7 +158,6 @@ private fun CompactStatusChip(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .17f), hues.b.copy(alpha = .12f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current), if (focused) hues.a.copy(alpha = 0.18f) else themeColor(Color(0x99131F30), LocalTheme.current))))
-                .border(1.dp, if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .72f), hues.b.copy(alpha = if (focused) .9f else .48f), hues.c.copy(alpha = if (focused) .85f else .42f))) else Brush.horizontalGradient(listOf(if (focused) hues.a.copy(alpha = .95f) else Color.White.copy(alpha = .10f), if (focused) hues.a.copy(alpha = .95f) else Color.White.copy(alpha = .10f))), RoundedCornerShape(12.dp))
                 .padding(horizontal = if (iconOnly) 0.dp else 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -182,7 +181,6 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                 .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .13f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
-                .border(1.dp, if (glassTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .78f), hues.b.copy(alpha = .62f), hues.c.copy(alpha = .58f))) else Brush.horizontalGradient(listOf(if (focused) hues.a else Color.White.copy(alpha = .13f), if (focused) hues.a else Color.White.copy(alpha = .13f))), RoundedCornerShape(10.dp))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -253,10 +251,10 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showWeatherForecast by remember { mutableStateOf(false) }
     var selectedWeatherDays by rememberSaveable { mutableIntStateOf(5) }
     val widths = when {
-        ultraCompact -> listOf(23.dp, 23.dp, 25.dp, 24.dp)
-        narrow -> listOf(43.dp, 45.dp, 54.dp, 43.dp)
-        compact -> listOf(62.dp, 66.dp, 82.dp, 66.dp)
-        else -> listOf(76.dp, 82.dp, 98.dp, 78.dp)
+        ultraCompact -> listOf(23.dp, 28.dp, 25.dp, 24.dp)
+        narrow -> listOf(43.dp, 58.dp, 54.dp, 43.dp)
+        compact -> listOf(62.dp, 78.dp, 82.dp, 66.dp)
+        else -> listOf(76.dp, 96.dp, 98.dp, 78.dp)
     }
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
     LaunchedEffect(showWeatherForecast) {
@@ -390,7 +388,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
             Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                 .background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A))
-                .border(1.dp, if (focused) hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(10.dp))
+                
                 .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("☪", color = hues.a, fontSize = if (ultraCompact) 12.sp else 17.sp, fontWeight = FontWeight.Bold)
@@ -402,7 +400,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                             PrayerPrefs.setEnabled(context, adhanEnabled)
                         }) { toggleFocused ->
                             Box(Modifier.fillMaxSize().background(if (adhanEnabled) Color(0x332FCB83) else Color(0x33E05B66), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-                                Icon(if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, contentDescription = if (adhanEnabled) "Ezan açık" else "Ezan kapalı", tint = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), modifier = Modifier.size(13.dp))
+                                Icon(if (adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, contentDescription = if (adhanEnabled) "Ezan açık" else "Ezan kapalı", tint = if (adhanEnabled) Color(0xFF55E3A1) else Color(0xFFFF7882), modifier = Modifier.size(4.5.dp))
                             }
                         }
                     }
@@ -415,7 +413,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             Column(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                     .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .22f), hues.b.copy(alpha = .14f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) Color(0x334FC7D8) else Color(0xAA22252A), if (focused) Color(0x334FC7D8) else Color(0xAA22252A))))
-                    .border(1.dp, if (focused) hues.a else if (glassTheme) hues.b.copy(alpha = .58f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp)),
+                    
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -2477,8 +2475,6 @@ private fun HayalTopNavItem(
                         Color.Transparent
                     ))
                 )
-                .border(if (suStyle || themedGlass) 1.dp else if (focused) 1.dp else 0.dp,
-                    if (suStyle) Color(0xFF62E6D0) else if (themedGlass) (if (active) hues.a else hues.b.copy(alpha = .48f)) else Color.White.copy(alpha = .18f), RoundedCornerShape(if (oceanTheme) 16.dp else 9.dp))
                 .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -2567,16 +2563,10 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                FocusBox(Modifier.width(if (ultraTiny) 25.dp else if (compact) 76.dp else 112.dp)
-                    .height(if (ultraTiny) 34.dp else 40.dp),
-                    RoundedCornerShape(10.dp), onClick = { ui.go("search") }) { focused ->
-                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                        .background(if (glassTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .24f), theme.hues.b.copy(alpha = .15f), Color(0xDD111B28))) else Brush.linearGradient(listOf(themeColor(Color(0xAA22252A), theme), themeColor(Color(0xAA22252A), theme)))).border(1.dp, if (focused) theme.hues.a else if (glassTheme) theme.hues.b.copy(alpha = .55f) else Color.White.copy(alpha = .13f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = if (ultraTiny) 2.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center) {
+                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), RoundedCornerShape(50), onClick = { ui.go("search") }) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
-                            modifier = Modifier.size(if (ultraTiny) 15.dp else 17.dp))
-                        if (!ultraTiny) Text("Ara", color = themeColor(Color(0xFFE6E0D5), LocalTheme.current), fontSize = if (compact) 8.sp else 9.sp, maxLines = 1)
+                            modifier = Modifier.size(if (ultraTiny) 17.dp else 21.dp))
                     }
                 }
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
