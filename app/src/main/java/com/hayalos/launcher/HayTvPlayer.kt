@@ -1498,7 +1498,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         Row(
             Modifier.align(Alignment.BottomCenter)
-                .width(if (compactPortrait) maxWidth * 0.46f else maxWidth * 0.26f)
+                .width(if (compactPortrait) maxWidth * 0.96f else maxWidth * 0.54f)
                 .padding(bottom = bottomBarHeight + channelStripHeight + 12.dp)
                 .height((modeRowHeight * 0.975f).coerceAtLeast(42.dp))
                 .clip(RoundedCornerShape(16.dp))
@@ -1525,6 +1525,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 allEntries.any { it.kind == "movie" }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("movie") }
             MediaModePill("RADYO", Icons.Rounded.Radio, allEntries.count { it.kind == "live" && hayIsRadioEntry(it) }, mediaMode == "radio",
                 allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("radio") }
+            MediaModePill("FAVORİ TV", Icons.Rounded.Star,
+                allEntries.count { it.kind == "live" && !hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                mediaMode == "live" && category == "Favori TV",
+                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                wide, 0.65f, Modifier.weight(1f)) {
+                setMediaMode("live")
+                category = "Favori TV"
+            }
+            MediaModePill("FAVORİ RADYO", Icons.Rounded.Star,
+                allEntries.count { it.kind == "live" && hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                mediaMode == "radio" && category == "Favori Radyo",
+                allEntries.any { it.kind == "live" && hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                wide, 0.65f, Modifier.weight(1f)) {
+                setMediaMode("radio")
+                category = "Favori Radyo"
+            }
         }
 
         // Channel rail supports the original horizontal layout and an optional compact vertical list.
