@@ -604,7 +604,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         FocusBox(Modifier.width(clockWidth).height(if (ultraCompact && ClockAppearancePrefs.style.intValue in 10..39) 36.dp else if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme,
             onLongClick = { showClockAppearance = true }, onClick = { }) { focused ->
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))),
+                .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))),
                 contentAlignment = Alignment.Center
             ) {
                 ClockBlock(
