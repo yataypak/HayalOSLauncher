@@ -584,9 +584,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         }
                     }
                 ) { toggleFocused ->
-                    val pulseAlpha = if (prayerAlert != null && !adhanPlaying) adhanPulse else 1f
+                    val pulseAlpha = if (prayerAlert != null && !adhanEnabled && !adhanPlaying) adhanPulse else 1f
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                        .background(if (adhanPlaying) Color(0x3355DDA2) else if (prayerAlert != null) Color(0x44FF7A83).copy(alpha = pulseAlpha) else Color(0x332FCB83)),
+                        .background(if (adhanEnabled || adhanPlaying) Color(0x3355DDA2) else if (prayerAlert != null) Color(0x44FF7A83).copy(alpha = pulseAlpha) else Color(0x332FCB83)),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                             contentDescription = if (adhanPlaying) "Ezan sesini kapat" else "Ezan sesini aç",
