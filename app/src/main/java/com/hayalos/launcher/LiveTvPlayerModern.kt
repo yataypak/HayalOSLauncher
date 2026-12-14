@@ -837,8 +837,6 @@ internal fun LiveTvCinemaPlayerModern(
 }
 
 @Composable
-
-@Composable
 private fun HayalOSReferencePlayerChrome(
     visible: Boolean,
     entry: IptvEntry,
@@ -1089,6 +1087,7 @@ private fun ModernPlayerIconButton(
     }
 }
 
+@Composable
 private fun ModernPlayerAction(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
