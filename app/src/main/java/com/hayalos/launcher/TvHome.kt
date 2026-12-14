@@ -2126,9 +2126,9 @@ private fun MosaicContentShelf(
     val glassTheme = LocalTheme.current.id == "glass-label"
     val themeHues = LocalTheme.current.hues
     val shelfAccent = if (glassTheme) when (categoryType) {
-        "movie" -> themeHues.a
-        "series" -> themeHues.b
-        "live" -> themeHues.c
+        "movie" -> HayalDockAccentPalette[7]
+        "series" -> HayalDockAccentPalette[6]
+        "live" -> HayalDockAccentPalette[8]
         else -> accent
     } else when (categoryType) {
         "movie" -> Color(0xFFFFC85A)
@@ -2377,6 +2377,11 @@ private fun MosaicContentShelf(
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+                            if (glassTheme) {
+                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
+                                    cardAccent.copy(alpha = .20f), Color.Transparent, cardAccent.copy(alpha = .08f)
+                                ))))
+                            }
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
