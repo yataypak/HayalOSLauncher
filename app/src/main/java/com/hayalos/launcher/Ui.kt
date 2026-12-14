@@ -174,6 +174,7 @@ fun FocusBox(
     shape: Shape = RoundedCornerShape(16.dp),
     selected: Boolean = false,
     showFocusBorder: Boolean = true,
+    bareSurface: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     content: @Composable BoxScope.(Boolean) -> Unit
@@ -194,6 +195,7 @@ fun FocusBox(
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
     val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
     val fillBrush = when {
+        bareSurface -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
         focused -> androidx.compose.ui.graphics.Brush.linearGradient(
             listOf(h.a.copy(alpha = if (focusStyle == 1) .46f else .34f), Color(0xAA385C82), Color(0xCC34465F))
         )
@@ -227,7 +229,7 @@ fun FocusBox(
             .clip(surfaceShape)
             .background(fillBrush)
             .border(
-                if (showFocusBorder) { if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp } else 0.dp,
+                if (showFocusBorder && !bareSurface) { if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp } else 0.dp,
                 if (focused) {
                     val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
                     if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = focusBorderAlpha)
