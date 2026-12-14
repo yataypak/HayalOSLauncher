@@ -1,4 +1,5 @@
 @file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.hayalos.launcher
 
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -365,7 +367,7 @@ internal fun LiveTvCinemaPlayer(
                 Spacer(Modifier.height(12.dp))
                 Text("Oynatma devam ederken içeriklere göz at", color=Color(0xFF9DAFC1), fontSize=11.sp)
                 Spacer(Modifier.height(10.dp))
-                LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                LazyColumn(Modifier.focusRestorer(), verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     items(entries.filter { it.streamUrl.isNotBlank() && it.id != entry.id }, key={it.sourceId+"|"+it.id}) { item ->
                         Row(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(10.dp))
                             .background(Color.White.copy(alpha=.06f)).clickable { onSelect(item); miniMode=false; overlay=true }
@@ -701,7 +703,7 @@ internal fun LiveTvCinemaPlayer(
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            LazyColumn(Modifier.focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 items(drawerChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                                     val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
                                     val epgKey = channel.epgId.ifBlank { channel.name.trim() }
