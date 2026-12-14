@@ -820,7 +820,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             onDismissRequest = { remoteComboActionTarget = null },
             title = { Text("Kombinasyon komutu seç") },
             text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(availableRemoteActions) { item ->
                         GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
                             selected = advanced.remoteComboAction(pair.first, pair.second) == item.first) {
@@ -837,7 +837,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         onDismissRequest = { remoteProfileDialog = false },
         title = { Text("Kumanda modelini seç") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.heightIn(max = 420.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(remoteProfiles) { profile ->
                     GlassButton(profile.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = advanced.remoteProfile() == profile.first) {
                         advanced.setRemoteProfile(profile.first)
@@ -853,7 +853,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             onDismissRequest = { remoteActionTarget = null },
             title = { Text("Tuş komutu seç") },
             text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(availableRemoteActions) { item ->
                         GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
                             selected = when (target.second) {
