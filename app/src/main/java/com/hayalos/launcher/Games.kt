@@ -856,7 +856,10 @@ private fun GameBackgammon(onExit: () -> Unit) {
             status = "Önce bardaki pulunu oyuna sokmalısın."
             return
         }
-        if (selectedPoint < 0) {
+        if (selectedPoint == -2) {
+            val d = dice.indices.firstOrNull { it !in used && destination(-2, dice[it]) == point }
+            if (d != null) move(-2, point, d)
+        } else if (selectedPoint == -1) {
             if ((whiteTurn && count > 0) || (!whiteTurn && count < 0)) selectedPoint = point
         } else if (selectedPoint == point) selectedPoint = -1
         else {
