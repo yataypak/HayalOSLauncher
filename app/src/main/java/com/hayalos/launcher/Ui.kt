@@ -175,6 +175,7 @@ fun FocusBox(
     selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
+    bareSurface: Boolean = false,
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -193,6 +194,7 @@ fun FocusBox(
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
     val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
     val fill = when {
+        bareSurface -> Color.Transparent
         focused && focusStyle == 1 -> h.a.copy(alpha = focusAlpha)
         focused -> h.a.copy(alpha = focusAlpha * 0.48f)
         selected -> h.a.copy(alpha = 0.20f)
@@ -217,7 +219,7 @@ fun FocusBox(
             }
             .clip(surfaceShape)
             .background(fill)
-            .border(
+            .then(if (bareSurface) Modifier else Modifier.border(
                 if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp,
                 if (focused) {
                     val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
@@ -225,7 +227,7 @@ fun FocusBox(
                     else h.a.copy(alpha = focusBorderAlpha)
                 } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
-            )
+            ))
             .onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val code = n.keyCode
