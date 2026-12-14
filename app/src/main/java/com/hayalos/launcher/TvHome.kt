@@ -153,7 +153,7 @@ private fun CompactStatusChip(
 ) {
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
-    FocusBox(Modifier.width(width).height(if (iconOnly) 18.dp else 38.dp), RoundedCornerShape(12.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.width(width).height(if (iconOnly) 18.dp else 38.dp), RoundedCornerShape(12.dp), showFocusBorder = !glassTheme, onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
@@ -177,7 +177,7 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
     val days = weather?.days.orEmpty().take(5)
     val glassTheme = LocalTheme.current.id == "glass-label"
     val hues = LocalTheme.current.hues
-    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                 .background(if (glassTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = .20f), hues.b.copy(alpha = .13f), Color(0xCC111B28))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
@@ -2462,7 +2462,7 @@ private fun HayalTopNavItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), RoundedCornerShape(9.dp), onClick = onClick) { focused ->
+    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), RoundedCornerShape(9.dp), showFocusBorder = LocalTheme.current.id != "glass-label", onClick = onClick) { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
         val oceanTheme = LocalTheme.current.id == "ember"
@@ -2574,7 +2574,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), RoundedCornerShape(50), onClick = { ui.go("search") }) { focused ->
+                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), RoundedCornerShape(50), showFocusBorder = !glassTheme, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = if (focused) theme.hues.a else theme.hues.c,
                             modifier = Modifier.size(if (ultraTiny) 17.dp else 21.dp))
