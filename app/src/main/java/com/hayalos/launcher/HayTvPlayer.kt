@@ -1344,7 +1344,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
     ) {
         val compactPortrait = maxHeight > maxWidth
-        val uiScale = (minOf(maxWidth / 640.dp, maxHeight / 360.dp)).coerceIn(.55f, 1.15f)
+        val uiScale = (minOf(maxWidth / 360.dp, maxHeight / 200.dp)).coerceIn(.55f, 1.15f)
         val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
         val screenHeight = maxHeight
         val horizontal = maxWidth * 0.02f
@@ -1593,10 +1593,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             verticalAlignment = Alignment.CenterVertically
         ) {
             MediaModePill("TV", Icons.Rounded.LiveTv, allEntries.count { it.kind == "live" && !hayIsRadioEntry(it) }, mediaMode == "live",
-                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) }, wide, Modifier.weight(1f)) { setMediaMode("live") }
+                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) }, wide, uiScale, Modifier.weight(1f)) { setMediaMode("live") }
             MediaModePill("DİZİ", Icons.Rounded.Theaters,
                 allEntries.count { it.kind == "series" || it.kind == "episode" }, mediaMode == "series",
-                allEntries.any { it.kind == "series" || it.kind == "episode" }, wide, Modifier.weight(1f)) {
+                allEntries.any { it.kind == "series" || it.kind == "episode" }, wide, uiScale, Modifier.weight(1f)) {
                 if (selectedSeries != null) {
                     channels = allEntries.filter { it.kind == "series" }
                     selectedSeries = null
@@ -1606,9 +1606,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 } else setMediaMode("series")
             }
             MediaModePill("FİLM", Icons.Rounded.Movie, allEntries.count { it.kind == "movie" }, mediaMode == "movie",
-                allEntries.any { it.kind == "movie" }, wide, Modifier.weight(1f)) { setMediaMode("movie") }
+                allEntries.any { it.kind == "movie" }, wide, uiScale, Modifier.weight(1f)) { setMediaMode("movie") }
             MediaModePill("RADYO", Icons.Rounded.Radio, allEntries.count { it.kind == "live" && hayIsRadioEntry(it) }, mediaMode == "radio",
-                allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide, Modifier.weight(1f)) { setMediaMode("radio") }
+                allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide, uiScale, Modifier.weight(1f)) { setMediaMode("radio") }
         }
 
         Box(
@@ -2833,7 +2833,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 @Composable
 private fun MediaModePill(
     title: String, icon: ImageVector, count: Int,
-    selected: Boolean, enabled: Boolean, wide: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit
+    selected: Boolean, enabled: Boolean, wide: Boolean, scale: Float = 1f, modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
     var remoteFocused by remember { mutableStateOf(false) }
     Row(
@@ -2846,15 +2846,15 @@ private fun MediaModePill(
                 if (remoteFocused) Color.White else if (selected) HayPurpleBright.copy(.9f) else Color.White.copy(.10f), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .focusable(enabled = enabled)
-            .padding(horizontal = if (wide) 18.dp else 12.dp, vertical = 5.dp),
+            .padding(horizontal = (if (wide) 18.dp else 12.dp) * scale, vertical = 5.dp * scale),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 7.dp)
     ) {
-        Icon(icon, null, tint = if (enabled) Color.White else HayTextMuted.copy(.35f), modifier = Modifier.size(if (wide) 22.dp else 18.dp))
+        Icon(icon, null, tint = if (enabled) Color.White else HayTextMuted.copy(.35f), modifier = Modifier.size((if (wide) 22.dp else 18.dp) * scale))
         Text(title, color = if (enabled) Color.White else HayTextMuted.copy(.35f),
-            fontSize = if (wide) 15.sp else 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+            fontSize = (if (wide) 15.sp else 12.sp) * scale, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         Text(count.toString(), color = if (enabled) Color.White.copy(.80f) else HayTextMuted.copy(.30f),
-            fontSize = if (wide) 11.sp else 9.sp, fontWeight = FontWeight.Bold)
+            fontSize = (if (wide) 11.sp else 9.sp) * scale, fontWeight = FontWeight.Bold)
     }
 }
 
