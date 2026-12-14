@@ -1534,7 +1534,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     category = "Tümü"
                     player.pause()
                 } else setMediaMode("series")
-            }            Spacer(Modifier.width(if (wide) 5.dp else 2.dp))
+            }
+            Spacer(Modifier.width(if (wide) 5.dp else 2.dp))
             MediaModePill("FİLM", Icons.Rounded.Movie, allEntries.count { it.kind == "movie" }, mediaMode == "movie",
                 allEntries.any { it.kind == "movie" }, wide) { setMediaMode("movie") }
             Spacer(Modifier.width(if (wide) 5.dp else 2.dp))
@@ -1569,7 +1570,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             controlsVisible = true
                         }
                         .focusable()
-                        .padding(horizontal = if (wide) 14.dp else 9.dp, vertical = if (wide) 8.dp else 5.dp),
+                        .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = if (wide) 4.dp else 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -1728,6 +1729,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 38.dp, 28.dp) { seekBy(10_000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 38.dp, 28.dp) { stepChannel(1) }
                 Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
                 PlayerBottomControls(
                     wide = wide, modifier = Modifier, volume = volume, muted = muted, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
@@ -1771,6 +1773,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     modifier = Modifier.widthIn(min = if (wide) 95.dp else 48.dp), maxLines = 1)
                 PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 38.dp, 28.dp) { seekBy(10_000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 38.dp, 28.dp) { stepChannel(1) }
+                Spacer(Modifier.weight(1f))
                 PlayerBottomControls(
                     wide = wide, modifier = Modifier, volume = volume, muted = muted, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
@@ -2750,7 +2753,7 @@ private fun MediaModePill(
                 if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.14f), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .focusable(enabled = enabled)
-            .padding(horizontal = if (wide) 17.dp else 10.dp, vertical = if (wide) 7.dp else 5.dp),
+            .padding(horizontal = if (wide) 12.dp else 7.dp, vertical = if (wide) 3.dp else 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 5.dp)
     ) {
