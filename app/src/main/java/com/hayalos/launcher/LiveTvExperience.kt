@@ -592,8 +592,7 @@ internal fun LiveTvExperience(
                             }
                         } else {
                             LazyVerticalGrid(columns=GridCells.Adaptive(if(compact) 112.dp else 166.dp),
-                                modifier=Modifier.focusRestorer(),
-                                modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                modifier=Modifier.weight(1f).focusRestorer(),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 gridItems(visible,key={it.sourceId+"|"+it.id}) { item ->
                                     var posterFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
                                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
