@@ -156,8 +156,8 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                OkeyOpponentRack("RAKİP 2", hands[2].size, true, false)
-                OkeyOpponentRack("RAKİP 3", hands[3].size, true, false)
+                OkeyOpponentRack("SOL OYUNCU", hands[2].size, true, current == 2, "♟", 0)
+                OkeyOpponentRack("SAĞ OYUNCU", hands[3].size, true, current == 3, "♟", 0)
             }
             OkeyCenterBoard(indicator, okeyNumber, discard.lastOrNull(), deck.size, ivory, Modifier.fillMaxWidth(), current, message)
         }
