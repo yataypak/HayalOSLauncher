@@ -1348,8 +1348,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val screenHeight = maxHeight
         val horizontal = maxWidth * 0.02f
         val topBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 74.dp)
-        val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.64f
-        val infoPanelHeight = (maxHeight * 0.08f).coerceIn(44.dp, 72.dp)
+        val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.39f
+        val infoPanelHeight = (maxHeight * 0.105f).coerceIn(58.dp, 84.dp)
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
         val categoryHeight = (maxHeight * 0.052f).coerceIn(28.dp, 42.dp)
         val bottomBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 76.dp)
@@ -1511,8 +1511,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         // İnce, geniş EPG şeridi: mevcut program ve sıradaki üç program.
         Box(
-            Modifier.align(Alignment.TopCenter)
-                .padding(top = if (compactPortrait) maxHeight * 0.035f + topBarHeight + 8.dp else maxHeight * 0.037f)
+            Modifier.align(if (compactPortrait) Alignment.TopCenter else Alignment.CenterStart)
+                .padding(
+                    start = if (compactPortrait) 0.dp else horizontal,
+                    top = if (compactPortrait) maxHeight * 0.035f + topBarHeight + 8.dp else maxHeight * 0.17f
+                )
                 .width(infoPanelWidth)
                 .height(infoPanelHeight)
                 .clip(RoundedCornerShape(12.dp))
@@ -1572,14 +1575,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
 
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = horizontal + if (channelRailVertical) 112.dp else 0.dp,
-                    bottom = bottomBarHeight + channelStripHeight + categoryHeight + 22.dp)
+            Modifier.align(if (compactPortrait) Alignment.BottomCenter else Alignment.TopCenter)
+                .then(
+                    if (compactPortrait) Modifier.fillMaxWidth()
+                        .padding(horizontal = horizontal + if (channelRailVertical) 112.dp else 0.dp,
+                            bottom = bottomBarHeight + channelStripHeight + categoryHeight + 22.dp)
+                    else Modifier.width((maxWidth * 0.43f).coerceAtLeast(300.dp))
+                        .padding(top = maxHeight * 0.035f + topBarHeight * 0.12f)
+                )
                 .height(modeRowHeight.coerceAtLeast(46.dp))
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xD9161824))
-                .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 5.dp, vertical = 4.dp),
+                .background(Brush.horizontalGradient(listOf(Color(0xF01B142B), Color(0xE50D1422), Color(0xF01B142B))))
+                .border(1.dp, HayPurpleBright.copy(.58f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 7.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
