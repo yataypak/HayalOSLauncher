@@ -148,40 +148,10 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             OkeyOpponentRack("RAKİP 1", hands[1].size, false, false)
         }
-        @Composable
-        fun OkeyCenterBoard(modifier: Modifier = Modifier) {
-            Column(
-                modifier.shadow(12.dp, RoundedCornerShape(18.dp))
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF176044), Color(0xFF0B382D), Color(0xFF08251D))))
-                    .border(2.dp, Color(0xFFB78B50), RoundedCornerShape(18.dp))
-                    .padding(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("KEÇE MASA • OYUN ALANI", color = Color(0xFFE8C98D), fontSize = 8.sp, fontWeight = FontWeight.Black)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("GÖSTERGE", color = Color.White.copy(alpha = .7f), fontSize = 7.sp)
-                        OkeyTileFace(indicator, ivory, false, false)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("OKEY", color = Color(0xFFE8C98D), fontSize = 7.sp, fontWeight = FontWeight.Black)
-                        OkeyTileFace(ProOkeyTile(-1, indicator.color, okeyNumber), ivory, false, true)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("SON ATILAN", color = Color.White.copy(alpha = .7f), fontSize = 7.sp)
-                        discard.lastOrNull()?.let { OkeyTileFace(it, ivory, false, false) }
-                            ?: Box(Modifier.width(34.dp).height(52.dp).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(5.dp)))
-                    }
-                }
-                Text("KALAN TAŞ: " + deck.size, color = Color.White.copy(alpha = .75f), fontSize = 8.sp)
-            }
-        }
         if (wideLayout) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OkeyOpponentRack("RAKİP 2", hands[2].size, true, false)
-                OkeyCenterBoard(Modifier.weight(1f).padding(horizontal = 7.dp))
+                OkeyCenterBoard(indicator, okeyNumber, discard.lastOrNull(), deck.size, ivory, Modifier.weight(1f).padding(horizontal = 7.dp))
                 OkeyOpponentRack("RAKİP 3", hands[3].size, true, false)
             }
         } else {
@@ -189,7 +159,7 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
                 OkeyOpponentRack("RAKİP 2", hands[2].size, true, false)
                 OkeyOpponentRack("RAKİP 3", hands[3].size, true, false)
             }
-            OkeyCenterBoard(Modifier.fillMaxWidth())
+            OkeyCenterBoard(indicator, okeyNumber, discard.lastOrNull(), deck.size, ivory, Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             OkeyOpponentRack("SEN", hands[0].size, false, current == 0)
@@ -238,6 +208,44 @@ internal fun ProOkeyTable(onExit: () -> Unit) {
         }
         Text("Kumanda: taş üzerinde gezin • OK ile seç • Seçileni at düğmesiyle ıstakadan çıkar",
             color = Color(0xFFB8C7D5), fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun OkeyCenterBoard(
+    indicator: ProOkeyTile,
+    okeyNumber: Int,
+    lastDiscard: ProOkeyTile?,
+    deckCount: Int,
+    ivory: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.shadow(12.dp, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF176044), Color(0xFF0B382D), Color(0xFF08251D))))
+            .border(2.dp, Color(0xFFB78B50), RoundedCornerShape(18.dp))
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("KEÇE MASA • OYUN ALANI", color = Color(0xFFE8C98D), fontSize = 8.sp, fontWeight = FontWeight.Black)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("GÖSTERGE", color = Color.White.copy(alpha = .7f), fontSize = 7.sp)
+                OkeyTileFace(indicator, ivory, false, false)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("OKEY", color = Color(0xFFE8C98D), fontSize = 7.sp, fontWeight = FontWeight.Black)
+                OkeyTileFace(ProOkeyTile(-1, indicator.color, okeyNumber), ivory, false, true)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("SON ATILAN", color = Color.White.copy(alpha = .7f), fontSize = 7.sp)
+                if (lastDiscard != null) OkeyTileFace(lastDiscard, ivory, false, false)
+                else Box(Modifier.width(34.dp).height(52.dp).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(5.dp)))
+            }
+        }
+        Text("KALAN TAŞ: " + deckCount, color = Color.White.copy(alpha = .75f), fontSize = 8.sp)
     }
 }
 
