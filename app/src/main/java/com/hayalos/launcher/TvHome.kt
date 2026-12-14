@@ -1540,12 +1540,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     .sortedByDescending { it.timestamp }.take(100)
                 val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
                     .distinctBy { it.sourceId + "|" + it.id }
-                // Favori kanal varsa önce onları göster; favori henüz seçilmemişse
-                // cihazdaki IPTV kaynaklarının kullanılabilir kanallarını da ana sayfaya taşı.
-                // Böylece yeni kurulumda Kanallar rafı boş kalmaz.
+                // Favoriler listenin başında yer alır; raf tüm kanalları korur.
                 val favoriteIds = IptvVault.favorites(context)
-                // Favoriler listenin başında yer alır; ancak raf tüm kanalları korur.
-                // Böylece favori seçilince diğer kategorilerdeki kanallar kaybolmaz.
                 val shownLive = allLive.sortedByDescending { it.id in favoriteIds }
                 // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
                 // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
@@ -2202,6 +2198,10 @@ private fun MosaicContentShelf(
     }
     val posterRowState = rememberLazyListState()
     var focusedPosterIndex by remember(categoryType) { mutableIntStateOf(-1) }
+    LaunchedEffect(selectedCategory) {
+        focusedPosterIndex = -1
+        posterRowState.scrollToItem(0)
+    }
     LaunchedEffect(filteredEntries.size, focusedPosterIndex, categoryType) {
         if (filteredEntries.size > 1 && focusedPosterIndex < 0) {
             // Raflar 2,5 dakikada bir değişir; üç raf 45 saniye arayla sırayla ilerler.
@@ -2410,7 +2410,7 @@ private fun MosaicContentShelf(
         if (filteredEntries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
                 .background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2].copy(alpha = .10f) else themeColor(Color(0x441B2738), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
-                Text(if (entries.isEmpty() && categoryType == "live") "Favoriye eklediğin kanallar burada görünecek. Canlı TV bölümünden yıldız simgesiyle favori ekleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
+                Text(if (entries.isEmpty() && categoryType == "live") "Canlı TV kaynaklarında henüz kanal bulunamadı. Kaynaklarını kontrol edip yeniden yükleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
