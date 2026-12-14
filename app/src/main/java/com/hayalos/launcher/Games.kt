@@ -51,6 +51,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.layout.Spacer
 import kotlin.random.Random
 import android.graphics.Bitmap
@@ -208,7 +210,7 @@ fun GamesPage(onBack: () -> Unit) {
                     unfocusedBorderColor = themeColor(Color(0xFF40536A), LocalTheme.current)
                 )
             )
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusRestorer().focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 categories.forEach { item ->
                     HayalCategoryChip(item, selected = category == item, onClick = { category = item })
@@ -307,7 +309,7 @@ fun GamesPage(onBack: () -> Unit) {
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = minCardWidth),
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
