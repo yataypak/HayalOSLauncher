@@ -1357,7 +1357,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val bottomBarHeight = (maxHeight * 0.085f).coerceIn(48.dp, 76.dp) * uiScale
         val channelStripHeight = (maxHeight * 0.115f).coerceIn(62.dp, 94.dp) * uiScale
         val modeRowHeight = (maxHeight * 0.072f).coerceIn(38.dp, 54.dp) * uiScale
-        val channelCardWidth = (maxWidth * 0.064f).coerceIn(64.dp, 104.dp) * uiScale
+        val channelCardWidth = if (wide) ((maxWidth - horizontal * 2 - 60.dp) / 12f).coerceIn(56.dp, 92.dp) else (maxWidth * 0.064f).coerceIn(64.dp, 104.dp) * uiScale
         val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp * uiScale, 48.dp * uiScale)
 
         // Live video is always the full-screen background, never a small embedded window.
@@ -1511,44 +1511,39 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
 
-        // İnce, geniş EPG şeridi: mevcut program ve sıradaki üç program.
+        // TOP EPG STRIP — aligned between brand and clock, matching the reference.
         Box(
-            Modifier.align(Alignment.CenterStart)
-                .padding(
-                    start = horizontal,
-                    top = if (compactPortrait) maxHeight * 0.24f else maxHeight * 0.17f
-                )
-                .width(infoPanelWidth)
-                .height(infoPanelHeight)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Color(0xF01C1830), Color(0xD90B1422), Color(0xE51B1230))))
-                .border(1.2.dp, HayPurpleBright.copy(alpha = .62f), RoundedCornerShape(12.dp))
-                .shadow(12.dp, RoundedCornerShape(12.dp))
-                .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = 3.dp)
+            Modifier.align(Alignment.TopCenter)
+                .padding(top = maxHeight * 0.02f)
+                .width(maxWidth * 0.62f)
+                .height(topBarHeight)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xD90B101B))
+                .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(18.dp))
+                .padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 4.dp)
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 7.dp else 3.dp)) {
-                Box(Modifier.size(if (wide) 48.dp else 30.dp).clip(RoundedCornerShape(7.dp))
-                    .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)) {
+                Box(Modifier.size(if (wide) 48.dp else 30.dp).clip(CircleShape)
+                    .border(if (wide) 2.dp else 1.dp, Color(0xFFFFB72B), CircleShape)
+                    .background(Color.White.copy(.05f)), contentAlignment = Alignment.Center) {
                     val logoUrl = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
                     if (logoUrl.isNotBlank()) AsyncImage(model = logoUrl, contentDescription = currentChannel?.name,
-                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(2.dp))
-                    else Icon(if (mediaMode == "movie" || mediaMode == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
-                        null, tint = HayPurpleBright, modifier = Modifier.size(if (wide) 24.dp else 18.dp))
+                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(3.dp))
+                    else Text("24", color = Color(0xFFFFC247), fontSize = if (wide) 20.sp else 12.sp, fontWeight = FontWeight.Black)
                 }
-                Column(Modifier.width(if (wide) 112.dp else 72.dp), verticalArrangement = Arrangement.Center) {
-                    Text(currentChannel?.name ?: "İçerik seçin", color = Color.White,
-                        fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Bold,
+                Column(Modifier.width(if (wide) 120.dp else 74.dp), verticalArrangement = Arrangement.Center) {
+                    Text(currentChannel?.name ?: "24 TV", color = Color.White,
+                        fontSize = if (wide) 13.sp else 7.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (isLiveContent) "YAYIN AKIŞI" else mediaMode.uppercase(Locale.ROOT),
-                        color = HayTextMuted, fontSize = if (wide) 7.sp else 6.sp, maxLines = 1)
+                    Text("YAYIN AKIŞI", color = HayTextMuted, fontSize = if (wide) 8.sp else 5.sp, maxLines = 1)
                 }
-                if (isLiveContent) {
+                if (mediaMode == "live") {
                     Box(Modifier.width(1.dp).fillMaxHeight(.62f).background(Color.White.copy(.22f)))
                     val shownGuide = guideProgramItems.take(4)
                     repeat(4) { index ->
                         val program = shownGuide.getOrNull(index)
-                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 5.dp), verticalArrangement = Arrangement.Center) {
                             Text(
                                 when {
                                     program == null -> if (index == 0) "ŞİMDİ" else "SONRAKİ"
@@ -1556,35 +1551,72 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     else -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis))
                                 },
                                 color = if (index == 0) HayPurpleBright else HayTextMuted,
-                                fontSize = if (wide) 7.sp else 5.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                                fontSize = if (wide) 9.sp else 5.sp, fontWeight = FontWeight.Bold, maxLines = 1
                             )
                             Text(program?.title ?: if (index == 0) currentProgram?.title ?: "Program bilgisi yok" else "Program bilgisi yok",
-                                color = Color.White, fontSize = if (wide) 9.sp else 7.sp,
+                                color = Color.White, fontSize = if (wide) 12.sp else 7.sp,
                                 fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (index < 3) {
-                                // EPG sütun ayırıcıları, referanstaki ince dikey cam çizgiler.
-                            }
                         }
-                        if (index < 3) Spacer(Modifier.width(1.dp).height(26.dp).background(Color.White.copy(.18f)))
+                        if (index < 3) Spacer(Modifier.width(1.dp).height(28.dp).background(Color.White.copy(.18f)))
                     }
                 } else {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                        Text(currentChannel?.name ?: "İçerik", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(playbackError.ifBlank { currentChannel?.releaseYear ?: "HayalOS Player" }, color = HayTextMuted, fontSize = 7.sp, maxLines = 1)
+                        Text(currentChannel?.name ?: "İçerik", color = Color.White, fontSize = if (wide) 12.sp else 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(playbackError.ifBlank { currentChannel?.releaseYear ?: "HayalOS Player" }, color = HayTextMuted, fontSize = if (wide) 8.sp else 6.sp, maxLines = 1)
                     }
                 }
             }
         }
 
+        // CENTER PROGRAM PANEL — title, progress and remaining time.
+        val programProgress = when {
+            mediaMode == "live" && currentProgram != null && currentProgram.endMillis > currentProgram.startMillis ->
+                ((System.currentTimeMillis() - currentProgram.startMillis).toFloat() /
+                    (currentProgram.endMillis - currentProgram.startMillis).toFloat()).coerceIn(0f, 1f)
+            duration > 0L -> (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+            else -> 0f
+        }
+        val programRemaining = if (mediaMode == "live" && currentProgram != null)
+            ((currentProgram.endMillis - System.currentTimeMillis()).coerceAtLeast(0L) / 60000L) else 0L
         Row(
-            Modifier.align(Alignment.TopCenter)
-                .then(
-                    if (compactPortrait) Modifier.fillMaxWidth()
-                        .padding(horizontal = horizontal)
-                    else Modifier.width((maxWidth * 0.43f).coerceAtLeast(300.dp))
-                )
-                .padding(top = maxHeight * 0.035f + topBarHeight * 0.12f)
+            Modifier.align(Alignment.Center).offset(y = maxHeight * 0.095f)
+                .width(if (compactPortrait) maxWidth * 0.92f else maxWidth * 0.48f)
+                .height(infoPanelHeight)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xD909111D))
+                .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(20.dp))
+                .padding(horizontal = if (wide) 18.dp else 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(if (mediaMode == "radio") Icons.Rounded.Radio else if (mediaMode == "movie" || mediaMode == "series") Icons.Rounded.Movie else Icons.Rounded.Tv,
+                null, tint = Color.White, modifier = Modifier.size(if (wide) 26.dp else 18.dp))
+            Spacer(Modifier.width(if (wide) 14.dp else 6.dp))
+            Text(currentChannel?.name ?: "HayalOS", color = Color.White,
+                fontSize = if (wide) 15.sp else 8.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, modifier = Modifier.widthIn(max = if (wide) 120.dp else 58.dp), overflow = TextOverflow.Ellipsis)
+            Box(Modifier.padding(horizontal = if (wide) 14.dp else 5.dp).width(1.dp).height(26.dp).background(Color.White.copy(.34f)))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(currentProgram?.title ?: currentChannel?.name ?: "Yayın bilgisi bekleniyor",
+                    color = Color.White, fontSize = if (wide) 15.sp else 8.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(.22f))) {
+                    Box(Modifier.fillMaxWidth(programProgress).fillMaxHeight().clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(HayPurpleBright, Color(0xFF357FEA)))))
+                }
+            }
+            Spacer(Modifier.width(if (wide) 16.dp else 5.dp))
+            Text(
+                if (mediaMode == "live" && currentProgram != null) "Kalan: " + programRemaining + " dk"
+                else if (duration > 0L) timeLabel((duration - position).coerceAtLeast(0L)) + " kaldı" else "OYNATMA AKTİF",
+                color = Color.White, fontSize = if (wide) 12.sp else 6.sp, maxLines = 1
+            )
+        }
+
+        Row(
+            Modifier.align(Alignment.BottomCenter)
+                .width(if (compactPortrait) maxWidth * 0.92f else maxWidth * 0.52f)
+                .padding(bottom = bottomBarHeight + channelStripHeight + 12.dp)
                 .height(modeRowHeight.coerceAtLeast(46.dp * uiScale))
                 .clip(RoundedCornerShape(16.dp))
                 .background(Brush.horizontalGradient(listOf(Color(0xF01B142B), Color(0xE50D1422), Color(0xF01B142B))))
@@ -1610,55 +1642,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 allEntries.any { it.kind == "movie" }, wide, uiScale, Modifier.weight(1f)) { setMediaMode("movie") }
             MediaModePill("RADYO", Icons.Rounded.Radio, allEntries.count { it.kind == "live" && hayIsRadioEntry(it) }, mediaMode == "radio",
                 allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide, uiScale, Modifier.weight(1f)) { setMediaMode("radio") }
-        }
-
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + channelStripHeight + categoryHeight + 17.dp)
-                .height(1.dp).background(Color.White.copy(alpha = .28f))
-        )
-
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(start = horizontal, end = if (channelRailVertical) horizontal + (if (wide) 154.dp else 112.dp) + 8.dp else horizontal,
-                    bottom = bottomBarHeight + channelStripHeight + 13.dp)
-                .height(categoryHeight).clip(RoundedCornerShape(18.dp))
-                .background(Brush.horizontalGradient(listOf(Color(0xE51B142A), Color(0xD90B111D), Color(0xE51A1428))))
-                .border(1.dp, HayPurpleBright.copy(.38f), RoundedCornerShape(24.dp))
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = if (wide) 12.dp else 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)
-        ) {
-            visibleCategoryItems.forEach { item ->
-                val selected = category == item.filterKey
-                var remoteFocused by remember(item.filterKey) { mutableStateOf(false) }
-                Row(
-                    Modifier.onFocusChanged { remoteFocused = it.isFocused }
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (selected || remoteFocused) Brush.horizontalGradient(listOf(item.accent.copy(alpha = .98f), item.accent.copy(alpha = .72f))) else Brush.horizontalGradient(listOf(item.accent.copy(alpha = .16f), Color(0x22252B39))))
-                        .border(if (remoteFocused) 2.4.dp else if (selected) 1.5.dp else .9.dp, if (remoteFocused) Color.White else item.accent.copy(alpha = if (selected) .95f else .48f), RoundedCornerShape(14.dp))
-                        .clickable {
-                            // Kategori yalnızca liste filtresidir; oynatılan yayın değiştirilmez.
-                            category = item.filterKey
-                            browseChannelIndex = 0
-                            controlsVisible = true
-                        }
-                        .focusable()
-                         .padding(horizontal = if (wide) 10.dp else 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 4.dp)
-                ) {
-                    Icon(item.icon, null, tint = if (selected) Color.White else item.accent,
-                        modifier = Modifier.size(if (wide) 16.dp else 12.dp))
-                    Text(item.title, color = Color.White, fontSize = if (wide) 12.sp else 9.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-                    if (item.count > 0) {
-                        Text(item.count.toString(), color = Color.White.copy(if (selected) .95f else .58f),
-                            fontSize = if (wide) 9.sp else 7.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
         }
 
         // Channel rail supports the original horizontal layout and an optional compact vertical list.
