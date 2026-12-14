@@ -1349,7 +1349,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
         val screenHeight = maxHeight
         val horizontal = maxWidth * 0.02f
-        val topBarHeight = (maxHeight * 0.07f).coerceIn(42.dp, 68.dp) * uiScale
+        val topBarHeight = (maxHeight * 0.035f).coerceIn(25.dp, 34.dp) * uiScale
         val infoPanelWidth = if (compactPortrait) maxWidth * 0.94f else maxWidth * 0.39f
         val infoPanelHeight = (maxHeight * 0.078f).coerceIn(42.dp, 64.dp) * uiScale
         val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
@@ -1435,7 +1435,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PlayerTopAction(Icons.Rounded.Add, "Kaynak ekle", wide) {
+            PlayerTopAction(Icons.Rounded.PlaylistAdd, "Kaynaklar", wide) {
                 sourceCenterError = ""
                 sourceCenterVisible = true
             }
@@ -1450,7 +1450,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         Box(
             Modifier.align(Alignment.TopCenter)
                 .padding(top = maxHeight * 0.02f)
-                .width(minOf(maxWidth * 0.58f, maxWidth - 190.dp))
+                .width(minOf(maxWidth * 0.46f, maxWidth - 190.dp))
                 .height(topBarHeight)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xD90B101B))
@@ -1458,47 +1458,39 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 .padding(horizontal = if (wide) 12.dp else 6.dp, vertical = 4.dp)
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 4.dp)) {
-                Box(Modifier.size(if (wide) 48.dp else 30.dp).clip(CircleShape)
-                    .border(if (wide) 2.dp else 1.dp, Color(0xFFFFB72B), CircleShape)
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 6.dp)) {
+                Box(Modifier.size(if (wide) 28.dp else 20.dp).clip(CircleShape)
+                    .border(1.dp, Color(0xFFFFB72B), CircleShape)
                     .background(Color.White.copy(.05f)), contentAlignment = Alignment.Center) {
                     val logoUrl = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
                     if (logoUrl.isNotBlank()) AsyncImage(model = logoUrl, contentDescription = currentChannel?.name,
-                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(3.dp))
-                    else Text("24", color = Color(0xFFFFC247), fontSize = if (wide) 20.sp else 12.sp, fontWeight = FontWeight.Black)
-                }
-                Column(Modifier.width(if (wide) 120.dp else 74.dp), verticalArrangement = Arrangement.Center) {
-                    Text(currentChannel?.name ?: "24 TV", color = Color.White,
-                        fontSize = if (wide) 13.sp else 7.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("YAYIN AKIŞI", color = HayTextMuted, fontSize = if (wide) 8.sp else 5.sp, maxLines = 1)
+                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(2.dp))
+                    else Icon(Icons.Rounded.LiveTv, null, tint = Color(0xFFFFC247), modifier = Modifier.size(if (wide) 16.dp else 12.dp))
                 }
                 if (mediaMode == "live") {
-                    Box(Modifier.width(1.dp).fillMaxHeight(.62f).background(Color.White.copy(.22f)))
-                    val shownGuide = guideProgramItems.take(4)
-                    repeat(4) { index ->
-                        val program = shownGuide.getOrNull(index)
-                        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 5.dp), verticalArrangement = Arrangement.Center) {
-                            Text(
-                                when {
-                                    program == null -> if (index == 0) "ŞİMDİ" else "SONRAKİ"
-                                    program.startMillis <= System.currentTimeMillis() -> "ŞİMDİ"
-                                    else -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis))
-                                },
-                                color = if (index == 0) HayPurpleBright else HayTextMuted,
-                                fontSize = if (wide) 9.sp else 5.sp, fontWeight = FontWeight.Bold, maxLines = 1
-                            )
-                            Text(program?.title ?: if (index == 0) currentProgram?.title ?: "Program bilgisi yok" else "Program bilgisi yok",
-                                color = Color.White, fontSize = if (wide) 12.sp else 7.sp,
-                                fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (index < 3) Spacer(Modifier.width(1.dp).height(28.dp).background(Color.White.copy(.18f)))
+                    val nowProgram = currentProgram ?: guideProgramItems.firstOrNull()
+                    val nextProgram = guideProgramItems.firstOrNull { it.startMillis > System.currentTimeMillis() }
+                        ?: guideProgramItems.getOrNull(1)
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                        Text("ŞİMDİ", color = HayPurpleBright, fontSize = if (wide) 8.sp else 6.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(nowProgram?.title ?: "Program bilgisi yok", color = Color.White,
+                            fontSize = if (wide) 11.sp else 7.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Box(Modifier.width(1.dp).fillMaxHeight(.62f).background(Color.White.copy(.20f)))
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                        Text("SONRA", color = HayTextMuted, fontSize = if (wide) 8.sp else 6.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(nextProgram?.title ?: "Sonraki içerik yok", color = Color.White,
+                            fontSize = if (wide) 11.sp else 7.sp, fontWeight = FontWeight.Medium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                        Text(currentChannel?.name ?: "İçerik", color = Color.White, fontSize = if (wide) 12.sp else 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(playbackError.ifBlank { currentChannel?.releaseYear ?: "HayalOS Player" }, color = HayTextMuted, fontSize = if (wide) 8.sp else 6.sp, maxLines = 1)
+                        Text("ŞİMDİ", color = HayPurpleBright, fontSize = if (wide) 8.sp else 6.sp, fontWeight = FontWeight.Bold)
+                        Text(currentChannel?.name ?: "İçerik", color = Color.White,
+                            fontSize = if (wide) 11.sp else 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -1879,8 +1871,48 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     choosePlaylistFile.launch(arrayOf("application/*", "text/*", "application/zip"))
                 },
                 selectedFileUri = sourceUrl,
+                savedSources = sources,
+                activeSourceId = activeSourceId,
                 loading = sourceCenterLoading,
-                error = sourceCenterError
+                error = sourceCenterError,
+                onSelectSource = { item ->
+                    scope.launch {
+                        sourceCenterLoading = true
+                        sourceCenterError = ""
+                        runCatching {
+                            val entries = loadHayTvEntries(context, item)
+                            IptvHomeContentRepository.save(context, item, entries)
+                            programs = runCatching { loadHayTvEpg(item) }.getOrDefault(emptyList())
+                            val loaded = entries.map { it.copy(sourceId = item.id) }
+                            require(loaded.any { it.kind in setOf("live", "movie", "series", "episode") }) {
+                                "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
+                            }
+                            allEntries = loaded
+                            activeSourceId = item.id
+                            val initialMode = when {
+                                loaded.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
+                                loaded.any { it.kind == "live" } -> "live"
+                                loaded.any { it.kind == "movie" } -> "movie"
+                                else -> "series"
+                            }
+                            setMediaMode(initialMode)
+                            sourceCenterVisible = false
+                        }.onFailure { sourceCenterError = it.message ?: "Kaynak açılamadı." }
+                        sourceCenterLoading = false
+                    }
+                },
+                onEditSource = { item ->
+                    editingSourceId = item.id
+                    sourceName = item.name
+                    sourceType = item.type
+                    sourceUrl = item.address
+                    sourceUsername = item.username
+                    sourcePassword = item.password
+                    epgAddress = item.epgUrl
+                    sourceCenterVisible = false
+                    sourceDialog = true
+                },
+                onDeleteSource = { item -> deleteSourceId = item.id }
             )
         }
         if (sourceDialog) AlertDialog(
@@ -2159,8 +2191,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 }
                             }
                         }
-                        ToolAction(Icons.Rounded.Layers, "Kaynak seç", "Kayıtlı yayın kaynakları") { sourceListDialog = true }
-                        ToolAction(Icons.Rounded.Add, "Kaynak ekle", "M3U, Xtream ve dosya") { sourceCenterError = ""; sourceCenterVisible = true }
+                        ToolAction(Icons.Rounded.PlaylistAdd, "Kaynaklar ve ekle", "Kayıtlı kaynaklar, hazır kataloglar ve yeni bağlantı") { sourceCenterError = ""; sourceCenterVisible = true }
                         ToolAction(Icons.Rounded.Search, "Ara", "Kanal, film ve dizi") { searchDialog = true }
                         ToolAction(Icons.Rounded.History, "İzleme geçmişi", "Son izlenen içerikler") { historyDialog = true }
                         ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
@@ -2354,7 +2385,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { quickMenuDialog = false; settingsDialog = true }) { Text("Player ayarları") }
                
-                TextButton(onClick = { quickMenuDialog = false; sourceListDialog = true }) { Text("Kaynak seç") }
+                TextButton(onClick = { quickMenuDialog = false; sourceCenterError = ""; sourceCenterVisible = true }) { Text("Kaynaklar ve ekle") }
                 TextButton(onClick = { quickMenuDialog = false; historyDialog = true }) { Text("İzleme geçmişi") }
                 TextButton(onClick = { quickMenuDialog = false; backupDialog = true; backupStatus = "" }) { Text("Kaynak ve favori yedekleme") }
                 TextButton(onClick = { quickMenuDialog = false; phoneRemoteDialog = true; phoneRemoteError = "" }) { Text("Telefonu kumanda olarak kullan • QR") }
