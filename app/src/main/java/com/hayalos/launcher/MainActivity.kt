@@ -621,10 +621,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int) {
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
-                "web" -> HayTvBrowserPage(
-                    onBack = { page = "home" },
-                    onPlayStream = { streamUrl -> pendingWebStream = streamUrl; page = "haytv" }
-                )
                 "haytv" -> HayTvPlayerPage(onBack = { pendingWebStream = ""; page = "home" }, initialStreamUrl = pendingWebStream)
                 "permissions" -> PermissionCenterPage(ui) { page = permissionReturnPage }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
