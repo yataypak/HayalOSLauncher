@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -506,148 +507,49 @@ internal fun LiveTvCinemaPlayerModern(
             }
         }
 
-        AnimatedVisibility(
-            visible = controlsVisible && !channelPanelVisible,
-            enter = fadeIn(), exit = fadeOut(),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().height(190.dp).align(Alignment.TopCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .88f), Color.Transparent))))
-                Box(Modifier.fillMaxWidth().height(210.dp).align(Alignment.BottomCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .92f)))))
-
-                Row(
-                    Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 34.dp, vertical = 28.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .12f)),
-                        contentAlignment = Alignment.Center) {
-                        if (entry.logo.isNotBlank()) AsyncImage(entry.logo, entry.name, Modifier.fillMaxSize().padding(5.dp))
-                        else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(25.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF525D)))
-                            Text(if (isLiveContent) "CANLI" else if (entry.kind == "episode") "DİZİ BÖLÜMÜ" else "FİLM", color = if (isLiveContent) Color(0xFFFF737B) else accent, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-                            Text("•  ${entry.group.ifBlank { source?.name ?: "TV" }}", color = Color.White.copy(alpha = .65f), fontSize = 10.sp, maxLines = 1)
-                        }
-                        Text(entry.name, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(nowProgram?.title ?: "Şu anda yayın bilgisi yok", color = Color.White.copy(alpha = .72f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (nextProgram != null) Text("Sıradaki: ${nextProgram.title}", color = Color.White.copy(alpha = .48f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    ModernPlayerAction(if (isFavorite) "FAVORİDE" else "FAVORİ", if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, accent) {
-                        onFavorite(entry.id, entry.sourceId)
-                        revealControls()
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    if (isLiveContent && !isRadioContent) ModernPlayerAction("EPG", Icons.Rounded.Tv, accent) { openEpgPanel() }
-                    ModernPlayerAction("PiP", Icons.Rounded.PictureInPicture, accent) { enterPlayerPip() }
-                    ModernPlayerAction("ÇIKIŞ", Icons.Rounded.Close, accent) { exitPlayerPlayback() }
+        HayalOSReferencePlayerChrome(
+            entry = entry,
+            channels = channels,
+            programs = programs,
+            epgKey = epgKey,
+            sourceName = source?.name ?: "24 TV",
+            nowProgram = nowProgram,
+            nextProgram = nextProgram,
+            isLiveContent = isLiveContent,
+            isRadioContent = isRadioContent,
+            isFavorite = isFavorite,
+            playing = playing,
+            currentPosition = currentPosition,
+            mediaDuration = mediaDuration,
+            accent = accent,
+            onFavorite = { onFavorite(entry.id, entry.sourceId); revealControls() },
+            onSelect = { onSelect(it); revealControls() },
+            onMode = { mode ->
+                val target = when (mode) {
+                    "TV" -> entries.firstOrNull { it.kind == "live" && !it.group.contains("radyo", true) && !it.group.contains("radio", true) && !it.sourceId.equals("radio-browser", true) && it.streamUrl.isNotBlank() }
+                    "RADYO" -> entries.firstOrNull { it.kind == "live" && (it.group.contains("radyo", true) || it.group.contains("radio", true) || it.sourceId.equals("radio-browser", true)) && it.streamUrl.isNotBlank() }
+                    "FİLM" -> entries.firstOrNull { it.kind == "movie" && it.streamUrl.isNotBlank() }
+                    else -> entries.firstOrNull { (it.kind == "episode" || it.kind == "series") && it.streamUrl.isNotBlank() }
                 }
-
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 18.dp)) {
-                    Text(if (isLiveContent) "KANAL KONTROLLERİ" else "OYNATMA KONTROLLERİ",
-                        color = Color.White.copy(alpha = .58f), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                    Row(Modifier.focusGroup().fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ModernPlayerAction(if (isLiveContent) "KANAL LİSTESİ" else "İÇERİK LİSTESİ", Icons.Rounded.List, accent,
-                            Modifier.weight(1f).height(48.dp).focusRequester(firstControlFocus), verticalLabel = true) { openChannelPanel() }
-                        if (!isLiveContent) ModernPlayerAction("10 SN GERİ", Icons.Rounded.Replay10, accent,
-                            Modifier.weight(1f).height(48.dp), verticalLabel = true) {
-                            player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); revealControls()
-                        }
-                        ModernPlayerAction("ÖNCEKİ", Icons.Rounded.SkipPrevious, accent,
-                            Modifier.weight(1f).height(48.dp), verticalLabel = true) { changeChannel(-1) }
-                        ModernPlayerAction(if (playing) "DURAKLAT" else "OYNAT",
-                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, accent,
-                            Modifier.weight(1f).height(48.dp), emphasized = true, verticalLabel = true) {
-                            if (playing) player.pause() else player.play(); revealControls()
-                        }
-                        ModernPlayerAction("SONRAKİ", Icons.Rounded.SkipNext, accent,
-                            Modifier.weight(1f).height(48.dp), verticalLabel = true) { changeChannel(1) }
-                        if (!isLiveContent) ModernPlayerAction("10 SN İLERİ", Icons.Rounded.Forward10, accent,
-                            Modifier.weight(1f).height(48.dp), verticalLabel = true) {
-                            val end = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
-                            player.seekTo((player.currentPosition + 10_000L).coerceAtMost(end)); revealControls()
-                        }
-                    }
-                    Spacer(Modifier.height(7.dp))
-                    Text("SES VE GÖRÜNTÜ", color = Color.White.copy(alpha = .58f),
-                        fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.focusGroup().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ModernPlayerAction(if (muted) "SESSİZ" else "SES",
-                                if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
-                                muted = !muted; player.volume = if (muted) 0f else 1f; revealControls()
-                            }
-                            ModernPlayerAction("SES DİLİ", Icons.Rounded.AudioFile, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
-                                runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }; revealControls()
-                            }
-                            ModernPlayerAction("ALTYAZI", Icons.Rounded.Subtitles, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
-                                runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }; revealControls()
-                            }
-                            ModernPlayerAction("KALİTE", Icons.Rounded.HighQuality, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
-                                runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }; revealControls()
-                            }
-                        }
-                        Row(Modifier.focusGroup().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ModernPlayerAction("GÖRÜNTÜ", Icons.Rounded.AspectRatio, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
-                                aspectMode = (aspectMode + 1) % 3; IptvPreferences.setFillScreen(context, aspectMode == 2); revealControls()
-                            }
-                            ModernPlayerAction("ARAÇLAR", Icons.Rounded.Build, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) { openSettingsPanel() }
-                            ModernPlayerAction("KÜTÜPHANE", Icons.Rounded.VideoLibrary, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) { openChannelPanel() }
-                            ModernPlayerAction("SES −", Icons.Rounded.VolumeDown, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
-                                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0); revealControls()
-                            }
-                            ModernPlayerAction("SES +", Icons.Rounded.VolumeUp, accent,
-                                Modifier.weight(1f).height(44.dp), verticalLabel = true) {
-                                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0); revealControls()
-                            }
-                        }
-                    }
-                    if (!isLiveContent && mediaDuration > 0L) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(formatModernPlayerTime(currentPosition), color = Color.White.copy(alpha = .8f), fontSize = 9.sp)
-                            Box(Modifier.weight(1f).height(8.dp).clip(CircleShape)
-                                .background(Color.White.copy(alpha = .18f))
-                                .pointerInput(mediaDuration) {
-                                    detectTapGestures { point ->
-                                        val fraction = (point.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                        player.seekTo((mediaDuration * fraction).toLong())
-                                        revealControls()
-                                    }
-                                }, contentAlignment = Alignment.CenterStart) {
-                                Box(Modifier.fillMaxWidth((currentPosition.toFloat() / mediaDuration.toFloat()).coerceIn(0f, 1f))
-                                    .height(3.dp).background(accent, CircleShape))
-                            }
-                            Text(formatModernPlayerTime(mediaDuration), color = Color.White.copy(alpha = .58f), fontSize = 9.sp)
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${if (isLiveContent) "CH" else if (entry.kind == "episode") "BÖLÜM" else "İÇERİK"} ${(channelIndex + 1).coerceAtLeast(1)}", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(10.dp))
-                        Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .22f))) {
-                            Box(Modifier.fillMaxWidth(((channelIndex + 1).toFloat() / channels.size.coerceAtLeast(1)).coerceIn(0f, 1f))
-                                .fillMaxHeight().background(accent))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text("${channelIndex + 1} / ${channels.size}", color = Color.White.copy(alpha = .58f), fontSize = 9.sp)
-                    }
-                }
-            }
-        }
+                if (target != null) onSelect(target) else openChannelPanel()
+                revealControls()
+            },
+            onTogglePlayback = { if (playing) player.pause() else player.play(); revealControls() },
+            onPrevious = { changeChannel(-1) },
+            onNext = { changeChannel(1) },
+            onSeekBack = { seekBy(-10_000L) },
+            onSeekForward = { seekBy(10_000L) },
+            onAspect = { aspectMode = (aspectMode + 1) % 3; IptvPreferences.setFillScreen(context, aspectMode == 2); revealControls() },
+            onMute = { muted = !muted; player.volume = if (muted) 0f else 1f; revealControls() },
+            onVolume = { player.volume = it; revealControls() },
+            onAudio = { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }; revealControls() },
+            onSubtitle = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }; revealControls() },
+            onQuality = { runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }; revealControls() },
+            onTools = { openSettingsPanel() },
+            onLibrary = { openChannelPanel() },
+            onInfo = { if (isLiveContent && !isRadioContent) openEpgPanel() else revealControls() },
+            onPip = { enterPlayerPip() }
+        )
 
         AnimatedVisibility(
             visible = channelPanelVisible,
@@ -934,6 +836,257 @@ internal fun LiveTvCinemaPlayerModern(
 }
 
 @Composable
+
+@Composable
+private fun HayalOSReferencePlayerChrome(
+    entry: IptvEntry,
+    channels: List<IptvEntry>,
+    programs: List<IptvProgram>,
+    epgKey: String,
+    sourceName: String,
+    nowProgram: IptvProgram?,
+    nextProgram: IptvProgram?,
+    isLiveContent: Boolean,
+    isRadioContent: Boolean,
+    isFavorite: Boolean,
+    playing: Boolean,
+    currentPosition: Long,
+    mediaDuration: Long,
+    accent: Color,
+    onFavorite: () -> Unit,
+    onSelect: (IptvEntry) -> Unit,
+    onMode: (String) -> Unit,
+    onTogglePlayback: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSeekBack: () -> Unit,
+    onSeekForward: () -> Unit,
+    onAspect: () -> Unit,
+    onMute: () -> Unit,
+    onVolume: (Float) -> Unit,
+    onAudio: () -> Unit,
+    onSubtitle: () -> Unit,
+    onQuality: () -> Unit,
+    onTools: () -> Unit,
+    onLibrary: () -> Unit,
+    onInfo: () -> Unit,
+    onPip: () -> Unit
+) {
+    var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var volume by rememberSaveable { mutableFloatStateOf(.70f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            clock = System.currentTimeMillis()
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val scale = minOf(maxWidth / 1536.dp, maxHeight / 864.dp).coerceIn(.22f, 1f)
+        fun d(value: Float) = (value * scale).dp
+        fun sp(value: Float) = (value * scale).sp
+        val schedule = remember(programs, epgKey, nowProgram) {
+            (listOfNotNull(nowProgram) + programs.filter { it.channelId.equals(epgKey, true) && it.startMillis > (nowProgram?.startMillis ?: 0L) }
+                .sortedBy { it.startMillis }).distinctBy { it.startMillis }.take(4)
+        }
+        val clockText = java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(clock))
+        val progress = if (isLiveContent && nowProgram != null && nowProgram.endMillis > nowProgram.startMillis)
+            ((clock - nowProgram.startMillis).toFloat() / (nowProgram.endMillis - nowProgram.startMillis).toFloat()).coerceIn(0f, 1f)
+        else if (mediaDuration > 0L) (currentPosition.toFloat() / mediaDuration.toFloat()).coerceIn(0f, 1f) else .48f
+        val remaining = if (isLiveContent && nowProgram != null) ((nowProgram.endMillis - clock).coerceAtLeast(0L) / 60000L) else 0L
+
+        AnimatedVisibility(visible = true, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().height(d(155f)).align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .86f), Color.Transparent))))
+                Box(Modifier.fillMaxWidth().height(d(250f)).align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .94f)))))
+
+                // Üst marka, EPG ve canlı saat
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = d(34f), vertical = d(17f)).height(d(70f)),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.width(d(215f)), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF9B45FF), modifier = Modifier.size(d(52f)))
+                        Spacer(Modifier.width(d(7f)))
+                        Column {
+                            Text("HAYALOS", color = Color.White, fontSize = sp(25f), fontWeight = FontWeight.Black)
+                            Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f), fontSize = sp(11f), letterSpacing = sp(1f))
+                        }
+                    }
+                    Row(Modifier.weight(1f).height(d(68f)).clip(RoundedCornerShape(d(20f)))
+                        .background(Color(0xB80B101B)).border(d(1f), Color.White.copy(.18f), RoundedCornerShape(d(20f)))
+                        .padding(horizontal = d(12f), vertical = d(7f)), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(d(52f)).clip(CircleShape).border(d(3f), Color(0xFFFFB72B), CircleShape), contentAlignment = Alignment.Center) {
+                            Text("24", color = Color(0xFFFFC247), fontSize = sp(21f), fontWeight = FontWeight.Black)
+                        }
+                        Spacer(Modifier.width(d(12f)))
+                        Column(Modifier.width(d(118f))) {
+                            Text(sourceName.take(14), color = Color.White, fontSize = sp(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("YAYIN AKIŞI", color = Color.White.copy(.66f), fontSize = sp(9f))
+                        }
+                        schedule.forEachIndexed { index, program ->
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                if (index > 0) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(d(1f)).background(Color.White.copy(.16f)))
+                                Column(Modifier.fillMaxSize().padding(horizontal = d(10f), vertical = d(4f)), verticalArrangement = Arrangement.Center) {
+                                    Text(if (index == 0) "ŞİMDİ" else java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(program.startMillis)),
+                                        color = if (index == 0) Color(0xFFB65CFF) else Color.White.copy(.72f), fontSize = sp(10f), fontWeight = FontWeight.Bold)
+                                    Text(program.title, color = Color.White, fontSize = sp(13f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (index == 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(d(4f)).background(Color(0xFF397FD9)))
+                            }
+                        }
+                        if (schedule.isEmpty()) {
+                            Column(Modifier.weight(1f).padding(horizontal = d(10f)), verticalArrangement = Arrangement.Center) {
+                                Text("ŞİMDİ", color = Color(0xFFB65CFF), fontSize = sp(10f), fontWeight = FontWeight.Bold)
+                                Text(nowProgram?.title ?: "Yayın akışı bilgisi bekleniyor", color = Color.White, fontSize = sp(12f), maxLines = 1)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(d(18f)))
+                    Column(Modifier.width(d(245f)), horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(8f))) {
+                            Box(Modifier.size(d(10f)).clip(CircleShape).background(Color(0xFFFF4058)))
+                            Text(if (isLiveContent) "CANLI" else "OYNATILIYOR", color = Color(0xFFFF6575), fontSize = sp(17f), fontWeight = FontWeight.Black)
+                            Text(clockText, color = Color.White, fontSize = sp(30f), fontWeight = FontWeight.Bold)
+                        }
+                        Text("OYNATMA AKTİF", color = Color.White.copy(.72f), fontSize = sp(11f), letterSpacing = sp(1f))
+                    }
+                }
+
+                // Referanstaki orta bilgi panosu
+                Row(Modifier.align(Alignment.Center).offset(y = d(55f)).width(d(736f)).height(d(82f))
+                    .clip(RoundedCornerShape(d(22f))).background(Color(0xD909111D))
+                    .border(d(1f), Color.White.copy(.22f), RoundedCornerShape(d(22f)))
+                    .padding(horizontal = d(18f), vertical = d(12f)), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Tv, null, tint = Color.White, modifier = Modifier.size(d(27f)))
+                    Spacer(Modifier.width(d(14f)))
+                    Text(entry.group.ifBlank { sourceName }, color = Color.White, fontSize = sp(18f), fontWeight = FontWeight.Bold, maxLines = 1)
+                    Box(Modifier.padding(horizontal = d(16f)).width(d(1f)).height(d(28f)).background(Color.White.copy(.38f)))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d(5f))) {
+                        Text(nowProgram?.title ?: entry.name, color = Color.White, fontSize = sp(17f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.fillMaxWidth().height(d(7f)).clip(CircleShape).background(Color.White.copy(.22f))) {
+                            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape)
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF9B45FF), Color(0xFF357FEA)))))
+                        }
+                    }
+                    Spacer(Modifier.width(d(18f)))
+                    Text(if (isLiveContent && nowProgram != null) "Kalan: " + remaining + " dk"
+                        else if (mediaDuration > 0L) formatModernPlayerTime((mediaDuration - currentPosition).coerceAtLeast(0L)) + " kaldı" else "OYNATMA AKTİF",
+                        color = Color.White, fontSize = sp(13f), maxLines = 1)
+                }
+
+                // Sağ kenardaki dikey Araçlar / Kütüphane
+                Column(Modifier.align(Alignment.CenterEnd).padding(end = d(26f)).offset(y = d(6f)), verticalArrangement = Arrangement.spacedBy(d(3f))) {
+                    listOf("ARAÇLAR" to Icons.Rounded.Tune, "KÜTÜPHANE" to Icons.Rounded.Folder).forEachIndexed { index, item ->
+                        Column(Modifier.width(d(62f)).height(d(148f)).clip(RoundedCornerShape(d(16f)))
+                            .background(Color(0xC90B111D)).border(d(1f), Color.White.copy(.20f), RoundedCornerShape(d(16f)))
+                            .clickable { if (index == 0) onTools() else onLibrary() }.focusable()
+                            .padding(vertical = d(13f)), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(d(13f))) {
+                            Icon(item.second, null, tint = Color(0xFFB65CFF), modifier = Modifier.size(d(23f)))
+                            Text(item.first, color = Color.White, fontSize = sp(11f), fontWeight = FontWeight.Bold,
+                                modifier = Modifier.rotate(270f), maxLines = 1)
+                        }
+                    }
+                }
+
+                // Alt mod seçimi, kanal logoları ve tek parça kontrol paneli
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = d(16f), vertical = d(16f)),
+                    verticalArrangement = Arrangement.spacedBy(d(8f))) {
+                    Row(Modifier.align(Alignment.CenterHorizontally).width(d(792f)).height(d(49f))
+                        .clip(RoundedCornerShape(d(24f))).background(Color(0xD90B111D))
+                        .border(d(1f), Color.White.copy(.22f), RoundedCornerShape(d(24f))).padding(d(2f))) {
+                        listOf("TV", "Dizi", "Film", "Radyo").forEach { mode ->
+                            val selected = when (mode) {
+                                "TV" -> isLiveContent && !isRadioContent
+                                "Dizi" -> entry.kind == "episode" || entry.kind == "series"
+                                "Film" -> entry.kind == "movie"
+                                else -> isRadioContent
+                            }
+                            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(d(20f)))
+                                .background(if (selected) Brush.horizontalGradient(listOf(Color(0xFF11B7E8), Color(0xFF3476D8))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)))
+                                .clickable { onMode(mode.uppercase(java.util.Locale("tr"))) }.focusable(),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                val icon = when (mode) { "TV" -> Icons.Rounded.LiveTv; "Dizi" -> Icons.Rounded.Movie; "Film" -> Icons.Rounded.LocalMovies; else -> Icons.Rounded.Radio }
+                                Icon(icon, null, tint = Color.White, modifier = Modifier.size(d(22f)))
+                                Spacer(Modifier.width(d(10f)))
+                                Text(mode, color = Color.White, fontSize = sp(16f), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    Row(Modifier.fillMaxWidth().height(d(110f)).clip(RoundedCornerShape(d(24f)))
+                        .background(Color(0xB80B111D)).border(d(1f), Color.White.copy(.20f), RoundedCornerShape(d(24f)))
+                        .padding(d(10f)).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(d(10f)), verticalAlignment = Alignment.CenterVertically) {
+                        channels.take(18).forEach { channel ->
+                            val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
+                            Column(Modifier.width(d(112f)).fillMaxHeight().clip(RoundedCornerShape(d(16f)))
+                                .background(if (selected) Color(0xCC29204D) else Color(0xB8171D2B))
+                                .border(if (selected) d(3f) else d(1f), if (selected) Color(0xFF438EFF) else Color.White.copy(.10f), RoundedCornerShape(d(16f)))
+                                .clickable { onSelect(channel) }.focusable().padding(horizontal = d(7f), vertical = d(7f)),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.size(d(48f)).padding(d(2f)))
+                                else Icon(Icons.Rounded.LiveTv, null, tint = if (selected) Color(0xFF58B8FF) else Color.White, modifier = Modifier.size(d(43f)))
+                                Spacer(Modifier.height(d(5f)))
+                                Text(channel.name, color = Color.White, fontSize = sp(11f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+
+                    Row(Modifier.fillMaxWidth().height(d(70f)).clip(RoundedCornerShape(d(22f)))
+                        .background(Color(0xE6090D17)).border(d(1f), Color.White.copy(.20f), RoundedCornerShape(d(22f)))
+                        .padding(horizontal = d(16f), vertical = d(7f)), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(d(7f))) {
+                        ModernPlayerIconButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", accent, d(38f), true, onTogglePlayback)
+                        ModernPlayerIconButton(Icons.Rounded.SkipPrevious, "Önceki", accent, d(34f), onClick = onPrevious)
+                        ModernPlayerIconButton(Icons.Rounded.Replay10, "10 saniye geri", accent, d(34f), onClick = onSeekBack)
+                        ModernPlayerIconButton(Icons.Rounded.Forward10, "10 saniye ileri", accent, d(34f), onClick = onSeekForward)
+                        ModernPlayerIconButton(Icons.Rounded.SkipNext, "Sonraki", accent, d(34f), onClick = onNext)
+                        Box(Modifier.width(d(1f)).height(d(34f)).background(Color.White.copy(.20f)))
+                        ModernPlayerIconButton(Icons.Rounded.VolumeUp, "Sessiz", accent, d(34f), onClick = onMute)
+                        Column(Modifier.width(d(120f)), verticalArrangement = Arrangement.spacedBy(d(3f))) {
+                            Text("SES", color = Color.White.copy(.65f), fontSize = sp(8f), fontWeight = FontWeight.Bold)
+                            Box(Modifier.fillMaxWidth().height(d(6f)).clip(CircleShape).background(Color.White.copy(.22f))
+                                .pointerInput(volume) { detectTapGestures { point -> volume = (point.x / size.width).coerceIn(0f, 1f); onVolume(volume) } }) {
+                                Box(Modifier.fillMaxWidth(volume).fillMaxHeight().background(Color(0xFF9B45FF), CircleShape))
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        ModernPlayerIconButton(Icons.Rounded.AspectRatio, "Görüntü oranı", accent, d(34f), onClick = onAspect)
+                        ModernPlayerIconButton(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favori", accent, d(34f), isFavorite, onFavorite)
+                        ModernPlayerIconButton(Icons.Rounded.Subtitles, "Altyazı", accent, d(34f), onClick = onSubtitle)
+                        ModernPlayerIconButton(Icons.Rounded.AudioFile, "Ses dili", accent, d(34f), onClick = onAudio)
+                        ModernPlayerIconButton(Icons.Rounded.Speed, "Hız", accent, d(34f), onClick = onTools)
+                        ModernPlayerIconButton(Icons.Rounded.HighQuality, "Kalite", accent, d(34f), onClick = onQuality)
+                        ModernPlayerIconButton(Icons.Rounded.Build, "Araçlar", accent, d(34f), onClick = onTools)
+                        ModernPlayerIconButton(Icons.Rounded.Info, "Bilgi", accent, d(34f), onClick = onInfo)
+                        ModernPlayerIconButton(Icons.Rounded.List, "Kanal listesi", accent, d(34f), onClick = onLibrary)
+                        ModernPlayerIconButton(Icons.Rounded.Tv, "Mini oynatıcı", accent, d(34f), onClick = onPip)
+                        ModernPlayerIconButton(Icons.Rounded.Settings, "Ayarlar", accent, d(34f), onClick = onTools)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernPlayerIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    accent: Color,
+    size: androidx.compose.ui.unit.Dp,
+    emphasized: Boolean = false,
+    onClick: () -> Unit
+) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * .32f))
+        .background(if (emphasized) accent.copy(.24f) else Color.White.copy(.045f))
+        .border(1.dp, if (emphasized) accent.copy(.75f) else Color.White.copy(.10f), RoundedCornerShape(size * .32f))
+        .clickable(onClick = onClick).focusable(), contentAlignment = Alignment.Center) {
+        Icon(icon, description, tint = Color.White, modifier = Modifier.size(size * .52f))
+    }
+}
+
 private fun ModernPlayerAction(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
