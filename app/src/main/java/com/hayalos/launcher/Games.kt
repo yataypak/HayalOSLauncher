@@ -115,7 +115,8 @@ private val hayalGames = listOf(
     HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik taş hareketleriyle rakibini mat etmeye çalış.", "♟"),
     HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakip taşları al ve dama ol.", "◉"),
     HayalGameInfo("backgammon", "Tavla", "Masa Oyunu", "2 oyuncu", "Zarları kullan, pullarını topla ve rakibinden önce bitir.", "🎲"),
-    HayalGameInfo("pisti", "Pişti", "Kart Oyunu", "2 oyuncu", "Yerdeki kartı eşleştir, pişti yap ve puanları topla.", "🂡")
+    HayalGameInfo("pisti", "Pişti", "Kart Oyunu", "2 oyuncu", "Yerdeki kartı eşleştir, pişti yap ve puanları topla.", "🂡"),
+    HayalGameInfo("okey", "Okey", "Masa Oyunu", "4 oyuncu", "Taşları seri ve gruplar hâlinde dizerek elini tamamla.", "🀄")
 )
 
 @Composable
@@ -384,6 +385,7 @@ fun GamesPage(onBack: () -> Unit) {
                     "checkers" -> GameCheckers { selected = "" }
                     "backgammon" -> GameBackgammon { selected = "" }
                     "pisti" -> GamePisti { selected = "" }
+                    "okey" -> GameOkey { selected = "" }
                 }
             }
         }
@@ -1011,6 +1013,153 @@ private fun GamePisti(onExit: () -> Unit) {
                 scoreA = 0; scoreB = 0; turn = 0; lastTaker = 0; finished = false; message = "Açık oyuncunun sırası"
             }
             Text("Kalan deste: " + remaining.size.toString(), color = Ink.muted, fontSize = 9.sp)
+        }
+    }
+}
+
+private data class HayalOkeyTile(val color: Int, val number: Int, val serial: Int) {
+    val text: String get() = if (number == 0) "★" else number.toString()
+}
+
+private fun canFinishOkey(hand: List<HayalOkeyTile>): Boolean {
+    if (hand.size != 14) return false
+    fun solve(left: List<HayalOkeyTile>): Boolean {
+        if (left.isEmpty()) return true
+        val first = left.first()
+        val rest = left.drop(1)
+        val sameNumber = rest.filter { it.number == first.number && it.color != first.color }
+        for (i in sameNumber.indices) for (j in i + 1 until sameNumber.size) {
+            val meld = listOf(first, sameNumber[i], sameNumber[j])
+            if (solve(left.filterNot { it.serial in meld.map(HayalOkeyTile::serial) })) return true
+        }
+        val sameColor = left.filter { it.color == first.color && it.number > 0 }.sortedBy { it.number }
+        for (start in (first.number - 2).coerceAtLeast(1)..first.number) {
+            val run = (start..start + 2).mapNotNull { n -> sameColor.firstOrNull { it.number == n } }
+            if (run.size == 3 && run.any { it.serial == first.serial } &&
+                solve(left.filterNot { it.serial in run.map(HayalOkeyTile::serial) })) return true
+        }
+        return false
+    }
+    return solve(hand)
+}
+
+@Composable
+private fun GameOkey(onExit: () -> Unit) {
+    val tileColors = listOf(Color(0xFFE45D61), Color(0xFF3C9A72), Color(0xFF4D83D2), Color(0xFFE8E2D4))
+    fun newDeck() = (0..3).flatMap { color -> (1..13).flatMap { number ->
+        listOf(HayalOkeyTile(color, number, color * 100 + number * 2), HayalOkeyTile(color, number, color * 100 + number * 2 + 1))
+    } }.shuffled()
+    val startDeck = remember { newDeck() }
+    var hand by remember { mutableStateOf(startDeck.take(14).sortedWith(compareBy({ it.color }, { it.number }))) }
+    var deck by remember { mutableStateOf(startDeck.drop(14)) }
+    var discard by remember { mutableStateOf(listOf(startDeck[14])) }
+    var drawn by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Taş çek veya yerdeki son taşı al.") }
+    var round by remember { mutableIntStateOf(1) }
+    var selected by remember { mutableIntStateOf(-1) }
+    var winner by remember { mutableStateOf(false) }
+    fun draw(fromDiscard: Boolean) {
+        if (drawn || winner) return
+        if (fromDiscard && discard.isNotEmpty()) {
+            hand = (hand + discard.last()).sortedWith(compareBy({ it.color }, { it.number }))
+            discard = discard.dropLast(1)
+        } else if (deck.isNotEmpty()) {
+            hand = (hand + deck.first()).sortedWith(compareBy({ it.color }, { it.number }))
+            deck = deck.drop(1)
+        } else message = "Deste bitti."
+        drawn = true
+        message = "Bir taş seçip at."
+    }
+    fun discardTile(index: Int) {
+        if (!drawn || index !in hand.indices || winner) return
+        val tile = hand[index]
+        hand = hand.toMutableList().also { it.removeAt(index) }
+        discard = discard + tile
+        drawn = false
+        selected = -1
+        if (canFinishOkey(hand)) {
+            winner = true
+            message = "Okey! Eli tamamladın."
+        } else {
+            round++
+            repeat(3) {
+                if (deck.isNotEmpty()) deck = deck.drop(1)
+                if (deck.isNotEmpty()) {
+                    discard = discard + deck.first()
+                    deck = deck.drop(1)
+                }
+            }
+            message = "Sıra sende. Taş çek veya yerdekini al."
+        }
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Okey • 4 kişilik masa", message, onExit)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("TUR $round", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Text("Deste: " + deck.size.toString(), color = Ink.muted, fontSize = 10.sp)
+            Text("Rakipler: 3", color = Ink.muted, fontSize = 10.sp)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF14513F), Color(0xFF0B342C)))),
+            contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                Text("RAKİP 1      •      14 TAŞ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(7) { Box(Modifier.width(25.dp).height(36.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFF263C5A)).border(1.dp, Color(0xFFE2CF9E), RoundedCornerShape(4.dp))) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("RAKİP 2", color = Color.White.copy(alpha = .75f), fontSize = 9.sp)
+                        repeat(4) { Box(Modifier.padding(2.dp).width(22.dp).height(30.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF263C5A))) }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("ORTA TAŞ", color = Color.White.copy(alpha = .6f), fontSize = 8.sp)
+                        val top = discard.lastOrNull()
+                        if (top != null) Box(Modifier.width(54.dp).height(76.dp).clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFF7F1E5)).border(2.dp, Color(0xFFD9C28E), RoundedCornerShape(8.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Text(top.text, color = tileColors[top.color], fontSize = 25.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("RAKİP 3", color = Color.White.copy(alpha = .75f), fontSize = 9.sp)
+                        repeat(4) { Box(Modifier.padding(2.dp).width(22.dp).height(30.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF263C5A))) }
+                    }
+                }
+                Text("SENİN SIRAN", color = Color(0xFFE6CF91), fontSize = 11.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("Desteden çek", Icons.Rounded.Refresh) { draw(false) }
+            GlassButton("Yerdekini al", Icons.Rounded.ArrowBack) { draw(true) }
+            GlassButton("Okey kontrol", Icons.Rounded.SportsEsports) {
+                if (canFinishOkey(hand)) { winner = true; message = "Okey! Eli tamamladın." }
+                else message = "Henüz 14 taşlık geçerli seri/grup yok."
+            }
+        }
+        Text("TAŞLARIN • " + hand.size.toString() + " / 14", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            hand.forEachIndexed { index, tile ->
+                FocusBox(Modifier.width(34.dp).height(54.dp), RoundedCornerShape(5.dp),
+                    selected = selected == index, disabled = !drawn || winner, onClick = {
+                        selected = index
+                        discardTile(index)
+                    }) { focused ->
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(5.dp))
+                        .background(if (focused) Color(0xFFFFE5A7) else Color(0xFFF7F1E5))
+                        .border(if (focused) 2.dp else 1.dp, if (focused) LocalTheme.current.hues.a else Color(0xFFBBAA8A), RoundedCornerShape(5.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Text(tile.text, color = tileColors[tile.color], fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+        GlassButton("Yeni oyun", Icons.Rounded.Refresh) {
+            val fresh = newDeck()
+            hand = fresh.take(14).sortedWith(compareBy({ it.color }, { it.number }))
+            deck = fresh.drop(14); discard = listOf(fresh[14]); drawn = false; winner = false; round = 1; selected = -1
+            message = "Taş çek veya yerdeki son taşı al."
         }
     }
 }
