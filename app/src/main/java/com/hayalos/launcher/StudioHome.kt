@@ -97,14 +97,14 @@ object ClockAppearancePrefs {
         if (loaded) return
         val p = context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE)
         style.intValue = p.getInt("style", 0).coerceIn(0, 49)
-        color.intValue = p.getInt("color", -1).coerceIn(-1, 14)
+        color.intValue = p.getInt("color", -1).coerceIn(-1, 13)
         size.intValue = p.getInt("size", 1).coerceIn(0, 3)
         position.intValue = p.getInt("position", 1).coerceIn(0, 2)
         loaded = true
     }
     fun sizeScale(): Float = when (size.intValue) { 0 -> 0.78f; 2 -> 1.18f; 3 -> 1.38f; else -> 1f }
     fun set(context: Context, key: String, value: Int) {
-        val v = when (key) { "style" -> value.coerceIn(0, 49); "color" -> value.coerceIn(-1, 14); "size" -> value.coerceIn(0, 3); else -> value.coerceIn(0, 2) }
+        val v = when (key) { "style" -> value.coerceIn(0, 49); "color" -> value.coerceIn(-1, 13); "size" -> value.coerceIn(0, 3); else -> value.coerceIn(0, 2) }
         when (key) { "style" -> style.intValue = v; "color" -> color.intValue = v; "size" -> size.intValue = v; "position" -> position.intValue = v }
         context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE).edit().putInt(key, v).apply()
     }
@@ -145,7 +145,7 @@ fun ClockAppearanceDialog(onDismiss: () -> Unit) {
                     val selected = ClockAppearancePrefs.style.intValue == index
                     FocusBox(Modifier.fillMaxWidth().height(43.dp), RoundedCornerShape(9.dp), selected = selected, onClick = { ClockAppearancePrefs.set(context, "style", index) }) { focused ->
                         Box(Modifier.fillMaxSize().padding(horizontal = 7.dp), contentAlignment = Alignment.CenterStart) {
-                            Text("\${index + 1}. \${ClockStyleNames[index]}", color = if (focused || selected) Color.White else themeColor(Color(0xFFD5DFEC), theme), fontSize = 8.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                            Text("${index + 1}. ${ClockStyleNames[index]}", color = if (focused || selected) Color.White else themeColor(Color(0xFFD5DFEC), theme), fontSize = 8.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                         }
                     }
                 }
