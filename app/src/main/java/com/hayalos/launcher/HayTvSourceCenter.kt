@@ -92,10 +92,15 @@ internal fun HayTvSourceCenter(
     onImport: (String, String, String, String, String, String) -> Unit,
     onPickFile: () -> Unit,
     selectedFileUri: String,
+    savedSources: List<IptvSource>,
+    activeSourceId: String,
     loading: Boolean,
-    error: String
+    error: String,
+    onSelectSource: (IptvSource) -> Unit,
+    onEditSource: (IptvSource) -> Unit,
+    onDeleteSource: (IptvSource) -> Unit
 ) {
-    var section by remember { mutableStateOf("Hazır kaynaklar") }
+    var section by remember { mutableStateOf("Kaynaklar") }
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
@@ -139,10 +144,10 @@ internal fun HayTvSourceCenter(
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xB9161925)).border(1.dp, line, RoundedCornerShape(16.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
+                    listOf("Kaynaklar" to Icons.Rounded.Layers, "Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
                         val selected = section == label
                         var focused by remember(label) { mutableStateOf(false) }
-                        Row(Modifier.then(if (label == "Hazır kaynaklar") Modifier.focusRequester(firstSectionFocusRequester) else Modifier)
+                        Row(Modifier.then(if (label == "Kaynaklar") Modifier.focusRequester(firstSectionFocusRequester) else Modifier)
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(11.dp))
                             .background(if (selected) Color(0xFF6D4AC5) else if (focused) Color(0x553F3470) else Color.Transparent)
@@ -157,6 +162,82 @@ internal fun HayTvSourceCenter(
                 }
                 Spacer(Modifier.height(14.dp))
                 when (section) {
+                    "Kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Kaynak kitaplığın", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("Kayıtlı yayınlarını yönet, etkin kaynağı değiştir veya yenisini ekle.", color = muted, fontSize = 11.sp)
+                            }
+                            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF263D39)) {
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.VerifiedUser, null, tint = Color(0xFF69D6B3), modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("${savedSources.size} KAYNAK", color = Color(0xFF8CE0C2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF332252), Color(0xFF1A2033))))
+                            .border(1.dp, Color(0xFF8E6AD4).copy(.45f), RoundedCornerShape(16.dp))
+                            .clickable { section = "M3U / URL" }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF704CC5)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Yeni kaynak ekle", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("M3U, Xtream, URL, dosya, GitHub / GitLab ve diğer bağlantılar", color = muted, fontSize = 10.sp)
+                            }
+                            Icon(Icons.Rounded.ChevronRight, null, tint = Color.White)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("KAYITLI KAYNAKLAR", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        if (savedSources.isEmpty()) {
+                            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), color = panel) {
+                                Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Rounded.PlaylistAdd, null, tint = accent, modifier = Modifier.size(30.dp))
+                                    Spacer(Modifier.height(7.dp))
+                                    Text("Henüz kayıtlı kaynak yok", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("Yukarıdaki düğmeyle ilk yayın kaynağını ekleyebilirsin.", color = muted, fontSize = 11.sp)
+                                }
+                            }
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                                items(savedSources, key = { it.id }) { item ->
+                                    var rowFocused by remember(item.id) { mutableStateOf(false) }
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                        .background(if (rowFocused) Color(0xFF29213F) else panel)
+                                        .border(if (rowFocused) 1.7.dp else 1.dp, if (rowFocused) Color.White else line, RoundedCornerShape(15.dp))
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF33264F)), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(20.dp))
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(item.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(item.type.uppercase() + if (item.id == activeSourceId) " • ETKİN" else " • KAYITLI",
+                                                color = if (item.id == activeSourceId) Color(0xFF69D6B3) else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        TextButton(onClick = { onSelectSource(item) }, enabled = !loading,
+                                            modifier = Modifier.onFocusChanged { rowFocused = it.isFocused }) {
+                                            Text(if (item.id == activeSourceId) "Açık" else "Seç", color = accent, fontWeight = FontWeight.Bold)
+                                        }
+                                        if (!item.id.startsWith("hayalos-builtin-")) {
+                                            IconButton(onClick = { onEditSource(item) }, enabled = !loading) {
+                                                Icon(Icons.Rounded.Edit, "Düzenle", tint = muted)
+                                            }
+                                            IconButton(onClick = { onDeleteSource(item) }, enabled = !loading) {
+                                                Icon(Icons.Rounded.DeleteOutline, "Sil", tint = Color(0xFFFF9292))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     "Hazır kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
