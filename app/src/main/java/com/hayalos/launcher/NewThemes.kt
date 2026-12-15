@@ -1102,7 +1102,6 @@ fun ControlRoomHome(ui: UiCtx) {
 
 /* Orbit'in yörüngesindeki kartlar gerçek film/dizi kataloğundan beslenir. */
 @Composable
-@Composable
 private fun ReferenceThemeSidebar(ui: UiCtx, accent: Color, compact: Boolean, minimal: Boolean) {
     val labels = listOf("Ana Ekran", "Uygulamalar", "Ayarlar", "Profil")
     val icons = listOf("⌂", "▦", "⚙", "♙")
