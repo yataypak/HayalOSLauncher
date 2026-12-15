@@ -220,7 +220,7 @@ class RetroLibraryActivity : ComponentActivity() {
                 "$imported / ${RetroReadyCatalog.games.size} oyun kütüphaneye eklendi.",
                 Toast.LENGTH_LONG).show()
         }
-        Toast.makeText(this, "6 oyun sırayla indiriliyor…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "${RetroReadyCatalog.games.size} oyun sırayla indiriliyor…", Toast.LENGTH_SHORT).show()
     }
 
     private fun downloadAndPlay(game: RetroReadyGame) {
