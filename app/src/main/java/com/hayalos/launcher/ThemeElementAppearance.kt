@@ -58,9 +58,12 @@ object ThemeElementAppearancePrefs {
 
     fun get(context: Context, themeId: String, elementId: String, defaultRadius: Int = 2): ThemeElementAppearance {
         val key = key(themeId, elementId)
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val prefix = key + "."
+        cache[key]?.let { cached ->
+            return if (p.contains(prefix + "radius")) cached else cached.copy(radius = defaultRadius.coerceIn(0, 5))
+        }
         return cache.getOrPut(key) {
-            val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            val prefix = key + "."
             ThemeElementAppearance(
                 background = p.getInt(prefix + "background", 0x332A3548),
                 foreground = p.getInt(prefix + "foreground", 0xFFFFFFFF.toInt()),
