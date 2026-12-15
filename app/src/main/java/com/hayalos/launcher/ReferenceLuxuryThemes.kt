@@ -123,6 +123,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
     var appearanceTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val themeId = if (noir) "noir-luxe" else "aether-glass"
     val appearanceContext = LocalContext.current
+    val searchElementAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "top.search", defaultRadius = 3)
+    val quickElementAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "top.quick-settings")
+    val searchShape = RoundedCornerShape((searchElementAppearance.radius.coerceIn(0, 5) * 4).dp)
+    val quickShape = RoundedCornerShape((quickElementAppearance.radius.coerceIn(0, 5) * 4).dp)
     var selectedNav by remember { mutableStateOf(0) }
     var selectedCategory by remember { mutableStateOf(0) }
     val apps = remember(ui.favorites, ui.top, ui.recents, ui.apps) {
@@ -227,26 +231,26 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
             }
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
                 Row(Modifier.fillMaxWidth().height(if (portrait) 32.dp else if (compact) 38.dp else 48.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portrait) 4.dp else 10.dp)) {
-                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp),
+                    FocusBox(Modifier.weight(1f).fillMaxHeight().then(themeElementMotion(searchElementAppearance)), searchShape,
                         onLongClick = { appearanceTarget = "top.search" to "Arama" },
                         onClick = { ui.go("search") }) { focused ->
+                        val searchBase = if (searchElementAppearance.background != 0x332A3548) Color(searchElementAppearance.background) else panel
+                        val searchBrush = if (searchElementAppearance.backgroundPack > 0) themeElementBackgroundBrush(searchElementAppearance, searchBase, accent)
+                            else Brush.horizontalGradient(if (focused) listOf(accent.copy(alpha = .28f), accent.copy(alpha = .12f), searchBase)
+                                else listOf(searchBase.copy(alpha = .72f), searchBase.copy(alpha = .42f)))
                         Row(
-                            Modifier.fillMaxSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        if (focused) listOf(accent.copy(alpha = .28f), accent.copy(alpha = .12f), panel)
-                                        else listOf(panel.copy(alpha = .72f), panel.copy(alpha = .42f))
-                                    ), RoundedCornerShape(24.dp)
-                                )
+                            Modifier.fillMaxSize().clip(searchShape)
+                                .background(searchBrush, searchShape)
                                 .border(if (focused) 1.5.dp else .8.dp,
-                                    if (focused) accentSoft else border.copy(alpha = .68f), RoundedCornerShape(24.dp))
+                                    if (searchElementAppearance.border != 0x667E9AB8) Color(searchElementAppearance.border) else if (focused) accentSoft else border.copy(alpha = .68f), searchShape)
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("⌕", color = if (focused) Color.White else accent, fontSize = if (portrait) 17.sp else 22.sp)
+                            Text("⌕", color = themeElementIconTint(searchElementAppearance, if (focused) Color.White else accent, accent), fontSize = if (portrait) 17.sp else 22.sp)
                             if (!portrait) {
                                 Spacer(Modifier.width(7.dp))
-                                Text("Ara veya keşfet...", color = Color.White.copy(alpha = if (focused) 1f else .82f), fontSize = 11.sp, maxLines = 1)
+                                Text("Ara veya keşfet...", color = if (searchElementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(searchElementAppearance.foreground) else Color.White.copy(alpha = if (focused) 1f else .82f),
+                                    fontSize = 11.sp, fontFamily = themeElementFontFamily(searchElementAppearance), maxLines = 1)
                                 Spacer(Modifier.weight(1f))
                                 Text("🎙", color = if (focused) Color.White else accentSoft, fontSize = 13.sp)
                             }
@@ -263,16 +267,17 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
                         }
                     }
-                    FocusBox(Modifier.size(if (portrait) 28.dp else if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp),
+                    FocusBox(Modifier.size(if (portrait) 28.dp else if (compact) 32.dp else 40.dp).then(themeElementMotion(quickElementAppearance)), quickShape,
                         onLongClick = { appearanceTarget = "top.quick-settings" to "Hızlı ayarlar" },
                         onClick = { showQuickSettings = true }) { focused ->
+                        val quickBase = if (quickElementAppearance.background != 0x332A3548) Color(quickElementAppearance.background) else panel
                         Box(
-                            Modifier.fillMaxSize()
-                                .background(if (focused) accent.copy(alpha = .28f) else panel, RoundedCornerShape(12.dp))
-                                .border(if (focused) 1.6.dp else 1.dp, if (focused) accentSoft else border.copy(alpha = .65f), RoundedCornerShape(12.dp)),
+                            Modifier.fillMaxSize().clip(quickShape)
+                                .background(if (quickElementAppearance.backgroundPack > 0) themeElementBackgroundBrush(quickElementAppearance, quickBase, accent) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .28f) else quickBase, quickBase)), quickShape)
+                                .border(if (focused) 1.6.dp else 1.dp, if (quickElementAppearance.border != 0x667E9AB8) Color(quickElementAppearance.border) else if (focused) accentSoft else border.copy(alpha = .65f), quickShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("⚙", color = if (focused) Color.White else accentSoft, fontSize = if (compact) 14.sp else 17.sp)
+                            Text("⚙", color = themeElementIconTint(quickElementAppearance, if (focused) Color.White else accentSoft, accent), fontSize = if (compact) 14.sp else 17.sp)
                         }
                     }
                     Box(
