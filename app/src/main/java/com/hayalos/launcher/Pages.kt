@@ -344,7 +344,7 @@ fun AppSheet(
             Text("UYGULAMA GRUBU", color = Ink.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             listOf("Sosyal", "Medya", "Oyunlar", "Araçlar", "Eğitim", "Diğer").chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { group -> GlassButton(if (store.appGroups[app.pkg] == group) "✓ $group" else group, Icons.Rounded.Folder, Modifier.weight(1f)) { store.assignAppGroup(app.pkg, group); onDismiss() } }
+                    row.forEach { group -> GlassButton(if (store.appGroups[app.pkg] == group) "✓ $group" else group, Icons.Rounded.Apps, Modifier.weight(1f)) { store.assignAppGroup(app.pkg, group); onDismiss() } }
                 }
             }
             if (app.pkg in store.appGroups) GlassButton("Grubu kaldır", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppGroup(app.pkg, ""); onDismiss() }
@@ -487,7 +487,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
                         .border(1.dp, if (active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
                         .padding(horizontal=15.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Folder, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Apps, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
                         Text(group, color=if(active) Color.White else Ink.muted, fontSize=10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
                         Text(store.appGroups.count { it.value == group }.toString(), color=if(active) Color.White else Ink.muted, fontSize=8.sp)
                     }
