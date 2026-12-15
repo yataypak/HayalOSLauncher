@@ -1783,7 +1783,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
-            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "Ayrıntılar") { ui.go("about") }
+            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "Ayrıntılar") { ui.go("about") },
+            SRow("Görünüm ve launcher ayarlarını sıfırla", "Tema, widget görünümü, Dock görünümü, raf, üst menü, odak ve ayar ekranı tercihlerini varsayılana döndürür. Favoriler, uygulama sırası, kişisel kaynaklar ve PIN korunur.", "Sıfırla") { showSettingsResetConfirm = true }
         )
         17 -> listOf(
             SRow("Ağ ve gizlilik merkezi", "Ücretsiz DNS profillerini, HayalOS VPN kataloğunu ve Android ağ bağlantılarını tek ekrandan yönet.", "Aç") {
@@ -1903,11 +1904,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { showSettingsResetConfirm = false },
             title = { Text("Launcher ayarları sıfırlansın mı?") },
-            text = { Text("Tema, widget yerleşimi, Dock, raf, üst menü, odak ve ayar ekranı görünümü varsayılana döner. Kişisel IPTV kaynakları, favoriler ve ebeveyn PIN'i korunur.") },
+            text = { Text("Tema, widget görünümü, Dock görünümü, raf, üst menü, odak ve ayar ekranı tercihleri varsayılana döner. Favoriler, uygulama sırası, kişisel IPTV kaynakları ve ebeveyn PIN'i korunur.") },
             confirmButton = {
                 TextButton(onClick = {
                     c.reset()
-                    store.resetAll()
                     SettingsPresentationPrefs.reset(ctx)
                     FocusAppearanceState.reset(ctx)
                     ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE).edit().clear().apply()
